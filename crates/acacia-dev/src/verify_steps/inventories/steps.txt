@@ -1,1 +1,3 @@
 acacia-passed-inventory-v1
+# fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin
+# fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu

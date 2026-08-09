@@ -11,7 +11,7 @@ use crate::managed_artifacts::{
 };
 
 #[path = "verify_steps/inventories.rs"]
-mod inventories;
+pub(crate) mod inventories;
 
 pub(crate) fn validate_passed_inventories() -> Result<(), String> {
     inventories::validate()

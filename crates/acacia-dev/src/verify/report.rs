@@ -213,7 +213,7 @@ pub(crate) enum StepOutcome {
 }
 
 impl StepOutcome {
-    fn label(&self) -> &'static str {
+    pub(super) fn label(&self) -> &'static str {
         match self {
             Self::Passed => "passed",
             Self::Cached => "cached",

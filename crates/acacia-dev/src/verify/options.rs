@@ -246,6 +246,11 @@ pub(crate) struct VerifyOptions {
     pub(crate) no_cache: bool,
     #[arg(long)]
     pub(crate) no_prewarm: bool,
+    /// Rewrites the recorded passed-test inventories from what this run
+    /// observed. Authoring only: it records measurements and never asserts, so
+    /// it takes nothing from a step that did not pass.
+    #[arg(long)]
+    pub(crate) record: bool,
     #[arg(long)]
     pub(crate) json: bool,
     #[arg(long)]
@@ -320,15 +325,20 @@ impl VerifyOptions {
 
 fn reject_plan_check_options(args: &[String]) -> Result<(), String> {
     for arg in args {
-        if ["--keep-going", "--all", "--no-cache", "--no-prewarm"]
-            .iter()
-            .any(|option| {
-                arg == *option
-                    || arg
-                        .strip_prefix(*option)
-                        .is_some_and(|suffix| suffix.starts_with('='))
-            })
-            || arg == "--log-dir"
+        if [
+            "--keep-going",
+            "--all",
+            "--no-cache",
+            "--no-prewarm",
+            "--record",
+        ]
+        .iter()
+        .any(|option| {
+            arg == *option
+                || arg
+                    .strip_prefix(*option)
+                    .is_some_and(|suffix| suffix.starts_with('='))
+        }) || arg == "--log-dir"
             || arg.starts_with("--log-dir=")
         {
             return Err(format!("unknown plan option '{arg}'"));

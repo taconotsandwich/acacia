@@ -10,7 +10,7 @@ pub(crate) enum CargoTestTarget {
 }
 
 impl CargoTestTarget {
-    pub(super) fn descriptor(self) -> String {
+    pub(crate) fn descriptor(self) -> String {
         match self {
             Self::Default => "default".to_string(),
             Self::Lib => "lib".to_string(),
@@ -257,7 +257,7 @@ impl LibtestSuite {
         self.expectations.current()
     }
 
-    pub(super) fn descriptor(&self) -> String {
+    pub(crate) fn descriptor(&self) -> String {
         format!("{}:{}", self.package, self.target.descriptor())
     }
 

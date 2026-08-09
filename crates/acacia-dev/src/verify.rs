@@ -24,7 +24,7 @@ pub(super) use self::{
     capability::RequiredCapabilityKind,
     evidence::{
         cargo_command_selection, command_selection, current_host_triple,
-        custom_harness_command_selection, enabled_features, target_selected_by,
+        custom_harness_command_selection, enabled_features, target_selected_by, valid_step_id,
         AcceptancePartition, CargoInventory, CargoSelectionCommand, CargoTargetSelector,
         CargoTestTarget, CommandSelection, DotnetTestCommand, DotnetTestIdentity,
         DotnetTrxArtifact, EvidencePolicy, HostExpectations, InventoryKind, InventoryPackage,

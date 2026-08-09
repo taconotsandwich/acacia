@@ -22,17 +22,25 @@
 //! The target field is `CargoTestTarget::descriptor`, so a section key is the
 //! exact string the run reports and nothing has to translate between spellings.
 
-use std::{collections::BTreeMap, str::from_utf8};
+use std::{
+    collections::BTreeMap,
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    str::from_utf8,
+};
 
-use crate::verify::StepId;
+use crate::verify::valid_step_id;
 
 const HEADER: &str = "acacia-passed-inventory-v1";
+const DIRECTORY: &str = "crates/acacia-dev/src/verify_steps/inventories";
 const HOSTS: &[&str] = &[
     "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
 ];
 const TARGET_KINDS: &[&str] = &["bin", "doc-tests", "test"];
+
+const STEP_BATCH: &str = "steps";
 
 const E9: &[u8] = include_bytes!("inventories/e9.txt");
 const E10: &[u8] = include_bytes!("inventories/e10.txt");
@@ -44,24 +52,84 @@ const STEPS: &[u8] = include_bytes!("inventories/steps.txt");
 ///
 /// Field order is the file's sort order, so a shard reads as a plain sorted
 /// text file and the recorder can rewrite it deterministically.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct InventoryKey {
-    pub(crate) step_id: &'static str,
-    pub(crate) package: &'static str,
-    pub(crate) target_key: &'static str,
-    pub(crate) host: Option<&'static str>,
+    pub(crate) step_id: String,
+    pub(crate) package: String,
+    pub(crate) target_key: String,
+    pub(crate) host: Option<String>,
 }
 
-type Index = BTreeMap<InventoryKey, Vec<&'static str>>;
+/// One shard's sections, in the order the file stores them.
+pub(crate) type Shard = BTreeMap<InventoryKey, Vec<String>>;
 
 #[derive(Debug)]
 struct Section {
     key: InventoryKey,
-    names: Vec<&'static str>,
+    names: Vec<String>,
 }
 
 pub(crate) fn validate() -> Result<(), String> {
     parse_all().map(|_| ())
+}
+
+/// The shard that owns a step's sections, mirroring `validate_shard_ownership`.
+pub(crate) fn shard_for(step_id: &str) -> Result<&'static str, String> {
+    let Some(rest) = step_id.strip_prefix("breadth.") else {
+        return Ok(STEP_BATCH);
+    };
+    let batch = rest.split('.').next().unwrap_or_default();
+    shards()
+        .into_iter()
+        .map(|(known, _)| known)
+        .find(|known| *known != STEP_BATCH && *known == batch)
+        .ok_or_else(|| format!("step `{step_id}` belongs to no passed-inventory shard"))
+}
+
+pub(crate) fn shard_path(root: &Path, batch: &str) -> PathBuf {
+    root.join(DIRECTORY).join(format!("{batch}.txt"))
+}
+
+pub(crate) fn parse(batch: &str, source: &str) -> Result<Shard, String> {
+    let mut shard = Shard::new();
+    for section in parse_shard(batch, source)? {
+        shard.insert(section.key, section.names);
+    }
+    Ok(shard)
+}
+
+/// Renders a shard back to its text form, refusing to hand back anything the
+/// parser would reject so a recorder fault cannot write a file that only fails
+/// on the next run.
+pub(crate) fn render(batch: &str, shard: &Shard) -> Result<String, String> {
+    let mut rendered = String::from(HEADER);
+    rendered.push('\n');
+    for (key, names) in shard {
+        let InventoryKey {
+            step_id,
+            package,
+            target_key,
+            host,
+        } = key;
+        write!(&mut rendered, "# {step_id}\t{package}\t{target_key}")
+            .expect("writing to a String cannot fail");
+        if let Some(host) = host {
+            write!(&mut rendered, "\t{host}").expect("writing to a String cannot fail");
+        }
+        rendered.push('\n');
+        for name in names {
+            rendered.push_str(name);
+            rendered.push('\n');
+        }
+    }
+    let reparsed = parse(batch, &rendered)?;
+    validate_host_groups(&reparsed)?;
+    if reparsed != *shard {
+        return Err(format!(
+            "{batch} inventory did not survive a round trip through its text form"
+        ));
+    }
+    Ok(rendered)
 }
 
 fn shards() -> [(&'static str, &'static [u8]); 5] {
@@ -70,21 +138,20 @@ fn shards() -> [(&'static str, &'static [u8]); 5] {
         ("e10", E10),
         ("e11", E11),
         ("e12", E12),
-        ("steps", STEPS),
+        (STEP_BATCH, STEPS),
     ]
 }
 
-fn parse_all() -> Result<Index, String> {
-    let mut index = Index::new();
+fn parse_all() -> Result<Shard, String> {
+    let mut index = Shard::new();
     for (batch, bytes) in shards() {
         let source =
             from_utf8(bytes).map_err(|error| format!("{batch} inventory is not UTF-8: {error}"))?;
-        for section in parse_shard(batch, source)? {
-            let key = section.key;
-            if index.insert(key, section.names).is_some() {
+        for (key, names) in parse(batch, source)? {
+            let described = describe(&key);
+            if index.insert(key, names).is_some() {
                 return Err(format!(
-                    "{batch} inventory repeats a section recorded in another shard: {}",
-                    describe(key)
+                    "{batch} inventory repeats a section recorded in another shard: {described}"
                 ));
             }
         }
@@ -93,7 +160,7 @@ fn parse_all() -> Result<Index, String> {
     Ok(index)
 }
 
-fn parse_shard(batch: &str, source: &'static str) -> Result<Vec<Section>, String> {
+fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
     if !source.ends_with('\n') {
         return Err(format!("{batch} inventory must end with one newline"));
     }
@@ -134,12 +201,16 @@ fn parse_shard(batch: &str, source: &'static str) -> Result<Vec<Section>, String
                 "{batch} inventory line {line_number} has an invalid test name"
             ));
         }
-        if section.names.last().is_some_and(|last| *last >= line) {
+        if section
+            .names
+            .last()
+            .is_some_and(|last| last.as_str() >= line)
+        {
             return Err(format!(
                 "{batch} inventory names must be strictly sorted at line {line_number}"
             ));
         }
-        section.names.push(line);
+        section.names.push(line.to_owned());
     }
     validate_shard_ownership(batch, &sections)?;
     Ok(sections)
@@ -148,7 +219,7 @@ fn parse_shard(batch: &str, source: &'static str) -> Result<Vec<Section>, String
 fn parse_section_key(
     batch: &str,
     line_number: usize,
-    header: &'static str,
+    header: &str,
 ) -> Result<InventoryKey, String> {
     let fields = header.split('\t').collect::<Vec<_>>();
     if !(3..=4).contains(&fields.len()) {
@@ -157,7 +228,7 @@ fn parse_section_key(
         ));
     }
     let step_id = fields[0];
-    if !StepId::new(step_id).is_valid() {
+    if !valid_step_id(step_id) {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid step ID `{step_id}`"
         ));
@@ -176,7 +247,7 @@ fn parse_section_key(
     }
     let host = match fields.get(3) {
         None => None,
-        Some(host) if HOSTS.contains(host) => Some(*host),
+        Some(host) if HOSTS.contains(host) => Some((*host).to_owned()),
         Some(host) => {
             return Err(format!(
                 "{batch} inventory line {line_number} has unknown host `{host}`"
@@ -184,9 +255,9 @@ fn parse_section_key(
         }
     };
     Ok(InventoryKey {
-        step_id,
-        package,
-        target_key,
+        step_id: step_id.to_owned(),
+        package: package.to_owned(),
+        target_key: target_key.to_owned(),
         host,
     })
 }
@@ -212,8 +283,8 @@ fn valid_target_key(value: &str) -> bool {
 fn validate_shard_ownership(batch: &str, sections: &[Section]) -> Result<(), String> {
     let breadth_prefix = format!("breadth.{batch}.");
     for section in sections {
-        let step_id = section.key.step_id;
-        let owned = if batch == "steps" {
+        let step_id = &section.key.step_id;
+        let owned = if batch == STEP_BATCH {
             !step_id.starts_with("breadth.")
         } else {
             step_id.starts_with(&breadth_prefix)
@@ -229,8 +300,8 @@ fn validate_shard_ownership(batch: &str, sections: &[Section]) -> Result<(), Str
 
 /// A suite is either host-independent or recorded per host, never both. `None`
 /// sorts before `Some`, so a mixed target puts the two kinds side by side.
-fn validate_host_groups(index: &Index) -> Result<(), String> {
-    let mut previous: Option<InventoryKey> = None;
+fn validate_host_groups(index: &Shard) -> Result<(), String> {
+    let mut previous: Option<&InventoryKey> = None;
     for key in index.keys() {
         if let Some(previous) = previous {
             let same_target = previous.step_id == key.step_id
@@ -239,16 +310,16 @@ fn validate_host_groups(index: &Index) -> Result<(), String> {
             if same_target && previous.host.is_none() {
                 return Err(format!(
                     "{} mixes a host-independent inventory with per-host inventories",
-                    describe(*key)
+                    describe(key)
                 ));
             }
         }
-        previous = Some(*key);
+        previous = Some(key);
     }
     Ok(())
 }
 
-fn describe(key: InventoryKey) -> String {
+pub(crate) fn describe(key: &InventoryKey) -> String {
     let InventoryKey {
         step_id,
         package,
@@ -265,8 +336,17 @@ fn describe(key: InventoryKey) -> String {
 mod tests {
     use super::*;
 
-    fn parse(source: &'static str) -> Result<Vec<Section>, String> {
-        parse_shard("steps", source)
+    fn sections(source: &str) -> Result<Vec<Section>, String> {
+        parse_shard(STEP_BATCH, source)
+    }
+
+    fn key(step_id: &str, target_key: &str, host: Option<&str>) -> InventoryKey {
+        InventoryKey {
+            step_id: step_id.to_owned(),
+            package: "acacia-dev".to_owned(),
+            target_key: target_key.to_owned(),
+            host: host.map(str::to_owned),
+        }
     }
 
     #[test]
@@ -276,7 +356,7 @@ mod tests {
 
     #[test]
     fn reads_names_under_their_section() {
-        let sections = parse(concat!(
+        let sections = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\n",
             "verify::tests::alpha\n",
@@ -296,7 +376,7 @@ mod tests {
 
     #[test]
     fn keeps_an_empty_suite_declared() {
-        let sections = parse(concat!(
+        let sections = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tdoc-tests:acacia-dev\n",
         ))
@@ -307,7 +387,7 @@ mod tests {
 
     #[test]
     fn separates_hosts_that_run_different_tests() {
-        let sections = parse(concat!(
+        let sections = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\taarch64-apple-darwin\n",
             "verify::tests::alpha\n",
@@ -317,27 +397,35 @@ mod tests {
         ))
         .expect("host-suffixed sections parse");
         assert_eq!(sections.len(), 2);
-        assert_eq!(sections[0].key.host, Some("aarch64-apple-darwin"));
+        assert_eq!(
+            sections[0].key.host.as_deref(),
+            Some("aarch64-apple-darwin")
+        );
         assert_eq!(sections[0].names.len(), 2);
-        assert_eq!(sections[1].key.host, Some("x86_64-unknown-linux-gnu"));
+        assert_eq!(
+            sections[1].key.host.as_deref(),
+            Some("x86_64-unknown-linux-gnu")
+        );
         assert_eq!(sections[1].names.len(), 1);
     }
 
     #[test]
     fn rejects_a_missing_banner() {
-        let error = parse("# fast.dev-tests\tacacia-dev\tlib\n").expect_err("banner is required");
+        let error =
+            sections("# fast.dev-tests\tacacia-dev\tlib\n").expect_err("banner is required");
         assert!(error.contains("banner"), "{error}");
     }
 
     #[test]
     fn rejects_a_missing_trailing_newline() {
-        let error = parse("acacia-passed-inventory-v1").expect_err("trailing newline is required");
+        let error =
+            sections("acacia-passed-inventory-v1").expect_err("trailing newline is required");
         assert!(error.contains("one newline"), "{error}");
     }
 
     #[test]
     fn rejects_unsorted_names() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\n",
             "verify::tests::beta\n",
@@ -349,7 +437,7 @@ mod tests {
 
     #[test]
     fn rejects_a_repeated_name() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\n",
             "verify::tests::alpha\n",
@@ -361,7 +449,7 @@ mod tests {
 
     #[test]
     fn rejects_unsorted_sections() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\n",
             "# fast.dev-tests\tacacia-build\tlib\n",
@@ -372,7 +460,7 @@ mod tests {
 
     #[test]
     fn rejects_a_name_outside_any_section() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "verify::tests::alpha\n",
         ))
@@ -382,7 +470,7 @@ mod tests {
 
     #[test]
     fn rejects_an_unknown_host() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\tlib\tx86_64-apple-darwin\n",
         ))
@@ -392,7 +480,7 @@ mod tests {
 
     #[test]
     fn rejects_an_invalid_target() {
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# fast.dev-tests\tacacia-dev\texample:demo\n",
         ))
@@ -412,7 +500,7 @@ mod tests {
         .expect_err("a breadth shard owns only its own batch");
         assert!(error.contains("belongs to another shard"), "{error}");
 
-        let error = parse(concat!(
+        let error = sections(concat!(
             "acacia-passed-inventory-v1\n",
             "# breadth.e10.acacia-import\tacacia-import\tlib\n",
         ))
@@ -422,23 +510,64 @@ mod tests {
 
     #[test]
     fn rejects_mixing_host_independent_and_per_host_records() {
-        let uniform = InventoryKey {
-            step_id: "fast.dev-tests",
-            package: "acacia-dev",
-            target_key: "lib",
-            host: None,
-        };
-        let index = Index::from([
-            (uniform, Vec::new()),
+        let index = Shard::from([
+            (key("fast.dev-tests", "lib", None), Vec::new()),
             (
-                InventoryKey {
-                    host: Some("aarch64-apple-darwin"),
-                    ..uniform
-                },
+                key("fast.dev-tests", "lib", Some("aarch64-apple-darwin")),
                 Vec::new(),
             ),
         ]);
         let error = validate_host_groups(&index).expect_err("a suite picks one form or the other");
         assert!(error.contains("mixes a host-independent"), "{error}");
+    }
+
+    #[test]
+    fn renders_the_text_a_shard_was_parsed_from() {
+        let source = concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\n",
+            "verify::tests::metal\n",
+            "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\n",
+            "# fast.dev-tests\tacacia-dev\tlib\n",
+            "verify::tests::alpha\n",
+        );
+        let shard = parse(STEP_BATCH, source).expect("shard parses");
+        assert_eq!(
+            render(STEP_BATCH, &shard).expect("shard renders"),
+            source,
+            "rendering must be the exact inverse of parsing"
+        );
+    }
+
+    #[test]
+    fn refuses_to_render_a_shard_the_parser_would_reject() {
+        let foreign = Shard::from([(key("breadth.e10.acacia-import", "lib", None), Vec::new())]);
+        let error =
+            render(STEP_BATCH, &foreign).expect_err("a shard cannot render another shard's step");
+        assert!(error.contains("belongs to another shard"), "{error}");
+
+        let mixed = Shard::from([(
+            key("fast.dev-tests", "lib", None),
+            vec!["verify::tests::beta".to_owned(), String::new()],
+        )]);
+        let error = render(STEP_BATCH, &mixed).expect_err("an empty name is not a test name");
+        assert!(error.contains("must be nonempty"), "{error}");
+    }
+
+    #[test]
+    fn routes_every_step_to_the_shard_that_owns_it() {
+        assert_eq!(shard_for("fast.dev-tests").unwrap(), STEP_BATCH);
+        assert_eq!(shard_for("breadth.e10.acacia-import").unwrap(), "e10");
+        assert_eq!(shard_for("breadth.e9.acacia-cli").unwrap(), "e9");
+        let error = shard_for("breadth.e13.acacia-cli").expect_err("unknown batches have no shard");
+        assert!(
+            error.contains("belongs to no passed-inventory shard"),
+            "{error}"
+        );
+        let error = shard_for("breadth.steps.acacia-cli").expect_err("`steps` is not a batch");
+        assert!(
+            error.contains("belongs to no passed-inventory shard"),
+            "{error}"
+        );
     }
 }

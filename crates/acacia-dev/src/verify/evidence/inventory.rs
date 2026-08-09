@@ -1,6 +1,6 @@
-use std::fmt::Write;
+use std::{collections::BTreeMap, fmt::Write};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 const LIBTEST_DOMAIN: &[u8] = b"acacia-libtest-passed-inventory-v1\0";
@@ -21,18 +21,29 @@ struct LibtestReview {
     rows: Vec<LibtestRow>,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LibtestSuiteDigest {
     suite: String,
     passed_inventory_sha256: String,
 }
 
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LibtestRow {
     suite: String,
     passed_name: String,
+}
+
+/// The review as it is read back, which cannot reuse `LibtestReview` because
+/// that one pins its format tags to static strings.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LibtestReviewDocument {
+    format: String,
+    kind: String,
+    suite_digests: Vec<LibtestSuiteDigest>,
+    rows: Vec<LibtestRow>,
 }
 
 #[derive(Serialize)]
@@ -109,6 +120,38 @@ impl PassedInventoryReview {
     pub(crate) fn contents(&self) -> &str {
         &self.payload
     }
+}
+
+/// Reads back the review a completed run wrote beside its logs, so the recorder
+/// pins the artifact a human can inspect rather than parsing the same output a
+/// second time by its own rules.
+///
+/// Suites with nothing passing are carried through as empty, because a suite
+/// that stops running is exactly what the inventory has to notice.
+pub(crate) fn parse_libtest_review(payload: &str) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let document = serde_json::from_str::<LibtestReviewDocument>(payload)
+        .map_err(|error| format!("passed-inventory review is unreadable: {error}"))?;
+    if document.format != REVIEW_FORMAT || document.kind != "libtest" {
+        return Err(format!(
+            "passed-inventory review declares `{}` kind `{}`; expected `{REVIEW_FORMAT}` kind `libtest`",
+            document.format, document.kind
+        ));
+    }
+    let mut suites = document
+        .suite_digests
+        .into_iter()
+        .map(|digest| (digest.suite, Vec::new()))
+        .collect::<BTreeMap<_, Vec<String>>>();
+    for row in document.rows {
+        let Some(names) = suites.get_mut(&row.suite) else {
+            return Err(format!(
+                "passed-inventory review lists test `{}` under undeclared suite `{}`",
+                row.passed_name, row.suite
+            ));
+        };
+        names.push(row.passed_name);
+    }
+    Ok(suites)
 }
 
 pub(super) fn valid_sha256(value: &str) -> bool {

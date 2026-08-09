@@ -33,6 +33,7 @@ pub(crate) use self::dotnet_contract::{
     DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
 };
 pub(crate) use self::error::EvidenceError;
+pub(crate) use self::inventory::parse_libtest_review;
 use self::inventory::PassedInventoryReview;
 use self::libtest::{qualify_libtest, review_libtest};
 pub(crate) use self::libtest_contract::{
@@ -57,16 +58,21 @@ impl StepId {
     }
 
     pub(crate) fn is_valid(self) -> bool {
-        !self.0.is_empty()
-            && self.0.bytes().all(|byte| {
-                byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
-            })
-            && self
-                .0
-                .bytes()
-                .next()
-                .is_some_and(|byte| byte.is_ascii_lowercase())
+        valid_step_id(self.0)
     }
+}
+
+/// The same rule as `StepId::is_valid`, for text read at runtime that has no
+/// static lifetime to become a `StepId` with.
+pub(crate) fn valid_step_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
+        })
+        && value
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_lowercase())
 }
 
 pub(crate) struct EvidenceArtifact<'a> {
@@ -284,10 +290,14 @@ impl EvidencePolicy {
     }
 
     pub(crate) fn is_libtest(&self) -> bool {
+        self.libtest_target().is_some()
+    }
+
+    pub(crate) fn libtest_target(&self) -> Option<&LibtestTarget> {
         match self {
-            Self::LibtestTarget(_) => true,
-            Self::RequiredCapability(required) => required.oracle.is_libtest(),
-            _ => false,
+            Self::LibtestTarget(target) => Some(target),
+            Self::RequiredCapability(required) => required.oracle.libtest_target(),
+            _ => None,
         }
     }
 
