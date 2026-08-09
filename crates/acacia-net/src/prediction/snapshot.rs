@@ -131,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_round_trip_via_bincode() {
+    fn snapshot_round_trip_via_postcard() {
         let snap = ServerSnapshot::new(InputSeq(42), MockState { x: 7 });
         let bytes = crate::core::codec::encode_bounded_str(&snap).unwrap();
         let back: ServerSnapshot<MockState> =

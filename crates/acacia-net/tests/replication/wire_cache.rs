@@ -1,22 +1,19 @@
 use super::*;
 
 // ---------------------------------------------------------------------------
-// bincode wire-format size cap on Vec<_> length headers.
+// Postcard wire-format size cap on Vec<_> length headers.
 //
-// An unlimited bincode config puts no upper bound on declared sequence
-// lengths. A hostile peer can ship a frame whose internal
-// `entries: Vec<DeltaEntry>` length-prefix claims, say, 1e6 -- bincode
-// pre-allocates `Vec::with_capacity(1e6)` before validating that the
-// remaining bytes can actually fill it, which is a cheap DoS amplification
-// vector. Our shared `bounded_bincode_config()` caps total decoded bytes
-// at MAX_APPLICATION_PAYLOAD_BYTES so the worst case is bounded per frame.
+// A hostile peer can ship a small frame whose internal
+// `entries: Vec<DeltaEntry>` length prefix claims, say, 1e6. The shared decode
+// helpers cap the input at MAX_APPLICATION_PAYLOAD_BYTES, and postcard does not
+// expose a sequence allocation hint larger than the bytes remaining in that
+// capped input. The malformed frame must fail without a large pre-allocation.
 // ---------------------------------------------------------------------------
 
 #[test]
 fn replication_wire_rejects_oversize_vec_header() {
     use acacia_net::core::codec::decode_bounded;
     use acacia_net::replication::{DeltaEntry, ReplicationMessage};
-    use acacia_net::MAX_APPLICATION_PAYLOAD_BYTES;
 
     // Build a real, well-formed ReplicationMessage so the surrounding bytes
     // are valid -- we only tamper the entries length header.
@@ -34,25 +31,33 @@ fn replication_wire_rejects_oversize_vec_header() {
     };
     let mut bytes = acacia_net::core::codec::encode_bounded_str(&msg).expect("serialize");
 
-    // Layout (fixed-int, little-endian):
-    //   bytes[0..4]   = tick (u32)
-    //   bytes[4..12]  = spawns.len() (u64)
-    //   bytes[12..20] = spawns[0]
-    //   bytes[20..28] = despawns.len() (u64)
-    //   bytes[28..36] = removals.len() (u64)
-    //   bytes[36..44] = entries.len() (u64)
-    //   bytes[44..]   = entries
+    // Layout for these one-byte postcard varints:
+    //   bytes[0]    = tick (42)
+    //   bytes[1]    = spawns.len() (1)
+    //   bytes[2]    = spawns[0] (1)
+    //   bytes[3]    = despawns.len() (0)
+    //   bytes[4]    = removals.len() (0)
+    //   bytes[5]    = entries.len() (1)
+    //   bytes[6..]  = entries
     //
     // Sanity-check the original length header before tampering.
-    let orig_len = u64::from_le_bytes(bytes[36..44].try_into().unwrap());
-    assert_eq!(orig_len, 1, "wire format moved; update this test");
+    const ENTRIES_LEN_OFFSET: usize = 5;
+    assert_eq!(
+        bytes[ENTRIES_LEN_OFFSET], 1,
+        "wire format moved; update this test"
+    );
 
     // Overwrite the length header with a wildly oversized value. 1e6 entries
     // at ~32 bytes each would be ~32 MiB of pre-allocation, well past
-    // MAX_APPLICATION_PAYLOAD_BYTES. bincode's `with_limit` should bail before
-    // the Vec ever grows.
-    let crafted_len: u64 = 1_000_000;
-    bytes[36..44].copy_from_slice(&crafted_len.to_le_bytes());
+    // MAX_APPLICATION_PAYLOAD_BYTES. Its postcard varint is three bytes, so
+    // replacing the original one-byte header moves the entry from offset 6 to
+    // offset 8 without making the frame materially larger.
+    let crafted_len = postcard::to_allocvec(&1_000_000_usize).expect("encode crafted length");
+    assert_eq!(crafted_len, [0xc0, 0x84, 0x3d]);
+    let replaced = bytes
+        .splice(ENTRIES_LEN_OFFSET..ENTRIES_LEN_OFFSET + 1, crafted_len)
+        .collect::<Vec<_>>();
+    assert_eq!(replaced, [1]);
 
     // Sanity: the entire tampered buffer is still tiny (the real payload
     // didn't grow). This is exactly the asymmetry the DoS exploits.
@@ -61,13 +66,11 @@ fn replication_wire_rejects_oversize_vec_header() {
         "tampered buffer should still be tiny; got {}",
         bytes.len()
     );
-    let _ = MAX_APPLICATION_PAYLOAD_BYTES;
-
     let err = decode_bounded::<ReplicationMessage>(&bytes)
         .expect_err("crafted oversize Vec header must fail to deserialize");
-    // The error should surface as a Codec error; the exact bincode message
-    // varies by version, so we don't pin a string -- the contract is that
-    // the decode errors out instead of allocating 1e6 entries.
+    // The error should surface as a Codec error. We do not pin the postcard
+    // error string; the contract is that decoding fails instead of allocating
+    // space for 1e6 entries.
     match err {
         acacia_net::NetError::Codec(_) => {}
         other => panic!("expected NetError::Codec, got {other:?}"),

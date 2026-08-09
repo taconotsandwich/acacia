@@ -63,7 +63,7 @@ impl Interpolated for ScalarValue {
 /// Replicated + interpolated 3-vector for the end-to-end test.
 #[derive(Debug, Clone, Copy, PartialEq, Component, Replicated, Serialize, Deserialize)]
 struct Position {
-    pub xyz: [f32; 3], // [f32; 3] is serde-friendly; Vec3 isn't bincode-stable directly.
+    pub xyz: [f32; 3], // [f32; 3] is serde-friendly; Vec3 is not wire-stable directly.
 }
 
 impl Position {

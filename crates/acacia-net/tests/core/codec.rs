@@ -29,7 +29,7 @@ fn message_type_id_is_stable_snapshot() {
 }
 
 // ---------------------------------------------------------------------------
-// Proptest: bincode round-trip for arbitrary instances of a NetMessage.
+// Proptest: postcard round-trip for arbitrary instances of a NetMessage.
 // ---------------------------------------------------------------------------
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -11,8 +11,7 @@ fn replicated_derive_snapshot_health_full_encode() {
         max: 100.0,
     };
     let full = h.encode_full();
-    // Lock the bincode-default encoding: two little-endian f32s.
-    // The shared fixed-int encoding writes f32 as 4 bytes LE.
+    // Lock the postcard encoding: two fixed-width little-endian f32s.
     assert_eq!(
         full.len(),
         8,

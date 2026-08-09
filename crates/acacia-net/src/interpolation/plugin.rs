@@ -20,7 +20,7 @@
 //! type `T` must implement:
 //!
 //! - [`acacia_ecs::Component`] (so the apply pass can write it).
-//! - [`acacia_net::replication::Replicated`] (so the bincode wire
+//! - [`acacia_net::replication::Replicated`] (so the postcard wire
 //!   format and the wire id are known).
 //! - [`crate::interpolation::Interpolated`] (the opt-in smoothing
 //!   trait).

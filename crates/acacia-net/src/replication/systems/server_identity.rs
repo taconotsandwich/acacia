@@ -8,7 +8,7 @@ use crate::replication::entity::{
     NetworkEntityId, NetworkEntityMappings, NetworkEntityRegistry, NetworkEntityRegistryDomain,
 };
 use crate::replication::wire::{
-    ReplicationMessage, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE, NETWORK_ENTITY_ID_ENCODED_BYTES,
+    varint_len, ReplicationMessage, MAX_STRUCTURAL_ENTITIES_PER_MESSAGE,
 };
 
 use super::state::ReplicationState;
@@ -123,6 +123,7 @@ pub(super) fn plan_connection(
     conn: ConnectionId,
     identity: &IdentitySnapshot,
     desired_entities: &HashSet<Entity>,
+    tick: u32,
     max_frame_bytes: usize,
 ) -> ConnectionIdentityPlan {
     let previous_pairs = world
@@ -140,13 +141,29 @@ pub(super) fn plan_connection(
         .collect();
     leaving.sort_unstable_by_key(|(network_id, _)| network_id.get());
 
-    let fixed_frame_bytes = crate::core::codec::FRAME_HEADER_BYTES
-        .saturating_add(ReplicationMessage::FIXED_ENCODED_BYTES);
-    let frame_slots = max_frame_bytes
-        .saturating_sub(fixed_frame_bytes)
-        .checked_div(NETWORK_ENTITY_ID_ENCODED_BYTES)
-        .unwrap_or(0);
-    leaving.truncate(frame_slots.min(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE));
+    let mut frame_bytes = ReplicationMessage {
+        tick,
+        spawns: Vec::new(),
+        despawns: Vec::new(),
+        removals: Vec::new(),
+        entries: Vec::new(),
+    }
+    .encoded_frame_len();
+    let mut retained = 0_usize;
+    for (network_id, _) in leaving.iter().take(MAX_STRUCTURAL_ENTITIES_PER_MESSAGE) {
+        let next_count = retained + 1;
+        let candidate_bytes = frame_bytes
+            .saturating_add(network_id.encoded_len())
+            .saturating_add(
+                varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)),
+            );
+        if candidate_bytes > max_frame_bytes {
+            break;
+        }
+        frame_bytes = candidate_bytes;
+        retained = next_count;
+    }
+    leaving.truncate(retained);
     ConnectionIdentityPlan {
         previous_by_local,
         leaving,

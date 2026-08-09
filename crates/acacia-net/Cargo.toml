@@ -67,12 +67,12 @@ acacia-net-derive = { path = "../acacia-net-derive" }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 
 # Workspace deps that are already pinned in the root Cargo.toml.
-bincode = { workspace = true }
 bytes = { workspace = true }
 flume = { workspace = true }
 glam = { workspace = true }
 hmac = { workspace = true }
 lz4_flex = { workspace = true, optional = true }
+postcard = { workspace = true }
 quinn = { workspace = true, optional = true }
 rcgen = { workspace = true, optional = true }
 rustls = { workspace = true, optional = true }

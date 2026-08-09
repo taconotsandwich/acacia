@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_core::{ComponentTypeId, Entity};
 
 use crate::replication::wire::{
-    ComponentRemoval, ReplicatedTypeId, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
+    varint_len, ComponentRemoval, ReplicatedTypeId, MAX_COMPONENT_REMOVALS_PER_MESSAGE,
 };
 
 use super::server_identity::{ConnectionIdentityPlan, IdentitySnapshot};
@@ -43,11 +43,24 @@ pub(super) fn plan(
         })
         .collect();
     pairs.sort_unstable_by_key(|(_, removal)| (removal.entity.get(), removal.type_id));
-    let frame_slots = remaining_frame_bytes / ComponentRemoval::ENCODED_BYTES;
-    pairs.truncate(frame_slots.min(MAX_COMPONENT_REMOVALS_PER_MESSAGE));
+    let mut encoded_bytes = 0_usize;
+    let mut retained = 0_usize;
+    for (_, removal) in pairs.iter().take(MAX_COMPONENT_REMOVALS_PER_MESSAGE) {
+        let next_count = retained + 1;
+        let candidate_bytes = encoded_bytes
+            .saturating_add(removal.encoded_len())
+            .saturating_add(
+                varint_len(next_count as u64).saturating_sub(varint_len(retained as u64)),
+            );
+        if candidate_bytes > remaining_frame_bytes {
+            break;
+        }
+        encoded_bytes = candidate_bytes;
+        retained = next_count;
+    }
+    pairs.truncate(retained);
     let (keys, wire): (Vec<(Entity, ComponentTypeId)>, Vec<ComponentRemoval>) =
         pairs.into_iter().unzip();
-    let encoded_bytes = wire.len().saturating_mul(ComponentRemoval::ENCODED_BYTES);
     RemovalPlan {
         keys,
         wire,
@@ -75,7 +88,7 @@ mod tests {
         let identities = [
             (logical_leaving, network_id(1)),
             (first, network_id(2)),
-            (second, network_id(3)),
+            (second, network_id(128)),
         ];
         let identity = identity_for_test(identities);
         let connection = connection_plan_for_test(identities);
@@ -86,6 +99,14 @@ mod tests {
             (first, component),
         ];
         let wire_ids = HashMap::from([(component, ReplicatedTypeId(30))]);
+        let first_removal = ComponentRemoval {
+            entity: network_id(2),
+            type_id: 30,
+        };
+        let second_removal = ComponentRemoval {
+            entity: network_id(128),
+            type_id: 30,
+        };
 
         let none = plan(
             &identity,
@@ -93,7 +114,7 @@ mod tests {
             &desired,
             &candidates,
             &wire_ids,
-            ComponentRemoval::ENCODED_BYTES - 1,
+            first_removal.encoded_len() - 1,
         );
         assert!(none.keys.is_empty());
 
@@ -103,11 +124,13 @@ mod tests {
             &desired,
             &candidates,
             &wire_ids,
-            ComponentRemoval::ENCODED_BYTES,
+            first_removal
+                .encoded_len()
+                .saturating_add(second_removal.encoded_len() - 1),
         );
         assert_eq!(one.keys, vec![(first, component)]);
         assert_eq!(one.wire.len(), 1);
         assert_eq!(one.wire[0].entity, network_id(2));
-        assert_eq!(one.encoded_bytes, ComponentRemoval::ENCODED_BYTES);
+        assert_eq!(one.encoded_bytes, first_removal.encoded_len());
     }
 }

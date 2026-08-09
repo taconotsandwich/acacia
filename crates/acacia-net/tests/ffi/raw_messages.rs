@@ -174,7 +174,7 @@ fn send_recv_raw_bytes_round_trip() {
         .expect("client connected");
 
     // Encode the message via the same path the C# generator will use:
-    // bincode of the payload, no framing.
+    // postcard payload bytes without framing.
     let msg = ProbeMsg {
         seq: 42,
         text: "x".repeat(4_096),
@@ -289,18 +289,18 @@ fn send_recv_raw_bytes_round_trip() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn raw_bytes_match_typed_bincode() {
+fn raw_bytes_match_typed_payload() {
     let msg = ProbeMsg {
         seq: 7,
         text: "compat".into(),
     };
     // The bytes the typed Sender produces inside its frame's payload are
     // exactly `encode_bounded_str(&msg)` (see `core/codec.rs::encode`).
-    let typed_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("bincode");
+    let typed_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("postcard");
     // The raw-bytes path takes that same `typed_payload` directly.
     // No equivalence wrapper to test here beyond constructing both ways
     // and asserting they're equal — the only thing the FFI changes is
-    // *who* does the bincode call.
-    let raw_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("bincode");
+    // *who* performs the encoding.
+    let raw_payload = acacia_net::core::codec::encode_bounded_str(&msg).expect("postcard");
     assert_eq!(typed_payload, raw_payload);
 }

@@ -1,4 +1,4 @@
-//! Wire codec: bincode + optional LZ4.
+//! Wire codec: postcard + optional LZ4.
 //!
 //! Frame layout (network-byte-order where multi-byte):
 //!
@@ -14,9 +14,9 @@
 //! `type_id` is the `MessageTypeId` of the payload. `payload_len` is the
 //! length of the *post-compression* payload bytes.
 //!
-//! This is a deliberately boring format: the spec calls out bincode +
-//! optional LZ4. Compactness gains live in the replication delta encoder
-//! (W4), not here.
+//! This is a deliberately boring format: postcard payloads with optional LZ4.
+//! Additional compactness gains live in the replication delta encoder (W4),
+//! not here.
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use serde::de::DeserializeOwned;
@@ -37,7 +37,7 @@ const FLAG_INTERNAL_CONTROL: u8 = 0b1000_0000;
 pub const FRAME_HEADER_BYTES: usize = NATIVE_CODEC_HEADER_BYTES;
 
 /// Symmetric encoder-side cap mirroring the receiver's `MAX_FRAME_BYTES`
-/// (see `core/transport/quic.rs`). Bincode-serialised payloads exceeding the
+/// (see `core/transport/quic.rs`). Postcard-serialised payloads exceeding the
 /// cap return `NetError::FrameTooLarge` rather than being silently shipped
 /// (and dropped at the peer's reader). 16 MiB matches the common QUIC
 /// stream-message ceiling.
@@ -114,45 +114,22 @@ pub(crate) fn decode_internal_control(
     Ok(Some(InternalControlFrame::AssignClientId(client_id)))
 }
 
-/// Bincode configuration used for **all decode paths** in the wire protocol.
+/// Decode one value from `bytes`, tolerating trailing bytes.
 ///
-/// W10 M4 hardening: an unbounded bincode decoder has **no upper bound** on the
-/// size of a `Vec<T>` (or any other length-prefixed sequence). A hostile peer
-/// can craft a frame whose internal length header claims e.g. `1_000_000`
-/// `DeltaEntry`s and bincode will pre-allocate that capacity before seeing a
-/// single byte of payload.
-///
-/// `with_limit::<MAX_FRAME_PAYLOAD_BYTES>()` makes bincode bail out the moment
-/// its running byte count exceeds the cap, so the worst case is
-/// `O(MAX_APPLICATION_PAYLOAD_BYTES)` work / allocation per frame rather than
-/// `O(declared_len)`.
-///
-/// `config::legacy()` is little-endian + **fixed-int** + no limit, which is
-/// exactly what bincode 1.x's standalone `serialize` / `deserialize` used. The
-/// locked wire snapshots (e.g. the `Health` two-f32s = 8 bytes snapshot in
-/// `tests/replication.rs`) assume fixed-int; `config::standard()` defaults to
-/// varint and would silently break the format.
-///
-/// Note the limit is **decode-only** in bincode 2.x — the encoder never
-/// consults it. [`encode`] carries its own explicit pre-compression size check
-/// for the send side.
-///
-/// This is `pub` so the derive macro (`acacia-net-derive`) and other in-crate
-/// decode sites can share a single source of truth. Renaming the function or
-/// changing the cap is a wire-compat decision; the only knob expected to ever
-/// move is the cap itself.
-pub fn bounded_bincode_config() -> impl bincode::config::Config {
-    bincode::config::legacy().with_limit::<MAX_FRAME_PAYLOAD_BYTES>()
-}
-
-/// Deserialize `T` from `bytes` using the bounded options. Surfaces bincode
-/// errors as `NetError::Codec`. This is the single entry point every wire-
-/// receive site in the crate should use; never decode hostile-origin bytes
-/// with an unbounded config.
+/// The explicit length check is the decode budget. Postcard reads varint
+/// sequence lengths from this already capped buffer and only exposes an
+/// allocation hint that fits the remaining input, so a hostile peer cannot
+/// drive a large pre-allocation from a small frame.
 pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> {
-    bincode::serde::decode_from_slice::<T, _>(bytes, bounded_bincode_config())
+    if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
+        return Err(NetError::Codec(format!(
+            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
+            bytes.len()
+        )));
+    }
+    postcard::take_from_bytes(bytes)
         .map(|(value, _)| value)
-        .map_err(|e| NetError::Codec(e.to_string()))
+        .map_err(|error| NetError::Codec(error.to_string()))
 }
 
 /// `decode_bounded` variant that returns `Result<T, String>` for callers
@@ -161,33 +138,47 @@ pub fn decode_bounded<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, NetError> 
 /// otherwise.
 #[doc(hidden)]
 pub fn decode_bounded_str<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
-    bincode::serde::decode_from_slice::<T, _>(bytes, bounded_bincode_config())
+    if bytes.len() > MAX_FRAME_PAYLOAD_BYTES {
+        return Err(format!(
+            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
+            bytes.len()
+        ));
+    }
+    postcard::take_from_bytes(bytes)
         .map(|(value, _)| value)
-        .map_err(|e| e.to_string())
+        .map_err(|error| error.to_string())
 }
 
-/// Cursor-driven `decode_bounded_str` used by `Replicated::apply_delta` to
-/// read one field at a time off the delta byte stream. Hidden from docs since
-/// it exists only for the derive macro; the derive could also call the trait
-/// method directly via UFCS, but a named helper keeps the generated code
-/// short and ergonomic.
+/// Take one value from the front of `cursor` and advance it to the remainder.
+/// Used by `Replicated::apply_delta` to decode consecutive field payloads.
 #[doc(hidden)]
-pub fn decode_bounded_from_str<R, T>(mut reader: R) -> Result<T, String>
-where
-    R: std::io::Read,
-    T: DeserializeOwned,
-{
-    bincode::serde::decode_from_std_read::<T, _, _>(&mut reader, bounded_bincode_config())
-        .map_err(|e| e.to_string())
+pub fn take_bounded_str<T: DeserializeOwned>(cursor: &mut &[u8]) -> Result<T, String> {
+    if cursor.len() > MAX_FRAME_PAYLOAD_BYTES {
+        return Err(format!(
+            "payload length {} exceeds the {MAX_FRAME_PAYLOAD_BYTES}-byte decode limit",
+            cursor.len()
+        ));
+    }
+    let (value, rest) = postcard::take_from_bytes(cursor).map_err(|error| error.to_string())?;
+    *cursor = rest;
+    Ok(value)
 }
 
 /// Encode `value` with the wire configuration. The send-side mirror of
 /// [`decode_bounded_str`]; hidden from docs because it exists so the derive
-/// macro can emit encode calls without `bincode` being a dependency of the
+/// macro can emit encode calls without `postcard` being a dependency of the
 /// deriving crate.
 #[doc(hidden)]
 pub fn encode_bounded_str<T: Serialize>(value: &T) -> Result<Vec<u8>, String> {
-    bincode::serde::encode_to_vec(value, bounded_bincode_config()).map_err(|e| e.to_string())
+    postcard::to_allocvec(value).map_err(|error| error.to_string())
+}
+
+struct VecAppender<'a>(&'a mut Vec<u8>);
+
+impl Extend<u8> for VecAppender<'_> {
+    fn extend<I: IntoIterator<Item = u8>>(&mut self, iter: I) {
+        self.0.extend(iter);
+    }
 }
 
 /// Append the encoding of `value` to `output`. Used by the derive macro's
@@ -197,9 +188,9 @@ pub fn encode_bounded_into_str<T: Serialize>(
     value: &T,
     output: &mut Vec<u8>,
 ) -> Result<(), String> {
-    bincode::serde::encode_into_std_write(value, output, bounded_bincode_config())
+    postcard::to_extend(value, VecAppender(output))
         .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|error| error.to_string())
 }
 
 /// Encode a typed message into a framed payload ready for the wire.
@@ -207,12 +198,11 @@ pub fn encode_bounded_into_str<T: Serialize>(
 /// Returns `NetError::FrameTooLarge` when the post-encode payload would
 /// exceed [`MAX_APPLICATION_PAYLOAD_BYTES`].
 pub fn encode<T: NetMessage>(channel: ChannelKind, msg: &T) -> Result<Bytes, NetError> {
-    let payload = bincode::serde::encode_to_vec(msg, bounded_bincode_config())
-        .map_err(|error| NetError::Codec(error.to_string()))?;
+    let payload = postcard::to_allocvec(msg).map_err(|error| NetError::Codec(error.to_string()))?;
 
-    // The bincode 2.x limit is decode-only, so the send-side cap is explicit.
-    // It is checked *before* compression on purpose: a highly compressible
-    // oversize message must not sneak under `MAX_FRAME_BYTES` by shrinking.
+    // The send-side cap is explicit and checked *before* compression on
+    // purpose: a highly compressible oversize message must not sneak under
+    // `MAX_FRAME_BYTES` by shrinking.
     if payload.len() > MAX_FRAME_PAYLOAD_BYTES {
         return Err(NetError::FrameTooLarge(
             FRAME_HEADER_BYTES.saturating_add(payload.len()),
@@ -495,16 +485,27 @@ mod tests {
 
     #[test]
     fn frame_limit_includes_the_codec_header() {
-        let vector_prefix_bytes = std::mem::size_of::<u64>();
+        let candidate_prefix_bytes = postcard::to_allocvec(&MAX_FRAME_PAYLOAD_BYTES)
+            .expect("encode candidate vector length")
+            .len();
+        let exact_data_len = MAX_FRAME_PAYLOAD_BYTES - candidate_prefix_bytes;
+        let vector_prefix_bytes = postcard::to_allocvec(&exact_data_len)
+            .expect("encode actual vector length")
+            .len();
+        assert_eq!(
+            exact_data_len + vector_prefix_bytes,
+            MAX_FRAME_PAYLOAD_BYTES
+        );
+
         let exact = Bulk {
-            bytes: vec![0u8; MAX_FRAME_PAYLOAD_BYTES - vector_prefix_bytes],
+            bytes: vec![0u8; exact_data_len],
         };
         let frame = encode(ChannelKind::ReliableOrdered, &exact).expect("exact frame limit");
         assert_eq!(frame.len(), MAX_FRAME_BYTES);
         drop(frame);
 
         let over = Bulk {
-            bytes: vec![0u8; MAX_FRAME_PAYLOAD_BYTES - vector_prefix_bytes + 1],
+            bytes: vec![0u8; exact_data_len + 1],
         };
         assert!(matches!(
             encode(ChannelKind::ReliableOrdered, &over),
