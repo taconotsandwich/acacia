@@ -885,9 +885,11 @@ name = "acacia-graph-view"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
+ "serde",
  "thiserror 2.0.19",
  "uuid",
 ]
@@ -896,6 +898,7 @@ dependencies = [
 name = "acacia-graph-view-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-binary",
  "acacia-graph-view",
  "thiserror 2.0.19",
  "uuid",

@@ -4,16 +4,19 @@
 //! the mutable snapshot DTOs and encoder here makes the player-side asset
 //! decode-only even when graph visualization is enabled.
 
-use acacia_graph_view::{decode_graph_view_asset, GraphViewDecodeError};
+use acacia_graph_view::{
+    decode_graph_view_asset, GraphViewDecodeError, RawGraphViewAsset, RawGraphViewDescriptor,
+    RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote,
+    RawGraphViewPort, RawGraphViewVariable, GRAPH_VIEW_PAYLOAD_TYPE,
+};
 pub use acacia_graph_view::{
     GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId, GraphViewNoteId,
     GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId, GraphViewVariableId,
-    GraphViewVariableScope, GRAPH_VIEW_BINARY_MAGIC, GRAPH_VIEW_BINARY_VERSION,
+    GraphViewVariableScope,
 };
-use uuid::Uuid;
 
-/// Import fingerprint salt for the encoder and its binary layout.
-pub const GRAPH_VIEW_ENCODER_VERSION: &str = "graph-view-binary-v1";
+/// Import fingerprint salt for the encoder and its payload layout.
+pub const GRAPH_VIEW_ENCODER_VERSION: &str = "graph-view-typed-payload";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphViewDescriptorSnapshot {
@@ -104,15 +107,11 @@ pub struct GraphViewSnapshot {
 
 #[derive(Debug, thiserror::Error)]
 pub enum GraphViewEncodeError {
-    #[error("GraphView {field} count {actual} does not fit the binary format")]
-    TooManyItems { field: &'static str, actual: usize },
-    #[error("GraphView {field} string is {actual} bytes and does not fit the binary format")]
-    StringTooLong { field: &'static str, actual: usize },
     #[error("encoded GraphView snapshot is invalid: {0}")]
     InvalidSnapshot(#[from] GraphViewDecodeError),
 }
 
-/// Encode a canonical GraphView binary.
+/// Encode a canonical GraphView typed payload.
 ///
 /// Nodes and elements are sorted by stable identity (ports and variables use
 /// authored order first), so logically identical snapshots produce identical
@@ -122,225 +121,128 @@ pub enum GraphViewEncodeError {
 pub fn encode_graph_view_asset(
     snapshot: &GraphViewSnapshot,
 ) -> Result<Vec<u8>, GraphViewEncodeError> {
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&GRAPH_VIEW_BINARY_MAGIC);
-    write_u16(&mut bytes, GRAPH_VIEW_BINARY_VERSION);
-    write_u16(&mut bytes, 0);
-    write_uuid(&mut bytes, snapshot.graph_id.uuid());
-    write_descriptor(&mut bytes, "domain", &snapshot.domain)?;
-    write_u32(&mut bytes, snapshot.domain_version);
-    write_string(&mut bytes, "title", &snapshot.title)?;
-
-    let mut nodes = snapshot.nodes.iter().collect::<Vec<_>>();
-    nodes.sort_by_key(|node| node.id);
-    write_count(&mut bytes, "nodes", nodes.len())?;
-    for node in nodes {
-        write_uuid(&mut bytes, node.id.uuid());
-        write_descriptor(&mut bytes, "node", &node.descriptor)?;
-        write_string(&mut bytes, "node category", &node.category)?;
-        write_optional_string(&mut bytes, "node icon", node.icon.as_deref())?;
-        write_optional_string(&mut bytes, "node summary", node.summary.as_deref())?;
-        write_vec2(&mut bytes, node.position);
-        write_vec2(&mut bytes, node.size);
-        write_optional_uuid(&mut bytes, node.parent.map(GraphViewNodeId::uuid));
-
-        let mut ports = node.ports.iter().collect::<Vec<_>>();
-        ports.sort_by_key(|port| (port.order, port.id));
-        write_count(&mut bytes, "node ports", ports.len())?;
-        for port in ports {
-            write_uuid(&mut bytes, port.id.uuid());
-            write_descriptor(&mut bytes, "port", &port.descriptor)?;
-            write_descriptor(&mut bytes, "port data type", &port.data_type)?;
-            bytes.push(match port.direction {
-                GraphViewPortDirection::Input => 0,
-                GraphViewPortDirection::Output => 1,
-            });
-            bytes.push(match port.capacity {
-                GraphViewPortCapacity::None => 0,
-                GraphViewPortCapacity::Single => 1,
-                GraphViewPortCapacity::Multi => 2,
-            });
-            write_i32(&mut bytes, port.order);
-            write_optional_string(
-                &mut bytes,
-                "port value preview",
-                port.value_preview.as_deref(),
-            )?;
-        }
-    }
-
-    let mut edges = snapshot.edges.iter().collect::<Vec<_>>();
-    edges.sort_by_key(|edge| (edge.order.unwrap_or(i32::MAX), edge.id));
-    write_count(&mut bytes, "edges", edges.len())?;
-    for edge in edges {
-        write_uuid(&mut bytes, edge.id.uuid());
-        write_descriptor(&mut bytes, "edge", &edge.descriptor)?;
-        write_endpoint(&mut bytes, edge.from);
-        write_endpoint(&mut bytes, edge.to);
-        write_optional_i32(&mut bytes, edge.order);
-    }
-
-    let mut variables = snapshot.variables.iter().collect::<Vec<_>>();
-    variables.sort_by_key(|variable| (variable.order, variable.id));
-    write_count(&mut bytes, "variables", variables.len())?;
-    for variable in variables {
-        write_uuid(&mut bytes, variable.id.uuid());
-        write_string(&mut bytes, "variable name", &variable.name)?;
-        write_descriptor(&mut bytes, "variable data type", &variable.data_type)?;
-        bytes.push(match variable.scope {
-            GraphViewVariableScope::Local => 0,
-            GraphViewVariableScope::Input => 1,
-            GraphViewVariableScope::Output => 2,
-        });
-        write_i32(&mut bytes, variable.order);
-        write_optional_string(
-            &mut bytes,
-            "variable value preview",
-            variable.value_preview.as_deref(),
-        )?;
-    }
-
-    let mut groups = snapshot.groups.iter().collect::<Vec<_>>();
-    groups.sort_by_key(|group| group.id);
-    write_count(&mut bytes, "groups", groups.len())?;
-    for group in groups {
-        write_uuid(&mut bytes, group.id.uuid());
-        write_string(&mut bytes, "group title", &group.title)?;
-        write_vec4(&mut bytes, group.bounds);
-        let mut members = group.members.clone();
-        members.sort_unstable();
-        write_count(&mut bytes, "group members", members.len())?;
-        for member in members {
-            write_uuid(&mut bytes, member.uuid());
-        }
-    }
-
-    let mut notes = snapshot.notes.iter().collect::<Vec<_>>();
-    notes.sort_by_key(|note| note.id);
-    write_count(&mut bytes, "notes", notes.len())?;
-    for note in notes {
-        write_uuid(&mut bytes, note.id.uuid());
-        write_optional_string(&mut bytes, "note title", note.title.as_deref())?;
-        write_string(&mut bytes, "note text", &note.text)?;
-        write_vec2(&mut bytes, note.position);
-        write_vec2(&mut bytes, note.size);
-    }
-
+    let payload = payload_from_snapshot(snapshot);
+    let bytes = acacia_binary::typed_payload::encode(GRAPH_VIEW_PAYLOAD_TYPE, &payload);
     decode_graph_view_asset(&bytes)?;
     Ok(bytes)
 }
 
-fn write_descriptor(
-    bytes: &mut Vec<u8>,
-    field: &'static str,
-    descriptor: &GraphViewDescriptorSnapshot,
-) -> Result<(), GraphViewEncodeError> {
-    write_string(bytes, field, &descriptor.key)?;
-    write_string(bytes, field, &descriptor.label)?;
-    match descriptor.color {
-        None => bytes.push(0),
-        Some(color) => {
-            bytes.push(1);
-            write_vec4(bytes, color);
-        }
+fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphViewAsset {
+    let mut nodes = snapshot.nodes.iter().collect::<Vec<_>>();
+    nodes.sort_by_key(|node| node.id);
+    let nodes = nodes
+        .into_iter()
+        .map(|node| {
+            let mut ports = node.ports.iter().collect::<Vec<_>>();
+            ports.sort_by_key(|port| (port.order, port.id));
+            RawGraphViewNode {
+                id: node.id.uuid().into_bytes(),
+                descriptor: descriptor_payload(&node.descriptor),
+                category: node.category.clone(),
+                icon: node.icon.clone(),
+                summary: node.summary.clone(),
+                position: node.position,
+                size: node.size,
+                parent: node.parent.map(|parent| parent.uuid().into_bytes()),
+                ports: ports
+                    .into_iter()
+                    .map(|port| RawGraphViewPort {
+                        id: port.id.uuid().into_bytes(),
+                        descriptor: descriptor_payload(&port.descriptor),
+                        data_type: descriptor_payload(&port.data_type),
+                        direction: port.direction,
+                        capacity: port.capacity,
+                        order: port.order,
+                        value_preview: port.value_preview.clone(),
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+
+    let mut edges = snapshot.edges.iter().collect::<Vec<_>>();
+    edges.sort_by_key(|edge| (edge.order.unwrap_or(i32::MAX), edge.id));
+    let edges = edges
+        .into_iter()
+        .map(|edge| RawGraphViewEdge {
+            id: edge.id.uuid().into_bytes(),
+            descriptor: descriptor_payload(&edge.descriptor),
+            from: endpoint_payload(edge.from),
+            to: endpoint_payload(edge.to),
+            order: edge.order,
+        })
+        .collect();
+
+    let mut variables = snapshot.variables.iter().collect::<Vec<_>>();
+    variables.sort_by_key(|variable| (variable.order, variable.id));
+    let variables = variables
+        .into_iter()
+        .map(|variable| RawGraphViewVariable {
+            id: variable.id.uuid().into_bytes(),
+            name: variable.name.clone(),
+            data_type: descriptor_payload(&variable.data_type),
+            scope: variable.scope,
+            order: variable.order,
+            value_preview: variable.value_preview.clone(),
+        })
+        .collect();
+
+    let mut groups = snapshot.groups.iter().collect::<Vec<_>>();
+    groups.sort_by_key(|group| group.id);
+    let groups = groups
+        .into_iter()
+        .map(|group| {
+            let mut members = group.members.clone();
+            members.sort_unstable();
+            RawGraphViewGroup {
+                id: group.id.uuid().into_bytes(),
+                title: group.title.clone(),
+                bounds: group.bounds,
+                members: members
+                    .into_iter()
+                    .map(|member| member.uuid().into_bytes())
+                    .collect(),
+            }
+        })
+        .collect();
+
+    let mut notes = snapshot.notes.iter().collect::<Vec<_>>();
+    notes.sort_by_key(|note| note.id);
+    let notes = notes
+        .into_iter()
+        .map(|note| RawGraphViewNote {
+            id: note.id.uuid().into_bytes(),
+            title: note.title.clone(),
+            text: note.text.clone(),
+            position: note.position,
+            size: note.size,
+        })
+        .collect();
+
+    RawGraphViewAsset {
+        graph_id: snapshot.graph_id.uuid().into_bytes(),
+        domain: descriptor_payload(&snapshot.domain),
+        domain_version: snapshot.domain_version,
+        title: snapshot.title.clone(),
+        nodes,
+        edges,
+        variables,
+        groups,
+        notes,
     }
-    Ok(())
 }
 
-fn write_endpoint(bytes: &mut Vec<u8>, endpoint: GraphViewEndpointSnapshot) {
-    write_uuid(bytes, endpoint.node.uuid());
-    write_optional_uuid(bytes, endpoint.port.map(GraphViewPortId::uuid));
-}
-
-fn write_count(
-    bytes: &mut Vec<u8>,
-    field: &'static str,
-    count: usize,
-) -> Result<(), GraphViewEncodeError> {
-    let count = u32::try_from(count).map_err(|_| GraphViewEncodeError::TooManyItems {
-        field,
-        actual: count,
-    })?;
-    write_u32(bytes, count);
-    Ok(())
-}
-
-fn write_string(
-    bytes: &mut Vec<u8>,
-    field: &'static str,
-    value: &str,
-) -> Result<(), GraphViewEncodeError> {
-    let length = u32::try_from(value.len()).map_err(|_| GraphViewEncodeError::StringTooLong {
-        field,
-        actual: value.len(),
-    })?;
-    write_u32(bytes, length);
-    bytes.extend_from_slice(value.as_bytes());
-    Ok(())
-}
-
-fn write_optional_string(
-    bytes: &mut Vec<u8>,
-    field: &'static str,
-    value: Option<&str>,
-) -> Result<(), GraphViewEncodeError> {
-    match value {
-        None => bytes.push(0),
-        Some(value) => {
-            bytes.push(1);
-            write_string(bytes, field, value)?;
-        }
-    }
-    Ok(())
-}
-
-fn write_optional_uuid(bytes: &mut Vec<u8>, value: Option<Uuid>) {
-    match value {
-        None => bytes.push(0),
-        Some(value) => {
-            bytes.push(1);
-            write_uuid(bytes, value);
-        }
+fn descriptor_payload(descriptor: &GraphViewDescriptorSnapshot) -> RawGraphViewDescriptor {
+    RawGraphViewDescriptor {
+        key: descriptor.key.clone(),
+        label: descriptor.label.clone(),
+        color: descriptor.color,
     }
 }
 
-fn write_optional_i32(bytes: &mut Vec<u8>, value: Option<i32>) {
-    match value {
-        None => bytes.push(0),
-        Some(value) => {
-            bytes.push(1);
-            write_i32(bytes, value);
-        }
-    }
-}
-
-fn write_uuid(bytes: &mut Vec<u8>, value: Uuid) {
-    bytes.extend_from_slice(value.as_bytes());
-}
-
-fn write_u16(bytes: &mut Vec<u8>, value: u16) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_u32(bytes: &mut Vec<u8>, value: u32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_i32(bytes: &mut Vec<u8>, value: i32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_f32(bytes: &mut Vec<u8>, value: f32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_vec2(bytes: &mut Vec<u8>, value: [f32; 2]) {
-    write_f32(bytes, value[0]);
-    write_f32(bytes, value[1]);
-}
-
-fn write_vec4(bytes: &mut Vec<u8>, value: [f32; 4]) {
-    for component in value {
-        write_f32(bytes, component);
+fn endpoint_payload(endpoint: GraphViewEndpointSnapshot) -> RawGraphViewEndpoint {
+    RawGraphViewEndpoint {
+        node: endpoint.node.uuid().into_bytes(),
+        port: endpoint.port.map(|port| port.uuid().into_bytes()),
     }
 }

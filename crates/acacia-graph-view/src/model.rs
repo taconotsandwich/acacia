@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_core::{Asset, Resource};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     GraphViewEdgeId, GraphViewElementId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
@@ -32,20 +33,20 @@ impl GraphViewDescriptor {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GraphViewPortDirection {
     Input,
     Output,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GraphViewPortCapacity {
     None,
     Single,
     Multi,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GraphViewVariableScope {
     Local,
     Input,
@@ -317,9 +318,13 @@ impl GraphViewElementRef<'_> {
 /// Decode-only graph presentation asset used by players and play mode.
 ///
 /// All topology fields are private and exposed only through shared references.
-/// The sole construction path is the validated binary loader; authoring and
+/// The sole construction path is the validated payload loader; authoring and
 /// encoding live in the build-only `acacia-graph-view-build` crate.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    try_from = "crate::payload::RawGraphViewAsset",
+    into = "crate::payload::RawGraphViewAsset"
+)]
 pub struct GraphViewAsset {
     pub(crate) graph_id: GraphViewGraphId,
     pub(crate) domain: GraphViewDescriptor,

@@ -5,8 +5,9 @@ edition = "2021"
 publish = false
 
 [dependencies]
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-graph-view = { path = "../acacia-graph-view" }
 thiserror.workspace = true
-uuid.workspace = true
 
 [dev-dependencies]
+uuid.workspace = true
