@@ -1,7 +1,6 @@
 use std::{
     collections::BTreeMap,
     env, fs,
-    io::{self, Write},
     path::{Path, PathBuf},
 };
 
@@ -9,7 +8,12 @@ use serde::{Deserialize, Serialize};
 
 use super::options::BaselineMode;
 
-const BASELINE_SCHEMA_VERSION: u32 = 1;
+#[path = "baseline/comparison.rs"]
+mod comparison;
+
+use comparison::{compare, validate_confidence_interval};
+
+const BASELINE_SCHEMA_VERSION: u32 = 2;
 const DEFAULT_TARGET_DIR: &str = "target";
 const IGNORED_CRITERION_DIRECTORIES: [&str; 3] = ["report", "base", "change"];
 
@@ -18,6 +22,11 @@ const IGNORED_CRITERION_DIRECTORIES: [&str; 3] = ["report", "base", "change"];
 struct BaselineFile {
     schema_version: u32,
     cases: BTreeMap<String, BaselineCase>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BaselineHeader {
+    schema_version: u32,
 }
 
 impl Default for BaselineFile {
@@ -33,6 +42,14 @@ impl Default for BaselineFile {
 #[serde(deny_unknown_fields)]
 struct BaselineCase {
     median_ns: f64,
+    confidence_interval: MedianConfidenceInterval,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+struct MedianConfidenceInterval {
+    lower_bound_ns: f64,
+    upper_bound_ns: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,19 +60,19 @@ struct CriterionEstimates {
 #[derive(Debug, Deserialize)]
 struct CriterionEstimate {
     point_estimate: f64,
+    confidence_interval: CriterionConfidenceInterval,
+}
+
+#[derive(Debug, Deserialize)]
+struct CriterionConfidenceInterval {
+    lower_bound: f64,
+    upper_bound: f64,
 }
 
 #[derive(Debug, PartialEq)]
 struct CaseMedian {
     id: String,
-    median_ns: f64,
-}
-
-struct Comparison {
-    id: String,
-    baseline_ns: f64,
-    current_ns: f64,
-    delta_percent: f64,
+    measurement: BaselineCase,
 }
 
 pub(super) fn apply(
@@ -95,7 +112,7 @@ fn baseline_path(target_dir: &Path) -> PathBuf {
     target_dir.join("acacia-dev/bench/baseline.json")
 }
 
-fn read_current_medians(target_dir: &Path) -> Result<BTreeMap<String, f64>, String> {
+fn read_current_medians(target_dir: &Path) -> Result<BTreeMap<String, BaselineCase>, String> {
     let mut roots = Vec::new();
     let direct = target_dir.join("criterion");
     if direct.is_dir() {
@@ -142,7 +159,7 @@ fn read_directories(path: &Path) -> Result<Vec<PathBuf>, String> {
 
 fn walk_criterion_results(
     directory: &Path,
-    medians: &mut BTreeMap<String, f64>,
+    medians: &mut BTreeMap<String, BaselineCase>,
 ) -> Result<(), String> {
     if directory
         .file_name()
@@ -163,8 +180,8 @@ fn walk_criterion_results(
                 )
             })?
             .to_string();
-        let median_ns = read_median(&estimates)?;
-        if medians.insert(id.clone(), median_ns).is_some() {
+        let median = read_median(&estimates)?;
+        if medians.insert(id.clone(), median).is_some() {
             return Err(format!(
                 "Criterion output contains more than one result for benchmark case '{id}'"
             ));
@@ -179,34 +196,44 @@ fn walk_criterion_results(
     Ok(())
 }
 
-fn read_median(path: &Path) -> Result<f64, String> {
+fn read_median(path: &Path) -> Result<BaselineCase, String> {
     let text = fs::read_to_string(path)
         .map_err(|error| format!("read Criterion estimates {}: {error}", path.display()))?;
     let estimates: CriterionEstimates = serde_json::from_str(&text)
         .map_err(|error| format!("parse Criterion estimates {}: {error}", path.display()))?;
-    let median_ns = estimates.median.point_estimate;
-    if !median_ns.is_finite() || median_ns <= 0.0 {
+    let median = BaselineCase {
+        median_ns: estimates.median.point_estimate,
+        confidence_interval: MedianConfidenceInterval {
+            lower_bound_ns: estimates.median.confidence_interval.lower_bound,
+            upper_bound_ns: estimates.median.confidence_interval.upper_bound,
+        },
+    };
+    if !median.median_ns.is_finite() || median.median_ns <= 0.0 {
         return Err(format!(
             "Criterion median in {} must be finite and positive",
             path.display()
         ));
     }
-    Ok(median_ns)
+    validate_confidence_interval(
+        median.confidence_interval,
+        &format!("Criterion median in {}", path.display()),
+    )?;
+    Ok(median)
 }
 
 fn select_medians(
     case_ids: &[String],
-    current: &BTreeMap<String, f64>,
+    current: &BTreeMap<String, BaselineCase>,
 ) -> Result<Vec<CaseMedian>, String> {
     case_ids
         .iter()
         .map(|id| {
-            let median_ns = current.get(id).copied().ok_or_else(|| {
+            let measurement = current.get(id).copied().ok_or_else(|| {
                 format!("benchmark case '{id}' has no Criterion result; the benchmark did not run")
             })?;
             Ok(CaseMedian {
                 id: id.clone(),
-                median_ns,
+                measurement,
             })
         })
         .collect()
@@ -215,12 +242,7 @@ fn select_medians(
 fn record(path: &Path, selected: &[CaseMedian]) -> Result<(), String> {
     let mut baseline = read_baseline_for_record(path)?;
     for case in selected {
-        baseline.cases.insert(
-            case.id.clone(),
-            BaselineCase {
-                median_ns: case.median_ns,
-            },
-        );
+        baseline.cases.insert(case.id.clone(), case.measurement);
     }
     write_baseline(path, &baseline)
 }
@@ -251,14 +273,16 @@ fn read_baseline_for_compare(path: &Path) -> Result<BaselineFile, String> {
 }
 
 fn parse_baseline(path: &Path, text: &str) -> Result<BaselineFile, String> {
-    let baseline: BaselineFile = serde_json::from_str(text)
+    let header: BaselineHeader = serde_json::from_str(text)
         .map_err(|error| format!("parse benchmark baseline {}: {error}", path.display()))?;
-    if baseline.schema_version != BASELINE_SCHEMA_VERSION {
+    if header.schema_version != BASELINE_SCHEMA_VERSION {
         return Err(format!(
-            "unsupported benchmark baseline schema {}; expected {}",
-            baseline.schema_version, BASELINE_SCHEMA_VERSION
+            "unsupported benchmark baseline schema {}; expected {}; remove the old baseline, then re-record it with --baseline record",
+            header.schema_version, BASELINE_SCHEMA_VERSION
         ));
     }
+    let baseline: BaselineFile = serde_json::from_str(text)
+        .map_err(|error| format!("parse benchmark baseline {}: {error}", path.display()))?;
     Ok(baseline)
 }
 
@@ -279,84 +303,31 @@ fn write_baseline(path: &Path, baseline: &BaselineFile) -> Result<(), String> {
         .map_err(|error| format!("write benchmark baseline {}: {error}", path.display()))
 }
 
-fn compare(path: &Path, selected: &[CaseMedian], threshold: f64) -> Result<(), String> {
-    let baseline = read_baseline_for_compare(path)?;
-    let comparisons = selected
-        .iter()
-        .map(|case| {
-            let baseline_ns = baseline
-                .cases
-                .get(&case.id)
-                .ok_or_else(|| {
-                    format!(
-                        "benchmark case '{}' is absent from the baseline; record a baseline first",
-                        case.id
-                    )
-                })?
-                .median_ns;
-            if !baseline_ns.is_finite() || baseline_ns <= 0.0 {
-                return Err(format!(
-                    "benchmark baseline case '{}' must have a finite, positive median",
-                    case.id
-                ));
-            }
-            Ok(Comparison {
-                id: case.id.clone(),
-                baseline_ns,
-                current_ns: case.median_ns,
-                delta_percent: delta_percentage(baseline_ns, case.median_ns),
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    for comparison in &comparisons {
-        println!(
-            "CASE {} baseline={}ns current={}ns delta={:+.2}%",
-            comparison.id, comparison.baseline_ns, comparison.current_ns, comparison.delta_percent
-        );
-    }
-    let regressions = comparisons
-        .iter()
-        .filter(|comparison| {
-            exceeds_threshold(comparison.baseline_ns, comparison.current_ns, threshold)
-        })
-        .collect::<Vec<_>>();
-    for regression in &regressions {
-        println!(
-            "REGRESSION {} {:+.2}% exceeds {}%",
-            regression.id, regression.delta_percent, threshold
-        );
-    }
-    io::stdout()
-        .flush()
-        .map_err(|error| format!("flush benchmark comparison output: {error}"))?;
-    if regressions.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "{} benchmark case(s) regressed beyond {}%",
-            regressions.len(),
-            threshold
-        ))
-    }
-}
-
-fn delta_percentage(baseline_ns: f64, current_ns: f64) -> f64 {
-    (current_ns - baseline_ns) / baseline_ns * 100.0
-}
-
-fn exceeds_threshold(baseline_ns: f64, current_ns: f64, threshold: f64) -> bool {
-    current_ns > baseline_ns * (1.0 + threshold / 100.0)
-}
-
 #[cfg(test)]
 mod tests {
+    use super::comparison::{
+        compare_to_writer, confidence_interval_half_width_percentage, delta_percentage,
+        exceeds_threshold,
+    };
     use super::*;
 
-    fn write_estimates(path: &Path, median_ns: f64) {
+    fn baseline_case(median_ns: f64, lower_bound_ns: f64, upper_bound_ns: f64) -> BaselineCase {
+        BaselineCase {
+            median_ns,
+            confidence_interval: MedianConfidenceInterval {
+                lower_bound_ns,
+                upper_bound_ns,
+            },
+        }
+    }
+
+    fn write_estimates(path: &Path, median_ns: f64, lower_bound_ns: f64, upper_bound_ns: f64) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             path,
-            format!(r#"{{"median":{{"point_estimate":{median_ns}}}}}"#),
+            format!(
+                r#"{{"median":{{"point_estimate":{median_ns},"confidence_interval":{{"confidence_level":0.95,"lower_bound":{lower_bound_ns},"upper_bound":{upper_bound_ns}}}}}}}"#
+            ),
         )
         .unwrap();
     }
@@ -370,15 +341,24 @@ mod tests {
         let targeted = target.path().join(
             "x86_64-unknown-linux-gnu/criterion/group/transform.deep-chain-8192.2d/new/estimates.json",
         );
-        write_estimates(&direct, 12_345.6);
-        write_estimates(&targeted, 98_765.4);
+        write_estimates(&direct, 12_345.6, 12_300.0, 12_400.0);
+        write_estimates(&targeted, 98_765.4, 98_700.0, 98_800.0);
 
-        assert_eq!(read_median(&direct).unwrap(), 12_345.6);
+        assert_eq!(
+            read_median(&direct).unwrap(),
+            baseline_case(12_345.6, 12_300.0, 12_400.0)
+        );
         assert_eq!(
             read_current_medians(target.path()).unwrap(),
             BTreeMap::from([
-                ("ecs.change-readers.0".to_string(), 12_345.6),
-                ("transform.deep-chain-8192.2d".to_string(), 98_765.4),
+                (
+                    "ecs.change-readers.0".to_string(),
+                    baseline_case(12_345.6, 12_300.0, 12_400.0),
+                ),
+                (
+                    "transform.deep-chain-8192.2d".to_string(),
+                    baseline_case(98_765.4, 98_700.0, 98_800.0),
+                ),
             ])
         );
     }
@@ -387,6 +367,14 @@ mod tests {
     fn delta_percentage_is_negative_for_an_improvement() {
         assert_eq!(delta_percentage(100.0, 90.0), -10.0);
         assert_eq!(delta_percentage(100.0, 140.0), 40.0);
+    }
+
+    #[test]
+    fn confidence_interval_half_width_is_percentage_of_median() {
+        assert_eq!(
+            confidence_interval_half_width_percentage(baseline_case(100.0, 80.0, 110.0)),
+            15.0
+        );
     }
 
     #[test]
@@ -402,10 +390,7 @@ mod tests {
         let path = directory.path().join("acacia-dev/bench/baseline.json");
         let existing = BaselineFile {
             schema_version: BASELINE_SCHEMA_VERSION,
-            cases: BTreeMap::from([(
-                "unrelated.case".to_string(),
-                BaselineCase { median_ns: 10.0 },
-            )]),
+            cases: BTreeMap::from([("unrelated.case".to_string(), baseline_case(10.0, 9.0, 11.0))]),
         };
         write_baseline(&path, &existing).unwrap();
 
@@ -413,7 +398,7 @@ mod tests {
             &path,
             &[CaseMedian {
                 id: "selected.case".to_string(),
-                median_ns: 20.0,
+                measurement: baseline_case(20.0, 19.0, 21.0),
             }],
         )
         .unwrap();
@@ -437,12 +422,101 @@ mod tests {
         write_baseline(&path, &BaselineFile::default()).unwrap();
         let selected = [CaseMedian {
             id: missing,
-            median_ns: 20.0,
+            measurement: baseline_case(20.0, 19.0, 21.0),
         }];
         let error = compare(&path, &selected, 5.0).unwrap_err();
         assert_eq!(
             error,
             "benchmark case 'ecs.change-readers.0' is absent from the baseline; record a baseline first"
+        );
+    }
+
+    #[test]
+    fn unstable_case_is_visible_and_not_gated() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("baseline.json");
+        write_baseline(
+            &path,
+            &BaselineFile {
+                schema_version: BASELINE_SCHEMA_VERSION,
+                cases: BTreeMap::from([(
+                    "unstable.case".to_string(),
+                    baseline_case(100.0, 90.0, 110.0),
+                )]),
+            },
+        )
+        .unwrap();
+        let selected = [CaseMedian {
+            id: "unstable.case".to_string(),
+            measurement: baseline_case(200.0, 190.0, 210.0),
+        }];
+        let mut output = Vec::new();
+
+        compare_to_writer(&path, &selected, 5.0, &mut output).unwrap();
+
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            "CASE unstable.case baseline=100ns current=200ns delta=+100.00% ci=+/-10.00%\n\
+UNSTABLE unstable.case ci=+/-10.00% exceeds threshold 5%; not gated\n\
+SUMMARY gated=0 excluded_as_unstable=1\n"
+        );
+    }
+
+    #[test]
+    fn stable_regression_is_gated_alongside_unstable_case() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("baseline.json");
+        write_baseline(
+            &path,
+            &BaselineFile {
+                schema_version: BASELINE_SCHEMA_VERSION,
+                cases: BTreeMap::from([
+                    ("stable.case".to_string(), baseline_case(100.0, 95.0, 105.0)),
+                    (
+                        "unstable.case".to_string(),
+                        baseline_case(100.0, 90.0, 110.0),
+                    ),
+                ]),
+            },
+        )
+        .unwrap();
+        let selected = [
+            CaseMedian {
+                id: "stable.case".to_string(),
+                measurement: baseline_case(106.0, 105.0, 107.0),
+            },
+            CaseMedian {
+                id: "unstable.case".to_string(),
+                measurement: baseline_case(200.0, 190.0, 210.0),
+            },
+        ];
+        let mut output = Vec::new();
+
+        let error = compare_to_writer(&path, &selected, 5.0, &mut output).unwrap_err();
+
+        assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            "CASE stable.case baseline=100ns current=106ns delta=+6.00% ci=+/-5.00%\n\
+CASE unstable.case baseline=100ns current=200ns delta=+100.00% ci=+/-10.00%\n\
+UNSTABLE unstable.case ci=+/-10.00% exceeds threshold 5%; not gated\n\
+REGRESSION stable.case +6.00% exceeds 5%\n\
+SUMMARY gated=1 excluded_as_unstable=1\n"
+        );
+    }
+
+    #[test]
+    fn schema_one_tells_user_to_rerecord() {
+        let path = Path::new("baseline.json");
+        let error = parse_baseline(
+            path,
+            r#"{"schema_version":1,"cases":{"old.case":{"median_ns":10.0}}}"#,
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            "unsupported benchmark baseline schema 1; expected 2; remove the old baseline, then re-record it with --baseline record"
         );
     }
 }
