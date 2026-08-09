@@ -605,7 +605,10 @@ fn host_lists_builtin_importer_descriptors() {
         .iter()
         .find(|value| string_field(value, "id") == "copy")
         .expect("copy importer descriptor");
-    assert_eq!(string_field(copy, "algorithmVersion"), "v1");
+    assert_eq!(
+        string_field(copy, "algorithmVersion"),
+        "verbatim-acaciadata"
+    );
     assert_eq!(string_field(copy, "package"), "acacia-core");
     assert_eq!(string_field(copy, "stage"), "source");
     assert!(list_field(copy, "extensions")
