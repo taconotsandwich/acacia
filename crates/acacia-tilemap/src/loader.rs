@@ -164,4 +164,34 @@ mod tests {
             Some(&acacia_binary::Value::Boolean(true))
         );
     }
+
+    #[test]
+    fn loader_rejects_malformed_binary_bytes() {
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TilesetLoader
+            .load(&[0xff, 0xfe, 0xfd], &mut ctx)
+            .expect_err("malformed binary bytes should fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_non_binary_text_bytes() {
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TilesetLoader
+            .load(b"this is not = valid = toml", &mut ctx)
+            .expect_err("non-binary text bytes should fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_binary_payload_missing_required_fields() {
+        let value = toml::from_str::<acacia_binary::Value>("tiles = []\n")
+            .expect("structurally valid value tree");
+        let bytes = acacia_binary::binary_value::encode(&value);
+        let mut ctx = LoadContext::new(AssetId::new());
+        let err = TilesetLoader
+            .load(&bytes, &mut ctx)
+            .expect_err("missing required fields must fail");
+        assert!(matches!(err, AssetError::Deserialize(_)));
+    }
 }

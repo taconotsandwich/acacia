@@ -125,6 +125,14 @@ mod tests {
     }
 
     #[test]
+    fn loader_rejects_non_binary_text_bytes() {
+        let mut ctx = LoadContext::new(AssetId::new());
+        assert!(TilemapAnimationClipLoader
+            .load(b"frames = []", &mut ctx)
+            .is_err());
+    }
+
+    #[test]
     fn loader_rejects_invalid_duration() {
         let mut invalid = stored();
         invalid.frames[0].duration = 0.0;
