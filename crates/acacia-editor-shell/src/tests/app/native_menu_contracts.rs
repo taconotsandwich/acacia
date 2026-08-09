@@ -341,9 +341,9 @@ fn floating_window_has_root_focus_recovery() {
 #[test]
 fn all_panel_insets_use_content_inset() {
     // The shared constant exists and is the 8px the tab strip already used.
-    let theme_src = include_str!("../../../ui/theme.slint");
-    assert!(
-        theme_src.contains("out property <length> content-inset: 8px;"),
+    assert_eq!(
+        acacia_editor::theme::CONTENT_INSET,
+        8.0,
         "Theme.content-inset must be defined as the shared 8px leading inset"
     );
 

@@ -3090,6 +3090,12 @@ viewport_world::pipeline::tests::viewport_pipeline_removes_and_appends_features
 run_world_authoring_derives_flags_from_observed_driver_data
 run_world_authoring_propagates_each_driver_error_and_stops
 run_world_authoring_records_semantic_call_order_and_arguments
+# breadth.e12.acacia-editor-theme	acacia-editor-theme	doc-tests:acacia_editor_theme
+# breadth.e12.acacia-editor-theme	acacia-editor-theme	lib
+tests::text_column_is_derived_from_content_inset
+tests::token_arrays_are_non_empty
+tests::token_names_are_unique
+tests::token_names_are_valid_slint_identifiers
 # breadth.e12.acacia-engine-packages	acacia-engine-packages	doc-tests:acacia_engine_packages
 # breadth.e12.acacia-engine-packages	acacia-engine-packages	lib
 catalog::tests::catalog_hash_includes_server_runtime_features

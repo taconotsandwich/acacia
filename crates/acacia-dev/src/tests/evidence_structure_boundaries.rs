@@ -128,6 +128,7 @@ const E12_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e12.acacia-editor-play",
     "breadth.e12.acacia-editor-protocol",
     "breadth.e12.acacia-editor-test-support",
+    "breadth.e12.acacia-editor-theme",
     "breadth.e12.acacia-engine-packages",
     "breadth.e12.acacia-graph-view",
     "breadth.e12.acacia-graph-view-build",
@@ -323,6 +324,10 @@ const E12_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
     (
         "breadth.e12.acacia-editor-test-support",
         "acacia_editor_test_support",
+    ),
+    (
+        "breadth.e12.acacia-editor-theme",
+        "acacia_editor_theme",
     ),
     (
         "breadth.e12.acacia-engine-packages",

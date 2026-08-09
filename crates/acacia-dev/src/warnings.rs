@@ -124,6 +124,7 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-editor-mcp",
     "acacia-editor-runtime",
     "acacia-editor-shell",
+    "acacia-editor-theme",
 ];
 
 /// The package-qualified features that a `required-features` Cargo target needs

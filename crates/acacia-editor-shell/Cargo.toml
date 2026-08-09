@@ -121,6 +121,7 @@ tempfile = { workspace = true }
 uuid = { workspace = true }
 
 [build-dependencies]
+acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 slint-build = "=1.17.1"

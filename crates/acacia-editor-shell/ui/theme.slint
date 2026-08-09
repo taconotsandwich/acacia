@@ -1,3 +1,7 @@
+import { Theme } from "theme_tokens.slint";
+
+export { Theme }
+
 // Shared theme + panel row models, factored out of main.slint so the individual
 // panel components and the dock chrome can reference them without depending on
 // the top-level window. These structs generate matching Rust types through
@@ -413,143 +417,7 @@ export struct GraphGuideRow {
     span-to: float,
 }
 
-// High-contrast palette shared across every panel. Kept monochrome except for
-// error-text/warn-text: those two colors carry real severity meaning (Log and
-// Debugger rows branch on level to pick them) and used to be indistinguishable
-// from ordinary text/dim-text, which made every Warn row - including harmless
-// driver chatter and actionable warnings alike - look identical.
-export global Theme {
-    out property <color> window-bg: #050505;
-    out property <color> panel-bg: #0a0a0a;
-    out property <color> header-bg: #111111;
-    out property <color> status-bg: #080808;
-    // Popup/overlay surface, darker than any panel so it floats above them.
-    out property <color> popup-bg: #070707;
-    out property <color> border: #343434;
-    out property <color> soft-border: #202020;
-    out property <color> loud-border: #505050;
-    out property <color> field-bg: #0c0c0c;
-    // Idle fill for flat (non-prominent) buttons: a barely-there white wash.
-    out property <color> control-idle-bg: #ffffff0a;
-    out property <color> text: #eeeeee;
-    out property <color> dim-text: #9a9a9a;
-    out property <color> accent: #ffffff;
-    // Shared by selected rows and active/pressed controls (e.g. the pressed
-    // transform-tool buttons in the toolbar segmented group).
-    out property <color> selection-bg: #2b2b2b;
-    // Dim selection fill. Shares its #202020 value with soft-border by
-    // coincidence, not intent: distinct roles (dim fill vs hairline border),
-    // so the two are deliberately kept as separate tokens.
-    out property <color> selection-bg-dim: #202020;
-    out property <color> hover-bg: #181818;
-    out property <color> error-text: #ff6b6b;
-    out property <color> warn-text: #e8b339;
-    out property <color> drop-highlight: #ffffff22;
-
-    // Shared geometry for the approved editor widget system.
-    out property <length> panel-radius: 2px;
-    out property <length> control-radius: 2px;
-
-    out property <length> menu-height: 30px;
-    // Item-row heights inside dropdown menus and combo-box lists.
-    out property <length> menu-row-height: 24px;
-    out property <length> combo-row-height: 24px;
-    // Shared height for the panel header strips (Assets / Game View / Log /
-    // Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
-    out property <length> toolbar-height: 26px;
-    out property <length> status-height: 20px;
-    out property <length> row-height: 20px;
-    out property <length> field-height: 22px;
-    // Inner horizontal text inset of flat text fields.
-    out property <length> field-pad-h: 3px;
-    out property <length> icon-button-size: 24px;
-    out property <length> tab-height: 26px;
-    out property <length> tab-width: 120px;
-    out property <length> icon-size: 16px;
-    // Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
-    // list-row status badges, search-field hints, and trailing field affordances.
-    out property <length> icon-size-sm: 12px;
-    out property <length> splitter-hit-size: 12px;
-    out property <length> hierarchy-width: 240px;
-    out property <length> inspector-width: 360px;
-    out property <length> bottom-height: 220px;
-    out property <string> ui-font: "JetBrains Mono";
-
-    // Typography scale. Caption for dim sub-labels and badges, body for most
-    // panel text, label for control/row names.
-    out property <length> font-caption: 10px;
-    out property <length> font-body: 11px;
-    out property <length> font-label: 12px;
-
-    // Spacing scale for gaps between siblings in a row/column.
-    out property <length> spacing-tight: 4px;
-    out property <length> spacing-norm: 6px;
-    out property <length> spacing-loose: 8px;
-
-    // Shared leading content inset: the distance from a panel's (or tab strip's)
-    // left border to its first glyph/icon. One constant so every panel's first
-    // column lines up at the same 8px — matching the dock tab strip, the most
-    // visible surface. Applied as the leading inset on tab strips, panel headers,
-    // list rows, and the inspector's absolute-x leading offsets; deeper tree
-    // indents add `depth * indent-step` on top, and inspector indent levels add
-    // their delta on top, so relative offsets between levels are preserved.
-    out property <length> content-inset: 8px;
-
-    // Inspector section-title column: section-header titles begin here, one step
-    // right of the leading content inset so the fold chevron sits in the gutter
-    // to its left. Section titles own this column; the field-row labels beneath
-    // a section do NOT nest under it — they hug the row's leading edge at a small
-    // 6px inset symmetric with the value area's 6px trailing inset (see
-    // field_editor.slint). One constant so section titles stay on the same x
-    // regardless of whether the section carries an enable checkbox.
-    out property <length> text-column: content-inset + 10px;
-
-    // Header/toolbar strip insets (the dense action strips atop each panel).
-    out property <length> panel-pad-h: 6px;
-    out property <length> panel-pad-v: 2px;
-
-    // List-row horizontal inset (folder/log/hierarchy rows).
-    out property <length> row-pad-h: 6px;
-    // One depth step of indentation in a tree row.
-    out property <length> indent-step: 12px;
-
-    // Chip/pill padding (inline tags such as component badges).
-    out property <length> chip-pad-h: 10px;
-    out property <length> chip-pad-v: 4px;
-    // Status-bar horizontal inset.
-    out property <length> status-pad-h: 8px;
-
-    // JetBrains Mono icon/text baseline compensation: the glyph metrics sit a
-    // pixel low, so centered icons/text next to it get nudged up by this.
-    out property <length> baseline-nudge: -1px;
-
-    // Compact inspector control height (distinct from `field-height` used by
-    // standalone fields).
-    out property <length> inspector-field-height: 20px;
-    out property <length> inspector-row-height: 26px;
-    out property <length> inspector-header-height: 26px;
-    out property <length> inspector-ui-element-height: 24px;
-    // Stacked label-above-value row (label on its own line above the value).
-    out property <length> inspector-stacked-height: 44px;
-    // Asset-target meta block (Type / Labels+State / path) appended under an
-    // inspector header.
-    out property <length> inspector-asset-meta-height: 66px;
-    out property <length> inspector-badge-height: 16px;
-
-    // Timeline/animation lane row height.
-    out property <length> lane-height: 32px;
-
-    // Asset list-view row height (holds a 18px thumbnail).
-    out property <length> asset-grid-row-height: 24px;
-    out property <length> asset-tile-w: 88px;
-    out property <length> asset-tile-preview: 56px;
-    // Fixed single-line caption block below the tile preview: sized to exactly
-    // one 18px name row plus the VerticalLayout's 6px top/bottom padding and one
-    // 4px spacing gap, minus the (2 * spacing-tight) the tile-h formula already
-    // adds — i.e. 6 + 4 + 18 + 6 - 8 = 26px, so tile-h has zero clip and zero slack.
-    out property <length> asset-tile-caption-block: 26px;
-    out property <length> asset-list-thumb-size: 18px;
-
+export global AssetText {
     // Format a direct asset count as a proper singular/plural caption ("1 asset" /
     // "N assets"). Shared so the folder-pane tree, list view, and grid view all
     // agree on the same wording for the same underlying FolderRow.asset-count;
