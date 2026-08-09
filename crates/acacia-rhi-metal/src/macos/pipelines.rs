@@ -19,6 +19,7 @@ use super::{
     device::MetalDevice,
     pipeline_mapping::*,
     pipeline_validation::*,
+    resolver::pipeline_binding_requirements,
     resource_validation::compare_function,
     resources::{NativeComputePipeline, NativeRenderPipeline, NativeShader},
 };
@@ -33,7 +34,11 @@ impl MetalDevice {
             let layout_descriptors: RhiResult<Vec<_>> = descriptor
                 .bind_group_layouts
                 .iter()
-                .map(|handle| layouts.get(*handle).map(|layout| &layout.descriptor))
+                .map(|handle| {
+                    layouts
+                        .get(*handle)
+                        .map(|layout| layout.descriptor.as_ref())
+                })
                 .collect();
             let layout_descriptors = layout_descriptors?;
             validate_pipeline_layouts(
@@ -77,6 +82,11 @@ impl MetalDevice {
         if let Some((abi, _)) = &fragment {
             validate_immediate_size(descriptor.immediate_data_size, &self.info.capabilities, abi)?;
         }
+        let binding_requirements = if let Some((fragment_abi, _)) = &fragment {
+            pipeline_binding_requirements(&[&vertex_abi, fragment_abi])?
+        } else {
+            pipeline_binding_requirements(&[&vertex_abi])?
+        };
 
         let (vertex_descriptor, vertex_buffer_slots) =
             make_vertex_descriptor(&descriptor.vertex.buffers, &vertex_abi)?;
@@ -111,25 +121,10 @@ impl MetalDevice {
             .transpose()?;
         Ok(self.render_pipelines.lock().insert(NativeRenderPipeline {
             value: state,
+            descriptor: Arc::new(descriptor.clone()),
+            binding_requirements,
             depth_stencil,
-            primitive: descriptor.primitive,
-            depth_bias: descriptor
-                .depth_stencil
-                .map_or_else(Default::default, |value| value.bias),
             vertex_buffer_slots: Arc::from(vertex_buffer_slots),
-            immediate_data_size: descriptor.immediate_data_size,
-            color_formats: Arc::from(descriptor.fragment.as_ref().map_or_else(
-                Vec::new,
-                |fragment| {
-                    fragment
-                        .targets
-                        .iter()
-                        .map(|target| target.map(|value| value.format))
-                        .collect()
-                },
-            )),
-            depth_stencil_format: descriptor.depth_stencil.map(|value| value.format),
-            sample_count: descriptor.multisample.count,
             vertex_abi,
             fragment_abi: fragment.map(|(abi, _)| abi),
         }))
@@ -144,7 +139,11 @@ impl MetalDevice {
             let layout_descriptors: RhiResult<Vec<_>> = descriptor
                 .bind_group_layouts
                 .iter()
-                .map(|handle| layouts.get(*handle).map(|layout| &layout.descriptor))
+                .map(|handle| {
+                    layouts
+                        .get(*handle)
+                        .map(|layout| layout.descriptor.as_ref())
+                })
                 .collect();
             let layout_descriptors = layout_descriptors?;
             validate_pipeline_layouts(
@@ -188,11 +187,12 @@ impl MetalDevice {
                 ),
             });
         }
+        let binding_requirements = pipeline_binding_requirements(&[&abi])?;
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
             value: state,
+            descriptor: Arc::new(descriptor.clone()),
+            binding_requirements,
             abi,
-            workgroup_size,
-            immediate_data_size: descriptor.immediate_data_size,
         }))
     }
 
@@ -520,6 +520,15 @@ mod tests {
     }
 
     fn vertex_abi(bindings: Vec<MetalBindingMap>) -> MetalEntryPointAbi {
+        let buffer_binding_requirements = bindings
+            .iter()
+            .filter(|mapping| mapping.buffer.is_some())
+            .map(|mapping| crate::MetalBufferBindingRequirement {
+                group: mapping.group,
+                binding: mapping.binding,
+                minimum_size: 16,
+            })
+            .collect();
         MetalEntryPointAbi {
             id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point ID"),
             entry_point: "vertex_main".to_string(),
@@ -533,6 +542,7 @@ mod tests {
             immediates_buffer_slot: None,
             bindings,
             sized_bindings: Vec::new(),
+            buffer_binding_requirements,
             function_constant_ids: Vec::new(),
             baked_constants: Vec::new(),
         }

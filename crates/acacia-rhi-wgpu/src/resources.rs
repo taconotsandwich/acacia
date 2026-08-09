@@ -1,6 +1,7 @@
 use std::{
     borrow::Cow,
     num::{NonZeroU32, NonZeroU64},
+    sync::Arc,
 };
 
 use acacia_rhi::{
@@ -8,7 +9,7 @@ use acacia_rhi::{
         ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
         validate_buffer_binding, validate_buffer_descriptor, validate_sampler_binding,
         validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor,
-        validate_texture_view,
+        validate_texture_view, BoundBufferSizes,
     },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
@@ -21,8 +22,8 @@ use crate::{
     binding_map::{address_mode, binding_type, border_color, filter_mode, mipmap_filter_mode},
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
-        NativeBindGroup, NativeBindGroupLayout, NativeBoundBufferSizes, NativeBuffer,
-        NativeQuerySet, NativeSampler, NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
+        NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeQuerySet, NativeSampler,
+        NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
     },
     formats::{
         buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages,
@@ -50,7 +51,7 @@ impl WgpuDevice {
         });
         Ok(self.buffers.lock().insert(NativeBuffer {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -120,7 +121,7 @@ impl WgpuDevice {
         });
         Ok(self.textures.lock().insert(NativeTexture {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             surface_frame: None,
         }))
     }
@@ -160,7 +161,7 @@ impl WgpuDevice {
         Ok(self.texture_views.lock().insert(NativeTextureView {
             value,
             texture,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             format: validated.format,
             dimension: validated.dimension,
             mip_level_count: validated.mip_level_count,
@@ -190,7 +191,7 @@ impl WgpuDevice {
         });
         Ok(self.samplers.lock().insert(NativeSampler {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -268,7 +269,7 @@ impl WgpuDevice {
             .lock()
             .insert(NativeBindGroupLayout {
                 value,
-                descriptor: descriptor.clone(),
+                descriptor: Arc::new(descriptor.clone()),
             }))
     }
 
@@ -340,7 +341,7 @@ impl WgpuDevice {
                 .position(|entry| entry.binding == layout_entry.binding)
                 .expect("bind group shape was validated");
             if let Some(sizes) = prepared[index].buffer_sizes() {
-                buffer_sizes.push(NativeBoundBufferSizes {
+                buffer_sizes.push(BoundBufferSizes {
                     binding: layout_entry.binding,
                     sizes,
                 });
@@ -409,7 +410,7 @@ impl WgpuDevice {
         });
         Ok(self.query_sets.lock().insert(NativeQuerySet {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 

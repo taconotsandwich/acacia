@@ -30,6 +30,11 @@ fn fixture() -> MetalBackendAbi {
                 group: 0,
                 binding: 0,
             }],
+            buffer_binding_requirements: vec![MetalBufferBindingRequirement {
+                group: 0,
+                binding: 0,
+                minimum_size: 64,
+            }],
             function_constant_ids: vec![3, 9],
             baked_constants: vec![PipelineConstant {
                 id: 11,
@@ -43,7 +48,9 @@ fn fixture() -> MetalBackendAbi {
 fn codec_round_trips_canonical_abi() {
     let expected = fixture();
     let encoded = encode_metal_backend_abi(&expected).unwrap();
-    assert_eq!(decode_metal_backend_abi(&encoded).unwrap(), expected);
+    let decoded = decode_metal_backend_abi(&encoded).unwrap();
+    assert_eq!(encode_metal_backend_abi(&decoded).unwrap(), encoded);
+    assert_eq!(decoded, expected);
 }
 
 #[test]
@@ -57,7 +64,10 @@ fn codec_round_trips_final_entry_with_only_a_binding_collection() {
     entry.immediate_data_size = None;
     entry.sizes_buffer_slot = None;
     entry.immediates_buffer_slot = None;
+    entry.bindings[0].buffer = None;
+    entry.bindings[0].texture = Some(0);
     entry.sized_bindings.clear();
+    entry.buffer_binding_requirements.clear();
     entry.function_constant_ids.clear();
     entry.baked_constants.clear();
 

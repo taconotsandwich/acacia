@@ -3,8 +3,9 @@ use std::process::{Command, Output};
 use std::sync::Arc;
 
 use acacia_rhi_metal::{
-    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalEntryPointAbi,
-    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement,
+    MetalEntryPointAbi, MetalSizedBinding, MetalTarget, MetalTargetEnvironment,
+    MetalTargetPlatform,
 };
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
@@ -129,6 +130,15 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
                 binding: binding.binding,
             })
             .collect::<Vec<_>>();
+        let buffer_binding_requirements = metadata
+            .buffer_binding_requirements
+            .iter()
+            .map(|requirement| MetalBufferBindingRequirement {
+                group: requirement.binding.group,
+                binding: requirement.binding.binding,
+                minimum_size: requirement.minimum_size,
+            })
+            .collect();
         entry_points.push(MetalEntryPointAbi {
             id: logical.id,
             entry_point: logical.name.clone(),
@@ -151,6 +161,7 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
                 .map(u16::from),
             bindings,
             sized_bindings,
+            buffer_binding_requirements,
             function_constant_ids: Vec::new(),
             baked_constants: Vec::new(),
         });

@@ -1,4 +1,4 @@
-use std::ptr;
+use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
     BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice, RhiError, RhiFuture,
@@ -138,12 +138,12 @@ impl MetalDevice {
             })?;
         let destination = NativeBuffer {
             value,
-            descriptor: acacia_rhi::BufferDescriptor {
+            descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                 label: Some("Metal readback staging".to_string()),
                 size,
                 usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
                 memory: MemoryIntent::CpuReadback,
-            },
+            }),
         };
         let command_buffer = self.serialized(|| {
             let command_buffer =

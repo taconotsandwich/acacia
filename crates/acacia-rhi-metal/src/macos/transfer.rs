@@ -1,4 +1,4 @@
-use std::ptr;
+use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
     BufferUsages, Extent3d, MemoryIntent, QueryType, RhiError, RhiResult, TextureAspect,
@@ -280,12 +280,12 @@ impl MetalDevice {
         value.setLabel(Some(&NSString::from_str(label)));
         Ok(NativeBuffer {
             value,
-            descriptor: acacia_rhi::BufferDescriptor {
+            descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                 label: Some(label.to_string()),
                 size: data.len() as u64,
                 usage: BufferUsages::COPY_SRC,
                 memory: MemoryIntent::CpuWriteOnce,
-            },
+            }),
         })
     }
 }

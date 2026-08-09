@@ -1,5 +1,6 @@
 mod common;
 mod compute;
+mod resolver;
 mod submission;
 mod transfer;
 
@@ -60,6 +61,12 @@ pub use pipeline::{
     validate_compute_workgroup, validate_multiview, validate_pipeline_layouts,
     validate_render_pipeline, validate_stage_binding_limits,
 };
+pub use resolver::{
+    BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
+    ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
+    ResolvedTexture, ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange,
+    ValidationResolver,
+};
 pub use resource::{
     validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
     validate_texture_view, ValidatedTextureView,
@@ -79,6 +86,9 @@ mod pass_tests;
 #[cfg(test)]
 #[path = "tests/pipeline.rs"]
 mod pipeline_tests;
+#[cfg(test)]
+#[path = "tests/resolver.rs"]
+mod resolver_tests;
 #[cfg(test)]
 #[path = "tests/resource.rs"]
 mod resource_tests;

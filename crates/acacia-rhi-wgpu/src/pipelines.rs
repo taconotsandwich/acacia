@@ -1,4 +1,4 @@
-use std::num::NonZeroU32;
+use std::{num::NonZeroU32, sync::Arc};
 
 use acacia_rhi::{
     validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
@@ -31,7 +31,10 @@ impl WgpuDevice {
             .collect();
         let layouts = layouts?;
         let layout_refs: Vec<_> = layouts.iter().map(|layout| Some(&layout.value)).collect();
-        let layout_descriptors: Vec<_> = layouts.iter().map(|layout| &layout.descriptor).collect();
+        let layout_descriptors: Vec<_> = layouts
+            .iter()
+            .map(|layout| layout.descriptor.as_ref())
+            .collect();
         validate_pipeline_layouts(
             "render pipeline",
             &layout_descriptors,
@@ -219,10 +222,10 @@ impl WgpuDevice {
             });
         Ok(self.render_pipelines.lock().insert(NativeRenderPipeline {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             layout: NativePipelineLayoutMetadata {
                 bind_group_layouts: descriptor.bind_group_layouts.clone(),
-                binding_requirements,
+                binding_requirements: Arc::from(binding_requirements),
                 immediate_size,
             },
         }))
@@ -240,7 +243,10 @@ impl WgpuDevice {
             .collect();
         let layouts = layouts?;
         let layout_refs: Vec<_> = layouts.iter().map(|layout| Some(&layout.value)).collect();
-        let layout_descriptors: Vec<_> = layouts.iter().map(|layout| &layout.descriptor).collect();
+        let layout_descriptors: Vec<_> = layouts
+            .iter()
+            .map(|layout| layout.descriptor.as_ref())
+            .collect();
         validate_pipeline_layouts(
             "compute pipeline",
             &layout_descriptors,
@@ -293,9 +299,10 @@ impl WgpuDevice {
             });
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
             value,
+            descriptor: Arc::new(descriptor.clone()),
             layout: NativePipelineLayoutMetadata {
                 bind_group_layouts: descriptor.bind_group_layouts.clone(),
-                binding_requirements,
+                binding_requirements: Arc::from(binding_requirements),
                 immediate_size,
             },
         }))

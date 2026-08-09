@@ -1,8 +1,8 @@
 use std::{collections::HashMap, ffi::c_void, ptr::NonNull};
 
-use acacia_rhi::{BindingType, RhiError, RhiResult, ShaderStage};
+use acacia_rhi::{RhiError, RhiResult, ShaderStage};
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{MTLBuffer, MTLComputeCommandEncoder, MTLRenderCommandEncoder};
+use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
 use crate::MetalEntryPointAbi;
 
@@ -15,78 +15,44 @@ pub(crate) struct BoundGroup {
 }
 
 impl BoundGroup {
-    pub(crate) fn new(
-        group: NativeBindGroup,
-        dynamic_offsets: &[u32],
-        uniform_alignment: u32,
-        storage_alignment: u32,
-    ) -> RhiResult<Self> {
-        let mut dynamic_entries: Vec<_> = group
-            .layout
-            .descriptor
-            .entries
-            .iter()
-            .filter_map(|entry| match entry.ty {
-                BindingType::Buffer {
-                    ty,
-                    has_dynamic_offset: true,
-                    ..
-                } => Some((entry.binding, ty)),
-                _ => None,
-            })
-            .collect();
-        dynamic_entries.sort_unstable_by_key(|(binding, _)| *binding);
-        if dynamic_entries.len() != dynamic_offsets.len() {
+    pub(crate) fn new(group: NativeBindGroup, dynamic_offsets: &[u32]) -> RhiResult<Self> {
+        if group.dynamic_bindings.len() != dynamic_offsets.len() {
             return Err(RhiError::InvalidDescriptor {
                 object: "bind group command",
                 reason: format!(
                     "expected {} dynamic offsets, received {}",
-                    dynamic_entries.len(),
+                    group.dynamic_bindings.len(),
                     dynamic_offsets.len()
                 ),
             });
         }
-        let mut resolved = HashMap::with_capacity(dynamic_entries.len());
-        for ((binding, ty), offset) in dynamic_entries
-            .into_iter()
-            .zip(dynamic_offsets.iter().copied())
-        {
-            let alignment = match ty {
-                acacia_rhi::BufferBindingType::Uniform => uniform_alignment,
-                acacia_rhi::BufferBindingType::Storage { .. } => storage_alignment,
-            };
-            if offset % alignment != 0 {
+        let mut resolved = HashMap::with_capacity(group.dynamic_bindings.len());
+        for (binding, offset) in group.dynamic_bindings.iter().zip(dynamic_offsets) {
+            let offset = u64::from(*offset);
+            if binding.alignment == 0 || !offset.is_multiple_of(binding.alignment) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "bind group command",
                     reason: format!(
-                        "dynamic offset for binding {binding} is not {alignment}-byte aligned"
+                        "dynamic offset for binding {} is not {}-byte aligned",
+                        binding.binding, binding.alignment
                     ),
                 });
             }
-            resolved.insert(binding, u64::from(offset));
-        }
-        for entry in group.entries.iter() {
-            if let NativeBindingResource::Buffer {
-                value,
-                offset,
-                size,
-            } = &entry.resource
+            if binding
+                .base_offset
+                .checked_add(offset)
+                .and_then(|value| value.checked_add(binding.binding_size))
+                .is_none_or(|end| end > binding.buffer_size)
             {
-                let dynamic = resolved.get(&entry.binding).copied().unwrap_or(0);
-                if offset
-                    .checked_add(dynamic)
-                    .and_then(|value| value.checked_add(*size))
-                    .is_none_or(|end| end > value.length() as u64)
-                {
-                    return Err(RhiError::InvalidDescriptor {
-                        object: "bind group command",
-                        reason: format!(
-                            "dynamic offset moves binding {} out of bounds",
-                            entry.binding
-                        ),
-                    });
-                }
+                return Err(RhiError::InvalidDescriptor {
+                    object: "bind group command",
+                    reason: format!(
+                        "dynamic offset moves binding {} out of bounds",
+                        binding.binding
+                    ),
+                });
             }
+            resolved.insert(binding.binding, offset);
         }
         Ok(Self {
             group,

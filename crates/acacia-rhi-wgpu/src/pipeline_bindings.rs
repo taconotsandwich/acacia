@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use acacia_rhi::{
-    BindGroupLayoutDescriptor, BindingType, RhiError, RhiResult, SamplerBindingType, ShaderStage,
-    ShaderStages, TextureSampleType,
+    validation::ShaderBindingRequirement, BindGroupLayoutDescriptor, BindingType, RhiError,
+    RhiResult, SamplerBindingType, ShaderStage, ShaderStages, TextureSampleType,
 };
 
 use crate::{
@@ -12,13 +12,6 @@ use crate::{
         ShaderTextureClass,
     },
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct PipelineBindingRequirement {
-    pub(crate) group: u32,
-    pub(crate) binding: u32,
-    pub(crate) minimum_buffer_size: Option<u64>,
-}
 
 #[derive(Clone, Copy)]
 struct MergedBinding {
@@ -30,7 +23,7 @@ pub(crate) fn validate_shader_bindings(
     object: &'static str,
     layouts: &[&BindGroupLayoutDescriptor],
     stages: &[(&PreparedShaderStage, ShaderStage)],
-) -> RhiResult<Vec<PipelineBindingRequirement>> {
+) -> RhiResult<Vec<ShaderBindingRequirement>> {
     let mut expected = BTreeMap::new();
     let mut sampling_pairs = Vec::new();
     for (stage, shader_stage) in stages {
@@ -112,7 +105,7 @@ pub(crate) fn validate_shader_bindings(
         }
         let minimum_buffer_size =
             validate_binding_type(object, *key, expected.binding.ty, entry.ty)?;
-        requirements.push(PipelineBindingRequirement {
+        requirements.push(ShaderBindingRequirement {
             group: key.group,
             binding: key.binding,
             minimum_buffer_size,

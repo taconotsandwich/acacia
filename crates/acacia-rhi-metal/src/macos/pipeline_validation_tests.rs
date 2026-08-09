@@ -44,6 +44,7 @@ fn immediate_abi(size: Option<u32>) -> MetalEntryPointAbi {
         immediates_buffer_slot: size.map(|_| 0),
         bindings: Vec::new(),
         sized_bindings: Vec::new(),
+        buffer_binding_requirements: Vec::new(),
         function_constant_ids: Vec::new(),
         baked_constants: Vec::new(),
     }

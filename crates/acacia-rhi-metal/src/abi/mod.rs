@@ -63,6 +63,13 @@ pub struct MetalSizedBinding {
     pub binding: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MetalBufferBindingRequirement {
+    pub group: u32,
+    pub binding: u32,
+    pub minimum_size: u64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MetalEntryPointAbi {
     pub id: ShaderEntryPointId,
@@ -77,6 +84,7 @@ pub struct MetalEntryPointAbi {
     pub immediates_buffer_slot: Option<u16>,
     pub bindings: Vec<MetalBindingMap>,
     pub sized_bindings: Vec<MetalSizedBinding>,
+    pub buffer_binding_requirements: Vec<MetalBufferBindingRequirement>,
     pub function_constant_ids: Vec<u32>,
     /// Logical constants already specialized into this metallib symbol.
     /// Pipeline creation must still provide the same values so a backend swap

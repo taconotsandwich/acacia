@@ -201,7 +201,7 @@ impl WgpuDevice {
             current_surface_texture(surface.owned.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
             value: native_frame.texture.clone(),
-            descriptor: TextureDescriptor {
+            descriptor: Arc::new(TextureDescriptor {
                 label: Some("surface frame".into()),
                 size: Extent3d {
                     width: configuration.width,
@@ -215,7 +215,7 @@ impl WgpuDevice {
                 usage: configuration.usage,
                 memory: MemoryIntent::GpuOnly,
                 view_formats: configuration.view_formats.clone(),
-            },
+            }),
             surface_frame: None,
         });
         let token = self.surface_frames.lock().insert(NativeSurfaceFrame {

@@ -10,6 +10,7 @@ mod pipeline_validation;
 mod pipelines;
 mod render;
 mod render_support;
+mod resolver;
 mod resource_creation;
 mod resource_validation;
 mod resources;

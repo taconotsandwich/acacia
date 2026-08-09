@@ -15,6 +15,7 @@ mod pipeline_bindings;
 mod pipeline_shader;
 mod pipelines;
 mod preflight;
+mod resolver;
 mod resources;
 mod shader_artifact;
 mod shader_reflection;

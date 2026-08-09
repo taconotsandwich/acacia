@@ -39,7 +39,9 @@ impl MetalDevice {
                     let selected = self.compute_pipelines.lock().get(*handle)?.clone();
                     encoder.setComputePipelineState(&selected.value);
                     immediates.resize(
-                        immediates.len().max(selected.immediate_data_size as usize),
+                        immediates
+                            .len()
+                            .max(selected.descriptor.immediate_data_size as usize),
                         0,
                     );
                     pipeline = Some(selected);
@@ -50,18 +52,7 @@ impl MetalDevice {
                     dynamic_offsets,
                 } => {
                     let group = self.bind_groups.lock().get(*bind_group)?.clone();
-                    let bound = BoundGroup::new(
-                        group,
-                        dynamic_offsets,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_uniform_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_storage_buffer_offset_alignment,
-                    )?;
+                    let bound = BoundGroup::new(group, dynamic_offsets)?;
                     let destination = groups.get_mut(*index as usize).ok_or_else(|| {
                         invalid(
                             operation,
@@ -91,11 +82,16 @@ impl MetalDevice {
                         &encoder,
                         &pipeline.abi,
                         &groups,
-                        &immediates[..pipeline.immediate_data_size as usize],
+                        &immediates[..pipeline.descriptor.immediate_data_size as usize],
                     )?;
                     encoder.dispatchThreadgroups_threadsPerThreadgroup(
                         mtl_size(*counts),
-                        mtl_size(pipeline.workgroup_size),
+                        mtl_size(
+                            pipeline
+                                .abi
+                                .workgroup_size
+                                .expect("validated Metal compute ABI"),
+                        ),
                     );
                 }
                 ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
@@ -122,10 +118,10 @@ impl MetalDevice {
                         &encoder,
                         &pipeline.abi,
                         &groups,
-                        &immediates[..pipeline.immediate_data_size as usize],
+                        &immediates[..pipeline.descriptor.immediate_data_size as usize],
                     )?;
                     unsafe {
-                        encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(&buffer.value, *offset as usize, mtl_size(pipeline.workgroup_size));
+                        encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(&buffer.value, *offset as usize, mtl_size(pipeline.abi.workgroup_size.expect("validated Metal compute ABI")));
                     }
                 }
             }

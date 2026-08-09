@@ -354,7 +354,7 @@ fn validate_bound_groups(
             )));
         }
     }
-    for requirement in &layout.binding_requirements {
+    for requirement in layout.binding_requirements.iter() {
         let group = groups
             .get(requirement.group as usize)
             .and_then(Option::as_ref)

@@ -1,8 +1,11 @@
 use std::num::NonZeroU64;
 
-use acacia_rhi::{BindingType, BufferBindingType, GraphicsCapabilities, RhiError, RhiResult};
+use acacia_rhi::{
+    validation::DynamicBinding, BindingType, BufferBindingType, GraphicsCapabilities, RhiError,
+    RhiResult,
+};
 
-use crate::device::{NativeBuffer, NativeDynamicBinding, NativeSampler, NativeTextureView};
+use crate::device::{NativeBuffer, NativeSampler, NativeTextureView};
 
 pub(super) struct PreparedBuffer {
     pub(super) handle: acacia_rhi::BufferHandle,
@@ -44,7 +47,7 @@ impl PreparedResource {
         &self,
         layout: &acacia_rhi::BindGroupLayoutEntry,
         capabilities: &GraphicsCapabilities,
-    ) -> RhiResult<NativeDynamicBinding> {
+    ) -> RhiResult<DynamicBinding> {
         let Self::Buffer(value) = self else {
             return Err(invalid(
                 "bind group",
@@ -62,7 +65,7 @@ impl PreparedResource {
                 u64::from(capabilities.limits.min_storage_buffer_offset_alignment)
             }
         };
-        Ok(NativeDynamicBinding {
+        Ok(DynamicBinding {
             binding: layout.binding,
             base_offset: value.offset,
             binding_size: value.effective_size,

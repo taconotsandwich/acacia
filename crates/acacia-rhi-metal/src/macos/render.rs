@@ -73,7 +73,7 @@ impl MetalDevice {
                     immediate_data.resize(
                         immediate_data
                             .len()
-                            .max(selected.immediate_data_size as usize),
+                            .max(selected.descriptor.immediate_data_size as usize),
                         0,
                     );
                     pipeline = Some(selected);
@@ -84,18 +84,7 @@ impl MetalDevice {
                     dynamic_offsets,
                 } => {
                     let group = self.bind_groups.lock().get(*bind_group)?.clone();
-                    let bound = BoundGroup::new(
-                        group,
-                        dynamic_offsets,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_uniform_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_storage_buffer_offset_alignment,
-                    )?;
+                    let bound = BoundGroup::new(group, dynamic_offsets)?;
                     let destination = groups.get_mut(*index as usize).ok_or_else(|| {
                         invalid(
                             operation,
@@ -201,7 +190,7 @@ impl MetalDevice {
                     )?;
                     unsafe {
                         encoder.drawPrimitives_vertexStart_vertexCount_instanceCount_baseInstance(
-                            primitive_type(pipeline.primitive.topology),
+                            primitive_type(pipeline.descriptor.primitive.topology),
                             vertices.start as usize,
                             vertices.len(),
                             instances.len(),
@@ -235,7 +224,7 @@ impl MetalDevice {
                         &immediate_data,
                     )?;
                     unsafe {
-                        encoder.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(primitive_type(pipeline.primitive.topology), indices.len(), index_type(index.format), &index.buffer.value, offset as usize, instances.len(), *base_vertex as isize, instances.start as usize);
+                        encoder.drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance(primitive_type(pipeline.descriptor.primitive.topology), indices.len(), index_type(index.format), &index.buffer.value, offset as usize, instances.len(), *base_vertex as isize, instances.start as usize);
                     }
                 }
                 RenderCommand::DrawIndirect { buffer, offset } => {
@@ -250,7 +239,7 @@ impl MetalDevice {
                     )?;
                     unsafe {
                         encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
-                            primitive_type(pipeline.primitive.topology),
+                            primitive_type(pipeline.descriptor.primitive.topology),
                             &indirect.value,
                             *offset as usize,
                         );
@@ -288,7 +277,7 @@ impl MetalDevice {
                     for draw in 0..*count {
                         unsafe {
                             encoder.drawPrimitives_indirectBuffer_indirectBufferOffset(
-                                primitive_type(pipeline.primitive.topology),
+                                primitive_type(pipeline.descriptor.primitive.topology),
                                 &indirect.value,
                                 (*offset + u64::from(draw) * 16) as usize,
                             );
@@ -358,7 +347,11 @@ impl MetalDevice {
             };
             let view = self.texture_views.lock().get(attachment.view)?.clone();
             require_attachment(&view, false)?;
-            validate_transient_ops(view.descriptor.memory, attachment.ops, "color attachment")?;
+            validate_transient_ops(
+                view.texture_descriptor.memory,
+                attachment.ops,
+                "color attachment",
+            )?;
             extent = merge_extent(extent, &view)?;
             let resolve = attachment
                 .resolve_target
@@ -384,7 +377,7 @@ impl MetalDevice {
                     alpha: color.a,
                 });
             }
-            colors.push(Some((view.format, view.descriptor.sample_count)));
+            colors.push(Some((view.format, view.texture_descriptor.sample_count)));
         }
         let depth_stencil = packet
             .descriptor
@@ -395,7 +388,7 @@ impl MetalDevice {
                 validate_depth_attachment(&view, attachment)?;
                 extent = merge_extent(extent, &view)?;
                 configure_depth_attachment(&descriptor, &view, attachment);
-                Ok::<_, RhiError>((view.format, view.descriptor.sample_count))
+                Ok::<_, RhiError>((view.format, view.texture_descriptor.sample_count))
             })
             .transpose()?;
         let query = packet
@@ -501,7 +494,7 @@ impl MetalDevice {
         let indirect = self.resolve_indirect(indirect_handle, offset, 20)?;
         bind_draw_state(encoder, pipeline, groups, vertex_buffers, immediate_data)?;
         unsafe {
-            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.primitive.topology), index_type(index.format), &index.buffer.value, index.offset as usize, &indirect.value, offset as usize);
+            encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), &index.buffer.value, index.offset as usize, &indirect.value, offset as usize);
         }
         Ok(())
     }

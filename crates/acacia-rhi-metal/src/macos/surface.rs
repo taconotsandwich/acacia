@@ -185,7 +185,7 @@ impl MetalDevice {
         };
         let texture = self.textures.lock().insert(NativeTexture {
             value,
-            descriptor: texture_descriptor,
+            descriptor: Arc::new(texture_descriptor),
             surface_frame: None,
         });
         let token = self.surface_frames.lock().insert(NativeSurfaceFrame {
