@@ -264,7 +264,6 @@ pub(crate) fn buffer_usages(value: BufferUsages) -> wgpu::BufferUsages {
     let mut usages = wgpu::BufferUsages::empty();
     for (source, target) in [
         (BufferUsages::MAP_READ, wgpu::BufferUsages::MAP_READ),
-        (BufferUsages::MAP_WRITE, wgpu::BufferUsages::MAP_WRITE),
         (BufferUsages::COPY_SRC, wgpu::BufferUsages::COPY_SRC),
         (BufferUsages::COPY_DST, wgpu::BufferUsages::COPY_DST),
         (BufferUsages::INDEX, wgpu::BufferUsages::INDEX),

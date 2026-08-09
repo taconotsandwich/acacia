@@ -347,7 +347,6 @@ impl TerrainGpuStorage {
                 size: needed_bytes as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.slot_map_grid_size = grid_size;
             self.slot_map_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
@@ -426,7 +425,6 @@ impl TerrainGpuStorage {
             label: Some("acacia.terrain.hole_mask"),
             size: needed_bytes,
             usage: acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         // Zero-fill so every slot starts with "no holes". Subsequent
         // tile uploads overwrite the slot's word-range via

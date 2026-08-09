@@ -432,7 +432,6 @@ impl RenderFeature for GpuCullFeature {
                     label: Some("gpu_cull_params"),
                     size: std::mem::size_of::<CullParamsGpu>() as u64,
                     usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
                 }) else {
                     return;
                 };

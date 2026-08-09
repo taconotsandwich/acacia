@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp,
-    PrimitiveTopology, RhiError, RhiResult, StoreOp, TextureFormat, TextureUsages,
+    AttachmentOps, ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp,
+    MemoryIntent, PrimitiveTopology, RhiError, RhiResult, StoreOp, TextureFormat, TextureUsages,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
@@ -172,6 +172,46 @@ pub(super) fn validate_resolve(
                 reason: "resolve attachment is incompatible".to_string(),
             });
         }
+        validate_transient_resolve_destination(resolve.descriptor.memory)?;
+    }
+    Ok(())
+}
+pub(super) fn validate_transient_ops<T: Copy>(
+    memory: MemoryIntent,
+    ops: AttachmentOps<T>,
+    object: &'static str,
+) -> RhiResult<()> {
+    if memory == MemoryIntent::TransientAttachment
+        && (!matches!(ops.load, LoadOp::Clear(_)) || ops.store != StoreOp::Discard)
+    {
+        return Err(RhiError::UsageMismatch {
+            reason: format!("transient {object} requires clear-load and discard-store operations"),
+        });
+    }
+    Ok(())
+}
+fn validate_transient_depth_aspects(
+    memory: MemoryIntent,
+    selected_depth: bool,
+    writes_depth: bool,
+    selected_stencil: bool,
+    writes_stencil: bool,
+) -> RhiResult<()> {
+    if memory == MemoryIntent::TransientAttachment
+        && (selected_depth && !writes_depth || selected_stencil && !writes_stencil)
+    {
+        return Err(RhiError::UsageMismatch {
+            reason: "transient depth/stencil attachments cannot leave an aspect read-only"
+                .to_string(),
+        });
+    }
+    Ok(())
+}
+fn validate_transient_resolve_destination(memory: MemoryIntent) -> RhiResult<()> {
+    if memory == MemoryIntent::TransientAttachment {
+        return Err(RhiError::UsageMismatch {
+            reason: "a transient attachment cannot be a resolve target".to_string(),
+        });
     }
     Ok(())
 }
@@ -193,6 +233,8 @@ pub(super) fn validate_depth_attachment(
             | TextureFormat::Depth24PlusStencil8
             | TextureFormat::Depth32FloatStencil8
     );
+    let selected_depth = has_depth && view.aspect != acacia_rhi::TextureAspect::StencilOnly;
+    let selected_stencil = has_stencil && view.aspect != acacia_rhi::TextureAspect::DepthOnly;
     if attachment.depth_ops.is_none() && attachment.stencil_ops.is_none()
         || attachment.depth_ops.is_some()
             && (!has_depth || view.aspect == acacia_rhi::TextureAspect::StencilOnly)
@@ -203,6 +245,19 @@ pub(super) fn validate_depth_attachment(
             object: "render pass",
             reason: "depth/stencil operations do not match the attachment aspect".to_string(),
         });
+    }
+    validate_transient_depth_aspects(
+        view.descriptor.memory,
+        selected_depth,
+        attachment.depth_ops.is_some(),
+        selected_stencil,
+        attachment.stencil_ops.is_some(),
+    )?;
+    if let Some(ops) = attachment.depth_ops {
+        validate_transient_ops(view.descriptor.memory, ops, "depth attachment")?;
+    }
+    if let Some(ops) = attachment.stencil_ops {
+        validate_transient_ops(view.descriptor.memory, ops, "stencil attachment")?;
     }
     Ok(())
 }
@@ -325,6 +380,49 @@ pub(super) fn invalid(operation: usize, command: usize, reason: impl Into<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transient_render_attachment_regression_enforces_all_four_rules() {
+        // Old wgpu rejected all four invalid cases; old Metal accepted all four.
+        let clear_discard = AttachmentOps {
+            load: LoadOp::Clear(0.0_f32),
+            store: StoreOp::Discard,
+        };
+        assert!(validate_transient_ops(
+            MemoryIntent::TransientAttachment,
+            AttachmentOps::<f32> {
+                load: LoadOp::Load,
+                store: StoreOp::Discard,
+            },
+            "color attachment",
+        )
+        .is_err());
+        assert!(validate_transient_ops(
+            MemoryIntent::TransientAttachment,
+            AttachmentOps {
+                load: LoadOp::Clear(0.0_f32),
+                store: StoreOp::Store,
+            },
+            "color attachment",
+        )
+        .is_err());
+        assert!(validate_transient_depth_aspects(
+            MemoryIntent::TransientAttachment,
+            true,
+            false,
+            false,
+            false,
+        )
+        .is_err());
+        assert!(validate_transient_resolve_destination(MemoryIntent::TransientAttachment).is_err());
+        assert!(validate_transient_ops(
+            MemoryIntent::TransientAttachment,
+            clear_discard,
+            "depth attachment",
+        )
+        .is_ok());
+    }
+
     #[test]
     fn topology_translation_preserves_strips() {
         assert_eq!(

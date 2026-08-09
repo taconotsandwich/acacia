@@ -54,7 +54,6 @@ impl UiGpuBuffers {
                 size: size.max(VIEW_MATRIX_SIZE),
                 usage: acacia_gpu::api::BufferUsages::UNIFORM
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.view_capacity = capacity;
             self.view_stride = pipeline_res.view_matrix_stride;
@@ -69,7 +68,6 @@ impl UiGpuBuffers {
                 size: (capacity * RECT_INSTANCE_SIZE) as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.rect_capacity = capacity;
             changed = true;
@@ -83,7 +81,6 @@ impl UiGpuBuffers {
                 size: (capacity * INSTANCE_SIZE) as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.text_capacity = capacity;
             changed = true;
@@ -97,7 +94,6 @@ impl UiGpuBuffers {
                 size: (capacity * INSTANCE_SIZE) as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.shadow_capacity = capacity;
             changed = true;
@@ -111,7 +107,6 @@ impl UiGpuBuffers {
                 size: (capacity * INSTANCE_SIZE) as u64,
                 usage: acacia_gpu::api::BufferUsages::STORAGE
                     | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?);
             self.image_capacity = capacity;
             changed = true;

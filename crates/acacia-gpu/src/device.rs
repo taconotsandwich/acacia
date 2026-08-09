@@ -220,7 +220,6 @@ impl GpuDevice {
             label: descriptor.label,
             size,
             usage: descriptor.usage | acacia_rhi::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         };
         let buffer =
             self.create_buffer_with_memory(&descriptor, Some(MemoryIntent::CpuWriteOnce))?;
@@ -503,7 +502,6 @@ impl GpuDevice {
             label: Some("buffer readback staging"),
             size: copy_size,
             usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-            mapped_at_creation: false,
         })?;
         let mut encoder = self.create_command_encoder(&CommandEncoderDescriptor {
             label: Some("buffer readback copy"),

@@ -29,14 +29,24 @@ pub(super) fn validate_buffer_descriptor(
             reason: "usage must not be empty".to_string(),
         });
     }
-    if descriptor
-        .usage
-        .intersects(BufferUsages::MAP_READ | BufferUsages::MAP_WRITE)
-        && descriptor.memory == MemoryIntent::GpuOnly
-    {
+    if descriptor.usage.contains(BufferUsages::MAP_READ) {
+        if !(BufferUsages::MAP_READ | BufferUsages::COPY_DST).contains(descriptor.usage) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer",
+                reason: "MAP_READ may only be combined with COPY_DST".to_string(),
+            });
+        }
+        if descriptor.memory != MemoryIntent::CpuReadback {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer",
+                reason: "MAP_READ requires CpuReadback memory".to_string(),
+            });
+        }
+    }
+    if descriptor.memory == MemoryIntent::TransientAttachment {
         return Err(RhiError::InvalidDescriptor {
             object: "buffer",
-            reason: "mapped usage requires host-visible memory".to_string(),
+            reason: "transient attachment memory is only valid for textures".to_string(),
         });
     }
     Ok(())
@@ -497,6 +507,49 @@ mod memory_policy_tests {
     use super::*;
 
     #[test]
+    fn mapped_read_buffer_regression_requires_copy_dst_and_cpu_readback() {
+        // Old wgpu enforced the usage subset but ignored intent; old Metal rejected only
+        // GpuOnly intent and allowed any mapped usage combination.
+        let descriptor = |usage, memory| BufferDescriptor {
+            label: None,
+            size: 16,
+            usage,
+            memory,
+        };
+
+        assert!(validate_buffer_descriptor(
+            &descriptor(
+                BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+                MemoryIntent::CpuReadback,
+            ),
+            1024,
+        )
+        .is_ok());
+        for invalid in [
+            descriptor(BufferUsages::MAP_READ, MemoryIntent::CpuWriteOften),
+            descriptor(
+                BufferUsages::MAP_READ | BufferUsages::VERTEX,
+                MemoryIntent::CpuReadback,
+            ),
+        ] {
+            assert!(validate_buffer_descriptor(&invalid, 1024).is_err());
+        }
+    }
+
+    #[test]
+    fn transient_attachment_buffer_regression_is_rejected() {
+        // Old wgpu rejected this descriptor; old Metal accepted it as private storage.
+        let descriptor = BufferDescriptor {
+            label: None,
+            size: 16,
+            usage: BufferUsages::COPY_DST,
+            memory: MemoryIntent::TransientAttachment,
+        };
+
+        assert!(validate_buffer_descriptor(&descriptor, 1024).is_err());
+    }
+
+    #[test]
     fn cpu_visible_resources_use_managed_storage_only_for_separate_memory() {
         for intent in [
             MemoryIntent::CpuWriteOnce,
@@ -556,15 +609,15 @@ mod memory_policy_tests {
 
     #[test]
     fn gpu_only_resources_remain_private_on_every_memory_topology() {
+        assert_eq!(
+            buffer_resource_options(MemoryIntent::GpuOnly, Some(AddressSpace::Unified)),
+            MTLResourceOptions::StorageModePrivate
+        );
+        assert_eq!(
+            buffer_resource_options(MemoryIntent::GpuOnly, Some(AddressSpace::Separate)),
+            MTLResourceOptions::StorageModePrivate
+        );
         for intent in [MemoryIntent::GpuOnly, MemoryIntent::TransientAttachment] {
-            assert_eq!(
-                buffer_resource_options(intent, Some(AddressSpace::Unified)),
-                MTLResourceOptions::StorageModePrivate
-            );
-            assert_eq!(
-                buffer_resource_options(intent, Some(AddressSpace::Separate)),
-                MTLResourceOptions::StorageModePrivate
-            );
             assert_eq!(
                 texture_storage_mode(intent, Some(AddressSpace::Unified)),
                 MTLStorageMode::Private

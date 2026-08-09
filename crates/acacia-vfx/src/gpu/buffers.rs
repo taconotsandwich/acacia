@@ -379,7 +379,6 @@ impl BufferPool {
                 label: Some(label),
                 size,
                 usage,
-                mapped_at_creation: false,
             },
         )?))
     }

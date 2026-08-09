@@ -128,13 +128,11 @@ impl EmitterGeometry {
             label: Some("acacia.particles.geometry_vb"),
             size: vertex_capacity as u64 * std::mem::size_of::<VfxGeometryVertex>() as u64,
             usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         let index_buffer = gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.particles.geometry_ib"),
             size: index_capacity as u64 * std::mem::size_of::<u32>() as u64,
             usage: acacia_gpu::api::BufferUsages::INDEX | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         Ok(Self {
             vertex_buffer,
@@ -361,7 +359,6 @@ impl VfxRenderResources {
                 label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
                 usage: acacia_gpu::api::BufferUsages::VERTEX | acacia_gpu::api::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })?;
             self.emitter_instances.insert(
                 key,

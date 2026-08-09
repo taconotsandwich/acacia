@@ -51,13 +51,43 @@ impl Color {
     };
 }
 
+/// Describes the expected access pattern of a resource without selecting its placement.
+///
+/// A buffer `MAP_*` usage bit is the only declaration that requires a host-visible
+/// allocation. It does not require coherent, cached, or device-local host-visible memory;
+/// those remain backend allocator choices and may vary per adapter. Non-coherent memory is
+/// valid when the backend performs the required flushes and invalidations.
+///
+/// Without a map usage bit, a CPU-oriented intent is only a hint. The backend may place the
+/// resource in device-local memory and satisfy writes through its own staging. When a map bit
+/// is present, the intent must match its direction: [`BufferUsages::MAP_READ`] requires
+/// [`MemoryIntent::CpuReadback`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryIntent {
+    /// Hints that the resource is expected to be accessed only by the GPU.
+    ///
+    /// This is not a placement guarantee.
     GpuOnly,
+    /// Hints that CPU-provided data will be written once or infrequently.
+    ///
+    /// Without a map usage bit, the backend may use device-local memory and internal staging.
     CpuWriteOnce,
+    /// Hints that CPU-provided data will be written often.
+    ///
+    /// Without a map usage bit, the backend may use device-local memory and internal staging.
     CpuWriteOften,
+    /// Hints that the resource's data will be read back by the CPU.
+    ///
+    /// [`BufferUsages::MAP_READ`] requires this intent. Without that usage bit, this intent does
+    /// not require a host-visible allocation.
     CpuReadback,
+    /// Promises that a texture is used only as a transient attachment.
+    ///
+    /// This variant is texture-only and is a semantic promise, not a placement guarantee. The
+    /// backend should prefer lazily allocated memory where available and silently fall back to
+    /// ordinary device-local memory where it is not; unavailable lazy allocation must never make
+    /// resource creation fail.
     TransientAttachment,
 }
 
@@ -96,7 +126,7 @@ bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
     pub struct BufferUsages: u32 {
         const MAP_READ = 1 << 0;
-        const MAP_WRITE = 1 << 1;
+        // Bit 1 is reserved because serialized buffer descriptors may carry raw usage bits.
         const COPY_SRC = 1 << 2;
         const COPY_DST = 1 << 3;
         const INDEX = 1 << 4;

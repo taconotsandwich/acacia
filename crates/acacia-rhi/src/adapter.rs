@@ -42,12 +42,20 @@ pub enum DeviceClass {
     Unknown,
 }
 
+/// Describes the relationship between an adapter's CPU and GPU address spaces.
+///
+/// This is a descriptive fact about the adapter, not an allocation instruction. Core validation
+/// must not branch on it to decide resource placement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AddressSpace {
+    /// The CPU and GPU use a unified address space.
     Unified,
+    /// The CPU and GPU use separate address spaces.
     Separate,
+    /// The adapter exposes a mixture of unified and separate address spaces.
     Mixed,
+    /// The relationship between the CPU and GPU address spaces is unknown.
     Unknown,
 }
 

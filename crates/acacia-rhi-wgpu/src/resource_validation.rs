@@ -22,20 +22,30 @@ pub(crate) fn validate_buffer_descriptor(
             supported: capabilities.limits.max_buffer_size,
         });
     }
-    let write_mismatch = descriptor.usage.contains(BufferUsages::MAP_WRITE)
-        && !(BufferUsages::MAP_WRITE | BufferUsages::COPY_SRC).contains(descriptor.usage);
-    let read_mismatch = descriptor.usage.contains(BufferUsages::MAP_READ)
-        && !(BufferUsages::MAP_READ | BufferUsages::COPY_DST).contains(descriptor.usage);
-    if write_mismatch || read_mismatch {
-        return Err(invalid(
-            "buffer",
-            "mapped usage may only be combined with its matching copy usage",
-        ));
-    }
+    validate_mapped_buffer_descriptor(descriptor)?;
     if descriptor.memory == MemoryIntent::TransientAttachment {
         return Err(invalid(
             "buffer",
             "transient attachment memory is only valid for textures",
+        ));
+    }
+    Ok(())
+}
+
+fn validate_mapped_buffer_descriptor(descriptor: &BufferDescriptor) -> RhiResult<()> {
+    if !descriptor.usage.contains(BufferUsages::MAP_READ) {
+        return Ok(());
+    }
+    if !(BufferUsages::MAP_READ | BufferUsages::COPY_DST).contains(descriptor.usage) {
+        return Err(invalid(
+            "buffer",
+            "MAP_READ may only be combined with COPY_DST",
+        ));
+    }
+    if descriptor.memory != MemoryIntent::CpuReadback {
+        return Err(invalid(
+            "buffer",
+            "MAP_READ requires CpuReadback memory intent",
         ));
     }
     Ok(())
@@ -371,5 +381,42 @@ fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
     RhiError::InvalidDescriptor {
         object,
         reason: reason.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent};
+
+    use super::validate_mapped_buffer_descriptor;
+
+    fn descriptor(usage: BufferUsages, memory: MemoryIntent) -> BufferDescriptor {
+        BufferDescriptor {
+            label: None,
+            size: 16,
+            usage,
+            memory,
+        }
+    }
+
+    #[test]
+    fn mapped_read_buffer_regression_requires_copy_dst_and_cpu_readback() {
+        // Old wgpu enforced the usage subset but ignored intent; old Metal rejected only
+        // GpuOnly intent and allowed any mapped usage combination.
+        assert!(validate_mapped_buffer_descriptor(&descriptor(
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            MemoryIntent::CpuReadback,
+        ))
+        .is_ok());
+        assert!(validate_mapped_buffer_descriptor(&descriptor(
+            BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            MemoryIntent::CpuWriteOften,
+        ))
+        .is_err());
+        assert!(validate_mapped_buffer_descriptor(&descriptor(
+            BufferUsages::MAP_READ | BufferUsages::VERTEX,
+            MemoryIntent::CpuReadback,
+        ))
+        .is_err());
     }
 }

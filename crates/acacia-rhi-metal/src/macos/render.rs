@@ -358,6 +358,7 @@ impl MetalDevice {
             };
             let view = self.texture_views.lock().get(attachment.view)?.clone();
             require_attachment(&view, false)?;
+            validate_transient_ops(view.descriptor.memory, attachment.ops, "color attachment")?;
             extent = merge_extent(extent, &view)?;
             let resolve = attachment
                 .resolve_target
