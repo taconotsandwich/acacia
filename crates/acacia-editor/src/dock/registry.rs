@@ -2,11 +2,11 @@
 //! the factory layout.
 //!
 //! Panel identity and metadata -- ids, titles, short titles, roles, home regions,
-//! closability and package ownership -- live in [`acacia_editor::panels`]. This
-//! module only derives dock and Slint behavior from that registry; it does not
+//! closability and package ownership -- live in [`crate::panels`]. This module
+//! only derives dock and frontend behavior from that registry; it does not
 //! restate any of it.
 
-use acacia_editor::panels::{self, PanelAvailability, PanelDescriptor, PanelRegion, PanelRole};
+use crate::panels::{self, PanelAvailability, PanelDescriptor, PanelRegion, PanelRole};
 
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
@@ -60,7 +60,7 @@ pub fn short_title_for(id: &str) -> &str {
 }
 
 /// Whether `id` is a registered panel. `PanelBody` carries one dispatch arm per
-/// registered panel and cannot query the registry from Slint, so this is what
+/// registered panel and cannot query the registry from the frontend, so this is what
 /// decides between a real panel body and the id-only placeholder: a
 /// project-declared panel, or a panel id left over in a persisted layout, has no
 /// component of its own.
@@ -68,7 +68,6 @@ pub fn is_registered_panel(id: &str) -> bool {
     panels::descriptor(id).is_some()
 }
 
-#[cfg(test)]
 pub fn role_for(id: &str) -> Option<PanelRole> {
     panels::descriptor(id).map(|descriptor| descriptor.role)
 }

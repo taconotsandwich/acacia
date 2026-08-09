@@ -3,14 +3,14 @@
 //! The layout is a recursive tree of [`DockNode`]s: a `Split` divides its area
 //! among weighted children (along one axis), and a `Leaf` is a tab stack of
 //! panels. The tree is the single source of truth for "what is docked where";
-//! [`super::solve`] turns it into pixel rectangles for Slint, and
-//! [`super::bind`] threads commands back in.
+//! [`super::solve`] turns it into pixel rectangles for the frontend, and
+//! the frontend bindings thread commands back in.
 //!
 //! Nodes are addressed by **path** (a list of child indices from the root). The
-//! Slint side never sees paths — it sees flat, solve-order indices and resolves
+//! frontend never sees paths — it sees flat, solve-order indices and resolves
 //! them back to paths through the table [`super::solve`] produces. Mutators here
 //! are pure and panel-id based where possible, so they are unit-testable with no
-//! Slint or GPU in the loop.
+//! frontend or GPU in the loop.
 //!
 //! Invariant upheld by every mutator: **a panel id is mounted in at most one
 //! leaf.** Anything that mounts a panel first detaches it from its old home.
@@ -183,7 +183,6 @@ impl DockTree {
     }
 
     /// Every panel id currently mounted, in tree order.
-    #[cfg(test)]
     pub fn mounted_panels(&self) -> Vec<String> {
         let mut out = Vec::new();
         collect_panels(&self.root, &mut out);
@@ -326,7 +325,7 @@ impl DockTree {
     /// which is right for a fresh drag-drop (no prior position to honor) but
     /// wrong for this restore. Returns `false` (no-op) when `target_path` no
     /// longer resolves to a leaf -- the caller falls back to [`DockTree::move_panel`]
-    /// or the region-based [`super::bind::DockState::open_panel`] heuristic.
+    /// or the frontend's region-based panel-opening heuristic.
     pub fn move_panel_to_index(
         &mut self,
         panel: &str,
@@ -469,7 +468,6 @@ fn ordered_children(old: DockNode, new: DockNode, new_first: bool) -> Vec<DockCh
     ]
 }
 
-#[cfg(test)]
 fn collect_panels(node: &DockNode, out: &mut Vec<String>) {
     match node {
         DockNode::Leaf { tabs, .. } => out.extend(tabs.iter().cloned()),

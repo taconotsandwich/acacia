@@ -1,13 +1,13 @@
-use acacia_editor::panels::PanelRole;
+use crate::panels::PanelRole;
 
 use super::model::{DockNode, DockTree};
 use super::registry;
 use super::solve::Layout;
 
 /// Fallback minimum leaf extent (px) when a leaf has no known panel role.
-pub(super) const FALLBACK_MIN_LEAF_PX: f32 = 80.0;
+pub const FALLBACK_MIN_LEAF_PX: f32 = 80.0;
 
-pub(super) fn splitter_min_fractions<F>(
+pub fn splitter_min_fractions<F>(
     tree: &DockTree,
     layout: &Layout,
     split_path: &[usize],

@@ -1,10 +1,10 @@
 //! The dock layout solver: tree -> pixel rectangles.
 //!
 //! [`solve`] walks the [`DockTree`] over a given area and emits a flat list of
-//! positioned leaf rectangles and splitter (gutter) rectangles. Slint renders
-//! these as absolutely-positioned `for` lists; the `path` on each entry lets
-//! [`super::bind`] resolve a clicked tab / dragged gutter / drop target back to a
-//! tree location. Pure and unit-testable — no Slint, no GPU.
+//! positioned leaf rectangles and splitter (gutter) rectangles. The frontend
+//! renders these as absolutely-positioned lists; the `path` on each entry lets
+//! the frontend bindings resolve a clicked tab, dragged gutter, or drop target
+//! back to a tree location. Pure and unit-testable — no frontend or GPU.
 
 use super::model::{DockNode, DockTree, Orientation};
 

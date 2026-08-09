@@ -10,9 +10,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_editor::panels::{self, PanelAvailability};
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
+
+use crate::panels::{self, PanelAvailability};
 
 use super::model::{DockNode, DockTree};
 
