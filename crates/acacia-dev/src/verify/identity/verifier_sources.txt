@@ -323,6 +323,7 @@ crates/acacia-dev/src/verify/runner.rs
 crates/acacia-dev/src/verify/runner/cache_identity.rs
 crates/acacia-dev/src/verify/runner/catalog.rs
 crates/acacia-dev/src/verify/runner/presentation.rs
+crates/acacia-dev/src/verify/runner/record.rs
 crates/acacia-dev/src/verify/runner/scheduler.rs
 crates/acacia-dev/src/verify/schedule.rs
 crates/acacia-dev/src/verify/step.rs
@@ -343,6 +344,12 @@ crates/acacia-dev/src/verify_steps/breadth/registry.rs
 crates/acacia-dev/src/verify_steps/coreclr.rs
 crates/acacia-dev/src/verify_steps/editor.rs
 crates/acacia-dev/src/verify_steps/gpu_inventory.rs
+crates/acacia-dev/src/verify_steps/inventories.rs
+crates/acacia-dev/src/verify_steps/inventories/e10.txt
+crates/acacia-dev/src/verify_steps/inventories/e11.txt
+crates/acacia-dev/src/verify_steps/inventories/e12.txt
+crates/acacia-dev/src/verify_steps/inventories/e9.txt
+crates/acacia-dev/src/verify_steps/inventories/steps.txt
 crates/acacia-dev/src/verify_steps/isolation.rs
 crates/acacia-dev/src/verify_steps/managed_tests.rs
 crates/acacia-dev/src/verify_steps/package_tests.rs
