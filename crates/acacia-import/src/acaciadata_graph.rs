@@ -3,9 +3,10 @@
 //! An authored `type = "Graph"` source is never catalogued as a runtime asset.
 //! It is compiled by the registered domain compiler into a runtime artifact
 //! (for the built-in shader domain, a WGSL `Shader`) plus a baked, immutable
-//! `…#graph/view.acgv` [`GraphView`](acacia_graph_view) subasset that the editor
-//! loads for authoring. When the source's domain has no registered compiler the
-//! import fails explicitly rather than copying the topology through.
+//! `…#graph/view.acaciadata` [`GraphView`](acacia_graph_view) subasset that
+//! the editor loads for authoring. When the source's domain has no registered
+//! compiler the import fails explicitly rather than copying the topology
+//! through.
 
 mod view;
 
@@ -30,7 +31,7 @@ use view::append_graph_view_output;
 
 pub(crate) const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
 const GRAPH_HANDLER_VERSION: &str = "2";
-const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acgv";
+const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 const GRAPH_VIEW_RUNTIME_TYPE: &str = "GraphView";
 
 /// Source-sensitive action variant for a `Graph` source: the handler version,

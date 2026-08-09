@@ -16,7 +16,7 @@ pub use acacia_graph_view::{
 };
 
 /// Import fingerprint salt for the encoder and its payload layout.
-pub const GRAPH_VIEW_ENCODER_VERSION: &str = "graph-view-typed-payload";
+pub const GRAPH_VIEW_ENCODER_VERSION: &str = "graph-view-typed-payload-acaciadata";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphViewDescriptorSnapshot {

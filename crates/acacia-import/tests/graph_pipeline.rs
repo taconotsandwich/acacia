@@ -134,7 +134,7 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
 
     let view_entry = transaction
         .registry()
-        .lookup_by_path("assets/lit.acaciadata#graph/view.acgv")
+        .lookup_by_path("assets/lit.acaciadata#graph/view.acaciadata")
         .expect("baked immutable GraphView subasset");
     assert_eq!(view_entry.type_name(), "GraphView");
     let view_bytes = std::fs::read(
