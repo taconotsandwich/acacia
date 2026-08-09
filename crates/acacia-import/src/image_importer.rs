@@ -203,7 +203,7 @@ fn import_texture_or_sprite(
         let mut subasset_outputs = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             width,
             height,
             &emissions,

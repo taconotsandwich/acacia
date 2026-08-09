@@ -3,9 +3,9 @@
 //!
 //! Same pattern as `acacia-render2d`'s sprite loaders: deserialize the stored
 //! form, resolve every `AssetId` field through `LoadContext::add_dependency`,
-//! and wrap each id in a typed [`Handle<T>`]. The registered extension
-//! (`sprite-anim`) is the *cache* extension for binary records written by the
-//! importer pipeline, not a source file an artist edits.
+//! and wrap each id in a typed [`Handle<T>`]. The loader registers the canonical
+//! `acaciadata` extension and decodes baked binary records written by the
+//! importer pipeline.
 
 use acacia_core::AssetId;
 use acacia_loader::error::AssetError;
@@ -23,7 +23,7 @@ fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
     Handle::<Sprite>::new(id)
 }
 
-/// Loads binary `.sprite-anim` cache records into [`AnimationClip2D`].
+/// Loads baked binary `.acaciadata` records into [`AnimationClip2D`].
 pub struct AnimationClip2DLoader;
 
 impl AssetLoader for AnimationClip2DLoader {
@@ -92,7 +92,7 @@ impl AssetLoader for AnimationClip2DLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["sprite-anim"]
+        &["acaciadata"]
     }
 }
 

@@ -76,7 +76,7 @@ repeat_count = 0
 direction = "forward"
 
 [[frames]]
-sprite = "project://assets/textures/sheet.png#sprite/idle.sprite"
+sprite = "project://assets/textures/sheet.png#sprite/idle.acaciadata"
 duration = 1.0
 "#,
     )

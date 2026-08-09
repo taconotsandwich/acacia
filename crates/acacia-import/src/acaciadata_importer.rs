@@ -467,7 +467,7 @@ fn import_animation_clip_2d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip2D", "sprite-anim", &bytes, dependencies)
+    write_single_output(ctx, "AnimationClip2D", "acaciadata", &bytes, dependencies)
 }
 
 #[cfg(feature = "acacia-animation3d")]

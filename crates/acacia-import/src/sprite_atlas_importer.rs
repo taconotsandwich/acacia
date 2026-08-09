@@ -31,7 +31,7 @@ use acacia_import_support::sprite_settings::{
 };
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "binary-value";
+pub const SPRITE_ATLAS_IMPORTER_ALGORITHM: &str = "binary-value-acaciadata";
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SpriteAtlasFile {
@@ -298,7 +298,7 @@ impl Importer for SpriteAtlasImporter {
         let mut sub = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             page_w,
             page_h,
             &emissions,
@@ -614,7 +614,7 @@ path = "ui/*.png"
         let atlas_output = result
             .outputs
             .iter()
-            .find(|o| o.subasset.as_deref() == Some("atlas.atlas"))
+            .find(|o| o.subasset.as_deref() == Some("atlas.acaciadata"))
             .expect("atlas output");
         let atlas_bytes = fs::read(&atlas_output.output_path).expect("read atlas cache");
         let stored: acacia_render2d::sprite_asset::StoredTextureAtlas = acacia_binary::from_value(

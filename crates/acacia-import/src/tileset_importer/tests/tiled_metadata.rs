@@ -94,10 +94,10 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("atlas.atlas"))
+            .find(|output| output.subasset.as_deref() == Some("atlas.acaciadata"))
             .expect("atlas")
             .asset_id,
-        ctx.subasset_id("atlas.atlas").unwrap()
+        ctx.subasset_id("atlas.acaciadata").unwrap()
     );
     assert_eq!(
         result

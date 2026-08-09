@@ -54,8 +54,8 @@ pub fn map_color_space(cs: TextureColorSpace) -> ColorSpace {
     }
 }
 
-/// Where to write a subasset cache file. The pipeline overrides `.bin` with
-/// the loader-registered extension (`sprite`, `atlas`).
+/// Where to write a subasset cache file. The pipeline replaces `.bin` with
+/// the supplied loader-registered extension.
 pub fn cache_path_for_subasset(ctx: &ImportExecuteRequest, id: AssetId, ext: &str) -> String {
     let bin = ctx.output_path(id);
     let bin_path = Path::new(&bin);
@@ -97,10 +97,10 @@ pub fn emit_sprite_outputs(
     if Path::new(atlas_fragment)
         .extension()
         .and_then(|extension| extension.to_str())
-        != Some("atlas")
+        != Some("acaciadata")
     {
         return Err(acacia_asset::AssetRegistryError::Import(format!(
-            "texture-atlas subasset fragment '{atlas_fragment}' must end in .atlas"
+            "texture-atlas subasset fragment '{atlas_fragment}' must end in .acaciadata"
         )));
     }
     let mut outputs = Vec::with_capacity(emissions.len() + 1);
@@ -138,7 +138,7 @@ pub fn emit_sprite_outputs(
                 emission.name
             ))
         })?;
-        let path = cache_path_for_subasset(ctx, sprite_id, "sprite");
+        let path = cache_path_for_subasset(ctx, sprite_id, "acaciadata");
         if let Some(parent) = Path::new(&path).parent() {
             fs::create_dir_all(parent)?;
         }
@@ -183,7 +183,7 @@ pub fn emit_sprite_outputs(
     let atlas_bytes = encode_stored(&atlas).map_err(|err| {
         acacia_asset::AssetRegistryError::Import(format!("failed to serialize atlas: {err}"))
     })?;
-    let atlas_path = cache_path_for_subasset(ctx, atlas_subasset_id, "atlas");
+    let atlas_path = cache_path_for_subasset(ctx, atlas_subasset_id, "acaciadata");
     if let Some(parent) = Path::new(&atlas_path).parent() {
         fs::create_dir_all(parent)?;
     }
@@ -200,9 +200,9 @@ pub fn emit_sprite_outputs(
 }
 
 /// Compose the canonical subasset fragment a sprite uses
-/// (`sprite/<basis>.sprite`).
+/// (`sprite/<basis>.acaciadata`).
 pub fn sprite_fragment(basis: &str) -> String {
-    format!("sprite/{basis}.sprite")
+    format!("sprite/{basis}.acaciadata")
 }
 
 #[cfg(test)]
@@ -285,12 +285,12 @@ mod tests {
             &common,
         )
         .expect_err("extensionless atlas fragment must be rejected");
-        assert!(error.to_string().contains("must end in .atlas"));
+        assert!(error.to_string().contains("must end in .acaciadata"));
 
         let outputs = emit_sprite_outputs(
             &ctx,
             texture_id,
-            "atlas/page_0.atlas",
+            "atlas/page_0.acaciadata",
             16,
             16,
             &emissions,
@@ -298,12 +298,18 @@ mod tests {
         )
         .expect("emit sprite assets");
 
-        let atlas_id = ctx.subasset_id("atlas/page_0.atlas").unwrap();
+        let atlas_id = ctx.subasset_id("atlas/page_0.acaciadata").unwrap();
         assert_eq!(outputs.len(), 2);
-        assert_eq!(outputs[0].subasset.as_deref(), Some("sprite/idle/0.sprite"));
+        assert_eq!(
+            outputs[0].subasset.as_deref(),
+            Some("sprite/idle/0.acaciadata")
+        );
         assert_eq!(outputs[0].dependencies, vec![atlas_id]);
         assert_eq!(outputs[1].asset_id, atlas_id);
-        assert_eq!(outputs[1].subasset.as_deref(), Some("atlas/page_0.atlas"));
+        assert_eq!(
+            outputs[1].subasset.as_deref(),
+            Some("atlas/page_0.acaciadata")
+        );
         assert!(outputs
             .iter()
             .all(|output| Path::new(&output.output_path).is_file()));

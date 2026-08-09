@@ -479,7 +479,7 @@ fn stable_id_survives_name_rename() {
     let id_one = result_one
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.sprite"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.acaciadata"))
         .expect("sprite output")
         .asset_id;
 
@@ -504,7 +504,7 @@ fn stable_id_survives_name_rename() {
     let id_two = result_two
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.sprite"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/first_id.acaciadata"))
         .expect("sprite output stable")
         .asset_id;
     assert_eq!(
@@ -533,7 +533,7 @@ fn stable_id_survives_name_rename() {
     let id_three = result_three
         .outputs
         .iter()
-        .find(|o| o.subasset.as_deref() == Some("sprite/different_id.sprite"))
+        .find(|o| o.subasset.as_deref() == Some("sprite/different_id.acaciadata"))
         .expect("renamed sprite output")
         .asset_id;
     assert_ne!(id_one, id_three, "changing id must change subasset id");

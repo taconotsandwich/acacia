@@ -5,9 +5,7 @@ pub(super) fn assert_canonical_output_suffixes(outputs: &[acacia_asset::ImportOu
         let expected = match output.type_name.as_str() {
             "Node" => "acacia",
             "Texture" => "tex",
-            "TextureAtlas" => "atlas",
-            "Sprite" => "sprite",
-            "AnimationClip2D" => "sprite-anim",
+            "TextureAtlas" | "Sprite" | "AnimationClip2D" => "acaciadata",
             "TileData" => "bin",
             "Tileset" => "tileset",
             "TilemapAnimationClip" => "tilemap-anim",

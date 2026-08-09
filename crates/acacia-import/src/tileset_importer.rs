@@ -253,7 +253,7 @@ impl Importer for TilesetImporter {
         let mut sub_outputs = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             img_w,
             img_h,
             &emissions,
@@ -261,7 +261,7 @@ impl Importer for TilesetImporter {
         )?;
 
         // Step 8 & 9: build StoredTileset and write its cache file.
-        let atlas_subasset_id = ctx.subasset_id("atlas.atlas")?;
+        let atlas_subasset_id = ctx.subasset_id("atlas.acaciadata")?;
         let tileset_subasset_id = ctx.subasset_id("tileset.tileset")?;
 
         let stored_tileset = to_stored_tileset(&sliced, atlas_subasset_id, tile_size);

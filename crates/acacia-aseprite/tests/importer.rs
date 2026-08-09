@@ -62,17 +62,17 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         .filter_map(|output| output.subasset.as_deref())
         .collect::<Vec<_>>();
     assert!(!fragments.contains(&"metadata"));
-    assert!(fragments.contains(&"sprite/frame/0000.sprite"));
-    assert!(fragments.contains(&"sprite/frame/0001.sprite"));
-    assert!(fragments.contains(&"animation/default.sprite-anim"));
-    assert!(fragments.contains(&"animation/tag/0000.sprite-anim"));
-    assert!(fragments.contains(&"animation/slice/0000.sprite-anim"));
+    assert!(fragments.contains(&"sprite/frame/0000.acaciadata"));
+    assert!(fragments.contains(&"sprite/frame/0001.acaciadata"));
+    assert!(fragments.contains(&"animation/default.acaciadata"));
+    assert!(fragments.contains(&"animation/tag/0000.acaciadata"));
+    assert!(fragments.contains(&"animation/slice/0000.acaciadata"));
 
     let default = read_animation(
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("animation/default.sprite-anim"))
+            .find(|output| output.subasset.as_deref() == Some("animation/default.acaciadata"))
             .unwrap(),
     );
     assert_eq!(default.frames.len(), 2);
@@ -84,7 +84,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
         result
             .outputs
             .iter()
-            .find(|output| output.subasset.as_deref() == Some("animation/tag/0000.sprite-anim"))
+            .find(|output| output.subasset.as_deref() == Some("animation/tag/0000.acaciadata"))
             .unwrap(),
     );
     assert_eq!(tagged.repeat_count, 3);

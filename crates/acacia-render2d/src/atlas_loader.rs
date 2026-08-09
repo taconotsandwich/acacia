@@ -27,7 +27,7 @@ pub fn decode_stored<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, 
     acacia_binary::from_value(value).map_err(|error| AssetError::Deserialize(error.to_string()))
 }
 
-/// Loads importer-emitted `.atlas` metadata without requiring a renderer.
+/// Loads importer-emitted `.acaciadata` atlas metadata without a renderer.
 pub struct TextureAtlasLoader;
 
 impl AssetLoader for TextureAtlasLoader {
@@ -71,7 +71,7 @@ impl AssetLoader for TextureAtlasLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["atlas"]
+        &["acaciadata"]
     }
 }
 

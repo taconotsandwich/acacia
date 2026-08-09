@@ -121,7 +121,7 @@ fn emit_sprite_pages(
                 }
             })
             .collect::<Vec<_>>();
-        let atlas_fragment = format!("atlas/page/{page_index:04}.atlas");
+        let atlas_fragment = format!("atlas/page/{page_index:04}.acaciadata");
         outputs.extend(
             emit_sprite_outputs(
                 ctx,
@@ -210,7 +210,7 @@ fn write_animation(
         AsepriteError::Import(format!("animation serialization failed: {error}"))
     })?;
     let asset_id = derived_asset_id(ctx, &fragment)?;
-    let path = cache_path_for_subasset(ctx, asset_id, "sprite-anim");
+    let path = cache_path_for_subasset(ctx, asset_id, "acaciadata");
     write_file(&path, &bytes)?;
     Ok(ImportOutput {
         asset_id,
@@ -222,7 +222,7 @@ fn write_animation(
 }
 
 fn animation_fragment(basis: &str) -> String {
-    format!("{basis}.sprite-anim")
+    format!("{basis}.acaciadata")
 }
 
 fn sprite_common(settings: &AsepriteImportSettings) -> StoredSpriteCommon {

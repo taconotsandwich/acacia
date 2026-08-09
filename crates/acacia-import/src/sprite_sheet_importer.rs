@@ -47,7 +47,7 @@ use acacia_import_support::sprite_emit::{
 use acacia_import_support::sprite_settings::{TextureColorSpace, TextureFilter, TextureWrap};
 use acacia_import_support::sprite_slicing::SpriteEmission;
 
-pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "binary-value";
+pub const SPRITE_SHEET_IMPORTER_ALGORITHM: &str = "binary-value-acaciadata";
 
 #[derive(Debug, Deserialize)]
 pub struct SpriteSheetDescriptor {
@@ -266,7 +266,7 @@ impl Importer for SpriteSheetImporter {
         let mut sprite_and_atlas = emit_sprite_outputs(
             ctx,
             ctx.asset_id(),
-            "atlas.atlas",
+            "atlas.acaciadata",
             image_w,
             image_h,
             &emissions,

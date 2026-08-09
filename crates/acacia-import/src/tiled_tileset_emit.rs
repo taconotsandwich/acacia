@@ -34,7 +34,7 @@ impl TiledTilesetAssetScope {
     pub(crate) fn standalone() -> Self {
         Self {
             texture_fragment: None,
-            atlas_fragment: "atlas.atlas".to_string(),
+            atlas_fragment: "atlas.acaciadata".to_string(),
             tileset_fragment: "tileset.tileset".to_string(),
             sprite_fragment_prefix: "sprite".to_string(),
             first_tile_id: 0,
@@ -44,7 +44,7 @@ impl TiledTilesetAssetScope {
     pub(crate) fn map(first_gid: u32) -> Self {
         Self {
             texture_fragment: Some(format!("texture/{first_gid}.tex")),
-            atlas_fragment: format!("atlas/{first_gid}.atlas"),
+            atlas_fragment: format!("atlas/{first_gid}.acaciadata"),
             tileset_fragment: format!("tileset/{first_gid}.tileset"),
             sprite_fragment_prefix: format!("sprite/{first_gid}"),
             first_tile_id: first_gid,
@@ -265,7 +265,7 @@ fn emit_sprite_outputs(
 
     for emission in emissions {
         let fragment = format!(
-            "{}/{}.sprite",
+            "{}/{}.acaciadata",
             scope.sprite_fragment_prefix, emission.id_basis
         );
         let sprite_id = ctx.subasset_id(&fragment)?;
@@ -294,7 +294,7 @@ fn emit_sprite_outputs(
                 emission.name
             ))
         })?;
-        let output_path = cache_parent.join(format!("{sprite_id}.sprite"));
+        let output_path = cache_parent.join(format!("{sprite_id}.acaciadata"));
         fs::write(&output_path, &serialized)?;
 
         outputs.push(ImportOutput {
@@ -324,7 +324,7 @@ fn emit_sprite_outputs(
     let serialized = encode_stored(&atlas).map_err(|error| {
         AssetRegistryError::Import(format!("failed to serialize atlas: {error}"))
     })?;
-    let output_path = cache_parent.join(format!("{}.atlas", ids.atlas_id));
+    let output_path = cache_parent.join(format!("{}.acaciadata", ids.atlas_id));
     fs::write(&output_path, &serialized)?;
     outputs.push(ImportOutput {
         asset_id: ids.atlas_id,

@@ -176,11 +176,11 @@ repeat_count = 0
 direction = "forward"
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle0.sprite"
+sprite = "project://assets/textures/hero.png#sprite/idle0.acaciadata"
 duration = 0.125
 
 [[frames]]
-sprite = "project://assets/textures/hero.png#sprite/idle1.sprite"
+sprite = "project://assets/textures/hero.png#sprite/idle1.acaciadata"
 duration = 0.25
 "#,
     )
@@ -205,12 +205,12 @@ duration = 0.25
     // Find the hero sprite ids.
     let idle0_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle0.sprite")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle0.acaciadata")
         .expect("idle0 entry")
         .id();
     let idle1_id = pipeline
         .registry()
-        .lookup_by_path("assets/textures/hero.png#sprite/idle1.sprite")
+        .lookup_by_path("assets/textures/hero.png#sprite/idle1.acaciadata")
         .expect("idle1 entry")
         .id();
 

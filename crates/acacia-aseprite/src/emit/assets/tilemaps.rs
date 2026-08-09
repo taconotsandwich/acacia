@@ -395,7 +395,7 @@ pub(super) fn emit_tilesets(
                 }
             })
             .collect::<Vec<_>>();
-        let atlas_fragment = format!("tileset/{index:04}/atlas.atlas");
+        let atlas_fragment = format!("tileset/{index:04}/atlas.acaciadata");
         outputs.extend(
             emit_sprite_outputs(
                 ctx,
