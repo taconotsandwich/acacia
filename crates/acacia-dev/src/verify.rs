@@ -39,8 +39,6 @@ pub(super) use self::{
 };
 
 #[cfg(test)]
-pub(super) use self::evidence::libtest_passed_digest;
-#[cfg(test)]
 pub(super) use self::evidence::{cargo_command, no_op_mode_error};
 #[cfg(test)]
 pub(super) use self::{

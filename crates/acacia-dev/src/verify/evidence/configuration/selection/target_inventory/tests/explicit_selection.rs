@@ -16,7 +16,6 @@ fn explicit_step(args: Vec<&'static str>, claimed_targets: Vec<&'static str>) ->
                     "fixture",
                     CargoTestTarget::IntegrationTest(target),
                     vec!["sentinel"],
-                    1,
                 )
             })
             .collect(),

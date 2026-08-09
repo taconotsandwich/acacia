@@ -247,7 +247,7 @@ mod tests {
         let target = LibtestTarget {
             packages: vec!["fixture"],
             selection: LibtestSelection::new(None, false, false),
-            required_suites: vec![LibtestSuite::new("fixture", suite_target, Vec::new(), 0)],
+            required_suites: vec![LibtestSuite::new("fixture", suite_target, Vec::new())],
         };
         let step = Step::command(
             "fixture.coverage",
@@ -281,12 +281,7 @@ mod tests {
     #[test]
     fn doctest_coverage_rejects_a_library_with_doctests_disabled() {
         let targets = fixture_inventory(false);
-        let suite = LibtestSuite::new(
-            "fixture",
-            CargoTestTarget::DocTests("fixture"),
-            Vec::new(),
-            0,
-        );
+        let suite = LibtestSuite::new("fixture", CargoTestTarget::DocTests("fixture"), Vec::new());
         let error = exact_suite_target(&suite, &targets).unwrap_err();
         assert!(error.contains("doctests disabled"), "{error}");
     }
@@ -308,7 +303,6 @@ mod tests {
             "fixture",
             CargoTestTarget::IntegrationTest("fixture"),
             Vec::new(),
-            0,
         );
         let error = exact_suite_target(&suite, &targets).unwrap_err();
         assert!(error.contains("0 Cargo targets"), "{error}");

@@ -46,8 +46,7 @@ pub(crate) fn coreclr_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-script-cs",
                 CargoTestTarget::IntegrationTest("script_lifecycle"),
-                vec!["built_editor_engine_reports_the_editor_managed_abi_handshake"],
-                1,
+                vec!["built_editor_engine_reports_the_editor_managed_abi_handshake"]
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
@@ -149,8 +148,7 @@ pub(crate) fn isolated_coreclr_step(
         vec![LibtestSuite::new(
             "acacia-editor-runtime",
             CargoTestTarget::IntegrationTest(test_file),
-            vec![test_name],
-            1,
+            vec![test_name]
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)

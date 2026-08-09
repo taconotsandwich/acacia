@@ -27,6 +27,7 @@ use std::{
     fmt::Write as _,
     path::{Path, PathBuf},
     str::from_utf8,
+    sync::OnceLock,
 };
 
 use crate::verify::valid_step_id;
@@ -69,13 +70,50 @@ struct Section {
     names: Vec<String>,
 }
 
+static RECORDED: OnceLock<Result<Shard, String>> = OnceLock::new();
+
 pub(crate) fn validate() -> Result<(), String> {
     recorded().map(|_| ())
 }
 
 /// Every checked-in section, keyed across all shards.
-pub(crate) fn recorded() -> Result<Shard, String> {
-    parse_all()
+///
+/// Parsed once. Building the step catalog asks for a suite's names once per
+/// suite, and the catalog is rebuilt often enough that reparsing three quarters
+/// of a megabyte each time would be the most expensive thing it does.
+pub(crate) fn recorded() -> Result<&'static Shard, String> {
+    RECORDED
+        .get_or_init(parse_all)
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+/// The names recorded for one suite on one host.
+///
+/// A suite whose contents are the same everywhere is recorded once with no host
+/// field, so fall back to that section when no host-keyed one exists.
+///
+/// `None` means nothing was ever recorded, which the gate treats as a failure
+/// rather than as an empty suite; a suite that genuinely runs no tests has a
+/// section with no lines under it and answers `Some(&[])`.
+pub(crate) fn names_for(
+    step_id: &str,
+    package: &str,
+    target_key: &str,
+    host: &str,
+) -> Option<&'static [String]> {
+    let recorded = recorded().ok()?;
+    let mut key = InventoryKey {
+        step_id: step_id.to_owned(),
+        package: package.to_owned(),
+        target_key: target_key.to_owned(),
+        host: Some(host.to_owned()),
+    };
+    if let Some(names) = recorded.get(&key) {
+        return Some(names);
+    }
+    key.host = None;
+    recorded.get(&key).map(Vec::as_slice)
 }
 
 /// The shard that owns a step's sections, mirroring `validate_shard_ownership`.

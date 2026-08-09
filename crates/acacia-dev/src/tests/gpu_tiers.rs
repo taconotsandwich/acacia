@@ -1,7 +1,6 @@
 struct GpuGateExpectation {
     id: &'static str,
     target: CargoTestTarget,
-    expected_executed: usize,
     required_tests: &'static [&'static str],
 }
 
@@ -9,7 +8,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.phase-gate",
         target: CargoTestTarget::IntegrationTest("gpu_phase_gate"),
-        expected_executed: 8,
         required_tests: &[
             "gpu_device_new_returns_result_without_panicking",
             "headless_buffer_write_and_readback_roundtrip",
@@ -24,7 +22,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.stress",
         target: CargoTestTarget::IntegrationTest("gpu_stress"),
-        expected_executed: 4,
         required_tests: &[
             "buffer_store_churn_never_revalidates_stale_handles",
             "texture_pool_thrash_reuses_one_allocation_set",
@@ -35,7 +32,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.render-allocator",
         target: CargoTestTarget::Lib,
-        expected_executed: 12,
         required_tests: &[
             "allocator::tests::viewport_relative_allocation",
             "allocator::tests::half_scale_allocation",
@@ -52,7 +48,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.render-execute",
         target: CargoTestTarget::Lib,
-        expected_executed: 6,
         required_tests: &[
             "execute::tests::minimal_clear_pass_executes",
             "execute::tests::compute_pass_executes",
@@ -65,7 +60,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.render-phase-gate",
         target: CargoTestTarget::IntegrationTest("render_graph_phase_gate"),
-        expected_executed: 15,
         required_tests: &[
             "gpu_minimal_clear_pass",
             "gpu_two_pass_pipeline",
@@ -79,7 +73,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.vfx-buffer-pool",
         target: CargoTestTarget::Lib,
-        expected_executed: 9,
         required_tests: &[
             "gpu::buffers::tests::pool_reuse_returns_same_handle_no_realloc",
             "gpu::buffers::tests::pool_distinct_keys_do_not_alias",
@@ -91,7 +84,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.cloth-mesh-output",
         target: CargoTestTarget::Lib,
-        expected_executed: 2,
         required_tests: &[
             "mesh_output::tests::gpu_upload_creates_vertex_buffer_and_clears_dirty",
             "mesh_output::tests::gpu_store_cleanup_destroys_stale_buffer",
@@ -100,7 +92,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.shader-variant-cache",
         target: CargoTestTarget::Lib,
-        expected_executed: 4,
         required_tests: &[
             "variant_cache::tests::cache_reuses_baked_module_and_clear_releases_it",
             "variant_cache::tests::different_baked_variants_create_different_modules",
@@ -109,7 +100,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.tilemap-frame-upload",
         target: CargoTestTarget::Lib,
-        expected_executed: 2,
         required_tests: &[
             "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
         ],
@@ -117,7 +107,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.downlevel-storage-buffer-contract",
         target: CargoTestTarget::IntegrationTest("downlevel_storage_buffers"),
-        expected_executed: 1,
         required_tests: &[
             "four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five",
         ],
@@ -125,13 +114,11 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.ordered-backend-recording",
         target: CargoTestTarget::IntegrationTest("ordered_backend_recording"),
-        expected_executed: 1,
         required_tests: &["linked_backend_preserves_concurrently_recorded_packet_order"],
     },
     GpuGateExpectation {
         id: "gpu.acacia-gpu-library",
         target: CargoTestTarget::Lib,
-        expected_executed: 106,
         required_tests: &[
             "bind_group_store::tests::create_bind_group_with_buffer",
             "bind_group_store::tests::invalid_buffer_handle_returns_error",
@@ -174,7 +161,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.animation-morph-target",
         target: CargoTestTarget::Lib,
-        expected_executed: 1,
         required_tests: &[
             "systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer",
         ],
@@ -182,7 +168,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.material-lod-mesh",
         target: CargoTestTarget::Lib,
-        expected_executed: 1,
         required_tests: &[
             "systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks",
         ],
@@ -190,7 +175,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.material-unlit-vertex-override",
         target: CargoTestTarget::Lib,
-        expected_executed: 1,
         required_tests: &[
             "gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path",
         ],
@@ -198,13 +182,11 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.light2d-plugin",
         target: CargoTestTarget::IntegrationTest("plugin"),
-        expected_executed: 1,
         required_tests: &["light2d_plugin_bootstraps_gpu_resources_when_device_present"],
     },
     GpuGateExpectation {
         id: "gpu.shell-model-thumbnails",
         target: CargoTestTarget::Bin("acacia-editor-shell"),
-        expected_executed: 2,
         required_tests: &[
             "app::background_work::model_thumbnails::tests::gpu_tests::framed_fragment_instance_thumbnail_renders_non_blank",
             "app::background_work::model_thumbnails::tests::gpu_tests::framed_model_thumbnail_renders_non_blank",
@@ -213,7 +195,6 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
     GpuGateExpectation {
         id: "gpu.scripting-ffi-readback",
         target: CargoTestTarget::Lib,
-        expected_executed: 1,
         required_tests: &[
             "ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer",
         ],
@@ -338,16 +319,11 @@ fn every_gpu_step_is_required_serial_uncached_and_target_bound() {
             "{} names no required test identity",
             step.id.as_str()
         );
-        assert!(
-            outcome.expected_executed >= outcome.required_tests.len(),
-            "{} requires more identities than it executes",
-            step.id.as_str()
-        );
     }
 }
 
 #[test]
-fn new_gpu_gates_pin_exact_targets_test_identities_and_live_counts() {
+fn new_gpu_gates_pin_exact_targets_and_test_identities() {
     let steps = new_gpu_gate_steps();
     assert_eq!(steps.len(), NEW_GPU_GATE_EXPECTATIONS.len());
     for expected in NEW_GPU_GATE_EXPECTATIONS {
@@ -360,25 +336,10 @@ fn new_gpu_gates_pin_exact_targets_test_identities_and_live_counts() {
         let outcome = modeled_gpu_outcome(suite);
         assert_eq!(suite.target, expected.target, "{}", expected.id);
         assert_eq!(
-            outcome.expected_executed, expected.expected_executed,
-            "{}",
-            expected.id
-        );
-        assert_eq!(
             outcome.required_tests, expected.required_tests,
             "{}",
             expected.id
         );
-        if outcome.required_tests.len() != outcome.expected_executed {
-            let digest = outcome.passed_inventory_digest.unwrap_or_else(|| {
-                panic!("{} must pin its complete passed inventory", expected.id)
-            });
-            assert_ne!(
-                digest, PENDING_PASSED_INVENTORY_DIGEST,
-                "{} still has a pending passed inventory",
-                expected.id
-            );
-        }
         assert!(
             step.configuration_error().is_none(),
             "{} has an invalid exact-evidence command: {:?}",

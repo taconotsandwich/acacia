@@ -130,8 +130,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored",
-                ],
-                1,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -157,8 +156,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "managed::tests::rejects_managed_engine_without_reload_bridge",
                     "managed::tests::rejects_reload_bridge_from_another_assembly",
                     "managed::tests::path_validator_fails_closed_for_missing_and_truncated_files",
-                ],
-                5,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -192,8 +190,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "pending_script_diagnostics::tests::unrelated_warning_does_not_match_the_pending_script_diagnostic_contract",
                     "pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems",
                     "pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry",
-                ],
-                8,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -227,16 +224,12 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                     "app::tests::inspector_wiring::missing_inspector_target_fails_without_mutating_the_live_selection",
                     "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
                     "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
-                ],
-                741,
+                ]
             )
             .with_expected_ignored(vec![
                 "app::screenshot_harness::build::render_build_panel_screenshot",
                 "app::screenshot_harness::editor::render_editor_screenshot",
             ])
-            .with_passed_inventory_digest(
-                "a64eb27d0c39f442e4b6c4fca7c275a967527e57a80657b68629a7978a17ce49",
-            )
             .unix_only(),
             ],
         ))
@@ -254,12 +247,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-mcp",
                 CargoTestTarget::Bin("acacia-editor-mcp"),
-                vec!["tests::initialize_echoes_protocol_version_and_advertises_tools"],
-                13,
+                vec!["tests::initialize_echoes_protocol_version_and_advertises_tools"]
             )
-            .with_passed_inventory_digest(
-                "d9e4dd88c0280ba53b96b4d3be95e6f7560bfa490bcfbd11ddafbd53aa89c625",
-            )],
+            ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
@@ -390,13 +380,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             "tilemap visible range tests",
             vec!["test", "-p", "acacia-tilemap", "--lib", "visible_range"],
             LibtestSelection::new(Some("visible_range"), false, false),
-            tilemap_filtered_lib_suite(
-                vec![
-                    "visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells",
-                ],
-                16,
-                Some("ef4e60575a282215d649d0f492d976e9bd62763d0c0c2246ef96c2019be5c4b0"),
-            ),
+            tilemap_filtered_lib_suite(vec![
+                "visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells",
+            ]),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -404,11 +390,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             "tilemap frame prep tests",
             vec!["test", "-p", "acacia-tilemap", "--lib", "frame_prep"],
             LibtestSelection::new(Some("frame_prep"), false, false),
-            tilemap_filtered_lib_suite(
-                vec!["frame_prep::tests::empty_tilemap_yields_no_collected_draw"],
-                23,
-                Some("2bc7c646cdfbf424764cbec1e5c537d537e9d4082089b0862751eeefbc233544"),
-            ),
+            tilemap_filtered_lib_suite(vec![
+                "frame_prep::tests::empty_tilemap_yields_no_collected_draw",
+            ]),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -426,11 +410,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                 false,
                 false,
             ),
-            tilemap_filtered_lib_suite(
-                vec!["tilemap::tests::isometric_cell_from_local_picks_the_containing_diamond"],
-                1,
-                None,
-            ),
+            tilemap_filtered_lib_suite(vec![
+                "tilemap::tests::isometric_cell_from_local_picks_the_containing_diamond",
+            ]),
         )
         .with_timeout(Duration::from_secs(180)),
         libtest_step(
@@ -449,12 +431,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-tilemap",
                 CargoTestTarget::IntegrationTest("end_to_end"),
-                vec!["tilemap_plugins_drive_a_visible_tilemap_through_one_frame"],
-                4,
+                vec!["tilemap_plugins_drive_a_visible_tilemap_through_one_frame"]
             )
-            .with_passed_inventory_digest(
-                "9a0293e58874d03c8c1a1e2da44e438694021900763229364924b869592a6eb5",
-            )],
+            ],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -473,12 +452,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-tilemap",
                 CargoTestTarget::IntegrationTest("collision_integration"),
-                vec!["mixed_pattern_covers_every_solid_tile_and_misses_every_empty"],
-                3,
+                vec!["mixed_pattern_covers_every_solid_tile_and_misses_every_empty"]
             )
-            .with_passed_inventory_digest(
-                "cc1ed13cf3f3f622ab52da1c74fa6ede1ae3018831bf8c6a545781874713ca39",
-            )],
+            ],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -502,8 +478,7 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
                     "edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only",
                     "full_dependencies_and_bulk_data_replace_all_children",
                     "one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry",
-                ],
-                4,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(240)),
@@ -523,12 +498,9 @@ pub(crate) fn tilemap_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-tilemap",
                 CargoTestTarget::IntegrationTest("shader_parse"),
-                vec!["registry_covers_the_tilemap_shader"],
-                2,
+                vec!["registry_covers_the_tilemap_shader"]
             )
-            .with_passed_inventory_digest(
-                "133499191a92959f186d877902fb5d17d8814b08be8e7c82491a0869025f274b",
-            )],
+            ],
         )
         .with_timeout(Duration::from_secs(180)),
     ]
@@ -545,8 +517,6 @@ pub(crate) fn physics_steps() -> Vec<Step> {
                 "acacia-physics3d",
                 "acacia_physics3d",
                 vec!["components::character::tests::character_shape_variants"],
-                85,
-                "32a03dfebf5a2c3608c0e1c9c34204296eea7b33a513ac6d02a39cba3d6e57ab",
             ),
         )
         .with_timeout(Duration::from_secs(240)),
@@ -567,12 +537,9 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-physics3d",
                 CargoTestTarget::IntegrationTest("ffi"),
-                vec!["character::character_move_dead_entity_returns_entity_dead"],
-                105,
+                vec!["character::character_move_dead_entity_returns_entity_dead"]
             )
-            .with_passed_inventory_digest(
-                "6f969511eb0a433e6b0caf8042964d3bd57ca269e7af2de28e6d3986210ae169",
-            )],
+            ],
         )
         .with_timeout(Duration::from_secs(240)),
         libtest_step(
@@ -584,8 +551,6 @@ pub(crate) fn physics_steps() -> Vec<Step> {
                 "acacia-physics2d",
                 "acacia_physics2d",
                 vec!["components::character::tests::character_shape_variants"],
-                73,
-                "1c106283e6a2eb580712c05b6e04b9f3770938075304f840a711df750e553f7e",
             ),
         )
         .with_timeout(Duration::from_secs(240)),
@@ -606,12 +571,9 @@ pub(crate) fn physics_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-physics2d",
                 CargoTestTarget::IntegrationTest("ffi"),
-                vec!["physics::collider_props_2d_round_trip"],
-                38,
+                vec!["physics::collider_props_2d_round_trip"]
             )
-            .with_passed_inventory_digest(
-                "bb2124c56033f29dca73fdded93ffd13dc2afd5ffad0de523a595f4ff6a6799c",
-            )],
+            ],
         )
         .with_timeout(Duration::from_secs(240)),
         physics_3d_rapier_test_step(),

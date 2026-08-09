@@ -149,12 +149,9 @@ fn acceptance_feature_contract_step() -> Step {
             vec![
                 "checked_in_features_satisfy_closed_schema_and_exact_step_matches",
                 "checked_in_automated_partitions_exactly_cover_the_approved_corpus",
-            ],
-            7,
+            ]
         )
-        .with_passed_inventory_digest(
-            "ea01d1d7b3a10b5e0e2b40718483711a93076175646d9dda305f6dc7be52787a",
-        )],
+        ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))

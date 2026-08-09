@@ -239,7 +239,6 @@ mod tests {
                 "fixture",
                 CargoTestTarget::IntegrationTest("gated_test"),
                 vec!["sentinel"],
-                1,
             )],
         ));
 
@@ -308,7 +307,6 @@ mod tests {
                 "fixture",
                 CargoTestTarget::Lib,
                 vec!["sentinel"],
-                1,
             )],
         ));
 

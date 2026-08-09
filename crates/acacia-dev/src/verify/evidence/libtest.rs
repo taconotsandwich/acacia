@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+};
 
 pub(crate) mod error;
 mod qualification;
@@ -10,7 +13,7 @@ use tolerated_failures::{
     is_listed, production_ledger, reconcile_with, ObservedTest, ToleratedFailure,
 };
 
-use super::inventory::{libtest_passed_digest, PassedInventoryReview};
+use super::inventory::PassedInventoryReview;
 use super::{LibtestSuite, LibtestTarget, StepId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -121,18 +124,10 @@ fn qualify_libtest_with_ledger(
         target.selection.filter.is_none() && !target.selection.ignored_only,
         ledger,
     )?;
+    // No total-executed check: every suite has already matched its recorded
+    // inventory name for name, and the identity set was matched before that, so
+    // a sum over the same suites cannot disagree.
     let executed = observation.executed()?;
-    let expected_executed = target.current_expected_executed().ok_or_else(|| {
-        LibtestError::policy_mismatch(
-            "libtest-target has no exact expectation for the current desktop host",
-        )
-    })?;
-    if executed != expected_executed {
-        return Err(LibtestError::policy_mismatch(format!(
-            "libtest executed {} tests; expected exactly {}",
-            executed, expected_executed
-        )));
-    }
     require_success_or_tolerance(step_id, process_success, tolerated)?;
     let tolerated_detail = match tolerated {
         0 => String::new(),
@@ -205,6 +200,54 @@ fn observe_libtest(
     Ok((observation, identities))
 }
 
+/// How many drifted names to spell out per side before summarising the rest.
+///
+/// A suite that fails to link loses every test at once, and a thousand-line
+/// error is one nobody reads. The first names are enough to recognise the shape
+/// of the change; the count carries the scale.
+const DRIFT_NAMES_SHOWN: usize = 20;
+
+/// Names what moved. A count says something changed and a digest says even
+/// less; the point of recording names is that the failure can spell them out.
+///
+/// Removals lead, because a test that stopped running is the failure this
+/// mechanism exists to catch, and additions are usually its explanation.
+fn inventory_drift(
+    descriptor: &str,
+    expected: &BTreeSet<&str>,
+    observed: &BTreeSet<&str>,
+) -> String {
+    let mut message = format!(
+        "cargo test target `{descriptor}` passed {} tests; its recorded inventory has {}",
+        observed.len(),
+        expected.len()
+    );
+    for (label, names) in [
+        ("no longer passing", expected.difference(observed)),
+        ("not in the inventory", observed.difference(expected)),
+    ] {
+        let names = names.copied().collect::<Vec<_>>();
+        if names.is_empty() {
+            continue;
+        }
+        let shown = names.len().min(DRIFT_NAMES_SHOWN);
+        write!(
+            &mut message,
+            "\n  {} ({}): {}",
+            label,
+            names.len(),
+            names[..shown].join(", ")
+        )
+        .expect("writing to a String cannot fail");
+        if names.len() > shown {
+            write!(&mut message, ", and {} more", names.len() - shown)
+                .expect("writing to a String cannot fail");
+        }
+    }
+    message.push_str("\n  re-run the step with `--record` if the change is intended");
+    message
+}
+
 fn qualify_required_suites(
     step_id: StepId,
     observation: &LibtestObservation,
@@ -240,13 +283,6 @@ fn qualify_required_suites(
                 ))
             })?;
         let suite = &observation.suites[index];
-        let executed = suite.executed()?;
-        if executed != outcome.expected_executed {
-            return Err(LibtestError::policy_mismatch(format!(
-                "cargo test target `{descriptor}` executed {executed} tests; expected exactly {}",
-                outcome.expected_executed
-            )));
-        }
         for required in &outcome.required_tests {
             let statuses = suite
                 .tests
@@ -266,50 +302,25 @@ fn qualify_required_suites(
             }
         }
         if tolerance.is_ok() {
-            let passed_names = suite
+            let Some(recorded) = outcome.passed_inventory.as_deref() else {
+                return Err(LibtestError::policy_mismatch(format!(
+                    "cargo test target `{descriptor}` has no recorded passed inventory; run the step again with `--record`"
+                )));
+            };
+            let observed = suite
                 .tests
                 .iter()
                 .filter_map(|(name, status)| {
-                    (*status == TestStatus::Passed).then_some(name.to_string())
+                    (*status == TestStatus::Passed).then_some(name.as_str())
                 })
-                .collect::<Vec<_>>();
-            if outcome.required_tests.len() == outcome.expected_executed {
-                let expected_passed = outcome
-                    .required_tests
-                    .iter()
-                    .copied()
-                    .filter(|required| suite.tests.get(*required) == Some(&TestStatus::Passed))
-                    .collect::<BTreeSet<_>>();
-                let observed_passed = passed_names
-                    .iter()
-                    .map(String::as_str)
-                    .collect::<BTreeSet<_>>();
-                if observed_passed != expected_passed {
-                    return Err(LibtestError::policy_mismatch(format!(
-                        "cargo test target `{descriptor}` passed names {observed_passed:?}; expected exactly {expected_passed:?}"
-                    )));
-                }
-            }
-            let actual_digest = libtest_passed_digest(&passed_names);
-            match outcome.passed_inventory_digest {
-                Some(expected_digest)
-                    if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST =>
-                {
-                    return Err(LibtestError::policy_mismatch(format!(
-                        "cargo test target `{descriptor}` still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
-                    )))
-                }
-                Some(expected_digest) if actual_digest != expected_digest => {
-                    return Err(LibtestError::policy_mismatch(format!(
-                        "cargo test target `{descriptor}` passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
-                    )))
-                }
-                None if outcome.required_tests.len() != outcome.expected_executed => {
-                    return Err(LibtestError::policy_mismatch(format!(
-                        "cargo test target `{descriptor}` omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
-                    )))
-                }
-                _ => {}
+                .collect::<BTreeSet<_>>();
+            let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
+            if observed != expected {
+                return Err(LibtestError::policy_mismatch(inventory_drift(
+                    &descriptor,
+                    &expected,
+                    &observed,
+                )));
             }
         }
         let ignored = suite

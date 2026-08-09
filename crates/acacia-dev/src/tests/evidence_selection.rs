@@ -9,7 +9,7 @@ fn integration_and_doctest_policies_bind_the_sole_command_package() {
     ] {
         let policy = single_libtest_policy(
             LibtestSelection::new(None, false, false),
-            LibtestSuite::new("alpha-package", target, vec!["alpha::sentinel"], 1),
+            LibtestSuite::new("alpha-package", target, vec!["alpha::sentinel"]),
         );
         let mut args = vec!["test", "-p", "alpha-package"];
         args.extend(target_args.iter().copied());
@@ -25,8 +25,7 @@ fn integration_and_doctest_policies_bind_the_sole_command_package() {
         LibtestSuite::new(
             "bin-only-package",
             CargoTestTarget::Bin("bin-only-package"),
-            vec!["tests::sentinel"],
-            1,
+            vec!["tests::sentinel"]
         ),
     );
     assert!(
@@ -79,8 +78,7 @@ fn harness_option_values_cannot_impersonate_test_filters() {
             LibtestSuite::new(
                 "alpha-package",
                 CargoTestTarget::Lib,
-                vec![sentinel],
-                1,
+                vec![sentinel]
             ),
         );
         let mut args = vec!["test", "-p", "alpha-package", "--lib", "--"];
@@ -99,8 +97,7 @@ fn libtest_evidence_rejects_external_lockfile_overrides() {
         LibtestSuite::new(
             "alpha-package",
             CargoTestTarget::Lib,
-            vec!["alpha::sentinel"],
-            1,
+            vec!["alpha::sentinel"]
         ),
     );
     for args in [

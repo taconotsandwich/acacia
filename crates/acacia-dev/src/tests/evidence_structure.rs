@@ -398,7 +398,9 @@ fn every_executing_cargo_suite_has_exact_host_outcomes_and_a_sentinel() {
                     let Some(outcome) = outcome else {
                         continue;
                     };
-                    if outcome.expected_executed > 0 && outcome.required_tests.is_empty() {
+                    if outcome.expected_executed().is_some_and(|executed| executed > 0)
+                        && outcome.required_tests.is_empty()
+                    {
                         missing_sentinels.push((step.id.as_str(), suite.target, host));
                     }
                 }

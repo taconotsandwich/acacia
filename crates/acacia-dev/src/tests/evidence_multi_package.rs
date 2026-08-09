@@ -5,15 +5,15 @@ fn two_package_libtest_policy() -> EvidencePolicy {
             LibtestSuite::new(
                 "alpha-package",
                 CargoTestTarget::Lib,
-                vec!["alpha::sentinel"],
-                1,
-            ),
+                vec!["alpha::sentinel"]
+            )
+            .with_passed_inventory(vec!["alpha::sentinel"]),
             LibtestSuite::new(
                 "beta-package",
                 CargoTestTarget::Lib,
-                vec!["beta::sentinel"],
-                1,
-            ),
+                vec!["beta::sentinel"]
+            )
+            .with_passed_inventory(vec!["beta::sentinel"]),
         ],
     )
 }
@@ -97,9 +97,9 @@ fn selection_suite() -> LibtestSuite {
     LibtestSuite::new(
         "alpha-package",
         CargoTestTarget::Lib,
-        vec!["alpha::sentinel"],
-        1,
+        vec!["alpha::sentinel"]
     )
+    .with_passed_inventory(vec!["alpha::sentinel"])
 }
 
 #[test]
@@ -554,7 +554,8 @@ fn libtest_policy_rejects_invalid_suite_ledgers() {
 fn every_executing_suite_requires_a_named_sentinel() {
     let policy = single_libtest_policy(
         LibtestSelection::new(None, false, false),
-        LibtestSuite::new("alpha-package", CargoTestTarget::Lib, Vec::new(), 1),
+        LibtestSuite::new("alpha-package", CargoTestTarget::Lib, Vec::new())
+            .with_passed_inventory(vec!["alpha::sentinel"]),
     );
     let error = policy
         .configuration_error("cargo", &["test", "-p", "alpha-package", "--lib"], 0, 0)
@@ -570,15 +571,15 @@ fn multi_package_evidence_rejects_integration_targets_that_cargo_cannot_attribut
             LibtestSuite::new(
                 "alpha-package",
                 CargoTestTarget::IntegrationTest("alpha-contract"),
-                vec!["alpha::sentinel"],
-                1,
-            ),
+                vec!["alpha::sentinel"]
+            )
+            .with_passed_inventory(vec!["alpha::sentinel"]),
             LibtestSuite::new(
                 "beta-package",
                 CargoTestTarget::IntegrationTest("beta-contract"),
-                vec!["beta::sentinel"],
-                1,
-            ),
+                vec!["beta::sentinel"]
+            )
+            .with_passed_inventory(vec!["beta::sentinel"]),
         ],
     );
     let error = policy

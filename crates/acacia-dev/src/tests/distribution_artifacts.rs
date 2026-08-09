@@ -1,14 +1,13 @@
 #[test]
 fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
     let steps = release_steps();
-    for (id, capability, test, host, timeout, passed_inventory_digest) in [
+    for (id, capability, test, host, timeout) in [
         (
             "release.real-macos-signing-dmg",
             "macos-codesign-hdiutil",
             "dev_bundle::package::tests::ad_hoc_packaging_deep_signs_real_files_and_builds_a_verifiable_dmg",
             HostPlatform::MacOsAarch64,
             Duration::from_secs(900),
-            "d637ccee73cd70b049f50799cd4009466a95a5cdcf65e61e0a7fb1dfbc9b0650",
         ),
         (
             "release.real-unix-tarball",
@@ -16,7 +15,6 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
             "dev_bundle::package::tests::tarball_has_versioned_dir_real_exec_files_and_no_symlinks",
             HostPlatform::UnixDesktop,
             Duration::from_secs(300),
-            "bbc6bf3809fa8098cd5c12099d96b86203c79f6d58007dfbadabe92d2cb104ef",
         ),
     ] {
         let step = steps
@@ -79,11 +77,6 @@ fn release_tier_runs_real_distribution_producers_with_qualified_oracles() {
             let outcome = outcome
                 .unwrap_or_else(|| panic!("`{id}` must model every host its requirement admits"));
             assert_eq!(outcome.required_tests, vec![test]);
-            assert_eq!(outcome.expected_executed, 1);
-            assert_eq!(
-                outcome.passed_inventory_digest,
-                Some(passed_inventory_digest)
-            );
         }
         assert!(
             suite.expectations.windows_x86_64.is_none(),

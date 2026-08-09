@@ -20,7 +20,7 @@ fn libtest_policy_rejects_empty_package_and_target_names() {
     ] {
         let policy = single_libtest_policy(
             LibtestSelection::new(None, false, false),
-            LibtestSuite::new(package, target, vec!["alpha::sentinel"], 1),
+            LibtestSuite::new(package, target, vec!["alpha::sentinel"]),
         );
         assert!(
             policy.configuration_error("cargo", &args, 0, 0).is_some(),
@@ -30,31 +30,18 @@ fn libtest_policy_rejects_empty_package_and_target_names() {
 }
 
 #[test]
-fn libtest_policy_rejects_more_required_names_than_executions() {
+fn exact_filtered_libtest_policy_requires_one_recorded_sentinel() {
     let policy = single_libtest_policy(
-        LibtestSelection::new(None, false, false),
-        LibtestSuite::new(
-            "alpha-package",
-            CargoTestTarget::Lib,
-            vec!["alpha::first", "alpha::second"],
-            1,
-        ),
-    );
-    let error = policy
-        .configuration_error("cargo", &["test", "-p", "alpha-package", "--lib"], 0, 0)
-        .unwrap();
-    assert!(error.contains("requires 2 passing identities"), "{error}");
-
-    let exact_incoherent = single_libtest_policy(
         LibtestSelection::new(Some("alpha::sentinel"), true, false),
         LibtestSuite::new(
             "alpha-package",
             CargoTestTarget::Lib,
             vec!["alpha::sentinel"],
-            2,
-        ),
+        )
+        .with_passed_inventory(vec!["alpha::other", "alpha::sentinel"]),
     );
-    let error = exact_incoherent
+
+    let error = policy
         .configuration_error(
             "cargo",
             &[
@@ -71,17 +58,21 @@ fn libtest_policy_rejects_more_required_names_than_executions() {
         )
         .unwrap();
     assert!(error.contains("execute exactly"), "{error}");
+}
 
-    let filtered_out_sentinel = single_libtest_policy(
+#[test]
+fn libtest_sentinel_must_match_the_non_exact_filter() {
+    let policy = single_libtest_policy(
         LibtestSelection::new(Some("selected::"), false, false),
         LibtestSuite::new(
             "alpha-package",
             CargoTestTarget::Lib,
             vec!["other::sentinel"],
-            1,
-        ),
+        )
+        .with_passed_inventory(vec!["other::sentinel"]),
     );
-    let error = filtered_out_sentinel
+
+    let error = policy
         .configuration_error(
             "cargo",
             &["test", "-p", "alpha-package", "--lib", "selected::"],
@@ -90,18 +81,22 @@ fn libtest_policy_rejects_more_required_names_than_executions() {
         )
         .unwrap();
     assert!(error.contains("cannot be selected"), "{error}");
+}
 
-    let ignored_only = single_libtest_policy(
+#[test]
+fn ignored_only_libtest_policy_rejects_expected_ignored_tests() {
+    let policy = single_libtest_policy(
         LibtestSelection::new(None, false, true),
         LibtestSuite::new(
             "alpha-package",
             CargoTestTarget::Lib,
             vec!["alpha::selected_ignored_contract"],
-            1,
         )
+        .with_passed_inventory(vec!["alpha::selected_ignored_contract"])
         .with_expected_ignored(vec!["alpha::other_ignored_contract"]),
     );
-    let error = ignored_only
+
+    let error = policy
         .configuration_error(
             "cargo",
             &["test", "-p", "alpha-package", "--lib", "--", "--ignored"],
@@ -487,8 +482,7 @@ fn cargo_selectors_accept_supported_compact_spellings_but_reject_extras() {
         LibtestSuite::new(
             "alpha-package",
             CargoTestTarget::IntegrationTest("contract"),
-            vec!["alpha::sentinel"],
-            1,
+            vec!["alpha::sentinel"]
         ),
     );
     for args in [
@@ -580,14 +574,12 @@ fn cargo_selectors_accept_supported_compact_spellings_but_reject_extras() {
             LibtestSuite::new(
                 "alpha-package",
                 CargoTestTarget::Lib,
-                vec!["alpha::sentinel"],
-                1,
+                vec!["alpha::sentinel"]
             ),
             LibtestSuite::new(
                 "alpha-package",
                 CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::sentinel"],
-                1,
+                vec!["contract::sentinel"]
             ),
         ],
     );

@@ -3,7 +3,7 @@ use std::time::Duration;
 use super::{
     AcceptancePartition, CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact,
     EvidencePolicy, HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
-    RequiredCapabilityKind, Step, StepResource, UiPlatform, PENDING_PASSED_INVENTORY_DIGEST,
+    RequiredCapabilityKind, Step, StepResource, UiPlatform,
 };
 pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{
@@ -24,15 +24,24 @@ fn libtest_step(
     selection: LibtestSelection,
     required_suites: Vec<LibtestSuite>,
 ) -> Step {
-    let required_suites = pending_passed_inventories(required_suites);
+    let required_suites = recorded_passed_inventories(id, required_suites);
     Step::command(id, name, "cargo", args)
         .with_evidence(EvidencePolicy::libtest(selection, required_suites))
 }
 
-fn pending_passed_inventories(suites: Vec<LibtestSuite>) -> Vec<LibtestSuite> {
+/// Hands each suite the names it was recorded running.
+///
+/// This is the only place the step id and the suite meet, which is why the
+/// attachment happens here rather than where the suites are declared: a step
+/// file lists what must be covered, and the inventory says what ran.
+fn recorded_passed_inventories(id: &'static str, suites: Vec<LibtestSuite>) -> Vec<LibtestSuite> {
     suites
         .into_iter()
-        .map(|suite| suite.with_pending_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST))
+        .map(|suite| {
+            suite.with_recorded_inventory(|package, target_key, host| {
+                inventories::names_for(id, package, target_key, host).map(<[String]>::to_vec)
+            })
+        })
         .collect()
 }
 
@@ -65,7 +74,7 @@ fn required_libtest_step(
     selection: LibtestSelection,
     required_suites: Vec<LibtestSuite>,
 ) -> Step {
-    let required_suites = pending_passed_inventories(required_suites);
+    let required_suites = recorded_passed_inventories(id, required_suites);
     let step = Step::command(id, name, "cargo", args).with_evidence(
         EvidencePolicy::required_libtest(capability, selection, required_suites),
     );
@@ -84,7 +93,7 @@ fn required_ui_libtest_step(
     selection: LibtestSelection,
     required_suites: Vec<LibtestSuite>,
 ) -> Step {
-    let required_suites = pending_passed_inventories(required_suites);
+    let required_suites = recorded_passed_inventories(id, required_suites);
     let capability = match platform {
         UiPlatform::LinuxKde => RequiredCapabilityKind::LinuxKdeGui,
         UiPlatform::MacOs => RequiredCapabilityKind::MacOsGui,

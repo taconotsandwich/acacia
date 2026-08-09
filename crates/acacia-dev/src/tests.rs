@@ -34,7 +34,6 @@ include!("tests/gpu_tiers.rs");
 include!("tests/gpu_inventory.rs");
 include!("tests/acceptance_tier.rs");
 include!("tests/tiers.rs");
-include!("tests/inventory_replay.rs");
 include!("tests/coverage.rs");
 include!("tests/formal.rs");
 include!("tests/formal_materializer.rs");

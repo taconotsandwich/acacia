@@ -369,7 +369,6 @@ mod tests {
                 "fixture",
                 CargoTestTarget::Lib,
                 vec!["proves_behavior"],
-                1,
             )],
         ))
     }

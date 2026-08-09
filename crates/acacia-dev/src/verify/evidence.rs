@@ -33,8 +33,6 @@ pub(crate) use self::dotnet_contract::{
     DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
 };
 pub(crate) use self::error::EvidenceError;
-#[cfg(test)]
-pub(crate) use self::inventory::libtest_passed_digest;
 pub(crate) use self::inventory::parse_libtest_review;
 use self::inventory::PassedInventoryReview;
 use self::libtest::{qualify_libtest, review_libtest};

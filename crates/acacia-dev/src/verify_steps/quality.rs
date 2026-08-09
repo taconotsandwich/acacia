@@ -39,12 +39,9 @@ fn quality_dependency_contract_step() -> Step {
         vec![
             "editor_mcp_tests_request_only_the_fixture_editor_feature",
             "runtime_facing_crates_exclude_the_editor",
-        ],
-        9,
+        ]
     )
-    .with_passed_inventory_digest(
-        "17baabe6397cc97f6537839240f1fb9afdb7ebae46822bdb4519d96155afbc3a",
-    )],
+    ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(300))
@@ -68,12 +65,9 @@ fn quality_managed_abi_contract_step() -> Step {
         vec![
             "checked_in_managed_abi_matches_descriptors_and_retained_exports",
             "signature_validator_rejects_same_width_calling_convention_drift",
-        ],
-        13,
+        ]
     )
-    .with_passed_inventory_digest(
-        "3af7796968956cc6c29e712e2339fc9c58db4389dc062ee6f55e5adde971815a",
-    )],
+    ],
     )
     .with_timeout(Duration::from_secs(300))
 }
