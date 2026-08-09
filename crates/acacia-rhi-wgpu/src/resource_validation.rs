@@ -2,7 +2,7 @@ use acacia_rhi::{
     AddressMode, BindGroupDescriptor, BindGroupLayoutDescriptor, BindingResource, BindingType,
     BufferDescriptor, BufferUsages, FilterMode, GraphicsCapabilities, GraphicsFeatures,
     MemoryIntent, MipmapFilterMode, RhiError, RhiResult, SamplerBorderColor, SamplerDescriptor,
-    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatFeatures,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureFormatFeatures, TextureUsages,
     TextureViewDescriptor, TextureViewDimension,
 };
 
@@ -107,16 +107,14 @@ pub(crate) fn validate_texture_descriptor(
     if descriptor.sample_count > 1
         && (descriptor.dimension != TextureDimension::D2
             || descriptor.size.depth_or_array_layers != 1
-            || descriptor
-                .usage
-                .contains(acacia_rhi::TextureUsages::STORAGE_BINDING)
-            || !descriptor
-                .usage
-                .contains(acacia_rhi::TextureUsages::RENDER_ATTACHMENT))
+            || descriptor.usage.intersects(
+                TextureUsages::COPY_SRC | TextureUsages::COPY_DST | TextureUsages::STORAGE_BINDING,
+            )
+            || !descriptor.usage.contains(TextureUsages::RENDER_ATTACHMENT))
     {
         return Err(invalid(
             "texture",
-            "multisampled textures must be single-layer 2D render attachments without storage usage",
+            "multisampled textures must be single-layer 2D render attachments without copy or storage usage",
         ));
     }
     let format = capabilities
@@ -230,12 +228,16 @@ pub(crate) fn validate_texture_view(
     let mip_count = view
         .mip_level_count
         .unwrap_or(texture.mip_level_count.saturating_sub(view.base_mip_level));
-    let layer_count = view.array_layer_count.unwrap_or(
-        texture
-            .size
-            .depth_or_array_layers
-            .saturating_sub(view.base_array_layer),
-    );
+    let layer_count = if texture.dimension == TextureDimension::D3 {
+        1
+    } else {
+        view.array_layer_count.unwrap_or(
+            texture
+                .size
+                .depth_or_array_layers
+                .saturating_sub(view.base_array_layer),
+        )
+    };
     if mip_count == 0
         || layer_count == 0
         || view
@@ -386,9 +388,15 @@ fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
 
 #[cfg(test)]
 mod tests {
-    use acacia_rhi::{BufferDescriptor, BufferUsages, MemoryIntent};
+    use acacia_rhi::{
+        BufferDescriptor, BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures,
+        GraphicsLimits, MemoryIntent, TextureDescriptor, TextureDimension, TextureFormat,
+        TextureFormatCapabilities, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
+    };
 
-    use super::validate_mapped_buffer_descriptor;
+    use super::{
+        validate_mapped_buffer_descriptor, validate_texture_descriptor, validate_texture_view,
+    };
 
     fn descriptor(usage: BufferUsages, memory: MemoryIntent) -> BufferDescriptor {
         BufferDescriptor {
@@ -396,6 +404,45 @@ mod tests {
             size: 16,
             usage,
             memory,
+        }
+    }
+
+    fn texture_descriptor(dimension: TextureDimension) -> TextureDescriptor {
+        TextureDescriptor {
+            label: None,
+            size: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: if dimension == TextureDimension::D3 {
+                    8
+                } else {
+                    1
+                },
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::TEXTURE_BINDING,
+            memory: MemoryIntent::GpuOnly,
+            view_formats: Vec::new(),
+        }
+    }
+
+    fn texture_capabilities() -> GraphicsCapabilities {
+        GraphicsCapabilities {
+            features: GraphicsFeatures::empty(),
+            limits: GraphicsLimits::default(),
+            formats: vec![TextureFormatCapabilities {
+                format: TextureFormat::Rgba8Unorm,
+                allowed_usages: TextureUsages::COPY_SRC
+                    | TextureUsages::COPY_DST
+                    | TextureUsages::TEXTURE_BINDING
+                    | TextureUsages::STORAGE_BINDING
+                    | TextureUsages::RENDER_ATTACHMENT,
+                features: TextureFormatFeatures::MULTISAMPLE_X4,
+            }],
+            timestamp_period_picoseconds: Fact::unavailable(),
         }
     }
 
@@ -418,5 +465,68 @@ mod tests {
             MemoryIntent::CpuReadback,
         ))
         .is_err());
+    }
+
+    #[test]
+    fn multisampled_texture_regression_uses_strict_portable_usage() {
+        // Old wgpu result: COPY_SRC and COPY_DST were accepted on otherwise-valid multisampled
+        // textures; old Metal result: copy usages were rejected, but arrays and textures without
+        // RENDER_ATTACHMENT were accepted.
+        let capabilities = texture_capabilities();
+        let mut descriptor = texture_descriptor(TextureDimension::D2);
+        descriptor.sample_count = 4;
+        descriptor.usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
+        assert!(validate_texture_descriptor(&descriptor, &capabilities).is_ok());
+
+        for forbidden_usage in [
+            TextureUsages::COPY_SRC,
+            TextureUsages::COPY_DST,
+            TextureUsages::STORAGE_BINDING,
+        ] {
+            let mut rejected = descriptor.clone();
+            rejected.usage |= forbidden_usage;
+            assert!(
+                validate_texture_descriptor(&rejected, &capabilities).is_err(),
+                "multisampled texture accepted forbidden usage {forbidden_usage:?}"
+            );
+        }
+
+        let mut missing_render_attachment = descriptor.clone();
+        missing_render_attachment.usage = TextureUsages::TEXTURE_BINDING;
+        assert!(validate_texture_descriptor(&missing_render_attachment, &capabilities).is_err());
+
+        let mut array = descriptor.clone();
+        array.size.depth_or_array_layers = 2;
+        assert!(validate_texture_descriptor(&array, &capabilities).is_err());
+
+        let mut three_dimensional = descriptor.clone();
+        three_dimensional.dimension = TextureDimension::D3;
+        assert!(validate_texture_descriptor(&three_dimensional, &capabilities).is_err());
+
+        let mut mipmapped = descriptor;
+        mipmapped.mip_level_count = 2;
+        assert!(validate_texture_descriptor(&mipmapped, &capabilities).is_err());
+    }
+
+    #[test]
+    fn d3_texture_view_regression_has_no_array_layers() {
+        // Old wgpu result: None was required but normalized to the texture depth; old Metal
+        // result: None and Some(1) were both accepted as D3 views.
+        let texture = texture_descriptor(TextureDimension::D3);
+        let view = TextureViewDescriptor::default();
+        let validated = validate_texture_view(&view, &texture).unwrap();
+        assert_eq!(validated.array_layer_count, 1);
+
+        let explicit_layer_count = TextureViewDescriptor {
+            array_layer_count: Some(1),
+            ..view.clone()
+        };
+        assert!(validate_texture_view(&explicit_layer_count, &texture).is_err());
+
+        let nonzero_base_layer = TextureViewDescriptor {
+            base_array_layer: 1,
+            ..view
+        };
+        assert!(validate_texture_view(&nonzero_base_layer, &texture).is_err());
     }
 }

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use acacia_rhi::{
-    BlendFactor, BlendOperation, ColorWrites, FragmentState, PrimitiveTopology,
+    BlendFactor, BlendOperation, ColorWrites, FragmentState, GraphicsFeatures, PrimitiveTopology,
     RenderPipelineDescriptor, RhiError, RhiResult, StencilFaceState, StencilOperation,
     TextureFormat, VertexBufferLayout, VertexFormat, VertexStepMode,
 };
@@ -103,11 +103,7 @@ pub(super) fn validate_render_pipeline(
                         .to_string(),
                 });
             }
-            if target.blend.is_some_and(blend_uses_dual_source) {
-                return Err(RhiError::Unsupported {
-                    operation: "Metal dual-source blending is not advertised",
-                });
-            }
+            validate_dual_source_blending(target.blend, capabilities.features)?;
             attachment_bytes += color_format_bytes(target.format);
         }
     }
@@ -172,6 +168,20 @@ pub(super) fn blend_uses_dual_source(blend: acacia_rhi::BlendState) -> bool {
                 | BlendFactor::OneMinusSrc1Alpha
         )
     })
+}
+
+fn validate_dual_source_blending(
+    blend: Option<acacia_rhi::BlendState>,
+    features: GraphicsFeatures,
+) -> RhiResult<()> {
+    if blend.is_some_and(blend_uses_dual_source)
+        && !features.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING)
+    {
+        return Err(RhiError::RequiredFeatureMissing {
+            feature: "DUAL_SOURCE_BLENDING",
+        });
+    }
+    Ok(())
 }
 
 pub(super) fn color_format_bytes(format: TextureFormat) -> u32 {
@@ -477,6 +487,26 @@ mod tests {
         assert!(mask.contains(MTLColorWriteMask::Red));
         assert!(mask.contains(MTLColorWriteMask::Alpha));
         assert!(!mask.contains(MTLColorWriteMask::Green));
+    }
+
+    #[test]
+    fn dual_source_blending_regression_uses_graphics_feature_gate() {
+        // Old wgpu returned RequiredFeatureMissing when the bit was absent; old Metal returned Unsupported even if the bit was present.
+        let mut blend = acacia_rhi::BlendState::REPLACE;
+        blend.color.src_factor = BlendFactor::Src1;
+
+        let error = validate_dual_source_blending(Some(blend), GraphicsFeatures::empty())
+            .expect_err("dual-source blending must require its graphics feature");
+        assert!(matches!(
+            error,
+            RhiError::RequiredFeatureMissing {
+                feature: "DUAL_SOURCE_BLENDING"
+            }
+        ));
+        assert!(
+            validate_dual_source_blending(Some(blend), GraphicsFeatures::DUAL_SOURCE_BLENDING,)
+                .is_ok()
+        );
     }
 
     #[test]
