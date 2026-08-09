@@ -141,7 +141,7 @@ required-features = ["ffi", "authoring"]
 [[test]]
 name = "node_descriptor"
 path = "tests/node_descriptor.rs"
-required-features = ["runtime"]
+required-features = ["authoring"]
 
 [[test]]
 name = "shader_parse"
