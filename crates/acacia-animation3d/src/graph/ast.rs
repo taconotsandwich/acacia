@@ -56,7 +56,7 @@ pub struct AstNode {
     pub clip_ref: Option<AssetId>,
 }
 
-/// The complete graph AST as saved to .acag.toml files.
+/// The complete authored animation graph AST.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphAst {
     pub nodes: Vec<AstNode>,

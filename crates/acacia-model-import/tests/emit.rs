@@ -300,17 +300,17 @@ fn fragment_strings_and_ids_and_primary_rule() {
 
     let mesh1 = expect("mesh/1.mesh");
     assert_eq!(mesh1.type_name, "Mesh");
-    let skeleton = expect("skeleton.acskeleton");
+    let skeleton = expect("skeleton.acaciadata");
     assert_eq!(skeleton.type_name, "Skeleton");
-    expect("animation/0.animclip");
-    expect("animation/1.animclip");
+    expect("animation/0.acaciadata");
+    expect("animation/1.acaciadata");
     let material0 = expect("material/0.acaciadata");
     assert_eq!(material0.type_name, "PbrMaterial");
     expect("material/1.acaciadata");
     let texture = expect("texture/0.png");
     assert_eq!(texture.type_name, "Texture");
-    expect("skin/0.acskin");
-    expect("morph/0.acmorph");
+    expect("skin/0.acaciadata");
+    expect("morph/0.acaciadata");
     let diagnostics = expect("diagnostics/fbx-import.txt");
     assert_eq!(diagnostics.type_name, "TextAsset");
     let node = expect("node.acacia");
@@ -325,10 +325,10 @@ fn fragment_strings_and_ids_and_primary_rule() {
     assert_eq!(clip_count, 2);
 
     // The graph is wired to clip 0 (and the skeleton) only.
-    let graph = expect("animation/0.acanimgraph");
+    let graph = expect("animation/graph.acaciadata");
     assert_eq!(graph.type_name, "AnimationGraph");
-    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acskeleton");
-    let clip0_id = AssetId::subasset(asset_id, "animation/0.animclip");
+    let skeleton_id = AssetId::subasset(asset_id, "skeleton.acaciadata");
+    let clip0_id = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies, vec![skeleton_id, clip0_id]);
 
     // The material references the embedded texture as a dependency.
@@ -432,7 +432,7 @@ fn skin_influences_truncate_to_top_four_and_renormalize() {
     let skin_output = result
         .outputs
         .iter()
-        .find(|output| output.subasset.as_deref() == Some("skin/0.acskin"))
+        .find(|output| output.subasset.as_deref() == Some("skin/0.acaciadata"))
         .expect("skin output");
     let bytes = std::fs::read(&skin_output.output_path).unwrap();
     let skin: Skin = acacia_animation3d::asset_codec::decode(&bytes).unwrap();
@@ -523,10 +523,10 @@ fn packed_node_decodes_with_hierarchy_and_component_refs() {
     assert!(deps.contains(&asset_id)); // mesh 0 is the primary asset id
     assert!(deps.contains(&AssetId::subasset(asset_id, "mesh/1.mesh")));
     assert!(deps.contains(&AssetId::subasset(asset_id, "material/0.acaciadata")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "skeleton.acskeleton")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acskin")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "animation/0.acanimgraph")));
-    assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acmorph")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "skeleton.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "skin/0.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "animation/graph.acaciadata")));
+    assert!(deps.contains(&AssetId::subasset(asset_id, "morph/0.acaciadata")));
 }
 
 /// Exact fragment-to-output mapping used by this emitter integration test.

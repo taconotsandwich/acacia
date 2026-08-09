@@ -174,7 +174,7 @@ fn importer_modes_participate_in_import_identity() {
         .metadata()
         .algorithm_version
         .clone();
-    assert_eq!(animated_mode, "typed-payload-animation");
+    assert_eq!(animated_mode, "typed-payload-acaciadata-animation");
     assert_ne!(
         static_mode, animated_mode,
         "importer modes must have distinct action provenance"

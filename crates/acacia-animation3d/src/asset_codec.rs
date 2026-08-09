@@ -1,10 +1,10 @@
 //! The single on-disk encoding for every baked animation asset.
 //!
-//! `.acskeleton`, `.animclip`, `.acskin`, `.acmorph`, the montage/graph
-//! descriptors and the motion-matching database all share one on-disk
-//! encoding. Producers (`acacia-import`, `acacia-model-import`) and the asset
-//! loaders in this crate both go through here so stable declared type names and
-//! the typed payload envelope are shared by every producer and consumer.
+//! `.acaciadata` is the envelope and extension for skeletons, clips, skins,
+//! morph targets, montage and graph descriptors, and motion-matching databases.
+//! Producers (`acacia-import`, `acacia-model-import`) and the asset loaders in
+//! this crate both go through here so stable declared type names and the typed
+//! payload envelope are shared by every producer and consumer.
 
 use acacia_binary::{typed_payload, BinaryError};
 use serde::de::DeserializeOwned;

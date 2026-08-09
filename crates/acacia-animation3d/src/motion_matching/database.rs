@@ -76,7 +76,7 @@ impl AssetLoader for MotionDatabaseLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acmotiondb", "motiondb"]
+        &["acaciadata"]
     }
 }
 

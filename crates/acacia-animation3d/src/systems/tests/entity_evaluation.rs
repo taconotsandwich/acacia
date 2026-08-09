@@ -336,7 +336,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
                 "AnimationClip3D",
             ),
             (
-                "project://assets/montages/attack.acmontage",
+                "project://assets/montages/attack.acaciadata",
                 montage_id,
                 "Montage",
             ),
@@ -436,7 +436,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
                 "AnimationClip3D",
             ),
             (
-                "project://assets/motion/database.acmotiondb",
+                "project://assets/motion/database.acaciadata",
                 db_id,
                 "MotionDatabase",
             ),

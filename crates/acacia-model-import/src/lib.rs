@@ -44,11 +44,11 @@
 //! <primary>                     # first of: mesh 0, else skeleton, else material 0, else node file
 //! mesh/{i}.mesh                 # each non-primary mesh split (one per material slot / primitive)
 //! lod/{j}.mesh                  # generated LOD levels, namespaced under their owning mesh's id
-//! skeleton.acskeleton           # the shared skeleton (typed payload envelope)
-//! animation/{i}.animclip        # one clip per FBX take / glTF animation
-//! animation/0.acanimgraph       # a play-clip-0 graph wiring skeleton + clip 0
-//! skin/{i}.acskin               # per-mesh skin influences (top-4, renormalized)
-//! morph/{i}.acmorph             # per-mesh morph-target set
+//! skeleton.acaciadata           # the shared skeleton (typed payload envelope)
+//! animation/{i}.acaciadata      # one clip per FBX take / glTF animation
+//! animation/graph.acaciadata    # a play-clip-0 graph wiring skeleton + clip 0
+//! skin/{i}.acaciadata           # per-mesh skin influences (top-4, renormalized)
+//! morph/{i}.acaciadata          # per-mesh morph-target set
 //! material/{i}.acaciadata       # each PBR/unlit/stylized material envelope
 //! texture/{i}.{ext}             # each embedded texture, encoded by the injected texture encoder
 //! diagnostics/{name}.txt        # human-readable import notes ("fbx-import" / "gltf-import" / ...)
@@ -109,7 +109,7 @@
 //!   dropped). The IR carries one interpolation per bone track, so mixed
 //!   interpolations resample.
 //! * **Multi-clip graph wiring** -- every take/animation becomes its own clip,
-//!   but only clip 0 is wired into the generated `animation/0.acanimgraph`;
+//!   but only clip 0 is wired into the generated `animation/graph.acaciadata`;
 //!   additional clips are emitted and left for the author to reference.
 //! * Divergent per-slot `KHR_texture_transform`, extra UV sets beyond UV0, and
 //!   vertex colors are preserved where possible and otherwise diagnosed.

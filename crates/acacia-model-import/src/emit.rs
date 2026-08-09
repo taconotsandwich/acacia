@@ -16,9 +16,9 @@ use acacia_animation3d::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
 };
-use acacia_asset::{
-    AssetRegistryError, ImportAssetDependency, ImportExecuteRequest, ImportOutput, ImportResult,
-};
+#[cfg(feature = "mesh")]
+use acacia_asset::ImportAssetDependency;
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
 use acacia_core::AssetId;
 
 #[cfg(feature = "animation")]
@@ -192,7 +192,7 @@ pub fn emit_model(
     #[cfg(feature = "animation")]
     if let Some(model_skeleton) = &doc.skeleton {
         let skeleton_id = if primary_written {
-            ctx.subasset_id("skeleton.acskeleton")?
+            ctx.subasset_id("skeleton.acaciadata")?
         } else {
             ctx.asset_id()
         };
@@ -201,7 +201,7 @@ pub fn emit_model(
         let bytes = acacia_animation3d::asset_codec::encode(&skeleton)
             .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
         let (asset_id, subasset) = if primary_written {
-            (skeleton_id, Some("skeleton.acskeleton".to_string()))
+            (skeleton_id, Some("skeleton.acaciadata".to_string()))
         } else {
             primary_written = true;
             (ctx.asset_id(), None)
@@ -217,7 +217,7 @@ pub fn emit_model(
 
         let mut first_clip_id = None;
         for (index, animation) in doc.animations.iter().enumerate() {
-            let fragment = format!("animation/{index}.animclip");
+            let fragment = format!("animation/{index}.acaciadata");
             let clip = build_clip(animation, skeleton_id);
             let bytes = acacia_animation3d::asset_codec::encode(&clip)
                 .map_err(|err| AssetRegistryError::Import(err.to_string()))?;
@@ -236,7 +236,7 @@ pub fn emit_model(
         }
 
         let graph_id = if let Some(clip_id) = first_clip_id {
-            let fragment = "animation/0.acanimgraph".to_string();
+            let fragment = "animation/graph.acaciadata".to_string();
             let graph_id = ctx.subasset_id(&fragment)?;
             let bytes = encode_clip_graph_descriptor(skeleton_id, clip_id);
             outputs.push(write_output(
@@ -269,7 +269,7 @@ pub fn emit_model(
             let Some(mesh_id) = mesh_ids.get(index).copied() else {
                 continue;
             };
-            let fragment = format!("skin/{index}.acskin");
+            let fragment = format!("skin/{index}.acaciadata");
             let skin_id = ctx.subasset_id(&fragment)?;
             let skin = Skin {
                 skeleton_id,
@@ -318,7 +318,7 @@ pub fn emit_model(
             vertex_count: model_mesh.positions.len() as u32,
             targets,
         };
-        let fragment = format!("morph/{index}.acmorph");
+        let fragment = format!("morph/{index}.acaciadata");
         let morph_id = ctx.subasset_id(&fragment)?;
         let bytes = acacia_animation3d::asset_codec::encode(&data)
             .map_err(|err| AssetRegistryError::Import(err.to_string()))?;

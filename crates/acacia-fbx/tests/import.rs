@@ -305,10 +305,10 @@ fn skinned_two_clips_and_graph_wiring() {
     assert_eq!(clip_count, 2);
 
     // The graph depends on exactly the skeleton and clip 0 (in that order).
-    let graph = by_subasset(&result, "animation/0.acanimgraph");
+    let graph = by_subasset(&result, "animation/graph.acaciadata");
     assert_eq!(graph.type_name, "AnimationGraph");
     assert_eq!(graph.dependencies.len(), 2);
-    let clip0 = AssetId::subasset(asset_id, "animation/0.animclip");
+    let clip0 = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies[1], clip0);
 }
 

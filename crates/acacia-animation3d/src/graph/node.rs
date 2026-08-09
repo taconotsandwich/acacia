@@ -270,7 +270,7 @@ impl AssetLoader for MirrorMappingLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acmirror", "mirrormap"]
+        &["acaciadata"]
     }
 }
 

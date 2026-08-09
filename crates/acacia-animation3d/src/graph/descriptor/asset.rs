@@ -58,7 +58,7 @@ impl AssetLoader for AnimationGraphLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["acag", "acanimgraph"]
+        &["acaciadata"]
     }
 }
 
