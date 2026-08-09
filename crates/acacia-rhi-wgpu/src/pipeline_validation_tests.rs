@@ -104,3 +104,21 @@ fn vertex_stride_limit_now_uses_the_typed_variant() {
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert_limit(error, "max_vertex_buffer_array_stride", 8, 4);
 }
+
+#[test]
+fn partial_sample_mask_regression_is_rejected() {
+    // Old wgpu: accepted and forwarded the mask to wgpu::MultisampleState; old Metal: InvalidDescriptor.
+    let capabilities = capabilities();
+    let mut descriptor = render_descriptor();
+    descriptor.multisample.mask = 0b0101;
+    let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
+    assert!(matches!(
+        error,
+        RhiError::InvalidDescriptor {
+            object: "render pipeline",
+            ..
+        }
+    ));
+    descriptor.multisample.mask = u64::MAX;
+    assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
+}

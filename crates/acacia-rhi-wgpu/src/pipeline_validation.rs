@@ -391,6 +391,12 @@ fn validate_multisample(
     descriptor: &RenderPipelineDescriptor,
     capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
+    if descriptor.multisample.mask != u64::MAX {
+        return Err(invalid(
+            "render pipeline",
+            "sample mask must select every sample",
+        ));
+    }
     let sample_feature = match descriptor.multisample.count {
         1 => None,
         2 => Some(TextureFormatFeatures::MULTISAMPLE_X2),
