@@ -17,54 +17,60 @@ impl Rgba8 {
     }
 }
 
-// The palette stays monochrome except for error and warning text. Those colours
-// carry real severity meaning in Log and Debugger rows and must remain distinct
-// from ordinary and dim text.
+/// High-contrast palette shared across every panel. Kept monochrome except for
+/// error-text/warn-text: those two colors carry real severity meaning (Log and
+/// Debugger rows branch on level to pick them) and used to be indistinguishable
+/// from ordinary text/dim-text, which made every Warn row - including harmless
+/// driver chatter and actionable warnings alike - look identical.
 pub const WINDOW_BG: Rgba8 = Rgba8::new(0x05, 0x05, 0x05, 0xff);
 pub const PANEL_BG: Rgba8 = Rgba8::new(0x0a, 0x0a, 0x0a, 0xff);
 pub const HEADER_BG: Rgba8 = Rgba8::new(0x11, 0x11, 0x11, 0xff);
 pub const STATUS_BG: Rgba8 = Rgba8::new(0x08, 0x08, 0x08, 0xff);
-// The popup surface is darker than any panel so overlays float above them.
+/// Popup/overlay surface, darker than any panel so it floats above them.
 pub const POPUP_BG: Rgba8 = Rgba8::new(0x07, 0x07, 0x07, 0xff);
 pub const BORDER: Rgba8 = Rgba8::new(0x34, 0x34, 0x34, 0xff);
 pub const SOFT_BORDER: Rgba8 = Rgba8::new(0x20, 0x20, 0x20, 0xff);
 pub const LOUD_BORDER: Rgba8 = Rgba8::new(0x50, 0x50, 0x50, 0xff);
 pub const FIELD_BG: Rgba8 = Rgba8::new(0x0c, 0x0c, 0x0c, 0xff);
-// Idle flat controls use a barely visible white wash.
+/// Idle fill for flat (non-prominent) buttons: a barely-there white wash.
 pub const CONTROL_IDLE_BG: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0x0a);
 pub const TEXT: Rgba8 = Rgba8::new(0xee, 0xee, 0xee, 0xff);
 pub const DIM_TEXT: Rgba8 = Rgba8::new(0x9a, 0x9a, 0x9a, 0xff);
 pub const ACCENT: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0xff);
-// Selected rows and active or pressed controls share this fill.
+/// Shared by selected rows and active/pressed controls (e.g. the pressed
+/// transform-tool buttons in the toolbar segmented group).
 pub const SELECTION_BG: Rgba8 = Rgba8::new(0x2b, 0x2b, 0x2b, 0xff);
-// This matches SOFT_BORDER by coincidence, not intent. The dim fill and
-// hairline border remain separate semantic tokens.
+/// Dim selection fill. Shares its #202020 value with soft-border by
+/// coincidence, not intent: distinct roles (dim fill vs hairline border),
+/// so the two are deliberately kept as separate tokens.
 pub const SELECTION_BG_DIM: Rgba8 = Rgba8::new(0x20, 0x20, 0x20, 0xff);
 pub const HOVER_BG: Rgba8 = Rgba8::new(0x18, 0x18, 0x18, 0xff);
 pub const ERROR_TEXT: Rgba8 = Rgba8::new(0xff, 0x6b, 0x6b, 0xff);
 pub const WARN_TEXT: Rgba8 = Rgba8::new(0xe8, 0xb3, 0x39, 0xff);
 pub const DROP_HIGHLIGHT: Rgba8 = Rgba8::new(0xff, 0xff, 0xff, 0x22);
 
-// Shared geometry for the approved editor widget system.
+/// Shared geometry for the approved editor widget system.
 pub const PANEL_RADIUS: f32 = 2.0;
 pub const CONTROL_RADIUS: f32 = 2.0;
 
 pub const MENU_HEIGHT: f32 = 30.0;
-// Item-row heights inside dropdown menus and combo-box lists.
+/// Item-row heights inside dropdown menus and combo-box lists.
 pub const MENU_ROW_HEIGHT: f32 = 24.0;
 pub const COMBO_ROW_HEIGHT: f32 = 24.0;
-// A shared height keeps all panel header strips aligned across the dock.
+/// Shared height for the panel header strips (Assets / Game View / Log /
+/// Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
 pub const TOOLBAR_HEIGHT: f32 = 26.0;
 pub const STATUS_HEIGHT: f32 = 20.0;
 pub const ROW_HEIGHT: f32 = 20.0;
 pub const FIELD_HEIGHT: f32 = 22.0;
-// Inner horizontal text inset of flat text fields.
+/// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
 pub const TAB_HEIGHT: f32 = 26.0;
 pub const TAB_WIDTH: f32 = 120.0;
 pub const ICON_SIZE: f32 = 16.0;
-// Compact glyph size for dense secondary icons and field affordances.
+/// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
+/// list-row status badges, search-field hints, and trailing field affordances.
 pub const ICON_SIZE_SM: f32 = 12.0;
 pub const SPLITTER_HIT_SIZE: f32 = 12.0;
 pub const HIERARCHY_WIDTH: f32 = 240.0;
@@ -73,63 +79,78 @@ pub const BOTTOM_HEIGHT: f32 = 220.0;
 
 pub const UI_FONT: &str = "JetBrains Mono";
 
-// Caption is for dim sub-labels and badges, body for most panel text, and label
-// for control and row names.
+/// Typography scale. Caption for dim sub-labels and badges, body for most
+/// panel text, label for control/row names.
 pub const FONT_CAPTION: f32 = 10.0;
 pub const FONT_BODY: f32 = 11.0;
 pub const FONT_LABEL: f32 = 12.0;
 
-// Spacing scale for gaps between siblings in a row or column.
+/// Spacing scale for gaps between siblings in a row/column.
 pub const SPACING_TIGHT: f32 = 4.0;
 pub const SPACING_NORM: f32 = 6.0;
 pub const SPACING_LOOSE: f32 = 8.0;
 
-// The leading content inset aligns the first glyph of every panel with the dock
-// tabs. Deeper tree and inspector indentation is added on top of this value.
+/// Shared leading content inset: the distance from a panel's (or tab strip's)
+/// left border to its first glyph/icon. One constant so every panel's first
+/// column lines up at the same 8px — matching the dock tab strip, the most
+/// visible surface. Applied as the leading inset on tab strips, panel headers,
+/// list rows, and the inspector's absolute-x leading offsets; deeper tree
+/// indents add `depth * indent-step` on top, and inspector indent levels add
+/// their delta on top, so relative offsets between levels are preserved.
 pub const CONTENT_INSET: f32 = 8.0;
 
-// Section titles begin one step to the right of the leading content inset so a
-// fold chevron can occupy the gutter without shifting the title column.
+/// Inspector section-title column: section-header titles begin here, one step
+/// right of the leading content inset so the fold chevron sits in the gutter
+/// to its left. Section titles own this column; the field-row labels beneath
+/// a section do NOT nest under it — they hug the row's leading edge at a small
+/// 6px inset symmetric with the value area's 6px trailing inset (see
+/// field_editor.slint). One constant so section titles stay on the same x
+/// regardless of whether the section carries an enable checkbox.
 pub const TEXT_COLUMN: f32 = CONTENT_INSET + 10.0;
 
-// Header and toolbar strip insets.
+/// Header/toolbar strip insets (the dense action strips atop each panel).
 pub const PANEL_PAD_H: f32 = 6.0;
 pub const PANEL_PAD_V: f32 = 2.0;
 
-// List-row inset and one tree-depth indentation step.
+/// List-row horizontal inset (folder/log/hierarchy rows).
 pub const ROW_PAD_H: f32 = 6.0;
+/// One depth step of indentation in a tree row.
 pub const INDENT_STEP: f32 = 12.0;
 
-// Inline chip padding and status-bar horizontal inset.
+/// Chip/pill padding (inline tags such as component badges).
 pub const CHIP_PAD_H: f32 = 10.0;
 pub const CHIP_PAD_V: f32 = 4.0;
+/// Status-bar horizontal inset.
 pub const STATUS_PAD_H: f32 = 8.0;
 
-// JetBrains Mono glyph metrics sit a pixel low, so adjacent centred icons and
-// text are nudged upward.
+/// JetBrains Mono icon/text baseline compensation: the glyph metrics sit a
+/// pixel low, so centered icons/text next to it get nudged up by this.
 pub const BASELINE_NUDGE: f32 = -1.0;
 
-// The compact inspector control height is distinct from the standalone field
-// height.
+/// Compact inspector control height (distinct from `field-height` used by
+/// standalone fields).
 pub const INSPECTOR_FIELD_HEIGHT: f32 = 20.0;
 pub const INSPECTOR_ROW_HEIGHT: f32 = 26.0;
 pub const INSPECTOR_HEADER_HEIGHT: f32 = 26.0;
 pub const INSPECTOR_UI_ELEMENT_HEIGHT: f32 = 24.0;
-// A stacked row puts its label on a separate line above the value.
+/// Stacked label-above-value row (label on its own line above the value).
 pub const INSPECTOR_STACKED_HEIGHT: f32 = 44.0;
-// Asset metadata adds Type, Labels and State, and path below the header.
+/// Asset-target meta block (Type / Labels+State / path) appended under an
+/// inspector header.
 pub const INSPECTOR_ASSET_META_HEIGHT: f32 = 66.0;
 pub const INSPECTOR_BADGE_HEIGHT: f32 = 16.0;
 
-// Timeline and animation rows share this height.
+/// Timeline/animation lane row height.
 pub const LANE_HEIGHT: f32 = 32.0;
 
-// The asset list row accommodates an 18-pixel thumbnail.
+/// Asset list-view row height (holds a 18px thumbnail).
 pub const ASSET_GRID_ROW_HEIGHT: f32 = 24.0;
 pub const ASSET_TILE_W: f32 = 88.0;
 pub const ASSET_TILE_PREVIEW: f32 = 56.0;
-// The fixed caption block is 6 + 4 + 18 + 6 - 8 = 26 pixels. This accounts for
-// padding and spacing already present in the tile height, leaving no clip or slack.
+/// Fixed single-line caption block below the tile preview: sized to exactly
+/// one 18px name row plus the VerticalLayout's 6px top/bottom padding and one
+/// 4px spacing gap, minus the (2 * spacing-tight) the tile-h formula already
+/// adds — i.e. 6 + 4 + 18 + 6 - 8 = 26px, so tile-h has zero clip and zero slack.
 pub const ASSET_TILE_CAPTION_BLOCK: f32 = 26.0;
 pub const ASSET_LIST_THUMB_SIZE: f32 = 18.0;
 

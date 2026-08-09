@@ -20,7 +20,7 @@ pub mod recent;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
-pub mod theme;
+pub use acacia_editor_theme as theme;
 pub mod ui_document;
 pub mod viewport;
 
