@@ -10,13 +10,10 @@ use glam::Vec3;
 use slint::Image;
 
 use crate::thumbnails::ThumbnailCache;
-#[cfg(feature = "editor-package-acacia-render3d")]
 use crate::viewport::{
     presentation::poll_pending_presentation,
     rendering::{render_presented, render_runtime_presented},
 };
-#[cfg(not(feature = "editor-package-acacia-render3d"))]
-use crate::viewport_base::{poll_pending_presentation, render_presented, render_runtime_presented};
 use crate::viewport_contract::{ViewportPresentation, ViewportRenderer};
 use crate::MainWindow;
 

@@ -57,7 +57,7 @@ impl ViewportRenderer {
         finish_import_reads(import_error)
     }
 
-    pub(crate) fn refresh_imported_assets(
+    pub fn refresh_imported_assets(
         &mut self,
         changed: &[AssetId],
         removed: &[AssetId],

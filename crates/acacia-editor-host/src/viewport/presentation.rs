@@ -1,8 +1,6 @@
 use std::time::Duration;
 
-use acacia_editor::viewport::ViewportPresentationSurface;
 use acacia_gpu::GpuDevice;
-use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::clear_rgba_rect;
@@ -11,39 +9,6 @@ use super::drawing::draw_editor_2d_grid;
 use super::drawing::restore_rgba_rect;
 use super::readback::poll_readback;
 use super::{RenderSurface, ViewportGpuState, ViewportRenderer};
-use crate::viewport_contract::ViewportPresentation;
-
-pub(crate) fn poll_pending_presentation(
-    renderer: &mut ViewportRenderer,
-) -> Option<ViewportPresentation> {
-    let (surface, frame, overlay) = renderer.presentation_frame(None)?;
-    Some(readback_presentation(surface, frame, overlay))
-}
-
-pub(super) fn readback_presentation(
-    surface: ViewportPresentationSurface,
-    frame: &[u8],
-    overlay_frame: Option<Vec<u8>>,
-) -> ViewportPresentation {
-    let pixels =
-        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(frame, surface.width, surface.height);
-    ViewportPresentation {
-        image: Image::from_rgba8(pixels),
-        overlay: authoring_overlay_image(overlay_frame.as_deref(), surface.width, surface.height),
-        surface,
-    }
-}
-
-fn authoring_overlay_image(frame: Option<&[u8]>, width: u32, height: u32) -> Image {
-    let Some(frame) = frame else {
-        return Image::default();
-    };
-    if !frame.chunks_exact(4).any(|pixel| pixel[3] != 0) {
-        return Image::default();
-    }
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(frame, width, height);
-    Image::from_rgba8_premultiplied(buffer)
-}
 
 impl ViewportRenderer {
     /// Whether the viewport still has a usable GPU device. An initially
@@ -79,7 +44,7 @@ impl ViewportRenderer {
         }
     }
 
-    pub(super) fn authoring_overlay_frame(&self) -> Vec<u8> {
+    pub fn authoring_overlay_frame(&self) -> Vec<u8> {
         let mut frame = vec![0; self.width as usize * self.height as usize * 4];
         #[cfg(feature = "editor-package-acacia-ui")]
         let protected_rect = self

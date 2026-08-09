@@ -15,7 +15,7 @@ pub(super) struct PendingViewportReadback {
     unpadded_bytes_per_row: u32,
 }
 
-pub(super) fn opaque_black(width: u32, height: u32) -> Vec<u8> {
+pub fn opaque_black(width: u32, height: u32) -> Vec<u8> {
     let mut buf = vec![0u8; (width * height * 4) as usize];
     for px in buf.chunks_exact_mut(4) {
         px[3] = 255;

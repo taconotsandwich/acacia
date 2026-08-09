@@ -309,9 +309,11 @@ fn app_viewport_types_flow_through_viewport_contract() {
             "pub use acacia_editor_host::viewport_contract::{\n    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,\n};"
         )
             && contract_src.contains("ViewportRenderer")
-            && contract_src.contains("pub use crate::viewport::ViewportRenderer;")
             && contract_src
-                .contains("pub use crate::viewport_base::{GizmoTool, ViewportRenderer};")
+                .contains("pub use acacia_editor_host::viewport::ViewportRenderer;")
+            && contract_src.contains(
+                "pub use acacia_editor_host::viewport_base::{GizmoTool, ViewportRenderer};"
+            )
             && contract_src.contains("pub use acacia_gizmos::GizmoTool;"),
         "viewport contract facade must re-export shared viewport types from the host and still select the renderer implementation"
     );
@@ -375,6 +377,8 @@ fn app_viewport_types_flow_through_viewport_contract() {
         assert!(
             !src.contains("use crate::viewport::")
                 && !src.contains("use crate::viewport_base::")
+                && !src.contains("use acacia_editor_host::viewport::")
+                && !src.contains("use acacia_editor_host::viewport_base::")
                 && !src.contains("use acacia_gizmos::GizmoTool"),
             "{name} must import viewport types through viewport_contract"
         );

@@ -169,13 +169,6 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "photometric_exposure::an_interior_exposure_makes_the_same_bulb_dominant",
                 "photometric_exposure::unlit_colour_is_identical_across_twelve_stops_of_exposure",
                 "photometric_exposure::daylight_exposes_the_lit_surface_rather_than_crushing_it",
-                "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
-                "viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay",
-                "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
-                "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
-                "viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive",
-                "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
-                "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
             ]
         )],
         )
@@ -210,6 +203,39 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                     "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
                     "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
                     "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
+                    "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
+                    "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
+                    "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
+                ]
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
+        required_libtest_step(
+            "gpu.shell-viewport-presentation",
+            "shell viewport presentation tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--bin",
+                "acacia-editor-shell",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui",
+                "viewport::presentation_tests::",
+                "--",
+            ],
+            RequiredCapabilityKind::GpuAdapter,
+            LibtestSelection::new(Some("viewport::presentation_tests::"), false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-shell",
+                CargoTestTarget::Bin("acacia-editor-shell"),
+                vec![
+                    "viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay",
+                    "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
+                    "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
+                    "viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive",
                 ]
             )],
         )

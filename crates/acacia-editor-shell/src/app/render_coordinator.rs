@@ -10,7 +10,8 @@ use acacia_node::NodeFile;
 use acacia_profiler::ProfilerSnapshot;
 
 use crate::viewport_contract::{
-    GizmoTool, TransformValues, ViewportDebugStats, ViewportRenderer, ViewportViewMode,
+    GizmoTool, ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportRenderer,
+    ViewportViewMode,
 };
 
 use super::game_view::RenderBufferMetrics;
@@ -271,7 +272,7 @@ impl RenderCoordinator {
         removed: &[AssetId],
     ) -> Result<(), String> {
         let mut state = self.state_mut();
-        state.viewport.refresh_imported_assets(changed, removed)?;
+        let _: ImportedAssetRefresh = state.viewport.refresh_imported_assets(changed, removed)?;
         state
             .asset_preview
             .refresh_imported_assets(changed, removed)?;

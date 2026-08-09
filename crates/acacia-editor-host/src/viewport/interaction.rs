@@ -9,7 +9,7 @@ use glam::camera::rh::proj::directx::perspective;
 use glam::Vec2;
 use glam::Vec3;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use super::camera::EditorCamera;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d;
@@ -21,7 +21,7 @@ use super::ViewportRenderer;
 impl ViewportRenderer {
     /// Test support for direct 3D camera assertions. Production input must go
     /// through the view-level methods so 2D worlds use the 2D editor camera.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn camera(&mut self) -> &mut EditorCamera {
         &mut self.editor_camera
     }

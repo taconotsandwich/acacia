@@ -12,8 +12,7 @@ use acacia_profiler::ProfilerSnapshot;
 use glam::Vec3;
 
 use crate::viewport_contract::{
-    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportPresentation,
-    ViewportViewMode,
+    ImportedAssetRefresh, TransformValues, ViewportDebugStats, ViewportViewMode,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,7 +77,7 @@ impl ViewportRenderer {
         Ok(())
     }
 
-    pub(crate) fn refresh_imported_assets(
+    pub fn refresh_imported_assets(
         &mut self,
         _changed: &[AssetId],
         _removed: &[AssetId],
@@ -249,22 +248,6 @@ impl ViewportRenderer {
         self.scale_factor = sanitize_scale_factor(scale_factor);
         self.frame = opaque_black(self.width, self.height);
     }
-}
-
-pub(crate) fn poll_pending_presentation(
-    _renderer: &mut ViewportRenderer,
-) -> Option<ViewportPresentation> {
-    None
-}
-
-pub(crate) fn render_presented(_renderer: &mut ViewportRenderer) -> Option<ViewportPresentation> {
-    None
-}
-
-pub(crate) fn render_runtime_presented(
-    _renderer: &mut ViewportRenderer,
-) -> Option<ViewportPresentation> {
-    None
 }
 
 fn opaque_black(width: u32, height: u32) -> Vec<u8> {

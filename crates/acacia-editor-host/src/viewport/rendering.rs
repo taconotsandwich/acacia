@@ -9,10 +9,8 @@ use acacia_render3d::components::MeshRenderer3D;
 use acacia_render3d::{Camera3D, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
-use super::presentation::readback_presentation;
 use super::readback::{opaque_black, poll_readback, start_texture_readback};
 use super::{ViewportGpuState, ViewportRenderer};
-use crate::viewport_contract::ViewportPresentation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SurfaceUpdate {
@@ -23,24 +21,6 @@ enum SurfaceUpdate {
 
 pub type PreparedViewportFrame<'frame> =
     (ViewportPresentationSurface, &'frame [u8], Option<Vec<u8>>);
-
-pub(crate) fn render_presented(renderer: &mut ViewportRenderer) -> Option<ViewportPresentation> {
-    render_presented_with_surface(renderer, ViewportSurfaceKind::EditorWorld)
-}
-
-pub(crate) fn render_runtime_presented(
-    renderer: &mut ViewportRenderer,
-) -> Option<ViewportPresentation> {
-    render_presented_with_surface(renderer, ViewportSurfaceKind::RuntimeGameView)
-}
-
-fn render_presented_with_surface(
-    renderer: &mut ViewportRenderer,
-    surface: ViewportSurfaceKind,
-) -> Option<ViewportPresentation> {
-    let (surface, frame, overlay) = renderer.presentation_frame(Some(surface))?;
-    Some(readback_presentation(surface, frame, overlay))
-}
 
 impl ViewportRenderer {
     /// Render one frame from the current editor camera and return the last
@@ -249,7 +229,7 @@ impl ViewportRenderer {
         self.apply_device_loss(device_lost)
     }
 
-    pub(super) fn apply_device_loss(&mut self, device_lost: bool) -> bool {
+    pub fn apply_device_loss(&mut self, device_lost: bool) -> bool {
         if device_lost {
             self.gpu_state = ViewportGpuState::Lost;
             self.pending_readback = None;

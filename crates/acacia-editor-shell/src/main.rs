@@ -10,16 +10,8 @@ pub(crate) use acacia_editor_host::managed_editor;
 mod new_project;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod thumbnails;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
+#[cfg(feature = "editor-package-acacia-editor")]
 mod viewport;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod viewport_contract;
 #[cfg(all(

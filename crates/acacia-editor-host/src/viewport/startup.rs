@@ -25,16 +25,22 @@ impl ViewportRenderer {
     /// Returns a renderer even if no GPU adapter is available; in that case
     /// `render()` yields an opaque-black buffer and `gpu_ready()` is false.
     pub fn new(width: u32, height: u32) -> Self {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let gpu = crate::viewport_world::shared_test_gpu();
-        #[cfg(all(not(test), feature = "editor-package-acacia-rendering"))]
+        #[cfg(all(
+            not(any(test, feature = "test-support")),
+            feature = "editor-package-acacia-rendering"
+        ))]
         let gpu = crate::viewport_world::app::create_editor_gpu().ok();
-        #[cfg(all(not(test), not(feature = "editor-package-acacia-rendering")))]
+        #[cfg(all(
+            not(any(test, feature = "test-support")),
+            not(feature = "editor-package-acacia-rendering")
+        ))]
         let gpu = None;
         Self::new_with_optional_gpu(width, height, gpu)
     }
 
-    pub(crate) fn new_with_gpu(width: u32, height: u32, gpu: GpuDevice) -> Self {
+    pub fn new_with_gpu(width: u32, height: u32, gpu: GpuDevice) -> Self {
         Self::new_with_optional_gpu(width, height, Some(gpu))
     }
 

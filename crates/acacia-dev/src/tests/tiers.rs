@@ -1,7 +1,7 @@
 #[test]
 fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     let steps = gpu_shell_steps();
-    assert_eq!(steps.len(), 2);
+    assert_eq!(steps.len(), 3);
     // Matches the fast-tier editor-shell budget: both link the same test
     // binary, and both absorb scheduling jitter when the tier runs steps
     // concurrently on a software adapter.
