@@ -16,53 +16,6 @@ use crate::MetalEntryPointAbi;
 
 use super::{formats::metal_pixel_format, resource_validation::compare_function};
 
-pub(super) fn color_format_bytes(format: TextureFormat) -> u32 {
-    use TextureFormat::*;
-    match format {
-        R8Unorm | R8Snorm | R8Uint | R8Sint => 1,
-        R16Uint | R16Sint | R16Unorm | R16Snorm | R16Float | Rg8Unorm | Rg8Snorm | Rg8Uint
-        | Rg8Sint => 2,
-        R32Uint | R32Sint | R32Float | Rg16Uint | Rg16Sint | Rg16Unorm | Rg16Snorm | Rg16Float
-        | Rgba8Unorm | Rgba8UnormSrgb | Rgba8Snorm | Rgba8Uint | Rgba8Sint | Bgra8Unorm
-        | Bgra8UnormSrgb | Rgb10a2Uint | Rgb10a2Unorm | Rg11b10Ufloat => 4,
-        Rg32Uint | Rg32Sint | Rg32Float | Rgba16Uint | Rgba16Sint | Rgba16Unorm | Rgba16Snorm
-        | Rgba16Float => 8,
-        Rgba32Uint | Rgba32Sint | Rgba32Float => 16,
-        _ => 0,
-    }
-}
-
-pub(super) fn vertex_format_size(format: VertexFormat) -> u32 {
-    match format {
-        VertexFormat::Uint8x2
-        | VertexFormat::Sint8x2
-        | VertexFormat::Unorm8x2
-        | VertexFormat::Snorm8x2 => 2,
-        VertexFormat::Uint8x4
-        | VertexFormat::Sint8x4
-        | VertexFormat::Unorm8x4
-        | VertexFormat::Snorm8x4
-        | VertexFormat::Uint16x2
-        | VertexFormat::Sint16x2
-        | VertexFormat::Unorm16x2
-        | VertexFormat::Snorm16x2
-        | VertexFormat::Float16x2
-        | VertexFormat::Float32
-        | VertexFormat::Uint32
-        | VertexFormat::Sint32 => 4,
-        VertexFormat::Uint16x4
-        | VertexFormat::Sint16x4
-        | VertexFormat::Unorm16x4
-        | VertexFormat::Snorm16x4
-        | VertexFormat::Float16x4
-        | VertexFormat::Float32x2
-        | VertexFormat::Uint32x2
-        | VertexFormat::Sint32x2 => 8,
-        VertexFormat::Float32x3 | VertexFormat::Uint32x3 | VertexFormat::Sint32x3 => 12,
-        VertexFormat::Float32x4 | VertexFormat::Uint32x4 | VertexFormat::Sint32x4 => 16,
-    }
-}
-
 pub(super) fn vertex_format(value: VertexFormat) -> MTLVertexFormat {
     match value {
         VertexFormat::Uint8x2 => MTLVertexFormat::UChar2,

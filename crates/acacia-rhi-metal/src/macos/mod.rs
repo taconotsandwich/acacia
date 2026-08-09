@@ -1,4 +1,3 @@
-mod binding_validation;
 mod bindings;
 mod capabilities;
 mod commands;

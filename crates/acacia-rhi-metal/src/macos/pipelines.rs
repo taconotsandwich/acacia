@@ -1,6 +1,7 @@
 use std::{collections::HashSet, ffi::c_void, ptr::NonNull, sync::Arc};
 
 use acacia_rhi::{
+    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
     BindingType, BufferBindingType, ComputePipelineDescriptor, ComputePipelineHandle,
     DepthStencilState, PipelineConstant, PipelineConstantValue, RenderPipelineDescriptor,
     RenderPipelineHandle, RhiError, RhiResult, ShaderStage, ShaderStages,
@@ -27,7 +28,20 @@ impl MetalDevice {
         &self,
         descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        validate_multiview(descriptor.multiview_mask, &self.info.capabilities)?;
+        {
+            let layouts = self.bind_group_layouts.lock();
+            let layout_descriptors: RhiResult<Vec<_>> = descriptor
+                .bind_group_layouts
+                .iter()
+                .map(|handle| layouts.get(*handle).map(|layout| &layout.descriptor))
+                .collect();
+            let layout_descriptors = layout_descriptors?;
+            validate_pipeline_layouts(
+                "render pipeline",
+                &layout_descriptors,
+                &self.info.capabilities,
+            )?;
+        }
         validate_render_pipeline(descriptor, &self.info.capabilities)?;
         let vertex_shader = self.shaders.lock().get(descriptor.vertex.shader)?.clone();
         let vertex_abi = find_abi(
@@ -47,24 +61,6 @@ impl MetalDevice {
                 Ok::<_, RhiError>((abi, function))
             })
             .transpose()?;
-        validate_pipeline_layout_count(
-            descriptor.bind_group_layouts.len(),
-            &self.info.capabilities,
-        )?;
-        {
-            let layouts = self.bind_group_layouts.lock();
-            let layout_descriptors: RhiResult<Vec<_>> = descriptor
-                .bind_group_layouts
-                .iter()
-                .map(|handle| layouts.get(*handle).map(|layout| &layout.descriptor))
-                .collect();
-            let layout_descriptors = layout_descriptors?;
-            validate_pipeline_layouts(
-                "render pipeline",
-                &layout_descriptors,
-                &self.info.capabilities,
-            )?;
-        }
         self.validate_abi_layouts(
             &descriptor.bind_group_layouts,
             &vertex_abi,
@@ -143,12 +139,6 @@ impl MetalDevice {
         &self,
         descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        let shader = self.shaders.lock().get(descriptor.shader)?.clone();
-        let abi = find_abi(&shader, ShaderStage::Compute, descriptor.entry_point)?;
-        validate_pipeline_layout_count(
-            descriptor.bind_group_layouts.len(),
-            &self.info.capabilities,
-        )?;
         {
             let layouts = self.bind_group_layouts.lock();
             let layout_descriptors: RhiResult<Vec<_>> = descriptor
@@ -163,6 +153,8 @@ impl MetalDevice {
                 &self.info.capabilities,
             )?;
         }
+        let shader = self.shaders.lock().get(descriptor.shader)?.clone();
+        let abi = find_abi(&shader, ShaderStage::Compute, descriptor.entry_point)?;
         self.validate_abi_layouts(&descriptor.bind_group_layouts, &abi, ShaderStages::COMPUTE)?;
         validate_immediate_size(
             descriptor.immediate_data_size,

@@ -1,6 +1,5 @@
 mod abi;
 mod binding_map;
-mod binding_validation;
 mod capabilities;
 mod commands;
 mod descriptor_map;
@@ -14,10 +13,8 @@ mod pass_preflight;
 mod passes;
 mod pipeline_bindings;
 mod pipeline_shader;
-mod pipeline_validation;
 mod pipelines;
 mod preflight;
-mod resource_validation;
 mod resources;
 mod shader_artifact;
 mod shader_reflection;

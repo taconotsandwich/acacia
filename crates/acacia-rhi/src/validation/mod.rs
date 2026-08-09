@@ -1,0 +1,87 @@
+mod common;
+mod compute;
+mod submission;
+mod transfer;
+
+mod binding {
+    mod group;
+    mod layout;
+
+    pub use group::{
+        ensure_unique_bindings, validate_bind_group_shape, validate_buffer_binding,
+        validate_sampler_binding, validate_texture_binding,
+    };
+    pub use layout::{validate_bind_group_layout, validate_layout_entry};
+}
+
+mod pipeline {
+    mod compute;
+    mod layout;
+    mod render;
+    mod shader;
+
+    pub use compute::validate_compute_workgroup;
+    pub use layout::validate_pipeline_layouts;
+    pub use render::{validate_multiview, validate_render_pipeline};
+    pub use shader::validate_stage_binding_limits;
+
+    #[cfg(test)]
+    pub(crate) use render::{
+        add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending,
+    };
+}
+
+mod render {
+    mod attachments;
+    mod commands;
+    mod state;
+
+    pub(super) use commands::validate_render;
+}
+
+mod resource {
+    mod buffer;
+    mod sampler;
+    mod texture;
+    mod view;
+
+    pub use buffer::validate_buffer_descriptor;
+    pub use sampler::validate_sampler_descriptor;
+    pub use texture::validate_texture_descriptor;
+    pub use view::{validate_texture_view, ValidatedTextureView};
+}
+
+pub use binding::{
+    ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+    validate_buffer_binding, validate_layout_entry, validate_sampler_binding,
+    validate_texture_binding,
+};
+pub use pipeline::{
+    validate_compute_workgroup, validate_multiview, validate_pipeline_layouts,
+    validate_render_pipeline, validate_stage_binding_limits,
+};
+pub use resource::{
+    validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
+    validate_texture_view, ValidatedTextureView,
+};
+
+#[cfg(test)]
+pub(crate) use pipeline::{
+    add_attribute_count, add_color_attachment_bytes, validate_dual_source_blending,
+};
+
+#[cfg(test)]
+#[path = "tests/binding.rs"]
+mod binding_tests;
+#[cfg(test)]
+#[path = "tests/pass.rs"]
+mod pass_tests;
+#[cfg(test)]
+#[path = "tests/pipeline.rs"]
+mod pipeline_tests;
+#[cfg(test)]
+#[path = "tests/resource.rs"]
+mod resource_tests;
+#[cfg(test)]
+#[path = "tests/transfer.rs"]
+mod transfer_tests;

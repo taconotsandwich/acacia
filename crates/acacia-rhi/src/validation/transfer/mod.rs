@@ -1,8 +1,11 @@
+mod texture;
+
 use crate::{GraphicsFeatures, ObjectKind, RhiResult, TransferCommand};
 
-use super::{
-    invalid, require_aligned, require_feature, require_live, require_range, validate_extent,
-    validate_layout,
+use super::common::{invalid, require_aligned, require_feature, require_live, require_range};
+use texture::{
+    validate_copy_buffer_to_texture, validate_copy_texture_to_buffer,
+    validate_copy_texture_to_texture, validate_write_texture,
 };
 
 pub(super) fn validate_transfer(
@@ -34,19 +37,7 @@ pub(super) fn validate_transfer(
                 layout,
                 size,
                 data,
-            } => {
-                require_live(
-                    operation,
-                    position,
-                    ObjectKind::Texture,
-                    destination.texture,
-                )?;
-                validate_layout(operation, position, *layout)?;
-                validate_extent(operation, position, *size)?;
-                if data.is_empty() {
-                    return Err(invalid(operation, position, "texture upload data is empty"));
-                }
-            }
+            } => validate_write_texture(operation, position, destination, *layout, *size, data)?,
             TransferCommand::CopyBufferToBuffer {
                 source,
                 source_offset,
@@ -72,41 +63,17 @@ pub(super) fn validate_transfer(
                 source,
                 destination,
                 size,
-            } => {
-                require_live(operation, position, ObjectKind::Buffer, source.buffer)?;
-                require_live(
-                    operation,
-                    position,
-                    ObjectKind::Texture,
-                    destination.texture,
-                )?;
-                validate_layout(operation, position, source.layout)?;
-                validate_extent(operation, position, *size)?;
-            }
+            } => validate_copy_buffer_to_texture(operation, position, source, destination, *size)?,
             TransferCommand::CopyTextureToBuffer {
                 source,
                 destination,
                 size,
-            } => {
-                require_live(operation, position, ObjectKind::Texture, source.texture)?;
-                require_live(operation, position, ObjectKind::Buffer, destination.buffer)?;
-                validate_layout(operation, position, destination.layout)?;
-                validate_extent(operation, position, *size)?;
-            }
+            } => validate_copy_texture_to_buffer(operation, position, source, destination, *size)?,
             TransferCommand::CopyTextureToTexture {
                 source,
                 destination,
                 size,
-            } => {
-                require_live(operation, position, ObjectKind::Texture, source.texture)?;
-                require_live(
-                    operation,
-                    position,
-                    ObjectKind::Texture,
-                    destination.texture,
-                )?;
-                validate_extent(operation, position, *size)?;
-            }
+            } => validate_copy_texture_to_texture(operation, position, source, destination, *size)?,
             TransferCommand::ClearBuffer {
                 buffer,
                 offset,

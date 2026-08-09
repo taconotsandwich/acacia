@@ -16,7 +16,8 @@ pub mod requirements;
 pub mod resource;
 pub mod shader;
 pub mod surface;
-mod validation;
+#[doc(hidden)]
+pub mod validation;
 
 pub use adapter::{
     AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,

@@ -1,4 +1,8 @@
-use acacia_rhi::{
+use super::{
+    validate_bind_group_layout, validate_bind_group_shape, validate_buffer_binding,
+    validate_buffer_descriptor, validate_sampler_binding, validate_texture_binding,
+};
+use crate::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
     BindGroupLayoutHandle, BindingResource, BindingType, BufferBindingType, BufferDescriptor,
     BufferUsages, Extent3d, Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits,
@@ -7,9 +11,6 @@ use acacia_rhi::{
     TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType, TextureUsages,
     TextureViewDimension,
 };
-
-use super::super::resource_validation::validate_buffer_descriptor;
-use super::*;
 
 fn capabilities() -> GraphicsCapabilities {
     GraphicsCapabilities {
@@ -124,9 +125,12 @@ fn storage_texture(access: StorageTextureAccess) -> BindGroupLayoutEntry {
     )
 }
 
+fn assert_invalid_descriptor(result: crate::RhiResult<()>) {
+    assert!(matches!(result, Err(RhiError::InvalidDescriptor { .. })));
+}
+
 #[test]
 fn layout_descriptor_count_limit_is_typed() {
-    // Old wgpu result: LimitExceeded; old Metal result: InvalidDescriptor.
     let mut caps = capabilities();
     caps.limits.max_bindings_per_bind_group = 1;
     let descriptor = layout(vec![
@@ -145,7 +149,6 @@ fn layout_descriptor_count_limit_is_typed() {
 
 #[test]
 fn layout_binding_index_limit_is_typed() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: accepted.
     let mut caps = capabilities();
     caps.limits.max_bindings_per_bind_group = 4;
     let descriptor = layout(vec![entry(
@@ -164,18 +167,16 @@ fn layout_binding_index_limit_is_typed() {
 
 #[test]
 fn layout_unknown_shader_stages_are_rejected() {
-    // Old wgpu result: accepted after dropping unknown bits; old Metal result: InvalidDescriptor.
     let mut value = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     value.visibility = ShaderStages::from_bits_retain(0x80);
-    assert!(matches!(
-        validate_bind_group_layout(&layout(vec![value]), &capabilities()),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_bind_group_layout(
+        &layout(vec![value]),
+        &capabilities(),
     ));
 }
 
 #[test]
 fn binding_array_capabilities_replace_backend_blanket() {
-    // Old wgpu result: feature-gated acceptance; old Metal result: always Unsupported.
     let mut value = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     value.count = Some(4);
     let descriptor = layout(vec![value]);
@@ -201,7 +202,6 @@ fn binding_array_capabilities_replace_backend_blanket() {
 
 #[test]
 fn binding_array_limit_is_typed() {
-    // Old wgpu result: LimitExceeded; old Metal result: Unsupported before checking the limit.
     let mut value = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     value.count = Some(9);
     let descriptor = layout(vec![value]);
@@ -231,29 +231,24 @@ fn binding_array_limit_is_typed() {
 
 #[test]
 fn binding_arrays_and_dynamic_offsets_cannot_mix() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: blanket array Unsupported.
     let mut array = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     array.count = Some(1);
     let descriptor = layout(vec![array, entry(1, uniform(true, None))]);
     let mut caps = capabilities();
     caps.features = GraphicsFeatures::TEXTURE_BINDING_ARRAY;
-    assert!(matches!(
-        validate_bind_group_layout(&descriptor, &caps),
-        Err(RhiError::InvalidDescriptor { .. })
-    ));
+    assert_invalid_descriptor(validate_bind_group_layout(&descriptor, &caps));
 
     let mut dynamic_array = entry(0, uniform(true, None));
     dynamic_array.count = Some(1);
     caps.features = GraphicsFeatures::BUFFER_BINDING_ARRAY;
-    assert!(matches!(
-        validate_bind_group_layout(&layout(vec![dynamic_array]), &caps),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_bind_group_layout(
+        &layout(vec![dynamic_array]),
+        &caps,
     ));
 }
 
 #[test]
 fn minimum_binding_size_limit_is_typed() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: InvalidDescriptor.
     let descriptor = layout(vec![entry(0, uniform(false, Some(65)))]);
     assert!(matches!(
         validate_bind_group_layout(&descriptor, &capabilities()),
@@ -267,7 +262,6 @@ fn minimum_binding_size_limit_is_typed() {
 
 #[test]
 fn comparison_sampler_uses_feature_error() {
-    // Old wgpu result: RequiredFeatureMissing; old Metal result: Unsupported.
     let descriptor = layout(vec![entry(
         0,
         BindingType::Sampler(SamplerBindingType::Comparison),
@@ -282,21 +276,16 @@ fn comparison_sampler_uses_feature_error() {
 
 #[test]
 fn storage_texture_layout_uses_descriptor_error() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: Unsupported.
     let caps = GraphicsCapabilities {
         formats: Vec::new(),
         ..capabilities()
     };
     let descriptor = layout(vec![storage_texture(StorageTextureAccess::WriteOnly)]);
-    assert!(matches!(
-        validate_bind_group_layout(&descriptor, &caps),
-        Err(RhiError::InvalidDescriptor { .. })
-    ));
+    assert_invalid_descriptor(validate_bind_group_layout(&descriptor, &caps));
 }
 
 #[test]
 fn layout_dynamic_buffer_limits_are_typed() {
-    // Old wgpu result: layout accepted; old Metal result: one generic InvalidDescriptor.
     let mut caps = capabilities();
     caps.limits.max_dynamic_uniform_buffers_per_pipeline_layout = 1;
     let uniforms = layout(vec![
@@ -326,8 +315,6 @@ fn layout_dynamic_buffer_limits_are_typed() {
 
 #[test]
 fn binding_array_shape_is_validated() {
-    // Old wgpu result: InvalidDescriptor for the wrong array length; old Metal result: the
-    // blanket layout Unsupported made every binding-array shape unreachable.
     let layout_handle = BindGroupLayoutHandle::from_parts(1, 1).unwrap();
     let mut array_entry = entry(0, BindingType::Sampler(SamplerBindingType::Filtering));
     array_entry.count = Some(2);
@@ -339,15 +326,14 @@ fn binding_array_shape_is_validated() {
             resource: BindingResource::SamplerArray(vec![SamplerHandle::from_parts(1, 1).unwrap()]),
         }],
     };
-    assert!(matches!(
-        validate_bind_group_shape(&wrong_count, &layout(vec![array_entry])),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_bind_group_shape(
+        &wrong_count,
+        &layout(vec![array_entry]),
     ));
 }
 
 #[test]
 fn buffer_binding_size_limit_is_typed() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: UsageMismatch.
     let layout_entry = entry(0, uniform(false, None));
     assert!(matches!(
         validate_buffer_binding(
@@ -367,158 +353,122 @@ fn buffer_binding_size_limit_is_typed() {
 
 #[test]
 fn buffer_binding_alignment_is_descriptor_error() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: UsageMismatch.
     let layout_entry = entry(0, uniform(false, None));
-    assert!(matches!(
-        validate_buffer_binding(
-            &layout_entry,
-            &buffer(BufferUsages::UNIFORM),
-            2,
-            16,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_buffer_binding(
+        &layout_entry,
+        &buffer(BufferUsages::UNIFORM),
+        2,
+        16,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn storage_buffer_binding_size_is_four_byte_aligned() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: accepted.
     let layout_entry = entry(0, storage(false, None));
-    assert!(matches!(
-        validate_buffer_binding(
-            &layout_entry,
-            &buffer(BufferUsages::STORAGE),
-            0,
-            6,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_buffer_binding(
+        &layout_entry,
+        &buffer(BufferUsages::STORAGE),
+        0,
+        6,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn sampler_binding_mismatch_is_descriptor_error() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: UsageMismatch.
     let layout_entry = entry(0, BindingType::Sampler(SamplerBindingType::Comparison));
-    assert!(matches!(
-        validate_sampler_binding(&layout_entry, &SamplerDescriptor::default()),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_sampler_binding(
+        &layout_entry,
+        &SamplerDescriptor::default(),
     ));
 }
 
 #[test]
 fn sampled_texture_requires_exact_sample_class() {
-    // Old wgpu result: accepted Depth as unfilterable Float; old Metal result: UsageMismatch.
     let layout_entry = sampled(TextureSampleType::Float { filterable: false });
-    assert!(matches!(
-        validate_texture_binding(
-            &layout_entry,
-            &texture(TextureFormat::Depth32Float, TextureUsages::TEXTURE_BINDING),
-            TextureFormat::Depth32Float,
-            TextureViewDimension::D2,
-            TextureAspect::All,
-            1,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &layout_entry,
+        &texture(TextureFormat::Depth32Float, TextureUsages::TEXTURE_BINDING),
+        TextureFormat::Depth32Float,
+        TextureViewDimension::D2,
+        TextureAspect::All,
+        1,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn sampled_texture_format_is_rechecked_at_bind_time() {
-    // Old wgpu result: accepted without rechecking format advertisement; old Metal result:
-    // UsageMismatch for an unadvertised view format.
     let sampled_entry = sampled(TextureSampleType::Float { filterable: false });
     let caps = GraphicsCapabilities {
         formats: Vec::new(),
         ..capabilities()
     };
-    assert!(matches!(
-        validate_texture_binding(
-            &sampled_entry,
-            &texture(TextureFormat::Rgba8Unorm, TextureUsages::TEXTURE_BINDING),
-            TextureFormat::Rgba8Unorm,
-            TextureViewDimension::D2,
-            TextureAspect::All,
-            1,
-            &caps,
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &sampled_entry,
+        &texture(TextureFormat::Rgba8Unorm, TextureUsages::TEXTURE_BINDING),
+        TextureFormat::Rgba8Unorm,
+        TextureViewDimension::D2,
+        TextureAspect::All,
+        1,
+        &caps,
     ));
 }
 
 #[test]
 fn storage_texture_access_is_rechecked_at_bind_time() {
-    // Old wgpu result: accepted without rechecking storage access; old Metal result:
-    // UsageMismatch when the declared access was not advertised.
     let storage_entry = storage_texture(StorageTextureAccess::ReadOnly);
-    assert!(matches!(
-        validate_texture_binding(
-            &storage_entry,
-            &texture(TextureFormat::Rgba8Unorm, TextureUsages::STORAGE_BINDING),
-            TextureFormat::Rgba8Unorm,
-            TextureViewDimension::D2,
-            TextureAspect::All,
-            1,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &storage_entry,
+        &texture(TextureFormat::Rgba8Unorm, TextureUsages::STORAGE_BINDING),
+        TextureFormat::Rgba8Unorm,
+        TextureViewDimension::D2,
+        TextureAspect::All,
+        1,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn sampled_texture_binding_shape_is_descriptor_error() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: UsageMismatch for dimension, sample
-    // count, or sample-class mismatches.
     let layout_entry = sampled(TextureSampleType::Float { filterable: false });
-    assert!(matches!(
-        validate_texture_binding(
-            &layout_entry,
-            &texture(TextureFormat::Rgba8Unorm, TextureUsages::TEXTURE_BINDING),
-            TextureFormat::Rgba8Unorm,
-            TextureViewDimension::D2Array,
-            TextureAspect::All,
-            1,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &layout_entry,
+        &texture(TextureFormat::Rgba8Unorm, TextureUsages::TEXTURE_BINDING),
+        TextureFormat::Rgba8Unorm,
+        TextureViewDimension::D2Array,
+        TextureAspect::All,
+        1,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn storage_texture_missing_usage_is_descriptor_error() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: UsageMismatch.
     let storage_entry = storage_texture(StorageTextureAccess::WriteOnly);
-    assert!(matches!(
-        validate_texture_binding(
-            &storage_entry,
-            &texture(TextureFormat::Rgba8Unorm, TextureUsages::COPY_SRC),
-            TextureFormat::Rgba8Unorm,
-            TextureViewDimension::D2,
-            TextureAspect::All,
-            1,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &storage_entry,
+        &texture(TextureFormat::Rgba8Unorm, TextureUsages::COPY_SRC),
+        TextureFormat::Rgba8Unorm,
+        TextureViewDimension::D2,
+        TextureAspect::All,
+        1,
+        &capabilities(),
     ));
 }
 
 #[test]
 fn storage_texture_binding_requires_one_mip() {
-    // Old wgpu result: InvalidDescriptor; old Metal result: accepted multiple mips.
     let layout_entry = storage_texture(StorageTextureAccess::WriteOnly);
-    assert!(matches!(
-        validate_texture_binding(
-            &layout_entry,
-            &texture(TextureFormat::Rgba8Unorm, TextureUsages::STORAGE_BINDING),
-            TextureFormat::Rgba8Unorm,
-            TextureViewDimension::D2,
-            TextureAspect::All,
-            2,
-            &capabilities(),
-        ),
-        Err(RhiError::InvalidDescriptor { .. })
+    assert_invalid_descriptor(validate_texture_binding(
+        &layout_entry,
+        &texture(TextureFormat::Rgba8Unorm, TextureUsages::STORAGE_BINDING),
+        TextureFormat::Rgba8Unorm,
+        TextureViewDimension::D2,
+        TextureAspect::All,
+        2,
+        &capabilities(),
     ));
 }
 

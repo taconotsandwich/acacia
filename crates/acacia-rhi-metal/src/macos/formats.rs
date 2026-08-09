@@ -175,7 +175,7 @@ fn format_capability(
     read_write_tier: MTLReadWriteTextureTier,
     sample_counts: &[u32],
 ) -> TextureFormatCapabilities {
-    let compressed = is_compressed(format);
+    let compressed = format.is_compressed();
     let depth = format.is_depth_stencil();
     let integer = is_integer(format);
     let mut allowed_usages = TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
@@ -423,10 +423,6 @@ fn is_etc_or_astc(format: TextureFormat) -> bool {
     )
 }
 
-pub(crate) fn is_compressed(format: TextureFormat) -> bool {
-    is_bc(format) || is_etc_or_astc(format)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -453,7 +449,7 @@ mod tests {
     #[test]
     fn unsupported_compression_families_are_not_advertised() {
         let formats = format_capabilities(false, false, MTLReadWriteTextureTier::TierNone, &[1, 4]);
-        assert!(!formats.iter().any(|value| is_compressed(value.format)));
+        assert!(!formats.iter().any(|value| value.format.is_compressed()));
         let rgba = formats
             .iter()
             .find(|value| value.format == TextureFormat::Rgba8Unorm)

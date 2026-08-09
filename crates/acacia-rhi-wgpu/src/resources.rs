@@ -4,6 +4,12 @@ use std::{
 };
 
 use acacia_rhi::{
+    validation::{
+        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+        validate_buffer_binding, validate_buffer_descriptor, validate_sampler_binding,
+        validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor,
+        validate_texture_view,
+    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
     BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor, QuerySetHandle, QueryType,
@@ -13,10 +19,6 @@ use acacia_rhi::{
 
 use crate::{
     binding_map::{address_mode, binding_type, border_color, filter_mode, mipmap_filter_mode},
-    binding_validation::{
-        validate_bind_group_layout, validate_buffer_binding, validate_sampler_binding,
-        validate_texture_binding,
-    },
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
         NativeBindGroup, NativeBindGroupLayout, NativeBoundBufferSizes, NativeBuffer,
@@ -25,10 +27,6 @@ use crate::{
     formats::{
         buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages,
         texture_view_dimension,
-    },
-    resource_validation::{
-        ensure_unique_bindings, validate_bind_group_shape, validate_buffer_descriptor,
-        validate_sampler_descriptor, validate_texture_descriptor, validate_texture_view,
     },
     shader_artifact::{enabled_naga_capabilities, validate_shader_artifact},
 };
@@ -83,7 +81,7 @@ impl WgpuDevice {
             .formats
             .iter()
             .find(|capabilities| capabilities.format == descriptor.format)
-            .ok_or_else(|| invalid("texture", "texture format is unavailable"))?;
+            .expect("texture format was validated against advertised capabilities");
         if descriptor.usage.contains(TextureUsages::STORAGE_BINDING)
             && self
                 .device
@@ -244,10 +242,6 @@ impl WgpuDevice {
         descriptor: &BindGroupLayoutDescriptor,
     ) -> RhiResult<BindGroupLayoutHandle> {
         self.check_lost()?;
-        ensure_unique_bindings(
-            descriptor.entries.iter().map(|entry| entry.binding),
-            "bind group layout",
-        )?;
         validate_bind_group_layout(descriptor, &self.info.capabilities)?;
         let entries: RhiResult<Vec<_>> = descriptor
             .entries
@@ -257,16 +251,9 @@ impl WgpuDevice {
                     binding: entry.binding,
                     visibility: shader_stages(entry.visibility),
                     ty: binding_type(entry.ty)?,
-                    count: match entry.count {
-                        Some(0) => {
-                            return Err(invalid(
-                                "bind group layout",
-                                "binding array count is zero",
-                            ));
-                        }
-                        Some(count) => NonZeroU32::new(count),
-                        None => None,
-                    },
+                    count: entry.count.map(|count| {
+                        NonZeroU32::new(count).expect("binding array count was validated")
+                    }),
                 })
             })
             .collect();
@@ -308,12 +295,7 @@ impl WgpuDevice {
                     .entries
                     .iter()
                     .find(|expected| expected.binding == entry.binding)
-                    .ok_or_else(|| {
-                        invalid(
-                            "bind group",
-                            format!("binding {} is absent from its layout", entry.binding),
-                        )
-                    })?;
+                    .expect("bind group shape was validated");
                 self.prepare_entry(entry, expected)
             })
             .collect();
@@ -356,12 +338,7 @@ impl WgpuDevice {
                 .entries
                 .iter()
                 .position(|entry| entry.binding == layout_entry.binding)
-                .ok_or_else(|| {
-                    invalid(
-                        "bind group",
-                        format!("binding {} is absent", layout_entry.binding),
-                    )
-                })?;
+                .expect("bind group shape was validated");
             if let Some(sizes) = prepared[index].buffer_sizes() {
                 buffer_sizes.push(NativeBoundBufferSizes {
                     binding: layout_entry.binding,

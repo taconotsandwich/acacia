@@ -1,12 +1,17 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
+    validation::{
+        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+        validate_buffer_binding, validate_buffer_descriptor, validate_sampler_binding,
+        validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor,
+        validate_texture_view,
+    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
-    BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType,
-    BufferDescriptor, BufferHandle, BufferUsages, MemoryIntent, ObjectHandle, QuerySetDescriptor,
-    QuerySetHandle, QueryType, RhiError, RhiResult, SamplerDescriptor, SamplerHandle,
-    ShaderDescriptor, ShaderHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
-    TextureViewHandle,
+    BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BufferDescriptor,
+    BufferHandle, BufferUsages, MemoryIntent, ObjectHandle, QuerySetDescriptor, QuerySetHandle,
+    QueryType, RhiError, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
+    ShaderHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor, TextureViewHandle,
 };
 use dispatch2::DispatchData;
 use objc2_foundation::{NSOperatingSystemVersion, NSProcessInfo, NSRange, NSString};
@@ -21,7 +26,6 @@ use crate::{
 };
 
 use super::{
-    binding_validation::*,
     device::MetalDevice,
     formats::{metal_pixel_format, metal_view_pixel_format},
     resource_validation::*,
@@ -284,6 +288,10 @@ impl MetalDevice {
         &self,
         descriptor: &BindGroupDescriptor,
     ) -> RhiResult<BindGroupHandle> {
+        ensure_unique_bindings(
+            descriptor.entries.iter().map(|entry| entry.binding),
+            "bind group",
+        )?;
         let layout = self
             .bind_group_layouts
             .lock()
@@ -312,8 +320,8 @@ impl MetalDevice {
             .iter()
             .find(|value| value.binding == entry.binding)
             .expect("bind group structure was validated");
-        let resource = match (&layout_entry.ty, &entry.resource) {
-            (BindingType::Buffer { .. }, BindingResource::Buffer(binding)) => {
+        let resource = match &entry.resource {
+            BindingResource::Buffer(binding) => {
                 let buffer = self.buffers.lock().get(binding.buffer)?.clone();
                 let size = binding
                     .size
@@ -342,12 +350,12 @@ impl MetalDevice {
                     size,
                 }
             }
-            (BindingType::Sampler(_), BindingResource::Sampler(handle)) => {
+            BindingResource::Sampler(handle) => {
                 let sampler = self.samplers.lock().get(*handle)?.clone();
                 validate_sampler_binding(layout_entry, &sampler.descriptor)?;
                 NativeBindingResource::Sampler(sampler.value)
             }
-            (BindingType::Texture { .. }, BindingResource::TextureView(handle)) => {
+            BindingResource::TextureView(handle) => {
                 let view = self.texture_views.lock().get(*handle)?.clone();
                 validate_texture_binding(
                     layout_entry,
@@ -360,24 +368,13 @@ impl MetalDevice {
                 )?;
                 NativeBindingResource::Texture(view.value)
             }
-            (BindingType::StorageTexture { .. }, BindingResource::TextureView(handle)) => {
-                let view = self.texture_views.lock().get(*handle)?.clone();
-                validate_texture_binding(
-                    layout_entry,
-                    &view.descriptor,
-                    view.format,
-                    view.dimension,
-                    view.aspect,
-                    view.mip_level_count,
-                    &self.info.capabilities,
-                )?;
-                NativeBindingResource::Texture(view.value)
-            }
-            _ => {
+            BindingResource::BufferArray(_)
+            | BindingResource::SamplerArray(_)
+            | BindingResource::TextureViewArray(_) => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "bind group",
-                    reason: format!("binding {} has the wrong resource class", entry.binding),
-                })
+                    reason: format!("binding {} is a resource array", entry.binding),
+                });
             }
         };
         Ok(NativeBinding {
