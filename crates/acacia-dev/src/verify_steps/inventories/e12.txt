@@ -2222,6 +2222,12 @@ graph_projection::tests::properties::projection_property_rows_span_every_node_in
 graph_projection::tests::properties::property_row_control_kind_matches_each_graph_value_kind
 graph_projection::tests::properties::scalar_property_rows_carry_the_expected_value_text
 graph_projection::tests::properties::vector_property_row_channels_round_trip_through_the_component_setter
+managed_editor::paths::tests::accepts_editor_dir_with_exact_managed_engine_identity
+managed_editor::paths::tests::rejects_editor_dir_with_plausible_non_editor_engine
+managed_editor::paths::tests::rejects_marker_text_disguised_as_managed_engine
+managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root
+managed_editor::tests::parses_managed_node_declarations
+managed_editor::tests::rejects_unknown_node_dimension
 # breadth.e12.acacia-editor-manifest	acacia-editor-manifest	doc-tests:acacia_editor_manifest
 # breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib
 tests::builtin_manifest_carries_component_dimensions
@@ -2765,12 +2771,6 @@ dock::sinks::tests::ui_documents::ui_document_asset_without_authoring_ids_shows_
 dock::sinks::tests::ui_documents::ui_document_inspector_appends_linked_stylesheet_rows
 dock::sinks::tests::ui_documents::ui_document_missing_authoring_ids_is_explicit_prepare_guidance
 dock::sinks::ui_document::tests::ui_document_sink_rows_are_split_by_concern
-managed_editor::paths::tests::accepts_editor_dir_with_exact_managed_engine_identity
-managed_editor::paths::tests::rejects_editor_dir_with_plausible_non_editor_engine
-managed_editor::paths::tests::rejects_marker_text_disguised_as_managed_engine
-managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root
-managed_editor::tests::parses_managed_node_declarations
-managed_editor::tests::rejects_unknown_node_dimension
 new_project::tests::accepts_valid_request_and_trims_name
 new_project::tests::rejects_all_symbol_name
 new_project::tests::rejects_empty_name

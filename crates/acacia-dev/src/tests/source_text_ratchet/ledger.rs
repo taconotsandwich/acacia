@@ -142,7 +142,7 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
     ("crates/acacia-editor-shell/src/tests/dock/sinks/asset_structure/mod.rs", "dock::sinks::asset_structure::tests::asset_kind_builders_are_split_from_asset_structure_root"),
     ("crates/acacia-editor-shell/src/tests/dock/sinks/inspector/mod.rs", "dock::sinks::inspector::tests::color_merge_subsystem_is_split_from_inspector_root"),
     ("crates/acacia-editor-shell/src/tests/dock/sinks/ui_document/mod.rs", "dock::sinks::ui_document::tests::ui_document_sink_rows_are_split_by_concern"),
-    ("crates/acacia-editor-shell/src/tests/managed_editor/mod.rs", "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root"),
+    ("crates/acacia-editor-host/src/tests/managed_editor/mod.rs", "managed_editor::tests::declarations_and_bootstrap_are_split_from_managed_editor_root"),
     ("crates/acacia-editor-shell/src/tests/viewport/canvas_picking.rs", "viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module"),
     ("crates/acacia-editor-shell/src/tests/viewport/canvas_picking.rs", "viewport_render::viewport::tests::canvas_picking::frame_fallback_buffer_is_owned_by_readback_module"),
     ("crates/acacia-editor-shell/src/tests/viewport/drawing/mod.rs", "viewport::drawing::tests::drawing_facade_keeps_rendering_domains_split"),

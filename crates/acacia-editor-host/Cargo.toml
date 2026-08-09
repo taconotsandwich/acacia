@@ -5,11 +5,20 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["editor-package-acacia-graph"]
+default = ["editor-package-acacia-editor", "editor-package-acacia-graph"]
+editor-package-acacia-editor = ["dep:acacia-editor"]
 editor-package-acacia-graph = ["dep:acacia-graph"]
 
 [dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 
 [dev-dependencies]
+tempfile = { workspace = true }
 uuid = { workspace = true }

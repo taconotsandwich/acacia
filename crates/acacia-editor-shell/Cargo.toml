@@ -294,6 +294,7 @@ editor-package-acacia-collections = [
 editor-package-acacia-editor = [
     "dep:acacia-editor",
     "dep:acacia-import",
+    "acacia-editor-host/editor-package-acacia-editor",
     "acacia-editor-manifest/editor-package-acacia-editor",
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]
