@@ -194,10 +194,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             )],
         )
         .with_timeout(Duration::from_secs(240)),
-        Step::command(
+        libtest_step(
             "fast.editor-shell-tests",
             "editor shell unit tests",
-            "cargo",
             vec![
                 "test",
                 "-p",
@@ -209,8 +208,6 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--",
                 "--test-threads=1",
             ],
-        )
-        .with_evidence(EvidencePolicy::libtest(
             LibtestSelection::new(None, false, false),
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
@@ -232,7 +229,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ])
             .unix_only(),
             ],
-        ))
+        )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
