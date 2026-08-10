@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use acacia_rhi::{
     BufferSlice, BufferUsages, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError,
     RhiResult, TextureFormat,
@@ -324,46 +326,35 @@ impl MetalDevice {
         PassSignature,
         Option<NativeQuerySet>,
     )> {
-        if packet
-            .descriptor
-            .color_attachments
-            .iter()
-            .all(Option::is_none)
-            && packet.descriptor.depth_stencil_attachment.is_none()
-        {
-            return Err(RhiError::InvalidDescriptor {
-                object: "render pass",
-                reason: "Metal render passes require at least one attachment".to_string(),
-            });
-        }
         let descriptor = MTLRenderPassDescriptor::new();
         let native_colors = descriptor.colorAttachments();
         let mut colors = Vec::with_capacity(packet.descriptor.color_attachments.len());
         let mut extent = None;
+        let mut used_attachments = HashSet::new();
         for (index, attachment) in packet.descriptor.color_attachments.iter().enumerate() {
             let Some(attachment) = attachment else {
                 colors.push(None);
                 continue;
             };
+            validate_color_clear(attachment.ops)?;
             let view = self.texture_views.lock().get(attachment.view)?.clone();
             require_attachment(&view, false)?;
+            validate_color_format(&view, &self.info.capabilities)?;
             validate_transient_ops(
                 view.texture_descriptor.memory,
                 attachment.ops,
                 "color attachment",
             )?;
+            register_attachment(&view, &mut used_attachments)?;
             extent = merge_extent(extent, &view)?;
             let resolve = attachment
                 .resolve_target
                 .map(|handle| self.texture_views.lock().get(handle).cloned())
                 .transpose()?;
-            let supports_resolve = self.info.capabilities.formats.iter().any(|format| {
-                format.format == view.format
-                    && format
-                        .features
-                        .contains(acacia_rhi::TextureFormatFeatures::MULTISAMPLE_RESOLVE)
-            });
-            validate_resolve(&view, resolve.as_ref(), supports_resolve)?;
+            validate_resolve(&view, resolve.as_ref(), &self.info.capabilities)?;
+            if let Some(resolve) = &resolve {
+                register_attachment(resolve, &mut used_attachments)?;
+            }
             let native = unsafe { native_colors.objectAtIndexedSubscript(index) };
             native.setTexture(Some(&view.value));
             native.setResolveTexture(resolve.as_ref().map(|value| value.value.as_ref()));
@@ -386,11 +377,21 @@ impl MetalDevice {
                 let view = self.texture_views.lock().get(attachment.view)?.clone();
                 require_attachment(&view, true)?;
                 validate_depth_attachment(&view, attachment)?;
+                register_attachment(&view, &mut used_attachments)?;
                 extent = merge_extent(extent, &view)?;
                 configure_depth_attachment(&descriptor, &view, attachment);
                 Ok::<_, RhiError>((view.format, view.texture_descriptor.sample_count))
             })
             .transpose()?;
+        let (_, _, _, layers) = extent.ok_or_else(|| RhiError::InvalidDescriptor {
+            object: "render pass",
+            reason: "render pass has no attachments".to_string(),
+        })?;
+        validate_multiview(
+            packet.descriptor.multiview_mask,
+            layers,
+            &self.info.capabilities,
+        )?;
         let query = packet
             .descriptor
             .occlusion_query_set

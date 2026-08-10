@@ -191,6 +191,12 @@ fn validate_occlusion_queries(
     commands: &[RenderCommand],
 ) -> RhiResult<()> {
     let Some(query) = query else {
+        if commands
+            .iter()
+            .any(|command| matches!(command, RenderCommand::BeginOcclusionQuery(_)))
+        {
+            return Err(invalid("render pass has no occlusion query set"));
+        }
         return Ok(());
     };
     if query.descriptor.ty != acacia_rhi::QueryType::Occlusion {

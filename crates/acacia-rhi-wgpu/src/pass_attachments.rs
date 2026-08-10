@@ -162,6 +162,9 @@ fn validate_depth_stencil(
         && info.view.descriptor.aspect != acacia_rhi::TextureAspect::StencilOnly;
     let selected_stencil = format.has_stencil_aspect()
         && info.view.descriptor.aspect != acacia_rhi::TextureAspect::DepthOnly;
+    if depth_ops.is_none() && stencil_ops.is_none() {
+        return Err(invalid("depth/stencil attachment has no operations"));
+    }
     if (depth_ops.is_some() && !selected_depth) || (stencil_ops.is_some() && !selected_stencil) {
         return Err(invalid(
             "depth/stencil operations target an aspect absent from the selected view",
