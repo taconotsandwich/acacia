@@ -38,6 +38,7 @@ mod dock_floating;
 mod floating_windows;
 mod game_view;
 mod game_view_input;
+mod game_view_metrics;
 mod gpu_context;
 #[cfg(feature = "editor-package-acacia-graph")]
 mod graph_actions;
@@ -108,11 +109,11 @@ use self::command_helpers::note_settings_apply_on_next_play;
 use self::command_helpers::parse_labels;
 use self::console::{push_console_entry_synced, push_console_error};
 #[cfg(test)]
-use self::game_view::{
+use self::game_view_metrics::{
     game_view_profile, game_view_profile_labels, panel_point_to_buffer_px, RenderBufferMetrics,
 };
 #[cfg(test)]
-use self::game_view::{
+use self::game_view_metrics::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 #[cfg(test)]

@@ -17,7 +17,7 @@ use crate::viewport::{
 use crate::viewport_contract::{ViewportPresentation, ViewportRenderer};
 use crate::MainWindow;
 
-use super::super::game_view::{
+use super::super::game_view_metrics::{
     viewport_render_metrics, RenderBufferMetrics, ViewportSurfaceMetrics,
 };
 use super::super::viewport_preview::{

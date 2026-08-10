@@ -9,7 +9,6 @@ pub(super) const INITIAL_DOCK_H: f32 = 690.0;
 /// tracks its visible content rect.
 pub(super) const VIEWPORT_WIDTH: u32 = 1280;
 pub(super) const VIEWPORT_HEIGHT: u32 = 720;
-pub(super) const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 pub(super) const EDITOR_VIEWPORT_FRAME_INTERVAL_MS: u64 = 33;
 pub(super) const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
 pub(super) const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
