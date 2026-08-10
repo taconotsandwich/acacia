@@ -1,14 +1,12 @@
 use acacia_rhi::{
+    validation::{validate_render_pass_attachments, ResolvedRenderPassAttachments},
     BufferUsages, ComputeCommand, ComputePassPacket, GraphicsFeatures, IndexFormat, RenderCommand,
     RenderPassPacket, RhiError, RhiResult,
 };
 
-use crate::{
-    device::{
-        NativeBindGroup, NativeComputePipeline, NativePipelineLayoutMetadata, NativeRenderPipeline,
-        WgpuDevice,
-    },
-    pass_attachments::{validate_render_pass_attachments, RenderPassSignature},
+use crate::device::{
+    NativeBindGroup, NativeComputePipeline, NativePipelineLayoutMetadata, NativeRenderPipeline,
+    WgpuDevice,
 };
 
 impl WgpuDevice {
@@ -74,29 +72,16 @@ impl WgpuDevice {
     }
 
     pub(crate) fn preflight_render(&self, packet: &RenderPassPacket) -> RhiResult<()> {
-        let signature = validate_render_pass_attachments(self, &packet.descriptor)?;
+        let signature =
+            validate_render_pass_attachments(&packet.descriptor, &self.info.capabilities, self)?;
         if let Some(writes) = packet.descriptor.timestamp_writes {
             self.check_timestamp_writes(writes)?;
-        }
-        let occlusion = packet
-            .descriptor
-            .occlusion_query_set
-            .map(|handle| self.query_sets.lock().get_cloned(handle))
-            .transpose()?;
-        if occlusion
-            .as_ref()
-            .is_some_and(|query| query.descriptor.ty != acacia_rhi::QueryType::Occlusion)
-        {
-            return Err(invalid(
-                "render pass occlusion query set has the wrong type",
-            ));
         }
         let mut state = RenderState {
             pipeline: None,
             bind_groups: empty_bind_groups(&self.info.capabilities),
             vertex_buffers: vec![false; self.info.capabilities.limits.max_vertex_buffers as usize],
             index_format: None,
-            occlusion_active: false,
         };
         for command in &packet.commands {
             match command {
@@ -177,21 +162,6 @@ impl WgpuDevice {
                 RenderCommand::SetImmediateData { offset, data } => {
                     let pipeline = state.pipeline.as_ref().ok_or_else(missing_pipeline)?;
                     validate_immediate_range(pipeline.layout.immediate_size, *offset, data.len())?;
-                }
-                RenderCommand::BeginOcclusionQuery(index) => {
-                    let query = occlusion.as_ref().ok_or_else(|| {
-                        invalid("occlusion query command requires a pass query set")
-                    })?;
-                    if state.occlusion_active || *index >= query.descriptor.count {
-                        return Err(invalid("occlusion query is nested or out of bounds"));
-                    }
-                    state.occlusion_active = true;
-                }
-                RenderCommand::EndOcclusionQuery => {
-                    if !state.occlusion_active {
-                        return Err(invalid("occlusion query end has no matching begin"));
-                    }
-                    state.occlusion_active = false;
                 }
                 RenderCommand::Draw { .. } => validate_render_draw(&state, false)?,
                 RenderCommand::DrawIndexed { .. } => validate_render_draw(&state, true)?,
@@ -281,13 +251,10 @@ impl WgpuDevice {
                         20,
                     )?;
                 }
-                RenderCommand::SetStencilReference(_) => {}
+                RenderCommand::BeginOcclusionQuery(_)
+                | RenderCommand::EndOcclusionQuery
+                | RenderCommand::SetStencilReference(_) => {}
             }
-        }
-        if state.occlusion_active {
-            return Err(invalid(
-                "occlusion query is still active at the end of the pass",
-            ));
         }
         Ok(())
     }
@@ -303,7 +270,6 @@ struct RenderState {
     bind_groups: Vec<Option<NativeBindGroup>>,
     vertex_buffers: Vec<bool>,
     index_format: Option<IndexFormat>,
-    occlusion_active: bool,
 }
 
 fn validate_compute_dispatch(state: &ComputeState) -> RhiResult<()> {
@@ -378,7 +344,7 @@ fn validate_bound_groups(
 
 fn validate_pipeline_pass(
     pipeline: &NativeRenderPipeline,
-    pass: &RenderPassSignature,
+    pass: &ResolvedRenderPassAttachments,
 ) -> RhiResult<()> {
     let colors: Vec<_> = pipeline
         .descriptor

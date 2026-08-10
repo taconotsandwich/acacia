@@ -24,7 +24,7 @@ impl CommandPacket {
             let operation_index = operation_base + operation_index;
             match operation {
                 FrameOperation::Render(packet) => {
-                    validate_render(operation_index, packet, capabilities)?;
+                    validate_render(operation_index, packet, capabilities, resolver)?;
                 }
                 FrameOperation::Compute(packet) => {
                     validate_timestamps(

@@ -1,17 +1,37 @@
-use crate::{GraphicsCapabilities, GraphicsFeatures, ObjectKind, RenderCommand, RhiResult};
+use crate::{
+    GraphicsCapabilities, GraphicsFeatures, ObjectKind, QueryType, RenderCommand, RhiResult,
+};
 
 use super::{attachments::validate_attachments, state::require_index_buffer};
 use crate::validation::common::{
     invalid, require_feature, require_live, require_pipeline, validate_immediate_data,
     validate_indirect_buffer, validate_slice,
 };
+use crate::validation::ValidationResolver;
 
 pub(in crate::validation) fn validate_render(
     operation: usize,
     packet: &crate::RenderPassPacket,
     capabilities: &GraphicsCapabilities,
+    resolver: &dyn ValidationResolver,
 ) -> RhiResult<()> {
-    validate_attachments(operation, packet, capabilities)?;
+    validate_attachments(operation, packet, capabilities, resolver)?;
+
+    let occlusion_query = packet
+        .descriptor
+        .occlusion_query_set
+        .map(|handle| resolver.resolve_query_set(handle))
+        .transpose()?;
+    if occlusion_query
+        .as_ref()
+        .is_some_and(|query| query.descriptor.ty != QueryType::Occlusion)
+    {
+        return Err(invalid(
+            operation,
+            None,
+            "render pass occlusion query set has the wrong type",
+        ));
+    }
 
     let mut has_pipeline = false;
     let mut has_index_buffer = false;
@@ -82,12 +102,22 @@ pub(in crate::validation) fn validate_render(
             RenderCommand::SetImmediateData { offset, data } => {
                 validate_immediate_data(operation, command_position, *offset, data, capabilities)?;
             }
-            RenderCommand::BeginOcclusionQuery(_) => {
-                if packet.descriptor.occlusion_query_set.is_none() || occlusion_query_active {
+            RenderCommand::BeginOcclusionQuery(index) => {
+                if occlusion_query.is_none() || occlusion_query_active {
                     return Err(invalid(
                         operation,
                         command_position,
                         "occlusion query begin is not valid here",
+                    ));
+                }
+                if occlusion_query
+                    .as_ref()
+                    .is_some_and(|query| *index >= query.descriptor.count)
+                {
+                    return Err(invalid(
+                        operation,
+                        command_position,
+                        "occlusion query index is out of bounds",
                     ));
                 }
                 occlusion_query_active = true;

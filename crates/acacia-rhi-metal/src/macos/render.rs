@@ -1,8 +1,6 @@
-use std::collections::HashSet;
-
 use acacia_rhi::{
-    BufferSlice, BufferUsages, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError,
-    RhiResult, TextureFormat,
+    validation::validate_render_pass_attachments, BufferSlice, BufferUsages, IndexFormat, LoadOp,
+    RenderCommand, RenderPassPacket, RhiError, RhiResult, TextureFormat,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
@@ -15,7 +13,7 @@ use super::{
     bindings::{write_immediate_data, BoundGroup},
     device::MetalDevice,
     render_support::*,
-    resources::{NativeBuffer, NativeQuerySet, NativeRenderPipeline},
+    resources::{NativeBuffer, NativeRenderPipeline},
 };
 
 #[derive(Clone)]
@@ -49,7 +47,7 @@ impl MetalDevice {
                 operation: "Metal timestamp writes are not advertised",
             });
         }
-        let (descriptor, signature, query_set) = self.make_render_pass(packet)?;
+        let (descriptor, signature) = self.make_render_pass(packet)?;
         let encoder = command_buffer
             .renderCommandEncoderWithDescriptor(&descriptor)
             .ok_or_else(|| RhiError::DeviceLost {
@@ -153,20 +151,6 @@ impl MetalDevice {
                     data,
                 )?,
                 RenderCommand::BeginOcclusionQuery(index) => {
-                    let query = query_set.as_ref().ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "render pass has no occlusion query set",
-                        )
-                    })?;
-                    if *index >= query.descriptor.count {
-                        return Err(invalid(
-                            operation,
-                            command_index,
-                            "occlusion query index is out of bounds",
-                        ));
-                    }
                     encoder.setVisibilityResultMode_offset(
                         MTLVisibilityResultMode::Boolean,
                         *index as usize * 8,
@@ -321,40 +305,20 @@ impl MetalDevice {
     fn make_render_pass(
         &self,
         packet: &RenderPassPacket,
-    ) -> RhiResult<(
-        objc2::rc::Retained<MTLRenderPassDescriptor>,
-        PassSignature,
-        Option<NativeQuerySet>,
-    )> {
+    ) -> RhiResult<(objc2::rc::Retained<MTLRenderPassDescriptor>, PassSignature)> {
+        let resolved_attachments =
+            validate_render_pass_attachments(&packet.descriptor, &self.info.capabilities, self)?;
         let descriptor = MTLRenderPassDescriptor::new();
         let native_colors = descriptor.colorAttachments();
-        let mut colors = Vec::with_capacity(packet.descriptor.color_attachments.len());
-        let mut extent = None;
-        let mut used_attachments = HashSet::new();
         for (index, attachment) in packet.descriptor.color_attachments.iter().enumerate() {
             let Some(attachment) = attachment else {
-                colors.push(None);
                 continue;
             };
-            validate_color_clear(attachment.ops)?;
             let view = self.texture_views.lock().get(attachment.view)?.clone();
-            require_attachment(&view, false)?;
-            validate_color_format(&view, &self.info.capabilities)?;
-            validate_transient_ops(
-                view.texture_descriptor.memory,
-                attachment.ops,
-                "color attachment",
-            )?;
-            register_attachment(&view, &mut used_attachments)?;
-            extent = merge_extent(extent, &view)?;
             let resolve = attachment
                 .resolve_target
                 .map(|handle| self.texture_views.lock().get(handle).cloned())
                 .transpose()?;
-            validate_resolve(&view, resolve.as_ref(), &self.info.capabilities)?;
-            if let Some(resolve) = &resolve {
-                register_attachment(resolve, &mut used_attachments)?;
-            }
             let native = unsafe { native_colors.objectAtIndexedSubscript(index) };
             native.setTexture(Some(&view.value));
             native.setResolveTexture(resolve.as_ref().map(|value| value.value.as_ref()));
@@ -368,30 +332,11 @@ impl MetalDevice {
                     alpha: color.a,
                 });
             }
-            colors.push(Some((view.format, view.texture_descriptor.sample_count)));
         }
-        let depth_stencil = packet
-            .descriptor
-            .depth_stencil_attachment
-            .map(|attachment| {
-                let view = self.texture_views.lock().get(attachment.view)?.clone();
-                require_attachment(&view, true)?;
-                validate_depth_attachment(&view, attachment)?;
-                register_attachment(&view, &mut used_attachments)?;
-                extent = merge_extent(extent, &view)?;
-                configure_depth_attachment(&descriptor, &view, attachment);
-                Ok::<_, RhiError>((view.format, view.texture_descriptor.sample_count))
-            })
-            .transpose()?;
-        let (_, _, _, layers) = extent.ok_or_else(|| RhiError::InvalidDescriptor {
-            object: "render pass",
-            reason: "render pass has no attachments".to_string(),
-        })?;
-        validate_multiview(
-            packet.descriptor.multiview_mask,
-            layers,
-            &self.info.capabilities,
-        )?;
+        if let Some(attachment) = packet.descriptor.depth_stencil_attachment {
+            let view = self.texture_views.lock().get(attachment.view)?.clone();
+            configure_depth_attachment(&descriptor, &view, attachment);
+        }
         let query = packet
             .descriptor
             .occlusion_query_set
@@ -400,14 +345,18 @@ impl MetalDevice {
         if let Some(query) = &query {
             descriptor.setVisibilityResultBuffer(Some(&query.buffer.value));
         }
-        Ok((
-            descriptor,
-            PassSignature {
-                colors,
-                depth_stencil,
-            },
-            query,
-        ))
+        let sample_count = resolved_attachments.sample_count;
+        let signature = PassSignature {
+            colors: resolved_attachments
+                .colors
+                .into_iter()
+                .map(|format| format.map(|format| (format, sample_count)))
+                .collect(),
+            depth_stencil: resolved_attachments
+                .depth_stencil
+                .map(|format| (format, sample_count)),
+        };
+        Ok((descriptor, signature))
     }
 
     fn resolve_vertex_binding(&self, slice: BufferSlice) -> RhiResult<VertexBinding> {

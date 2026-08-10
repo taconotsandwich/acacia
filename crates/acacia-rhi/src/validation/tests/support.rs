@@ -22,6 +22,7 @@ use super::resolver::{
 pub(crate) struct TestResolver {
     buffers: Vec<ResolvedBuffer>,
     textures: Vec<ResolvedTexture>,
+    texture_views: Vec<ResolvedTextureView>,
     query_sets: Vec<ResolvedQuerySet>,
 }
 
@@ -56,6 +57,11 @@ impl TestResolver {
             descriptor: Arc::new(descriptor),
         });
         slot(self.textures.len() - 1)
+    }
+
+    pub(crate) fn add_texture_view(&mut self, view: ResolvedTextureView) -> TextureViewHandle {
+        self.texture_views.push(view);
+        slot(self.texture_views.len() - 1)
     }
 
     pub(crate) fn add_query_set(&mut self, ty: QueryType, count: u32) -> QuerySetHandle {
@@ -122,7 +128,7 @@ impl ValidationResolver for TestResolver {
     }
 
     fn resolve_texture_view(&self, h: TextureViewHandle) -> RhiResult<ResolvedTextureView> {
-        absent(h, ObjectKind::TextureView)
+        lookup(&self.texture_views, h, ObjectKind::TextureView)
     }
 
     fn resolve_sampler(&self, h: SamplerHandle) -> RhiResult<ResolvedSampler> {

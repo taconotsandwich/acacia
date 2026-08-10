@@ -7,7 +7,6 @@ mod device;
 mod factory;
 mod formats;
 mod lifecycle;
-mod pass_attachments;
 mod pass_commands;
 mod pass_preflight;
 mod passes;

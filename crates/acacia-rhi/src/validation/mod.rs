@@ -37,6 +37,7 @@ mod render {
     mod commands;
     mod state;
 
+    pub use attachments::{validate_render_pass_attachments, ResolvedRenderPassAttachments};
     pub(super) use commands::validate_render;
 }
 
@@ -61,6 +62,7 @@ pub use pipeline::{
     validate_compute_workgroup, validate_multiview, validate_pipeline_layouts,
     validate_render_pipeline, validate_stage_binding_limits,
 };
+pub use render::{validate_render_pass_attachments, ResolvedRenderPassAttachments};
 pub use resolver::{
     BoundBufferSizes, DynamicBinding, ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer,
     ResolvedComputePipeline, ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler,
