@@ -4,8 +4,11 @@ const BENCH_VALUE_OPTIONS: &[&str] = &[
     "--allow-unavailable",
     "--baseline",
     "--regression-threshold",
+    "--repeat",
 ];
 const DEFAULT_REGRESSION_THRESHOLD: f64 = 5.0;
+const DEFAULT_REPEAT: usize = 1;
+const MAX_REPEAT: usize = 10;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum BaselineMode {
@@ -29,6 +32,8 @@ struct BenchArgs {
     help: bool,
     #[arg(long, value_parser = parse_regression_threshold)]
     regression_threshold: Option<f64>,
+    #[arg(long, value_parser = parse_repeat)]
+    repeat: Option<usize>,
     #[arg(value_name = "SET")]
     sets: Vec<String>,
 }
@@ -39,6 +44,7 @@ pub(super) struct BenchOptions {
     pub(super) allowed_unavailable: BTreeSet<String>,
     pub(super) baseline: Option<BaselineMode>,
     pub(super) regression_threshold: f64,
+    pub(super) repeat: usize,
     pub(super) help: bool,
 }
 
@@ -53,6 +59,7 @@ impl BenchOptions {
                 allowed_unavailable: BTreeSet::new(),
                 baseline: None,
                 regression_threshold: DEFAULT_REGRESSION_THRESHOLD,
+                repeat: DEFAULT_REPEAT,
                 help: true,
             });
         }
@@ -60,6 +67,9 @@ impl BenchOptions {
         let parsed = acacia_dev_bundle::parse_clap::<BenchArgs>("bench", &clap_args)?;
         if parsed.regression_threshold.is_some() && parsed.baseline != Some(BaselineMode::Compare) {
             return Err("--regression-threshold requires --baseline compare".to_string());
+        }
+        if parsed.repeat.is_some() && parsed.baseline.is_none() {
+            return Err("--repeat requires --baseline".to_string());
         }
         let mut sets = parsed.sets.into_iter();
         let set = sets.next();
@@ -77,6 +87,7 @@ impl BenchOptions {
             regression_threshold: parsed
                 .regression_threshold
                 .unwrap_or(DEFAULT_REGRESSION_THRESHOLD),
+            repeat: parsed.repeat.unwrap_or(DEFAULT_REPEAT),
             help: parsed.help,
         })
     }
@@ -98,6 +109,16 @@ fn parse_regression_threshold(value: &str) -> Result<f64, String> {
         return Err("expected a finite, non-negative percentage".to_string());
     }
     Ok(threshold)
+}
+
+fn parse_repeat(value: &str) -> Result<usize, String> {
+    let repeat = value
+        .parse::<usize>()
+        .map_err(|_| format!("expected an integer from 1 to {MAX_REPEAT}"))?;
+    if !(1..=MAX_REPEAT).contains(&repeat) {
+        return Err(format!("expected an integer from 1 to {MAX_REPEAT}"));
+    }
+    Ok(repeat)
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -143,6 +164,7 @@ mod tests {
         assert!(options.allowed_unavailable.contains("gpu"));
         assert_eq!(options.baseline, None);
         assert_eq!(options.regression_threshold, 5.0);
+        assert_eq!(options.repeat, 1);
         assert!(!options.help);
         let options = BenchOptions::parse(strings([
             "core",
@@ -154,9 +176,12 @@ mod tests {
         .unwrap();
         assert_eq!(options.baseline, Some(BaselineMode::Compare));
         assert_eq!(options.regression_threshold, 7.5);
-        let options = BenchOptions::parse(strings(["core", "--baseline=record"])).unwrap();
+        assert_eq!(options.repeat, 1);
+        let options =
+            BenchOptions::parse(strings(["core", "--baseline=record", "--repeat=3"])).unwrap();
         assert_eq!(options.baseline, Some(BaselineMode::Record));
         assert_eq!(options.regression_threshold, 5.0);
+        assert_eq!(options.repeat, 3);
         assert_eq!(
             BenchOptions::parse(strings(["--allow-unavailable=cpu"])).unwrap_err(),
             "unknown unavailable capability 'cpu'; expected gpu"
@@ -199,6 +224,22 @@ mod tests {
     }
 
     #[test]
+    fn repeat_requires_a_baseline_and_is_bounded() {
+        for repeat in ["0", "not-a-number", "11"] {
+            let error = BenchOptions::parse(strings([
+                "--baseline=record",
+                &format!("--repeat={repeat}"),
+            ]))
+            .unwrap_err();
+            assert!(error.contains("integer from 1 to 10"), "{error}");
+        }
+        assert_eq!(
+            BenchOptions::parse(strings(["--repeat=3"])).unwrap_err(),
+            "--repeat requires --baseline"
+        );
+    }
+
+    #[test]
     fn help_flags_short_circuit_benchmark_parsing() {
         for flag in ["-h", "--help"] {
             let options = BenchOptions::parse(strings(["--bogus", flag]))
@@ -206,6 +247,7 @@ mod tests {
             assert!(options.help);
             assert_eq!(options.baseline, None);
             assert_eq!(options.regression_threshold, 5.0);
+            assert_eq!(options.repeat, 1);
             assert_eq!(
                 parse_single_set(strings([flag]), "bench-list").unwrap(),
                 SetSelection::Help

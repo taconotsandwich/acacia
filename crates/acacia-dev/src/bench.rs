@@ -44,14 +44,20 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
             import_fixture_worker.as_deref(),
         )?;
     }
-    let report = runner::run_selection(
-        &root,
-        &selection,
-        &sample_paths,
-        &options.allowed_unavailable,
-    )?;
+    let mut measurements = baseline::Measurements::default();
+    for _ in 0..options.repeat {
+        let report = runner::run_selection(
+            &root,
+            &selection,
+            &sample_paths,
+            &options.allowed_unavailable,
+        )?;
+        if options.baseline.is_some() {
+            measurements.capture(&root, &report.cases)?;
+        }
+    }
     if let Some(mode) = options.baseline {
-        baseline::apply(&root, &report.cases, mode, options.regression_threshold)?;
+        baseline::apply(&root, &measurements, mode, options.regression_threshold)?;
     }
     Ok(())
 }
@@ -82,10 +88,11 @@ pub(super) fn list(args: Vec<String>) -> Result<(), String> {
 
 fn print_bench_help() {
     println!("just bench [set] [--allow-unavailable gpu] [--baseline record|compare]");
-    println!("           [--regression-threshold percent]");
+    println!("           [--repeat 1..10] [--regression-threshold percent]");
     println!();
     println!("Run one extendable benchmark set after inspecting its canonical samples.");
     println!("Record or compare Criterion medians with --baseline (default threshold: 5.0%).");
+    println!("--repeat defaults to 1 and is valid only with --baseline.");
     println!("--regression-threshold is valid only with --baseline compare.");
     println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
 }

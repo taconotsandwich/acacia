@@ -11,6 +11,9 @@ struct Comparison {
     current_ns: f64,
     delta_percent: f64,
     baseline_ci_percent: f64,
+    baseline_spread_percent: f64,
+    current_spread_percent: f64,
+    deciding_spread_percent: f64,
 }
 
 pub(super) fn compare(path: &Path, selected: &[CaseMedian], threshold: f64) -> Result<(), String> {
@@ -49,6 +52,9 @@ pub(super) fn compare_to_writer(
                     case.measurement.median_ns,
                 ),
                 baseline_ci_percent: confidence_interval_half_width_percentage(*baseline_case),
+                baseline_spread_percent: baseline_case.spread_pct,
+                current_spread_percent: case.measurement.spread_pct,
+                deciding_spread_percent: baseline_case.spread_pct.max(case.measurement.spread_pct),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -58,20 +64,22 @@ pub(super) fn compare_to_writer(
     for comparison in &comparisons {
         writeln!(
             output,
-            "CASE {} baseline={}ns current={}ns delta={:+.2}% ci=+/-{:.2}%",
+            "CASE {} baseline={}ns current={}ns delta={:+.2}% ci=+/-{:.2}% baseline_spread={:.2}% current_spread={:.2}%",
             comparison.id,
             comparison.baseline_ns,
             comparison.current_ns,
             comparison.delta_percent,
-            comparison.baseline_ci_percent
+            comparison.baseline_ci_percent,
+            comparison.baseline_spread_percent,
+            comparison.current_spread_percent
         )
         .map_err(|error| format!("write benchmark comparison output: {error}"))?;
-        if comparison.baseline_ci_percent > threshold {
+        if comparison.deciding_spread_percent > threshold {
             unstable += 1;
             writeln!(
                 output,
-                "UNSTABLE {} ci=+/-{:.2}% exceeds threshold {}%; not gated",
-                comparison.id, comparison.baseline_ci_percent, threshold
+                "UNSTABLE {} spread={:.2}% exceeds threshold {}%; not gated",
+                comparison.id, comparison.deciding_spread_percent, threshold
             )
             .map_err(|error| format!("write benchmark comparison output: {error}"))?;
         } else {
@@ -126,7 +134,18 @@ fn validate_baseline_case(id: &str, case: BaselineCase) -> Result<(), String> {
     validate_confidence_interval(
         case.confidence_interval,
         &format!("benchmark baseline case '{id}'"),
-    )
+    )?;
+    if !case.spread_pct.is_finite() || case.spread_pct < 0.0 {
+        return Err(format!(
+            "benchmark baseline case '{id}' must have a finite, non-negative spread"
+        ));
+    }
+    if case.repeat_count == 0 {
+        return Err(format!(
+            "benchmark baseline case '{id}' must have a positive repeat count"
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn validate_confidence_interval(
@@ -150,4 +169,73 @@ pub(super) fn validate_confidence_interval(
 
 pub(super) fn exceeds_threshold(baseline_ns: f64, current_ns: f64, threshold: f64) -> bool {
     current_ns > baseline_ns * (1.0 + threshold / 100.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::super::{write_baseline, BaselineFile, BASELINE_SCHEMA_VERSION};
+    use super::*;
+
+    fn case(
+        median_ns: f64,
+        lower_bound_ns: f64,
+        upper_bound_ns: f64,
+        spread_pct: f64,
+        repeat_count: usize,
+    ) -> BaselineCase {
+        BaselineCase {
+            median_ns,
+            confidence_interval: MedianConfidenceInterval {
+                lower_bound_ns,
+                upper_bound_ns,
+            },
+            spread_pct,
+            repeat_count,
+        }
+    }
+
+    #[test]
+    fn spread_exclusion_does_not_prevent_another_case_from_being_gated() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("baseline.json");
+        write_baseline(
+            &path,
+            &BaselineFile {
+                schema_version: BASELINE_SCHEMA_VERSION,
+                cases: BTreeMap::from([
+                    ("gated.case".to_string(), case(100.0, 80.0, 120.0, 0.0, 1)),
+                    (
+                        "unstable.case".to_string(),
+                        case(100.0, 99.0, 101.0, 8.0, 3),
+                    ),
+                ]),
+            },
+        )
+        .unwrap();
+        let selected = [
+            CaseMedian {
+                id: "gated.case".to_string(),
+                measurement: case(106.0, 105.0, 107.0, 0.0, 1),
+            },
+            CaseMedian {
+                id: "unstable.case".to_string(),
+                measurement: case(200.0, 198.0, 202.0, 2.0, 3),
+            },
+        ];
+        let mut output = Vec::new();
+
+        let error = compare_to_writer(&path, &selected, 5.0, &mut output).unwrap_err();
+
+        assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-20.00% baseline_spread=0.00% current_spread=0.00%\n\
+CASE unstable.case baseline=100ns current=200ns delta=+100.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
+UNSTABLE unstable.case spread=8.00% exceeds threshold 5%; not gated\n\
+REGRESSION gated.case +6.00% exceeds 5%\n\
+SUMMARY gated=1 excluded_as_unstable=1\n"
+        );
+    }
 }
