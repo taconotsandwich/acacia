@@ -1,5 +1,6 @@
 //! This crate holds the frontend-neutral editor runtime.
 
+pub mod game_view_metrics;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
@@ -16,6 +17,7 @@ pub mod viewport;
 pub mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod viewport_contract;
+pub mod viewport_preview_key;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
