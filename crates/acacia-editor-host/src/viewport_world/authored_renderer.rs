@@ -27,9 +27,7 @@ use acacia_render::settings::RenderPipelineSettings;
 /// Returns `Ok(None)` when the project authors no renderer for the selected
 /// dimension (settings file absent or the named renderer is empty), so an
 /// unauthored project is a no-op.
-pub fn compile_project_renderer(
-    project_root: &Path,
-) -> Result<Option<PipelineConfig>, String> {
+pub fn compile_project_renderer(project_root: &Path) -> Result<Option<PipelineConfig>, String> {
     let settings_path = project_root.join("settings/project/render_pipeline.acaciadata");
     if !settings_path.is_file() {
         return Ok(None);
