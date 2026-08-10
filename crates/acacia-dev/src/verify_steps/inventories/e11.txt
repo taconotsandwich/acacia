@@ -1780,6 +1780,10 @@ position_trace_snapshot
 serialized_asset_ref_nodeasset_loads_and_instantiates
 start_called_once_across_frames
 woven_fixture_emits_complete_weaver_metadata
+# breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting
+nativeaot_build_produces_library
+nativeaot_load_and_init
+nativeaot_version
 # breadth.e11.acacia-script-rs	acacia-script-rs	doc-tests:acacia_script_rs
 # breadth.e11.acacia-script-rs	acacia-script-rs	lib
 abi::tests::abi_revision_is_pinned

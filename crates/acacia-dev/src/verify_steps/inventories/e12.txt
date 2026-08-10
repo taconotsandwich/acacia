@@ -534,6 +534,15 @@ dev_install::slot_install::tests::refuses_unowned_slot_and_preserves_it
 dev_install::slot_install::tests::upgrading_active_slot_keeps_it_active_and_updates_commands
 dev_install::slot_uninstall::tests::mismatched_owner_blocks_removal
 dev_install::slot_uninstall::tests::removes_inactive_then_active_slot_without_selecting_another
+# breadth.e12.acacia-editor-cli	acacia-editor-cli	doc-tests:acacia_editor_cli
+# breadth.e12.acacia-editor-cli	acacia-editor-cli	lib
+editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample
+editor::tests::agent_session_bakes_navmesh_from_geometry
+editor::tests::agent_session_lists_new_subsystem_components_as_attachable
+editor::tests::navmesh_bake_rejects_malformed_geometry
+editor::tests::session_log_records_replayable_requests_and_responses
+editor::tests::session_persists_state_across_requests_and_saves_to_disk
+editor::tests::session_survives_malformed_lines_and_keeps_going
 # breadth.e12.acacia-editor-manifest	acacia-editor-manifest	doc-tests:acacia_editor_manifest
 # breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib
 tests::builtin_manifest_carries_component_dimensions
