@@ -810,6 +810,7 @@ tests::compiled_verifier_identity_matches_the_current_workspace
 tests::concurrent_process_slots_run_without_waiting_for_each_other
 tests::coreclr_steps_are_process_isolated
 tests::declared_executable_must_be_nonempty_and_executable
+tests::declared_libtest_suites_carry_their_recorded_inventories
 tests::default_feature_check_catalog_contains_exactly_the_four_reviewed_packages
 tests::default_feature_checks_are_single_package_cargo_invocations
 tests::distribution_gates_do_not_claim_unconfigured_device_or_cross_host_evidence
@@ -1119,8 +1120,7 @@ verify::evidence::dotnet::tests::requires_exactly_the_bound_fresh_trx_artifact
 verify::evidence::dotnet::tests::requires_one_completed_direct_result_summary_and_counters
 verify::evidence::inventory::tests::digest_validation_requires_canonical_lowercase_sha256
 verify::evidence::inventory::tests::dotnet_review_is_sorted_and_row_substitution_changes_payload_and_digest
-verify::evidence::inventory::tests::inventory_digests_are_sorted_framed_and_domain_separated
-verify::evidence::inventory::tests::libtest_review_is_sorted_and_row_substitution_changes_payload_and_digest
+verify::evidence::inventory::tests::libtest_review_is_sorted_and_row_substitution_changes_payload
 verify::evidence::libtest::error::tests::fabricated_required_name_precedes_unlisted_failure
 verify::evidence::libtest::error::tests::failed_summary_has_red_kind
 verify::evidence::libtest::error::tests::failed_summary_reaches_required_name_policy
