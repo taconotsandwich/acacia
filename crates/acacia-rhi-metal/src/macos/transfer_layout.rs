@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use acacia_rhi::{
-    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureAspect, TextureCopyView,
-    TextureDimension,
+    BufferDataLayout, Extent3d, RhiError, RhiResult, TextureAspect, TextureCopySide,
+    TextureCopyView, TextureDimension,
 };
 
 use super::transfer_formats::copy_block_info;
@@ -29,7 +29,15 @@ pub(super) fn texture_copy_layout(
     size: Extent3d,
     available_bytes: u64,
     require_aligned_rows: bool,
+    side: TextureCopySide,
 ) -> RhiResult<TextureBufferCopy> {
+    if !descriptor.format.supports_buffer_copy(view.aspect, side) {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture copy",
+            reason: "texture format/aspect is forbidden for this buffer-texture copy direction"
+                .to_string(),
+        });
+    }
     let size = normalize_buffer_texture_copy_extent(descriptor, view, size)?;
     let (block_width, block_height, block_bytes) = copy_block_info(descriptor.format, view.aspect)?;
     if !view.origin.x.is_multiple_of(block_width) || !view.origin.y.is_multiple_of(block_height) {
@@ -41,15 +49,33 @@ pub(super) fn texture_copy_layout(
     let width_blocks = u64::from(size.width.div_ceil(block_width));
     let height_blocks = u64::from(size.height.div_ceil(block_height));
     let minimum_row = width_blocks * u64::from(block_bytes);
+    if layout.bytes_per_row.is_none() && (height_blocks > 1 || size.depth_or_array_layers > 1) {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture copy",
+            reason: "multi-row texel copies require bytes_per_row".to_string(),
+        });
+    }
+    if layout.rows_per_image.is_none() && size.depth_or_array_layers > 1 {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture copy",
+            reason: "multi-image texel copies require rows_per_image".to_string(),
+        });
+    }
     let bytes_per_row = u64::from(layout.bytes_per_row.unwrap_or(minimum_row as u32));
     let rows_per_image = u64::from(layout.rows_per_image.unwrap_or(height_blocks as u32));
+    let offset_alignment = if descriptor.format.is_depth_stencil() {
+        4
+    } else {
+        block_bytes
+    };
     if bytes_per_row < minimum_row
         || rows_per_image < height_blocks
-        || bytes_per_row % u64::from(block_bytes) != 0
-        || !layout.offset.is_multiple_of(u64::from(block_bytes))
+        || !bytes_per_row.is_multiple_of(u64::from(block_bytes))
+        || !layout.offset.is_multiple_of(u64::from(offset_alignment))
         || require_aligned_rows
-            && (height_blocks > 1 || size.depth_or_array_layers > 1)
-            && !bytes_per_row.is_multiple_of(256)
+            && layout
+                .bytes_per_row
+                .is_some_and(|value| !value.is_multiple_of(256))
     {
         return Err(RhiError::InvalidDescriptor {
             object: "texture copy",
@@ -126,6 +152,17 @@ fn normalize_buffer_texture_copy_extent(
     let (block_width, block_height, _) = copy_block_info(descriptor.format, view.aspect)?;
     let physical_width = width.div_ceil(block_width) * block_width;
     let physical_height = height.div_ceil(block_height) * block_height;
+    if descriptor.format.is_depth_stencil()
+        && (view.origin.x != 0
+            || view.origin.y != 0
+            || size.width != physical_width
+            || size.height != physical_height)
+    {
+        return Err(RhiError::InvalidDescriptor {
+            object: "texture copy",
+            reason: "depth/stencil copies require the full mip width and height".to_string(),
+        });
+    }
     if size.width == 0
         || size.height == 0
         || size.depth_or_array_layers == 0
@@ -302,6 +339,175 @@ mod tests {
             },
         );
         assert!(result.is_err());
+    }
+
+    fn color_descriptor(width: u32, height: u32) -> acacia_rhi::TextureDescriptor {
+        acacia_rhi::TextureDescriptor {
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            format: acacia_rhi::TextureFormat::Rgba8Unorm,
+            ..compressed_descriptor()
+        }
+    }
+
+    fn whole_texture_view() -> TextureCopyView {
+        TextureCopyView {
+            texture: acacia_rhi::TextureHandle::PLACEHOLDER,
+            mip_level: 0,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: TextureAspect::All,
+        }
+    }
+
+    #[test]
+    fn multi_row_copies_require_an_explicit_row_stride() {
+        // Metal derived a tight stride when the caller omitted one; wgpu has
+        // always demanded the caller state it once the copy spans rows.
+        let descriptor = color_descriptor(2, 2);
+        let view = whole_texture_view();
+        let size = Extent3d {
+            width: 2,
+            height: 2,
+            depth_or_array_layers: 1,
+        };
+        let derived = BufferDataLayout {
+            offset: 0,
+            bytes_per_row: None,
+            rows_per_image: None,
+        };
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            derived,
+            size,
+            4096,
+            false,
+            TextureCopySide::Destination,
+        )
+        .is_err());
+        let stated = BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(8),
+            rows_per_image: Some(2),
+        };
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            stated,
+            size,
+            4096,
+            false,
+            TextureCopySide::Destination,
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn encoder_copies_require_256_byte_rows_even_for_one_row() {
+        // Metal only demanded 256-byte rows once a copy spanned more than one
+        // row; wgpu-core rejects any stated stride that is not aligned.
+        let descriptor = color_descriptor(2, 1);
+        let view = whole_texture_view();
+        let size = Extent3d {
+            width: 2,
+            height: 1,
+            depth_or_array_layers: 1,
+        };
+        let layout = BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(8),
+            rows_per_image: None,
+        };
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            layout,
+            size,
+            4096,
+            true,
+            TextureCopySide::Destination,
+        )
+        .is_err());
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            layout,
+            size,
+            4096,
+            false,
+            TextureCopySide::Destination,
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn depth32float_may_be_read_into_a_buffer_but_not_written_from_one() {
+        let descriptor = acacia_rhi::TextureDescriptor {
+            format: acacia_rhi::TextureFormat::Depth32Float,
+            ..color_descriptor(2, 1)
+        };
+        let view = whole_texture_view();
+        let size = Extent3d {
+            width: 2,
+            height: 1,
+            depth_or_array_layers: 1,
+        };
+        let layout = BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(256),
+            rows_per_image: None,
+        };
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            layout,
+            size,
+            4096,
+            true,
+            TextureCopySide::Source,
+        )
+        .is_ok());
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            layout,
+            size,
+            4096,
+            true,
+            TextureCopySide::Destination,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn depth_buffer_copies_must_cover_the_whole_mip() {
+        let descriptor = acacia_rhi::TextureDescriptor {
+            format: acacia_rhi::TextureFormat::Depth32Float,
+            ..color_descriptor(4, 1)
+        };
+        let view = whole_texture_view();
+        let layout = BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(256),
+            rows_per_image: None,
+        };
+        assert!(texture_copy_layout(
+            &descriptor,
+            view,
+            layout,
+            Extent3d {
+                width: 2,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            4096,
+            true,
+            TextureCopySide::Source,
+        )
+        .is_err());
     }
 
     #[test]

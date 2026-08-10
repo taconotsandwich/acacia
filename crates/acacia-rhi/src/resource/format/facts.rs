@@ -1,4 +1,4 @@
-use super::super::TextureAspect;
+use super::super::{TextureAspect, TextureCopySide};
 use super::{AstcChannel, TextureFormat, TextureFormatFamily, TextureSampleClass};
 
 impl TextureFormat {
@@ -41,6 +41,30 @@ impl TextureFormat {
     #[must_use]
     pub const fn is_copy_compatible_with(self, other: Self) -> bool {
         self.stable_code() == other.stable_code()
+    }
+
+    /// Whether this format and aspect may take part in a buffer-texture copy
+    /// with the texture on the given side.
+    ///
+    /// Reading a depth plane into a buffer is portable; writing one back is
+    /// not. `depth32float` in particular can be copied out but never in, and
+    /// the depth plane of a combined format behaves the same way. The formats
+    /// whose depth layout is implementation-defined are excluded from both
+    /// directions here as well as by having no copy footprint at all.
+    #[must_use]
+    pub const fn supports_buffer_copy(self, aspect: TextureAspect, side: TextureCopySide) -> bool {
+        let depth_plane = matches!(aspect, TextureAspect::All | TextureAspect::DepthOnly);
+        let undefined_depth_layout = matches!(self, Self::Depth24Plus)
+            || (matches!(self, Self::Depth24PlusStencil8) && depth_plane);
+        if undefined_depth_layout {
+            return false;
+        }
+        match side {
+            TextureCopySide::Source => true,
+            TextureCopySide::Destination => {
+                !(depth_plane && matches!(self, Self::Depth32Float | Self::Depth32FloatStencil8))
+            }
+        }
     }
 
     /// Whether selecting this aspect selects every plane the format has.

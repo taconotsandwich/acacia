@@ -2,6 +2,16 @@ mod texture;
 
 pub use texture::texture_copy_regions_overlap;
 
+/// Whether two ranges of one buffer, both `size` bytes long, share a byte.
+///
+/// A copy whose source and destination overlap is undefined on every backend,
+/// so it is rejected rather than left to the driver.
+#[must_use]
+pub fn buffer_copy_ranges_overlap(source_offset: u64, destination_offset: u64, size: u64) -> bool {
+    source_offset < destination_offset.saturating_add(size)
+        && destination_offset < source_offset.saturating_add(size)
+}
+
 use crate::{GraphicsFeatures, ObjectKind, RhiResult, TransferCommand};
 
 use super::common::{invalid, require_aligned, require_feature, require_live, require_range};

@@ -319,3 +319,35 @@ fn srgb_pairs_are_not_texture_copy_compatible() {
         assert_eq!(family.linear, format);
     }
 }
+
+#[test]
+fn depth_buffer_copies_are_direction_dependent() {
+    use crate::TextureCopySide::{Destination, Source};
+
+    // Metal allowed a depth plane on either side of a buffer-texture copy so
+    // long as its block table produced a footprint; wgpu forbade writing one
+    // back for `depth32float`. The direction-dependent set is the portable one.
+    assert!(TextureFormat::Depth32Float.supports_buffer_copy(TextureAspect::All, Source));
+    assert!(!TextureFormat::Depth32Float.supports_buffer_copy(TextureAspect::All, Destination));
+    assert!(
+        TextureFormat::Depth32FloatStencil8.supports_buffer_copy(TextureAspect::DepthOnly, Source)
+    );
+    assert!(!TextureFormat::Depth32FloatStencil8
+        .supports_buffer_copy(TextureAspect::DepthOnly, Destination));
+
+    // The stencil plane travels in both directions, and so do ordinary colour
+    // and depth16 formats.
+    for side in [Source, Destination] {
+        assert!(TextureFormat::Depth32FloatStencil8
+            .supports_buffer_copy(TextureAspect::StencilOnly, side));
+        assert!(TextureFormat::Depth16Unorm.supports_buffer_copy(TextureAspect::All, side));
+        assert!(TextureFormat::Rgba8Unorm.supports_buffer_copy(TextureAspect::All, side));
+        // An implementation-defined depth layout has no portable footprint at
+        // all, so neither direction is copyable.
+        assert!(!TextureFormat::Depth24Plus.supports_buffer_copy(TextureAspect::All, side));
+        assert!(!TextureFormat::Depth24PlusStencil8
+            .supports_buffer_copy(TextureAspect::DepthOnly, side));
+        assert!(TextureFormat::Depth24PlusStencil8
+            .supports_buffer_copy(TextureAspect::StencilOnly, side));
+    }
+}

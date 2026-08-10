@@ -1,18 +1,12 @@
 use acacia_rhi::{
     validation::texture_copy_regions_overlap, BufferDataLayout, Extent3d, RhiError, RhiResult,
-    TextureCopyView, TextureDimension,
+    TextureCopySide, TextureCopyView, TextureDimension,
 };
 
 use crate::{
     device::NativeTexture,
     formats::{texture_aspect, texture_format},
 };
-
-#[derive(Clone, Copy)]
-pub(crate) enum TextureBufferSide {
-    Source,
-    Destination,
-}
 
 pub(crate) fn validate_texture_range(
     texture: &NativeTexture,
@@ -88,11 +82,19 @@ pub(crate) fn validate_texel_layout(
     size: Extent3d,
     available_bytes: u64,
     encoder_copy: bool,
-    side: TextureBufferSide,
+    side: TextureCopySide,
 ) -> RhiResult<()> {
+    if !texture
+        .descriptor
+        .format
+        .supports_buffer_copy(texture_view.aspect, side)
+    {
+        return Err(invalid(
+            "texture format/aspect is forbidden for this buffer-texture copy direction",
+        ));
+    }
     let format = texture_format(texture.descriptor.format);
     let aspect = texture_aspect(texture_view.aspect);
-    validate_buffer_copy_format(format, aspect, side)?;
     if texture.descriptor.sample_count != 1 {
         return Err(invalid(
             "buffer-texture copies require a single-sampled texture",
@@ -112,23 +114,28 @@ pub(crate) fn validate_texel_layout(
     let block_size = format
         .block_copy_size(Some(aspect))
         .ok_or_else(|| invalid("texture format/aspect is not copyable"))?;
-    if encoder_copy {
-        let offset_alignment = if format.is_depth_stencil_format() {
-            4
-        } else {
-            block_size
-        };
-        if !layout.offset.is_multiple_of(u64::from(offset_alignment)) {
-            return Err(invalid("texel buffer offset is not correctly aligned"));
-        }
-        if layout
+    let offset_alignment = if format.is_depth_stencil_format() {
+        4
+    } else {
+        block_size
+    };
+    if !layout.offset.is_multiple_of(u64::from(offset_alignment)) {
+        return Err(invalid("texel buffer offset is not correctly aligned"));
+    }
+    if layout
+        .bytes_per_row
+        .is_some_and(|value| !value.is_multiple_of(block_size))
+    {
+        return Err(invalid("bytes_per_row is not a whole number of blocks"));
+    }
+    if encoder_copy
+        && layout
             .bytes_per_row
-            .is_some_and(|value| value % wgpu::COPY_BYTES_PER_ROW_ALIGNMENT != 0)
-        {
-            return Err(invalid(
-                "encoder texel copies require 256-byte row alignment",
-            ));
-        }
+            .is_some_and(|value| !value.is_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT))
+    {
+        return Err(invalid(
+            "encoder texel copies require 256-byte row alignment",
+        ));
     }
     let (block_width, block_height) = format.block_dimensions();
     let row_blocks = size.width.div_ceil(block_width);
@@ -215,35 +222,6 @@ pub(crate) fn validate_texture_to_texture(
         ));
     }
     Ok(())
-}
-
-fn validate_buffer_copy_format(
-    format: wgpu::TextureFormat,
-    aspect: wgpu::TextureAspect,
-    side: TextureBufferSide,
-) -> RhiResult<()> {
-    use wgpu::{TextureAspect as Aspect, TextureFormat as Format};
-
-    let forbidden = match side {
-        TextureBufferSide::Source => {
-            format == Format::Depth24Plus
-                || (format == Format::Depth24PlusStencil8 && aspect == Aspect::DepthOnly)
-        }
-        TextureBufferSide::Destination => {
-            matches!(format, Format::Depth24Plus | Format::Depth32Float)
-                || (matches!(
-                    format,
-                    Format::Depth24PlusStencil8 | Format::Depth32FloatStencil8
-                ) && aspect == Aspect::DepthOnly)
-        }
-    };
-    if forbidden {
-        Err(invalid(
-            "texture format/aspect is forbidden for this buffer-texture copy direction",
-        ))
-    } else {
-        Ok(())
-    }
 }
 
 fn invalid(reason: impl Into<String>) -> RhiError {

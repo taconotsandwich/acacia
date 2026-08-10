@@ -118,6 +118,16 @@ pub enum TextureAspect {
     DepthOnly,
 }
 
+/// Which side of a buffer-texture copy the texture is on.
+///
+/// Some depth formats may be read into a buffer but not written from one, so
+/// the copyable set is direction-dependent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextureCopySide {
+    Source,
+    Destination,
+}
+
 mod format;
 
 pub use format::{AstcBlock, AstcChannel, TextureFormat, TextureFormatFamily, TextureSampleClass};

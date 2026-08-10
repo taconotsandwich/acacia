@@ -29,6 +29,15 @@ fn buffer_uploads_require_portable_copy_alignment() {
 }
 
 #[test]
+fn buffer_copy_ranges_may_be_adjacent_but_not_overlap() {
+    use crate::validation::buffer_copy_ranges_overlap;
+
+    assert!(buffer_copy_ranges_overlap(0, 4, 8));
+    assert!(!buffer_copy_ranges_overlap(0, 8, 8));
+    assert!(!buffer_copy_ranges_overlap(8, 0, 8));
+}
+
+#[test]
 fn d3_copy_regions_may_be_adjacent_but_not_overlap() {
     use crate::{validation::texture_copy_regions_overlap, Extent3d, Origin3d, TextureDimension};
 

@@ -71,7 +71,7 @@ pub use resource::{
     validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
     validate_texture_view, ValidatedTextureView,
 };
-pub use transfer::texture_copy_regions_overlap;
+pub use transfer::{buffer_copy_ranges_overlap, texture_copy_regions_overlap};
 
 #[cfg(test)]
 pub(crate) use pipeline::{

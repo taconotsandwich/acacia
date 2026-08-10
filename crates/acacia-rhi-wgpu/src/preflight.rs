@@ -1,13 +1,13 @@
 use acacia_rhi::{
-    BufferTextureCopyView, BufferUsages, FrameOperation, OrderedSubmission, RhiError, RhiResult,
-    TextureCopyView, TextureUsages, TransferCommand, TransferPacket,
+    validation::buffer_copy_ranges_overlap, BufferTextureCopyView, BufferUsages, FrameOperation,
+    OrderedSubmission, RhiError, RhiResult, TextureCopySide, TextureCopyView, TextureUsages,
+    TransferCommand, TransferPacket,
 };
 
 use crate::{
     device::{NativeBuffer, NativeTexture, WgpuDevice},
     transfer_validation::{
         validate_texel_layout, validate_texture_range, validate_texture_to_texture,
-        TextureBufferSide,
     },
 };
 
@@ -62,7 +62,7 @@ impl WgpuDevice {
                         *size,
                         data.len() as u64,
                         false,
-                        TextureBufferSide::Destination,
+                        TextureCopySide::Destination,
                     )?;
                 }
                 TransferCommand::CopyBufferToBuffer {
@@ -81,7 +81,7 @@ impl WgpuDevice {
                         ));
                     }
                     if source == destination
-                        && ranges_overlap(*source_offset, *size, *destination_offset, *size)
+                        && buffer_copy_ranges_overlap(*source_offset, *destination_offset, *size)
                     {
                         return Err(invalid("source and destination buffer copy ranges overlap"));
                     }
@@ -111,7 +111,7 @@ impl WgpuDevice {
                         *size,
                         BufferUsages::COPY_SRC,
                         &texture,
-                        TextureBufferSide::Destination,
+                        TextureCopySide::Destination,
                     )?;
                 }
                 TransferCommand::CopyTextureToBuffer {
@@ -126,7 +126,7 @@ impl WgpuDevice {
                         *size,
                         BufferUsages::COPY_DST,
                         &texture,
-                        TextureBufferSide::Source,
+                        TextureCopySide::Source,
                     )?;
                 }
                 TransferCommand::CopyTextureToTexture {
@@ -285,7 +285,7 @@ impl WgpuDevice {
         size: acacia_rhi::Extent3d,
         usage: BufferUsages,
         texture: &NativeTexture,
-        side: TextureBufferSide,
+        side: TextureCopySide,
     ) -> RhiResult<()> {
         self.check_buffer_not_mapped(view.buffer)?;
         let buffer = self.buffers.lock().get_cloned(view.buffer)?;
@@ -341,16 +341,6 @@ fn validate_range(total: u64, offset: u64, size: u64, operation: &'static str) -
     }
 }
 
-fn ranges_overlap(
-    first_offset: u64,
-    first_size: u64,
-    second_offset: u64,
-    second_size: u64,
-) -> bool {
-    first_offset < second_offset.saturating_add(second_size)
-        && second_offset < first_offset.saturating_add(first_size)
-}
-
 fn validate_query_resolve_offset(offset: u64) -> RhiResult<()> {
     if offset.is_multiple_of(wgpu::QUERY_RESOLVE_BUFFER_ALIGNMENT) {
         Ok(())
@@ -384,19 +374,13 @@ pub(crate) fn invalid(reason: impl Into<String>) -> RhiError {
 
 #[cfg(test)]
 mod tests {
-    use super::{ranges_overlap, validate_query_resolve_offset, validate_range};
+    use super::{validate_query_resolve_offset, validate_range};
 
     #[test]
     fn packet_ranges_reject_empty_and_overflowing_regions() {
         assert!(validate_range(16, 0, 0, "test").is_err());
         assert!(validate_range(16, u64::MAX, 4, "test").is_err());
         assert!(validate_range(16, 4, 12, "test").is_ok());
-    }
-
-    #[test]
-    fn overlap_check_distinguishes_adjacent_buffer_ranges() {
-        assert!(ranges_overlap(0, 8, 4, 8));
-        assert!(!ranges_overlap(0, 8, 8, 8));
     }
 
     #[test]
