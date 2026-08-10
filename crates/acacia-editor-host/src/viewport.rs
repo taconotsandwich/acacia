@@ -159,7 +159,7 @@ pub enum ViewportGpuState {
 }
 
 pub struct ViewportRenderer {
-    pub app: acacia_app::App,
+    pub(crate) app: acacia_app::App,
     camera: Entity,
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     editor_camera_2d: Entity,
@@ -167,10 +167,10 @@ pub struct ViewportRenderer {
     editor_camera_2d_position: Vec2,
     editor_camera_2d_world_height: Option<f32>,
     screen_camera_preview_target: Option<ScreenCameraPreviewTarget>,
-    pub target: FrameTarget,
+    pub(crate) target: FrameTarget,
     width: u32,
     height: u32,
-    pub gpu_state: ViewportGpuState,
+    pub(crate) gpu_state: ViewportGpuState,
     /// Entities spawned by the most recent world load, despawned on the next
     /// `reload_world` so the viewport never accumulates stale geometry. The
     /// persistent editor camera (spawned in `new`) is never in this set.
@@ -222,7 +222,7 @@ pub struct ViewportRenderer {
     poisoned: bool,
     /// Last completed explicit capture frame. Live presentation does not use
     /// this buffer.
-    pub last_frame: Vec<u8>,
+    pub(crate) last_frame: Vec<u8>,
     pending_readback: Option<PendingViewportReadback>,
     completed_readbacks: u64,
     scale_factor: f64,
@@ -233,6 +233,29 @@ pub struct ViewportRenderer {
     /// viewport leaves it `None`, so its worlds are never touched.
     #[cfg(feature = "editor-package-acacia-ui")]
     ui_selection_highlight_id: Option<String>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl ViewportRenderer {
+    pub fn app_mut(&mut self) -> &mut acacia_app::App {
+        &mut self.app
+    }
+
+    pub fn target_texture(&self) -> acacia_gpu::TextureHandle {
+        self.target.texture
+    }
+
+    pub fn gpu_state(&self) -> ViewportGpuState {
+        self.gpu_state
+    }
+
+    pub fn last_frame(&self) -> &[u8] {
+        &self.last_frame
+    }
+
+    pub fn last_frame_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.last_frame
+    }
 }
 
 impl ViewportRenderer {

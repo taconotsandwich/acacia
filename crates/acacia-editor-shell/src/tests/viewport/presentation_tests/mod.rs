@@ -39,11 +39,11 @@ fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
     assert!(after.readback_pending);
     assert_eq!(frame.image.size().width, 32);
     assert_eq!(frame.image.size().height, 16);
-    assert_eq!(pixels.as_bytes(), renderer.last_frame);
+    assert_eq!(pixels.as_bytes(), renderer.last_frame());
     assert_eq!(frame.surface.kind, ViewportSurfaceKind::EditorWorld);
     assert_eq!(
         frame.surface.source_texture_id,
-        ViewportTextureId::new(renderer.target.texture.to_bits())
+        ViewportTextureId::new(renderer.target_texture().to_bits())
     );
     assert_eq!((frame.surface.width, frame.surface.height), (32, 16));
     assert_eq!(frame.surface.scale_factor, 1.0);
@@ -81,12 +81,12 @@ fn device_loss_freezes_the_last_completed_frame_instead_of_black() {
         accepted_frame, blackout,
         "negative control must distinguish the accepted frame from the old blackout fallback"
     );
-    renderer.last_frame.clone_from(&accepted_frame);
-    let state_before_control = renderer.gpu_state;
+    renderer.last_frame_mut().clone_from(&accepted_frame);
+    let state_before_control = renderer.gpu_state();
 
     assert!(!renderer.apply_device_loss(false));
-    assert_eq!(renderer.gpu_state, state_before_control);
-    assert_eq!(renderer.last_frame, accepted_frame);
+    assert_eq!(renderer.gpu_state(), state_before_control);
+    assert_eq!(renderer.last_frame(), accepted_frame.as_slice());
 
     assert!(renderer.apply_device_loss(true));
     let fallback = render_presented(&mut renderer)
@@ -117,9 +117,9 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
-    let old_handle = renderer.target.texture;
+    let old_handle = renderer.target_texture();
     let old_texture = renderer
-        .app
+        .app_mut()
         .world
         .get_resource::<TextureStore>()
         .expect("the viewport owns a texture store")
@@ -130,7 +130,7 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     renderer.resize(80, 30);
 
     let textures = renderer
-        .app
+        .app_mut()
         .world
         .get_resource::<TextureStore>()
         .expect("the viewport owns a texture store");
@@ -149,10 +149,10 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
 #[test]
 fn authoring_guides_are_emitted_as_a_transparent_overlay() {
     let mut renderer = ViewportRenderer::new(64, 64);
-    let light = renderer.app.world.spawn();
-    renderer.app.world.add_component(light, at_origin());
+    let light = renderer.app_mut().world.spawn();
+    renderer.app_mut().world.add_component(light, at_origin());
     renderer
-        .app
+        .app_mut()
         .world
         .add_component(light, PointLight3D::default());
 
