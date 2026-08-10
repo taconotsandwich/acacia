@@ -187,7 +187,11 @@ fn editor_package_test_step() -> Step {
     .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
     .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(240))
+    // Serial by necessity, so the budget scales with the test count rather than
+    // with the machine. The lib target alone is 875 tests in 172s, and it is one
+    // of seven; the old 240s left no room for the other six and killed the run
+    // mid-suite, which is why its failures could never be read.
+    .with_timeout(Duration::from_secs(600))
 }
 
 fn editor_runtime_package_test_step() -> Step {
