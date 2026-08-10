@@ -7,6 +7,10 @@ closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals
 feature_corpus_digest_is_independent_of_checkout_location
 immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_boundary
 scenario_catalog_and_feature_inventory_match
+# coreclr.managed-abi-handshake	acacia-script-cs	test:script_lifecycle
+built_editor_engine_reports_the_editor_managed_abi_handshake
+# coreclr.mixed-scripted-play	acacia-editor-runtime	test:mixed_scripted_play
+managed_and_native_scripts_run_in_one_session
 # editor.cli-session	acacia-editor-cli	lib
 editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample
 editor::tests::agent_session_bakes_navmesh_from_geometry
@@ -15,6 +19,16 @@ editor::tests::navmesh_bake_rejects_malformed_geometry
 editor::tests::session_log_records_replayable_requests_and_responses
 editor::tests::session_persists_state_across_requests_and_saves_to_disk
 editor::tests::session_survives_malformed_lines_and_keeps_going
+# editor.ux-snapshots	acacia-editor	test:ux_snapshots
+hierarchy::hierarchy_semantics_ux_contract_snapshot
+input::input_route_validation_snapshot
+routes::route_and_error_ux_contract_snapshot
+routes::route_schema_and_session_replay_ux_contract_snapshot
+ui_structure::ui_document_structure_authoring_routes_ux_contract_snapshot
+ui_style::ui_document_style_route_validation_snapshot
+validation::validation_failure_ux_contract_snapshot
+workspace::empty_workspace_ux_contract_snapshot
+workspace::populated_workspace_ux_contract_snapshot
 # editor.workflows	acacia-editor	test:workflows
 assets::launcher_job_and_asset_lifecycle_workflow
 assets::project_asset_register_refresh_open_workflow
@@ -1238,6 +1252,25 @@ import_model::tests::staging_rejects_missing_unsafe_and_colliding_dependencies
 production_discovery_rejects_parent_absolute_and_normalized_collisions
 production_discovery_rejects_source_and_staging_symlink_escapes
 rejects_unsupported_extension
+# fast.managed-engine-sniff	acacia-engine-packages	lib
+managed::tests::accepts_managed_pe_with_exact_editor_engine_identity
+managed::tests::path_validator_fails_closed_for_missing_and_truncated_files
+managed::tests::rejects_managed_engine_without_reload_bridge
+managed::tests::rejects_marker_text_disguised_as_a_dll
+managed::tests::rejects_reload_bridge_from_another_assembly
+# fast.runtime-pending-script-diagnostics	acacia-runtime	lib
+pending_script_diagnostics::tests::boot_and_frame_passes_report_one_unroutable_script_once
+pending_script_diagnostics::tests::boot_warns_once_and_skips_an_unroutable_authored_script
+pending_script_diagnostics::tests::changed_or_cleared_diagnostic_reports_again
+pending_script_diagnostics::tests::quarantined_pending_script_fields_survive_for_retry
+pending_script_diagnostics::tests::stable_unroutable_pending_script_reports_exactly_one_warning_over_three_frames
+pending_script_diagnostics::tests::unrelated_warning_does_not_match_the_pending_script_diagnostic_contract
+pending_script_diagnostics::tests::unroutable_pending_script_does_not_stop_later_systems
+pending_script_diagnostics::tests::unroutable_pending_script_fields_survive_for_retry
+# fast.sprite-atlas-option-rejection	acacia-import	lib
+sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored
+# input.route-snapshot	acacia-editor	test:ux_snapshots
+input::input_route_validation_snapshot
 # isolation.import-cli-default-negative-test	acacia-import-cli	lib
 import_model::tests::stage_external_model_rejects_unsupported_extension
 # isolation.node-featureless-tests	acacia-node	doc-tests:acacia_node
@@ -1997,12 +2030,54 @@ supplemental_retention::tests::domain_export_table_is_read_from_the_owning_crate
 supplemental_retention::tests::supplemental_parser_expands_a_retained_domain_export_table
 supplemental_retention::tests::supplemental_parser_handles_multiline_paths_and_rejects_truncation
 supplemental_retention::tests::supplemental_parser_ignores_retain_markers_outside_code
+# release.build-target-profile-contracts	acacia-build	lib
+platform::tests::desktop_platforms_produce_exact_targets
+platform::tests::detect_host_returns_valid_platform
+platform::tests::device_targets_require_nativeaot
+platform::tests::dist_profile_is_gone
+platform::tests::dotnet_rid_mappings
+platform::tests::mobile_platform_produces_exact_target
+platform::tests::native_host_detection_matches_compiling_architecture
+platform::tests::native_host_identity_requires_platform_and_architecture
+platform::tests::parse_all_valid_platforms
+platform::tests::parse_profiles
+platform::tests::player_backend_is_fixed_by_target_platform
+platform::tests::profile_flags
+platform::tests::rejects_noncanonical_platform_tokens
+platform::tests::rust_target_mappings
+platform::tests::server_builds_are_limited_to_desktop_targets
+platform::tests::unknown_profile_lists_valid_profiles
+platform::tests::unknown_target_errors_with_valid_list
+platform::tests::web_platform_produces_exact_target
+platform::tests::windows_target_uses_one_gnu_abi_for_native_and_cross_builds
+# release.desktop-bundle-contracts	acacia-build	lib
+bundle::tests::test_bundle_android
+bundle::tests::test_bundle_android_missing_runtime_preserves_previous_payload
+bundle::tests::test_bundle_ios
+bundle::tests::test_bundle_ios_simulator
+bundle::tests::test_bundle_ios_statically_links_managed_archive
+bundle::tests::test_bundle_linux
+bundle::tests::test_bundle_linux_missing_executable
+bundle::tests::test_bundle_macos
+bundle::tests::test_bundle_macos_missing_executable
+bundle::tests::test_bundle_windows
+bundle::tests::test_bundle_windows_missing_executable
+# release.editor-build-streaming	acacia-editor	lib
+project::tests::run_streaming_command_does_not_wedge_when_a_grandchild_holds_the_pipe
+project::tests::run_streaming_command_kills_live_child_on_cancel
+project::tests::run_streaming_command_streams_lines_in_order
+# release.editor-build-streaming	acacia-editor	test:headless_panel_consumer
+# release.editor-build-streaming	acacia-editor	test:hud_corpus_round_trip
+# replay.cli-session-log	acacia-editor-cli	lib
+editor::tests::session_log_records_replayable_requests_and_responses
 # replay.protocol-unit	acacia-editor	lib
 protocol::tests::parse_refresh_hints_round_trips_every_variant
 protocol::tests::session_dispatch_rejects_old_and_bad_shapes
 protocol::tests::session_dispatch_uses_plain_json_values
 # replay.protocol-unit	acacia-editor	test:headless_panel_consumer
 # replay.protocol-unit	acacia-editor	test:hud_corpus_round_trip
+# replay.route-inventory-snapshot	acacia-editor	test:ux_snapshots
+routes::route_schema_and_session_replay_ux_contract_snapshot
 # replay.route-registry-architecture	acacia-editor-protocol	test:registry_architecture
 every_registered_api_has_exactly_one_canonical_literal
 native_csharp_transport_does_not_duplicate_registered_route_literals
@@ -2072,3 +2147,7 @@ visible_range::tests::viewport_outside_grid_yields_empty_range
 visible_range::tests::viewport_spans_partial_grid_returns_exact_clamped_range
 visible_range::tests::visible_range_matches_brute_force_intersection_check
 visible_range::tests::zero_tile_size_returns_empty_range
+# ui-doc.style-snapshot	acacia-editor	test:ux_snapshots
+ui_style::ui_document_style_route_validation_snapshot
+# viewport.canvas-pointer-mapping	acacia-ui	lib
+systems::tests::scaled_overlay_pointer_maps_viewport_position_to_canvas_layout
