@@ -226,11 +226,8 @@ fn flush_insert_component_by_id() {
     );
 
     let data = vec![1u8, 2, 3, 4];
-    push_command(CoreCommand::InsertComponentById {
-        entity,
-        component_id: comp_id,
-        data,
-    });
+    let value = unsafe { DeferredComponentValue::new(comp_id, data) };
+    push_command(CoreCommand::InsertComponentById { entity, value });
 
     assert!(
         !world.has_component_by_id(entity, comp_id),

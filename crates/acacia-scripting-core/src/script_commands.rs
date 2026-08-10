@@ -17,6 +17,35 @@ pub use overlays::*;
 mod apply;
 pub use apply::apply_core_commands;
 
+/// An owned, type-erased component value whose validity was established at an
+/// unsafe boundary before deferred insertion.
+#[cfg(feature = "managed")]
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct DeferredComponentValue {
+    component_id: ComponentTypeId,
+    data: Vec<u8>,
+}
+
+#[cfg(feature = "managed")]
+impl DeferredComponentValue {
+    /// # Safety
+    ///
+    /// `data` must contain the complete, valid representation registered for
+    /// `component_id`, with ownership already relinquished by its source.
+    pub(crate) unsafe fn new(component_id: ComponentTypeId, data: Vec<u8>) -> Self {
+        Self { component_id, data }
+    }
+
+    pub(crate) fn component_id(&self) -> ComponentTypeId {
+        self.component_id
+    }
+
+    pub(crate) fn data(&self) -> &[u8] {
+        &self.data
+    }
+}
+
 /// A deferred command recorded during script dispatch (core ECS operations only).
 #[derive(Debug)]
 pub enum CoreCommand {
@@ -43,8 +72,7 @@ pub enum CoreCommand {
     #[cfg(feature = "managed")]
     InsertComponentById {
         entity: Entity,
-        component_id: ComponentTypeId,
-        data: Vec<u8>,
+        value: DeferredComponentValue,
     },
     #[cfg(feature = "managed")]
     RemoveComponentById {
@@ -102,8 +130,7 @@ pub enum CoreCommand {
     #[cfg(feature = "managed")]
     AddInstanceById {
         entity: Entity,
-        component_id: ComponentTypeId,
-        data: Vec<u8>,
+        value: DeferredComponentValue,
     },
     #[cfg(feature = "managed")]
     RemoveInstanceById {

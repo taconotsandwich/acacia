@@ -47,16 +47,13 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
             #[cfg(feature = "managed")]
-            CoreCommand::InsertComponentById {
-                entity,
-                component_id,
-                data,
-            } => {
+            CoreCommand::InsertComponentById { entity, value } => {
                 if world.is_alive(entity) {
+                    let data = value.data();
                     unsafe {
                         let _ = world.add_component_by_id(
                             entity,
-                            component_id,
+                            value.component_id(),
                             data.as_ptr(),
                             data.len(),
                         );
@@ -176,16 +173,13 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
             #[cfg(feature = "managed")]
-            CoreCommand::AddInstanceById {
-                entity,
-                component_id,
-                data,
-            } => {
+            CoreCommand::AddInstanceById { entity, value } => {
                 if world.is_alive(entity) {
+                    let data = value.data();
                     unsafe {
                         let _ = world.add_instance_by_id(
                             entity,
-                            component_id,
+                            value.component_id(),
                             data.as_ptr(),
                             data.len(),
                         );

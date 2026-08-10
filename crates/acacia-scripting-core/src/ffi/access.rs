@@ -132,7 +132,7 @@ pub fn write_component_or_report<C: 'static, T>(
     result
 }
 
-pub fn insert_component<C: 'static>(entity: Entity, component: C) -> StatusCode {
+pub fn insert_component<C: Send + Sync + 'static>(entity: Entity, component: C) -> StatusCode {
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;

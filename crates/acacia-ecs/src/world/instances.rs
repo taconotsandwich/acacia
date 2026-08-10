@@ -20,7 +20,7 @@ impl World {
     /// more, the extra instance is stored in a side-table (no archetype change).
     ///
     /// Returns the 0-based instance index of the newly added instance.
-    pub fn add_instance<T: 'static>(&mut self, entity: Entity, value: T) -> usize {
+    pub fn add_instance<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) -> usize {
         assert!(self.is_alive(entity), "entity is not alive");
 
         let base_id = ComponentTypeId::of::<T>();

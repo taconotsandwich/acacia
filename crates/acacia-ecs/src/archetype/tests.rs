@@ -5,7 +5,7 @@ use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
 use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
 
-fn test_info<T: 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
+fn test_info<T: Send + Sync + 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
     let info = ComponentInfo::of::<T>(name);
     (info.type_id, info)
 }

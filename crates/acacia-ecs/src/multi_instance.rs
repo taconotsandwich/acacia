@@ -40,7 +40,7 @@ impl MultiInstanceMap {
 
     /// Register a component type for multi-instance use. Must be called before
     /// `push_extra` for that type. Safe to call multiple times (idempotent).
-    pub fn register(
+    pub(crate) fn register(
         &mut self,
         base_id: ComponentTypeId,
         layout: Layout,

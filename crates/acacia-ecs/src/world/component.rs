@@ -11,7 +11,7 @@ impl World {
     ///
     /// Panics if the entity is not alive or if the component type has not been
     /// registered.
-    pub fn add_component<T: 'static>(&mut self, entity: Entity, value: T) {
+    pub fn add_component<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) {
         assert!(self.is_alive(entity), "entity is not alive");
 
         let type_id = ComponentTypeId::of::<T>();

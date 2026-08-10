@@ -209,7 +209,7 @@ impl ComponentInfo {
     /// Build a `ComponentInfo` from the concrete type `T`.
     ///
     /// `clone_fn` is set to `None`; use `of_clone` when `T: Clone`.
-    pub fn of<T: 'static>(name: &'static str) -> Self {
+    pub fn of<T: Send + Sync + 'static>(name: &'static str) -> Self {
         let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
             Some(|ptr| unsafe { ptr::drop_in_place::<T>(ptr.cast::<T>()) })
         } else {
@@ -227,10 +227,10 @@ impl ComponentInfo {
         }
     }
 
-    /// Build a `ComponentInfo` for a `Clone + 'static` type.
+    /// Build a `ComponentInfo` for a `Clone + Send + Sync + 'static` type.
     ///
     /// Identical to `of` but also fills in `clone_fn`.
-    pub fn of_clone<T: Clone + 'static>(name: &'static str) -> Self {
+    pub fn of_clone<T: Clone + Send + Sync + 'static>(name: &'static str) -> Self {
         let mut info = Self::of::<T>(name);
         info.clone_fn = Some(|src, dst| unsafe {
             let cloned = (*src.cast::<T>()).clone();
@@ -241,7 +241,7 @@ impl ComponentInfo {
 
     /// Declare that this component requires `R` with a default value.
     #[allow(clippy::type_complexity)]
-    pub fn add_required<R: Default + 'static>(
+    pub fn add_required<R: Default + Send + Sync + 'static>(
         &mut self,
         name: &'static str,
         removal_policy: RemovalPolicy,
@@ -315,7 +315,7 @@ impl ComponentRegistry {
     /// # Panics
     ///
     /// Panics if `T` has already been registered with this registry.
-    pub fn register<T: 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
         let info = ComponentInfo::of::<T>(name);
         let id = info.type_id;
 
@@ -382,7 +382,10 @@ impl ComponentRegistry {
 
     /// Register `T` if it has not been registered yet; otherwise return the
     /// existing id. Safe to call multiple times with the same type.
-    pub fn get_or_register<T: 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn get_or_register<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
         let id = ComponentTypeId::of::<T>();
         if self.by_type.contains_key(&id) {
             return id;
@@ -406,13 +409,16 @@ impl ComponentRegistry {
         self.register_by_id(id, layout, drop_fn, clone_fn, name)
     }
 
-    /// Register a `Clone + 'static` component type, storing a `clone_fn` so
-    /// that `World::snapshot()` can deep-clone its columns.
+    /// Register a `Clone + Send + Sync + 'static` component type, storing a
+    /// `clone_fn` so that `World::snapshot()` can deep-clone its columns.
     ///
     /// # Panics
     ///
     /// Panics if `T` has already been registered with this registry.
-    pub fn register_clone<T: Clone + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn register_clone<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
         let info = ComponentInfo::of_clone::<T>(name);
         let id = info.type_id;
 
@@ -429,9 +435,10 @@ impl ComponentRegistry {
         id
     }
 
-    /// Register a `Clone + 'static` component type if not already registered;
-    /// otherwise return the existing id. Safe to call multiple times.
-    pub fn get_or_register_clone<T: Clone + 'static>(
+    /// Register a `Clone + Send + Sync + 'static` component type if not already
+    /// registered; otherwise return the existing id. Safe to call multiple
+    /// times.
+    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {

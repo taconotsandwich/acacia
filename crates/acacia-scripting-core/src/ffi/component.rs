@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
-use crate::script_commands::{is_deferred, CoreCommand};
+use crate::script_commands::{is_deferred, CoreCommand, DeferredComponentValue};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiComponentTypeId, FfiEntity};
 
@@ -61,11 +61,10 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                access::enqueue(CoreCommand::InsertComponentById {
-                    entity: e,
-                    component_id: cid,
-                    data: bytes,
-                });
+                // SAFETY: the caller guarantees these bytes are the complete,
+                // valid representation registered for `cid`.
+                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                access::enqueue(CoreCommand::InsertComponentById { entity: e, value });
                 return StatusCode::Ok;
             }
             Ok(false) => {
@@ -239,11 +238,10 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                access::enqueue(CoreCommand::AddInstanceById {
-                    entity: e,
-                    component_id: cid,
-                    data: bytes,
-                });
+                // SAFETY: the caller guarantees these bytes are the complete,
+                // valid representation registered for `cid`.
+                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                access::enqueue(CoreCommand::AddInstanceById { entity: e, value });
                 unsafe { *out_index = -1 };
                 return StatusCode::Ok;
             }

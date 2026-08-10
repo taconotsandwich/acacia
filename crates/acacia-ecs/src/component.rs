@@ -6,7 +6,7 @@ use crate::world::World;
 ///
 /// Implement via `#[derive(Component)]` which generates a `name()` method
 /// returning the type's identifier as a string.
-pub trait Component: 'static {
+pub trait Component: Send + Sync + 'static {
     /// The human-readable name of this component type.
     fn name() -> &'static str;
 }

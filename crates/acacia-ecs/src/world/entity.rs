@@ -394,14 +394,17 @@ impl World {
     // ------------------------------------------------------------------
 
     /// Register a component type. Returns the ComponentTypeId (idempotent).
-    pub fn register_component<T: 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn register_component<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
         self.component_registry.get_or_register::<T>(name)
     }
 
-    /// Register a `Clone + 'static` component type, storing clone glue so
-    /// that `snapshot()` can deep-clone its columns. Returns the
+    /// Register a `Clone + Send + Sync + 'static` component type, storing clone
+    /// glue so that `snapshot()` can deep-clone its columns. Returns the
     /// `ComponentTypeId` (idempotent).
-    pub fn register_clonable_component<T: Clone + 'static>(
+    pub fn register_clonable_component<T: Clone + Send + Sync + 'static>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
