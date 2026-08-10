@@ -94,5 +94,8 @@ mod resolver_tests;
 #[path = "tests/resource.rs"]
 mod resource_tests;
 #[cfg(test)]
+#[path = "tests/support.rs"]
+mod test_support;
+#[cfg(test)]
 #[path = "tests/transfer.rs"]
 mod transfer_tests;

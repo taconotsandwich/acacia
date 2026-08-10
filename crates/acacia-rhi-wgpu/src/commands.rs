@@ -15,7 +15,7 @@ use crate::{
 impl WgpuDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
-        submission.validate(&self.info.capabilities)?;
+        submission.validate(&self.info.capabilities, self)?;
         self.preflight_submission(&submission)?;
         let mut submissions = self.submissions.lock();
         let mut stream = EncoderStream::new(&self.device, &self.queue, submission.label.as_deref());

@@ -1,31 +1,397 @@
 use crate::{
-    BufferHandle, CommandPacket, FrameOperation, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, TransferCommand, TransferPacket,
+    AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, CommandPacket,
+    Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d,
+    QueryType, TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat, TransferCommand,
+    TransferPacket,
 };
 
-#[test]
-fn buffer_uploads_require_portable_copy_alignment() {
-    let buffer = BufferHandle::from_parts(1, 1).unwrap();
-    let frame = CommandPacket {
-        label: None,
-        operations: vec![FrameOperation::Transfer(TransferPacket {
-            label: None,
-            commands: vec![TransferCommand::WriteBuffer {
-                buffer,
-                offset: 2,
-                data: vec![0; 4],
-            }],
-        })],
-    };
-    let capabilities = GraphicsCapabilities {
+use super::test_support::{copyable_texture, TestResolver};
+
+fn capabilities() -> GraphicsCapabilities {
+    GraphicsCapabilities {
         features: GraphicsFeatures::empty(),
         limits: GraphicsLimits::default(),
         formats: Vec::new(),
         timestamp_period_picoseconds: crate::Fact::unavailable(),
+    }
+}
+
+fn transfer(commands: Vec<TransferCommand>) -> CommandPacket {
+    CommandPacket {
+        label: None,
+        operations: vec![FrameOperation::Transfer(TransferPacket {
+            label: None,
+            commands,
+        })],
+    }
+}
+
+fn reject(resolver: &TestResolver, commands: Vec<TransferCommand>) -> String {
+    transfer(commands)
+        .validate(&capabilities(), resolver)
+        .unwrap_err()
+        .to_string()
+}
+
+#[test]
+fn buffer_uploads_require_portable_copy_alignment() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_buffer(256, BufferUsages::COPY_DST);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteBuffer {
+            buffer,
+            offset: 2,
+            data: vec![0; 4],
+        }],
+    );
+    assert!(error.contains("buffer write offset"));
+}
+
+#[test]
+fn buffer_writes_reject_ranges_past_the_resolved_size() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_buffer(16, BufferUsages::COPY_DST);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteBuffer {
+            buffer,
+            offset: 8,
+            data: vec![0; 12],
+        }],
+    );
+    assert!(error.contains("buffer write range"));
+
+    assert!(transfer(vec![TransferCommand::WriteBuffer {
+        buffer,
+        offset: 4,
+        data: vec![0; 12],
+    }])
+    .validate(&capabilities(), &resolver)
+    .is_ok());
+}
+
+#[test]
+fn transfers_reject_a_buffer_missing_its_copy_usage() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_buffer(64, BufferUsages::STORAGE);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteBuffer {
+            buffer,
+            offset: 0,
+            data: vec![0; 4],
+        }],
+    );
+    assert!(error.contains("lacks its required usage"));
+}
+
+#[test]
+fn transfers_reject_a_buffer_with_an_active_readback() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_mapped_buffer(64, BufferUsages::COPY_DST);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteBuffer {
+            buffer,
+            offset: 0,
+            data: vec![0; 4],
+        }],
+    );
+    assert!(error.contains("active readback"));
+}
+
+#[test]
+fn buffer_self_copies_reject_overlapping_ranges() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_buffer(256, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
+
+    let overlapping = |source_offset, destination_offset| TransferCommand::CopyBufferToBuffer {
+        source: buffer,
+        source_offset,
+        destination: buffer,
+        destination_offset,
+        size: 16,
     };
 
-    let error = frame.validate(&capabilities).unwrap_err().to_string();
-    assert!(error.contains("buffer write offset"));
+    let error = reject(&resolver, vec![overlapping(0, 8)]);
+    assert!(error.contains("overlap"));
+
+    assert!(transfer(vec![overlapping(0, 16)])
+        .validate(&capabilities(), &resolver)
+        .is_ok());
+}
+
+#[test]
+fn query_resolve_offsets_require_256_byte_alignment() {
+    let mut resolver = TestResolver::new();
+    let query_set = resolver.add_query_set(QueryType::Occlusion, 4);
+    let destination = resolver.add_buffer(1_024, BufferUsages::QUERY_RESOLVE);
+
+    let resolve = |destination_offset| TransferCommand::ResolveQuerySet {
+        query_set,
+        first_query: 0,
+        query_count: 2,
+        destination,
+        destination_offset,
+    };
+
+    let error = reject(&resolver, vec![resolve(8)]);
+    assert!(error.contains("query resolve offset"));
+
+    assert!(transfer(vec![resolve(256)])
+        .validate(&capabilities(), &resolver)
+        .is_ok());
+}
+
+#[test]
+fn query_resolves_reject_a_range_past_the_set() {
+    let mut resolver = TestResolver::new();
+    let query_set = resolver.add_query_set(QueryType::Occlusion, 4);
+    let destination = resolver.add_buffer(1_024, BufferUsages::QUERY_RESOLVE);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::ResolveQuerySet {
+            query_set,
+            first_query: 3,
+            query_count: 2,
+            destination,
+            destination_offset: 0,
+        }],
+    );
+    assert!(error.contains("query range is out of bounds"));
+}
+
+#[test]
+fn texture_uploads_reject_a_region_past_the_mip() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(copyable_texture(8, 8, 1));
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteTexture {
+            destination: TextureCopyView {
+                texture,
+                mip_level: 0,
+                origin: Origin3d { x: 4, y: 0, z: 0 },
+                aspect: TextureAspect::All,
+            },
+            layout: BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(32),
+                rows_per_image: None,
+            },
+            size: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+            data: vec![0; 256],
+        }],
+    );
+    assert!(error.contains("out of bounds"));
+}
+
+#[test]
+fn buffer_texture_copies_require_256_byte_rows() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(copyable_texture(8, 8, 1));
+    let buffer = resolver.add_buffer(4_096, BufferUsages::COPY_SRC);
+
+    let copy = |bytes_per_row| TransferCommand::CopyBufferToTexture {
+        source: BufferTextureCopyView {
+            buffer,
+            layout: BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(bytes_per_row),
+                rows_per_image: None,
+            },
+        },
+        destination: TextureCopyView {
+            texture,
+            mip_level: 0,
+            origin: Origin3d { x: 0, y: 0, z: 0 },
+            aspect: TextureAspect::All,
+        },
+        size: Extent3d {
+            width: 8,
+            height: 8,
+            depth_or_array_layers: 1,
+        },
+    };
+
+    let error = reject(&resolver, vec![copy(32)]);
+    assert!(error.contains("256-byte row alignment"));
+
+    assert!(transfer(vec![copy(256)])
+        .validate(&capabilities(), &resolver)
+        .is_ok());
+}
+
+#[test]
+fn multi_row_copies_require_an_explicit_row_stride() {
+    // Metal derived a tight stride when the caller omitted one; wgpu has always
+    // demanded the caller state it once the copy spans rows.
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(copyable_texture(2, 2, 1));
+    let size = Extent3d {
+        width: 2,
+        height: 2,
+        depth_or_array_layers: 1,
+    };
+    let write = |layout| TransferCommand::WriteTexture {
+        destination: TextureCopyView {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        layout,
+        size,
+        data: vec![0; 16],
+    };
+
+    let error = reject(
+        &resolver,
+        vec![write(BufferDataLayout {
+            offset: 0,
+            bytes_per_row: None,
+            rows_per_image: None,
+        })],
+    );
+    assert!(error.contains("multi-row texel copies require bytes_per_row"));
+
+    assert!(transfer(vec![write(BufferDataLayout {
+        offset: 0,
+        bytes_per_row: Some(8),
+        rows_per_image: Some(2),
+    })])
+    .validate(&capabilities(), &resolver)
+    .is_ok());
+}
+
+#[test]
+fn compressed_upload_extent_must_describe_complete_blocks() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(TextureDescriptor {
+        format: TextureFormat::Astc {
+            block: AstcBlock::B4x4,
+            channel: AstcChannel::UnormSrgb,
+        },
+        ..copyable_texture(2, 2, 1)
+    });
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::WriteTexture {
+            destination: TextureCopyView {
+                texture,
+                mip_level: 0,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
+            },
+            layout: BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(16),
+                rows_per_image: None,
+            },
+            size: Extent3d {
+                width: 2,
+                height: 2,
+                depth_or_array_layers: 1,
+            },
+            data: vec![0; 16],
+        }],
+    );
+    assert!(error.contains("block aligned"));
+}
+
+#[test]
+fn depth_buffer_copies_must_cover_the_whole_mip() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(TextureDescriptor {
+        format: TextureFormat::Depth32Float,
+        ..copyable_texture(4, 1, 1)
+    });
+    let buffer = resolver.add_buffer(4_096, BufferUsages::COPY_DST);
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::CopyTextureToBuffer {
+            source: TextureCopyView {
+                texture,
+                mip_level: 0,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
+            },
+            destination: BufferTextureCopyView {
+                buffer,
+                layout: BufferDataLayout {
+                    offset: 0,
+                    bytes_per_row: Some(256),
+                    rows_per_image: None,
+                },
+            },
+            size: Extent3d {
+                width: 2,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        }],
+    );
+    assert!(error.contains("full mip width and height"));
+}
+
+#[test]
+fn depth32float_may_be_read_into_a_buffer_but_not_written_from_one() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(TextureDescriptor {
+        format: TextureFormat::Depth32Float,
+        ..copyable_texture(2, 1, 1)
+    });
+    let buffer = resolver.add_buffer(4_096, BufferUsages::COPY_SRC | BufferUsages::COPY_DST);
+    let view = TextureCopyView {
+        texture,
+        mip_level: 0,
+        origin: Origin3d::default(),
+        aspect: TextureAspect::All,
+    };
+    let buffer_view = BufferTextureCopyView {
+        buffer,
+        layout: BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(256),
+            rows_per_image: None,
+        },
+    };
+    let size = Extent3d {
+        width: 2,
+        height: 1,
+        depth_or_array_layers: 1,
+    };
+
+    assert!(transfer(vec![TransferCommand::CopyTextureToBuffer {
+        source: view,
+        destination: buffer_view,
+        size,
+    }])
+    .validate(&capabilities(), &resolver)
+    .is_ok());
+
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::CopyBufferToTexture {
+            source: buffer_view,
+            destination: view,
+            size,
+        }],
+    );
+    assert!(error.contains("forbidden for this buffer-texture copy direction"));
 }
 
 #[test]
@@ -39,7 +405,7 @@ fn buffer_copy_ranges_may_be_adjacent_but_not_overlap() {
 
 #[test]
 fn d3_copy_regions_may_be_adjacent_but_not_overlap() {
-    use crate::{validation::texture_copy_regions_overlap, Extent3d, Origin3d, TextureDimension};
+    use crate::{validation::texture_copy_regions_overlap, TextureDimension};
 
     let size = Extent3d {
         width: 4,

@@ -3,6 +3,8 @@ use crate::{
     GraphicsFeatures, GraphicsLimits, OrderedSubmission, TransferPacket,
 };
 
+use super::test_support::TestResolver;
+
 #[test]
 fn dispatch_requires_a_pipeline() {
     let frame = CommandPacket {
@@ -19,7 +21,7 @@ fn dispatch_requires_a_pipeline() {
         formats: Vec::new(),
         timestamp_period_picoseconds: crate::Fact::unavailable(),
     };
-    assert!(frame.validate(&capabilities).is_err());
+    assert!(frame.validate(&capabilities, &TestResolver::new()).is_err());
 }
 
 #[test]
@@ -51,6 +53,9 @@ fn ordered_submission_keeps_packet_boundaries_and_global_operation_indices() {
         timestamp_period_picoseconds: crate::Fact::unavailable(),
     };
 
-    let error = submission.validate(&capabilities).unwrap_err().to_string();
+    let error = submission
+        .validate(&capabilities, &TestResolver::new())
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("operation 1"));
 }

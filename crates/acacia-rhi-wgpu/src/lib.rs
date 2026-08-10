@@ -21,7 +21,6 @@ mod shader_artifact;
 mod shader_reflection;
 mod surface;
 mod table;
-mod transfer_validation;
 
 #[cfg(test)]
 mod headless_tests;

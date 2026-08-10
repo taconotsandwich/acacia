@@ -11,7 +11,7 @@ impl MetalDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
         self.reap_completed()?;
-        submission.validate(&self.info.capabilities)?;
+        submission.validate(&self.info.capabilities, self)?;
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -27,12 +27,7 @@ impl MetalDevice {
             for operation in &command_packet.operations {
                 match operation {
                     FrameOperation::Transfer(packet) => {
-                        self.encode_transfer(
-                            &command_buffer,
-                            packet,
-                            operation_index,
-                            &mut staging,
-                        )?;
+                        self.encode_transfer(&command_buffer, packet, &mut staging)?;
                     }
                     FrameOperation::Compute(packet) => {
                         self.encode_compute(&command_buffer, packet, operation_index)?;

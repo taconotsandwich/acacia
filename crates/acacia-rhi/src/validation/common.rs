@@ -83,6 +83,47 @@ pub(super) fn require_feature(
     }
 }
 
+/// Checks that a resource was created with every usage bit a command needs.
+///
+/// Generic over the two usage bitflags so buffers and textures share one rule
+/// and one error shape.
+pub(super) fn require_usage<T>(actual: T, required: T, operation: &'static str) -> RhiResult<()>
+where
+    T: Copy + std::ops::BitAnd<Output = T> + PartialEq,
+{
+    if actual & required == required {
+        Ok(())
+    } else {
+        Err(RhiError::UsageMismatch {
+            reason: format!("{operation} lacks its required usage"),
+        })
+    }
+}
+
+/// Checks a nonempty `offset..offset + length` window against a resolved size.
+pub(super) fn require_span(
+    operation: usize,
+    command: Option<usize>,
+    resource_size: u64,
+    offset: u64,
+    length: u64,
+    name: &'static str,
+) -> RhiResult<()> {
+    if length == 0
+        || offset
+            .checked_add(length)
+            .is_none_or(|end| end > resource_size)
+    {
+        Err(invalid(
+            operation,
+            command,
+            format!("{name} range is empty or out of bounds"),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 pub(super) fn require_range(
     operation: usize,
     command: Option<usize>,
@@ -114,17 +155,6 @@ pub(super) fn require_pipeline(
             "draw or dispatch has no pipeline",
         ))
     }
-}
-
-pub(super) fn validate_extent(
-    operation: usize,
-    command: Option<usize>,
-    size: crate::Extent3d,
-) -> RhiResult<()> {
-    if size.width == 0 || size.height == 0 || size.depth_or_array_layers == 0 {
-        return Err(invalid(operation, command, "copy extent contains zero"));
-    }
-    Ok(())
 }
 
 pub(super) fn validate_slice(

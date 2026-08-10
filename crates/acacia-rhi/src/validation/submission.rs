@@ -2,17 +2,22 @@ use crate::{CommandPacket, FrameOperation, GraphicsCapabilities, OrderedSubmissi
 
 use super::{
     common::validate_timestamps, compute::validate_compute, render::validate_render,
-    transfer::validate_transfer,
+    resolver::ValidationResolver, transfer::validate_transfer,
 };
 
 impl CommandPacket {
-    pub fn validate(&self, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
-        self.validate_from(capabilities, 0)
+    pub fn validate(
+        &self,
+        capabilities: &GraphicsCapabilities,
+        resolver: &dyn ValidationResolver,
+    ) -> RhiResult<()> {
+        self.validate_from(capabilities, resolver, 0)
     }
 
     fn validate_from(
         &self,
         capabilities: &GraphicsCapabilities,
+        resolver: &dyn ValidationResolver,
         operation_base: usize,
     ) -> RhiResult<()> {
         for (operation_index, operation) in self.operations.iter().enumerate() {
@@ -30,7 +35,7 @@ impl CommandPacket {
                     validate_compute(operation_index, &packet.commands, capabilities)?;
                 }
                 FrameOperation::Transfer(packet) => {
-                    validate_transfer(operation_index, &packet.commands, capabilities.features)?;
+                    validate_transfer(operation_index, &packet.commands, capabilities, resolver)?;
                 }
             }
         }
@@ -39,10 +44,14 @@ impl CommandPacket {
 }
 
 impl OrderedSubmission {
-    pub fn validate(&self, capabilities: &GraphicsCapabilities) -> RhiResult<()> {
+    pub fn validate(
+        &self,
+        capabilities: &GraphicsCapabilities,
+        resolver: &dyn ValidationResolver,
+    ) -> RhiResult<()> {
         let mut operation_base = 0;
         for packet in &self.packets {
-            packet.validate_from(capabilities, operation_base)?;
+            packet.validate_from(capabilities, resolver, operation_base)?;
             operation_base += packet.operations.len();
         }
         Ok(())

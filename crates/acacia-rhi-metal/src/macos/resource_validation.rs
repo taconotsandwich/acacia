@@ -1,7 +1,6 @@
 use acacia_rhi::{
     AddressMode, AddressSpace, CompareFunction, FilterMode, MemoryIntent, MipmapFilterMode,
-    SamplerBorderColor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureUsages, TextureViewDimension,
+    SamplerBorderColor, TextureDescriptor, TextureDimension, TextureUsages, TextureViewDimension,
 };
 use objc2_metal::{
     MTLCompareFunction, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerBorderColor,
@@ -93,10 +92,6 @@ pub(super) fn texture_usage(descriptor: &TextureDescriptor) -> MTLTextureUsage {
         usage |= MTLTextureUsage::PixelFormatView;
     }
     usage
-}
-
-pub(super) fn aspect_is_compatible(format: TextureFormat, aspect: TextureAspect) -> bool {
-    format.supports_aspect(aspect)
 }
 
 pub(super) fn view_texture_type(
