@@ -16,14 +16,8 @@ use crate::world::World;
 pub struct QueryState<Q: WorldQuery, F: QueryFilter = ()> {
     matched_archetypes: Vec<ArchetypeId>,
     scanned_table_count: usize,
-    _marker: PhantomData<(Q, F)>,
+    _marker: PhantomData<fn() -> (Q, F)>,
 }
-
-// SAFETY: QueryState only contains Vec<ArchetypeId>, usize, and PhantomData.
-// All actual data is Send + Sync. The PhantomData markers do not own any
-// Q/F values.
-unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryState<Q, F> {}
-unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryState<Q, F> {}
 
 impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
     pub fn new(world: &World) -> Self {
