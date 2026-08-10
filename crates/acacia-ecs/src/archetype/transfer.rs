@@ -10,8 +10,11 @@ impl Archetypes {
     /// # Safety
     ///
     /// `source_row` must identify a live source row. Every added pointer must
-    /// reference an initialized value compatible with its destination column
-    /// and remain valid for the duration of this call.
+    /// reference an initialized value of the registered `Send + Sync + 'static`
+    /// representation compatible with its destination column and remain valid
+    /// for the duration of this call. For non-`Copy` added values, ownership
+    /// transfers into the target row; sources must not be accessed or dropped
+    /// afterward and must not alias another owned value or relocated storage.
     pub(crate) unsafe fn transfer_row(
         &mut self,
         source: ArchetypeId,
@@ -66,6 +69,9 @@ impl Archetypes {
             ));
         }
 
+        // SAFETY: Retained values move from the source row, which is forgotten
+        // below, and the caller supplies the representation and ownership
+        // guarantees for added values.
         let new_row = unsafe { target_table.push_row(entity, &component_data, &change_data) };
         let swapped = source_table.swap_remove_row_forget(source_row);
         let source_became_empty = source_table.is_empty();

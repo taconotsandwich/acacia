@@ -68,11 +68,11 @@ fn world_with_requirement(policy: RemovalPolicy) -> World {
     let mut world = World::new();
     world.register_component::<Required>("Required");
     world.register_component::<Dependent>("Dependent");
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<Dependent>())
-        .expect("dependent is registered")
-        .add_required::<Required>("Required", policy);
+    assert!(world.component_registry_mut().add_required::<Required>(
+        ComponentTypeId::of::<Dependent>(),
+        "Required",
+        policy,
+    ));
     world.component_registry_mut().rebuild_required_by();
     world
 }
@@ -127,16 +127,16 @@ fn batch_removal_resolves_transitive_cascade_once() {
     world.register_component::<Leaf>("Leaf");
     world.register_component::<Middle>("Middle");
     world.register_component::<Root>("Root");
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<Root>())
-        .expect("root is registered")
-        .add_required::<Middle>("Middle", RemovalPolicy::Cascade);
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<Middle>())
-        .expect("middle is registered")
-        .add_required::<Leaf>("Leaf", RemovalPolicy::Cascade);
+    assert!(world.component_registry_mut().add_required::<Middle>(
+        ComponentTypeId::of::<Root>(),
+        "Middle",
+        RemovalPolicy::Cascade,
+    ));
+    assert!(world.component_registry_mut().add_required::<Leaf>(
+        ComponentTypeId::of::<Middle>(),
+        "Leaf",
+        RemovalPolicy::Cascade,
+    ));
     world.component_registry_mut().rebuild_required_by();
     let entity = world.spawn();
     world.add_component(entity, Root);
@@ -170,22 +170,24 @@ fn batch_removal_closes_cascades_before_validating_prevent_edges() {
     world.add_component(entity, FirstRequirement);
     world.add_component(entity, SecondRequirement);
     world.add_component(entity, DualDependent);
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<DualDependent>())
-        .expect("dependent is registered")
-        .add_required_by_id(
+    // SAFETY: Both requirement ids identify registered `Send + Sync`
+    // concrete types and neither requirement produces default bytes.
+    unsafe {
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<DualDependent>(),
             prevent_requirement,
             "PreventRequirement",
             None,
             RemovalPolicy::Prevent,
-        )
-        .add_required_by_id(
+        ));
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<DualDependent>(),
             cascade_requirement,
             "CascadeRequirement",
             None,
             RemovalPolicy::Cascade,
-        );
+        ));
+    }
     world.component_registry_mut().rebuild_required_by();
 
     let removed = world

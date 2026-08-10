@@ -104,6 +104,7 @@ impl World {
     }
 
     fn disable_entity(&mut self, entity: Entity) {
+        self.register_clonable_component::<Disabled>("Disabled");
         self.insert(entity, Disabled);
         self.propagate_disabled(entity);
     }
@@ -189,7 +190,7 @@ mod tests {
         let mut world = World::new();
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
-        world.register_component::<Disabled>("Disabled");
+        world.register_clonable_component::<Disabled>("Disabled");
         world.register_component::<DisabledByParent>("DisabledByParent");
         world
     }

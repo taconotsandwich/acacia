@@ -61,7 +61,13 @@ impl MultiInstanceMap {
     ///
     /// `data` must point to a valid, initialised value matching the layout
     /// registered for `base_id`. It must not point into this map's component
-    /// storage because inserting may grow and relocate the destination.
+    /// storage because inserting may grow and relocate the destination. The
+    /// represented concrete type must be `Send + Sync + 'static`, and the registered
+    /// layout, drop function, and clone function must all be valid for it and
+    /// remain callable for every stored value's lifetime. For a non-`Copy`
+    /// representation, ownership transfers into this map; the source must not
+    /// be accessed or dropped after success or unwind and must not alias another
+    /// owned value.
     pub unsafe fn push_extra(
         &mut self,
         entity: Entity,

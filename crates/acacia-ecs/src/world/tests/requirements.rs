@@ -63,11 +63,11 @@ fn world_with_camera_requires_transform() -> World {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Camera>("Camera");
-    {
-        let camera_tid = ComponentTypeId::of::<Camera>();
-        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
-    }
+    assert!(world.component_registry_mut().add_required::<Transform3D>(
+        ComponentTypeId::of::<Camera>(),
+        "Transform3D",
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
     world
 }
@@ -95,16 +95,16 @@ fn resolve_requirements_transitive() {
     world.register_component::<CompA>("CompA");
     world.register_component::<CompB>("CompB");
     world.register_component::<CompC>("CompC");
-    {
-        let a_tid = ComponentTypeId::of::<CompA>();
-        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
-        info.add_required::<CompB>("CompB", RemovalPolicy::Prevent);
-    }
-    {
-        let b_tid = ComponentTypeId::of::<CompB>();
-        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
-        info.add_required::<CompC>("CompC", RemovalPolicy::Prevent);
-    }
+    assert!(world.component_registry_mut().add_required::<CompB>(
+        ComponentTypeId::of::<CompA>(),
+        "CompB",
+        RemovalPolicy::Prevent,
+    ));
+    assert!(world.component_registry_mut().add_required::<CompC>(
+        ComponentTypeId::of::<CompB>(),
+        "CompC",
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let e = world.spawn();
@@ -143,16 +143,16 @@ fn resolve_requirements_cycle() {
     let mut world = World::new();
     world.register_component::<CompA>("CompA");
     world.register_component::<CompB>("CompB");
-    {
-        let a_tid = ComponentTypeId::of::<CompA>();
-        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
-        info.add_required::<CompB>("CompB", RemovalPolicy::Prevent);
-    }
-    {
-        let b_tid = ComponentTypeId::of::<CompB>();
-        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
-        info.add_required::<CompA>("CompA", RemovalPolicy::Prevent);
-    }
+    assert!(world.component_registry_mut().add_required::<CompB>(
+        ComponentTypeId::of::<CompA>(),
+        "CompB",
+        RemovalPolicy::Prevent,
+    ));
+    assert!(world.component_registry_mut().add_required::<CompA>(
+        ComponentTypeId::of::<CompB>(),
+        "CompA",
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let e = world.spawn();
@@ -170,25 +170,23 @@ fn required_defaults_use_the_direct_requirement_edge() {
     world.register_component::<RequiresSharedA>("RequiresSharedA");
     world.register_component::<RequiresSharedB>("RequiresSharedB");
     let shared_id = ComponentTypeId::of::<SharedRequired>();
-    {
-        let a_tid = ComponentTypeId::of::<RequiresSharedA>();
-        let info = world.component_registry_mut().get_mut(a_tid).unwrap();
-        info.add_required_by_id(
+    // SAFETY: Each callback appends exactly one valid `SharedRequired`, which
+    // is a `Send + Sync` registered representation with trivial ownership.
+    unsafe {
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<RequiresSharedA>(),
             shared_id,
             "SharedRequired",
             Some(shared_required_default(11)),
             RemovalPolicy::Prevent,
-        );
-    }
-    {
-        let b_tid = ComponentTypeId::of::<RequiresSharedB>();
-        let info = world.component_registry_mut().get_mut(b_tid).unwrap();
-        info.add_required_by_id(
+        ));
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<RequiresSharedB>(),
             shared_id,
             "SharedRequired",
             Some(shared_required_default(22)),
             RemovalPolicy::Prevent,
-        );
+        ));
     }
     world.component_registry_mut().rebuild_required_by();
 
@@ -250,11 +248,11 @@ fn removal_guard_cascade() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Camera>("Camera");
-    {
-        let camera_tid = ComponentTypeId::of::<Camera>();
-        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Cascade);
-    }
+    assert!(world.component_registry_mut().add_required::<Transform3D>(
+        ComponentTypeId::of::<Camera>(),
+        "Transform3D",
+        RemovalPolicy::Cascade,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let e = world.spawn();
@@ -276,11 +274,11 @@ fn removal_guard_warn() {
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
     world.register_component::<Camera>("Camera");
-    {
-        let camera_tid = ComponentTypeId::of::<Camera>();
-        let info = world.component_registry_mut().get_mut(camera_tid).unwrap();
-        info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Warn);
-    }
+    assert!(world.component_registry_mut().add_required::<Transform3D>(
+        ComponentTypeId::of::<Camera>(),
+        "Transform3D",
+        RemovalPolicy::Warn,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let e = world.spawn();

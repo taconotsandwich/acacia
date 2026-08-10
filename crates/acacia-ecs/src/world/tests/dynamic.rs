@@ -474,13 +474,17 @@ fn iter_component_by_id_dynamic_registration() {
 
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        Layout::new::<TestBlob>(),
-        None,
-        None,
-        "TestBlob",
-    );
+    // SAFETY: `TestBlob` is Send + Sync and the registration uses its exact
+    // layout with no custom glue.
+    unsafe {
+        world.component_registry_mut().register_by_id(
+            comp_id,
+            Layout::new::<TestBlob>(),
+            None,
+            None,
+            "TestBlob",
+        );
+    }
 
     let e = world.spawn();
     let blob = TestBlob {

@@ -67,7 +67,7 @@ impl Component for EnginePosition {
 
 // ---- Helpers ---------------------------------------------------------------
 
-fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
+fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
     use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS, EMPTY_FIELDS};
     make_record::<T>(
         name,
@@ -80,7 +80,10 @@ fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
 
 /// Register `T` as a dynamic script column named `name` (matching `T::name()`),
 /// returning its host-issued component id.
-fn register_script<T: Default + Clone>(world: &mut World, name: &'static str) -> ComponentTypeId {
+fn register_script<T: Default + Clone + Send + Sync + 'static>(
+    world: &mut World,
+    name: &'static str,
+) -> ComponentTypeId {
     let records = [record::<T>(name)];
     let manifest = ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,

@@ -35,7 +35,7 @@ fn load_node_file_from_console(world: &mut World, node_path: &str) -> Result<Str
     }
 
     let load_result = load_node_file_into_world(world, &node_file)?;
-    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     for &entity in &load_result.all_entities {
         world.add_component(entity, LoadedNodeOwner(load_result.node_id));
     }

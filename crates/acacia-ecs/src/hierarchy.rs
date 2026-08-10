@@ -240,9 +240,10 @@ impl World {
     ///
     /// - `parent`: if `Some`, the clone is attached as a child.
     ///
-    /// Component data is cloned via `clone_fn` when available, or raw memcpy
-    /// otherwise. The `Parent` and `Children` components are NOT copied from the
-    /// source — they are rebuilt to reflect the cloned hierarchy.
+    /// Component data is cloned via its registered `clone_fn`; cloning panics
+    /// if a copied component lacks clone glue. The `Parent` and `Children`
+    /// components are NOT copied from the source — they are rebuilt to reflect
+    /// the cloned hierarchy.
     pub fn clone_entity_recursive(
         &mut self,
         source: Entity,

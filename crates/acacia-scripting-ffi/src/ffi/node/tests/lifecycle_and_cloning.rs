@@ -25,7 +25,7 @@ fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
     world.set_parent(child, root);
 
     let node_id = uuid::Uuid::new_v4();
-    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     world.add_component(root, LoadedNodeOwner(node_id));
     world.add_component(child, LoadedNodeOwner(node_id));
     world

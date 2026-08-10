@@ -12,7 +12,7 @@ mod tests {
         Arc,
     };
 
-    fn blob_vec_for<T: 'static>() -> BlobVec {
+    fn blob_vec_for<T: Send + Sync + 'static>() -> BlobVec {
         let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
             Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
         } else {
@@ -21,7 +21,7 @@ mod tests {
         BlobVec::new(Layout::new::<T>(), drop_fn, None)
     }
 
-    fn cloneable_blob_vec_for<T: Clone + 'static>() -> BlobVec {
+    fn cloneable_blob_vec_for<T: Clone + Send + Sync + 'static>() -> BlobVec {
         let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
             Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
         } else {
@@ -33,7 +33,7 @@ mod tests {
         BlobVec::new(Layout::new::<T>(), drop_fn, Some(clone_fn))
     }
 
-    unsafe fn push_val<T>(vec: &mut BlobVec, val: &T) {
+    unsafe fn push_val<T: Send + Sync>(vec: &mut BlobVec, val: &T) {
         vec.push(val as *const T as *const u8);
     }
 
@@ -329,11 +329,11 @@ mod tests {
         let mut v = blob_vec_for::<DropZst>();
 
         unsafe {
-            let zst = DropZst;
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            std::mem::forget(zst);
+            for _ in 0..3 {
+                let zst = DropZst;
+                push_val(&mut v, &zst);
+                std::mem::forget(zst);
+            }
         }
 
         v.swap_remove(1);
@@ -361,10 +361,11 @@ mod tests {
         let mut v = cloneable_blob_vec_for::<CloneZst>();
 
         unsafe {
-            let zst = CloneZst;
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
+            for _ in 0..3 {
+                let zst = CloneZst;
+                push_val(&mut v, &zst);
+                std::mem::forget(zst);
+            }
         }
 
         let cloned = v.clone_from();

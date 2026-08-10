@@ -9,7 +9,17 @@ impl World {
     ///
     /// `extra_components`: a slice of (type_id, ptr) pairs for components
     /// being added that are NOT in the old archetype.
-    pub(super) fn move_entity_to_archetype(
+    ///
+    /// # Safety
+    ///
+    /// Every pointer in `extra_components` must reference a live, fully
+    /// initialized value of the registered `Send + Sync + 'static` representation for
+    /// its type id, with valid registered layout and glue. Each pointer must
+    /// remain valid for the call and must not alias storage that this move can
+    /// relocate. For non-`Copy` added values, ownership transfers into the new
+    /// archetype; sources must not be accessed or dropped after success or
+    /// unwind and must not alias another owned value.
+    pub(super) unsafe fn move_entity_to_archetype(
         &mut self,
         entity: Entity,
         old_archetype_id: ArchetypeId,

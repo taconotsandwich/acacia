@@ -65,14 +65,19 @@ impl World {
             extra_components.iter().map(|(tid, _)| *tid).collect();
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
 
-        self.move_entity_to_archetype(
-            entity,
-            archetype_id,
-            row as u32,
-            target_id,
-            &extra_components,
-            Some(self.change_clock.next()),
-        );
+        // SAFETY: `T` is Send + Sync and every required default was installed
+        // through a contract-preserving registry path. The local values and
+        // buffers remain alive throughout the move.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                archetype_id,
+                row as u32,
+                target_id,
+                &extra_components,
+                Some(self.change_clock.next()),
+            );
+        }
 
         // We copied the bytes out of `value` manually; prevent double-drop.
         std::mem::forget(value);
@@ -242,14 +247,19 @@ impl World {
             }
         };
 
-        self.move_entity_to_archetype(
-            entity,
-            old_archetype_id,
-            old_row,
-            target_id,
-            &extra_components,
-            Some(change),
-        );
+        // SAFETY: the unsafe bundle contract covers explicit values, and
+        // required defaults come from contract-preserving registry paths. All
+        // source storage remains alive throughout the move.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                old_archetype_id,
+                old_row,
+                target_id,
+                &extra_components,
+                Some(change),
+            );
+        }
 
         drop(replaced);
 
@@ -362,7 +372,10 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        // SAFETY: no new component pointers are supplied during removal.
+        unsafe {
+            self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        }
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {

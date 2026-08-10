@@ -32,11 +32,16 @@ pub struct BlobVec {
     len: usize,
 }
 
-// SAFETY: BlobVec owns its allocation exclusively; no shared mutable access.
+// SAFETY: BlobVec exclusively owns its allocation. Every safe typed storage
+// path requires the represented type to be Send + 'static, while type-erased
+// registration and raw insertion carry the same obligation in their safety
+// contracts. Moving a BlobVec therefore moves only Send values.
 unsafe impl Send for BlobVec {}
 
-// SAFETY: Shared references to BlobVec only yield shared references to the
-// contained bytes; no interior mutability is exposed.
+// SAFETY: Every safe typed storage path requires the represented type to be
+// Sync + 'static, while type-erased registration and raw insertion carry the same
+// obligation in their safety contracts. Shared methods expose no safe mutable
+// element access; dereferencing their raw pointers remains unsafe.
 unsafe impl Sync for BlobVec {}
 
 impl BlobVec {
@@ -95,42 +100,15 @@ impl BlobVec {
     ///
     /// Panics if `clone_fn` was not provided at construction time.
     pub fn clone_from(&self) -> Self {
-        let clone_fn = self
-            .clone_fn
+        self.clone_fn
             .expect("BlobVec::clone_from requires clone_fn to be set");
 
         let mut new_vec = Self::new(self.item_layout, self.drop_fn, self.clone_fn);
-
-        if self.item_layout.size() == 0 {
-            for _ in 0..self.len {
-                // SAFETY: the dangling pointers are aligned for this ZST, and
-                // `clone_fn` owns any type-specific clone semantics.
-                unsafe {
-                    clone_fn(self.data.as_ptr(), new_vec.data.as_ptr());
-                }
-                new_vec.len += 1;
-            }
-            return new_vec;
-        }
-
         for i in 0..self.len {
-            if new_vec.len == new_vec.capacity {
-                new_vec.grow(next_capacity(new_vec.capacity));
-            }
-            // SAFETY:
-            // - `src` points to a fully initialised element at index `i`.
-            // - `dst` points to uninitialised memory inside a live allocation
-            //   (capacity was just ensured above).
-            // - `clone_fn` is guaranteed by the caller (via construction) to
-            //   write a valid clone into `dst`.
-            unsafe {
-                let src = self.ptr_at(i);
-                let dst = new_vec.ptr_at_mut(new_vec.len);
-                clone_fn(src, dst);
-            }
-            new_vec.len += 1;
+            // SAFETY: Existing elements satisfy this vector's representation
+            // invariant, and the new vector carries the same valid metadata.
+            unsafe { new_vec.push_clone(self.ptr_at(i)) };
         }
-
         new_vec
     }
 
@@ -141,6 +119,12 @@ impl BlobVec {
     /// `ptr` must point to a valid, fully-initialised value whose type matches
     /// the layout this `BlobVec` was constructed with. It must remain valid if
     /// this call grows the allocation and must not point into this `BlobVec`.
+    /// The represented concrete type must be `Send + Sync + 'static`, and this
+    /// `BlobVec`'s layout, drop function, and clone function must all be valid
+    /// for that same type and remain callable for every stored value's lifetime.
+    /// For a non-`Copy` representation, ownership transfers into this `BlobVec`;
+    /// the source must not be accessed or dropped after success or unwind and
+    /// must not alias another owned value.
     pub unsafe fn push(&mut self, ptr: *const u8) {
         if self.item_layout.size() == 0 {
             // ZST: no data to copy, just record the presence.
@@ -157,6 +141,37 @@ impl BlobVec {
         // `item_layout.size()` bytes; `dst` is valid for a write of the same
         // count because we just ensured capacity.
         ptr::copy_nonoverlapping(ptr, dst, self.item_layout.size());
+        self.len += 1;
+    }
+
+    /// Push an independently cloned element using this vector's `clone_fn`.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must point to a valid, fully initialized value whose type matches
+    /// this vector's layout. It must remain valid if this call grows the
+    /// allocation and must not point into this `BlobVec`. The represented type
+    /// must be `Send + Sync + 'static`, and the layout, drop function, and clone
+    /// function must all be valid for it and remain callable for every stored
+    /// value's lifetime. The clone function must initialize one independently
+    /// owned value in its destination.
+    pub(crate) unsafe fn push_clone(&mut self, ptr: *const u8) {
+        let clone_fn = self
+            .clone_fn
+            .expect("BlobVec::push_clone requires clone_fn to be set");
+
+        if self.item_layout.size() == 0 {
+            unsafe { clone_fn(ptr, self.data.as_ptr()) };
+            self.len += 1;
+            return;
+        }
+
+        if self.len == self.capacity {
+            self.grow(next_capacity(self.capacity));
+        }
+
+        let dst = self.ptr_at_mut(self.len);
+        unsafe { clone_fn(ptr, dst) };
         self.len += 1;
     }
 

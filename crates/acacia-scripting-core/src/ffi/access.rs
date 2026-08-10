@@ -176,7 +176,10 @@ pub unsafe fn read_dynamic_component(
 ///
 /// # Safety
 ///
-/// `data` must point to `data_len` bytes matching the registered component layout.
+/// `data` must point to a complete valid value matching the registered
+/// component layout. A value with drop glue must have had its ownership
+/// relinquished, and it must not alias another owned value. The caller may
+/// reclaim ownership after an error, but not after success or unwind.
 pub unsafe fn insert_dynamic_component(
     entity: Entity,
     component_id: ComponentTypeId,
@@ -216,7 +219,10 @@ pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -
 ///
 /// # Safety
 ///
-/// `data` must point to `data_len` bytes matching the registered component layout.
+/// `data` must point to a complete valid value matching the registered
+/// component layout. A value with drop glue must have had its ownership
+/// relinquished, and it must not alias another owned value. The caller may
+/// reclaim ownership after an error, but not after success or unwind.
 pub unsafe fn add_dynamic_instance(
     entity: Entity,
     component_id: ComponentTypeId,

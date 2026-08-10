@@ -198,9 +198,12 @@ mod wiring {
             // SAFETY: a non-null pointer to a valid, `'static` ScriptManifest
             // per the contract above.
             let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
-            // SAFETY: `manifest` uses the current ABI revision and its record/name/access
-            // pointers reference live embedded plugin bytes; register_manifest only reads
-            // it and never invokes a thunk.
+            // SAFETY: `manifest` uses the current ABI revision and its
+            // record/name/access pointers reference live embedded plugin bytes.
+            // The plugin ABI requires every represented script to be
+            // Send + Sync + 'static with matching layout and lifecycle glue.
+            // Script-bearing libraries remain loaded for the process, so the
+            // retained thunks stay callable for every derived column lifetime.
             unsafe { registry.register_manifest(manifest, Some(&foreign)) }.map_err(|err| {
                 format!("native plugin '{name}' has an invalid Rust-script manifest: {err}")
             })?;

@@ -21,24 +21,24 @@ use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry, NodeDimension
 use crate::registry::NodeComponentRegistry;
 
 pub fn register_node_runtime_components(world: &mut World) {
-    world.register_component::<NodeMarker>("NodeMarker");
-    world.register_component::<NodeDimension>("NodeDimension");
+    world.register_clonable_component::<NodeMarker>("NodeMarker");
+    world.register_clonable_component::<NodeDimension>("NodeDimension");
     #[cfg(feature = "dimension-3d")]
     {
-        world.register_component::<LocalTransform3D>("LocalTransform3D");
-        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_clonable_component::<GlobalTransform3D>("GlobalTransform3D");
     }
     #[cfg(feature = "dimension-2d")]
     {
-        world.register_component::<LocalTransform2D>("LocalTransform2D");
-        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_clonable_component::<GlobalTransform2D>("GlobalTransform2D");
     }
-    world.register_component::<Layers>("Layers");
+    world.register_clonable_component::<Layers>("Layers");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
     Name::register(world);
     GameTag::register(world);
-    world.register_component::<Disabled>("Disabled");
+    world.register_clonable_component::<Disabled>("Disabled");
     world.register_component::<DisabledByParent>("DisabledByParent");
     NodeInstance::register(world);
     NodeInstanceSource::register(world);
@@ -55,7 +55,7 @@ fn lookup_node_dimension_code(world: &World, entity: Entity) -> Option<u8> {
 
 pub fn ensure_node_runtime(world: &mut World) {
     register_node_runtime_components(world);
-    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     DynamicComponents::register(world);
 
     // Install the authoritative dimension lookup so the scripting-core write
@@ -156,12 +156,12 @@ pub fn mark_node_entity(world: &mut World, entity: Entity) {
     if !world.is_alive(entity) {
         return;
     }
-    world.register_component::<NodeMarker>("NodeMarker");
+    world.register_clonable_component::<NodeMarker>("NodeMarker");
     world.add_component(entity, NodeMarker);
 }
 
 pub fn mark_node_entities(world: &mut World, entities: &[Entity]) {
-    world.register_component::<NodeMarker>("NodeMarker");
+    world.register_clonable_component::<NodeMarker>("NodeMarker");
     for &entity in entities {
         if world.is_alive(entity) {
             world.add_component(entity, NodeMarker);

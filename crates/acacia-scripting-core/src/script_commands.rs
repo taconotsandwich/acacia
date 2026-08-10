@@ -32,7 +32,9 @@ impl DeferredComponentValue {
     /// # Safety
     ///
     /// `data` must contain the complete, valid representation registered for
-    /// `component_id`, with ownership already relinquished by its source.
+    /// `component_id`. That representation must be `Send + Sync + 'static`,
+    /// ownership must already be relinquished by its source, and no other owned
+    /// value may alias it.
     pub(crate) unsafe fn new(component_id: ComponentTypeId, data: Vec<u8>) -> Self {
         Self { component_id, data }
     }

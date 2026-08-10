@@ -47,45 +47,47 @@ impl World {
                 continue;
             }
 
-            let info = match self.component_registry.get(type_id) {
-                Some(i) => i,
+            let (layout, clone_fn, drop_fn, name) = match self.component_registry.get(type_id) {
+                Some(info) => (info.layout, info.clone_fn, info.drop_fn, info.name),
                 None => continue,
             };
-            let size = info.layout.size();
-            let clone_fn = info.clone_fn;
+            let size = layout.size();
 
-            // Clone the source into a temporary buffer. Clone glue constructs an
-            // independent value; components without drop glue can be copied
-            // byte-for-byte because they cannot own resources that need release.
-            // Droppable components without clone glue are rejected below.
-            let mut buf = vec![0u8; size];
             let src_meta = self.entities[source.index() as usize];
             let src_table = self.archetypes.get(src_meta.archetype_id);
-            if let Some(col) = src_table.get_column(type_id) {
-                let src_ptr = col.get(src_meta.row as usize);
-                match (clone_fn, info.drop_fn) {
-                    (Some(f), _) => unsafe { f(src_ptr, buf.as_mut_ptr()) },
-                    (None, None) => unsafe {
-                        ptr::copy_nonoverlapping(src_ptr, buf.as_mut_ptr(), size)
-                    },
-                    (None, Some(_)) => panic!(
-                        "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",
-                        info.name
-                    ),
-                }
-            } else {
+            let Some(col) = src_table.get_column(type_id) else {
                 continue;
-            }
+            };
+            let src_ptr = col.get(src_meta.row as usize);
 
-            // `add_component_by_id` byte-copies `buf` into the clone's column,
-            // which becomes the owner of whatever the bytes point at (the cloned
-            // heap for a glued type, or the copied value for a POD type). `buf`
-            // is left holding a stale byte copy, so it must NOT run the
-            // component's drop glue. Being a plain `Vec<u8>`, `buf` frees only
-            // its own byte buffer when it drops here, which is exactly the
-            // move-out semantics we want.
-            unsafe {
-                let _ = self.add_component_by_id(cloned, type_id, buf.as_ptr(), size);
+            match clone_fn {
+                Some(_) => {
+                    let mut staged = BlobVec::new(layout, drop_fn, clone_fn);
+                    // SAFETY: Registry metadata identifies a
+                    // `Send + Sync + 'static` representation, and `src_ptr`
+                    // addresses one live value in the source column. Clone glue
+                    // creates an independent value in aligned staging storage.
+                    unsafe { staged.push_clone(src_ptr) };
+                    let staged_ptr = staged.data_ptr();
+                    // Disarm the staging destructor before ownership can
+                    // transfer or unwind. The allocation itself remains live
+                    // until the call returns.
+                    staged.swap_remove_forget(0);
+                    let result = unsafe {
+                        self.add_component_by_id(cloned, type_id, staged_ptr, size)
+                    };
+                    if result.is_err() {
+                        // The raw insertion contract leaves ownership with the
+                        // caller on `Err`, so release the independent clone.
+                        if let Some(drop_fn) = drop_fn {
+                            unsafe { drop_fn(staged_ptr.cast_mut()) };
+                        }
+                    }
+                }
+                None => panic!(
+                    "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",
+                    name
+                ),
             }
         }
 

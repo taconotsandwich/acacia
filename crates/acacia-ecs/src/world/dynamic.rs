@@ -242,14 +242,18 @@ impl World {
             extra_components.iter().map(|(tid, _)| *tid).collect();
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
 
-        self.move_entity_to_archetype(
-            entity,
-            archetype_id,
-            row as u32,
-            target_id,
-            &extra_components,
-            Some(self.change_clock.next()),
-        );
+        // SAFETY: the primary value was staged outside world storage, and each
+        // required default satisfies its unsafe registration contract.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                archetype_id,
+                row as u32,
+                target_id,
+                &extra_components,
+                Some(self.change_clock.next()),
+            );
+        }
         staged_data.swap_remove_forget(0);
 
         // Fire on_add hooks: primary first, then requirements.
@@ -400,7 +404,10 @@ impl World {
             &removed_types,
         );
 
-        self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
+        // SAFETY: no new component pointers are supplied during removal.
+        unsafe {
+            self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
+        }
         self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
@@ -477,7 +484,10 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        // SAFETY: no new component pointers are supplied during removal.
+        unsafe {
+            self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        }
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement

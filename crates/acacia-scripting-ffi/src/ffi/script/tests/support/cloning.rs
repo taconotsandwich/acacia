@@ -31,7 +31,7 @@ pub(crate) fn attach_scripted_entity(world: &mut World, gc: FfiGCHandle, speed: 
         "TestScript".to_string(),
         authored_fields(&format!("speed = {speed}\n")),
     );
-    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    PendingScriptFields::register(world);
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(acacia_script_attach(entity, TYPE_ID, gc), StatusCode::Ok);
     world.remove_component::<PendingScriptFields>(acacia_core::Entity::from(entity));

@@ -267,8 +267,14 @@ impl ComponentInfo {
     }
 
     /// Declare a requirement by dynamic id.
+    ///
+    /// # Safety
+    ///
+    /// If `default_fn` is present, every successful call must append exactly
+    /// one complete, valid, owned value of the representation registered for
+    /// `type_id`. That representation must be `Send + Sync + 'static`.
     #[allow(clippy::type_complexity)]
-    pub fn add_required_by_id(
+    pub unsafe fn add_required_by_id(
         &mut self,
         type_id: ComponentTypeId,
         name: &'static str,
@@ -336,10 +342,21 @@ impl ComponentRegistry {
     /// without a generic type parameter. Used for dynamically-allocated
     /// component types (e.g. script slots, field blobs).
     ///
+    /// # Safety
+    ///
+    /// The registered representation must be `Send + Sync + 'static`. `layout`
+    /// must be its exact layout. Drop glue must remain callable for every
+    /// derived storage column and drop exactly one value in place without
+    /// deallocating the column. Clone glue must remain callable for every
+    /// derived column and write one fully initialized, independently owned
+    /// clone into its destination. `id` must uniquely identify this
+    /// representation wherever it is used and must not collide with a
+    /// statically typed component that has a different representation.
+    ///
     /// # Panics
     ///
     /// Panics if `id` has already been registered with this registry.
-    pub fn register_by_id(
+    pub unsafe fn register_by_id(
         &mut self,
         id: ComponentTypeId,
         layout: Layout,
@@ -374,10 +391,55 @@ impl ComponentRegistry {
         self.infos.get(index)
     }
 
-    /// Look up `ComponentInfo` mutably by id.
-    pub fn get_mut(&mut self, id: ComponentTypeId) -> Option<&mut ComponentInfo> {
+    fn get_mut(&mut self, id: ComponentTypeId) -> Option<&mut ComponentInfo> {
         let &index = self.by_type.get(&id)?;
         self.infos.get_mut(index)
+    }
+
+    /// Add a typed required component to an existing registration.
+    ///
+    /// Returns `false` if `component_id` is not registered. Call
+    /// [`Self::rebuild_required_by`] after all requirements are installed.
+    pub fn add_required<R: Default + Send + Sync + 'static>(
+        &mut self,
+        component_id: ComponentTypeId,
+        name: &'static str,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        let Some(info) = self.get_mut(component_id) else {
+            return false;
+        };
+        info.add_required::<R>(name, removal_policy);
+        true
+    }
+
+    /// Add a dynamically identified required component to an existing
+    /// registration.
+    ///
+    /// Returns `false` if `component_id` is not registered. Call
+    /// [`Self::rebuild_required_by`] after all requirements are installed.
+    ///
+    /// # Safety
+    ///
+    /// If `default_fn` is present, every successful call must append exactly
+    /// one complete, valid, owned value of the representation registered for
+    /// `required_id`. That representation must be `Send + Sync + 'static`.
+    #[allow(clippy::type_complexity)]
+    pub unsafe fn add_required_by_id(
+        &mut self,
+        component_id: ComponentTypeId,
+        required_id: ComponentTypeId,
+        name: &'static str,
+        default_fn: Option<Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>>,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        let Some(info) = self.get_mut(component_id) else {
+            return false;
+        };
+        unsafe {
+            info.add_required_by_id(required_id, name, default_fn, removal_policy);
+        }
+        true
     }
 
     /// Register `T` if it has not been registered yet; otherwise return the
@@ -394,8 +456,20 @@ impl ComponentRegistry {
     }
 
     /// Register a component by explicit id if not already registered;
-    /// otherwise return the existing id. Safe to call multiple times.
-    pub fn get_or_register_by_id(
+    /// otherwise return the existing id.
+    ///
+    /// # Safety
+    ///
+    /// The representation identified by `id` must be `Send + Sync + 'static`.
+    /// If registration is needed, `layout` must be its exact layout. Drop glue
+    /// must remain callable for every derived storage column and drop exactly
+    /// one value in place without deallocating the column. Clone glue must
+    /// remain callable for every derived column and write one fully initialized,
+    /// independently owned clone into its destination. If `id` is already
+    /// registered, all supplied representation metadata must describe the same
+    /// type. The id must not collide with a statically typed component that has
+    /// a different representation.
+    pub unsafe fn get_or_register_by_id(
         &mut self,
         id: ComponentTypeId,
         layout: Layout,
@@ -406,7 +480,9 @@ impl ComponentRegistry {
         if self.by_type.contains_key(&id) {
             return id;
         }
-        self.register_by_id(id, layout, drop_fn, clone_fn, name)
+        // SAFETY: the caller supplies the same representation contract this
+        // delegation requires.
+        unsafe { self.register_by_id(id, layout, drop_fn, clone_fn, name) }
     }
 
     /// Register a `Clone + Send + Sync + 'static` component type, storing a

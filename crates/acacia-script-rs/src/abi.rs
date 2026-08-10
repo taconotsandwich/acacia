@@ -23,6 +23,9 @@
 //!   that callback trait. [`ScriptRecord::callback_mask`] must agree with the
 //!   null-ness of every slot; the host [`crate::registry`] rejects any manifest
 //!   where they disagree.
+//! - Every represented script type is `Send + Sync + 'static`, and each record's
+//!   layout and lifecycle thunks exactly describe that type. The official derive
+//!   and record builder enforce these bounds at compile time.
 //!
 //! # Callback panics (the ABI-level decision)
 //!
@@ -375,8 +378,10 @@ pub struct LayoutClaim {
 unsafe impl Send for LayoutClaim {}
 unsafe impl Sync for LayoutClaim {}
 
-/// One script type's complete manifest record. The plugin emits these as a `'static` array;
-/// the host mirrors each into a [`crate::registry::ScriptTypeEntry`].
+/// One script type's complete manifest record. The represented type must be
+/// `Send + Sync + 'static`, and its size, alignment, and lifecycle thunks must
+/// describe it exactly. The plugin emits these as a `'static` array; the host
+/// mirrors each into a [`crate::registry::ScriptTypeEntry`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptRecord {

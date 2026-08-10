@@ -232,7 +232,7 @@ fn clone_deep_copies_dynamic_script_fields() {
         "TestScript".to_string(),
         authored_fields("label = \"Spawned\"\n"),
     );
-    world.register_component::<PendingScriptFields>("PendingScriptFields");
+    PendingScriptFields::register(&mut world);
     world.add_component(acacia_core::Entity::from(entity), pending);
     assert_eq!(
         acacia_script_attach(entity, TYPE_ID, GC_HANDLE),

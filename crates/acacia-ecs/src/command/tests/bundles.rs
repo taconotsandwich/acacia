@@ -292,11 +292,15 @@ fn explicit_bundle_value_overrides_requirement_default() {
     let mut world = World::new();
     world.register_component::<RequiredValue>(RequiredValue::name());
     let requires_id = world.register_component::<RequiresValue>(RequiresValue::name());
-    world
-        .component_registry_mut()
-        .get_mut(requires_id)
-        .unwrap()
-        .add_required::<RequiredValue>(RequiredValue::name(), RemovalPolicy::Prevent);
+    assert!(
+        world
+            .component_registry_mut()
+            .add_required::<RequiredValue>(
+                requires_id,
+                RequiredValue::name(),
+                RemovalPolicy::Prevent,
+            )
+    );
     world.component_registry_mut().rebuild_required_by();
 
     let hook_order = Arc::new(Mutex::new(Vec::new()));

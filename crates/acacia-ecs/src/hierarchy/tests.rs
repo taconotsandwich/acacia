@@ -219,16 +219,17 @@ fn direct_parent_despawn_detaches_live_children() {
 fn direct_parent_despawn_forces_required_parent_dependents_to_detach() {
     let mut world = setup_world();
     world.register_component::<RequiresParent>("RequiresParent");
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<RequiresParent>())
-        .expect("registered dependent")
-        .add_required_by_id(
+    // SAFETY: `Parent` is registered with its `Send + Sync` concrete
+    // representation and this requirement does not produce default bytes.
+    unsafe {
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<RequiresParent>(),
             ComponentTypeId::of::<Parent>(),
             "Parent",
             None,
             RemovalPolicy::Prevent,
-        );
+        ));
+    }
     world.component_registry_mut().rebuild_required_by();
 
     let parent = world.spawn();
@@ -247,16 +248,17 @@ fn direct_parent_despawn_forces_required_parent_dependents_to_detach() {
 fn direct_parent_despawn_respects_reentrant_child_reparenting() {
     let mut world = setup_world();
     world.register_component::<RequiresParent>("RequiresParent");
-    world
-        .component_registry_mut()
-        .get_mut(ComponentTypeId::of::<RequiresParent>())
-        .expect("registered dependent")
-        .add_required_by_id(
+    // SAFETY: `Parent` is registered with its `Send + Sync` concrete
+    // representation and this requirement does not produce default bytes.
+    unsafe {
+        assert!(world.component_registry_mut().add_required_by_id(
+            ComponentTypeId::of::<RequiresParent>(),
             ComponentTypeId::of::<Parent>(),
             "Parent",
             None,
             RemovalPolicy::Prevent,
-        );
+        ));
+    }
     world.component_registry_mut().rebuild_required_by();
     let dying_parent = world.spawn();
     let replacement_parent = world.spawn();
@@ -590,7 +592,7 @@ struct Tag(u32);
 #[test]
 fn clone_recursive_into_roots_at_reserved_entity() {
     let mut world = setup_world();
-    world.register_component::<Tag>("Tag");
+    world.register_clonable_component::<Tag>("Tag");
 
     // A prototype: root plus one child, each carrying a Tag value.
     let proto = world.spawn();

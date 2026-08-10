@@ -101,7 +101,10 @@ impl ArchetypeTable {
     /// # Safety
     ///
     /// Each `*const u8` in `component_data` must point to a valid,
-    /// fully-initialised value whose type matches the corresponding column.
+    /// fully-initialised value whose registered `Send + Sync + 'static`
+    /// representation, layout, and glue match the corresponding column. For non-`Copy`
+    /// representations, ownership transfers into the columns; sources must not
+    /// be accessed or dropped afterward and must not alias another owned value.
     unsafe fn push_row(
         &mut self,
         entity: Entity,
@@ -131,8 +134,8 @@ impl ArchetypeTable {
                 .columns
                 .get_mut(type_id)
                 .unwrap_or_else(|| panic!("component type {:?} not found in archetype", type_id));
-            // SAFETY: caller guarantees `ptr` is valid for a read of the
-            // column's item layout.
+            // SAFETY: The caller guarantees the column's full representation,
+            // metadata, and ownership-transfer contract for `ptr`.
             unsafe { col.push(*ptr) };
         }
 
@@ -338,8 +341,8 @@ impl ArchetypeTable {
     /// Produce a deep clone of this table.
     ///
     /// Every `BlobVec` column is deep-cloned via `BlobVec::clone_from`. This
-    /// panics for any column whose `clone_fn` was not set (i.e. whose
-    /// component type does not implement `Clone`).
+    /// panics for any column whose component was not registered with clone
+    /// glue.
     pub fn clone_deep(&self) -> Self {
         let columns = self
             .columns

@@ -40,12 +40,22 @@ impl Plugin for AnimationRuntimePlugin {
         let socket_type = app
             .world
             .register_component::<SocketAttachment>("SocketAttachment");
-        if let Some(info) = app.world.component_registry_mut().get_mut(animator_type) {
-            info.add_required::<RootMotionDelta>("RootMotionDelta", RemovalPolicy::Prevent);
-        }
-        if let Some(info) = app.world.component_registry_mut().get_mut(socket_type) {
-            info.add_required::<GlobalTransform3D>("GlobalTransform3D", RemovalPolicy::Prevent);
-        }
+        assert!(app
+            .world
+            .component_registry_mut()
+            .add_required::<RootMotionDelta>(
+                animator_type,
+                "RootMotionDelta",
+                RemovalPolicy::Prevent,
+            ));
+        assert!(app
+            .world
+            .component_registry_mut()
+            .add_required::<GlobalTransform3D>(
+                socket_type,
+                "GlobalTransform3D",
+                RemovalPolicy::Prevent,
+            ));
         app.world.component_registry_mut().rebuild_required_by();
         app.world.register_component::<MorphWeights>("MorphWeights");
         app.world

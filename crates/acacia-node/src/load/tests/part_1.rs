@@ -40,14 +40,14 @@ fn canonical_field_blob(
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "dimension-3d")]
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
     #[cfg(feature = "dimension-3d")]
-    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<NodeDimension>("NodeDimension");
+    world.register_clonable_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_clonable_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_component::<Health>("Health");
-    world.register_component::<Speed>("Speed");
+    world.register_clonable_component::<Health>("Health");
+    world.register_clonable_component::<Speed>("Speed");
     world
 }
 

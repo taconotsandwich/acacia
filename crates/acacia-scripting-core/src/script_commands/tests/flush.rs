@@ -217,15 +217,21 @@ fn flush_insert_component_by_id() {
     let entity = world.spawn();
 
     let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        std::alloc::Layout::new::<[u8; 4]>(),
-        None,
-        None,
-        "TestComp",
-    );
+    // SAFETY: `[u8; 4]` is Send + Sync and the registration uses its exact
+    // layout with no custom glue.
+    unsafe {
+        world.component_registry_mut().register_by_id(
+            comp_id,
+            std::alloc::Layout::new::<[u8; 4]>(),
+            None,
+            None,
+            "TestComp",
+        );
+    }
 
     let data = vec![1u8, 2, 3, 4];
+    // SAFETY: `data` is one complete `[u8; 4]` registered above, ownership is
+    // transferred into the token, and no other value owns these bytes.
     let value = unsafe { DeferredComponentValue::new(comp_id, data) };
     push_command(CoreCommand::InsertComponentById { entity, value });
 
@@ -248,13 +254,17 @@ fn flush_remove_component_by_id() {
     let entity = world.spawn();
 
     let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        std::alloc::Layout::new::<[u8; 4]>(),
-        None,
-        None,
-        "TestComp",
-    );
+    // SAFETY: `[u8; 4]` is Send + Sync and the registration uses its exact
+    // layout with no custom glue.
+    unsafe {
+        world.component_registry_mut().register_by_id(
+            comp_id,
+            std::alloc::Layout::new::<[u8; 4]>(),
+            None,
+            None,
+            "TestComp",
+        );
+    }
     let data = [0u8; 4];
     unsafe {
         let _ = world.add_component_by_id(entity, comp_id, data.as_ptr(), 4);
@@ -275,16 +285,29 @@ fn flush_remove_component_by_id() {
 
 #[test]
 fn flush_clone_recursive_into_reserved_root() {
+    unsafe fn clone_test_comp(src: *const u8, dst: *mut u8) {
+        // SAFETY: The registrar contract below establishes both pointers as
+        // valid for one `[u8; 4]`, and those regions cannot overlap.
+        unsafe {
+            std::ptr::copy_nonoverlapping(src, dst, std::mem::size_of::<[u8; 4]>());
+        }
+    }
+
     let mut world = setup();
 
     let comp_id = ComponentTypeId::next_dynamic();
-    world.component_registry_mut().register_by_id(
-        comp_id,
-        std::alloc::Layout::new::<[u8; 4]>(),
-        None,
-        None,
-        "TestComp",
-    );
+    // SAFETY: `[u8; 4]` is Send + Sync and the registration uses its exact
+    // layout. `clone_test_comp` writes one independent copy, and no drop glue
+    // is required.
+    unsafe {
+        world.component_registry_mut().register_by_id(
+            comp_id,
+            std::alloc::Layout::new::<[u8; 4]>(),
+            None,
+            Some(clone_test_comp),
+            "TestComp",
+        );
+    }
 
     // A prototype carrying the component.
     let proto = world.spawn();

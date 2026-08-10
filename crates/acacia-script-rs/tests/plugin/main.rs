@@ -222,7 +222,9 @@ fn load() -> NativeScriptRegistry {
     // manifest emitted by `export_scripts!`; the pointer is non-null and valid.
     let manifest = unsafe { &*_acacia_scripts() };
     // SAFETY: the manifest and every pointer it carries are valid `'static`
-    // plugin data produced by the macro machinery.
+    // plugin data produced by the macro machinery, which enforces
+    // Send + Sync + 'static and emits exact layout and lifecycle glue for each
+    // script type. The fixture remains loaded while the registry is used.
     unsafe { registry.register_manifest(manifest, None) }
         .expect("macro-produced manifest must register cleanly");
     registry

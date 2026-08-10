@@ -402,8 +402,8 @@ impl World {
     }
 
     /// Register a `Clone + Send + Sync + 'static` component type, storing clone
-    /// glue so that `snapshot()` can deep-clone its columns. Returns the
-    /// `ComponentTypeId` (idempotent).
+    /// glue so that snapshots and recursive entity clones can deep-clone its
+    /// columns. Returns the `ComponentTypeId` (idempotent).
     pub fn register_clonable_component<T: Clone + Send + Sync + 'static>(
         &mut self,
         name: &'static str,

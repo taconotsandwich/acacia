@@ -143,13 +143,19 @@ pub fn register_script_components(
         // is the honest way to satisfy that (no per-frame allocation).
         let name: &'static str = Box::leak(item.name.into_boxed_str());
 
-        world.component_registry_mut().register_by_id(
-            id,
-            item.layout,
-            Some(ecs_drop_glue(item.drop)),
-            Some(ecs_clone_glue(item.clone)),
-            name,
-        );
+        // SAFETY: native script manifests enter the registry only through the
+        // unsafe manifest boundary, which guarantees each represented script
+        // type is Send + Sync + 'static and its layout and glue are valid for
+        // every column lifetime.
+        unsafe {
+            world.component_registry_mut().register_by_id(
+                id,
+                item.layout,
+                Some(ecs_drop_glue(item.drop)),
+                Some(ecs_clone_glue(item.clone)),
+                name,
+            );
+        }
 
         // The id was just minted for a type we read out of this very registry,
         // so the assignment cannot miss.
