@@ -1,3 +1,4 @@
+use super::super::viewport_preview_key::{viewport_source_stamp, ViewportPreviewKey};
 use super::*;
 
 pub(super) fn asset_preview_world(

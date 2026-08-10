@@ -23,8 +23,9 @@ use super::super::game_view_metrics::{
 use super::super::viewport_preview::{
     asset_preview_runtime_surface_size, asset_preview_uses_runtime_surface,
     selected_static_image_preview_asset, static_image_preview_key, sync_asset_preview,
-    sync_authoring_viewport_preview, ViewportPreviewKey,
+    sync_authoring_viewport_preview,
 };
+use super::super::viewport_preview_key::ViewportPreviewKey;
 use super::super::{VIEWPORT_SETTLE_FRAME_REQUESTS, VIEWPORT_SINGLE_FRAME_REQUEST};
 use super::{
     consume_frame_request, editor_surface_should_render, request_frames,

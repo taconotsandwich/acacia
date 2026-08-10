@@ -15,7 +15,7 @@ use crate::viewport_contract::{
 };
 
 use super::game_view_metrics::RenderBufferMetrics;
-use super::viewport_preview::ViewportPreviewKey;
+use super::viewport_preview_key::ViewportPreviewKey;
 
 pub(super) struct VisibleRenderers {
     pub(super) viewport: ViewportRenderer,
