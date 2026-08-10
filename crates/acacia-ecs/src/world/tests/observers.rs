@@ -318,6 +318,40 @@ struct OwnedData {
 }
 
 #[test]
+#[should_panic(
+    expected = "cannot clone component 'OwnedData' without clone_fn; register it with World::register_clonable_component"
+)]
+fn droppable_component_without_clone_glue_panics_on_recursive_clone() {
+    let mut world = World::new();
+    world.register_component::<OwnedData>("OwnedData");
+
+    let source = world.spawn();
+    world.add_component(source, OwnedData { values: vec![1] });
+
+    let _ = world.clone_entity_recursive(source, None);
+}
+
+#[derive(Debug, PartialEq)]
+struct PodData {
+    value: u32,
+}
+
+#[test]
+fn pod_component_without_clone_glue_byte_copies_on_recursive_clone() {
+    let mut world = World::new();
+    world.register_component::<PodData>("PodData");
+
+    let source = world.spawn();
+    world.add_component(source, PodData { value: 41 });
+
+    let cloned = world.clone_entity_recursive(source, None).unwrap();
+    assert_eq!(
+        world.get_component::<PodData>(cloned),
+        Some(&PodData { value: 41 })
+    );
+}
+
+#[test]
 fn clonable_component_deep_clones_on_single_entity_clone() {
     let mut world = World::new();
     world.register_clonable_component::<OwnedData>("OwnedData");

@@ -54,20 +54,24 @@ impl World {
             let size = info.layout.size();
             let clone_fn = info.clone_fn;
 
-            // Read source bytes into a temporary buffer. When the component has
-            // clone glue this produces an independent deep copy (its own heap
-            // allocations); otherwise it is a shallow byte copy that aliases the
-            // source (correct for POD, unsound for un-glued heap-owning types --
-            // the scripting layer supplies glue for its own components).
+            // Clone the source into a temporary buffer. Clone glue constructs an
+            // independent value; components without drop glue can be copied
+            // byte-for-byte because they cannot own resources that need release.
+            // Droppable components without clone glue are rejected below.
             let mut buf = vec![0u8; size];
             let src_meta = self.entities[source.index() as usize];
             let src_table = self.archetypes.get(src_meta.archetype_id);
             if let Some(col) = src_table.get_column(type_id) {
                 let src_ptr = col.get(src_meta.row as usize);
-                if let Some(f) = clone_fn {
-                    unsafe { f(src_ptr, buf.as_mut_ptr()) };
-                } else {
-                    unsafe { ptr::copy_nonoverlapping(src_ptr, buf.as_mut_ptr(), size) };
+                match (clone_fn, info.drop_fn) {
+                    (Some(f), _) => unsafe { f(src_ptr, buf.as_mut_ptr()) },
+                    (None, None) => unsafe {
+                        ptr::copy_nonoverlapping(src_ptr, buf.as_mut_ptr(), size)
+                    },
+                    (None, Some(_)) => panic!(
+                        "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",
+                        info.name
+                    ),
                 }
             } else {
                 continue;
@@ -75,12 +79,11 @@ impl World {
 
             // `add_component_by_id` byte-copies `buf` into the clone's column,
             // which becomes the owner of whatever the bytes point at (the cloned
-            // heap for a glued type, or the aliased source heap otherwise). `buf`
-            // is left holding a stale shallow copy of those same bytes, so it
-            // must NOT run the component's drop glue -- doing so would free the
-            // allocation the column now owns. Being a plain `Vec<u8>`, `buf`
-            // frees only its own byte buffer when it drops here, which is exactly
-            // the move-out semantics we want.
+            // heap for a glued type, or the copied value for a POD type). `buf`
+            // is left holding a stale byte copy, so it must NOT run the
+            // component's drop glue. Being a plain `Vec<u8>`, `buf` frees only
+            // its own byte buffer when it drops here, which is exactly the
+            // move-out semantics we want.
             unsafe {
                 let _ = self.add_component_by_id(cloned, type_id, buf.as_ptr(), size);
             }
