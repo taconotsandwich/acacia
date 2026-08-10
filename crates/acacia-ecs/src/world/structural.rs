@@ -195,6 +195,7 @@ impl World {
                         drop_fn: src.drop_fn,
                         clone_fn: src.clone_fn,
                         name: src.name,
+                        byte_accessible: src.byte_accessible,
                         required_components: Vec::new(),
                     },
                 )
@@ -414,6 +415,7 @@ impl World {
                         drop_fn: source.drop_fn,
                         clone_fn: source.clone_fn,
                         name: source.name,
+                        byte_accessible: source.byte_accessible,
                         required_components: Vec::new(),
                     },
                 )

@@ -116,7 +116,8 @@ impl World {
     /// Copy the raw bytes of a component into the caller-supplied buffer.
     ///
     /// Returns `Some(component_size)` on success, `None` if the entity is dead,
-    /// the component is absent, or the type is unregistered.
+    /// the component is absent, the type is unregistered, or the component was
+    /// registered through the static typed path.
     ///
     /// # Safety
     ///
@@ -133,6 +134,9 @@ impl World {
             return None;
         }
         let info = self.component_registry.get(type_id)?;
+        if !info.byte_accessible {
+            return None;
+        }
         let comp_size = info.layout.size();
         let meta = self.entities[entity.index() as usize];
         let col = self.archetypes.get(meta.archetype_id).get_column(type_id)?;
@@ -457,6 +461,7 @@ impl World {
                                 drop_fn: src.drop_fn,
                                 clone_fn: src.clone_fn,
                                 name: src.name,
+                                byte_accessible: src.byte_accessible,
                                 required_components: Vec::new(),
                             },
                         )

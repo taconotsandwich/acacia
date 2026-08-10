@@ -89,6 +89,7 @@ fn registry_get_unknown_returns_none() {
 fn component_info_no_drop_for_copy_type() {
     let info = ComponentInfo::of::<Tag>("Tag");
     assert!(info.drop_fn.is_none(), "Tag needs no drop");
+    assert!(!info.byte_accessible);
 }
 
 #[test]
@@ -136,6 +137,7 @@ fn register_by_id_round_trip() {
     assert_eq!(info.name, "ScriptSlot");
     assert_eq!(info.type_id, id);
     assert_eq!(info.layout, layout);
+    assert!(info.byte_accessible);
 }
 
 #[test]
@@ -157,6 +159,7 @@ fn get_or_register_by_id_is_idempotent() {
     let id2 = reg.get_or_register_by_id(id, layout, None, None, "Bar");
     assert_eq!(id1, id2);
     assert_eq!(reg.infos.len(), 1);
+    assert!(reg.get(id).unwrap().byte_accessible);
 }
 
 // -----------------------------------------------------------------------

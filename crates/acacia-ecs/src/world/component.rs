@@ -346,6 +346,7 @@ impl World {
                                 drop_fn: src.drop_fn,
                                 clone_fn: src.clone_fn,
                                 name: src.name,
+                                byte_accessible: src.byte_accessible,
                                 required_components: Vec::new(),
                             },
                         )

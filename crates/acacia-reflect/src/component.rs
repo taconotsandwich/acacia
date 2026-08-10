@@ -198,6 +198,9 @@ pub struct ComponentInfo {
     /// `ComponentInfo::of_clone`.
     pub clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
     pub name: &'static str,
+    /// Whether callers may copy this component's complete byte representation.
+    /// This is enabled only for components registered through the dynamic path.
+    pub byte_accessible: bool,
     /// Components that must be present on any entity that has this component.
     pub required_components: Vec<RequiredComponent>,
 }
@@ -219,6 +222,7 @@ impl ComponentInfo {
             drop_fn,
             clone_fn: None,
             name,
+            byte_accessible: false,
             required_components: Vec::new(),
         }
     }
@@ -357,6 +361,7 @@ impl ComponentRegistry {
             drop_fn,
             clone_fn,
             name,
+            byte_accessible: true,
             required_components: Vec::new(),
         });
         self.by_type.insert(id, index);
@@ -473,6 +478,7 @@ impl Clone for ComponentRegistry {
                 drop_fn: info.drop_fn,
                 clone_fn: info.clone_fn,
                 name: info.name,
+                byte_accessible: info.byte_accessible,
                 required_components: info
                     .required_components
                     .iter()

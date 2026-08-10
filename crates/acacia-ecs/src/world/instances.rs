@@ -245,17 +245,20 @@ impl World {
         instance_index: usize,
         out_buf: *mut u8,
         buf_len: usize,
-    ) -> Result<(), &'static str> {
+    ) -> Result<(), String> {
         if !self.is_alive(entity) {
-            return Err("entity is dead");
+            return Err("entity is dead".to_owned());
         }
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
-            None => return Err("component type not registered"),
+            None => return Err("component type not registered".to_owned()),
         };
+        if !info.byte_accessible {
+            return Err(format!("component '{}' is not byte-accessible", info.name));
+        }
         let comp_size = info.layout.size();
         if buf_len < comp_size {
-            return Err("buffer too small");
+            return Err("buffer too small".to_owned());
         }
 
         let meta = self.entities[entity.index() as usize];
@@ -264,7 +267,7 @@ impl World {
             .get(meta.archetype_id)
             .has_component(type_id)
         {
-            return Err("component not found");
+            return Err("component not found".to_owned());
         }
 
         if instance_index == 0 {
@@ -273,7 +276,7 @@ impl World {
                 .archetypes
                 .get(meta.archetype_id)
                 .get_column(type_id)
-                .ok_or("component not found")?;
+                .ok_or_else(|| "component not found".to_owned())?;
             let src_ptr = col.get(meta.row as usize);
             unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
             Ok(())
@@ -288,7 +291,7 @@ impl World {
                     unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
                     Ok(())
                 }
-                None => Err("instance index out of range"),
+                None => Err("instance index out of range".to_owned()),
             }
         }
     }
