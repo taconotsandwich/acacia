@@ -80,6 +80,7 @@ fn runtime_facing_crates_exclude_the_editor() {
     let metadata = metadata();
     let nodes = node_index(metadata);
     let names = name_index(metadata);
+    let forbidden_editor_crates = ["acacia-editor", "acacia-editor-host", "acacia-editor-shell"];
     for crate_name in [
         "acacia",
         "acacia-runtime",
@@ -91,8 +92,30 @@ fn runtime_facing_crates_exclude_the_editor() {
         "acacia-ui",
     ] {
         let root = workspace_member(metadata, crate_name);
+        let package = metadata
+            .packages
+            .iter()
+            .find(|package| package.id == root)
+            .unwrap_or_else(|| panic!("{crate_name} should appear in cargo metadata"));
+
+        // Package declarations include inactive optional dependencies omitted from the closure.
+        let direct_editor_dependencies = package
+            .dependencies
+            .iter()
+            .filter(|dependency| {
+                dependency.kind != DependencyKind::Development
+                    && forbidden_editor_crates.contains(&dependency.name.as_str())
+            })
+            .map(|dependency| dependency.name.as_str())
+            .collect::<BTreeSet<_>>();
+        assert!(
+            direct_editor_dependencies.is_empty(),
+            "{crate_name} must not directly declare non-dev editor dependencies, found: \
+             {direct_editor_dependencies:?}"
+        );
+
         let closure = non_dev_closure(&root, &nodes, &names);
-        for forbidden in ["acacia-editor", "acacia-editor-host", "acacia-editor-shell"] {
+        for forbidden in forbidden_editor_crates {
             if let Some(path) = closure.get(forbidden) {
                 panic!(
                     "{crate_name} must not depend on {forbidden}: {}",
@@ -133,7 +156,12 @@ fn editor_host_is_frontend_neutral() {
             || name.starts_with("i-slint-")
             || matches!(
                 name,
-                "winit" | "skia-safe" | "skia-bindings" | "femtovg" | "acacia-editor-shell"
+                "winit"
+                    | "acacia-winit"
+                    | "skia-safe"
+                    | "skia-bindings"
+                    | "femtovg"
+                    | "acacia-editor-shell"
             )
     }
 
@@ -145,7 +173,7 @@ fn editor_host_is_frontend_neutral() {
             while !cursor.eof() {
                 if let Some((identifier, next)) = cursor.ident() {
                     let identifier = identifier.to_string();
-                    if matches!(identifier.as_str(), "slint" | "winit") {
+                    if matches!(identifier.as_str(), "slint" | "winit" | "acacia_winit") {
                         identifiers.insert(identifier);
                     }
                     cursor = next;
@@ -171,6 +199,11 @@ fn editor_host_is_frontend_neutral() {
         };
         syn::parse::Parser::parse_str(parser, source)
     }
+
+    assert!(is_declared_frontend_dependency("acacia-winit"));
+    assert!(frontend_identifiers("acacia_winit")
+        .expect("frontend classifier fixture should tokenize")
+        .contains("acacia_winit"));
 
     let metadata = metadata();
     let nodes = node_index(metadata);
@@ -228,18 +261,22 @@ fn editor_host_is_frontend_neutral() {
     source_violations.sort();
     assert!(
         source_violations.is_empty(),
-        "acacia-editor-host Rust source must stay free of Slint and winit identifiers:\n{}",
+        "acacia-editor-host Rust source must stay free of Slint, winit, and acacia_winit \
+         identifiers:\n{}",
         source_violations.join("\n")
     );
 
     let closure = non_dev_closure(&root, &nodes, &names);
 
     // Cargo's workspace-wide resolve unions features, so this closure pins Slint's renderer
-    // stack and acacia-editor-shell. It deliberately cannot reject winit: the shared runtime's
-    // workspace-unioned internal-window edge resolves it even when the host does not request it.
+    // stack and acacia-editor-shell. It deliberately cannot reject winit or acacia-winit:
+    // workspace-unified shared-runtime features can inject both when the host requests neither.
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
-        .filter(|(name, _)| name != "winit" && is_declared_frontend_dependency(name))
+        .filter(|(name, _)| {
+            !matches!(name.as_str(), "winit" | "acacia-winit")
+                && is_declared_frontend_dependency(name)
+        })
         .collect();
     assert!(
         offenders.is_empty(),
