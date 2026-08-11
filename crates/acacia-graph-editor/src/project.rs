@@ -9,8 +9,8 @@ use acacia_editor::state::EditorState;
 
 use acacia_editor::project::asset_document::transaction::AssetDocumentEdit;
 use acacia_editor::project::{
-    AssetDocument, AssetFilesystemOperation, EditorProjectError, normalize_asset_stem,
-    write_project_asset_bytes_journaled,
+    AssetDocument, AssetFilesystemOperation, EditorProjectError, import_project_asset, normalize_asset_stem,
+    write_project_asset_bytes_journaled, write_project_file_atomically,
 };
 use acacia_editor::project::{open_project_dir_from_state, resolve_asset_source_file, source_path_from_registry_path};
 
@@ -118,4 +118,42 @@ pub fn create_graph_asset(
         &format!("Create Graph {stem}"),
     )?;
     Ok((relative_path, asset_id, operation))
+}
+
+pub(crate) fn create_shader_graph_material_asset(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    name: &str,
+    graph_asset: &str,
+) -> Result<(String, AssetId), GraphAuthoringError> {
+    let (graph_id, _, graph_source) = open_graph_asset_source(state, graph_asset)?;
+    if graph_source.graph().domain.key.as_str() != acacia_shader::SHADER_GRAPH_DOMAIN_KEY {
+        return Err(GraphAuthoringError::InvalidEdit(format!(
+            "asset '{graph_asset}' is not a Shader Graph"
+        )));
+    }
+
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/materials/{stem}.acaciadata");
+    let material_path = project_dir.join(&relative_path);
+    if material_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(material_path.display().to_string()).into());
+    }
+    if let Some(parent) = material_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let content = format!(
+        "type = \"acacia.material.shadergraphmaterial\"\n\ngraph_asset = \"{graph_id}\"\nalpha_mode = \"opaque\"\ndouble_sided = false\n"
+    );
+    write_project_file_atomically(&material_path, content.as_bytes())?;
+    let asset_id = match import_project_asset(service, state, &relative_path, false) {
+        Ok(asset_id) => asset_id,
+        Err(error) => {
+            let _ = std::fs::remove_file(&material_path);
+            return Err(error.into());
+        }
+    };
+    state.report_info(format!("Created Shader Graph material {stem}."), "assets");
+    Ok((relative_path, asset_id))
 }

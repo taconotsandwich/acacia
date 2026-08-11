@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 287,
-  "registeredRouteCount": 287,
+  "describedRouteCount": 288,
+  "registeredRouteCount": 288,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -5316,6 +5316,31 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "list<object>: GraphNodePreviewAnswer entries",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Assets.CreateShaderGraphMaterial",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "graphAsset",
+          "required": true,
+          "type": "string AssetId"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "assets"
+      ],
+      "requirements": [
+        "open-project",
+        "acacia-rendering"
+      ],
+      "result": "string AssetId",
       "scope": "session"
     },
     {

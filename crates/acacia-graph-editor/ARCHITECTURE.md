@@ -28,7 +28,7 @@ Package: `acacia-graph`. Zone: tooling.
 | `geometry` | `GraphViewport`, `GraphNodeBoxMetrics`: pan/zoom clamping and node port anchor layout (crate-private) |
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphSessionSummary`, `GraphContextActionExecution`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError` |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: concurrent `GraphSessionId` sessions, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, variables, clipboard, context actions, search entries, node previews, live inspection capture and per-session debug targets; `session::schemas` holds declared domains, hooks and providers |
-| `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
+| `project` | `open_graph_asset_source`, `create_graph_asset`, `create_shader_graph_material_asset`, `commit_graph_edit_journaled` |
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows, `apply_live_state` live overlay attachment, and `apply_node_preview_errors` failed-preview attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle` (evaluating panel previews outside the session borrow only on initial show, revision change, or provider replacement, deferred while dragging); `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`); the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
@@ -99,7 +99,7 @@ Package: `acacia-graph`. Zone: tooling.
 - Always `acacia-graph`, `acacia-core`, `acacia-inspection`,
   `acacia-editor-protocol`, `linkme`, `serde`, `uuid`.
 - `host`: `acacia-editor`, `acacia-editor-host`, `acacia-import`,
-  `acacia-asset`, `acacia-api-desc`, `serde_json`,
+  `acacia-asset`, `acacia-api-desc`, `acacia-shader`, `serde_json`,
   `thiserror`, `toml`.
 - `inspector`: `acacia-editor-rs`, `serde_json`, `thiserror`.
   `shell`: `acacia-editor-ui`, the `acacia-ui-*` crates, `acacia-window`.

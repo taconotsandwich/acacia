@@ -1,3 +1,5 @@
+use acacia_editor_protocol::routes::RouteRequirement;
+
 const TRANSACTION_NOTE: &str = "Authored changes are validated and committed through one editor Graph transaction; this route accepts neither raw Graph documents nor source bytes.";
 
 acacia_editor_protocol::route_group! {
@@ -491,6 +493,21 @@ acacia_editor_protocol::route_group! {
         requirements: [],
         refresh: [],
         notes: ["Returns Unavailable payloads when no preview provider is registered."],
+    }
+    EDITOR_SESSION_ASSETS_CREATE_SHADER_GRAPH_MATERIAL => CreateShaderGraphMaterial {
+        api: "Acacia.Editor.Session.Assets.CreateShaderGraphMaterial",
+        kind: CommandValue,
+        scope: Session,
+        agent: true,
+        description: "Create a material backed by an authored Shader Graph and import it as a loadable Material.",
+        arguments: [
+            ("name", "string", true, "Asset file stem; written to assets/materials/<name>.acaciadata."),
+            ("graphAsset", "string AssetId", true, "Authored Shader Graph asset referenced by the material."),
+        ],
+        result: "string AssetId",
+        requirements: [RouteRequirement::OpenProject, RouteRequirement::EnginePackage("acacia-rendering")],
+        refresh: [acacia_editor_protocol::routes::RefreshTarget::Assets],
+        notes: ["The material source references the graph asset. The build produces shader and reflection data."],
     }
 }
 
