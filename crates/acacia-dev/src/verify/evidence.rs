@@ -11,6 +11,7 @@ mod error;
 mod inventory;
 mod libtest;
 mod libtest_contract;
+mod step_id;
 
 use self::acceptance::qualify_acceptance_artifact;
 use self::acceptance_catalog::qualify_acceptance_catalog;
@@ -40,37 +41,8 @@ pub(crate) use self::libtest_contract::{
     current_host_triple, modeled_hosts, CargoTestTarget, HostExpectations, LibtestOutcome,
     LibtestSelection, LibtestSuite, LibtestTarget, ModeledHostScope,
 };
+pub(crate) use self::step_id::{valid_step_id, StepId};
 use super::capability::RequiredCapabilityKind;
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct StepId(&'static str);
-
-impl StepId {
-    pub(crate) const fn new(value: &'static str) -> Self {
-        Self(value)
-    }
-
-    pub(crate) const fn as_str(self) -> &'static str {
-        self.0
-    }
-
-    pub(crate) fn is_valid(self) -> bool {
-        valid_step_id(self.0)
-    }
-}
-
-/// The same rule as `StepId::is_valid`, for text read at runtime that has no
-/// static lifetime to become a `StepId` with.
-pub(crate) fn valid_step_id(value: &str) -> bool {
-    !value.is_empty()
-        && value.bytes().all(|byte| {
-            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
-        })
-        && value
-            .bytes()
-            .next()
-            .is_some_and(|byte| byte.is_ascii_lowercase())
-}
 
 pub(crate) struct EvidenceArtifact<'a> {
     pub(crate) path: &'static str,

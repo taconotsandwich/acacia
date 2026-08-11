@@ -308,6 +308,7 @@ crates/acacia-dev/src/verify/evidence/libtest/error.rs
 crates/acacia-dev/src/verify/evidence/libtest/qualification.rs
 crates/acacia-dev/src/verify/evidence/libtest/tolerated_failures.rs
 crates/acacia-dev/src/verify/evidence/libtest_contract.rs
+crates/acacia-dev/src/verify/evidence/step_id.rs
 crates/acacia-dev/src/verify/identity.rs
 crates/acacia-dev/src/verify/identity/verifier_sources.txt
 crates/acacia-dev/src/verify/initialization.rs
@@ -325,10 +326,12 @@ crates/acacia-dev/src/verify/runner/catalog.rs
 crates/acacia-dev/src/verify/runner/evidence_report.rs
 crates/acacia-dev/src/verify/runner/presentation.rs
 crates/acacia-dev/src/verify/runner/record.rs
+crates/acacia-dev/src/verify/runner/reports.rs
 crates/acacia-dev/src/verify/runner/scheduler.rs
 crates/acacia-dev/src/verify/schedule.rs
 crates/acacia-dev/src/verify/step.rs
 crates/acacia-dev/src/verify/step/completion.rs
+crates/acacia-dev/src/verify/step/configuration.rs
 crates/acacia-dev/src/verify/step/environment.rs
 crates/acacia-dev/src/verify/step/review.rs
 crates/acacia-dev/src/verify/step/scheduling.rs
