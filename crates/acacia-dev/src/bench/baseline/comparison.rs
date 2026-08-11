@@ -16,10 +16,15 @@ struct Comparison {
     deciding_spread_percent: f64,
 }
 
-pub(super) fn compare(path: &Path, selected: &[CaseMedian], threshold: f64) -> Result<(), String> {
+pub(super) fn compare(
+    path: &Path,
+    selected: &[CaseMedian],
+    threshold: f64,
+    spread_bound: f64,
+) -> Result<(), String> {
     let stdout = io::stdout();
     let mut stdout = stdout.lock();
-    let result = compare_to_writer(path, selected, threshold, &mut stdout);
+    let result = compare_to_writer(path, selected, threshold, spread_bound, &mut stdout);
     stdout
         .flush()
         .map_err(|error| format!("flush benchmark comparison output: {error}"))?;
@@ -30,6 +35,7 @@ pub(super) fn compare_to_writer(
     path: &Path,
     selected: &[CaseMedian],
     threshold: f64,
+    spread_bound: f64,
     output: &mut impl Write,
 ) -> Result<(), String> {
     let baseline = read_baseline_for_compare(path)?;
@@ -74,12 +80,12 @@ pub(super) fn compare_to_writer(
             comparison.current_spread_percent
         )
         .map_err(|error| format!("write benchmark comparison output: {error}"))?;
-        if comparison.deciding_spread_percent > threshold {
+        if comparison.deciding_spread_percent > spread_bound {
             unstable += 1;
             writeln!(
                 output,
-                "UNSTABLE {} spread={:.2}% exceeds threshold {}%; not gated",
-                comparison.id, comparison.deciding_spread_percent, threshold
+                "UNSTABLE {} spread={:.2}% exceeds spread bound {}%; not gated",
+                comparison.id, comparison.deciding_spread_percent, spread_bound
             )
             .map_err(|error| format!("write benchmark comparison output: {error}"))?;
         } else {
@@ -226,16 +232,48 @@ mod tests {
         ];
         let mut output = Vec::new();
 
-        let error = compare_to_writer(&path, &selected, 5.0, &mut output).unwrap_err();
+        let error = compare_to_writer(&path, &selected, 5.0, 5.0, &mut output).unwrap_err();
 
         assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
         assert_eq!(
             String::from_utf8(output).unwrap(),
             "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-20.00% baseline_spread=0.00% current_spread=0.00%\n\
 CASE unstable.case baseline=100ns current=200ns delta=+100.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
-UNSTABLE unstable.case spread=8.00% exceeds threshold 5%; not gated\n\
+UNSTABLE unstable.case spread=8.00% exceeds spread bound 5%; not gated\n\
 REGRESSION gated.case +6.00% exceeds 5%\n\
 SUMMARY gated=1 excluded_as_unstable=1\n"
+        );
+    }
+
+    #[test]
+    fn spread_above_regression_threshold_but_within_bound_is_gated() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("baseline.json");
+        write_baseline(
+            &path,
+            &BaselineFile {
+                schema_version: BASELINE_SCHEMA_VERSION,
+                cases: BTreeMap::from([(
+                    "gated.case".to_string(),
+                    case(100.0, 99.0, 101.0, 8.0, 3),
+                )]),
+            },
+        )
+        .unwrap();
+        let selected = [CaseMedian {
+            id: "gated.case".to_string(),
+            measurement: case(106.0, 105.0, 107.0, 2.0, 3),
+        }];
+        let mut output = Vec::new();
+
+        let error = compare_to_writer(&path, &selected, 5.0, 15.0, &mut output).unwrap_err();
+
+        assert_eq!(error, "1 benchmark case(s) regressed beyond 5%");
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            "CASE gated.case baseline=100ns current=106ns delta=+6.00% ci=+/-1.00% baseline_spread=8.00% current_spread=2.00%\n\
+REGRESSION gated.case +6.00% exceeds 5%\n\
+SUMMARY gated=1 excluded_as_unstable=0\n"
         );
     }
 }

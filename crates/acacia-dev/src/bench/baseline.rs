@@ -97,6 +97,7 @@ pub(super) fn apply(
     measurements: &Measurements,
     mode: BaselineMode,
     regression_threshold: f64,
+    spread_bound: f64,
 ) -> Result<(), String> {
     let selected = measurements.aggregate()?;
     if selected.is_empty() {
@@ -106,7 +107,7 @@ pub(super) fn apply(
     let path = baseline_path(&target_dir);
     match mode {
         BaselineMode::Record => record(&path, &selected),
-        BaselineMode::Compare => compare(&path, &selected, regression_threshold),
+        BaselineMode::Compare => compare(&path, &selected, regression_threshold, spread_bound),
     }
 }
 
@@ -501,7 +502,7 @@ mod tests {
             id: missing,
             measurement: baseline_case(20.0, 19.0, 21.0),
         }];
-        let error = compare(&path, &selected, 5.0).unwrap_err();
+        let error = compare(&path, &selected, 5.0, 15.0).unwrap_err();
         assert_eq!(
             error,
             "benchmark case 'ecs.change-readers.0' is absent from the baseline; record a baseline first"
