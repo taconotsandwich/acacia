@@ -1,6 +1,5 @@
 use acacia_rhi::{
-    BufferSlice, BufferUsages, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError,
-    RhiResult,
+    BufferSlice, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError, RhiResult,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
@@ -237,11 +236,7 @@ impl MetalDevice {
                     let pipeline = pipeline
                         .as_ref()
                         .expect("core validation requires an active pipeline");
-                    let indirect = if *count == 0 {
-                        self.resolve_zero_count_indirect(*buffer, *offset)?
-                    } else {
-                        self.resolve_indirect(*buffer)
-                    };
+                    let indirect = self.resolve_indirect(*buffer);
                     bind_draw_state(
                         &encoder,
                         pipeline,
@@ -383,26 +378,6 @@ impl MetalDevice {
             .get(handle)
             .expect("core validation requires live indirect buffer handles")
             .clone()
-    }
-
-    fn resolve_zero_count_indirect(
-        &self,
-        handle: acacia_rhi::BufferHandle,
-        offset: u64,
-    ) -> RhiResult<NativeBuffer> {
-        let buffer = self.buffers.lock().get(handle)?.clone();
-        if !buffer.descriptor.usage.contains(BufferUsages::INDIRECT) {
-            return Err(RhiError::UsageMismatch {
-                reason: "indirect buffer usage or alignment is invalid".to_string(),
-            });
-        }
-        if offset > buffer.descriptor.size {
-            return Err(RhiError::InvalidDescriptor {
-                object: "buffer binding",
-                reason: "range is out of bounds".to_string(),
-            });
-        }
-        Ok(buffer)
     }
 
     #[allow(clippy::too_many_arguments)]

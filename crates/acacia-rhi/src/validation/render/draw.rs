@@ -158,9 +158,6 @@ pub(super) fn validate_multi_draw(
     stride: u64,
     resolver: &dyn ValidationResolver,
 ) -> RhiResult<()> {
-    if count == 0 {
-        return validate_indirect_offset(operation, command, buffer, offset);
-    }
     validate_indirect_buffer_range(
         operation,
         command,

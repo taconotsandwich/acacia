@@ -126,23 +126,6 @@ pub(super) fn require_span(
     }
 }
 
-pub(super) fn require_range(
-    operation: usize,
-    command: Option<usize>,
-    offset: u64,
-    size: u64,
-) -> RhiResult<()> {
-    if size == 0 || offset.checked_add(size).is_none() {
-        Err(invalid(
-            operation,
-            command,
-            "buffer range is empty or overflows",
-        ))
-    } else {
-        Ok(())
-    }
-}
-
 pub(super) fn validate_buffer_slice(
     operation: usize,
     command: Option<usize>,
@@ -151,16 +134,14 @@ pub(super) fn validate_buffer_slice(
     resolver: &dyn ValidationResolver,
 ) -> RhiResult<u64> {
     require_live(operation, command, ObjectKind::Buffer, slice.buffer)?;
-    if let Some(size) = slice.size {
-        require_range(operation, command, slice.offset, size)?;
-    }
     let buffer = resolver.resolve_buffer(slice.buffer)?;
     require_buffer_not_mapped(operation, command, &buffer)?;
     require_usage(buffer.descriptor.usage, usage, "buffer slice")?;
     let size = slice
         .size
         .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
-    if slice.offset > buffer.descriptor.size
+    if size == 0
+        || slice.offset > buffer.descriptor.size
         || slice
             .offset
             .checked_add(size)

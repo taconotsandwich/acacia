@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use acacia_rhi::{BufferSlice, ComputeCommand, RenderCommand, RhiError, RhiResult};
+use acacia_rhi::{BufferSlice, ComputeCommand, RenderCommand, RhiResult};
 
 use crate::{
     device::{
@@ -349,26 +349,20 @@ fn resolve_render_command(
             buffer,
             offset,
             count,
-        } => {
-            reject_zero_multi_draw_count(count)?;
-            ResolvedRenderCommand::MultiDrawIndirect {
-                buffer: indirect_buffer(owner, buffer)?,
-                offset,
-                count,
-            }
-        }
+        } => ResolvedRenderCommand::MultiDrawIndirect {
+            buffer: indirect_buffer(owner, buffer)?,
+            offset,
+            count,
+        },
         RenderCommand::MultiDrawIndexedIndirect {
             buffer,
             offset,
             count,
-        } => {
-            reject_zero_multi_draw_count(count)?;
-            ResolvedRenderCommand::MultiDrawIndexedIndirect {
-                buffer: indirect_buffer(owner, buffer)?,
-                offset,
-                count,
-            }
-        }
+        } => ResolvedRenderCommand::MultiDrawIndexedIndirect {
+            buffer: indirect_buffer(owner, buffer)?,
+            offset,
+            count,
+        },
         RenderCommand::MultiDrawIndirectCount {
             buffer,
             offset,
@@ -430,11 +424,6 @@ fn resolve_compute_command(
 
 fn resolve_slice(owner: &WgpuDevice, slice: BufferSlice) -> RhiResult<PreparedSlice> {
     let buffer = owner.buffers.lock().get_cloned(slice.buffer)?;
-    if slice.size.is_none() && slice.offset == buffer.descriptor.size {
-        return Err(invalid(
-            "buffer slice range is empty, overflowing, or out of bounds",
-        ));
-    }
     let end = match slice.size {
         Some(size) => slice
             .offset
@@ -469,26 +458,4 @@ fn color_value(value: acacia_rhi::Color) -> wgpu::Color {
         b: value.b,
         a: value.a,
     }
-}
-
-fn reject_zero_multi_draw_count(count: u32) -> RhiResult<()> {
-    if count == 0 {
-        Err(invalid("multi-draw count must be nonzero"))
-    } else {
-        Ok(())
-    }
-}
-
-fn invalid(reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object: "compiled frame",
-        reason: reason.into(),
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn zero_multi_draw_count_is_rejected() {
-    assert!(reject_zero_multi_draw_count(0).is_err());
-    assert!(reject_zero_multi_draw_count(1).is_ok());
 }

@@ -8,6 +8,7 @@ use super::{
         assert_invalid, assert_usage, capabilities, compute_pipeline, render_fixture,
         render_pipeline, validate_compute, validate_render,
     },
+    common::validate_buffer_slice,
     test_support::TestResolver,
 };
 
@@ -89,13 +90,15 @@ fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
         &resolver,
     )
     .unwrap();
-    assert!(validate_render(
-        descriptor.clone(),
-        vec![set(0, 0)],
-        &capabilities,
-        &resolver,
-    )
-    .is_err());
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![set(0, 0)],
+            &capabilities,
+            &resolver,
+        ),
+        "buffer slice range is empty, overflowing, or out of bounds",
+    );
     assert_invalid(
         validate_render(
             descriptor.clone(),
@@ -108,6 +111,42 @@ fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
     assert!(
         validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver,).is_err()
     );
+}
+
+#[test]
+fn implicit_buffer_slice_rejects_empty_tail_and_resolves_previous_byte() {
+    let mut resolver = TestResolver::new();
+    let buffer = resolver.add_buffer(16, BufferUsages::VERTEX);
+
+    // Old wgpu rejected an implicit empty tail slice, while old Metal accepted it.
+    let size = validate_buffer_slice(
+        0,
+        Some(0),
+        BufferSlice {
+            buffer,
+            offset: 15,
+            size: None,
+        },
+        BufferUsages::VERTEX,
+        &resolver,
+    )
+    .unwrap();
+    assert_eq!(size, 1);
+    assert!(matches!(
+        validate_buffer_slice(
+            0,
+            Some(0),
+            BufferSlice {
+                buffer,
+                offset: 16,
+                size: None,
+            },
+            BufferUsages::VERTEX,
+            &resolver,
+        ),
+        Err(crate::RhiError::InvalidCommand { reason, .. })
+            if reason == "buffer slice range is empty, overflowing, or out of bounds"
+    ));
 }
 
 #[test]
@@ -263,6 +302,67 @@ fn multi_draw_byte_arithmetic_bounds_data_and_count_buffers() {
         )
         .is_err());
     }
+}
+
+#[test]
+fn multi_draw_counts_reject_zero_and_accept_one() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let ordinary = resolver.add_buffer(16, BufferUsages::INDIRECT);
+    let counted = resolver.add_buffer(16, BufferUsages::INDIRECT);
+    let count_buffer = resolver.add_buffer(4, BufferUsages::INDIRECT);
+    let ordinary_draw = |count| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::MultiDrawIndirect {
+                buffer: ordinary,
+                offset: 0,
+                count,
+            },
+        ]
+    };
+    let counted_draw = |max_count| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::MultiDrawIndirectCount {
+                buffer: counted,
+                offset: 0,
+                count_buffer,
+                count_buffer_offset: 0,
+                max_count,
+            },
+        ]
+    };
+
+    // Old wgpu rejected a zero ordinary multi-draw count, while old Metal accepted it.
+    validate_render(
+        descriptor.clone(),
+        ordinary_draw(1),
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            ordinary_draw(0),
+            &capabilities,
+            &resolver,
+        ),
+        "multi-draw count must be nonzero",
+    );
+    validate_render(
+        descriptor.clone(),
+        counted_draw(1),
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    assert_invalid(
+        validate_render(descriptor, counted_draw(0), &capabilities, &resolver),
+        "multi-draw count must be nonzero",
+    );
 }
 
 #[test]
