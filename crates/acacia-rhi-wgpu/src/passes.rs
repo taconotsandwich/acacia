@@ -150,19 +150,6 @@ fn resolve_timestamps(
     writes: TimestampWrites,
 ) -> RhiResult<PreparedTimestamps> {
     let query = owner.query_sets.lock().get_cloned(writes.query_set)?;
-    if query.descriptor.ty != acacia_rhi::QueryType::Timestamp {
-        return Err(invalid(
-            "timestamp writes reference a non-timestamp query set",
-        ));
-    }
-    for index in [writes.beginning_of_pass, writes.end_of_pass]
-        .into_iter()
-        .flatten()
-    {
-        if index >= query.descriptor.count {
-            return Err(invalid("timestamp query index is out of bounds"));
-        }
-    }
     Ok(PreparedTimestamps {
         query,
         beginning: writes.beginning_of_pass,
@@ -199,12 +186,5 @@ fn store_op(value: StoreOp) -> wgpu::StoreOp {
     match value {
         StoreOp::Store => wgpu::StoreOp::Store,
         StoreOp::Discard => wgpu::StoreOp::Discard,
-    }
-}
-
-fn invalid(reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object: "compiled frame",
-        reason: reason.into(),
     }
 }

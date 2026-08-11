@@ -77,9 +77,7 @@ pub(crate) struct NativeShader {
 
 #[derive(Clone)]
 pub(crate) struct NativePipelineLayoutMetadata {
-    pub(crate) bind_group_layouts: Vec<BindGroupLayoutHandle>,
     pub(crate) binding_requirements: Arc<[ShaderBindingRequirement]>,
-    pub(crate) immediate_size: u32,
 }
 
 #[derive(Clone)]

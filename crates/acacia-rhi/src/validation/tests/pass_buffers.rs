@@ -1,0 +1,361 @@
+use crate::{
+    BufferSlice, BufferUsages, ComputeCommand, GraphicsFeatures, IndexFormat, QueryType,
+    RenderCommand, TimestampWrites,
+};
+
+use super::{
+    command_test_support::{
+        assert_invalid, assert_usage, capabilities, compute_pipeline, render_fixture,
+        render_pipeline, validate_compute, validate_render,
+    },
+    test_support::TestResolver,
+};
+
+#[test]
+fn vertex_and_index_slices_require_their_usage() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let vertex = resolver.add_buffer(16, BufferUsages::INDEX);
+    let index = resolver.add_buffer(16, BufferUsages::VERTEX);
+    assert_usage(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetVertexBuffer {
+                slot: 0,
+                slice: BufferSlice {
+                    buffer: vertex,
+                    offset: 0,
+                    size: Some(16),
+                },
+            }],
+            &capabilities,
+            &resolver,
+        ),
+        "buffer slice lacks its required usage",
+    );
+    assert_usage(
+        validate_render(
+            descriptor,
+            vec![RenderCommand::SetIndexBuffer {
+                slice: BufferSlice {
+                    buffer: index,
+                    offset: 0,
+                    size: Some(16),
+                },
+                format: IndexFormat::Uint16,
+            }],
+            &capabilities,
+            &resolver,
+        ),
+        "buffer slice lacks its required usage",
+    );
+}
+
+#[test]
+fn buffer_slices_reject_active_readbacks_and_invalid_explicit_ranges() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let mapped = resolver.add_mapped_buffer(16, BufferUsages::VERTEX);
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetVertexBuffer {
+                slot: 0,
+                slice: BufferSlice {
+                    buffer: mapped,
+                    offset: 0,
+                    size: Some(16),
+                },
+            }],
+            &capabilities,
+            &resolver,
+        ),
+        "submission references a buffer with an active readback",
+    );
+
+    let buffer = resolver.add_buffer(16, BufferUsages::VERTEX);
+    let set = |offset, size| RenderCommand::SetVertexBuffer {
+        slot: 0,
+        slice: BufferSlice {
+            buffer,
+            offset,
+            size: Some(size),
+        },
+    };
+    validate_render(
+        descriptor.clone(),
+        vec![set(4, 12)],
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    assert!(validate_render(
+        descriptor.clone(),
+        vec![set(0, 0)],
+        &capabilities,
+        &resolver,
+    )
+    .is_err());
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            vec![set(12, 8)],
+            &capabilities,
+            &resolver,
+        ),
+        "buffer slice range is empty, overflowing, or out of bounds",
+    );
+    assert!(
+        validate_render(descriptor, vec![set(u64::MAX, 4)], &capabilities, &resolver,).is_err()
+    );
+}
+
+#[test]
+fn index_buffer_ranges_must_be_aligned_to_the_index_format() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let buffer = resolver.add_buffer(16, BufferUsages::INDEX);
+    let set = |offset, size| RenderCommand::SetIndexBuffer {
+        slice: BufferSlice {
+            buffer,
+            offset,
+            size: Some(size),
+        },
+        format: IndexFormat::Uint16,
+    };
+    validate_render(
+        descriptor.clone(),
+        vec![set(0, 4)],
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    for command in [set(1, 4), set(0, 3)] {
+        assert_invalid(
+            validate_render(descriptor.clone(), vec![command], &capabilities, &resolver),
+            "index buffer range is not index-aligned",
+        );
+    }
+}
+
+#[test]
+fn indirect_draw_buffers_require_alignment_usage_range_and_unmapped_state() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let valid = resolver.add_buffer(16, BufferUsages::INDIRECT);
+    let short = resolver.add_buffer(15, BufferUsages::INDIRECT);
+    let wrong_usage = resolver.add_buffer(16, BufferUsages::VERTEX);
+    let mapped = resolver.add_mapped_buffer(16, BufferUsages::INDIRECT);
+    let draw = |buffer, offset| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::DrawIndirect { buffer, offset },
+        ]
+    };
+
+    validate_render(descriptor.clone(), draw(valid, 0), &capabilities, &resolver).unwrap();
+    assert_invalid(
+        validate_render(descriptor.clone(), draw(short, 0), &capabilities, &resolver),
+        "buffer operation range is empty, overflowing, or out of bounds",
+    );
+    assert_usage(
+        validate_render(
+            descriptor.clone(),
+            draw(wrong_usage, 0),
+            &capabilities,
+            &resolver,
+        ),
+        "buffer operation lacks its required usage",
+    );
+    assert_invalid(
+        validate_render(
+            descriptor.clone(),
+            draw(mapped, 0),
+            &capabilities,
+            &resolver,
+        ),
+        "submission references a buffer with an active readback",
+    );
+    assert_invalid(
+        validate_render(descriptor, draw(valid, 2), &capabilities, &resolver),
+        "indirect offset is not aligned to 4",
+    );
+}
+
+#[test]
+fn multi_draw_byte_arithmetic_bounds_data_and_count_buffers() {
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let ordinary = resolver.add_buffer(48, BufferUsages::INDIRECT);
+    let ordinary_short = resolver.add_buffer(47, BufferUsages::INDIRECT);
+    let counted = resolver.add_buffer(32, BufferUsages::INDIRECT);
+    let counted_short = resolver.add_buffer(31, BufferUsages::INDIRECT);
+    let count_buffer = resolver.add_buffer(4, BufferUsages::INDIRECT);
+    let count_buffer_short = resolver.add_buffer(3, BufferUsages::INDIRECT);
+
+    validate_render(
+        descriptor.clone(),
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::MultiDrawIndirect {
+                buffer: ordinary,
+                offset: 0,
+                count: 3,
+            },
+        ],
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    assert!(validate_render(
+        descriptor.clone(),
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::MultiDrawIndirect {
+                buffer: ordinary_short,
+                offset: 0,
+                count: 3,
+            },
+        ],
+        &capabilities,
+        &resolver,
+    )
+    .is_err());
+    validate_render(
+        descriptor.clone(),
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::MultiDrawIndirectCount {
+                buffer: counted,
+                offset: 0,
+                count_buffer,
+                count_buffer_offset: 0,
+                max_count: 2,
+            },
+        ],
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    for command in [
+        RenderCommand::MultiDrawIndirectCount {
+            buffer: counted_short,
+            offset: 0,
+            count_buffer,
+            count_buffer_offset: 0,
+            max_count: 2,
+        },
+        RenderCommand::MultiDrawIndirectCount {
+            buffer: counted,
+            offset: 0,
+            count_buffer: count_buffer_short,
+            count_buffer_offset: 0,
+            max_count: 2,
+        },
+    ] {
+        assert!(validate_render(
+            descriptor.clone(),
+            vec![RenderCommand::SetPipeline(pipeline), command],
+            &capabilities,
+            &resolver,
+        )
+        .is_err());
+    }
+}
+
+#[test]
+fn indirect_compute_dispatch_validates_the_complete_buffer_range() {
+    let capabilities = capabilities();
+    let mut resolver = TestResolver::new();
+    let pipeline = resolver.add_compute_pipeline(compute_pipeline(), Vec::new());
+    let valid = resolver.add_buffer(12, BufferUsages::INDIRECT);
+    let short = resolver.add_buffer(11, BufferUsages::INDIRECT);
+    let wrong_usage = resolver.add_buffer(12, BufferUsages::STORAGE);
+    let mapped = resolver.add_mapped_buffer(12, BufferUsages::INDIRECT);
+    let dispatch = |buffer, offset| {
+        vec![
+            ComputeCommand::SetPipeline(pipeline),
+            ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset },
+        ]
+    };
+
+    validate_compute(dispatch(valid, 0), None, &capabilities, &resolver).unwrap();
+    assert_invalid(
+        validate_compute(dispatch(short, 0), None, &capabilities, &resolver),
+        "buffer operation range is empty, overflowing, or out of bounds",
+    );
+    assert_usage(
+        validate_compute(dispatch(wrong_usage, 0), None, &capabilities, &resolver),
+        "buffer operation lacks its required usage",
+    );
+    assert_invalid(
+        validate_compute(dispatch(mapped, 0), None, &capabilities, &resolver),
+        "submission references a buffer with an active readback",
+    );
+    assert_invalid(
+        validate_compute(dispatch(valid, 2), None, &capabilities, &resolver),
+        "indirect offset is not aligned to 4",
+    );
+}
+
+#[test]
+fn timestamps_require_feature_indices_type_bounds_and_distinct_queries() {
+    let capabilities = capabilities();
+    let (mut descriptor, mut resolver) = render_fixture(1, 1, None);
+    let timestamps = resolver.add_query_set(QueryType::Timestamp, 2);
+    let occlusion = resolver.add_query_set(QueryType::Occlusion, 2);
+    let writes = |query_set, beginning_of_pass, end_of_pass| TimestampWrites {
+        query_set,
+        beginning_of_pass,
+        end_of_pass,
+    };
+
+    let valid = writes(timestamps, Some(0), Some(1));
+    descriptor.timestamp_writes = Some(valid);
+    validate_render(descriptor.clone(), Vec::new(), &capabilities, &resolver).unwrap();
+    validate_compute(Vec::new(), Some(valid), &capabilities, &resolver).unwrap();
+
+    let mut no_feature = capabilities.clone();
+    no_feature
+        .features
+        .remove(GraphicsFeatures::TIMESTAMP_QUERY);
+    assert_invalid(
+        validate_compute(Vec::new(), Some(valid), &no_feature, &resolver),
+        "timestamp writes require TIMESTAMP_QUERY",
+    );
+    assert_invalid(
+        validate_compute(
+            Vec::new(),
+            Some(writes(timestamps, None, None)),
+            &capabilities,
+            &resolver,
+        ),
+        "timestamp writes contain no query index",
+    );
+
+    descriptor.timestamp_writes = Some(writes(occlusion, Some(0), None));
+    assert_invalid(
+        validate_render(descriptor, Vec::new(), &capabilities, &resolver),
+        "pass timestamps require a timestamp query set",
+    );
+    for invalid in [
+        writes(timestamps, Some(2), None),
+        writes(timestamps, None, Some(2)),
+    ] {
+        assert_invalid(
+            validate_compute(Vec::new(), Some(invalid), &capabilities, &resolver),
+            "timestamp query index is out of bounds",
+        );
+    }
+    assert_invalid(
+        validate_compute(
+            Vec::new(),
+            Some(writes(timestamps, Some(0), Some(0))),
+            &capabilities,
+            &resolver,
+        ),
+        "beginning and end pass timestamps must use different queries",
+    );
+}

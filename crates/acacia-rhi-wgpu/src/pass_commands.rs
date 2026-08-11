@@ -269,7 +269,7 @@ fn resolve_render_command(
             dynamic_offsets,
         } => ResolvedRenderCommand::SetBindGroup {
             index,
-            bind_group: resolve_bind_group(owner, bind_group, dynamic_offsets.len())?,
+            bind_group: resolve_bind_group(owner, bind_group)?,
             dynamic_offsets,
         },
         RenderCommand::SetVertexBuffer { slot, slice } => ResolvedRenderCommand::SetVertexBuffer {
@@ -349,20 +349,26 @@ fn resolve_render_command(
             buffer,
             offset,
             count,
-        } => ResolvedRenderCommand::MultiDrawIndirect {
-            buffer: indirect_buffer(owner, buffer)?,
-            offset,
-            count,
-        },
+        } => {
+            reject_zero_multi_draw_count(count)?;
+            ResolvedRenderCommand::MultiDrawIndirect {
+                buffer: indirect_buffer(owner, buffer)?,
+                offset,
+                count,
+            }
+        }
         RenderCommand::MultiDrawIndexedIndirect {
             buffer,
             offset,
             count,
-        } => ResolvedRenderCommand::MultiDrawIndexedIndirect {
-            buffer: indirect_buffer(owner, buffer)?,
-            offset,
-            count,
-        },
+        } => {
+            reject_zero_multi_draw_count(count)?;
+            ResolvedRenderCommand::MultiDrawIndexedIndirect {
+                buffer: indirect_buffer(owner, buffer)?,
+                offset,
+                count,
+            }
+        }
         RenderCommand::MultiDrawIndirectCount {
             buffer,
             offset,
@@ -406,7 +412,7 @@ fn resolve_compute_command(
             dynamic_offsets,
         } => ResolvedComputeCommand::SetBindGroup {
             index,
-            bind_group: resolve_bind_group(owner, bind_group, dynamic_offsets.len())?,
+            bind_group: resolve_bind_group(owner, bind_group)?,
             dynamic_offsets,
         },
         ComputeCommand::SetImmediateData { offset, data } => {
@@ -424,17 +430,18 @@ fn resolve_compute_command(
 
 fn resolve_slice(owner: &WgpuDevice, slice: BufferSlice) -> RhiResult<PreparedSlice> {
     let buffer = owner.buffers.lock().get_cloned(slice.buffer)?;
+    if slice.size.is_none() && slice.offset == buffer.descriptor.size {
+        return Err(invalid(
+            "buffer slice range is empty, overflowing, or out of bounds",
+        ));
+    }
     let end = match slice.size {
         Some(size) => slice
             .offset
             .checked_add(size)
-            .ok_or_else(|| invalid("buffer slice range overflows"))?,
+            .expect("core validation rejects overflowing buffer slices"),
         None => buffer.descriptor.size,
     };
-    if slice.offset >= buffer.descriptor.size || end <= slice.offset || end > buffer.descriptor.size
-    {
-        return Err(invalid("buffer slice is out of bounds"));
-    }
     Ok(PreparedSlice {
         buffer,
         range: slice.offset..end,
@@ -445,31 +452,14 @@ fn indirect_buffer(
     owner: &WgpuDevice,
     handle: acacia_rhi::BufferHandle,
 ) -> RhiResult<NativeBuffer> {
-    let buffer = owner.buffers.lock().get_cloned(handle)?;
-    if !buffer
-        .descriptor
-        .usage
-        .contains(acacia_rhi::BufferUsages::INDIRECT)
-    {
-        return Err(RhiError::UsageMismatch {
-            reason: "indirect command buffer lacks INDIRECT usage".into(),
-        });
-    }
-    Ok(buffer)
+    owner.buffers.lock().get_cloned(handle)
 }
 
 fn resolve_bind_group(
     owner: &WgpuDevice,
     handle: acacia_rhi::BindGroupHandle,
-    dynamic_offset_count: usize,
 ) -> RhiResult<NativeBindGroup> {
-    let bind_group = owner.bind_groups.lock().get_cloned(handle)?;
-    if bind_group.dynamic_bindings.len() != dynamic_offset_count {
-        return Err(invalid(
-            "dynamic offset count differs from the bind group layout",
-        ));
-    }
-    Ok(bind_group)
+    owner.bind_groups.lock().get_cloned(handle)
 }
 
 fn color_value(value: acacia_rhi::Color) -> wgpu::Color {
@@ -481,9 +471,24 @@ fn color_value(value: acacia_rhi::Color) -> wgpu::Color {
     }
 }
 
+fn reject_zero_multi_draw_count(count: u32) -> RhiResult<()> {
+    if count == 0 {
+        Err(invalid("multi-draw count must be nonzero"))
+    } else {
+        Ok(())
+    }
+}
+
 fn invalid(reason: impl Into<String>) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "compiled frame",
         reason: reason.into(),
     }
+}
+
+#[cfg(test)]
+#[test]
+fn zero_multi_draw_count_is_rejected() {
+    assert!(reject_zero_multi_draw_count(0).is_err());
+    assert!(reject_zero_multi_draw_count(1).is_ok());
 }

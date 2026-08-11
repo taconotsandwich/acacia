@@ -224,9 +224,7 @@ impl WgpuDevice {
             value,
             descriptor: Arc::new(descriptor.clone()),
             layout: NativePipelineLayoutMetadata {
-                bind_group_layouts: descriptor.bind_group_layouts.clone(),
                 binding_requirements: Arc::from(binding_requirements),
-                immediate_size,
             },
         }))
     }
@@ -301,9 +299,7 @@ impl WgpuDevice {
             value,
             descriptor: Arc::new(descriptor.clone()),
             layout: NativePipelineLayoutMetadata {
-                bind_group_layouts: descriptor.bind_group_layouts.clone(),
                 binding_requirements: Arc::from(binding_requirements),
-                immediate_size,
             },
         }))
     }

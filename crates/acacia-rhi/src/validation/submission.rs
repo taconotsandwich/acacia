@@ -31,8 +31,9 @@ impl CommandPacket {
                         operation_index,
                         packet.timestamp_writes,
                         capabilities.features,
+                        resolver,
                     )?;
-                    validate_compute(operation_index, &packet.commands, capabilities)?;
+                    validate_compute(operation_index, &packet.commands, capabilities, resolver)?;
                 }
                 FrameOperation::Transfer(packet) => {
                     validate_transfer(operation_index, &packet.commands, capabilities, resolver)?;

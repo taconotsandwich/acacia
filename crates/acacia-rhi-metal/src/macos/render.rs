@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    validation::validate_render_pass_attachments, BufferSlice, BufferUsages, IndexFormat, LoadOp,
-    RenderCommand, RenderPassPacket, RhiError, RhiResult, TextureFormat,
+    BufferSlice, BufferUsages, IndexFormat, LoadOp, RenderCommand, RenderPassPacket, RhiError,
+    RhiResult,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
@@ -10,7 +10,7 @@ use objc2_metal::{
 };
 
 use super::{
-    bindings::{validate_immediate_range, write_immediate_data, BoundGroup},
+    bindings::{write_immediate_data, BoundGroup},
     device::MetalDevice,
     render_support::*,
     resources::{NativeBuffer, NativeRenderPipeline},
@@ -30,26 +30,13 @@ pub(super) struct VertexBinding {
     pub(super) offset: u64,
 }
 
-pub(super) struct PassSignature {
-    pub(super) colors: Vec<Option<(TextureFormat, u32)>>,
-    pub(super) depth_stencil: Option<(TextureFormat, u32)>,
-    pub(super) multiview_mask: Option<u32>,
-    pub(super) extent: [u32; 2],
-}
-
 impl MetalDevice {
     pub(crate) fn encode_render(
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &RenderPassPacket,
-        operation: usize,
     ) -> RhiResult<()> {
-        if packet.descriptor.timestamp_writes.is_some() {
-            return Err(RhiError::Unsupported {
-                operation: "Metal timestamp writes are not advertised",
-            });
-        }
-        let (descriptor, signature) = self.make_render_pass(packet)?;
+        let descriptor = self.make_render_pass(packet);
         let encoder = command_buffer
             .renderCommandEncoderWithDescriptor(&descriptor)
             .ok_or_else(|| RhiError::DeviceLost {
@@ -65,12 +52,15 @@ impl MetalDevice {
         let mut index_buffer: Option<IndexBinding> = None;
         let mut immediate_data = Vec::new();
 
-        for (command_index, command) in packet.commands.iter().enumerate() {
+        for command in &packet.commands {
             match command {
                 RenderCommand::SetPipeline(handle) => {
-                    let selected = self.render_pipelines.lock().get(*handle)?.clone();
-                    validate_pipeline_signature(&selected.descriptor, &signature)
-                        .map_err(|reason| invalid(operation, command_index, reason))?;
+                    let selected = self
+                        .render_pipelines
+                        .lock()
+                        .get(*handle)
+                        .expect("core validation requires live render pipeline handles")
+                        .clone();
                     apply_pipeline_state(&encoder, &selected);
                     immediate_data.resize(
                         immediate_data
@@ -85,30 +75,27 @@ impl MetalDevice {
                     bind_group,
                     dynamic_offsets,
                 } => {
-                    let group = self.bind_groups.lock().get(*bind_group)?.clone();
-                    let bound = BoundGroup::new(group, dynamic_offsets)?;
-                    let destination = groups.get_mut(*index as usize).ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "bind group index exceeds the device limit",
-                        )
-                    })?;
+                    let group = self
+                        .bind_groups
+                        .lock()
+                        .get(*bind_group)
+                        .expect("core validation requires live bind group handles")
+                        .clone();
+                    let bound = BoundGroup::new(group, dynamic_offsets);
+                    let destination = groups
+                        .get_mut(*index as usize)
+                        .expect("core validation bounds bind group indices");
                     *destination = Some(bound);
                 }
                 RenderCommand::SetVertexBuffer { slot, slice } => {
-                    let binding = self.resolve_vertex_binding(*slice)?;
-                    let destination = vertex_buffers.get_mut(*slot as usize).ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "vertex buffer slot exceeds the device limit",
-                        )
-                    })?;
+                    let binding = self.resolve_vertex_binding(*slice);
+                    let destination = vertex_buffers
+                        .get_mut(*slot as usize)
+                        .expect("core validation bounds vertex buffer slots");
                     *destination = Some(binding);
                 }
                 RenderCommand::SetIndexBuffer { slice, format } => {
-                    index_buffer = Some(self.resolve_index_binding(*slice, *format)?);
+                    index_buffer = Some(self.resolve_index_binding(*slice, *format));
                 }
                 RenderCommand::SetViewport {
                     x,
@@ -118,15 +105,6 @@ impl MetalDevice {
                     min_depth,
                     max_depth,
                 } => {
-                    validate_viewport(
-                        *x,
-                        *y,
-                        *width,
-                        *height,
-                        *min_depth,
-                        *max_depth,
-                        self.info.capabilities.limits.max_texture_dimension_2d,
-                    )?;
                     encoder.setViewport(MTLViewport {
                         originX: f64::from(*x),
                         originY: f64::from(*y),
@@ -142,7 +120,6 @@ impl MetalDevice {
                     width,
                     height,
                 } => {
-                    validate_scissor(*x, *y, *width, *height, signature.extent)?;
                     encoder.setScissorRect(MTLScissorRect {
                         x: *x as usize,
                         y: *y as usize,
@@ -151,7 +128,6 @@ impl MetalDevice {
                     });
                 }
                 RenderCommand::SetBlendConstant(color) => {
-                    validate_blend_constant(*color)?;
                     encoder.setBlendColorRed_green_blue_alpha(
                         color.r as f32,
                         color.g as f32,
@@ -163,16 +139,7 @@ impl MetalDevice {
                     encoder.setStencilReferenceValue(*value)
                 }
                 RenderCommand::SetImmediateData { offset, data } => {
-                    let size = require_pipeline(&pipeline, operation, command_index)?
-                        .descriptor
-                        .immediate_data_size;
-                    validate_immediate_range(size, *offset, data.len())?;
-                    write_immediate_data(
-                        &mut immediate_data,
-                        self.info.capabilities.limits.max_immediate_data_size,
-                        *offset,
-                        data,
-                    )?;
+                    write_immediate_data(&mut immediate_data, *offset, data);
                 }
                 RenderCommand::BeginOcclusionQuery(index) => {
                     encoder.setVisibilityResultMode_offset(
@@ -187,10 +154,9 @@ impl MetalDevice {
                     vertices,
                     instances,
                 } => {
-                    if vertices.start > vertices.end || instances.start > instances.end {
-                        return Err(invalid(operation, command_index, "draw range is reversed"));
-                    }
-                    let pipeline = require_pipeline(&pipeline, operation, command_index)?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
                     bind_draw_state(
                         &encoder,
                         pipeline,
@@ -213,18 +179,12 @@ impl MetalDevice {
                     base_vertex,
                     instances,
                 } => {
-                    if indices.start > indices.end || instances.start > instances.end {
-                        return Err(invalid(
-                            operation,
-                            command_index,
-                            "indexed draw range is reversed",
-                        ));
-                    }
-                    let pipeline = require_pipeline(&pipeline, operation, command_index)?;
-                    let index = index_buffer.as_ref().ok_or_else(|| {
-                        invalid(operation, command_index, "indexed draw has no index buffer")
-                    })?;
-                    validate_strip_index_format(pipeline, index)?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
+                    let index = index_buffer
+                        .as_ref()
+                        .expect("core validation requires an index buffer for indexed draws");
                     let offset = index_byte_offset(index, indices.start, indices.len() as u32)?;
                     bind_draw_state(
                         &encoder,
@@ -238,8 +198,10 @@ impl MetalDevice {
                     }
                 }
                 RenderCommand::DrawIndirect { buffer, offset } => {
-                    let pipeline = require_pipeline(&pipeline, operation, command_index)?;
-                    let indirect = self.resolve_indirect(*buffer, *offset, 16)?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
+                    let indirect = self.resolve_indirect(*buffer);
                     bind_draw_state(
                         &encoder,
                         pipeline,
@@ -265,8 +227,6 @@ impl MetalDevice {
                         &immediate_data,
                         *buffer,
                         *offset,
-                        operation,
-                        command_index,
                     )?;
                 }
                 RenderCommand::MultiDrawIndirect {
@@ -274,9 +234,14 @@ impl MetalDevice {
                     offset,
                     count,
                 } => {
-                    let pipeline = require_pipeline(&pipeline, operation, command_index)?;
-                    let size = u64::from(*count) * 16;
-                    let indirect = self.resolve_indirect(*buffer, *offset, size)?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
+                    let indirect = if *count == 0 {
+                        self.resolve_zero_count_indirect(*buffer, *offset)?
+                    } else {
+                        self.resolve_indirect(*buffer)
+                    };
                     bind_draw_state(
                         &encoder,
                         pipeline,
@@ -309,16 +274,12 @@ impl MetalDevice {
                             &immediate_data,
                             *buffer,
                             *offset + u64::from(draw) * 20,
-                            operation,
-                            command_index,
                         )?;
                     }
                 }
                 RenderCommand::MultiDrawIndirectCount { .. }
                 | RenderCommand::MultiDrawIndexedIndirectCount { .. } => {
-                    return Err(RhiError::Unsupported {
-                        operation: "Metal indirect-count draws are not advertised",
-                    })
+                    unreachable!("core validation rejects Metal indirect-count draws")
                 }
             }
         }
@@ -329,20 +290,26 @@ impl MetalDevice {
     fn make_render_pass(
         &self,
         packet: &RenderPassPacket,
-    ) -> RhiResult<(objc2::rc::Retained<MTLRenderPassDescriptor>, PassSignature)> {
-        let resolved_attachments =
-            validate_render_pass_attachments(&packet.descriptor, &self.info.capabilities, self)?;
+    ) -> objc2::rc::Retained<MTLRenderPassDescriptor> {
         let descriptor = MTLRenderPassDescriptor::new();
         let native_colors = descriptor.colorAttachments();
         for (index, attachment) in packet.descriptor.color_attachments.iter().enumerate() {
             let Some(attachment) = attachment else {
                 continue;
             };
-            let view = self.texture_views.lock().get(attachment.view)?.clone();
-            let resolve = attachment
-                .resolve_target
-                .map(|handle| self.texture_views.lock().get(handle).cloned())
-                .transpose()?;
+            let view = self
+                .texture_views
+                .lock()
+                .get(attachment.view)
+                .expect("core validation requires live render attachment views")
+                .clone();
+            let resolve = attachment.resolve_target.map(|handle| {
+                self.texture_views
+                    .lock()
+                    .get(handle)
+                    .expect("core validation requires live resolve attachment views")
+                    .clone()
+            });
             let native = unsafe { native_colors.objectAtIndexedSubscript(index) };
             native.setTexture(Some(&view.value));
             native.setResolveTexture(resolve.as_ref().map(|value| value.value.as_ref()));
@@ -358,95 +325,83 @@ impl MetalDevice {
             }
         }
         if let Some(attachment) = packet.descriptor.depth_stencil_attachment {
-            let view = self.texture_views.lock().get(attachment.view)?.clone();
+            let view = self
+                .texture_views
+                .lock()
+                .get(attachment.view)
+                .expect("core validation requires live depth-stencil attachment views")
+                .clone();
             configure_depth_attachment(&descriptor, &view, attachment);
         }
-        let query = packet
-            .descriptor
-            .occlusion_query_set
-            .map(|handle| self.query_sets.lock().get(handle).cloned())
-            .transpose()?;
+        let query = packet.descriptor.occlusion_query_set.map(|handle| {
+            self.query_sets
+                .lock()
+                .get(handle)
+                .expect("core validation requires live occlusion query sets")
+                .clone()
+        });
         if let Some(query) = &query {
             descriptor.setVisibilityResultBuffer(Some(&query.buffer.value));
         }
-        let sample_count = resolved_attachments.sample_count;
-        let signature = PassSignature {
-            colors: resolved_attachments
-                .colors
-                .into_iter()
-                .map(|format| format.map(|format| (format, sample_count)))
-                .collect(),
-            depth_stencil: resolved_attachments
-                .depth_stencil
-                .map(|format| (format, sample_count)),
-            multiview_mask: resolved_attachments.multiview_mask,
-            extent: resolved_attachments.extent,
-        };
-        Ok((descriptor, signature))
+        descriptor
     }
 
-    fn resolve_vertex_binding(&self, slice: BufferSlice) -> RhiResult<VertexBinding> {
-        let buffer = self.buffers.lock().get(slice.buffer)?.clone();
-        if !buffer.descriptor.usage.contains(BufferUsages::VERTEX) {
-            return Err(RhiError::UsageMismatch {
-                reason: "vertex binding requires VERTEX usage".to_string(),
-            });
-        }
-        // wgpu already required the offset to be four-byte aligned.
-        validate_vertex_offset(slice.offset)?;
-        let size = slice
-            .size
-            .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
-        require_range(&buffer, slice.offset, size)?;
-        Ok(VertexBinding {
+    fn resolve_vertex_binding(&self, slice: BufferSlice) -> VertexBinding {
+        let buffer = self
+            .buffers
+            .lock()
+            .get(slice.buffer)
+            .expect("core validation requires live vertex buffer handles")
+            .clone();
+        VertexBinding {
             buffer,
             offset: slice.offset,
-        })
+        }
     }
 
-    fn resolve_index_binding(
-        &self,
-        slice: BufferSlice,
-        format: IndexFormat,
-    ) -> RhiResult<IndexBinding> {
-        let buffer = self.buffers.lock().get(slice.buffer)?.clone();
-        if !buffer.descriptor.usage.contains(BufferUsages::INDEX) {
-            return Err(RhiError::UsageMismatch {
-                reason: "index binding requires INDEX usage".to_string(),
-            });
-        }
+    fn resolve_index_binding(&self, slice: BufferSlice, format: IndexFormat) -> IndexBinding {
+        let buffer = self
+            .buffers
+            .lock()
+            .get(slice.buffer)
+            .expect("core validation requires live index buffer handles")
+            .clone();
         let size = slice
             .size
             .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
-        require_range(&buffer, slice.offset, size)?;
-        let alignment = index_size(format);
-        if !slice.offset.is_multiple_of(alignment) || !size.is_multiple_of(alignment) {
-            return Err(RhiError::InvalidDescriptor {
-                object: "index buffer",
-                reason: "range is not index-aligned".to_string(),
-            });
-        }
-        Ok(IndexBinding {
+        IndexBinding {
             buffer,
             offset: slice.offset,
             size,
             format,
-        })
+        }
     }
 
-    fn resolve_indirect(
+    fn resolve_indirect(&self, handle: acacia_rhi::BufferHandle) -> NativeBuffer {
+        self.buffers
+            .lock()
+            .get(handle)
+            .expect("core validation requires live indirect buffer handles")
+            .clone()
+    }
+
+    fn resolve_zero_count_indirect(
         &self,
         handle: acacia_rhi::BufferHandle,
         offset: u64,
-        size: u64,
     ) -> RhiResult<NativeBuffer> {
         let buffer = self.buffers.lock().get(handle)?.clone();
-        if !buffer.descriptor.usage.contains(BufferUsages::INDIRECT) || !offset.is_multiple_of(4) {
+        if !buffer.descriptor.usage.contains(BufferUsages::INDIRECT) {
             return Err(RhiError::UsageMismatch {
                 reason: "indirect buffer usage or alignment is invalid".to_string(),
             });
         }
-        require_range(&buffer, offset, size)?;
+        if offset > buffer.descriptor.size {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer binding",
+                reason: "range is out of bounds".to_string(),
+            });
+        }
         Ok(buffer)
     }
 
@@ -461,15 +416,14 @@ impl MetalDevice {
         immediate_data: &[u8],
         indirect_handle: acacia_rhi::BufferHandle,
         offset: u64,
-        operation: usize,
-        command_index: usize,
     ) -> RhiResult<()> {
-        let pipeline = require_pipeline(pipeline, operation, command_index)?;
+        let pipeline = pipeline
+            .as_ref()
+            .expect("core validation requires an active pipeline");
         let index = index_buffer
             .as_ref()
-            .ok_or_else(|| invalid(operation, command_index, "indexed draw has no index buffer"))?;
-        validate_strip_index_format(pipeline, index)?;
-        let indirect = self.resolve_indirect(indirect_handle, offset, 20)?;
+            .expect("core validation requires an index buffer for indexed draws");
+        let indirect = self.resolve_indirect(indirect_handle);
         bind_draw_state(encoder, pipeline, groups, vertex_buffers, immediate_data)?;
         unsafe {
             encoder.drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset(primitive_type(pipeline.descriptor.primitive.topology), index_type(index.format), &index.buffer.value, index.offset as usize, &indirect.value, offset as usize);

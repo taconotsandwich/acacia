@@ -1,5 +1,6 @@
 mod common;
 mod compute;
+mod pass;
 mod resolver;
 mod submission;
 mod transfer;
@@ -35,6 +36,7 @@ mod pipeline {
 mod render {
     mod attachments;
     mod commands;
+    mod draw;
     mod state;
 
     pub use attachments::{validate_render_pass_attachments, ResolvedRenderPassAttachments};
@@ -84,11 +86,23 @@ pub(crate) use pipeline::{
 #[path = "tests/binding.rs"]
 mod binding_tests;
 #[cfg(test)]
+#[path = "tests/command_support.rs"]
+mod command_test_support;
+#[cfg(test)]
+#[path = "tests/pass_bindings.rs"]
+mod pass_binding_tests;
+#[cfg(test)]
+#[path = "tests/pass_buffers.rs"]
+mod pass_buffer_tests;
+#[cfg(test)]
 #[path = "tests/pass.rs"]
 mod pass_tests;
 #[cfg(test)]
 #[path = "tests/pipeline.rs"]
 mod pipeline_tests;
+#[cfg(test)]
+#[path = "tests/render_commands.rs"]
+mod render_command_tests;
 #[cfg(test)]
 #[path = "tests/resolver.rs"]
 mod resolver_tests;

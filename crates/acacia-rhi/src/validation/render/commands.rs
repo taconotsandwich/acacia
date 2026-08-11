@@ -1,22 +1,28 @@
 use crate::{
-    GraphicsCapabilities, GraphicsFeatures, ObjectKind, QueryType, RenderCommand, RhiResult,
+    GraphicsCapabilities, GraphicsFeatures, QueryType, RenderCommand, RenderPassPacket, RhiResult,
 };
 
-use super::{attachments::validate_attachments, state::require_index_buffer};
-use crate::validation::common::{
-    invalid, require_feature, require_live, require_pipeline, validate_immediate_data,
-    validate_indirect_buffer, validate_slice,
+use super::{
+    attachments::validate_attachments,
+    draw::{
+        validate_blend_constant, validate_counted_draw, validate_draw_ranges,
+        validate_index_buffer, validate_indirect_draw, validate_multi_draw, validate_scissor,
+        validate_vertex_buffer, validate_viewport,
+    },
+    state::RenderState,
 };
-use crate::validation::ValidationResolver;
+use crate::validation::{
+    common::{invalid, require_feature, validate_indirect_offset},
+    ValidationResolver,
+};
 
 pub(in crate::validation) fn validate_render(
     operation: usize,
-    packet: &crate::RenderPassPacket,
+    packet: &RenderPassPacket,
     capabilities: &GraphicsCapabilities,
     resolver: &dyn ValidationResolver,
 ) -> RhiResult<()> {
-    validate_attachments(operation, packet, capabilities, resolver)?;
-
+    let attachments = validate_attachments(operation, packet, capabilities, resolver)?;
     let occlusion_query = packet
         .descriptor
         .occlusion_query_set
@@ -33,51 +39,40 @@ pub(in crate::validation) fn validate_render(
         ));
     }
 
-    let mut has_pipeline = false;
-    let mut has_index_buffer = false;
+    let mut state = RenderState::new(capabilities);
     let mut occlusion_query_active = false;
     for (command_index, command) in packet.commands.iter().enumerate() {
         let command_position = Some(command_index);
         match command {
             RenderCommand::SetPipeline(handle) => {
-                require_live(
-                    operation,
-                    command_position,
-                    ObjectKind::RenderPipeline,
-                    *handle,
-                )?;
-                has_pipeline = true;
+                state.set_pipeline(operation, command_position, *handle, &attachments, resolver)?
             }
             RenderCommand::SetBindGroup {
-                index, bind_group, ..
-            } => {
-                if *index >= capabilities.limits.max_bind_groups {
-                    return Err(invalid(
-                        operation,
-                        command_position,
-                        "bind group index exceeds the device limit",
-                    ));
-                }
-                require_live(
+                index,
+                bind_group,
+                dynamic_offsets,
+            } => state.set_bind_group(
+                operation,
+                command_position,
+                *index,
+                *bind_group,
+                dynamic_offsets,
+                resolver,
+            )?,
+            RenderCommand::SetVertexBuffer { slot, slice } => {
+                validate_vertex_buffer(
                     operation,
                     command_position,
-                    ObjectKind::BindGroup,
-                    *bind_group,
+                    *slot,
+                    *slice,
+                    capabilities,
+                    resolver,
                 )?;
+                state.set_vertex_buffer(*slot);
             }
-            RenderCommand::SetVertexBuffer { slot, slice } => {
-                if *slot >= capabilities.limits.max_vertex_buffers {
-                    return Err(invalid(
-                        operation,
-                        command_position,
-                        "vertex buffer slot exceeds the device limit",
-                    ));
-                }
-                validate_slice(operation, command_position, *slice)?;
-            }
-            RenderCommand::SetIndexBuffer { slice, .. } => {
-                validate_slice(operation, command_position, *slice)?;
-                has_index_buffer = true;
+            RenderCommand::SetIndexBuffer { slice, format } => {
+                validate_index_buffer(operation, command_position, *slice, *format, resolver)?;
+                state.set_index_buffer(*format);
             }
             RenderCommand::SetViewport {
                 x,
@@ -86,22 +81,33 @@ pub(in crate::validation) fn validate_render(
                 height,
                 min_depth,
                 max_depth,
-            } => {
-                if ![*x, *y, *width, *height, *min_depth, *max_depth]
-                    .into_iter()
-                    .all(f32::is_finite)
-                    || *width < 0.0
-                    || *height < 0.0
-                    || !(0.0..=1.0).contains(min_depth)
-                    || !(0.0..=1.0).contains(max_depth)
-                    || min_depth > max_depth
-                {
-                    return Err(invalid(operation, command_position, "viewport is invalid"));
-                }
+            } => validate_viewport(
+                operation,
+                command_position,
+                [*x, *y, *width, *height, *min_depth, *max_depth],
+                capabilities.limits.max_texture_dimension_2d,
+            )?,
+            RenderCommand::SetScissorRect {
+                x,
+                y,
+                width,
+                height,
+            } => validate_scissor(
+                operation,
+                command_position,
+                [*x, *y, *width, *height],
+                attachments.extent,
+            )?,
+            RenderCommand::SetBlendConstant(color) => {
+                validate_blend_constant(operation, command_position, *color)?;
             }
-            RenderCommand::SetImmediateData { offset, data } => {
-                validate_immediate_data(operation, command_position, *offset, data, capabilities)?;
-            }
+            RenderCommand::SetImmediateData { offset, data } => state.validate_immediate_data(
+                operation,
+                command_position,
+                *offset,
+                data,
+                capabilities,
+            )?,
             RenderCommand::BeginOcclusionQuery(index) => {
                 if occlusion_query.is_none() || occlusion_query_active {
                     return Err(invalid(
@@ -132,52 +138,175 @@ pub(in crate::validation) fn validate_render(
                 }
                 occlusion_query_active = false;
             }
-            RenderCommand::Draw { .. } | RenderCommand::DrawIndirect { .. } => {
-                require_pipeline(operation, command_position, has_pipeline)?;
-                validate_indirect_buffer(operation, command_position, command)?;
-            }
-            RenderCommand::DrawIndexed { .. } | RenderCommand::DrawIndexedIndirect { .. } => {
-                require_pipeline(operation, command_position, has_pipeline)?;
-                require_index_buffer(operation, command_position, has_index_buffer)?;
-                validate_indirect_buffer(operation, command_position, command)?;
-            }
-            RenderCommand::MultiDrawIndirect { .. }
-            | RenderCommand::MultiDrawIndexedIndirect { .. } => {
-                require_feature(
+            RenderCommand::Draw {
+                vertices,
+                instances,
+            } => {
+                state.validate_draw_prerequisites(operation, command_position, false)?;
+                validate_draw_ranges(
                     operation,
                     command_position,
-                    capabilities.features,
-                    GraphicsFeatures::MULTI_DRAW_INDIRECT,
-                    "MULTI_DRAW_INDIRECT",
+                    &[vertices.clone(), instances.clone()],
                 )?;
-                require_pipeline(operation, command_position, has_pipeline)?;
-                if matches!(command, RenderCommand::MultiDrawIndexedIndirect { .. }) {
-                    require_index_buffer(operation, command_position, has_index_buffer)?;
-                }
-                validate_indirect_buffer(operation, command_position, command)?;
+                state.validate_draw(operation, command_position, false)?;
             }
-            RenderCommand::MultiDrawIndirectCount { .. }
-            | RenderCommand::MultiDrawIndexedIndirectCount { .. } => {
-                require_feature(
+            RenderCommand::DrawIndexed {
+                indices, instances, ..
+            } => {
+                state.validate_draw_prerequisites(operation, command_position, true)?;
+                validate_draw_ranges(
                     operation,
                     command_position,
-                    capabilities.features,
-                    GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
-                    "MULTI_DRAW_INDIRECT_COUNT",
+                    &[indices.clone(), instances.clone()],
                 )?;
-                require_pipeline(operation, command_position, has_pipeline)?;
-                if matches!(command, RenderCommand::MultiDrawIndexedIndirectCount { .. }) {
-                    require_index_buffer(operation, command_position, has_index_buffer)?;
-                }
-                validate_indirect_buffer(operation, command_position, command)?;
+                state.validate_draw(operation, command_position, true)?;
             }
-            RenderCommand::SetScissorRect { .. }
-            | RenderCommand::SetBlendConstant(_)
-            | RenderCommand::SetStencilReference(_) => {}
+            RenderCommand::DrawIndirect { buffer, offset } => {
+                state.validate_draw_prerequisites(operation, command_position, false)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                state.validate_draw(operation, command_position, false)?;
+                validate_indirect_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    16,
+                    resolver,
+                )?;
+            }
+            RenderCommand::DrawIndexedIndirect { buffer, offset } => {
+                state.validate_draw_prerequisites(operation, command_position, true)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                state.validate_draw(operation, command_position, true)?;
+                validate_indirect_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    20,
+                    resolver,
+                )?;
+            }
+            RenderCommand::MultiDrawIndirect {
+                buffer,
+                offset,
+                count,
+            } => {
+                require_multi_draw(operation, command_position, capabilities, false)?;
+                state.validate_draw_prerequisites(operation, command_position, false)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                state.validate_draw(operation, command_position, false)?;
+                validate_multi_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    *count,
+                    16,
+                    resolver,
+                )?;
+            }
+            RenderCommand::MultiDrawIndexedIndirect {
+                buffer,
+                offset,
+                count,
+            } => {
+                require_multi_draw(operation, command_position, capabilities, false)?;
+                state.validate_draw_prerequisites(operation, command_position, true)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                if *count != 0 {
+                    state.validate_draw(operation, command_position, true)?;
+                }
+                validate_multi_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    *count,
+                    20,
+                    resolver,
+                )?;
+            }
+            RenderCommand::MultiDrawIndirectCount {
+                buffer,
+                offset,
+                count_buffer,
+                count_buffer_offset,
+                max_count,
+            } => {
+                require_multi_draw(operation, command_position, capabilities, true)?;
+                state.validate_draw_prerequisites(operation, command_position, false)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                validate_indirect_offset(
+                    operation,
+                    command_position,
+                    *count_buffer,
+                    *count_buffer_offset,
+                )?;
+                state.validate_draw(operation, command_position, false)?;
+                validate_counted_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    *count_buffer,
+                    *count_buffer_offset,
+                    *max_count,
+                    16,
+                    resolver,
+                )?;
+            }
+            RenderCommand::MultiDrawIndexedIndirectCount {
+                buffer,
+                offset,
+                count_buffer,
+                count_buffer_offset,
+                max_count,
+            } => {
+                require_multi_draw(operation, command_position, capabilities, true)?;
+                state.validate_draw_prerequisites(operation, command_position, true)?;
+                validate_indirect_offset(operation, command_position, *buffer, *offset)?;
+                validate_indirect_offset(
+                    operation,
+                    command_position,
+                    *count_buffer,
+                    *count_buffer_offset,
+                )?;
+                state.validate_draw(operation, command_position, true)?;
+                validate_counted_draw(
+                    operation,
+                    command_position,
+                    *buffer,
+                    *offset,
+                    *count_buffer,
+                    *count_buffer_offset,
+                    *max_count,
+                    20,
+                    resolver,
+                )?;
+            }
+            RenderCommand::SetStencilReference(_) => {}
         }
     }
     if occlusion_query_active {
         return Err(invalid(operation, None, "occlusion query was not ended"));
     }
     Ok(())
+}
+
+fn require_multi_draw(
+    operation: usize,
+    command: Option<usize>,
+    capabilities: &GraphicsCapabilities,
+    counted: bool,
+) -> RhiResult<()> {
+    let (feature, name) = if counted {
+        (
+            GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
+            "MULTI_DRAW_INDIRECT_COUNT",
+        )
+    } else {
+        (GraphicsFeatures::MULTI_DRAW_INDIRECT, "MULTI_DRAW_INDIRECT")
+    };
+    require_feature(operation, command, capabilities.features, feature, name)
 }

@@ -1,16 +1,17 @@
 use std::sync::Arc;
 
 use crate::{
-    BindGroupHandle, BufferDescriptor, BufferHandle, BufferUsages, ComputePipelineHandle, Extent3d,
-    Handle, MemoryIntent, ObjectKind, QuerySetDescriptor, QuerySetHandle, QueryType,
-    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureHandle, TextureUsages, TextureViewHandle,
+    BindGroupHandle, BufferDescriptor, BufferHandle, BufferUsages, ComputePipelineDescriptor,
+    ComputePipelineHandle, Extent3d, Handle, MemoryIntent, ObjectKind, QuerySetDescriptor,
+    QuerySetHandle, QueryType, RenderPipelineDescriptor, RenderPipelineHandle, RhiError, RhiResult,
+    SamplerHandle, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle,
+    TextureUsages, TextureViewHandle,
 };
 
 use super::resolver::{
     ResolvedBindGroup, ResolvedBindGroupLayout, ResolvedBuffer, ResolvedComputePipeline,
     ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
-    ResolvedTextureView, ValidationResolver,
+    ResolvedTextureView, ShaderBindingRequirement, ValidationResolver,
 };
 
 /// A resolver holding many records, so a test can build the exact set of
@@ -23,6 +24,9 @@ pub(crate) struct TestResolver {
     buffers: Vec<ResolvedBuffer>,
     textures: Vec<ResolvedTexture>,
     texture_views: Vec<ResolvedTextureView>,
+    bind_groups: Vec<ResolvedBindGroup>,
+    render_pipelines: Vec<ResolvedRenderPipeline>,
+    compute_pipelines: Vec<ResolvedComputePipeline>,
     query_sets: Vec<ResolvedQuerySet>,
 }
 
@@ -73,6 +77,35 @@ impl TestResolver {
             }),
         });
         slot(self.query_sets.len() - 1)
+    }
+
+    pub(crate) fn add_bind_group(&mut self, group: ResolvedBindGroup) -> BindGroupHandle {
+        self.bind_groups.push(group);
+        slot(self.bind_groups.len() - 1)
+    }
+
+    pub(crate) fn add_render_pipeline(
+        &mut self,
+        descriptor: RenderPipelineDescriptor,
+        binding_requirements: Vec<ShaderBindingRequirement>,
+    ) -> RenderPipelineHandle {
+        self.render_pipelines.push(ResolvedRenderPipeline {
+            descriptor: Arc::new(descriptor),
+            binding_requirements: binding_requirements.into(),
+        });
+        slot(self.render_pipelines.len() - 1)
+    }
+
+    pub(crate) fn add_compute_pipeline(
+        &mut self,
+        descriptor: ComputePipelineDescriptor,
+        binding_requirements: Vec<ShaderBindingRequirement>,
+    ) -> ComputePipelineHandle {
+        self.compute_pipelines.push(ResolvedComputePipeline {
+            descriptor: Arc::new(descriptor),
+            binding_requirements: binding_requirements.into(),
+        });
+        slot(self.compute_pipelines.len() - 1)
     }
 }
 
@@ -136,7 +169,7 @@ impl ValidationResolver for TestResolver {
     }
 
     fn resolve_bind_group(&self, h: BindGroupHandle) -> RhiResult<ResolvedBindGroup> {
-        absent(h, ObjectKind::BindGroup)
+        lookup(&self.bind_groups, h, ObjectKind::BindGroup)
     }
 
     fn resolve_bind_group_layout(
@@ -150,14 +183,14 @@ impl ValidationResolver for TestResolver {
         &self,
         h: RenderPipelineHandle,
     ) -> RhiResult<ResolvedRenderPipeline> {
-        absent(h, ObjectKind::RenderPipeline)
+        lookup(&self.render_pipelines, h, ObjectKind::RenderPipeline)
     }
 
     fn resolve_compute_pipeline(
         &self,
         h: ComputePipelineHandle,
     ) -> RhiResult<ResolvedComputePipeline> {
-        absent(h, ObjectKind::ComputePipeline)
+        lookup(&self.compute_pipelines, h, ObjectKind::ComputePipeline)
     }
 
     fn resolve_query_set(&self, h: QuerySetHandle) -> RhiResult<ResolvedQuerySet> {

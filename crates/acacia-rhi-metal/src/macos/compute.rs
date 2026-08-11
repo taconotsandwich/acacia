@@ -1,13 +1,10 @@
-use acacia_rhi::{BufferUsages, ComputeCommand, ComputePassPacket, RhiError, RhiResult};
+use acacia_rhi::{ComputeCommand, ComputePassPacket, RhiError, RhiResult};
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandEncoder, MTLComputeCommandEncoder, MTLSize};
 
 use super::{
-    bindings::{
-        bind_compute_resources, validate_bound_groups, validate_immediate_range,
-        write_immediate_data, BoundGroup,
-    },
+    bindings::{bind_compute_resources, write_immediate_data, BoundGroup},
     device::MetalDevice,
     resources::NativeComputePipeline,
 };
@@ -17,13 +14,7 @@ impl MetalDevice {
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &ComputePassPacket,
-        operation: usize,
     ) -> RhiResult<()> {
-        if packet.timestamp_writes.is_some() {
-            return Err(RhiError::Unsupported {
-                operation: "Metal timestamp writes are not advertised",
-            });
-        }
         let encoder =
             command_buffer
                 .computeCommandEncoder()
@@ -36,10 +27,15 @@ impl MetalDevice {
         let mut pipeline: Option<NativeComputePipeline> = None;
         let mut groups = vec![None; self.info.capabilities.limits.max_bind_groups as usize];
         let mut immediates = Vec::new();
-        for (command_index, command) in packet.commands.iter().enumerate() {
+        for command in &packet.commands {
             match command {
                 ComputeCommand::SetPipeline(handle) => {
-                    let selected = self.compute_pipelines.lock().get(*handle)?.clone();
+                    let selected = self
+                        .compute_pipelines
+                        .lock()
+                        .get(*handle)
+                        .expect("core validation requires live compute pipeline handles")
+                        .clone();
                     encoder.setComputePipelineState(&selected.value);
                     immediates.resize(
                         immediates
@@ -54,52 +50,25 @@ impl MetalDevice {
                     bind_group,
                     dynamic_offsets,
                 } => {
-                    let group = self.bind_groups.lock().get(*bind_group)?.clone();
-                    let bound = BoundGroup::new(group, dynamic_offsets)?;
-                    let destination = groups.get_mut(*index as usize).ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "bind group index exceeds the device limit",
-                        )
-                    })?;
+                    let group = self
+                        .bind_groups
+                        .lock()
+                        .get(*bind_group)
+                        .expect("core validation requires live bind group handles")
+                        .clone();
+                    let bound = BoundGroup::new(group, dynamic_offsets);
+                    let destination = groups
+                        .get_mut(*index as usize)
+                        .expect("core validation bounds bind group indices");
                     *destination = Some(bound);
                 }
                 ComputeCommand::SetImmediateData { offset, data } => {
-                    // wgpu required an active pipeline and bounded the write by
-                    // its layout; this backend only checked the device limit.
-                    let size = pipeline
-                        .as_ref()
-                        .ok_or_else(|| {
-                            invalid(
-                                operation,
-                                command_index,
-                                "command requires an active pipeline",
-                            )
-                        })?
-                        .descriptor
-                        .immediate_data_size;
-                    validate_immediate_range(size, *offset, data.len())?;
-                    write_immediate_data(
-                        &mut immediates,
-                        self.info.capabilities.limits.max_immediate_data_size,
-                        *offset,
-                        data,
-                    )?;
+                    write_immediate_data(&mut immediates, *offset, data);
                 }
                 ComputeCommand::DispatchWorkgroups(counts) => {
-                    let pipeline = pipeline.as_ref().ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "dispatch requires an active pipeline",
-                        )
-                    })?;
-                    validate_bound_groups(
-                        &pipeline.descriptor.bind_group_layouts,
-                        &pipeline.binding_requirements,
-                        &groups,
-                    )?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
                     bind_compute_resources(
                         &encoder,
                         &pipeline.abi,
@@ -117,30 +86,15 @@ impl MetalDevice {
                     );
                 }
                 ComputeCommand::DispatchWorkgroupsIndirect { buffer, offset } => {
-                    let pipeline = pipeline.as_ref().ok_or_else(|| {
-                        invalid(
-                            operation,
-                            command_index,
-                            "dispatch requires an active pipeline",
-                        )
-                    })?;
-                    let buffer = self.buffers.lock().get(*buffer)?.clone();
-                    if !buffer.descriptor.usage.contains(BufferUsages::INDIRECT)
-                        || offset
-                            .checked_add(12)
-                            .is_none_or(|end| end > buffer.descriptor.size)
-                    {
-                        return Err(invalid(
-                            operation,
-                            command_index,
-                            "indirect dispatch range or usage is invalid",
-                        ));
-                    }
-                    validate_bound_groups(
-                        &pipeline.descriptor.bind_group_layouts,
-                        &pipeline.binding_requirements,
-                        &groups,
-                    )?;
+                    let pipeline = pipeline
+                        .as_ref()
+                        .expect("core validation requires an active pipeline");
+                    let buffer = self
+                        .buffers
+                        .lock()
+                        .get(*buffer)
+                        .expect("core validation requires live indirect buffer handles")
+                        .clone();
                     bind_compute_resources(
                         &encoder,
                         &pipeline.abi,
@@ -163,13 +117,5 @@ fn mtl_size(value: [u32; 3]) -> MTLSize {
         width: value[0] as usize,
         height: value[1] as usize,
         depth: value[2] as usize,
-    }
-}
-
-fn invalid(operation: usize, command: usize, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidCommand {
-        operation,
-        command: Some(command),
-        reason: reason.into(),
     }
 }

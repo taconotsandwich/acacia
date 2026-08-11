@@ -22,7 +22,6 @@ impl MetalDevice {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
-        let mut operation_index = 0;
         for command_packet in &submission.packets {
             for operation in &command_packet.operations {
                 match operation {
@@ -30,13 +29,12 @@ impl MetalDevice {
                         self.encode_transfer(&command_buffer, packet, &mut staging)?;
                     }
                     FrameOperation::Compute(packet) => {
-                        self.encode_compute(&command_buffer, packet, operation_index)?;
+                        self.encode_compute(&command_buffer, packet)?;
                     }
                     FrameOperation::Render(packet) => {
-                        self.encode_render(&command_buffer, packet, operation_index)?;
+                        self.encode_render(&command_buffer, packet)?;
                     }
                 }
-                operation_index += 1;
             }
         }
         let id = {

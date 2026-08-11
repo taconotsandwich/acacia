@@ -94,13 +94,15 @@ pub(super) fn validate_attachments(
     packet: &RenderPassPacket,
     capabilities: &GraphicsCapabilities,
     resolver: &dyn ValidationResolver,
-) -> RhiResult<()> {
-    validate_render_pass_attachments(&packet.descriptor, capabilities, resolver)?;
+) -> RhiResult<ResolvedRenderPassAttachments> {
+    let attachments = validate_render_pass_attachments(&packet.descriptor, capabilities, resolver)?;
     validate_timestamps(
         operation,
         packet.descriptor.timestamp_writes,
         capabilities.features,
-    )
+        resolver,
+    )?;
+    Ok(attachments)
 }
 
 fn attachment_info(

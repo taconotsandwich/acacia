@@ -1,7 +1,9 @@
 use crate::{
-    GraphicsCapabilities, GraphicsFeatures, ObjectKind, RenderCommand, RhiError, RhiResult,
-    TimestampWrites,
+    BufferHandle, BufferSlice, BufferUsages, GraphicsCapabilities, GraphicsFeatures, ObjectKind,
+    QueryType, RhiError, RhiResult, TimestampWrites,
 };
+
+use super::resolver::{ResolvedBuffer, ValidationResolver};
 
 pub(super) fn invalid(
     operation: usize,
@@ -141,32 +143,36 @@ pub(super) fn require_range(
     }
 }
 
-pub(super) fn require_pipeline(
+pub(super) fn validate_buffer_slice(
     operation: usize,
     command: Option<usize>,
-    present: bool,
-) -> RhiResult<()> {
-    if present {
-        Ok(())
-    } else {
-        Err(invalid(
-            operation,
-            command,
-            "draw or dispatch has no pipeline",
-        ))
-    }
-}
-
-pub(super) fn validate_slice(
-    operation: usize,
-    command: Option<usize>,
-    slice: crate::BufferSlice,
-) -> RhiResult<()> {
+    slice: BufferSlice,
+    usage: BufferUsages,
+    resolver: &dyn ValidationResolver,
+) -> RhiResult<u64> {
     require_live(operation, command, ObjectKind::Buffer, slice.buffer)?;
     if let Some(size) = slice.size {
         require_range(operation, command, slice.offset, size)?;
     }
-    Ok(())
+    let buffer = resolver.resolve_buffer(slice.buffer)?;
+    require_buffer_not_mapped(operation, command, &buffer)?;
+    require_usage(buffer.descriptor.usage, usage, "buffer slice")?;
+    let size = slice
+        .size
+        .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
+    if slice.offset > buffer.descriptor.size
+        || slice
+            .offset
+            .checked_add(size)
+            .is_none_or(|end| end > buffer.descriptor.size)
+    {
+        return Err(invalid(
+            operation,
+            command,
+            "buffer slice range is empty, overflowing, or out of bounds",
+        ));
+    }
+    Ok(size)
 }
 
 pub(super) fn validate_immediate_data(
@@ -175,6 +181,7 @@ pub(super) fn validate_immediate_data(
     offset: u32,
     data: &[u8],
     capabilities: &GraphicsCapabilities,
+    pipeline_size: Option<u32>,
 ) -> RhiResult<()> {
     require_feature(
         operation,
@@ -187,7 +194,24 @@ pub(super) fn validate_immediate_data(
         .checked_add(data.len() as u64)
         .filter(|end| *end <= u64::from(capabilities.limits.max_immediate_data_size));
     if offset.is_multiple_of(4) && data.len().is_multiple_of(4) && end.is_some() {
-        Ok(())
+        let total = pipeline_size.ok_or_else(|| {
+            invalid(
+                operation,
+                command,
+                "draw, dispatch, or immediate data command has no active pipeline",
+            )
+        })?;
+        let length = u32::try_from(data.len())
+            .map_err(|_| invalid(operation, command, "immediate data is too large"))?;
+        if length == 0 || offset.checked_add(length).is_none_or(|end| end > total) {
+            Err(invalid(
+                operation,
+                command,
+                "immediate data range is empty, unaligned, overflowing, or outside the pipeline layout",
+            ))
+        } else {
+            Ok(())
+        }
     } else {
         Err(invalid(
             operation,
@@ -197,45 +221,68 @@ pub(super) fn validate_immediate_data(
     }
 }
 
-pub(super) fn validate_indirect_buffer(
+pub(super) fn validate_indirect_offset(
     operation: usize,
-    command_position: Option<usize>,
-    command: &RenderCommand,
+    command: Option<usize>,
+    buffer: BufferHandle,
+    offset: u64,
 ) -> RhiResult<()> {
-    let handles = match command {
-        RenderCommand::DrawIndirect { buffer, offset }
-        | RenderCommand::DrawIndexedIndirect { buffer, offset }
-        | RenderCommand::MultiDrawIndirect { buffer, offset, .. }
-        | RenderCommand::MultiDrawIndexedIndirect { buffer, offset, .. } => {
-            vec![(*buffer, *offset)]
-        }
-        RenderCommand::MultiDrawIndirectCount {
-            buffer,
-            offset,
-            count_buffer,
-            count_buffer_offset,
-            ..
-        }
-        | RenderCommand::MultiDrawIndexedIndirectCount {
-            buffer,
-            offset,
-            count_buffer,
-            count_buffer_offset,
-            ..
-        } => vec![(*buffer, *offset), (*count_buffer, *count_buffer_offset)],
-        _ => Vec::new(),
-    };
-    for (buffer, offset) in handles {
-        require_live(operation, command_position, ObjectKind::Buffer, buffer)?;
-        require_aligned(operation, command_position, offset, 4, "indirect offset")?;
+    require_live(operation, command, ObjectKind::Buffer, buffer)?;
+    require_aligned(operation, command, offset, 4, "indirect offset")?;
+    Ok(())
+}
+
+pub(super) fn validate_indirect_buffer_range(
+    operation: usize,
+    command: Option<usize>,
+    buffer: BufferHandle,
+    offset: u64,
+    size: u64,
+    resolver: &dyn ValidationResolver,
+) -> RhiResult<()> {
+    validate_indirect_offset(operation, command, buffer, offset)?;
+    let buffer = resolver.resolve_buffer(buffer)?;
+    require_buffer_not_mapped(operation, command, &buffer)?;
+    require_usage(
+        buffer.descriptor.usage,
+        BufferUsages::INDIRECT,
+        "buffer operation",
+    )?;
+    if size == 0
+        || offset
+            .checked_add(size)
+            .is_none_or(|end| end > buffer.descriptor.size)
+    {
+        return Err(invalid(
+            operation,
+            command,
+            "buffer operation range is empty, overflowing, or out of bounds",
+        ));
     }
     Ok(())
+}
+
+pub(super) fn require_buffer_not_mapped(
+    operation: usize,
+    command: Option<usize>,
+    buffer: &ResolvedBuffer,
+) -> RhiResult<()> {
+    if buffer.mapped {
+        Err(invalid(
+            operation,
+            command,
+            "submission references a buffer with an active readback",
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 pub(super) fn validate_timestamps(
     operation: usize,
     writes: Option<TimestampWrites>,
     features: GraphicsFeatures,
+    resolver: &dyn ValidationResolver,
 ) -> RhiResult<()> {
     let Some(writes) = writes else {
         return Ok(());
@@ -253,6 +300,33 @@ pub(super) fn validate_timestamps(
             operation,
             None,
             "timestamp writes contain no query index",
+        ));
+    }
+    let query = resolver.resolve_query_set(writes.query_set)?;
+    if query.descriptor.ty != QueryType::Timestamp {
+        return Err(invalid(
+            operation,
+            None,
+            "pass timestamps require a timestamp query set",
+        ));
+    }
+    for index in [writes.beginning_of_pass, writes.end_of_pass]
+        .into_iter()
+        .flatten()
+    {
+        if index >= query.descriptor.count {
+            return Err(invalid(
+                operation,
+                None,
+                "timestamp query index is out of bounds",
+            ));
+        }
+    }
+    if writes.beginning_of_pass.is_some() && writes.beginning_of_pass == writes.end_of_pass {
+        return Err(invalid(
+            operation,
+            None,
+            "beginning and end pass timestamps must use different queries",
         ));
     }
     Ok(())
