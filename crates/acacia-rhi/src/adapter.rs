@@ -14,6 +14,9 @@ pub struct BackendId(u64);
 impl BackendId {
     pub const WGPU: Self = Self(u64::from_be_bytes(*b"WGPU\0\0\0\0"));
     pub const METAL: Self = Self(u64::from_be_bytes(*b"METAL\0\0\0"));
+    /// Names the graphics API, not the crate that speaks it: an artifact tagged
+    /// this way is SPIR-V for Vulkan, whoever loads it.
+    pub const VULKAN: Self = Self(u64::from_be_bytes(*b"VULKAN\0\0"));
 
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
@@ -421,6 +424,8 @@ impl Default for AdapterSelection {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::{
         AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GraphicsFeatures,
         GRAPHICS_FEATURE_NAMES,
@@ -439,9 +444,12 @@ mod tests {
 
     #[test]
     fn backend_ids_are_stable_and_nonzero() {
-        assert_ne!(BackendId::WGPU.get(), 0);
-        assert_ne!(BackendId::METAL.get(), 0);
-        assert_ne!(BackendId::WGPU, BackendId::METAL);
+        let ids = [BackendId::WGPU, BackendId::METAL, BackendId::VULKAN];
+        for id in ids {
+            assert_ne!(id.get(), 0);
+        }
+        let distinct = ids.iter().map(|id| id.get()).collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), ids.len());
     }
 
     #[test]

@@ -38,6 +38,8 @@ pub struct ArtifactFormatId(u64);
 impl ArtifactFormatId {
     pub const WGPU_WGSL: Self = Self(u64::from_be_bytes(*b"WGSL\0\0\0\0"));
     pub const METAL_LIBRARY: Self = Self(u64::from_be_bytes(*b"MTLB\0\0\0\0"));
+    /// A SPIR-V module, as words in the module's own little-endian byte order.
+    pub const SPIR_V: Self = Self(u64::from_be_bytes(*b"SPRV\0\0\0\0"));
 
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
@@ -155,7 +157,7 @@ impl<E> ShaderAbi<E> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::{collections::BTreeSet, sync::Arc};
 
     use crate::{
         ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry,
@@ -172,6 +174,23 @@ mod tests {
             backend_abi: Arc::from([2]),
         };
         assert_eq!(artifact.format.get(), 7);
+    }
+
+    #[test]
+    fn declared_artifact_formats_are_distinct_and_nonzero() {
+        let formats = [
+            ArtifactFormatId::WGPU_WGSL,
+            ArtifactFormatId::METAL_LIBRARY,
+            ArtifactFormatId::SPIR_V,
+        ];
+        for format in formats {
+            assert!(ArtifactFormatId::new(format.get()).is_some());
+        }
+        let distinct = formats
+            .iter()
+            .map(|format| format.get())
+            .collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), formats.len());
     }
 
     #[test]
