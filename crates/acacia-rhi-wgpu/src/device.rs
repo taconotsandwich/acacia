@@ -4,6 +4,7 @@ use std::{
 };
 
 use acacia_rhi::{
+    table::Table,
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
@@ -16,7 +17,7 @@ use acacia_rhi::{
 };
 use parking_lot::Mutex;
 
-use crate::{shader_artifact::ShaderMetadata, table::Table};
+use crate::shader_artifact::ShaderMetadata;
 
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {

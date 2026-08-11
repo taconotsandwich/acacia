@@ -16,7 +16,6 @@ mod resource_validation;
 mod resources;
 mod submission;
 mod surface;
-mod table;
 mod transfer;
 mod transfer_formats;
 mod transfer_layout;

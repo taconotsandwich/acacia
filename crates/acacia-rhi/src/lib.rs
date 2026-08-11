@@ -18,6 +18,8 @@ pub mod resource;
 pub mod shader;
 pub mod surface;
 #[doc(hidden)]
+pub mod table;
+#[doc(hidden)]
 pub mod validation;
 
 pub use access::{

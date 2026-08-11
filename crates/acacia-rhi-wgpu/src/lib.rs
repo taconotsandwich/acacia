@@ -17,7 +17,6 @@ mod resources;
 mod shader_artifact;
 mod shader_reflection;
 mod surface;
-mod table;
 
 #[cfg(test)]
 mod headless_tests;

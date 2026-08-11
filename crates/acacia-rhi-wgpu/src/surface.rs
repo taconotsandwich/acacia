@@ -350,9 +350,7 @@ fn surface_backend_error(code: &'static str, error: impl std::fmt::Display) -> R
 
 #[cfg(test)]
 mod tests {
-    use acacia_rhi::{ObjectKind, SurfaceFrameHandle};
-
-    use crate::table::Table;
+    use acacia_rhi::{table::Table, ObjectKind, SurfaceFrameHandle};
 
     #[test]
     fn surface_frame_token_is_move_only_at_the_table_boundary() {

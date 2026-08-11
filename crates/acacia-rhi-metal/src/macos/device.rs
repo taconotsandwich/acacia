@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
-    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    table::Table, AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
     ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
     PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
@@ -14,13 +14,10 @@ use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue, MTLDevice};
 use parking_lot::Mutex;
 
-use super::{
-    resources::{
-        DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer,
-        NativeComputePipeline, NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader,
-        NativeSurface, NativeSurfaceFrame, NativeTexture, NativeTextureView,
-    },
-    table::Table,
+use super::resources::{
+    DeferredObject, NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeComputePipeline,
+    NativeQuerySet, NativeRenderPipeline, NativeSampler, NativeShader, NativeSurface,
+    NativeSurfaceFrame, NativeTexture, NativeTextureView,
 };
 
 pub(crate) struct InflightSubmission {
