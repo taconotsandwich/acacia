@@ -5,6 +5,7 @@
 //! engine services on these values, while backend crates translate them to a
 //! concrete API.
 
+pub mod access;
 pub mod adapter;
 pub mod backend;
 pub mod binding;
@@ -19,6 +20,10 @@ pub mod surface;
 #[doc(hidden)]
 pub mod validation;
 
+pub use access::{
+    collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
+    CommandSite, SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse,
+};
 pub use adapter::{
     first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,
     DeviceClass, DevicePreference, Fact, FactQuality, GraphicsCapabilities, GraphicsFeatures,
