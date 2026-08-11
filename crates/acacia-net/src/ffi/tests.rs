@@ -291,12 +291,7 @@ fn failed_authority_start_returns_only_after_validator_revocation() {
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
     let mut lease = u64::MAX;
-    let status = call_quic_listen_authenticated(
-        address,
-        certificate.as_ref(),
-        private_key.as_ref(),
-        &mut lease,
-    );
+    let status = call_quic_listen_authenticated(address, certificate, private_key, &mut lease);
     assert_eq!(status, net_status::WorldUnavailable);
     assert_eq!(lease, 0);
 }
