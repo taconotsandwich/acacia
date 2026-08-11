@@ -248,7 +248,7 @@ fn validate_immediate_data(
 }
 
 fn align_immediate_size(size: u32) -> RhiResult<u32> {
-    let alignment = wgpu::IMMEDIATE_DATA_ALIGNMENT;
+    let alignment = acacia_rhi::IMMEDIATE_DATA_ALIGNMENT;
     size.checked_add(alignment - 1)
         .map(|value| value / alignment * alignment)
         .ok_or_else(|| rejected("WGSL immediate-data size overflows u32"))

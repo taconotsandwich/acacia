@@ -119,7 +119,7 @@ pub(crate) fn validate_immediate_size(
     capabilities: &GraphicsCapabilities,
     stages: &[(&ShaderMetadata, ShaderStage)],
 ) -> RhiResult<u32> {
-    if !requested.is_multiple_of(wgpu::IMMEDIATE_DATA_ALIGNMENT) {
+    if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
         return Err(invalid(
             object,
             "immediate data size is not four-byte aligned",

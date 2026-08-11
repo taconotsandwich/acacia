@@ -139,7 +139,7 @@ fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
     }
     if !abi
         .immediate_data_size
-        .is_multiple_of(wgpu::IMMEDIATE_DATA_ALIGNMENT)
+        .is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT)
         || (abi.immediate_data_size == 0) != abi.immediate_stages.is_empty()
         || !present_stages.contains(abi.immediate_stages)
     {

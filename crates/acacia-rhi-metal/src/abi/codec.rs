@@ -360,7 +360,7 @@ fn validate_entry(entry: &MetalEntryPointAbi) -> Result<(), MetalAbiError> {
     }
     if entry
         .immediate_data_size
-        .is_some_and(|size| size == 0 || !size.is_multiple_of(4))
+        .is_some_and(|size| size == 0 || !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT))
         || entry.immediate_data_size.is_some() != entry.immediates_buffer_slot.is_some()
     {
         return Err(MetalAbiError::new(

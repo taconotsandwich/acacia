@@ -6,12 +6,25 @@ use acacia_rhi::{
 use super::validate_immediate_size;
 use crate::MetalEntryPointAbi;
 
-fn capabilities() -> GraphicsCapabilities {
+fn capabilities(max_immediate_data_size: u32) -> GraphicsCapabilities {
     GraphicsCapabilities {
         features: GraphicsFeatures::empty(),
-        limits: GraphicsLimits::default(),
+        limits: GraphicsLimits {
+            max_immediate_data_size,
+            ..GraphicsLimits::default()
+        },
         formats: Vec::new(),
         timestamp_period_picoseconds: Fact::unavailable(),
+    }
+}
+
+fn assert_invalid(error: RhiError, expected_reason: &str) {
+    match error {
+        RhiError::InvalidDescriptor { object, reason } => {
+            assert_eq!(object, "pipeline");
+            assert_eq!(reason, expected_reason);
+        }
+        other => panic!("expected pipeline InvalidDescriptor, got {other:?}"),
     }
 }
 
@@ -52,8 +65,57 @@ fn immediate_abi(size: Option<u32>) -> MetalEntryPointAbi {
 
 #[test]
 fn immediate_data_limit_is_typed_without_changing_abi_coherence() {
-    let mut capabilities = capabilities();
-    capabilities.limits.max_immediate_data_size = 4;
-    let error = validate_immediate_size(8, &capabilities, &immediate_abi(Some(8))).unwrap_err();
+    let capabilities = capabilities(4);
+    let abi = immediate_abi(Some(8));
+    let error = validate_immediate_size(8, &capabilities, &[&abi]).unwrap_err();
     assert_limit(error, "max_immediate_data_size", 8, 4);
+}
+
+#[test]
+fn misaligned_immediate_size_is_reported_before_the_abi_requirement() {
+    let capabilities = capabilities(16);
+    let abi = immediate_abi(Some(16));
+
+    let error = validate_immediate_size(6, &capabilities, &[&abi]).unwrap_err();
+    assert_invalid(
+        error,
+        "pipeline immediate-data size 6 is not aligned to 4 bytes",
+    );
+}
+
+#[test]
+fn non_declaring_entry_does_not_constrain_pipeline_immediate_size() {
+    let capabilities = capabilities(16);
+    let declaring = immediate_abi(Some(16));
+    let non_declaring = immediate_abi(None);
+
+    // Metal previously rejected this because it required every entry to match exactly.
+    validate_immediate_size(16, &capabilities, &[&declaring, &non_declaring]).unwrap();
+}
+
+#[test]
+fn declaring_entries_with_different_immediate_sizes_are_rejected() {
+    let capabilities = capabilities(32);
+    let first = immediate_abi(Some(16));
+    let second = immediate_abi(Some(32));
+
+    let error = validate_immediate_size(16, &capabilities, &[&first, &second]).unwrap_err();
+    assert_invalid(
+        error,
+        "selected entry-point ABIs require incompatible immediate-data sizes",
+    );
+}
+
+#[test]
+fn pipeline_immediate_size_must_be_zero_when_no_entry_declares_it() {
+    let capabilities = capabilities(16);
+    let first = immediate_abi(None);
+    let second = immediate_abi(None);
+
+    validate_immediate_size(0, &capabilities, &[&first, &second]).unwrap();
+    let error = validate_immediate_size(16, &capabilities, &[&first, &second]).unwrap_err();
+    assert_invalid(
+        error,
+        "pipeline immediate-data size 16 does not match selected entry-point ABI requirement 0",
+    );
 }

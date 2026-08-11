@@ -5,14 +5,37 @@ use crate::MetalEntryPointAbi;
 pub(super) fn validate_immediate_size(
     size: u32,
     capabilities: &GraphicsCapabilities,
-    abi: &MetalEntryPointAbi,
+    abis: &[&MetalEntryPointAbi],
 ) -> RhiResult<()> {
-    if !size.is_multiple_of(4) || abi.immediate_data_size.unwrap_or(0) != size {
+    if !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
         return Err(RhiError::InvalidDescriptor {
             object: "pipeline",
             reason: format!(
-                "pipeline immediate-data size {size} does not match entry point '{}' ABI {:?}",
-                abi.entry_point, abi.immediate_data_size
+                "pipeline immediate-data size {size} is not aligned to {} bytes",
+                acacia_rhi::IMMEDIATE_DATA_ALIGNMENT
+            ),
+        });
+    }
+    let mut expected = None;
+    for abi in abis {
+        let Some(required) = abi.immediate_data_size else {
+            continue;
+        };
+        if expected.is_some_and(|expected| expected != required) {
+            return Err(RhiError::InvalidDescriptor {
+                object: "pipeline",
+                reason: "selected entry-point ABIs require incompatible immediate-data sizes"
+                    .to_string(),
+            });
+        }
+        expected = Some(required);
+    }
+    let expected = expected.unwrap_or(0);
+    if size != expected {
+        return Err(RhiError::InvalidDescriptor {
+            object: "pipeline",
+            reason: format!(
+                "pipeline immediate-data size {size} does not match selected entry-point ABI requirement {expected}"
             ),
         });
     }

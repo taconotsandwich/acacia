@@ -74,19 +74,16 @@ impl MetalDevice {
         if let Some((abi, _)) = &fragment {
             self.validate_abi_layouts(&descriptor.bind_group_layouts, abi, ShaderStages::FRAGMENT)?;
         }
+        let mut entry_abis = vec![&vertex_abi];
+        if let Some((abi, _)) = &fragment {
+            entry_abis.push(abi);
+        }
         validate_immediate_size(
             descriptor.immediate_data_size,
             &self.info.capabilities,
-            &vertex_abi,
+            &entry_abis,
         )?;
-        if let Some((abi, _)) = &fragment {
-            validate_immediate_size(descriptor.immediate_data_size, &self.info.capabilities, abi)?;
-        }
-        let binding_requirements = if let Some((fragment_abi, _)) = &fragment {
-            pipeline_binding_requirements(&[&vertex_abi, fragment_abi])?
-        } else {
-            pipeline_binding_requirements(&[&vertex_abi])?
-        };
+        let binding_requirements = pipeline_binding_requirements(&entry_abis)?;
 
         let (vertex_descriptor, vertex_buffer_slots) =
             make_vertex_descriptor(&descriptor.vertex.buffers, &vertex_abi)?;
@@ -158,7 +155,7 @@ impl MetalDevice {
         validate_immediate_size(
             descriptor.immediate_data_size,
             &self.info.capabilities,
-            &abi,
+            &[&abi],
         )?;
         let workgroup_size = abi.workgroup_size.expect("validated Metal compute ABI");
         validate_compute_workgroup(
