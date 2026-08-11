@@ -1638,6 +1638,7 @@ name = "acacia-rhi-ash"
 version = "0.1.0"
 dependencies = [
  "acacia-rhi",
+ "ash",
 ]
 
 [[package]]

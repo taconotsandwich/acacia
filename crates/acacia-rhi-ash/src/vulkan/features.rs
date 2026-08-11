@@ -1,0 +1,292 @@
+use std::ffi::CStr;
+
+use acacia_rhi::GraphicsFeatures;
+use ash::vk;
+
+/// Everything gathered from one physical device that decides a feature bit.
+pub(crate) struct FeatureFacts<'a> {
+    pub api_version: u32,
+    pub features: vk::PhysicalDeviceFeatures,
+    pub vulkan11_features: vk::PhysicalDeviceVulkan11Features<'a>,
+    pub vulkan12_features: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
+    pub limits: vk::PhysicalDeviceLimits,
+    pub extension_properties: &'a [vk::ExtensionProperties],
+    /// Comes from the same per-format probe that fills the format table, so the
+    /// feature bit and the format entries cannot contradict each other.
+    pub float32_filterable: bool,
+    pub texture_format_16bit_norm: bool,
+}
+
+pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
+    let FeatureFacts {
+        api_version,
+        features,
+        vulkan11_features,
+        vulkan12_features,
+        limits,
+        extension_properties,
+        float32_filterable,
+        texture_format_16bit_norm,
+    } = *facts;
+
+    let mut translated = GraphicsFeatures::COMPARISON_SAMPLERS
+        | GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
+        | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO
+        | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER;
+
+    // Vulkan permits timestamp writes inside render passes, so both RHI promises move together.
+    if features_enabled(limits.timestamp_compute_and_graphics) {
+        translated |=
+            GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    }
+    if features_enabled(vulkan11_features.multiview) {
+        translated |= GraphicsFeatures::MULTIVIEW;
+    }
+    if features_enabled(features.draw_indirect_first_instance) {
+        translated |= GraphicsFeatures::INDIRECT_FIRST_INSTANCE;
+    }
+    if features_enabled(features.multi_draw_indirect) {
+        translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT;
+    }
+    if api_version >= vk::API_VERSION_1_2
+        || has_extension(extension_properties, ash::khr::draw_indirect_count::NAME)
+    {
+        translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
+    }
+    if features_enabled(features.shader_sampled_image_array_dynamic_indexing) {
+        translated |= GraphicsFeatures::TEXTURE_BINDING_ARRAY;
+    }
+    if features_enabled(features.shader_uniform_buffer_array_dynamic_indexing) {
+        translated |= GraphicsFeatures::BUFFER_BINDING_ARRAY;
+    }
+    if features_enabled(features.shader_storage_buffer_array_dynamic_indexing)
+        && features_enabled(features.shader_storage_image_array_dynamic_indexing)
+    {
+        translated |= GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY;
+    }
+    if has_extension(extension_properties, ash::ext::depth_clip_control::NAME) {
+        translated |= GraphicsFeatures::DEPTH_CLIP_CONTROL;
+    }
+    if limits.max_push_constants_size > 0 {
+        translated |= GraphicsFeatures::IMMEDIATE_DATA;
+    }
+    if features_enabled(features.texture_compression_bc) {
+        translated |= GraphicsFeatures::TEXTURE_COMPRESSION_BC;
+    }
+    if features_enabled(features.texture_compression_etc2) {
+        translated |= GraphicsFeatures::TEXTURE_COMPRESSION_ETC2;
+    }
+    if features_enabled(features.texture_compression_astc_ldr) {
+        translated |= GraphicsFeatures::TEXTURE_COMPRESSION_ASTC;
+    }
+    if float32_filterable {
+        translated |= GraphicsFeatures::FLOAT32_FILTERABLE;
+    }
+    if texture_format_16bit_norm {
+        translated |= GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM;
+    }
+    if features_enabled(features.image_cube_array) {
+        translated |= GraphicsFeatures::CUBE_ARRAY_TEXTURES;
+    }
+    if features_enabled(features.dual_src_blend) {
+        translated |= GraphicsFeatures::DUAL_SOURCE_BLENDING;
+    }
+
+    if let Some(vulkan12_features) = vulkan12_features {
+        if features_enabled(vulkan12_features.descriptor_binding_partially_bound) {
+            translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+        }
+        if features_enabled(vulkan12_features.shader_sampled_image_array_non_uniform_indexing)
+            && features_enabled(vulkan12_features.shader_storage_buffer_array_non_uniform_indexing)
+        {
+            translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
+        }
+        if features_enabled(vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing)
+            && features_enabled(vulkan12_features.shader_storage_image_array_non_uniform_indexing)
+        {
+            translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
+        }
+        if features_enabled(vulkan12_features.shader_float16) {
+            translated |= GraphicsFeatures::SHADER_F16;
+        }
+    }
+
+    translated
+}
+
+fn features_enabled(value: vk::Bool32) -> bool {
+    value != vk::FALSE
+}
+
+pub(super) fn has_extension(properties: &[vk::ExtensionProperties], name: &CStr) -> bool {
+    properties.iter().any(
+        |property| matches!(property.extension_name_as_c_str(), Ok(candidate) if candidate == name),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn extension(name: &CStr) -> vk::ExtensionProperties {
+        vk::ExtensionProperties::default()
+            .extension_name(name)
+            .expect("the Vulkan extension name fits the fixed-size field")
+    }
+
+    /// A Vulkan 1.1 device that supports nothing optional; tests override only
+    /// the facts they are about.
+    fn baseline(extension_properties: &[vk::ExtensionProperties]) -> FeatureFacts<'_> {
+        FeatureFacts {
+            api_version: vk::API_VERSION_1_1,
+            features: vk::PhysicalDeviceFeatures::default(),
+            vulkan11_features: vk::PhysicalDeviceVulkan11Features::default(),
+            vulkan12_features: None,
+            limits: vk::PhysicalDeviceLimits::default(),
+            extension_properties,
+            float32_filterable: false,
+            texture_format_16bit_norm: false,
+        }
+    }
+
+    #[test]
+    fn core_and_extension_features_follow_gathered_vulkan_facts() {
+        let features = vk::PhysicalDeviceFeatures::default()
+            .draw_indirect_first_instance(true)
+            .multi_draw_indirect(true)
+            .shader_sampled_image_array_dynamic_indexing(true)
+            .shader_uniform_buffer_array_dynamic_indexing(true)
+            .shader_storage_buffer_array_dynamic_indexing(true)
+            .shader_storage_image_array_dynamic_indexing(true)
+            .texture_compression_bc(true)
+            .texture_compression_etc2(true)
+            .texture_compression_astc_ldr(true)
+            .image_cube_array(true)
+            .dual_src_blend(true);
+        let vulkan11_features = vk::PhysicalDeviceVulkan11Features::default().multiview(true);
+        let limits = vk::PhysicalDeviceLimits {
+            timestamp_compute_and_graphics: vk::TRUE,
+            max_push_constants_size: 128,
+            ..Default::default()
+        };
+        let extension_properties = [
+            extension(ash::khr::draw_indirect_count::NAME),
+            extension(ash::ext::depth_clip_control::NAME),
+        ];
+
+        let translated = graphics_features(&FeatureFacts {
+            features,
+            vulkan11_features,
+            limits,
+            float32_filterable: true,
+            texture_format_16bit_norm: true,
+            ..baseline(&extension_properties)
+        });
+        let expected = GraphicsFeatures::TIMESTAMP_QUERY
+            | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS
+            | GraphicsFeatures::MULTIVIEW
+            | GraphicsFeatures::INDIRECT_FIRST_INSTANCE
+            | GraphicsFeatures::MULTI_DRAW_INDIRECT
+            | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT
+            | GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | GraphicsFeatures::BUFFER_BINDING_ARRAY
+            | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+            | GraphicsFeatures::DEPTH_CLIP_CONTROL
+            | GraphicsFeatures::IMMEDIATE_DATA
+            | GraphicsFeatures::TEXTURE_COMPRESSION_BC
+            | GraphicsFeatures::TEXTURE_COMPRESSION_ETC2
+            | GraphicsFeatures::TEXTURE_COMPRESSION_ASTC
+            | GraphicsFeatures::FLOAT32_FILTERABLE
+            | GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM
+            | GraphicsFeatures::CUBE_ARRAY_TEXTURES
+            | GraphicsFeatures::COMPARISON_SAMPLERS
+            | GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
+            | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO
+            | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER
+            | GraphicsFeatures::DUAL_SOURCE_BLENDING;
+
+        assert_eq!(translated, expected);
+    }
+
+    #[test]
+    fn vulkan12_features_control_descriptor_indexing_and_float16_bits() {
+        let vulkan12_features = vk::PhysicalDeviceVulkan12Features::default()
+            .descriptor_binding_partially_bound(true)
+            .shader_sampled_image_array_non_uniform_indexing(true)
+            .shader_storage_buffer_array_non_uniform_indexing(true)
+            .shader_uniform_buffer_array_non_uniform_indexing(true)
+            .shader_storage_image_array_non_uniform_indexing(true)
+            .shader_float16(true);
+
+        let translated = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
+            vulkan12_features: Some(vulkan12_features),
+            ..baseline(&[])
+        });
+
+        assert!(translated.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY));
+        assert!(
+            translated.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX)
+        );
+        assert!(
+            translated.contains(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX)
+        );
+        assert!(translated.contains(GraphicsFeatures::SHADER_F16));
+        assert!(translated.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
+    }
+
+    #[test]
+    fn non_uniform_index_features_require_both_vulkan_capabilities() {
+        let vulkan12_features = vk::PhysicalDeviceVulkan12Features::default()
+            .shader_sampled_image_array_non_uniform_indexing(true)
+            .shader_storage_image_array_non_uniform_indexing(true);
+
+        let translated = graphics_features(&FeatureFacts {
+            vulkan12_features: Some(vulkan12_features),
+            ..baseline(&[])
+        });
+
+        assert!(!translated
+            .intersects(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX));
+        assert!(!translated
+            .intersects(GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX));
+    }
+
+    #[test]
+    fn vulkan11_device_without_vulkan12_features_omits_vulkan12_descriptor_indexing_bits() {
+        let features = vk::PhysicalDeviceFeatures::default()
+            .shader_sampled_image_array_dynamic_indexing(true)
+            .shader_uniform_buffer_array_dynamic_indexing(true)
+            .shader_storage_buffer_array_dynamic_indexing(true)
+            .shader_storage_image_array_dynamic_indexing(true);
+        let translated = graphics_features(&FeatureFacts {
+            features,
+            ..baseline(&[])
+        });
+        let vulkan12_only = GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY
+            | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
+            | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
+
+        assert!(translated.contains(
+            GraphicsFeatures::TEXTURE_BINDING_ARRAY
+                | GraphicsFeatures::BUFFER_BINDING_ARRAY
+                | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+        ));
+        assert!(!translated.intersects(vulkan12_only));
+    }
+
+    #[test]
+    fn format_probe_bits_are_reflected_in_both_directions() {
+        let unsupported = graphics_features(&baseline(&[]));
+        let supported = graphics_features(&FeatureFacts {
+            float32_filterable: true,
+            texture_format_16bit_norm: true,
+            ..baseline(&[])
+        });
+        let format_probe_bits =
+            GraphicsFeatures::FLOAT32_FILTERABLE | GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM;
+
+        assert!(!unsupported.intersects(format_probe_bits));
+        assert!(supported.contains(format_probe_bits));
+    }
+}

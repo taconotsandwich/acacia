@@ -10,3 +10,4 @@ authoring = []
 
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }
+ash = "=0.38.0"

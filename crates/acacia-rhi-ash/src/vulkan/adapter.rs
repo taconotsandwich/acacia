@@ -1,0 +1,384 @@
+use acacia_rhi::{
+    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, MemoryHeapInfo,
+    MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo,
+};
+use ash::vk;
+
+use super::{
+    features::{graphics_features, has_extension, FeatureFacts},
+    formats::{probe_format_capabilities, FormatProbeOptions},
+    instance::{VulkanError, VulkanInstance},
+    limits::{graphics_limits, timestamp_period_picoseconds},
+};
+
+impl VulkanInstance {
+    pub(crate) fn enumerate_adapters(&self) -> Result<Vec<AdapterInfo>, VulkanError> {
+        self.advertised_physical_devices()?
+            .into_iter()
+            .enumerate()
+            .map(|(index, physical_device)| {
+                let index = u32::try_from(index).map_err(|_| {
+                    VulkanError::new(
+                        "ADAPTER_INDEX_OVERFLOW",
+                        "Vulkan exposed more than u32::MAX advertised physical devices",
+                    )
+                })?;
+                self.adapter_info(physical_device, index)
+            })
+            .collect()
+    }
+
+    pub(crate) fn advertised_physical_devices(
+        &self,
+    ) -> Result<Vec<vk::PhysicalDevice>, VulkanError> {
+        // SAFETY: the instance is alive for the call and ash owns the returned
+        // handle storage; physical-device handles remain owned by the instance.
+        let physical_devices =
+            unsafe { self.raw().enumerate_physical_devices() }.map_err(|error| {
+                VulkanError::from_vk("failed to enumerate Vulkan physical devices", error)
+            })?;
+
+        Ok(physical_devices
+            .into_iter()
+            .filter(|physical_device| {
+                // SAFETY: each handle came from this live instance and the
+                // output is returned by value without retaining pointers.
+                let properties =
+                    unsafe { self.raw().get_physical_device_properties(*physical_device) };
+                properties.api_version >= vk::API_VERSION_1_1
+            })
+            .collect())
+    }
+
+    fn adapter_info(
+        &self,
+        physical_device: vk::PhysicalDevice,
+        index: u32,
+    ) -> Result<AdapterInfo, VulkanError> {
+        // SAFETY: physical_device was enumerated from this live instance and
+        // the returned properties contain no borrowed Vulkan-owned storage.
+        let properties = unsafe { self.raw().get_physical_device_properties(physical_device) };
+        // SAFETY: physical_device belongs to this instance and ash owns the
+        // temporary output allocation used by the enumeration call.
+        let extension_properties = unsafe {
+            self.raw()
+                .enumerate_device_extension_properties(physical_device)
+        }
+        .map_err(|error| {
+            VulkanError::from_vk("failed to enumerate Vulkan device extensions", error)
+        })?;
+        let supports_vulkan12 = properties.api_version >= vk::API_VERSION_1_2;
+
+        let mut vulkan11_properties = vk::PhysicalDeviceVulkan11Properties::default();
+        let mut vulkan12_properties = vk::PhysicalDeviceVulkan12Properties::default();
+        let mut driver_properties = vk::PhysicalDeviceDriverProperties::default();
+        {
+            let mut query =
+                vk::PhysicalDeviceProperties2::default().push_next(&mut vulkan11_properties);
+            if supports_vulkan12 {
+                query = query
+                    .push_next(&mut vulkan12_properties)
+                    .push_next(&mut driver_properties);
+            }
+            // SAFETY: every pNext node is initialized, valid for this query,
+            // and remains mutably borrowed until the synchronous call returns.
+            unsafe {
+                self.raw()
+                    .get_physical_device_properties2(physical_device, &mut query)
+            };
+        }
+
+        let mut vulkan11_features = vk::PhysicalDeviceVulkan11Features::default();
+        let mut vulkan12_features = vk::PhysicalDeviceVulkan12Features::default();
+        let core_features = {
+            let mut query =
+                vk::PhysicalDeviceFeatures2::default().push_next(&mut vulkan11_features);
+            if supports_vulkan12 {
+                query = query.push_next(&mut vulkan12_features);
+            }
+            // SAFETY: the feature chain contains only initialized structures
+            // supported by the physical device's advertised API version.
+            unsafe {
+                self.raw()
+                    .get_physical_device_features2(physical_device, &mut query)
+            };
+            query.features
+        };
+
+        let has_memory_budget = has_extension(&extension_properties, ash::ext::memory_budget::NAME);
+        let mut memory_budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
+        let memory_properties = {
+            let mut query = vk::PhysicalDeviceMemoryProperties2::default();
+            if has_memory_budget {
+                query = query.push_next(&mut memory_budget);
+            }
+            // SAFETY: the output chain is initialized and physical_device is a
+            // valid handle obtained from this instance.
+            unsafe {
+                self.raw()
+                    .get_physical_device_memory_properties2(physical_device, &mut query)
+            };
+            query.memory_properties
+        };
+
+        let format_options = FormatProbeOptions {
+            texture_compression_bc: core_features.texture_compression_bc != vk::FALSE,
+            texture_compression_etc2: core_features.texture_compression_etc2 != vk::FALSE,
+            texture_compression_astc_ldr: core_features.texture_compression_astc_ldr != vk::FALSE,
+            depth_stencil_resolve: supports_vulkan12
+                || has_extension(&extension_properties, ash::khr::depth_stencil_resolve::NAME),
+        };
+        let format_probe =
+            probe_format_capabilities(format_options, &properties.limits, |format| {
+                // SAFETY: physical_device belongs to this live instance and
+                // format is an ordinary Vulkan enum value with by-value output.
+                unsafe {
+                    self.raw()
+                        .get_physical_device_format_properties(physical_device, format)
+                }
+            });
+        let translated_features = graphics_features(&FeatureFacts {
+            api_version: properties.api_version,
+            features: core_features,
+            vulkan11_features,
+            vulkan12_features: supports_vulkan12.then_some(vulkan12_features),
+            limits: properties.limits,
+            extension_properties: &extension_properties,
+            float32_filterable: format_probe.float32_filterable,
+            texture_format_16bit_norm: format_probe.texture_format_16bit_norm,
+        });
+        let translated_limits = graphics_limits(
+            properties.limits,
+            vulkan11_properties,
+            supports_vulkan12.then_some(vulkan12_properties),
+            vulkan11_features.multiview != vk::FALSE,
+        );
+        // SAFETY: physical_device belongs to this live instance and ash copies
+        // the queue-family properties into owned Rust storage.
+        let queue_properties = unsafe {
+            self.raw()
+                .get_physical_device_queue_family_properties(physical_device)
+        };
+
+        Ok(AdapterInfo {
+            backend: BackendId::VULKAN,
+            backend_adapter_index: index,
+            name: device_name(properties),
+            vendor_id: Some(properties.vendor_id),
+            device_id: Some(properties.device_id),
+            driver: Some(driver_description(
+                properties.driver_version,
+                properties.api_version,
+                supports_vulkan12.then_some(&driver_properties),
+            )),
+            device_class: device_class(properties.device_type),
+            address_space: Fact::inferred(address_space(&memory_properties)),
+            power_class: Fact::inferred(power_class(device_class(properties.device_type))),
+            removable: Fact::unavailable(),
+            headless: Fact::unavailable(),
+            queues: queue_infos(&queue_properties),
+            memory_heaps: memory_heaps(
+                &memory_properties,
+                has_memory_budget.then_some(&memory_budget),
+            ),
+            capabilities: GraphicsCapabilities {
+                features: translated_features,
+                limits: translated_limits,
+                formats: format_probe.capabilities,
+                timestamp_period_picoseconds: timestamp_period_picoseconds(properties.limits),
+            },
+        })
+    }
+}
+
+fn device_name(properties: vk::PhysicalDeviceProperties) -> String {
+    properties.device_name_as_c_str().map_or_else(
+        |_| "Invalid Vulkan device name".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+fn driver_description(
+    driver_version: u32,
+    api_version: u32,
+    properties: Option<&vk::PhysicalDeviceDriverProperties<'_>>,
+) -> String {
+    if let Some(properties) = properties {
+        let name = properties
+            .driver_name_as_c_str()
+            .ok()
+            .map(|value| value.to_string_lossy())
+            .filter(|value| !value.is_empty());
+        let info = properties
+            .driver_info_as_c_str()
+            .ok()
+            .map(|value| value.to_string_lossy())
+            .filter(|value| !value.is_empty());
+        match (name, info) {
+            (Some(name), Some(info)) => return format!("{name}: {info}"),
+            (Some(name), None) => return name.into_owned(),
+            (None, Some(info)) => return info.into_owned(),
+            (None, None) => {}
+        }
+    }
+
+    format!(
+        "Vulkan driver {driver_version:#010x}, API {}.{}.{}",
+        vk::api_version_major(api_version),
+        vk::api_version_minor(api_version),
+        vk::api_version_patch(api_version),
+    )
+}
+
+pub(crate) fn device_class(device_type: vk::PhysicalDeviceType) -> DeviceClass {
+    match device_type {
+        vk::PhysicalDeviceType::INTEGRATED_GPU => DeviceClass::Integrated,
+        vk::PhysicalDeviceType::DISCRETE_GPU => DeviceClass::Discrete,
+        vk::PhysicalDeviceType::VIRTUAL_GPU => DeviceClass::Virtual,
+        vk::PhysicalDeviceType::CPU => DeviceClass::Software,
+        vk::PhysicalDeviceType::OTHER => DeviceClass::Other,
+        _ => DeviceClass::Unknown,
+    }
+}
+
+fn power_class(device_class: DeviceClass) -> PowerClass {
+    match device_class {
+        DeviceClass::Integrated => PowerClass::Efficiency,
+        DeviceClass::Discrete => PowerClass::Performance,
+        DeviceClass::Software | DeviceClass::Virtual => PowerClass::Unknown,
+        DeviceClass::External | DeviceClass::Other | DeviceClass::Unknown => PowerClass::Balanced,
+    }
+}
+
+pub(crate) fn address_space(properties: &vk::PhysicalDeviceMemoryProperties) -> AddressSpace {
+    let mut device_local_heaps = 0usize;
+    let mut host_visible_device_local_heaps = 0usize;
+
+    for (heap_index, heap) in properties.memory_heaps_as_slice().iter().enumerate() {
+        if !heap.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL) {
+            continue;
+        }
+        device_local_heaps += 1;
+        let unified = properties
+            .memory_types_as_slice()
+            .iter()
+            .any(|memory_type| {
+                memory_type.heap_index as usize == heap_index
+                    && memory_type.property_flags.contains(
+                        vk::MemoryPropertyFlags::DEVICE_LOCAL
+                            | vk::MemoryPropertyFlags::HOST_VISIBLE,
+                    )
+            });
+        host_visible_device_local_heaps += usize::from(unified);
+    }
+
+    match (device_local_heaps, host_visible_device_local_heaps) {
+        (0, _) => AddressSpace::Unknown,
+        (local, visible) if local == visible => AddressSpace::Unified,
+        (_, 0) => AddressSpace::Separate,
+        _ => AddressSpace::Mixed,
+    }
+}
+
+fn queue_infos(properties: &[vk::QueueFamilyProperties]) -> Vec<QueueInfo> {
+    properties
+        .iter()
+        .enumerate()
+        .map(|(family_index, family)| {
+            let mut capabilities = QueueCapabilities::empty();
+            if family.queue_flags.contains(vk::QueueFlags::GRAPHICS) {
+                capabilities |= QueueCapabilities::GRAPHICS;
+            }
+            if family.queue_flags.contains(vk::QueueFlags::COMPUTE) {
+                capabilities |= QueueCapabilities::COMPUTE;
+            }
+            if family.queue_flags.contains(vk::QueueFlags::TRANSFER)
+                || family
+                    .queue_flags
+                    .intersects(vk::QueueFlags::GRAPHICS | vk::QueueFlags::COMPUTE)
+            {
+                capabilities |= QueueCapabilities::TRANSFER;
+            }
+            // Presentation is a per-surface query; the surface implementation
+            // adds PRESENT after it has a concrete surface to test.
+            QueueInfo {
+                family_index: family_index as u32,
+                queue_count: family.queue_count,
+                capabilities,
+            }
+        })
+        .collect()
+}
+
+pub(crate) fn memory_heaps(
+    properties: &vk::PhysicalDeviceMemoryProperties,
+    budget: Option<&vk::PhysicalDeviceMemoryBudgetPropertiesEXT<'_>>,
+) -> Vec<MemoryHeapInfo> {
+    // The RHI merges heap budgets with memory-type properties; unioning the
+    // matching types onto each heap is the honest projection of that model.
+    properties
+        .memory_heaps_as_slice()
+        .iter()
+        .enumerate()
+        .map(|(index, heap)| {
+            let mut translated = if heap.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL) {
+                MemoryPropertyFlags::DEVICE_LOCAL
+            } else {
+                MemoryPropertyFlags::empty()
+            };
+            for memory_type in properties
+                .memory_types_as_slice()
+                .iter()
+                .filter(|memory_type| memory_type.heap_index as usize == index)
+            {
+                translated |= translate_memory_properties(memory_type.property_flags);
+            }
+            MemoryHeapInfo {
+                index: index as u32,
+                properties: translated,
+                budget_bytes: budget.map_or_else(
+                    || Fact::inferred(heap.size),
+                    |budget| Fact::estimated(budget.heap_budget[index]),
+                ),
+                used_bytes: budget.map_or_else(Fact::unavailable, |budget| {
+                    Fact::estimated(budget.heap_usage[index])
+                }),
+            }
+        })
+        .collect()
+}
+
+fn translate_memory_properties(flags: vk::MemoryPropertyFlags) -> MemoryPropertyFlags {
+    let mut translated = MemoryPropertyFlags::empty();
+    for (vulkan, rhi) in [
+        (
+            vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            MemoryPropertyFlags::DEVICE_LOCAL,
+        ),
+        (
+            vk::MemoryPropertyFlags::HOST_VISIBLE,
+            MemoryPropertyFlags::HOST_VISIBLE,
+        ),
+        (
+            vk::MemoryPropertyFlags::HOST_COHERENT,
+            MemoryPropertyFlags::HOST_COHERENT,
+        ),
+        (
+            vk::MemoryPropertyFlags::HOST_CACHED,
+            MemoryPropertyFlags::HOST_CACHED,
+        ),
+        (
+            vk::MemoryPropertyFlags::LAZILY_ALLOCATED,
+            MemoryPropertyFlags::LAZILY_ALLOCATED,
+        ),
+    ] {
+        if flags.contains(vulkan) {
+            translated |= rhi;
+        }
+    }
+    translated
+}
+
+#[cfg(test)]
+#[path = "adapter_tests.rs"]
+mod tests;
