@@ -168,7 +168,7 @@ breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wi
 breadth.e10.acacia-render3d	E10 acacia-render3d breadth tests	acacia-render3d	wide	test|-p|acacia-render3d	test:lod_monotonicity_proptest	lod_screen_size_linear_in_radius	-	600	none	none
 breadth.e10.acacia-render3d.shader	E10 acacia-render3d.shader breadth tests	acacia-render3d	explicit	test|-p|acacia-render3d|--no-default-features|--features|shader-authoring|--test|shader_registry	test:shader_registry	content_keys_are_unique_across_variants	-	600	none	none
 breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	doc:acacia_rhi	-	-	600	none	none
-breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	lib	adapter::tests::backend_ids_are_stable_and_nonzero	shader::tests::shader_abi_validate_common_rejects_the_shared_failures	600	none	none
+breadth.e10.acacia-rhi	E10 acacia-rhi breadth tests	acacia-rhi	wide	test|-p|acacia-rhi	lib	adapter::tests::backend_ids_are_stable_and_nonzero;shader::tests::shader_abi_validate_common_rejects_the_shared_failures	-	600	none	none
 breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	doc:acacia_rhi_ash	-	-	600	none	none
 breadth.e10.acacia-rhi-ash	E10 acacia-rhi-ash breadth tests	acacia-rhi-ash	wide	test|-p|acacia-rhi-ash	lib	abi::codec::tests::codec_round_trips_canonical_abi	-	600	none	none
 breadth.e10.acacia-rhi-metal	E10 acacia-rhi-metal breadth tests	acacia-rhi-metal	wide	test|-p|acacia-rhi-metal	doc:acacia_rhi_metal	-	-	600	none	none
