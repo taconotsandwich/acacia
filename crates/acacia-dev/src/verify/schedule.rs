@@ -142,8 +142,11 @@ mod tests {
         assert!(schedules[0].dependencies.is_empty());
     }
 
+    /// Schedules are indices into the slice they were built from, so an edge
+    /// pointing outside it has nothing to name. Whether such a slice is allowed
+    /// to run at all is decided in `select_steps`, which refuses it.
     #[test]
-    fn filtered_plans_do_not_require_an_unselected_dependency() {
+    fn a_schedule_drops_an_edge_pointing_outside_the_steps_it_was_given() {
         let producer = Step::command("fixture.producer", "producer", "true", vec![]);
         let consumer =
             Step::command("fixture.consumer", "consumer", "true", vec![]).after("fixture.producer");
