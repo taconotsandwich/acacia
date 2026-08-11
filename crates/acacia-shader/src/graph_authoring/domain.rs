@@ -1,0 +1,329 @@
+//! The Shader Graph nodes an author creates, as the domain's schema declares
+//! them: each kind's ports in the order lowering reads them, and its default
+//! property values. A parameter node reads a graph variable, so it is made
+//! from the variable rather than listed here.
+
+use acacia_core::{PortCapacity, PortDirection};
+use acacia_graph::{
+    DescriptorRef, DynamicPortPolicy, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
+    PortOrientation, PropertyDescriptor, descriptor,
+};
+
+use super::ShaderGraphDescriptorKeys as Keys;
+
+/// The value type of the color space conversion's mode, which lowering reads
+/// as text.
+const MODE_TYPE: &str = "acacia.shader.type.color_space_mode";
+
+/// Every node kind the palette offers, in palette order.
+pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
+    let value =
+        |data_type: &str, default: GraphValue| vec![property(Keys::PROPERTY_VALUE, "Value", data_type, default)];
+    vec![
+        kind(
+            Keys::NODE_CONSTANT_FLOAT,
+            "Float",
+            "Constants",
+            vec![output(Keys::PORT_CONSTANT_FLOAT_VALUE, "Value", Keys::TYPE_FLOAT)],
+            value(Keys::TYPE_FLOAT, GraphValue::F64(0.0)),
+        ),
+        kind(
+            Keys::NODE_CONSTANT_VEC2,
+            "Vector 2",
+            "Constants",
+            vec![output(Keys::PORT_CONSTANT_VEC2_VALUE, "Value", Keys::TYPE_VEC2)],
+            value(Keys::TYPE_VEC2, GraphValue::Vec2([0.0, 0.0])),
+        ),
+        kind(
+            Keys::NODE_CONSTANT_VEC3,
+            "Vector 3",
+            "Constants",
+            vec![output(Keys::PORT_CONSTANT_VEC3_VALUE, "Value", Keys::TYPE_VEC3)],
+            value(Keys::TYPE_VEC3, GraphValue::Vec3([0.0, 0.0, 0.0])),
+        ),
+        kind(
+            Keys::NODE_CONSTANT_VEC4,
+            "Vector 4",
+            "Constants",
+            vec![output(Keys::PORT_CONSTANT_VEC4_VALUE, "Value", Keys::TYPE_VEC4)],
+            value(Keys::TYPE_VEC4, GraphValue::Vec4([0.0, 0.0, 0.0, 0.0])),
+        ),
+        kind(
+            Keys::NODE_CONSTANT_COLOR,
+            "Color",
+            "Constants",
+            vec![output(Keys::PORT_CONSTANT_COLOR_VALUE, "Value", Keys::TYPE_COLOR)],
+            value(Keys::TYPE_COLOR, GraphValue::Color([1.0, 1.0, 1.0, 1.0])),
+        ),
+        arithmetic(Keys::NODE_ADD, "Add"),
+        arithmetic(Keys::NODE_SUBTRACT, "Subtract"),
+        arithmetic(Keys::NODE_MULTIPLY, "Multiply"),
+        arithmetic(Keys::NODE_DIVIDE, "Divide"),
+        fixed(
+            Keys::NODE_REMAP,
+            "Remap",
+            "Math",
+            &[Keys::TYPE_FLOAT; 5],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_REFRACT,
+            "Refract",
+            "Math",
+            &[Keys::TYPE_VEC3, Keys::TYPE_VEC3, Keys::TYPE_FLOAT],
+            Keys::TYPE_VEC3,
+        ),
+        kind(
+            Keys::NODE_VERTEX_UV,
+            "Vertex UV",
+            "Input",
+            vec![output(Keys::PORT_VERTEX_UV_VALUE, "UV", Keys::TYPE_VEC2)],
+            Vec::new(),
+        ),
+        fixed(
+            Keys::NODE_POLAR,
+            "Polar Coordinates",
+            "UV",
+            &[Keys::TYPE_VEC2],
+            Keys::TYPE_VEC2,
+        ),
+        fixed(
+            Keys::NODE_SPHERIZE,
+            "Spherize",
+            "UV",
+            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_VEC2,
+        ),
+        fixed(
+            Keys::NODE_FLIPBOOK,
+            "Flipbook",
+            "UV",
+            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT],
+            Keys::TYPE_VEC2,
+        ),
+        fixed(
+            Keys::NODE_NOISE_SIMPLEX,
+            "Simplex Noise",
+            "Noise",
+            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_NOISE_VALUE,
+            "Value Noise",
+            "Noise",
+            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_NOISE_VORONOI,
+            "Voronoi Noise",
+            "Noise",
+            &[Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_SHAPE_CIRCLE,
+            "Circle",
+            "Shape",
+            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_SHAPE_RECT,
+            "Rectangle",
+            "Shape",
+            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_VEC2],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_SHAPE_ROUNDED_RECT,
+            "Rounded Rectangle",
+            "Shape",
+            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        fixed(
+            Keys::NODE_SHAPE_POLYGON,
+            "Polygon",
+            "Shape",
+            &[Keys::TYPE_VEC2, Keys::TYPE_VEC2, Keys::TYPE_FLOAT, Keys::TYPE_FLOAT],
+            Keys::TYPE_FLOAT,
+        ),
+        NodeKindDescriptor {
+            properties: vec![property(
+                Keys::PROPERTY_MODE,
+                "Mode",
+                MODE_TYPE,
+                GraphValue::String("srgb_to_linear".to_string()),
+            )],
+            ..fixed(
+                Keys::NODE_COLOR_SPACE_CONVERSION,
+                "Color Space Conversion",
+                "Color",
+                &[Keys::TYPE_VEC3],
+                Keys::TYPE_VEC3,
+            )
+        },
+        kind(
+            Keys::NODE_SAMPLE_TEXTURE_2D,
+            "Sample Texture 2D",
+            "Texture",
+            vec![
+                input(Keys::PORT_SAMPLE_TEXTURE, "Texture", Keys::TYPE_TEXTURE_2D),
+                input(Keys::PORT_SAMPLE_UV, "UV", Keys::TYPE_VEC2),
+                output(Keys::PORT_SAMPLE_COLOR, "Color", Keys::TYPE_COLOR),
+            ],
+            Vec::new(),
+        ),
+        fixed(
+            Keys::NODE_GRADIENT,
+            "Gradient",
+            "Texture",
+            &[Keys::TYPE_TEXTURE_2D, Keys::TYPE_FLOAT],
+            Keys::TYPE_COLOR,
+        ),
+        fixed(
+            Keys::NODE_TEXTURE_SIZE,
+            "Texture Size",
+            "Texture",
+            &[Keys::TYPE_TEXTURE_2D],
+            Keys::TYPE_VEC2,
+        ),
+        kind(
+            Keys::NODE_OUTPUT_UNLIT,
+            "Unlit Output",
+            "Output",
+            vec![
+                input(Keys::PORT_UNLIT_COLOR, "Color", Keys::TYPE_COLOR),
+                input(Keys::PORT_UNLIT_ALPHA, "Alpha", Keys::TYPE_FLOAT),
+            ],
+            Vec::new(),
+        ),
+        kind(
+            Keys::NODE_OUTPUT_PBR,
+            "PBR Output",
+            "Output",
+            vec![
+                input(Keys::PORT_PBR_ALBEDO, "Albedo", Keys::TYPE_COLOR),
+                input(Keys::PORT_PBR_NORMAL, "Normal", Keys::TYPE_VEC3),
+                input(Keys::PORT_PBR_METALLIC, "Metallic", Keys::TYPE_FLOAT),
+                input(Keys::PORT_PBR_ROUGHNESS, "Roughness", Keys::TYPE_FLOAT),
+                input(Keys::PORT_PBR_EMISSION, "Emission", Keys::TYPE_COLOR),
+                input(Keys::PORT_PBR_AO, "AO", Keys::TYPE_FLOAT),
+                input(Keys::PORT_PBR_ALPHA, "Alpha", Keys::TYPE_FLOAT),
+            ],
+            Vec::new(),
+        ),
+    ]
+}
+
+fn key_ref(key: &str) -> DescriptorRef {
+    descriptor(key).expect("static Shader Graph descriptor is valid")
+}
+
+fn port(key: &str, name: &str, direction: PortDirection, data_type: &str) -> PortDescriptor {
+    PortDescriptor {
+        reference: key_ref(key),
+        display_name: name.to_string(),
+        direction,
+        data_type: key_ref(data_type),
+        capacity: match direction {
+            PortDirection::Input => PortCapacity::Single,
+            PortDirection::Output => PortCapacity::Multi,
+        },
+        order: 0,
+        orientation: PortOrientation::Horizontal,
+        default_value: None,
+        flags: PortFlags::empty(),
+    }
+}
+
+fn input(key: &str, name: &str, data_type: &str) -> PortDescriptor {
+    port(key, name, PortDirection::Input, data_type)
+}
+
+fn output(key: &str, name: &str, data_type: &str) -> PortDescriptor {
+    port(key, name, PortDirection::Output, data_type)
+}
+
+fn property(key: &str, name: &str, value_type: &str, default: GraphValue) -> PropertyDescriptor {
+    PropertyDescriptor {
+        reference: key_ref(key),
+        display_name: name.to_string(),
+        value_type: key_ref(value_type),
+        default_value: Some(default),
+        required: true,
+        choices: Vec::new(),
+        blank: None,
+        element: None,
+        choice_source: None,
+    }
+}
+
+fn kind(
+    key: &str,
+    title: &str,
+    category: &str,
+    ports: Vec<PortDescriptor>,
+    properties: Vec<PropertyDescriptor>,
+) -> NodeKindDescriptor {
+    NodeKindDescriptor {
+        reference: key_ref(key),
+        version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
+        title: title.to_string(),
+        category: category.to_string(),
+        icon: None,
+        search_terms: Vec::new(),
+        documentation: None,
+        ports: ports
+            .into_iter()
+            .zip(0..)
+            .map(|(port, order)| PortDescriptor { order, ..port })
+            .collect(),
+        properties,
+        capabilities: NodeCapabilities::SELECTABLE
+            | NodeCapabilities::MOVABLE
+            | NodeCapabilities::DELETABLE
+            | NodeCapabilities::COPYABLE
+            | NodeCapabilities::DUPLICABLE,
+        dynamic_ports: DynamicPortPolicy::None,
+        semantic_parents: Vec::new(),
+        view_key: None,
+        instance_kind: None,
+        ordered_children: false,
+    }
+}
+
+fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
+    kind(
+        key,
+        title,
+        "Math",
+        vec![
+            input(Keys::PORT_ARITHMETIC_A, "A", Keys::TYPE_FLOAT),
+            input(Keys::PORT_ARITHMETIC_B, "B", Keys::TYPE_FLOAT),
+            output(Keys::PORT_ARITHMETIC_RESULT, "Result", Keys::TYPE_FLOAT),
+        ],
+        Vec::new(),
+    )
+}
+
+/// A node with positional inputs of `inputs` types and one output.
+fn fixed(key: &str, title: &str, category: &str, inputs: &[&str], output_type: &str) -> NodeKindDescriptor {
+    const INPUT_KEYS: [&str; 5] = [
+        Keys::PORT_INPUT_0,
+        Keys::PORT_INPUT_1,
+        Keys::PORT_INPUT_2,
+        Keys::PORT_INPUT_3,
+        Keys::PORT_INPUT_4,
+    ];
+    const INPUT_NAMES: [&str; 5] = ["Input 1", "Input 2", "Input 3", "Input 4", "Input 5"];
+    let mut ports: Vec<_> = inputs
+        .iter()
+        .enumerate()
+        .map(|(index, data_type)| input(INPUT_KEYS[index], INPUT_NAMES[index], data_type))
+        .collect();
+    ports.push(output(Keys::PORT_OUTPUT, "Output", output_type));
+    kind(key, title, category, ports, Vec::new())
+}

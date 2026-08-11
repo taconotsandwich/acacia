@@ -36,7 +36,7 @@ pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
 pub use graph_authoring::{
     SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphCompiler,
-    ShaderGraphDescriptorKeys, shader_graph_domain,
+    ShaderGraphDescriptorKeys, shader_graph_domain, shader_graph_node_kinds,
 };
 pub use graph_reflection::{
     ShaderGraphMaster, ShaderGraphPropertyType, ShaderGraphReflection, ShaderGraphReflectionError,

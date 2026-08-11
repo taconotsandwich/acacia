@@ -1,11 +1,13 @@
 //! Build-time adapter from generic authored graphs to runtime Shader assets.
 
 mod compiler;
+mod domain;
 mod lowering;
 
 use acacia_graph::{DescriptorRef, GraphCompileError, GraphDiagnostic, GraphDiagnostics, descriptor};
 
 pub use compiler::ShaderGraphCompiler;
+pub use domain::shader_graph_node_kinds;
 
 /// Canonical descriptor key for Shader Graph source documents.
 pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
