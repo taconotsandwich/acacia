@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use super::common::{status_invalid, status_ok};
+use super::common::{call_join_ticket_validator, status_invalid, status_ok};
 use super::FfiJoinTicketValidator;
 
 #[cfg(feature = "quic")]
@@ -43,13 +43,9 @@ impl crate::AuthHandler for ManagedValidatorLease {
                     "join-ticket validator is no longer active",
                 ));
             };
-            unsafe {
-                callback(
-                    context,
-                    token.as_ptr(),
-                    i32::try_from(token.len()).unwrap_or(i32::MAX),
-                )
-            }
+            // SAFETY: `FFI_CONTRACT.md` keeps the managed callback and context
+            // alive while this lease lock is held, and `token` spans the call.
+            unsafe { call_join_ticket_validator(callback, context, token) }
         };
         if accepted == 1 {
             match crate::core::join_ticket::decode_validated_ticket_identity(token) {

@@ -5,7 +5,9 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-use super::common::{map_net_error, status_invalid, status_ok, with_net};
+use super::common::{
+    map_net_error, slice_arg, status_invalid, status_ok, with_net, write_out, write_out_slice,
+};
 use super::{net_status, FfiChannelKind, FfiRawIncoming};
 
 /// Declare that the local app sends messages with the given
@@ -81,7 +83,9 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
+        // to remain readable for this call.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
         net.send_raw(
@@ -125,7 +129,9 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
+        // to remain readable for this call.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
         net.broadcast_raw(MessageTypeId(type_id), channel.into(), payload)
@@ -178,59 +184,63 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
         return status_invalid("payload_buf null with non-zero capacity");
     }
 
-    match with_net(|net| {
-        let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
-            Some(q) => q,
-            None => {
-                // No inbox registered = no messages to drain. Set
-                // counts to zero and succeed.
-                return Ok(0u32);
-            }
-        };
-        // Pop while we have room in both buffers.
-        let mut q = queue.lock().map_err(|_| {
-            set_last_error("raw inbox queue is poisoned");
-            net_status::Transport
-        })?;
-        let mut wrote_records: i32 = 0;
-        let mut wrote_payload: i32 = 0;
-        while wrote_records < capacity {
-            let Some(needed) = q.front_payload_len() else {
-                break;
-            };
-            if wrote_payload as usize + needed > payload_capacity as usize {
-                break;
-            }
-            let (from, channel, payload) = q.pop_front().expect("checked front");
-            let record = FfiRawIncoming {
-                from: from.0,
-                channel: channel as u8,
-                _pad: [0; 3],
-                payload_offset: wrote_payload as u32,
-                payload_len: payload.len() as u32,
-                _reserved: 0,
-            };
-            unsafe {
-                *out_records.add(wrote_records as usize) = record;
-                if !payload.is_empty() {
-                    std::ptr::copy_nonoverlapping(
-                        payload.as_ptr(),
-                        payload_buf.add(wrote_payload as usize),
-                        payload.len(),
-                    );
+    // SAFETY: `FFI_CONTRACT.md` requires the checked managed output ranges
+    // and scalar outputs to remain writable for this call.
+    unsafe {
+        match with_net(|net| {
+            let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
+                Some(q) => q,
+                None => {
+                    // No inbox registered = no messages to drain. Set
+                    // counts to zero and succeed.
+                    return Ok(0u32);
                 }
+            };
+            // Pop while we have room in both buffers.
+            let mut q = queue.lock().map_err(|_| {
+                set_last_error("raw inbox queue is poisoned");
+                net_status::Transport
+            })?;
+            let mut wrote_records: i32 = 0;
+            let mut wrote_payload: i32 = 0;
+            while wrote_records < capacity {
+                let Some(needed) = q.front_payload_len() else {
+                    break;
+                };
+                if wrote_payload as usize + needed > payload_capacity as usize {
+                    break;
+                }
+                let (from, channel, payload) = q.pop_front().expect("checked front");
+                let record = FfiRawIncoming {
+                    from: from.0,
+                    channel: channel as u8,
+                    _pad: [0; 3],
+                    payload_offset: wrote_payload as u32,
+                    payload_len: payload.len() as u32,
+                    _reserved: 0,
+                };
+                write_out_slice(
+                    out_records,
+                    capacity as usize,
+                    wrote_records as usize,
+                    std::slice::from_ref(&record),
+                );
+                write_out_slice(
+                    payload_buf,
+                    payload_capacity as usize,
+                    wrote_payload as usize,
+                    &payload,
+                );
+                wrote_records += 1;
+                wrote_payload += needed as i32;
             }
-            wrote_records += 1;
-            wrote_payload += needed as i32;
+            write_out(out_count, wrote_records);
+            write_out(out_payload_used, wrote_payload);
+            Ok(0u32)
+        }) {
+            Ok(_) => status_ok(),
+            Err(c) => c,
         }
-        unsafe {
-            *out_count = wrote_records;
-            *out_payload_used = wrote_payload;
-        }
-        Ok(0u32)
-    }) {
-        Ok(_) => status_ok(),
-        Err(c) => c,
     }
 }
 
@@ -264,7 +274,9 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
         Ok(len as i32)
     }) {
         Ok(n) => {
-            unsafe { *out_len = n };
+            // SAFETY: `FFI_CONTRACT.md` requires the checked scalar output to
+            // remain writable for this call.
+            unsafe { write_out(out_len, n) };
             status_ok()
         }
         Err(c) => c,
@@ -299,7 +311,9 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
         Ok(len as i32)
     }) {
         Ok(n) => {
-            unsafe { *out_len = n };
+            // SAFETY: `FFI_CONTRACT.md` requires the checked scalar output to
+            // remain writable for this call.
+            unsafe { write_out(out_len, n) };
             status_ok()
         }
         Err(c) => c,
@@ -359,7 +373,9 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
+        // to remain readable for this call.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     // RPCs always use ReliableOrdered. The C# generator that calls this
     // assumes RPCs preserve issue order; see `RpcTarget` in

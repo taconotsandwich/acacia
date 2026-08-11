@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::NetworkSession;
 
-use super::super::common::{status_invalid, status_ok};
+use super::super::common::{read_inout, status_invalid, status_ok, write_out};
 use super::super::net_status;
 use super::{
     restore_standalone_session, shutdown_and_drop_standalone_session, standalone_panic_message,
@@ -130,35 +130,39 @@ pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -
     if inout_handle.is_null() {
         return status_invalid("standalone in/out handle is null");
     }
-    let handle = unsafe { *inout_handle };
-    if handle == 0 {
-        return status_ok();
-    }
-    let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
-        Ok(guard) => guard,
-        Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
-    };
-    let session = match take_standalone_session(handle) {
-        Ok(session) => session,
-        Err(code) => return code,
-    };
-    debug_assert_eq!(session.creator_thread, std::thread::current().id());
-    let ready = match clear_before_teardown(handle, session) {
-        Ok(ready) => ready,
-        Err(session) => {
-            restore_standalone_session(handle, session);
-            set_last_error(&retryable_clear_error(handle));
-            return net_status::WorldUnavailable;
+    // SAFETY: The managed caller satisfies the in/out-pointer contract in
+    // FFI_CONTRACT.md.
+    unsafe {
+        let handle = read_inout(inout_handle);
+        if handle == 0 {
+            return status_ok();
         }
-    };
-    unsafe { *inout_handle = 0 };
+        let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
+            Ok(guard) => guard,
+            Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
+        };
+        let session = match take_standalone_session(handle) {
+            Ok(session) => session,
+            Err(code) => return code,
+        };
+        debug_assert_eq!(session.creator_thread, std::thread::current().id());
+        let ready = match clear_before_teardown(handle, session) {
+            Ok(ready) => ready,
+            Err(session) => {
+                restore_standalone_session(handle, session);
+                set_last_error(&retryable_clear_error(handle));
+                return net_status::WorldUnavailable;
+            }
+        };
+        write_out(inout_handle, 0);
 
-    let mut failures = Vec::new();
-    shutdown_and_drop_standalone_session(ready.handle, ready.session, &mut failures);
-    if failures.is_empty() {
-        status_ok()
-    } else {
-        set_last_error(&failures.join("; "));
-        net_status::Transport
+        let mut failures = Vec::new();
+        shutdown_and_drop_standalone_session(ready.handle, ready.session, &mut failures);
+        if failures.is_empty() {
+            status_ok()
+        } else {
+            set_last_error(&failures.join("; "));
+            net_status::Transport
+        }
     }
 }

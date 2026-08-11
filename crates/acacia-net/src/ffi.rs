@@ -16,8 +16,8 @@
 //!   look up `NetworkSession` as a `Resource` instead of taking a `NetworkSession*` handle.
 //! - Buffer marshalling: `*const u8 + i32` length, UTF-8 for strings.
 //!
-//! All entry points are `#[no_mangle] pub unsafe extern "C"` (or
-//! `extern "C"` when the function takes no raw pointers).
+//! Entry points with raw-pointer contracts carry Rust's caller-safety
+//! qualifier; pointer-free entry points use plain `extern "C"`.
 //!
 //! The implementation lives behind `#[cfg(feature = "ffi")]`. Default
 //! builds do not link it.
@@ -481,6 +481,8 @@ pub mod net_status {
 pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
 
 #[cfg(feature = "quic")]
+// SAFETY: FFI_CONTRACT.md requires the managed owner to keep the callback and
+// context alive through every native invocation.
 pub type FfiJoinTicketValidator =
     unsafe extern "C" fn(context: usize, ticket_ptr: *const u8, ticket_len: i32) -> u8;
 

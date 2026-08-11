@@ -1,5 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
+use acacia_scripting_core::ffi::world_ptr::claim_world_ptr;
 use acacia_scripting_core::StatusCode;
 
 use crate::core::error::NetError;
@@ -7,6 +8,8 @@ use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
 use super::{net_status, AUTHENTICATED_ABI_V1};
+#[cfg(feature = "quic")]
+use super::FfiJoinTicketValidator;
 
 #[no_mangle]
 pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
@@ -38,6 +41,143 @@ pub(super) fn status_ok() -> u32 {
 pub(super) fn status_invalid(msg: &str) -> u32 {
     set_last_error(msg);
     StatusCode::InvalidArgument as u32
+}
+
+/// Borrow a caller-owned FFI input array for the duration of one endpoint call.
+/// A zero length produces an empty slice without inspecting `ptr`.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, for a non-zero `len` the managed
+/// caller must provide a non-null, aligned pointer to `len` initialized `T`
+/// values that remain readable for the returned borrow.
+pub(super) unsafe fn slice_arg<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
+    if len == 0 {
+        &[]
+    } else {
+        // SAFETY: The caller upholds the managed FFI input-array contract above.
+        unsafe { std::slice::from_raw_parts(ptr, len) }
+    }
+}
+
+/// Borrow a caller-owned FFI output buffer for the duration of one endpoint
+/// call. A zero length produces an empty slice without inspecting `ptr`.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, for a non-zero `len` the managed
+/// caller must provide a non-null, aligned pointer to `len` initialized `T`
+/// values that remain exclusively writable for the returned borrow.
+pub(super) unsafe fn slice_arg_mut<'a, T>(ptr: *mut T, len: usize) -> &'a mut [T] {
+    if len == 0 {
+        &mut []
+    } else {
+        // SAFETY: The caller upholds the managed FFI output-buffer contract above.
+        unsafe { std::slice::from_raw_parts_mut(ptr, len) }
+    }
+}
+
+/// Write one value to a caller-owned FFI output pointer without reading or
+/// dropping the prior storage contents.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must provide a
+/// non-null, aligned pointer writable for one `T`.
+pub(super) unsafe fn write_out<T>(out: *mut T, value: T) {
+    // SAFETY: The caller upholds the managed FFI scalar-output contract above.
+    unsafe { out.write(value) }
+}
+
+/// Copy as many values as fit into a caller-owned FFI output buffer starting
+/// at `offset`, and return the number written.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, when `capacity` is non-zero the
+/// managed caller must provide a non-null, aligned pointer writable for
+/// `capacity` `T` values. The written range must not overlap `values`.
+pub(super) unsafe fn write_out_slice<T: Copy>(
+    out: *mut T,
+    capacity: usize,
+    offset: usize,
+    values: &[T],
+) -> usize {
+    let written = capacity.saturating_sub(offset).min(values.len());
+    if written != 0 {
+        // SAFETY: The caller upholds the managed FFI buffer contract above;
+        // clamping keeps the destination range within `capacity`.
+        unsafe {
+            std::ptr::copy_nonoverlapping(values.as_ptr(), out.add(offset), written);
+        }
+    }
+    written
+}
+
+/// Read one initialized value from a caller-owned FFI in/out pointer.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must provide a
+/// non-null, aligned pointer readable for one initialized `T`.
+pub(super) unsafe fn read_inout<T: Copy>(ptr: *const T) -> T {
+    // SAFETY: The caller upholds the managed FFI in/out contract above.
+    unsafe { ptr.read() }
+}
+
+/// Decode a caller-owned FFI byte range as UTF-8 for one endpoint call.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must uphold the
+/// input-array contract of [`slice_arg`] for `len` bytes.
+pub(super) unsafe fn str_arg<'a>(
+    ptr: *const u8,
+    len: usize,
+) -> Result<&'a str, std::str::Utf8Error> {
+    // SAFETY: The caller upholds the managed FFI byte-input contract above.
+    std::str::from_utf8(unsafe { slice_arg(ptr, len) })
+}
+
+/// Claim a standalone app's stable world address and transfer both owners into
+/// one session whose field drop order keeps the claim alive through world
+/// destruction.
+pub(super) fn claim_standalone_session(
+    mut app: Box<acacia_app::App>,
+) -> Result<super::standalone::StandaloneSession, Box<acacia_app::App>> {
+    // SAFETY: Per `crates/acacia-net/FFI_CONTRACT.md`, the boxed app keeps its
+    // world stable and exclusively owned until the returned session clears the
+    // claim, destroys the world, and finally drops the claim guard.
+    let Some(world_claim) = (unsafe {
+        claim_world_ptr(&mut app.world as *mut acacia_ecs::World)
+    }) else {
+        return Err(app);
+    };
+    super::standalone::StandaloneSession::with_world_claim(app, world_claim)
+}
+
+#[cfg(feature = "quic")]
+/// Invoke the managed join-ticket validator while its lease holds the callback
+/// and context alive.
+///
+/// # Safety
+///
+/// Per `crates/acacia-net/FFI_CONTRACT.md`, `callback` and `context` must name
+/// a live managed callback for this invocation. `token` is exposed read-only
+/// only until the callback returns.
+pub(super) unsafe fn call_join_ticket_validator(
+    callback: FfiJoinTicketValidator,
+    context: usize,
+    token: &[u8],
+) -> u8 {
+    // SAFETY: The caller upholds the managed callback lease contract above.
+    unsafe {
+        callback(
+            context,
+            token.as_ptr(),
+            i32::try_from(token.len()).unwrap_or(i32::MAX),
+        )
+    }
 }
 
 pub(super) fn reject_managed_play_service_start() -> Option<u32> {
@@ -188,21 +328,24 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     if path_len > MAX_PATH_LEN {
         return status_invalid("path_len exceeds 4096-byte cap");
     }
-    let slice = unsafe { std::slice::from_raw_parts(path_ptr, path_len as usize) };
-    let s = match std::str::from_utf8(slice) {
-        Ok(s) => s,
-        Err(_) => return status_invalid("path is not valid UTF-8"),
-    };
-    // The `MessageTypeId` Rust API takes (module_path, type_name); for
-    // C# callers the whole path is one string. Pass the full path as
-    // the type_name and an empty module_path. The hash function
-    // ultimately operates over "{module_path}::{type_name}", so C#
-    // can either choose to pass the whole thing as type_name with
-    // empty module_path, or split at the last `::`. We document this
-    // in FFI_CONTRACT.md and recommend the C# generator pass the full
-    // path as one string with `path_ptr` containing exactly what
-    // Rust's `module_path!() + "::" + type_name` would produce.
-    let id = MessageTypeId(xxhash_rust::xxh3::xxh3_64(s.as_bytes()));
-    unsafe { *out_id = id.raw() };
-    status_ok()
+    // SAFETY: The managed caller satisfies the pointer contracts documented in
+    // `FFI_CONTRACT.md`; the null, length, and capacity checks above preserve them.
+    unsafe {
+        let s = match str_arg(path_ptr, path_len as usize) {
+            Ok(s) => s,
+            Err(_) => return status_invalid("path is not valid UTF-8"),
+        };
+        // The `MessageTypeId` Rust API takes (module_path, type_name); for
+        // C# callers the whole path is one string. Pass the full path as
+        // the type_name and an empty module_path. The hash function
+        // ultimately operates over "{module_path}::{type_name}", so C#
+        // can either choose to pass the whole thing as type_name with
+        // empty module_path, or split at the last `::`. We document this
+        // in FFI_CONTRACT.md and recommend the C# generator pass the full
+        // path as one string with `path_ptr` containing exactly what
+        // Rust's `module_path!() + "::" + type_name` would produce.
+        let id = MessageTypeId(xxhash_rust::xxh3::xxh3_64(s.as_bytes()));
+        write_out(out_id, id.raw());
+        status_ok()
+    }
 }

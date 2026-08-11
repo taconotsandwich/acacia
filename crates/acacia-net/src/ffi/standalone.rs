@@ -5,7 +5,10 @@ use std::sync::Mutex;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-use super::common::{reject_managed_play_service_start, status_invalid, status_ok};
+use super::common::{
+    claim_standalone_session, reject_managed_play_service_start, status_invalid, status_ok,
+    write_out,
+};
 use super::net_status;
 #[cfg(feature = "quic")]
 use super::quic::acacia_net_quic_listen_authenticated_v1;
@@ -33,7 +36,7 @@ use super::{FfiByteSlice, FfiJoinTicketValidator};
 // via its existing path.
 
 use acacia_app::App;
-use acacia_scripting_core::ffi::world_ptr::{claim_world_ptr, ClaimedWorldPtr};
+use acacia_scripting_core::ffi::world_ptr::ClaimedWorldPtr;
 use std::cell::RefCell;
 
 mod teardown;
@@ -97,12 +100,14 @@ pub(super) struct StandaloneSession {
 }
 
 impl StandaloneSession {
-    pub(super) fn new(mut app: Box<App>) -> Result<Self, Box<App>> {
-        let Some(world_claim) =
-            (unsafe { claim_world_ptr(&mut app.world as *mut acacia_ecs::World) })
-        else {
-            return Err(app);
-        };
+    pub(super) fn new(app: Box<App>) -> Result<Self, Box<App>> {
+        claim_standalone_session(app)
+    }
+
+    pub(super) fn with_world_claim(
+        app: Box<App>,
+        world_claim: ClaimedWorldPtr,
+    ) -> Result<Self, Box<App>> {
         match ActiveStandaloneSessionLease::acquire() {
             Ok(active_lease) => Ok(Self::with_lease(app, world_claim, active_lease)),
             Err(()) => Err(app),
@@ -283,75 +288,80 @@ pub unsafe extern "C" fn acacia_net_standalone_create(out_handle: *mut u64) -> u
     if out_handle.is_null() {
         return status_invalid("out_handle is null");
     }
-    unsafe { *out_handle = 0 };
-    let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
-        Ok(guard) => guard,
-        Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
-    };
-    if acacia_scripting_core::dispatch::managed_play_active() {
-        set_last_error("standalone network sessions are unavailable during managed play");
-        return net_status::Conflict;
-    }
-    if let Some(code) = reject_managed_play_service_start() {
-        return code;
-    }
-    use crate::core::plugin::NetPlugin;
-
-    let plugin = NetPlugin::new().same_thread();
-    let mut app = Box::new(App::new());
-    app.add_plugin(plugin);
-
-    let session = match StandaloneSession::new(app) {
-        Ok(session) => session,
-        Err(mut app) => {
-            let mut cleanup_failures = Vec::new();
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.shutdown())) {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => cleanup_failures.push(format!("App shutdown failed: {error}")),
-                Err(payload) => cleanup_failures.push(format!(
-                    "App shutdown panicked: {}",
-                    standalone_panic_message(payload)
-                )),
-            }
-            if let Err(payload) =
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app)))
-            {
-                cleanup_failures.push(format!(
-                    "App drop panicked: {}",
-                    standalone_panic_message(payload)
-                ));
-            }
-            let accounting_broken = STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
-            let failure = if accounting_broken {
-                "standalone network session accounting invariant is broken"
-            } else {
-                "standalone: thread-local world pointer is already active"
-            };
-            if cleanup_failures.is_empty() {
-                set_last_error(failure);
-                return if accounting_broken {
-                    net_status::Transport
-                } else {
-                    net_status::Conflict
-                };
-            }
-            set_last_error(&format!(
-                "{failure}; failed-create cleanup: {}",
-                cleanup_failures.join("; ")
-            ));
-            return net_status::Transport;
-        }
-    };
-
-    let handle = next_standalone_session_id();
-    STANDALONE_SESSIONS.with(|sessions| {
-        let previous = sessions.borrow_mut().replace((handle, session));
-        debug_assert!(previous.is_none());
-    });
+    // SAFETY: `FFI_CONTRACT.md` requires the checked managed scalar output to
+    // remain writable for this call.
     unsafe {
-        *out_handle = handle;
+        write_out(out_handle, 0);
+        let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
+            Ok(guard) => guard,
+            Err(_) => return status_invalid("standalone network lifecycle gate is poisoned"),
+        };
+        if acacia_scripting_core::dispatch::managed_play_active() {
+            set_last_error("standalone network sessions are unavailable during managed play");
+            return net_status::Conflict;
+        }
+        if let Some(code) = reject_managed_play_service_start() {
+            return code;
+        }
+        use crate::core::plugin::NetPlugin;
+
+        let plugin = NetPlugin::new().same_thread();
+        let mut app = Box::new(App::new());
+        app.add_plugin(plugin);
+
+        let session = match StandaloneSession::new(app) {
+            Ok(session) => session,
+            Err(mut app) => {
+                let mut cleanup_failures = Vec::new();
+                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.shutdown())) {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => {
+                        cleanup_failures.push(format!("App shutdown failed: {error}"));
+                    }
+                    Err(payload) => cleanup_failures.push(format!(
+                        "App shutdown panicked: {}",
+                        standalone_panic_message(payload)
+                    )),
+                }
+                if let Err(payload) =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(app)))
+                {
+                    cleanup_failures.push(format!(
+                        "App drop panicked: {}",
+                        standalone_panic_message(payload)
+                    ));
+                }
+                let accounting_broken =
+                    STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
+                let failure = if accounting_broken {
+                    "standalone network session accounting invariant is broken"
+                } else {
+                    "standalone: thread-local world pointer is already active"
+                };
+                if cleanup_failures.is_empty() {
+                    set_last_error(failure);
+                    return if accounting_broken {
+                        net_status::Transport
+                    } else {
+                        net_status::Conflict
+                    };
+                }
+                set_last_error(&format!(
+                    "{failure}; failed-create cleanup: {}",
+                    cleanup_failures.join("; ")
+                ));
+                return net_status::Transport;
+            }
+        };
+
+        let handle = next_standalone_session_id();
+        STANDALONE_SESSIONS.with(|sessions| {
+            let previous = sessions.borrow_mut().replace((handle, session));
+            debug_assert!(previous.is_none());
+        });
+        write_out(out_handle, handle);
+        status_ok()
     }
-    status_ok()
 }
 
 /// Bootstrap a standalone QUIC server with an explicit DER identity.
@@ -381,16 +391,16 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     {
         return status_invalid("standalone output pointers are null or alias");
     }
+    // SAFETY: `FFI_CONTRACT.md` covers the checked distinct outputs and all
+    // managed input ranges forwarded unchanged to the component endpoints.
     unsafe {
-        *out_handle = 0;
-        *out_validator_lease = 0;
-    }
-    let create_status = unsafe { acacia_net_standalone_create(out_handle) };
-    if create_status != status_ok() {
-        return create_status;
-    }
-    let listen_status = unsafe {
-        acacia_net_quic_listen_authenticated_v1(
+        write_out(out_handle, 0);
+        write_out(out_validator_lease, 0);
+        let create_status = acacia_net_standalone_create(out_handle);
+        if create_status != status_ok() {
+            return create_status;
+        }
+        let listen_status = acacia_net_quic_listen_authenticated_v1(
             addr_ptr,
             addr_len,
             certificates,
@@ -400,37 +410,37 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
             validator,
             validator_context,
             out_validator_lease,
-        )
-    };
-    if listen_status != status_ok() {
-        let listen_error = peek_last_error();
-        let destroy_status = unsafe { acacia_net_standalone_destroy(out_handle) };
-        let destroy_error = peek_last_error();
-        if destroy_status == status_ok() {
-            if listen_error.is_empty() {
+        );
+        if listen_status != status_ok() {
+            let listen_error = peek_last_error();
+            let destroy_status = acacia_net_standalone_destroy(out_handle);
+            let destroy_error = peek_last_error();
+            if destroy_status == status_ok() {
+                if listen_error.is_empty() {
+                    set_last_error(&format!(
+                        "standalone QUIC listen failed with status {listen_status}"
+                    ));
+                } else {
+                    set_last_error(&listen_error);
+                }
+            } else {
+                let listen_detail = if listen_error.is_empty() {
+                    format!("status {listen_status}")
+                } else {
+                    listen_error
+                };
+                let destroy_detail = if destroy_error.is_empty() {
+                    format!("status {destroy_status}")
+                } else {
+                    destroy_error
+                };
                 set_last_error(&format!(
-                    "standalone QUIC listen failed with status {listen_status}"
+                    "standalone QUIC listen failed: {listen_detail}; standalone cleanup failed: {destroy_detail}"
                 ));
-            } else {
-                set_last_error(&listen_error);
             }
-        } else {
-            let listen_detail = if listen_error.is_empty() {
-                format!("status {listen_status}")
-            } else {
-                listen_error
-            };
-            let destroy_detail = if destroy_error.is_empty() {
-                format!("status {destroy_status}")
-            } else {
-                destroy_error
-            };
-            set_last_error(&format!(
-                "standalone QUIC listen failed: {listen_detail}; standalone cleanup failed: {destroy_detail}"
-            ));
         }
+        listen_status
     }
-    listen_status
 }
 
 /// Drive one schedule tick on a standalone session. The session must have

@@ -2,7 +2,9 @@ use acacia_scripting_core::error_buffer::set_last_error;
 
 use crate::core::net::ConnectionId;
 
-use super::common::{map_net_error, status_invalid, status_ok, with_net};
+use super::common::{
+    map_net_error, status_invalid, status_ok, with_net, write_out, write_out_slice,
+};
 use super::{
     net_status, FfiAuthenticatedIdentity, FfiSessionRole, FfiSessionState, FfiSessionStatus,
 };
@@ -44,7 +46,9 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
         })
     }) {
         Ok(status) => {
-            unsafe { *out_status = status };
+            // SAFETY: The managed caller satisfies the output-pointer contract
+            // in FFI_CONTRACT.md.
+            unsafe { write_out(out_status, status) };
             status_ok()
         }
         Err(code) => code,
@@ -89,7 +93,9 @@ pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
         ..FfiAuthenticatedIdentity::default()
     };
     snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
-    unsafe { *out_identity = snapshot };
+    // SAFETY: The managed caller satisfies the output-pointer contract in
+    // FFI_CONTRACT.md.
+    unsafe { write_out(out_identity, snapshot) };
     status_ok()
 }
 
@@ -125,12 +131,16 @@ pub unsafe extern "C" fn acacia_net_connections(
         Ok(conns)
     }) {
         Ok(conns) => {
-            unsafe { *out_count = conns.len() as i32 };
-            if buf.is_null() || buf_capacity < conns.len() as i32 {
-                return status_ok();
-            }
-            for (i, c) in conns.iter().enumerate() {
-                unsafe { *buf.add(i) = c.0 };
+            // SAFETY: The managed caller satisfies the scalar and buffer
+            // contracts in FFI_CONTRACT.md.
+            unsafe {
+                write_out(out_count, conns.len() as i32);
+                if buf.is_null() || buf_capacity < conns.len() as i32 {
+                    return status_ok();
+                }
+                for (i, conn) in conns.iter().enumerate() {
+                    write_out_slice(buf, conns.len(), i, &[conn.0]);
+                }
             }
             status_ok()
         }
@@ -174,7 +184,9 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
         Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
     }) {
         Ok(raw) => {
-            unsafe { *out_conn = raw };
+            // SAFETY: The managed caller satisfies the output-pointer contract
+            // in FFI_CONTRACT.md.
+            unsafe { write_out(out_conn, raw) };
             status_ok()
         }
         Err(c) => c,

@@ -3,7 +3,7 @@ use std::net::SocketAddr;
 use crate::core::error::DisconnectReason;
 use crate::core::net::NetEvent;
 
-use super::common::{status_invalid, status_ok, with_net};
+use super::common::{status_invalid, status_ok, with_net, write_out, write_out_slice};
 use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DETAIL_CAPACITY};
 
 /// Drain queued net events into a caller-provided buffer, writing the number
@@ -32,11 +32,20 @@ pub unsafe extern "C" fn acacia_net_drain_events(
     match with_net(|net| Ok(net.runtime().drain_ffi_events(capacity as usize))) {
         Ok(events) => {
             let n = events.len() as i32;
-            for (i, ev) in events.iter().enumerate() {
-                let record = encode_event(ev);
-                unsafe { *out_events.add(i) = record };
+            // SAFETY: The validated output buffers satisfy
+            // `crates/acacia-net/FFI_CONTRACT.md`.
+            unsafe {
+                for (i, ev) in events.iter().enumerate() {
+                    let record = encode_event(ev);
+                    write_out_slice(
+                        out_events,
+                        capacity as usize,
+                        i,
+                        std::slice::from_ref(&record),
+                    );
+                }
+                write_out(out_count, n);
             }
-            unsafe { *out_count = n };
             status_ok()
         }
         Err(code) => code,

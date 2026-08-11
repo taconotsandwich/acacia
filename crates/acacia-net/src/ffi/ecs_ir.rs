@@ -2,8 +2,8 @@ use crate::core::message::MessageTypeId;
 use crate::core::net::ConnectionId;
 
 use super::common::{
-    map_replication_bridge_error, push_replication_bridge_inbound, status_invalid, status_ok,
-    with_replication_bridge,
+    map_replication_bridge_error, push_replication_bridge_inbound, slice_arg, slice_arg_mut,
+    status_invalid, status_ok, with_replication_bridge, write_out,
 };
 use super::{FfiReplicationBridgeDisconnectLease, FfiReplicationBridgeLease};
 
@@ -76,7 +76,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_disconnect_lease(
                     peer: lease.peer.0,
                 }
             });
-            unsafe { *out_lease = record };
+            // SAFETY: The validated output pointer satisfies
+            // `crates/acacia-net/FFI_CONTRACT.md`.
+            unsafe { write_out(out_lease, record) };
             status_ok()
         }
         Err(code) => code,
@@ -120,7 +122,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
     } else if payload_ptr.is_null() {
         return status_invalid("payload_ptr is null but payload_len is positive");
     } else {
-        unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) }
+        // SAFETY: The validated byte range satisfies
+        // `crates/acacia-net/FFI_CONTRACT.md`.
+        unsafe { slice_arg(payload_ptr, payload_len as usize) }
     };
     match with_replication_bridge(|bridge| {
         push_replication_bridge_inbound(bridge, ConnectionId(peer), payload)
@@ -149,7 +153,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) 
             let length = length.map_or(-1, |value| {
                 i32::try_from(value).expect("bridge payload length exceeds i32")
             });
-            unsafe { *out_len = length };
+            // SAFETY: The validated output pointer satisfies
+            // `crates/acacia-net/FFI_CONTRACT.md`.
+            unsafe { write_out(out_len, length) };
             status_ok()
         }
         Err(code) => code,
@@ -175,32 +181,32 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     if payload_capacity < 0 {
         return status_invalid("payload_capacity is negative");
     }
-    let payload = if payload_capacity == 0 {
-        &mut []
-    } else if payload_ptr.is_null() {
+    if payload_capacity > 0 && payload_ptr.is_null() {
         return status_invalid("payload_ptr is null but payload_capacity is positive");
-    } else {
-        unsafe { std::slice::from_raw_parts_mut(payload_ptr, payload_capacity as usize) }
-    };
-    match with_replication_bridge(|bridge| {
-        bridge
-            .lease_outbound_into(payload)
-            .map_err(map_replication_bridge_error)
-    }) {
-        Ok(lease) => {
-            let record = lease.map_or(FfiReplicationBridgeLease::default(), |lease| {
-                FfiReplicationBridgeLease {
-                    lease_id: lease.id,
-                    peer: lease.peer.0,
-                    payload_len: i32::try_from(lease.payload_len)
-                        .expect("bridge payload length exceeds i32"),
-                    _reserved: 0,
-                }
-            });
-            unsafe { *out_lease = record };
-            status_ok()
+    }
+    // SAFETY: The validated buffers satisfy `crates/acacia-net/FFI_CONTRACT.md`.
+    unsafe {
+        let payload = slice_arg_mut(payload_ptr, payload_capacity as usize);
+        match with_replication_bridge(|bridge| {
+            bridge
+                .lease_outbound_into(payload)
+                .map_err(map_replication_bridge_error)
+        }) {
+            Ok(lease) => {
+                let record = lease.map_or(FfiReplicationBridgeLease::default(), |lease| {
+                    FfiReplicationBridgeLease {
+                        lease_id: lease.id,
+                        peer: lease.peer.0,
+                        payload_len: i32::try_from(lease.payload_len)
+                            .expect("bridge payload length exceeds i32"),
+                        _reserved: 0,
+                    }
+                });
+                write_out(out_lease, record);
+                status_ok()
+            }
+            Err(code) => code,
         }
-        Err(code) => code,
     }
 }
 
