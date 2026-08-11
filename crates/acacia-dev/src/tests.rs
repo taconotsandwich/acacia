@@ -14,6 +14,7 @@ include!("tests/evidence_hosts.rs");
 include!("tests/evidence_structure_boundaries.rs");
 include!("tests/evidence_structure.rs");
 include!("tests/evidence_cache.rs");
+include!("tests/evidence_report.rs");
 include!("tests/evidence_multi_package.rs");
 include!("tests/evidence_binary_targets.rs");
 include!("tests/evidence_targets.rs");

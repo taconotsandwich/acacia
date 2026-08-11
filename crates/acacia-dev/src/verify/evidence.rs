@@ -37,8 +37,8 @@ use self::inventory::PassedInventoryReview;
 pub(crate) use self::inventory::{parse_dotnet_review, parse_libtest_review};
 use self::libtest::{qualify_libtest, review_libtest};
 pub(crate) use self::libtest_contract::{
-    current_host_triple, CargoTestTarget, HostExpectations, LibtestOutcome, LibtestSelection,
-    LibtestSuite, LibtestTarget, ModeledHostScope,
+    current_host_triple, modeled_hosts, CargoTestTarget, HostExpectations, LibtestOutcome,
+    LibtestSelection, LibtestSuite, LibtestTarget, ModeledHostScope,
 };
 use super::capability::RequiredCapabilityKind;
 
@@ -297,10 +297,14 @@ impl EvidencePolicy {
     }
 
     pub(crate) fn is_dotnet_test(&self) -> bool {
+        self.dotnet_test_target().is_some()
+    }
+
+    pub(crate) fn dotnet_test_target(&self) -> Option<&DotnetTestTarget> {
         match self {
-            Self::DotnetTestTarget(_) => true,
-            Self::RequiredCapability(required) => required.oracle.is_dotnet_test(),
-            _ => false,
+            Self::DotnetTestTarget(target) => Some(target),
+            Self::RequiredCapability(required) => required.oracle.dotnet_test_target(),
+            _ => None,
         }
     }
 

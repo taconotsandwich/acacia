@@ -322,6 +322,7 @@ crates/acacia-dev/src/verify/run_lock.rs
 crates/acacia-dev/src/verify/runner.rs
 crates/acacia-dev/src/verify/runner/cache_identity.rs
 crates/acacia-dev/src/verify/runner/catalog.rs
+crates/acacia-dev/src/verify/runner/evidence_report.rs
 crates/acacia-dev/src/verify/runner/presentation.rs
 crates/acacia-dev/src/verify/runner/record.rs
 crates/acacia-dev/src/verify/runner/scheduler.rs

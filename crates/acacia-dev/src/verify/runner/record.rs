@@ -25,7 +25,7 @@ use super::cache_identity::is_source_stability_failure;
 use super::super::{
     evidence::{
         current_host_triple, parse_dotnet_review, parse_libtest_review, DotnetTestTarget,
-        EvidencePolicy, LibtestTarget,
+        LibtestTarget,
     },
     report::StepOutcome,
     step::Step,
@@ -59,7 +59,7 @@ pub(super) fn record_passed_inventories(
     for (index, outcome) in outcomes {
         let step = &steps[*index];
         if step.evidence_policy.libtest_target().is_none()
-            && dotnet_test_target(&step.evidence_policy).is_none()
+            && step.evidence_policy.dotnet_test_target().is_none()
         {
             continue;
         }
@@ -75,7 +75,7 @@ pub(super) fn record_passed_inventories(
         let batch = inventories::shard_for(step_id)?;
         let found = if let Some(target) = step.evidence_policy.libtest_target() {
             observe_libtest_step(log_dir, *index, step_id, target, batch)
-        } else if let Some(target) = dotnet_test_target(&step.evidence_policy) {
+        } else if let Some(target) = step.evidence_policy.dotnet_test_target() {
             observe_dotnet_step(log_dir, *index, step_id, target, batch)
                 .map(|observation| vec![observation])
         } else {
@@ -103,14 +103,6 @@ pub(super) fn record_passed_inventories(
         .map_err(|error| format!("write withheld passed inventories: {error}"))?;
     }
     Ok(())
-}
-
-fn dotnet_test_target(policy: &EvidencePolicy) -> Option<&DotnetTestTarget> {
-    match policy {
-        EvidencePolicy::DotnetTestTarget(target) => Some(target),
-        EvidencePolicy::RequiredCapability(required) => dotnet_test_target(&required.oracle),
-        _ => None,
-    }
 }
 
 /// Why a step yielded nothing to record. On a step that passed this is a hard

@@ -104,6 +104,23 @@ pub(crate) enum ModeledHostScope {
     MacosAarch64,
 }
 
+/// The host triples a scope covers, or every modeled host when there is no
+/// scope.
+///
+/// Built by narrowing a full set of expectations, so this and the per-host
+/// outcomes a suite carries cannot disagree about which hosts a scope means.
+pub(crate) fn modeled_hosts(scope: Option<ModeledHostScope>) -> Vec<&'static str> {
+    let mut expectations = HostExpectations::uniform(());
+    if let Some(scope) = scope {
+        expectations.retain_scope(scope);
+    }
+    expectations
+        .values()
+        .into_iter()
+        .filter_map(|(host, present)| present.map(|()| host))
+        .collect()
+}
+
 impl<T> HostExpectations<T> {
     pub(crate) const fn new(macos_aarch64: T, linux_x86_64: T, windows_x86_64: T) -> Self {
         Self {

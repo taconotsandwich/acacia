@@ -34,6 +34,25 @@ pub(crate) enum StepKind {
     UiSessionRequired(UiPlatform),
 }
 
+impl StepKind {
+    /// The modeled hosts a step of this kind can run on, or `None` when it can
+    /// run on any of them.
+    ///
+    /// This is the one answer to "where does this step run": it narrows the
+    /// step's libtest expectations below, and anything else asking the same
+    /// question reads it here rather than restating the mapping.
+    pub(crate) fn modeled_host_scope(&self) -> Option<ModeledHostScope> {
+        match self {
+            Self::Command => None,
+            Self::HostRequired(HostPlatform::LinuxX86_64)
+            | Self::UiSessionRequired(UiPlatform::LinuxKde) => Some(ModeledHostScope::LinuxX86_64),
+            Self::HostRequired(HostPlatform::MacOsAarch64)
+            | Self::UiSessionRequired(UiPlatform::MacOs) => Some(ModeledHostScope::MacosAarch64),
+            Self::HostRequired(HostPlatform::UnixDesktop) => Some(ModeledHostScope::UnixDesktop),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum HostPlatform {
     LinuxX86_64,
@@ -153,13 +172,8 @@ impl Step {
     }
 
     fn retain_evidence_for_kind(&mut self) {
-        let scope = match self.kind {
-            StepKind::Command => return,
-            StepKind::HostRequired(HostPlatform::LinuxX86_64)
-            | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => ModeledHostScope::LinuxX86_64,
-            StepKind::HostRequired(HostPlatform::MacOsAarch64)
-            | StepKind::UiSessionRequired(UiPlatform::MacOs) => ModeledHostScope::MacosAarch64,
-            StepKind::HostRequired(HostPlatform::UnixDesktop) => ModeledHostScope::UnixDesktop,
+        let Some(scope) = self.kind.modeled_host_scope() else {
+            return;
         };
         self.evidence_policy.retain_libtest_hosts(scope);
     }
