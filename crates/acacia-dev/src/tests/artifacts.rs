@@ -161,7 +161,6 @@ fn stale_trx_evidence_does_not_satisfy_a_successful_dotnet_process() {
     .with_evidence(EvidencePolicy::dotnet_test(
         command,
         vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-        1,
         None,
     ))
     .producing_workspace_evidence(TRX_PATH)

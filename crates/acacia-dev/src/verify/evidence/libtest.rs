@@ -1,7 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fmt::Write as _,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) mod error;
 mod qualification;
@@ -13,7 +10,7 @@ use tolerated_failures::{
     is_listed, production_ledger, reconcile_with, ObservedTest, ToleratedFailure,
 };
 
-use super::inventory::PassedInventoryReview;
+use super::inventory::{inventory_drift, PassedInventoryReview};
 use super::{LibtestSuite, LibtestTarget, StepId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -200,54 +197,6 @@ fn observe_libtest(
     Ok((observation, identities))
 }
 
-/// How many drifted names to spell out per side before summarising the rest.
-///
-/// A suite that fails to link loses every test at once, and a thousand-line
-/// error is one nobody reads. The first names are enough to recognise the shape
-/// of the change; the count carries the scale.
-const DRIFT_NAMES_SHOWN: usize = 20;
-
-/// Names what moved. A count says something changed and a digest says even
-/// less; the point of recording names is that the failure can spell them out.
-///
-/// Removals lead, because a test that stopped running is the failure this
-/// mechanism exists to catch, and additions are usually its explanation.
-fn inventory_drift(
-    descriptor: &str,
-    expected: &BTreeSet<&str>,
-    observed: &BTreeSet<&str>,
-) -> String {
-    let mut message = format!(
-        "cargo test target `{descriptor}` passed {} tests; its recorded inventory has {}",
-        observed.len(),
-        expected.len()
-    );
-    for (label, names) in [
-        ("no longer passing", expected.difference(observed)),
-        ("not in the inventory", observed.difference(expected)),
-    ] {
-        let names = names.copied().collect::<Vec<_>>();
-        if names.is_empty() {
-            continue;
-        }
-        let shown = names.len().min(DRIFT_NAMES_SHOWN);
-        write!(
-            &mut message,
-            "\n  {} ({}): {}",
-            label,
-            names.len(),
-            names[..shown].join(", ")
-        )
-        .expect("writing to a String cannot fail");
-        if names.len() > shown {
-            write!(&mut message, ", and {} more", names.len() - shown)
-                .expect("writing to a String cannot fail");
-        }
-    }
-    message.push_str("\n  re-run the step with `--record` if the change is intended");
-    message
-}
-
 fn qualify_required_suites(
     step_id: StepId,
     observation: &LibtestObservation,
@@ -317,7 +266,7 @@ fn qualify_required_suites(
             let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
             if observed != expected {
                 return Err(LibtestError::policy_mismatch(inventory_drift(
-                    &descriptor,
+                    &format!("cargo test target `{descriptor}`"),
                     &expected,
                     &observed,
                 )));

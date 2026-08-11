@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use super::{
-    AcceptancePartition, CargoTestTarget, DotnetTestCommand, DotnetTestIdentity, DotnetTrxArtifact,
-    EvidencePolicy, HostExpectations, HostPlatform, LibtestOutcome, LibtestSelection, LibtestSuite,
-    RequiredCapabilityKind, Step, StepResource, UiPlatform,
+    current_host_triple, AcceptancePartition, CargoTestTarget, DotnetTestCommand,
+    DotnetTestIdentity, DotnetTrxArtifact, EvidencePolicy, HostExpectations, HostPlatform,
+    LibtestOutcome, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
+    UiPlatform,
 };
 pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
 use crate::managed_artifacts::{
@@ -48,19 +49,22 @@ fn recorded_passed_inventories(id: &'static str, suites: Vec<LibtestSuite>) -> V
 fn dotnet_test_step(
     id: &'static str,
     name: &'static str,
+    package: &'static str,
     command: DotnetTestCommand,
     required_tests: Vec<DotnetTestIdentity>,
-    expected_executed: usize,
-    passed_inventory_digest: Option<&'static str>,
 ) -> Step {
+    assert_eq!(
+        command.project_name(),
+        Some(package),
+        "dotnet inventory package must match the csproj project name"
+    );
     let trx_path = command.trx.path;
     let args = command.args();
-    let evidence = EvidencePolicy::dotnet_test(
-        command,
-        required_tests,
-        expected_executed,
-        passed_inventory_digest,
-    );
+    let target_key = inventories::DOTNET_TARGET_KEY;
+    let passed_inventory = current_host_triple().and_then(|host| {
+        inventories::names_for(id, package, target_key, host).map(<[String]>::to_vec)
+    });
+    let evidence = EvidencePolicy::dotnet_test(command, required_tests, passed_inventory);
     Step::command(id, name, "dotnet", args)
         .with_evidence(evidence)
         .producing_workspace_evidence(trx_path)

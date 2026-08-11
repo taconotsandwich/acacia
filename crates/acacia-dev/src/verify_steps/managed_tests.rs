@@ -19,6 +19,7 @@ fn dotnet_engine_test_step() -> Step {
     dotnet_test_step(
         "fast.dotnet-engine-tests",
         "C# Engine tests",
+        "Acacia.Engine.Tests",
         DotnetTestCommand::new(
             "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
             None,
@@ -43,8 +44,6 @@ fn dotnet_engine_test_step() -> Step {
                 "Acacia.Engine.Tests.PluginErrorTests.GetLastError_AfterFailedPluginCall_ReturnsPluginMessage",
             ),
         ],
-        1_690,
-        Some("81d0a0122ab92f7fe1fdc69eafa3a268e84837857310aaf785750f4720a88071"),
     )
     .with_env("ACACIA_REQUIRE_NATIVE_FFI", "1")
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
@@ -59,6 +58,7 @@ fn dotnet_browser_network_test_step() -> Step {
     dotnet_test_step(
         "fast.dotnet-browser-network-tests",
         "C# Engine browser network contract tests",
+        "Acacia.Engine.Tests",
         DotnetTestCommand::new(
             "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
             Some(
@@ -104,8 +104,6 @@ fn dotnet_browser_network_test_step() -> Step {
                 "Acacia.Engine.Tests.ManagedServiceStartGateTests.Browser_BlockAndWaitWithActiveAdmissionFailsWithoutWaiting",
             ),
         ],
-        9,
-        None,
     )
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
     .with_workspace_env("AcaciaWorkspaceTargetDir", MANAGED_NATIVE_FFI_DIR)
@@ -119,6 +117,7 @@ fn dotnet_editor_test_step() -> Step {
     dotnet_test_step(
         "fast.dotnet-editor-tests",
         "C# Editor tests",
+        "Acacia.Editor.Tests",
         DotnetTestCommand::new(
             "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
             None,
@@ -159,8 +158,6 @@ fn dotnet_editor_test_step() -> Step {
                 "Acacia.Editor.Tests.EditorApiSurfaceTests.NativeEditorHostTransport_LoadsBuiltEditorHostLibrary",
             ),
         ],
-        58,
-        Some("d929015f24021a7731afd6c71d0f037cf7cbf039062e01116b678c5fb2da62c9"),
     )
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")
     .requiring_host(HostPlatform::UnixDesktop)
@@ -171,6 +168,7 @@ fn dotnet_weaver_test_step() -> Step {
     dotnet_test_step(
         "fast.dotnet-weaver-tests",
         "C# Weaver tests",
+        "WeaverTests",
         DotnetTestCommand::new(
             "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
             None,
@@ -223,8 +221,6 @@ fn dotnet_weaver_test_step() -> Step {
                 "Acacia.Weaver.Tests.WeaverTests.Import_woven_assembly_introduces_no_new_ilverify_errors",
             ),
         ],
-        287,
-        Some("6a17b42570b71df3d2e70b5ed2546697183907263c28b143347a81351d83251a"),
     )
     .with_env("ACACIA_REQUIRE_ILVERIFY", "1")
     .with_env("DOTNET_CLI_UI_LANGUAGE", "en-US")

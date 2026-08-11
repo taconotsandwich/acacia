@@ -33,17 +33,14 @@ pub(crate) use self::dotnet_contract::{
     DotnetTestCommand, DotnetTestIdentity, DotnetTestTarget, DotnetTrxArtifact,
 };
 pub(crate) use self::error::EvidenceError;
-pub(crate) use self::inventory::parse_libtest_review;
 use self::inventory::PassedInventoryReview;
+pub(crate) use self::inventory::{parse_dotnet_review, parse_libtest_review};
 use self::libtest::{qualify_libtest, review_libtest};
 pub(crate) use self::libtest_contract::{
     current_host_triple, CargoTestTarget, HostExpectations, LibtestOutcome, LibtestSelection,
     LibtestSuite, LibtestTarget, ModeledHostScope,
 };
 use super::capability::RequiredCapabilityKind;
-
-pub(crate) const PENDING_PASSED_INVENTORY_DIGEST: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct StepId(&'static str);
@@ -213,14 +210,12 @@ impl EvidencePolicy {
     pub(crate) fn dotnet_test(
         command: DotnetTestCommand,
         required_tests: Vec<DotnetTestIdentity>,
-        expected_executed: usize,
-        passed_inventory_digest: Option<&'static str>,
+        passed_inventory: Option<Vec<String>>,
     ) -> Self {
         Self::DotnetTestTarget(DotnetTestTarget {
             command,
             required_tests,
-            expected_executed,
-            passed_inventory_digest,
+            passed_inventory,
         })
     }
 
@@ -609,9 +604,11 @@ impl EvidencePolicy {
             )
             .map(Some)
             .map_err(Into::into),
-            Self::DotnetTestTarget(target) => review_dotnet_test(target, input.artifacts)
-                .map(Some)
-                .map_err(Into::into),
+            Self::DotnetTestTarget(target) => {
+                review_dotnet_test(target, input.process_success, input.artifacts)
+                    .map(Some)
+                    .map_err(Into::into)
+            }
             Self::RequiredCapability(required) => required.oracle.passed_inventory_review(input),
             Self::MaintenanceCommand
             | Self::CompileOnly

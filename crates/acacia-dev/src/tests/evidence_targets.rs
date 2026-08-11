@@ -112,11 +112,13 @@ fn dotnet_policy(
     required_tests: Vec<DotnetTestIdentity>,
     expected_executed: usize,
 ) -> EvidencePolicy {
+    let passed_inventory = (0..expected_executed)
+        .map(|index| format!("Acacia.Tests.Recorded{index}"))
+        .collect();
     EvidencePolicy::dotnet_test(
         DotnetTestCommand::new(project, None, None, Vec::new(), dotnet_trx()),
         required_tests,
-        expected_executed,
-        Some(PENDING_PASSED_INVENTORY_DIGEST),
+        Some(passed_inventory),
     )
 }
 
@@ -248,7 +250,6 @@ fn dotnet_policy_requires_exact_project_and_detailed_logger() {
         let unsafe_policy = EvidencePolicy::dotnet_test(
             command,
             vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-            1,
             None,
         );
         assert!(
@@ -271,7 +272,6 @@ fn dotnet_policy_requires_exact_project_and_detailed_logger() {
         let policy = EvidencePolicy::dotnet_test(
             command,
             vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-            1,
             None,
         );
         assert!(
@@ -297,7 +297,6 @@ fn dotnet_policy_requires_exact_project_and_detailed_logger() {
         vec![DotnetTestIdentity::fact(
             "Acacia.Tests.NetworkTests.Browser_Contract",
         )],
-        1,
         None,
     );
     let exact = [
@@ -338,7 +337,6 @@ fn dotnet_policy_requires_exact_project_and_detailed_logger() {
             dotnet_trx(),
         ),
         vec![DotnetTestIdentity::fact("Acacia.Tests.UnselectedContract")],
-        1,
         None,
     );
     assert!(

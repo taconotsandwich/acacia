@@ -1,12 +1,12 @@
 //! Recorded passed-test inventories.
 //!
-//! Each libtest suite the verifier runs is pinned to the exact set of tests
+//! Each test target the verifier runs is pinned to the exact set of tests
 //! that passed, so a test that quietly stops running fails the gate instead of
 //! shrinking a still-green run. These lists are measurements, not assertions:
 //! the recorder writes them from an observed run and nothing else may.
 //!
 //! One file per batch. A section header is `# ` followed by tab-separated
-//! fields naming the step, the package and the cargo test target; every other
+//! fields naming the step, package or project, and test target; every other
 //! line is one test name, so a diff lands on the alphabetical line that changed:
 //!
 //! ```text
@@ -19,8 +19,8 @@
 //! contents genuinely differ per host. That field is the target triple, the
 //! same spelling `HostExpectations::values` and `current_host_triple` use.
 //!
-//! The target field is `CargoTestTarget::descriptor`, so a section key is the
-//! exact string the run reports and nothing has to translate between spellings.
+//! Cargo target field is `CargoTestTarget::descriptor`; managed targets use
+//! `dotnet`, so section keys need no translation between spellings.
 
 use std::{
     collections::BTreeMap,
@@ -39,7 +39,8 @@ const HOSTS: &[&str] = &[
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
 ];
-const TARGET_KINDS: &[&str] = &["bin", "doc-tests", "test"];
+pub(crate) const DOTNET_TARGET_KEY: &str = "dotnet";
+const TARGET_KINDS: &[&str] = &["bin", "doc-tests", DOTNET_TARGET_KEY, "test"];
 
 const STEP_BATCH: &str = "steps";
 
@@ -49,7 +50,7 @@ const E11: &[u8] = include_bytes!("inventories/e11.txt");
 const E12: &[u8] = include_bytes!("inventories/e12.txt");
 const STEPS: &[u8] = include_bytes!("inventories/steps.txt");
 
-/// Identifies one recorded cargo test target inside one verifier step.
+/// Identifies one recorded test target inside one verifier step.
 ///
 /// Field order is the file's sort order, so a shard reads as a plain sorted
 /// text file and the recorder can rewrite it deterministically.
@@ -277,7 +278,9 @@ fn parse_section_key(
         ));
     }
     let package = fields[1];
-    if !valid_crate_name(package) {
+    if !valid_crate_name(package)
+        && !(fields[2] == DOTNET_TARGET_KEY && valid_dotnet_project_name(package))
+    {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid package `{package}`"
         ));
@@ -312,13 +315,20 @@ fn valid_crate_name(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
+fn valid_dotnet_project_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_' || byte == b'.'
+        })
+}
+
 fn valid_target_key(value: &str) -> bool {
-    if value == "lib" {
+    if value == "lib" || value == DOTNET_TARGET_KEY {
         return true;
     }
-    value
-        .split_once(':')
-        .is_some_and(|(kind, name)| TARGET_KINDS.contains(&kind) && valid_crate_name(name))
+    value.split_once(':').is_some_and(|(kind, name)| {
+        kind != DOTNET_TARGET_KEY && TARGET_KINDS.contains(&kind) && valid_crate_name(name)
+    })
 }
 
 /// Keeps every section in the shard that owns its step, so a row cannot drift
@@ -426,6 +436,19 @@ mod tests {
         .expect("an empty section parses");
         assert_eq!(sections.len(), 1);
         assert!(sections[0].names.is_empty());
+    }
+
+    #[test]
+    fn accepts_a_dotnet_project_section() {
+        let sections = sections(concat!(
+            "acacia-passed-inventory-v1\n",
+            "# fast.dotnet-engine-tests\tAcacia.Engine.Tests\tdotnet\n",
+            "Acacia.Engine.Tests.ContractTests.ProvesBehavior\n",
+        ))
+        .expect("dotnet project inventory sections parse");
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].key.package, "Acacia.Engine.Tests");
+        assert_eq!(sections[0].key.target_key, DOTNET_TARGET_KEY);
     }
 
     #[test]

@@ -1,9 +1,9 @@
 //! Rewrites the recorded passed-test inventories from a completed run.
 //!
-//! Every measurement comes out of the passed-inventory review a step writes, and
-//! `review_libtest` refuses to write one when any test actually failed, so the
-//! recorder cannot turn a red green. It does take from a step that failed on
-//! inventory drift alone, because once the recorded names are the contract,
+//! Every measurement comes out of the passed-inventory review a step writes.
+//! Reviewers refuse to write one when a test or test process actually failed,
+//! so the recorder cannot turn a red green. It does take from a step that failed
+//! on inventory drift alone, because once the recorded names are the contract,
 //! drift is exactly the failure this command exists to resolve. Anything else —
 //! a step that was skipped, timed out, ran while the tree moved, or left no
 //! review covering the suites it declared — keeps the inventory it already had,
@@ -23,12 +23,15 @@ use crate::{
 use super::cache_identity::is_source_stability_failure;
 
 use super::super::{
-    evidence::{current_host_triple, parse_libtest_review, LibtestTarget},
+    evidence::{
+        current_host_triple, parse_dotnet_review, parse_libtest_review, DotnetTestTarget,
+        EvidencePolicy, LibtestTarget,
+    },
     report::StepOutcome,
     step::Step,
 };
 
-/// One suite's measured passed tests, routed to the shard that owns its step.
+/// One target's measured passed tests, routed to the shard that owns its step.
 struct Observation {
     batch: &'static str,
     key: InventoryKey,
@@ -54,9 +57,11 @@ pub(super) fn record_passed_inventories(
     let mut withheld = Vec::new();
     for (index, outcome) in outcomes {
         let step = &steps[*index];
-        let Some(target) = step.evidence_policy.libtest_target() else {
+        if step.evidence_policy.libtest_target().is_none()
+            && dotnet_test_target(&step.evidence_policy).is_none()
+        {
             continue;
-        };
+        }
         let step_id = step.id.as_str();
         let passed = match outcome {
             StepOutcome::Passed => true,
@@ -67,7 +72,15 @@ pub(super) fn record_passed_inventories(
             }
         };
         let batch = inventories::shard_for(step_id)?;
-        match observe_step(log_dir, *index, step_id, target, batch) {
+        let found = if let Some(target) = step.evidence_policy.libtest_target() {
+            observe_libtest_step(log_dir, *index, step_id, target, batch)
+        } else if let Some(target) = dotnet_test_target(&step.evidence_policy) {
+            observe_dotnet_step(log_dir, *index, step_id, target, batch)
+                .map(|observation| vec![observation])
+        } else {
+            unreachable!("recordable evidence target disappeared")
+        };
+        match found {
             Ok(found) => observations.extend(found),
             Err(Refusal(reason)) if passed => return Err(format!("step `{step_id}` {reason}")),
             Err(Refusal(reason)) => withheld.push(format!("{step_id} (failed: {reason})")),
@@ -91,6 +104,14 @@ pub(super) fn record_passed_inventories(
     Ok(())
 }
 
+fn dotnet_test_target(policy: &EvidencePolicy) -> Option<&DotnetTestTarget> {
+    match policy {
+        EvidencePolicy::DotnetTestTarget(target) => Some(target),
+        EvidencePolicy::RequiredCapability(required) => dotnet_test_target(&required.oracle),
+        _ => None,
+    }
+}
+
 /// Why a step yielded nothing to record. On a step that passed this is a hard
 /// error, because a passing step must have executed everything it declared. On
 /// a step that failed it is only a reason to withhold: a genuine red leaves no
@@ -100,7 +121,7 @@ struct Refusal(String);
 /// Reads back the review this step wrote and pairs it with the suites the step
 /// declared, so a suite that stopped being executed is refused outright rather
 /// than a section quietly left behind at its old contents.
-fn observe_step(
+fn observe_libtest_step(
     log_dir: &Path,
     index: usize,
     step_id: &str,
@@ -139,6 +160,40 @@ fn observe_step(
         )));
     }
     Ok(observations)
+}
+
+fn observe_dotnet_step(
+    log_dir: &Path,
+    index: usize,
+    step_id: &str,
+    target: &DotnetTestTarget,
+    batch: &'static str,
+) -> Result<Observation, Refusal> {
+    let path = step_inventory_path(log_dir, index, step_id);
+    let payload = std::fs::read_to_string(&path).map_err(|error| {
+        Refusal(format!(
+            "wrote no readable passed-inventory review at {}: {error}",
+            path.display()
+        ))
+    })?;
+    let names = parse_dotnet_review(&payload)
+        .map_err(|error| Refusal(format!("wrote {}, which {error}", path.display())))?;
+    let package = target.command.project_name().ok_or_else(|| {
+        Refusal(format!(
+            "declared project `{}` without a csproj project name",
+            target.command.project
+        ))
+    })?;
+    Ok(Observation {
+        batch,
+        key: InventoryKey {
+            step_id: step_id.to_owned(),
+            package: package.to_owned(),
+            target_key: inventories::DOTNET_TARGET_KEY.to_owned(),
+            host: None,
+        },
+        names,
+    })
 }
 
 fn write_shards(

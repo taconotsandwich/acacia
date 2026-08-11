@@ -29,7 +29,6 @@ pub(super) use self::{
         CargoTestTarget, CommandSelection, DotnetTestCommand, DotnetTestIdentity,
         DotnetTrxArtifact, EvidencePolicy, HostExpectations, InventoryKind, InventoryPackage,
         InventoryTarget, LibtestOutcome, LibtestSelection, LibtestSuite, LibtestTarget, StepId,
-        PENDING_PASSED_INVENTORY_DIGEST,
     },
     options::{filter_steps, verify_plan_json, VerifyOptions, VerifyTier},
     report::{StepOutcome, StepReport, VerifySummary},
