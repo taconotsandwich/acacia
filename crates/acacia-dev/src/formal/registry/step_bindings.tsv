@@ -3,6 +3,7 @@ fast.import-format-contracts	formal.fast.import-format-contracts
 fast.sprite-atlas-option-rejection	formal.fast.sprite-atlas-option-rejection
 fast.editor-tests	formal.fast.editor-tests
 fast.editor-runtime-tests	formal.fast.editor-runtime-tests
+fast.editor-host-tests	formal.fast.editor-host-tests
 fast.runtime-pending-script-diagnostics	formal.fast.runtime-pending-script-diagnostics
 fast.editor-shell-tests	formal.fast.editor-shell-tests
 editor.cli-session	formal.editor.cli-session

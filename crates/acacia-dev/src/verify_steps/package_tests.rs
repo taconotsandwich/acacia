@@ -333,6 +333,52 @@ fn editor_runtime_package_test_step() -> Step {
     .with_timeout(Duration::from_secs(1_200))
 }
 
+fn editor_host_package_test_step() -> Step {
+    libtest_step(
+        "fast.editor-host-tests",
+        "editor host ordinary tests",
+        vec![
+            "test",
+            "-p",
+            "acacia-editor-host",
+            "--features",
+            "import-worker-fixtures",
+            "--lib",
+            "--",
+            "--test-threads=1",
+        ],
+        LibtestSelection::new(None, false, false),
+        vec![LibtestSuite::new(
+            "acacia-editor-host",
+            CargoTestTarget::Lib,
+            vec![
+                "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
+                "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
+                "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
+                "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
+                "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
+                "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
+                "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
+                "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
+                "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
+                "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
+                "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
+                "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
+                "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
+            ],
+            192,
+        )
+        .with_passed_inventory_digest(
+            "0a206a42f8a139e67ee559f2c884e6a90fe71bfc0a86f8175fc3ee9662a50b6d",
+        )],
+    )
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+    .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+    .with_env("RUST_TEST_THREADS", "1")
+    .with_timeout(Duration::from_secs(600))
+}
+
 fn physics_3d_rapier_test_step() -> Step {
     libtest_step(
         "physics.3d-rapier",
