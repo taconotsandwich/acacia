@@ -1916,6 +1916,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-rhi",
+ "acacia-rhi-ash",
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "acacia-shader",

@@ -1,3 +1,4 @@
+mod ash;
 mod metadata;
 mod metal;
 
@@ -24,15 +25,17 @@ use metal::compile_metal_variants;
 pub enum ShaderBackend {
     Wgpu,
     Metal,
+    Ash,
 }
 
 impl ShaderBackend {
-    pub const ALL: &'static [Self] = &[Self::Wgpu, Self::Metal];
+    pub const ALL: &'static [Self] = &[Self::Wgpu, Self::Metal, Self::Ash];
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Wgpu => "wgpu",
             Self::Metal => "metal",
+            Self::Ash => "ash",
         }
     }
 }
@@ -204,6 +207,15 @@ fn build_prepared_shader_library(
         let mut artifacts = Vec::with_capacity(requested.len());
         if requested.contains(&ShaderBackend::Wgpu) {
             artifacts.push(wgpu_artifact(variant)?);
+        }
+        if requested.contains(&ShaderBackend::Ash) {
+            let ash = ash::compile_ash_variant(variant).map_err(ShaderLibraryBuildError::new)?;
+            artifacts.push(artifact(
+                BackendId::VULKAN,
+                ArtifactFormatId::SPIR_V,
+                ash.payload,
+                ash.backend_abi,
+            ));
         }
         if let Some(metal) = &metal {
             artifacts.push(artifact(

@@ -202,7 +202,7 @@ pub(crate) fn assign_msl_resource_slots(
     Ok(resources)
 }
 
-pub(super) fn emit_spirv(
+pub(crate) fn emit_spirv(
     module: &naga::Module,
     info: &naga::valid::ModuleInfo,
 ) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
