@@ -11,6 +11,7 @@ fn dev_test_step() -> Step {
                 "acacia-dev",
                 CargoTestTarget::IntegrationTest("dependency_contract"),
                 vec![
+                    "editor_host_is_frontend_neutral",
                     "editor_mcp_tests_request_only_the_fixture_editor_feature",
                     "runtime_facing_crates_exclude_the_editor",
                 ],

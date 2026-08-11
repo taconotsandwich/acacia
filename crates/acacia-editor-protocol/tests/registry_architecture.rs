@@ -4,6 +4,7 @@ use acacia_editor_protocol::routes::route_ids;
 
 const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor/src",
+    "crates/acacia-editor-host/src",
     "crates/acacia-editor-shell/src",
     "crates/acacia-editor-mcp/src",
     "crates/acacia-editor-cli/src",
@@ -14,7 +15,7 @@ const RUST_PRODUCTION_ROOTS: &[&str] = &[
 // `#[cfg(test)] mod tests`. They are intentionally not production route users.
 const INLINE_TEST_FIXTURES: &[&str] = &[
     "crates/acacia-editor/src/protocol.rs",
-    "crates/acacia-editor-shell/src/control.rs",
+    "crates/acacia-editor-host/src/control.rs",
     "crates/acacia-editor-cli/src/editor.rs",
 ];
 

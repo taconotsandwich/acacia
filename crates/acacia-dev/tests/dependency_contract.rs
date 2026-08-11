@@ -5,7 +5,10 @@ mod dimension_taxonomy;
 #[path = "dependency_contract/workspace_graph.rs"]
 mod workspace_graph;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+};
 
 use cargo_metadata::{DependencyKind, Package};
 
@@ -89,7 +92,7 @@ fn runtime_facing_crates_exclude_the_editor() {
     ] {
         let root = workspace_member(metadata, crate_name);
         let closure = non_dev_closure(&root, &nodes, &names);
-        for forbidden in ["acacia-editor", "acacia-editor-shell"] {
+        for forbidden in ["acacia-editor", "acacia-editor-host", "acacia-editor-shell"] {
             if let Some(path) = closure.get(forbidden) {
                 panic!(
                     "{crate_name} must not depend on {forbidden}: {}",
@@ -125,25 +128,118 @@ fn nothing_depends_on_the_editor_shell() {
 
 #[test]
 fn editor_host_is_frontend_neutral() {
+    fn is_declared_frontend_dependency(name: &str) -> bool {
+        name == "slint"
+            || name.starts_with("i-slint-")
+            || matches!(
+                name,
+                "winit" | "skia-safe" | "skia-bindings" | "femtovg" | "acacia-editor-shell"
+            )
+    }
+
+    fn frontend_identifiers(source: &str) -> Result<BTreeSet<String>, syn::Error> {
+        fn scan<'a>(
+            mut cursor: syn::buffer::Cursor<'a>,
+            identifiers: &mut BTreeSet<String>,
+        ) -> syn::buffer::Cursor<'a> {
+            while !cursor.eof() {
+                if let Some((identifier, next)) = cursor.ident() {
+                    let identifier = identifier.to_string();
+                    if matches!(identifier.as_str(), "slint" | "winit") {
+                        identifiers.insert(identifier);
+                    }
+                    cursor = next;
+                } else if let Some((inside, _, _, next)) = cursor.any_group() {
+                    scan(inside, identifiers);
+                    cursor = next;
+                } else {
+                    cursor = cursor
+                        .token_tree()
+                        .expect("a non-EOF cursor should contain a token")
+                        .1;
+                }
+            }
+            cursor
+        }
+
+        let parser = |input: syn::parse::ParseStream<'_>| {
+            input.step(|cursor| {
+                let mut identifiers = BTreeSet::new();
+                let rest = scan(*cursor, &mut identifiers);
+                Ok((identifiers, rest))
+            })
+        };
+        syn::parse::Parser::parse_str(parser, source)
+    }
+
     let metadata = metadata();
     let nodes = node_index(metadata);
     let names = name_index(metadata);
     let root = workspace_member(metadata, "acacia-editor-host");
+    let host = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == root)
+        .expect("acacia-editor-host should appear in cargo metadata");
+
+    let direct_frontend_dependencies = host
+        .dependencies
+        .iter()
+        .filter(|dependency| is_declared_frontend_dependency(&dependency.name))
+        .map(|dependency| dependency.name.as_str())
+        .collect::<BTreeSet<_>>();
+    assert!(
+        direct_frontend_dependencies.is_empty(),
+        "acacia-editor-host must not directly declare frontend dependencies, found: \
+         {direct_frontend_dependencies:?}"
+    );
+
+    let source_root = host
+        .manifest_path
+        .as_std_path()
+        .parent()
+        .expect("acacia-editor-host manifest should have a parent")
+        .join("src");
+    let mut directories = vec![source_root];
+    let mut source_violations = Vec::new();
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(&directory)
+            .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
+        {
+            let path = entry
+                .unwrap_or_else(|error| panic!("read entry in {}: {error}", directory.display()))
+                .path();
+            if path.is_dir() {
+                directories.push(path);
+            } else if path.extension().and_then(|extension| extension.to_str()) == Some("rs") {
+                let source = fs::read_to_string(&path)
+                    .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+                let identifiers = frontend_identifiers(&source)
+                    .unwrap_or_else(|error| panic!("tokenize {}: {error}", path.display()));
+                source_violations.extend(identifiers.into_iter().map(|identifier| {
+                    format!(
+                        "{} contains frontend identifier `{identifier}`",
+                        path.display()
+                    )
+                }));
+            }
+        }
+    }
+    source_violations.sort();
+    assert!(
+        source_violations.is_empty(),
+        "acacia-editor-host Rust source must stay free of Slint and winit identifiers:\n{}",
+        source_violations.join("\n")
+    );
+
     let closure = non_dev_closure(&root, &nodes, &names);
 
-    // This dependency-edge contract walks Cargo's workspace-wide resolve and pins the host's
-    // Slint-freedom and editor-shell-freedom. Winit is deliberately excluded: the shared
-    // runtime's workspace-unioned internal-window edge makes it unassertable by this method.
+    // Cargo's workspace-wide resolve unions features, so this closure pins Slint's renderer
+    // stack and acacia-editor-shell. It deliberately cannot reject winit: the shared runtime's
+    // workspace-unioned internal-window edge resolves it even when the host does not request it.
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
-        .filter(|(name, _)| {
-            name == "slint"
-                || name.starts_with("i-slint-")
-                || matches!(
-                    name.as_str(),
-                    "skia-safe" | "skia-bindings" | "femtovg" | "acacia-editor-shell"
-                )
-        })
+        .filter(|(name, _)| name != "winit" && is_declared_frontend_dependency(name))
         .collect();
     assert!(
         offenders.is_empty(),
