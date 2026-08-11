@@ -1,19 +1,47 @@
-use std::{ffi::c_char, sync::Arc};
+use std::{
+    ffi::c_char,
+    sync::{
+        atomic::{AtomicU32, Ordering},
+        Arc, Mutex, MutexGuard,
+    },
+};
 
-use acacia_rhi::{AdapterInfo, GraphicsFeatures};
+use acacia_rhi::{table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiError, RhiResult};
 use ash::vk;
 
 use super::{
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
+    resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
 };
 
 pub(crate) struct VulkanDevice {
-    device: ash::Device,
+    api_gate: Mutex<()>,
+    // Views precede textures so ordinary field destruction preserves Vulkan's
+    // parent-child order even when the caller drops the whole device at once.
+    pub(super) texture_views: Mutex<Table<NativeTextureView>>,
+    pub(super) textures: Mutex<Table<NativeTexture>>,
+    pub(super) buffers: Mutex<Table<NativeBuffer>>,
+    pub(super) samplers: Mutex<Table<NativeSampler>>,
     adapter: AdapterInfo,
-    /// The device borrows entry points from the instance, so the instance and
-    /// its loader outlive it.
-    _instance: Arc<VulkanInstance>,
+    enabled_features: GraphicsFeatures,
+    // This field is last, and every native child also retains it. The logical
+    // device therefore cannot be destroyed before any child or allocation.
+    pub(super) owner: Arc<DeviceOwner>,
+}
+
+pub(super) struct DeviceOwner {
+    device: ash::Device,
+    physical_device: vk::PhysicalDevice,
+    memory_properties: vk::PhysicalDeviceMemoryProperties,
+    physical_limits: vk::PhysicalDeviceLimits,
+    max_memory_allocation_count: u32,
+    live_memory_allocations: AtomicU32,
+    max_sampler_allocation_count: u32,
+    live_sampler_allocations: AtomicU32,
+    sampler_anisotropy: bool,
+    max_sampler_anisotropy: f32,
+    instance: Arc<VulkanInstance>,
 }
 
 impl VulkanDevice {
@@ -25,12 +53,22 @@ impl VulkanDevice {
     ) -> Result<Self, VulkanError> {
         // SAFETY: physical_device was advertised by this live instance and the
         // returned properties contain no borrowed Vulkan-owned storage.
-        let api_version = unsafe {
+        let properties = unsafe {
             instance
                 .raw()
                 .get_physical_device_properties(physical_device)
-        }
-        .api_version;
+        };
+        let api_version = properties.api_version;
+        // SAFETY: both queries use a physical device advertised by the retained instance and
+        // return fixed-size values with no borrowed Vulkan storage.
+        let physical_features =
+            unsafe { instance.raw().get_physical_device_features(physical_device) };
+        let memory_properties = unsafe {
+            instance
+                .raw()
+                .get_physical_device_memory_properties(physical_device)
+        };
+        let sampler_anisotropy = physical_features.sampler_anisotropy != vk::FALSE;
         // SAFETY: physical_device belongs to this instance and ash owns the
         // temporary output allocation used by the enumeration call.
         let extension_properties = unsafe {
@@ -60,7 +98,7 @@ impl VulkanDevice {
             mut vulkan11,
             mut vulkan12,
             mut depth_clip_control,
-        } = enabled_features(selected_features, api_version);
+        } = enabled_features(selected_features, api_version, sampler_anisotropy);
         let extension_names =
             device_extensions(selected_features, api_version, &extension_properties);
         let extension_name_ptrs: Vec<*const c_char> =
@@ -88,42 +126,223 @@ impl VulkanDevice {
         }
         .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
 
-        Ok(Self {
+        let owner = Arc::new(DeviceOwner {
             device,
+            physical_device,
+            memory_properties,
+            physical_limits: properties.limits,
+            max_memory_allocation_count: properties.limits.max_memory_allocation_count,
+            live_memory_allocations: AtomicU32::new(0),
+            max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,
+            live_sampler_allocations: AtomicU32::new(0),
+            sampler_anisotropy,
+            max_sampler_anisotropy: properties.limits.max_sampler_anisotropy,
+            instance,
+        });
+
+        Ok(Self {
+            api_gate: Mutex::new(()),
+            texture_views: Mutex::new(Table::new(ObjectKind::TextureView, 3)),
+            textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
+            buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
+            samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             adapter,
-            _instance: instance,
+            enabled_features: selected_features,
+            owner,
         })
     }
 
     pub(crate) fn adapter(&self) -> &AdapterInfo {
         &self.adapter
     }
+
+    pub(super) fn enabled_features(&self) -> GraphicsFeatures {
+        self.enabled_features
+    }
+
+    pub(super) fn serialized<T>(&self, operation: impl FnOnce() -> T) -> T {
+        let _guard = lock(&self.api_gate);
+        operation()
+    }
+}
+
+impl DeviceOwner {
+    pub(super) fn raw(&self) -> &ash::Device {
+        &self.device
+    }
+
+    pub(super) fn memory_properties(&self) -> &vk::PhysicalDeviceMemoryProperties {
+        &self.memory_properties
+    }
+
+    pub(super) fn format_properties(&self, format: vk::Format) -> vk::FormatProperties {
+        // SAFETY: the physical device belongs to the retained live instance and the result is
+        // returned by value.
+        unsafe {
+            self.instance
+                .raw()
+                .get_physical_device_format_properties(self.physical_device, format)
+        }
+    }
+
+    pub(super) fn image_format_properties(
+        &self,
+        format: vk::Format,
+        image_type: vk::ImageType,
+        tiling: vk::ImageTiling,
+        usage: vk::ImageUsageFlags,
+        flags: vk::ImageCreateFlags,
+    ) -> Result<vk::ImageFormatProperties, vk::Result> {
+        // SAFETY: the exact image tuple is queried against the physical device retained by this
+        // owner, and Vulkan writes the returned properties by value.
+        unsafe {
+            self.instance
+                .raw()
+                .get_physical_device_image_format_properties(
+                    self.physical_device,
+                    format,
+                    image_type,
+                    tiling,
+                    usage,
+                    flags,
+                )
+        }
+    }
+
+    pub(super) fn physical_limits(&self) -> &vk::PhysicalDeviceLimits {
+        &self.physical_limits
+    }
+
+    pub(super) fn reserve_memory_allocation(&self) -> RhiResult<()> {
+        if !try_reserve_memory_allocation(
+            &self.live_memory_allocations,
+            self.max_memory_allocation_count,
+        ) {
+            return Err(RhiError::ResourceExhausted {
+                reason: format!(
+                    "Vulkan maxMemoryAllocationCount {} is exhausted",
+                    self.max_memory_allocation_count
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    pub(super) fn release_memory_allocation(&self) {
+        let released = try_release_memory_allocation(&self.live_memory_allocations);
+        debug_assert!(released, "Vulkan memory allocation counter underflow");
+    }
+
+    pub(super) fn free_memory(&self, memory: vk::DeviceMemory) {
+        // SAFETY: callers transfer only live VkDeviceMemory allocated by this owner and release
+        // each allocation exactly once.
+        unsafe { self.device.free_memory(memory, None) };
+        self.release_memory_allocation();
+    }
+
+    pub(super) fn sampler_anisotropy(&self) -> bool {
+        self.sampler_anisotropy
+    }
+
+    pub(super) fn reserve_sampler(&self) -> RhiResult<()> {
+        if !try_reserve_memory_allocation(
+            &self.live_sampler_allocations,
+            self.max_sampler_allocation_count,
+        ) {
+            return Err(RhiError::ResourceExhausted {
+                reason: format!(
+                    "Vulkan maxSamplerAllocationCount {} is exhausted",
+                    self.max_sampler_allocation_count
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    pub(super) fn release_sampler(&self) {
+        let released = try_release_memory_allocation(&self.live_sampler_allocations);
+        debug_assert!(released, "Vulkan sampler allocation counter underflow");
+    }
+
+    pub(super) fn max_sampler_anisotropy(&self) -> f32 {
+        self.max_sampler_anisotropy
+    }
+}
+
+fn try_reserve_memory_allocation(live: &AtomicU32, maximum: u32) -> bool {
+    live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+        (current < maximum).then_some(current + 1)
+    })
+    .is_ok()
+}
+
+fn try_release_memory_allocation(live: &AtomicU32) -> bool {
+    live.fetch_update(Ordering::AcqRel, Ordering::Acquire, |current| {
+        current.checked_sub(1)
+    })
+    .is_ok()
 }
 
 impl Drop for VulkanDevice {
     fn drop(&mut self) {
-        // Vulkan requires an idle device here. Nothing can be submitted until
-        // the submission commit, which must add a wait before destruction.
-        // SAFETY: this wrapper owns the device and destroys it exactly once;
-        // Drop runs before fields are released, so the retained instance and
-        // loader remain alive for the call.
+        // No submissions can exist while submit remains Unsupported. Waiting before Rust drops
+        // the table fields still establishes the required idle-before-child-destruction order.
+        // SAFETY: owner retains the live logical device for this call.
+        unsafe {
+            let _ = self.owner.raw().device_wait_idle();
+        }
+    }
+}
+
+impl Drop for DeviceOwner {
+    fn drop(&mut self) {
+        debug_assert_eq!(self.live_memory_allocations.load(Ordering::Acquire), 0);
+        debug_assert_eq!(self.live_sampler_allocations.load(Ordering::Acquire), 0);
+        // SAFETY: the VulkanDevice waited idle before its table fields dropped, and every child
+        // retains this owner, so the final Arc is released only after all children are destroyed.
         unsafe { self.device.destroy_device(None) };
     }
 }
 
+pub(super) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{
+        atomic::{AtomicU32, Ordering},
+        Arc,
+    };
 
     use acacia_rhi::{BackendId, GraphicsFeatures, RhiDevice};
 
-    use super::{VulkanDevice, VulkanInstance};
+    use super::{
+        try_release_memory_allocation, try_reserve_memory_allocation, VulkanDevice, VulkanInstance,
+    };
 
     #[test]
     fn device_wrapper_is_send_and_sync() {
         fn assert_send_and_sync<T: Send + Sync>() {}
 
         assert_send_and_sync::<VulkanDevice>();
+    }
+
+    #[test]
+    fn memory_allocation_reservations_stop_at_the_native_limit() {
+        let live = AtomicU32::new(0);
+
+        assert!(try_reserve_memory_allocation(&live, 2));
+        assert!(try_reserve_memory_allocation(&live, 2));
+        assert!(!try_reserve_memory_allocation(&live, 2));
+        assert_eq!(live.load(Ordering::Acquire), 2);
+        assert!(try_release_memory_allocation(&live));
+        assert!(try_reserve_memory_allocation(&live, 2));
+        assert!(try_release_memory_allocation(&live));
+        assert!(try_release_memory_allocation(&live));
+        assert!(!try_release_memory_allocation(&live));
     }
 
     // The default suite runs on machines where a Vulkan loader or physical device is absent.

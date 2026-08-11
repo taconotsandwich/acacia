@@ -38,6 +38,7 @@ pub(super) struct EnabledFeatures<'a> {
 pub(super) fn enabled_features(
     selected: GraphicsFeatures,
     api_version: u32,
+    sampler_anisotropy: bool,
 ) -> EnabledFeatures<'static> {
     let storage_resource_binding_array =
         selected.contains(GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY);
@@ -61,7 +62,8 @@ pub(super) fn enabled_features(
         .texture_compression_etc2(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_ETC2))
         .texture_compression_astc_ldr(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_ASTC))
         .image_cube_array(selected.contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES))
-        .dual_src_blend(selected.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING));
+        .dual_src_blend(selected.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING))
+        .sampler_anisotropy(sampler_anisotropy);
     let vulkan11 = vk::PhysicalDeviceVulkan11Features::default()
         .multiview(selected.contains(GraphicsFeatures::MULTIVIEW));
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
@@ -94,6 +96,8 @@ pub(super) fn enabled_features(
     // FLOAT32_FILTERABLE and TEXTURE_FORMAT_16BIT_NORM are format-table facts.
     // COMPARISON_SAMPLERS and TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES are core behavior.
     // ADDRESS_MODE_CLAMP_TO_ZERO and ADDRESS_MODE_CLAMP_TO_BORDER are core behavior.
+    // Sampler anisotropy is enabled whenever native support exists because a valid sampler
+    // descriptor may request it without selecting a separate RHI feature.
     EnabledFeatures {
         core,
         vulkan11,
@@ -157,7 +161,7 @@ mod tests {
         api_version: u32,
         extension_properties: &[vk::ExtensionProperties],
     ) -> GraphicsFeatures {
-        let enabled = enabled_features(selected, api_version);
+        let enabled = enabled_features(selected, api_version, false);
         graphics_features(&FeatureFacts {
             api_version,
             features: enabled.core,
@@ -210,7 +214,7 @@ mod tests {
 
     #[test]
     fn empty_selection_uses_default_feature_structures_for_vulkan11() {
-        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1);
+        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, false);
         let mapped_core = [
             enabled.core.draw_indirect_first_instance,
             enabled.core.multi_draw_indirect,
@@ -239,7 +243,7 @@ mod tests {
             | GraphicsFeatures::SHADER_F16
             | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
 
-        let enabled = enabled_features(selected, vk::API_VERSION_1_1);
+        let enabled = enabled_features(selected, vk::API_VERSION_1_1, false);
 
         assert!(enabled.vulkan12.is_none());
     }
@@ -250,7 +254,7 @@ mod tests {
             | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
 
-        let enabled = enabled_features(selected, vk::API_VERSION_1_2);
+        let enabled = enabled_features(selected, vk::API_VERSION_1_2, false);
         let vulkan12 = enabled
             .vulkan12
             .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
@@ -283,8 +287,12 @@ mod tests {
 
     #[test]
     fn depth_clip_control_structure_tracks_selected_feature() {
-        let disabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1);
-        let enabled = enabled_features(GraphicsFeatures::DEPTH_CLIP_CONTROL, vk::API_VERSION_1_1);
+        let disabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, false);
+        let enabled = enabled_features(
+            GraphicsFeatures::DEPTH_CLIP_CONTROL,
+            vk::API_VERSION_1_1,
+            false,
+        );
 
         assert!(disabled.depth_clip_control.is_none());
         assert_eq!(
@@ -355,6 +363,7 @@ mod tests {
         let draw_count = enabled_features(
             GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
             vk::API_VERSION_1_2,
+            false,
         )
         .vulkan12
         .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
@@ -386,5 +395,12 @@ mod tests {
                 "{selected:?} did not survive Vulkan feature translation"
             );
         }
+    }
+
+    #[test]
+    fn sampler_anisotropy_is_enabled_for_resource_creation_when_supported() {
+        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, true);
+
+        assert_eq!(enabled.core.sampler_anisotropy, vk::TRUE);
     }
 }

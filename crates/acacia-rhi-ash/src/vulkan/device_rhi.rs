@@ -11,40 +11,32 @@ use acacia_rhi::{
 
 use super::device::VulkanDevice;
 
-// Only adapter_info is answered here. Every unsupported body below is a
-// placeholder replaced by the resource, pipeline, submission, and surface
-// commits, not a permanent limitation of the Vulkan backend.
+// Resource creation is implemented here; the remaining unsupported bodies are
+// placeholders for the pipeline, submission, and surface commits, not permanent
+// limitations of the Vulkan backend.
 impl RhiDevice for VulkanDevice {
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
     }
 
-    fn create_buffer(&self, _descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan buffer creation",
-        })
+    fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
+        self.serialized(|| self.create_buffer_impl(descriptor))
     }
 
-    fn create_texture(&self, _descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan texture creation",
-        })
+    fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
+        self.serialized(|| self.create_texture_impl(descriptor))
     }
 
     fn create_texture_view(
         &self,
-        _texture: TextureHandle,
-        _descriptor: &TextureViewDescriptor,
+        texture: TextureHandle,
+        descriptor: &TextureViewDescriptor,
     ) -> RhiResult<TextureViewHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan texture view creation",
-        })
+        self.serialized(|| self.create_texture_view_impl(texture, descriptor))
     }
 
-    fn create_sampler(&self, _descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan sampler creation",
-        })
+    fn create_sampler(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
+        self.serialized(|| self.create_sampler_impl(descriptor))
     }
 
     fn create_shader(&self, _descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
@@ -92,10 +84,8 @@ impl RhiDevice for VulkanDevice {
         })
     }
 
-    fn destroy(&self, _object: ObjectHandle) -> RhiResult<()> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan object destruction",
-        })
+    fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
+        self.serialized(|| self.destroy_impl(object))
     }
 
     fn submit(&self, _submission: OrderedSubmission) -> RhiResult<SubmissionId> {
