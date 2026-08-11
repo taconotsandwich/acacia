@@ -29,7 +29,7 @@ impl World {
             let change = self.change_clock.next();
             let table = self.archetypes.get_mut(archetype_id);
             let destination = table
-                .typed_slice_mut::<T>()
+                .typed_slice_mut_by_id::<T>(type_id)
                 .expect("typed add resolved to a non-typed component column")
                 .get_mut(row)
                 .expect("component row is out of bounds");
@@ -406,12 +406,8 @@ impl World {
 
         let meta = self.entities[entity.index() as usize];
         let table = self.archetypes.get(meta.archetype_id);
-        if !table.has_component(type_id) {
-            return None;
-        }
         table
-            .typed_slice_by_id::<T>(type_id)
-            .expect("typed get resolved to a non-typed component column")
+            .typed_slice_by_id::<T>(type_id)?
             .get(meta.row as usize)
     }
 
@@ -434,7 +430,7 @@ impl World {
         let table = self.archetypes.get_mut(meta.archetype_id);
         table.mark_changed(type_id, meta.row as usize, change);
         table
-            .typed_slice_mut::<T>()
+            .typed_slice_mut_by_id::<T>(type_id)
             .expect("typed get resolved to a non-typed component column")
             .get_mut(meta.row as usize)
     }

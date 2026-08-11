@@ -316,7 +316,11 @@ enum ColumnKind {
     Raw,
 }
 
-type ColumnFactory = Arc<dyn Fn() -> Box<dyn ComponentColumn> + Send + Sync>;
+#[derive(Clone)]
+enum ColumnFactory {
+    Typed(fn() -> Box<dyn ComponentColumn>),
+    Raw(Arc<dyn Fn() -> Box<dyn ComponentColumn> + Send + Sync>),
+}
 type ColumnCloner = fn(&dyn ComponentColumn) -> Box<dyn ComponentColumn>;
 
 #[derive(Clone)]
@@ -330,7 +334,7 @@ impl ColumnRegistration {
     pub(crate) fn typed<T: Send + Sync + 'static>() -> Self {
         Self {
             kind: ColumnKind::Typed(TypeId::of::<T>()),
-            factory: Arc::new(|| Box::new(TypedColumn::<T>::new())),
+            factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: None,
         }
     }
@@ -338,7 +342,7 @@ impl ColumnRegistration {
     pub(crate) fn typed_clonable<T: Clone + Send + Sync + 'static>() -> Self {
         Self {
             kind: ColumnKind::Typed(TypeId::of::<T>()),
-            factory: Arc::new(|| Box::new(TypedColumn::<T>::new())),
+            factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: Some(clone_typed_column::<T>),
         }
     }
@@ -351,7 +355,9 @@ impl ColumnRegistration {
     ) -> Self {
         Self {
             kind: ColumnKind::Raw,
-            factory: Arc::new(move || Box::new(RawColumn::new(type_id, layout, drop_fn, clone_fn))),
+            factory: ColumnFactory::Raw(Arc::new(move || {
+                Box::new(RawColumn::new(type_id, layout, drop_fn, clone_fn))
+            })),
             cloner: clone_fn.map(|_| clone_raw_column as ColumnCloner),
         }
     }
@@ -361,13 +367,20 @@ impl ColumnRegistration {
     }
 
     pub(crate) fn create(&self) -> Box<dyn ComponentColumn> {
-        (self.factory)()
+        match &self.factory {
+            ColumnFactory::Typed(factory) => factory(),
+            ColumnFactory::Raw(factory) => factory(),
+        }
     }
 
     pub(crate) fn clone_column(&self, column: &dyn ComponentColumn) -> Box<dyn ComponentColumn> {
         self.cloner
             .expect("component column was not registered as clonable")(column)
     }
+}
+
+fn new_typed_column<T: Send + Sync + 'static>() -> Box<dyn ComponentColumn> {
+    Box::new(TypedColumn::<T>::new())
 }
 
 fn clone_typed_column<T: Clone + Send + Sync + 'static>(

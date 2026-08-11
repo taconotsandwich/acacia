@@ -239,6 +239,21 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
 }
 
 #[test]
+fn repeated_typed_registration_allocates_nothing() {
+    let type_id = ComponentTypeId::of::<u32>();
+    let mut archetypes = Archetypes::new();
+    archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
+
+    let (_, allocations) = crate::test_alloc::allocations_during(|| {
+        for _ in 0..10_000 {
+            archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
+        }
+    });
+
+    assert_eq!(allocations, 0);
+}
+
+#[test]
 fn change_trackers_follow_live_rows_after_high_water_churn() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let registrations = HashMap::from([(u32_tid, u32_info)]);

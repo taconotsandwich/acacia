@@ -217,18 +217,24 @@ impl ArchetypeTable {
 
     #[inline]
     pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<&[T]> {
-        self.columns
-            .get(&type_id)?
-            .get()
-            .as_any()
-            .downcast_ref::<TypedColumn<T>>()
-            .map(TypedColumn::as_slice)
+        let column = self.columns.get(&type_id)?;
+        Some(
+            column
+                .get()
+                .as_any()
+                .downcast_ref::<TypedColumn<T>>()
+                .expect("typed component id resolved to a non-typed column")
+                .as_slice(),
+        )
     }
 
     #[inline]
-    pub(crate) fn typed_slice_mut<T: 'static>(&mut self) -> Option<&mut [T]> {
+    pub(crate) fn typed_slice_mut_by_id<T: 'static>(
+        &mut self,
+        type_id: ComponentTypeId,
+    ) -> Option<&mut [T]> {
         self.columns
-            .get_mut(&ComponentTypeId::of::<T>())?
+            .get_mut(&type_id)?
             .get_mut()
             .as_any_mut()
             .downcast_mut::<TypedColumn<T>>()
