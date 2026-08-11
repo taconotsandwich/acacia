@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use crate::core::net::NetworkSession;
+use crate::core::net::{NetworkSession, SessionState};
 use crate::core::sender::Sender;
 use crate::replication::acks::ReplicationAcks;
 use crate::replication::entity::NetworkEntityId;
@@ -70,6 +70,18 @@ pub(crate) fn net_sync_server(world: &mut World) {
         || world.get_resource::<ReplicationAcks>().is_none()
     {
         return;
+    }
+
+    if let Some(session) = world.get_resource::<NetworkSession>() {
+        if session.status().state == SessionState::Stopped {
+            static STOPPED_SESSION_WARN: std::sync::Once = std::sync::Once::new();
+            STOPPED_SESSION_WARN.call_once(|| {
+                tracing::warn!(
+                    "replication server is ticking against a stopped NetworkSession; \
+                     call NetworkSession::start_server before running the app"
+                );
+            });
+        }
     }
 
     let registered_types: Vec<(
