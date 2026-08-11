@@ -95,12 +95,6 @@ impl WgpuDevice {
             usage |= wgpu::TextureUsages::STORAGE_ATOMIC;
         }
         if descriptor.memory == MemoryIntent::TransientAttachment {
-            if descriptor.usage != TextureUsages::RENDER_ATTACHMENT {
-                return Err(invalid(
-                    "texture",
-                    "transient attachments may only use RENDER_ATTACHMENT",
-                ));
-            }
             usage |= wgpu::TextureUsages::TRANSIENT;
         }
         let view_formats: Vec<_> = descriptor

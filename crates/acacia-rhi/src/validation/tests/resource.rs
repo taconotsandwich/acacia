@@ -151,6 +151,31 @@ fn transient_attachment_buffer_regression_is_rejected() {
 }
 
 #[test]
+fn transient_attachment_texture_requires_attachment_only_usage() {
+    let mut descriptor = texture_descriptor(TextureDimension::D2);
+    descriptor.memory = MemoryIntent::TransientAttachment;
+    descriptor.usage = TextureUsages::RENDER_ATTACHMENT;
+    assert!(validate_texture_descriptor(&descriptor, &texture_capabilities()).is_ok());
+
+    descriptor.usage |= TextureUsages::TEXTURE_BINDING;
+    assert!(validate_texture_descriptor(&descriptor, &texture_capabilities()).is_err());
+}
+
+#[test]
+fn transient_attachment_usage_keeps_existing_error_precedence() {
+    let mut capabilities = texture_capabilities();
+    capabilities.limits.max_texture_dimension_2d = 4;
+    let mut descriptor = texture_descriptor(TextureDimension::D2);
+    descriptor.memory = MemoryIntent::TransientAttachment;
+    assert_limit(
+        validate_texture_descriptor(&descriptor, &capabilities).unwrap_err(),
+        "max_texture_dimension_2d",
+        8,
+        4,
+    );
+}
+
+#[test]
 fn texture_extent_limit_regression_uses_typed_errors() {
     let mut capabilities = texture_capabilities();
 

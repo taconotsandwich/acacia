@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use crate::{
-    GraphicsCapabilities, RhiError, RhiResult, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureFormatFeatures, TextureUsages,
+    GraphicsCapabilities, MemoryIntent, RhiError, RhiResult, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::invalid_descriptor;
@@ -151,6 +151,14 @@ pub fn validate_texture_descriptor(
         return Err(invalid_descriptor(
             "texture",
             "view formats must be sRGB variants of the texture format",
+        ));
+    }
+    if descriptor.memory == MemoryIntent::TransientAttachment
+        && descriptor.usage != TextureUsages::RENDER_ATTACHMENT
+    {
+        return Err(invalid_descriptor(
+            "texture",
+            "transient attachments may only use RENDER_ATTACHMENT",
         ));
     }
     Ok(())
