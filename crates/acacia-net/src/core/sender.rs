@@ -38,11 +38,6 @@ impl<T> Clone for Sender<T> {
     }
 }
 
-// SAFETY: PhantomData<fn(T)> is Send+Sync regardless of T. The handle is
-// just a flume sender + a ChannelKind.
-unsafe impl<T> Send for Sender<T> {}
-unsafe impl<T> Sync for Sender<T> {}
-
 impl<T: NetMessage> Resource for Sender<T> {}
 
 impl<T> Sender<T> {
