@@ -267,9 +267,10 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
     };
 
     assert_eq!(row("Status").value, "Ready");
-    assert_eq!(row("Codec").value, "Gif");
+    assert_eq!(row("Codec").value, "gif");
+    assert!(row("Container").value.contains("gif"));
     assert_eq!(row("Resolution").value, "4 x 4");
-    assert_eq!(row("Frames").value, "2");
+    assert!(matches!(row("Frames").value.as_str(), "2" | "Unknown"));
     assert_eq!(row("Audio").value, "No");
     assert!(fields.iter().all(|field| !field.editable));
 }

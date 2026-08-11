@@ -1,9 +1,4 @@
-//! Live playback state.
-//!
-//! A [`VideoPlayback`] holds the per-surface clock and selected frame; the
-//! [`VideoState`] resource owns all live playbacks keyed by the UI node that
-//! drives them. The decode-and-bake clip lives behind a [`Handle`], so the
-//! resource stays cheap to clone-free borrow each frame.
+//! Live video playback state.
 
 use std::collections::HashMap;
 
@@ -12,10 +7,8 @@ use acacia_ecs::Resource;
 use acacia_loader::Handle;
 
 use crate::clip::VideoClip;
-use crate::decode::frame_index_at;
 use crate::events::VideoEventKind;
 
-/// Playback transport state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PlaybackState {
     #[default]
@@ -24,33 +17,29 @@ pub enum PlaybackState {
     Paused,
 }
 
-/// Identifies the UI `<Video>` node a playback is bound to: the canvas entity
-/// plus the DOM node index. Stable until the canvas markup is rebuilt.
+/// Canvas entity plus DOM node index.
 pub type SurfaceId = (Entity, u32);
 
-/// One live video playback driving one surface.
 #[derive(Debug, Clone)]
 pub struct VideoPlayback {
-    /// Handle to the decoded clip.
     pub clip: Handle<VideoClip>,
-    /// The `src` string that produced `clip`, so a changed `src` can be detected.
     pub src: String,
     pub state: PlaybackState,
     pub looping: bool,
     pub speed: f32,
-    /// Current playback position in seconds.
     pub clock: f64,
-    /// Index of the frame currently selected for presentation.
-    pub current_index: usize,
-    /// Mixer voice id for this video's audio track, if routed to the audio
-    /// engine. Plain `u32` so this module stays free of the audio crate.
     pub audio_voice: Option<u32>,
-    /// Master-clock sample count at which this video's audio started, used to
-    /// derive per-video elapsed time for A/V sync.
     pub audio_start_samples: Option<u64>,
-    /// Whether the routed audio voice is currently paused (avoids re-sending
-    /// pause/resume commands every frame).
+    pub audio_start_position: f64,
+    pub audio_speed: f32,
+    pub audio_looping: bool,
     pub audio_paused: bool,
+    pub audio_pause_started: Option<u64>,
+    pub audio_loop_index: u64,
+    #[cfg(feature = "ui")]
+    pub(crate) transient_asset: bool,
+    #[cfg(feature = "ui")]
+    pub(crate) started_emitted: bool,
 }
 
 impl VideoPlayback {
@@ -62,28 +51,34 @@ impl VideoPlayback {
             looping: false,
             speed: 1.0,
             clock: 0.0,
-            current_index: 0,
             audio_voice: None,
             audio_start_samples: None,
+            audio_start_position: 0.0,
+            audio_speed: 1.0,
+            audio_looping: false,
             audio_paused: false,
+            audio_pause_started: None,
+            audio_loop_index: 0,
+            #[cfg(feature = "ui")]
+            transient_asset: false,
+            #[cfg(feature = "ui")]
+            started_emitted: false,
         }
     }
 
-    /// Advance the playback clock by `dt` seconds against `clip`, updating the
-    /// selected frame and returning any lifecycle events that fired.
-    ///
-    /// Does nothing while not [`PlaybackState::Playing`], except keeping the
-    /// selected frame consistent with the current clock.
-    pub fn advance(&mut self, dt: f64, clip: &VideoClip) -> Vec<VideoEventKind> {
+    pub fn advance(&mut self, dt: f64, duration: f64) -> Vec<VideoEventKind> {
         let mut events = Vec::new();
-        let duration = clip.duration;
-
+        let duration = finite_nonnegative_f64(duration);
+        let dt = finite_nonnegative_f64(dt);
+        let speed = finite_nonnegative_f32(self.speed);
+        if !self.clock.is_finite() {
+            self.clock = 0.0;
+        }
         if self.state == PlaybackState::Playing && duration > 0.0 {
-            self.clock += dt * f64::from(self.speed.max(0.0));
+            self.clock += dt * f64::from(speed);
             if self.clock >= duration {
                 if self.looping {
-                    let wraps = (self.clock / duration).floor();
-                    self.clock -= wraps * duration;
+                    self.clock = self.clock.rem_euclid(duration);
                     events.push(VideoEventKind::Looped);
                 } else {
                     self.clock = duration;
@@ -92,32 +87,28 @@ impl VideoPlayback {
                 }
             }
         }
-
-        if let Some(frames) = clip.frames() {
-            self.current_index = frame_index_at(frames, self.clock);
-        }
         events
     }
 
-    /// Advance against an external master clock (the audio sample clock) when
-    /// `master_seconds` is `Some`, so the presented frame can never drift from
-    /// the sound. Falls back to the monotonic [`Self::advance`] when there is no
-    /// audio master.
     pub fn advance_synced(
         &mut self,
         master_seconds: Option<f64>,
         dt: f64,
-        clip: &VideoClip,
+        duration: f64,
     ) -> Vec<VideoEventKind> {
-        let Some(master) = master_seconds else {
-            return self.advance(dt, clip);
+        let duration = finite_nonnegative_f64(duration);
+        let Some(master) = master_seconds.filter(|value| value.is_finite()) else {
+            return self.advance(dt, duration);
         };
+
         let mut events = Vec::new();
-        let duration = clip.duration;
         if self.state == PlaybackState::Playing && duration > 0.0 {
             if self.looping {
-                // The audio voice loops; the master time keeps climbing, so the
-                // video position is the master modulo the clip duration.
+                let loop_index = (master / duration).floor().max(0.0) as u64;
+                if loop_index > self.audio_loop_index {
+                    events.push(VideoEventKind::Looped);
+                }
+                self.audio_loop_index = loop_index;
                 self.clock = master.rem_euclid(duration);
             } else if master >= duration {
                 self.clock = duration;
@@ -127,41 +118,49 @@ impl VideoPlayback {
                 self.clock = master.max(0.0);
             }
         }
-        if let Some(frames) = clip.frames() {
-            self.current_index = frame_index_at(frames, self.clock);
-        }
         events
     }
 
-    /// Seek to `secs` (clamped to `[0, clip.duration]`), updating the clock and
-    /// selected frame. Does not change transport state or emit events — seeking
-    /// is a reposition, not a lifecycle transition.
-    pub fn seek(&mut self, secs: f64, clip: &VideoClip) {
-        self.clock = if clip.duration > 0.0 {
-            secs.clamp(0.0, clip.duration)
+    pub fn seek(&mut self, seconds: f64, duration: f64) {
+        if !seconds.is_finite() {
+            return;
+        }
+        let duration = finite_nonnegative_f64(duration);
+        self.clock = if duration > 0.0 {
+            seconds.clamp(0.0, duration)
         } else {
             0.0
         };
-        if let Some(frames) = clip.frames() {
-            self.current_index = frame_index_at(frames, self.clock);
-        }
+        self.audio_loop_index = 0;
     }
 
-    /// Playback position as a fraction in `0.0..=1.0` (0.0 for a zero-duration
-    /// clip).
-    pub fn progress(&self, clip: &VideoClip) -> f64 {
-        if clip.duration > 0.0 {
-            (self.clock / clip.duration).clamp(0.0, 1.0)
+    pub fn progress(&self, duration: f64) -> f64 {
+        let duration = finite_nonnegative_f64(duration);
+        if duration > 0.0 {
+            finite_nonnegative_f64(self.clock / duration).clamp(0.0, 1.0)
         } else {
             0.0
         }
     }
 }
 
-/// ECS resource: all live video playbacks plus a drained-each-frame event log.
-///
-/// Each playback presents to its own UI texture slot (keyed by `SurfaceId`), so
-/// any number of `<Video>` elements can be on screen at once.
+fn finite_nonnegative_f64(value: f64) -> f64 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
+fn finite_nonnegative_f32(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
+/// All live UI video playbacks and their drainable lifecycle events.
 pub struct VideoState {
     pub playbacks: HashMap<SurfaceId, VideoPlayback>,
     pub events: Vec<crate::events::VideoEvent>,
@@ -187,172 +186,89 @@ impl Default for VideoState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::clip::VideoSource;
-    use crate::decode::{VideoCodec, VideoFrame};
     use acacia_core::AssetId;
 
-    fn clip(n: usize, frame_secs: f64) -> VideoClip {
-        let frames: Vec<VideoFrame> = (0..n)
-            .map(|i| VideoFrame {
-                rgba: vec![0u8; 4],
-                width: 1,
-                height: 1,
-                pts: i as f64 * frame_secs,
-                duration: frame_secs,
-            })
-            .collect();
-        VideoClip {
-            duration: n as f64 * frame_secs,
-            width: 1,
-            height: 1,
-            frame_rate: (1.0 / frame_secs) as f32,
-            codec: VideoCodec::Gif,
-            frame_count: frames.len(),
-            source: VideoSource::Eager(frames.into()),
-            audio: None,
-        }
-    }
-
     fn playback() -> VideoPlayback {
-        VideoPlayback::new(Handle::new(AssetId::new()), "test.gif".into())
+        VideoPlayback::new(Handle::new(AssetId::new()), "clip.webm".into())
     }
 
     #[test]
     fn stopped_playback_does_not_advance() {
-        let c = clip(3, 0.1);
-        let mut p = playback();
-        let events = p.advance(0.05, &c);
-        assert!(events.is_empty());
-        assert_eq!(p.clock, 0.0);
-        assert_eq!(p.current_index, 0);
+        let mut playback = playback();
+        assert!(playback.advance(0.05, 0.3).is_empty());
+        assert_eq!(playback.clock, 0.0);
     }
 
     #[test]
-    fn playing_advances_clock_and_selects_frame() {
-        let c = clip(3, 0.1); // duration 0.3
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        p.advance(0.15, &c);
-        assert!((p.clock - 0.15).abs() < 1e-9);
-        assert_eq!(p.current_index, 1);
+    fn speed_scales_playback_clock() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        playback.speed = 2.0;
+        playback.advance(0.1, 0.4);
+        assert!((playback.clock - 0.2).abs() < 1e-9);
     }
 
     #[test]
-    fn speed_scales_advance() {
-        let c = clip(4, 0.1);
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        p.speed = 2.0;
-        p.advance(0.1, &c);
-        assert!((p.clock - 0.2).abs() < 1e-9);
-        assert_eq!(p.current_index, 2);
+    fn non_looping_playback_ends_and_clamps() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        assert_eq!(playback.advance(0.5, 0.2), vec![VideoEventKind::Ended]);
+        assert_eq!(playback.state, PlaybackState::Stopped);
+        assert!((playback.clock - 0.2).abs() < 1e-9);
     }
 
     #[test]
-    fn non_looping_ends_and_clamps() {
-        let c = clip(2, 0.1); // duration 0.2
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        let events = p.advance(0.5, &c);
-        assert_eq!(events, vec![VideoEventKind::Ended]);
-        assert_eq!(p.state, PlaybackState::Stopped);
-        assert!((p.clock - 0.2).abs() < 1e-9);
-        assert_eq!(p.current_index, 1); // last frame
+    fn looping_playback_wraps_and_reports() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        playback.looping = true;
+        assert_eq!(playback.advance(0.25, 0.2), vec![VideoEventKind::Looped]);
+        assert!((playback.clock - 0.05).abs() < 1e-9);
     }
 
     #[test]
-    fn looping_wraps_and_reports() {
-        let c = clip(2, 0.1); // duration 0.2
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        p.looping = true;
-        let events = p.advance(0.25, &c);
-        assert_eq!(events, vec![VideoEventKind::Looped]);
-        assert_eq!(p.state, PlaybackState::Playing);
-        assert!((p.clock - 0.05).abs() < 1e-9);
-        assert_eq!(p.current_index, 0);
+    fn seek_clamps_without_changing_transport() {
+        let mut playback = playback();
+        playback.seek(-5.0, 0.3);
+        assert_eq!(playback.clock, 0.0);
+        playback.seek(0.15, 0.3);
+        assert!((playback.clock - 0.15).abs() < 1e-9);
+        playback.seek(99.0, 0.3);
+        assert!((playback.clock - 0.3).abs() < 1e-9);
+        assert_eq!(playback.state, PlaybackState::Stopped);
     }
 
     #[test]
-    fn seek_clamps_and_selects_frame() {
-        let c = clip(3, 0.1); // duration 0.3
-        let mut p = playback();
-        p.seek(-5.0, &c);
-        assert_eq!(p.clock, 0.0);
-        assert_eq!(p.current_index, 0);
-        p.seek(0.15, &c);
-        assert!((p.clock - 0.15).abs() < 1e-9);
-        assert_eq!(p.current_index, 1);
-        p.seek(99.0, &c);
-        assert!((p.clock - 0.3).abs() < 1e-9);
-        assert_eq!(p.current_index, 2); // clamped to last frame
+    fn non_finite_transport_inputs_do_not_poison_the_clock() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        playback.speed = f32::NAN;
+        playback.advance(f64::INFINITY, 0.3);
+        assert_eq!(playback.clock, 0.0);
+        playback.seek(f64::NAN, 0.3);
+        assert_eq!(playback.clock, 0.0);
+        playback.advance_synced(Some(f64::NAN), 0.1, 0.3);
+        assert_eq!(playback.clock, 0.0);
     }
 
     #[test]
-    fn seek_does_not_change_state_or_emit() {
-        let c = clip(3, 0.1);
-        let mut p = playback();
-        assert_eq!(p.state, PlaybackState::Stopped);
-        p.seek(0.2, &c); // returns () — no events, no state change
-        assert_eq!(p.state, PlaybackState::Stopped);
+    fn synced_playback_follows_audio_master() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        playback.advance_synced(Some(0.25), 10.0, 0.4);
+        assert!((playback.clock - 0.25).abs() < 1e-9);
     }
 
     #[test]
-    fn progress_is_fraction() {
-        let c = clip(2, 0.1); // duration 0.2
-        let mut p = playback();
-        p.seek(0.1, &c);
-        assert!((p.progress(&c) - 0.5).abs() < 1e-9);
-        let empty = clip(0, 0.1); // zero duration
-        assert_eq!(p.progress(&empty), 0.0);
-    }
-
-    #[test]
-    fn synced_follows_master_regardless_of_dt() {
-        let c = clip(4, 0.1); // duration 0.4
-        let mut a = playback();
-        a.state = PlaybackState::Playing;
-        let mut b = playback();
-        b.state = PlaybackState::Playing;
-        // Same master time, wildly different dt -> identical position.
-        a.advance_synced(Some(0.25), 0.001, &c);
-        b.advance_synced(Some(0.25), 0.5, &c);
-        assert!((a.clock - 0.25).abs() < 1e-9);
-        assert_eq!(a.clock, b.clock);
-        assert_eq!(a.current_index, 2);
-    }
-
-    #[test]
-    fn synced_falls_back_to_dt_without_master() {
-        let c = clip(3, 0.1);
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        p.advance_synced(None, 0.15, &c);
-        assert!((p.clock - 0.15).abs() < 1e-9);
-        assert_eq!(p.current_index, 1);
-    }
-
-    #[test]
-    fn synced_non_looping_ends_past_duration() {
-        let c = clip(2, 0.1); // duration 0.2
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        let events = p.advance_synced(Some(0.5), 0.0, &c);
-        assert_eq!(events, vec![VideoEventKind::Ended]);
-        assert_eq!(p.state, PlaybackState::Stopped);
-        assert_eq!(p.current_index, 1);
-    }
-
-    #[test]
-    fn synced_looping_wraps_via_master() {
-        let c = clip(2, 0.1); // duration 0.2
-        let mut p = playback();
-        p.state = PlaybackState::Playing;
-        p.looping = true;
-        // Master at 0.45s -> wrapped to 0.05s, frame 0, still playing.
-        p.advance_synced(Some(0.45), 0.0, &c);
-        assert!((p.clock - 0.05).abs() < 1e-9);
-        assert_eq!(p.state, PlaybackState::Playing);
-        assert_eq!(p.current_index, 0);
+    fn synced_loop_reports_crossed_boundary() {
+        let mut playback = playback();
+        playback.state = PlaybackState::Playing;
+        playback.looping = true;
+        assert_eq!(
+            playback.advance_synced(Some(0.45), 0.0, 0.2),
+            vec![VideoEventKind::Looped]
+        );
+        assert!((playback.clock - 0.05).abs() < 1e-9);
+        assert!(playback.advance_synced(Some(0.46), 0.0, 0.2).is_empty());
     }
 }

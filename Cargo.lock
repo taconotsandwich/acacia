@@ -2201,7 +2201,6 @@ dependencies = [
  "acacia-ui-paint",
  "acacia-window",
  "ffmpeg-next",
- "image",
  "thiserror 2.0.19",
  "tracing",
  "uuid",

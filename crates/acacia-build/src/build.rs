@@ -91,8 +91,8 @@ use assets::{
 use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
-use context::validate_platform_build_package;
 pub use context::BuildContext;
+use context::{validate_engine_package_target_support, validate_platform_build_package};
 use engine_paths::{resolve_engine_paths, workspace_root};
 #[cfg(test)]
 use fs::{copy_dir_recursive, walk_files};
@@ -188,6 +188,7 @@ pub fn cmd_build_with_options(
         ctx.managed_mode_override = Some(mode);
     }
     validate_platform_build_package(ctx.target, &ctx.engine_packages)?;
+    validate_engine_package_target_support(ctx.target, &ctx.engine_packages, ctx.role)?;
 
     eprintln!(
         "building {} for {} ({})",

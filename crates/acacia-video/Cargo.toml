@@ -12,9 +12,6 @@ ui = ["dep:acacia-ui", "dep:acacia-ui-paint", "dep:acacia-ui-layout", "dep:acaci
 # Route a video's decoded PCM to the acacia-audio mixer and sync video frame
 # selection to the audio sample clock.
 audio = ["dep:acacia-audio"]
-# Native-only unified demux+decode+resample backend (FFmpeg C libs via the
-# ffmpeg-next binding). OFF by default so default/lean/web builds link no FFmpeg.
-codec-ffmpeg = ["dep:ffmpeg-next"]
 # Workspace-wide `server` feature gate (see the design notes).
 server = []
 
@@ -33,15 +30,20 @@ acacia-gpu       = { path = "../acacia-gpu", default-features = false, optional 
 # Audio routing + A/V sync (optional, on by default).
 acacia-audio     = { path = "../acacia-audio", optional = true }
 
-image.workspace     = true
 thiserror.workspace = true
 tracing.workspace   = true
 uuid.workspace      = true
 
-# Unified demux + decode + resample backend (feature `codec-ffmpeg`, off by
-# default): binds FFmpeg's C libraries (libav*, libsw*) via pkg-config.
-ffmpeg-next = { version = "8", optional = true }
+# Sole demux, decode, scale, and resample backend. Native builds discover the
+# system FFmpeg libraries (libav*, libsw*) through pkg-config.
+ffmpeg-next = { version = "8", default-features = false, features = [
+    "codec",
+    "format",
+    "software-resampling",
+    "software-scaling",
+] }
 
 [dev-dependencies]
 # WindowId for the UI canvas builder (build_canvas_state_from_doc) in tests.
 acacia-window = { path = "../acacia-window" }
+acacia-loader = { path = "../acacia-loader", features = ["authoring"] }

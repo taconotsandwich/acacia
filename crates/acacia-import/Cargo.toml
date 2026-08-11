@@ -199,10 +199,6 @@ acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
 
-# Manual passthrough (not part of the generated engine-package block): forwards
-# the native FFmpeg decode backend to acacia-video so the importer can bake
-# WebM/MP4. Off by default.
-codec-ffmpeg = ["acacia-video/codec-ffmpeg"]
 acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",

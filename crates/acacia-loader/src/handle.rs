@@ -125,6 +125,32 @@ impl<T: Asset> Handle<T> {
             .is_ok()
     }
 
+    /// Return a failed or missing handle to `NotLoaded` so its catalog load can
+    /// be retried without replacing the shared handle identity.
+    pub(crate) fn prepare_retry(&self) -> bool {
+        loop {
+            let state = self.inner.state.load(Ordering::Acquire);
+            if state != HandleState::Failed as u8 && state != HandleState::Missing as u8 {
+                return false;
+            }
+            if self
+                .inner
+                .state
+                .compare_exchange(
+                    state,
+                    HandleState::NotLoaded as u8,
+                    Ordering::AcqRel,
+                    Ordering::Acquire,
+                )
+                .is_ok()
+            {
+                self.inner.data.store(None);
+                *self.inner.error.lock().expect("error lock poisoned") = None;
+                return true;
+            }
+        }
+    }
+
     /// Transition from `Loading` to `Loaded` with the given data.
     /// Returns `true` if the transition succeeded.
     pub fn set_loaded(&self, data: T) -> bool {

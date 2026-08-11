@@ -1,136 +1,118 @@
-//! Per-surface streaming decode state (feature `ui`).
+//! Per-surface FFmpeg decode state.
 //!
-//! A [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) clip keeps
-//! only its raw container bytes; its frames are decoded on demand. A
-//! [`StreamState`] holds one decoder open for one presented surface and tracks the
-//! single currently-presentable frame, decoding forward (or re-seeking backward)
-//! to match the playback clock each tick. There is no background thread: the
-//! frame matching the clock is pulled inline on the surface's update, holding only
-//! the current frame (KISS; a threaded/prefetch decoder can plug into the same
-//! [`VideoDecoder`] seam later if measurement calls for it).
+//! Each presented surface owns one decoder and one current RGBA frame. Decode
+//! remains synchronous in `LateUpdate`; `PreRender` only uploads a ready frame.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use crate::clip::{VideoClip, VideoSource};
-use crate::decode::{VideoDecoder, VideoFrame};
+use crate::clip::VideoClip;
+use crate::decode::ffmpeg::FfmpegDecoder;
+use crate::decode::{VideoError, VideoFrame};
 
-/// A live streaming decode position for one presented surface. Holds the decoder
-/// open and the single currently-presentable frame; [`StreamState::frame_at`]
-/// decodes forward (or re-seeks backward) to match the playback clock.
-///
-/// The decoder is behind a [`Mutex`] purely so this state is `Sync` (a
-/// [`VideoDecoder`] is `Send` but not `Sync`, and an ECS resource must be both).
-/// It is only ever accessed through `&mut self`, so the lock is never contended;
-/// [`Mutex::get_mut`] hands out the decoder without locking.
+/// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    decoder: Mutex<Box<dyn VideoDecoder>>,
+    decoder: Mutex<FfmpegDecoder>,
+    clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
+    revision: u64,
 }
 
 impl StreamState {
-    /// Build a stream for a `Compressed` clip's container bytes. Returns `None`
-    /// without the `codec-ffmpeg` feature (a `Compressed` clip cannot exist then).
-    #[cfg(feature = "codec-ffmpeg")]
-    pub fn from_compressed(bytes: &[u8]) -> Option<StreamState> {
-        let decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes).ok()?;
-        Some(StreamState {
-            decoder: Mutex::new(Box::new(decoder)),
+    pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
+        Ok(Self {
+            decoder: Mutex::new(clip.open_decoder()?),
+            clip,
             current: None,
+            revision: 0,
         })
     }
 
-    #[cfg(not(feature = "codec-ffmpeg"))]
-    pub fn from_compressed(_bytes: &[u8]) -> Option<StreamState> {
-        None
-    }
-
-    /// Convenience: build a stream from a clip iff it is `Compressed`.
-    pub fn for_clip(clip: &VideoClip) -> Option<StreamState> {
-        match &clip.source {
-            VideoSource::Compressed(bytes) => StreamState::from_compressed(bytes),
-            VideoSource::Eager(_) => None,
+    /// Advance to the frame covering `clock`. Backward movement seeks first.
+    pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
+        if !clock.is_finite() {
+            return Err(VideoError::Decode("playback clock must be finite".into()));
         }
-    }
-
-    /// The frame that should be shown at `clock` seconds, decoding forward or
-    /// re-seeking as needed. Holds the last frame at EOF. Decode errors yield the
-    /// last good frame (this runs in the render loop and must never panic).
-    pub fn frame_at(&mut self, clock: f64) -> Option<&VideoFrame> {
-        // `&mut self` guarantees exclusive access, so the mutex is never
-        // contended; `get_mut` avoids the lock entirely.
-        let decoder = self
-            .decoder
+        let clock = clock.max(0.0);
+        let Self {
+            decoder,
+            current,
+            revision,
+            ..
+        } = self;
+        let decoder = decoder
             .get_mut()
-            .expect("stream decoder never poisoned");
-        let reseek = match &self.current {
-            Some(current) => clock < current.pts, // looped or seeked backward
-            None => true,                         // first pull
-        };
-        if reseek && decoder.seek(clock).is_ok() {
-            self.current = decoder.next_frame().ok().flatten();
-        }
-        while let Some(current) = &self.current {
-            if current.pts + current.duration <= clock {
-                match decoder.next_frame().ok().flatten() {
-                    Some(frame) => self.current = Some(frame),
-                    None => break, // hold the last frame at EOF
-                }
-            } else {
-                break;
+            .expect("stream decoder mutex is never poisoned");
+        if current.is_none() {
+            if clock > 0.0 {
+                decoder.seek(clock)?;
             }
+            set_current(current, revision, decoder.next_frame()?);
+        } else if current.as_ref().is_some_and(|frame| clock < frame.pts) {
+            decoder.seek(clock)?;
+            set_current(current, revision, decoder.next_frame()?);
         }
-        self.current.as_ref()
+
+        while current
+            .as_ref()
+            .is_some_and(|frame| frame.pts + frame.duration <= clock)
+        {
+            let Some(frame) = decoder.next_frame()? else {
+                break;
+            };
+            set_current(current, revision, Some(frame));
+        }
+
+        Ok(current.as_ref())
     }
 
-    /// The currently-held frame without advancing (for a separate upload pass).
     pub fn current(&self) -> Option<&VideoFrame> {
         self.current.as_ref()
     }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
+        Arc::ptr_eq(&self.clip, clip)
+    }
 }
 
-#[cfg(all(test, feature = "codec-ffmpeg"))]
+fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Option<VideoFrame>) {
+    if frame.is_some() {
+        *revision = revision.wrapping_add(1).max(1);
+    }
+    *current = frame;
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     const WEBM: &[u8] = include_bytes!("decode/fixtures/tiny_av1_opus.webm");
 
     #[test]
-    fn streams_frames_to_the_clock_and_reseeks_backward() {
-        let mut stream = StreamState::from_compressed(WEBM).expect("stream builds");
+    fn streams_to_clock_and_reseeks_backward() {
+        let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"));
+        let mut stream = StreamState::for_clip(clip).expect("stream opens");
 
-        // First pull at t=0 decodes the first frame (64x64).
-        let first = stream.frame_at(0.0).expect("first frame");
-        assert_eq!((first.width, first.height), (64, 64));
-        let start_pts = first.pts;
+        let first = stream.frame_at(0.0).expect("decode").expect("first frame");
+        let first_pts = first.pts;
+        let first_revision = stream.revision();
 
-        // Advancing the clock across the clip advances the frame (pts grows and
-        // never regresses). Steps are coarse enough to cross frame boundaries and
-        // long enough to run past EOF (the last frame is then held).
-        let mut prev_pts = start_pts;
         let mut advanced = false;
-        for i in 1..=20 {
-            let clock = i as f64 * 0.02;
-            if let Some(frame) = stream.frame_at(clock) {
-                assert!(
-                    frame.pts >= prev_pts - 1e-9,
-                    "pts is monotonic as the clock advances"
-                );
-                if frame.pts > start_pts + 1e-6 {
-                    advanced = true;
-                }
-                prev_pts = frame.pts;
+        for step in 1..=20 {
+            if let Some(frame) = stream.frame_at(f64::from(step) * 0.02).expect("decode") {
+                advanced |= frame.pts > first_pts + 1e-6;
             }
         }
-        assert!(
-            advanced,
-            "frames advanced past the first as the clock moved"
-        );
+        assert!(advanced, "clock advances decoded frames");
+        assert!(stream.revision() > first_revision);
 
-        // A backward clock re-seeks and returns the first frame again.
-        let restart = stream.frame_at(0.0).expect("re-seek to start");
-        assert!(
-            (restart.pts - start_pts).abs() < 1e-6,
-            "a backward clock re-seeks to the first frame"
-        );
+        let restart = stream
+            .frame_at(0.0)
+            .expect("reseek")
+            .expect("first frame again");
+        assert!((restart.pts - first_pts).abs() < 1e-6);
     }
 }

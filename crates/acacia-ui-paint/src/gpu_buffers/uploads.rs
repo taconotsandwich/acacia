@@ -103,6 +103,18 @@ impl UiGpuBuffers {
         self.image_bind_groups.retain(|k, _| live_keys.contains(k));
     }
 
+    /// Whether both GPU objects required to draw a keyed RGBA surface exist.
+    pub fn has_surface_rgba(&self, key: u32) -> bool {
+        self.video_surfaces.contains_key(&key) && self.image_bind_groups.contains_key(&key)
+    }
+
+    /// Drop all keyed RGBA surfaces, for example when their bind-group layout
+    /// is replaced with a newly-created pipeline layout.
+    pub fn clear_surface_rgba(&mut self) {
+        self.video_surfaces.clear();
+        self.image_bind_groups.clear();
+    }
+
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {
         (index as u64 * u64::from(self.view_stride)) as u32
     }
