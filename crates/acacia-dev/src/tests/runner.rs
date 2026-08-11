@@ -404,6 +404,36 @@ fn summary_splits_executed_cached_and_unavailable_steps() {
 }
 
 #[test]
+fn tolerated_unavailable_summary_names_the_step_id_that_did_not_run() {
+    let skipped_id = "breadth.fixture.unavailable";
+    let summary = VerifySummary {
+        tier: VerifyTier::AllAvailable,
+        mode: VerifyMode::Check,
+        duration: Duration::from_secs(1),
+        log_dir: PathBuf::from("target/logs"),
+        reports: vec![StepReport {
+            id: skipped_id.to_string(),
+            name: "unavailable breadth fixture".to_string(),
+            command: vec!["cargo".to_string(), "test".to_string()],
+            evidence_policy: "required-capability".to_string(),
+            evidence: None,
+            duration: Duration::from_millis(1),
+            outcome: StepOutcome::Unavailable("not on this host".to_string()),
+            stdout_log: None,
+            stderr_log: None,
+        }],
+    };
+
+    assert!(summary.passed());
+    let output = format_summary(&summary);
+    assert!(
+        output.contains(&format!("unavailable steps not run:\n  {skipped_id}\n")),
+        "unexpected summary: {output}"
+    );
+    assert_eq!(summary.to_json()["unavailableStepIds"][0], skipped_id);
+}
+
+#[test]
 fn filters_verify_steps_only_by_stable_id() {
     let steps = vec![
         Step::command(

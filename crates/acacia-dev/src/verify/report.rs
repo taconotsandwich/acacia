@@ -36,11 +36,14 @@ impl VerifySummary {
             .count()
     }
 
-    fn unavailable_count(&self) -> usize {
+    fn unavailable_reports(&self) -> impl Iterator<Item = &StepReport> {
         self.reports
             .iter()
             .filter(|report| matches!(report.outcome, StepOutcome::Unavailable(_)))
-            .count()
+    }
+
+    fn unavailable_count(&self) -> usize {
+        self.unavailable_reports().count()
     }
 
     pub(super) fn failure_message(&self) -> String {
@@ -70,6 +73,10 @@ impl VerifySummary {
             "executedPassedSteps": self.executed_pass_count(),
             "cachedSteps": self.cached_count(),
             "unavailableSteps": self.unavailable_count(),
+            "unavailableStepIds": self
+                .unavailable_reports()
+                .map(|report| report.id.as_str())
+                .collect::<Vec<_>>(),
             "steps": self.reports.iter().map(StepReport::to_json).collect::<Vec<_>>(),
         })
     }
@@ -161,6 +168,12 @@ pub(crate) fn format_summary(summary: &VerifySummary) -> String {
         let _ = write!(split, ", {unavailable} unavailable");
     }
     let _ = writeln!(output, "{split}");
+    if unavailable > 0 {
+        let _ = writeln!(output, "unavailable steps not run:");
+        for report in summary.unavailable_reports() {
+            let _ = writeln!(output, "  {}", report.id);
+        }
+    }
     if cached > 0 {
         let _ = writeln!(
             output,
