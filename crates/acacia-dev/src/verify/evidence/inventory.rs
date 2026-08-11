@@ -174,6 +174,9 @@ pub(crate) fn parse_dotnet_review(payload: &str) -> Result<Vec<String>, String> 
         .map(|row| row.display)
         .collect::<Vec<_>>();
     names.sort();
+    // xUnit truncates long theory display names, so two cases can render identically;
+    // the sorted-set inventory cannot hold both.
+    names.dedup();
     Ok(names)
 }
 
@@ -294,5 +297,21 @@ mod tests {
         let first: serde_json::Value = serde_json::from_str(first.contents()).unwrap();
         let substituted: serde_json::Value = serde_json::from_str(substituted.contents()).unwrap();
         assert_ne!(first["rows"], substituted["rows"]);
+    }
+
+    #[test]
+    fn two_passed_cases_that_render_the_same_display_name_record_as_one_name() {
+        let display = "Type.Theory(value: a long value···)";
+        let review = PassedInventoryReview::dotnet(vec![
+            ("Type.Theory".to_string(), display.to_string()),
+            ("Type.Theory".to_string(), display.to_string()),
+        ]);
+
+        assert_eq!(
+            parse_dotnet_review(review.contents()).unwrap(),
+            vec![display.to_string()]
+        );
+        let document: serde_json::Value = serde_json::from_str(review.contents()).unwrap();
+        assert_eq!(document["rows"].as_array().unwrap().len(), 2);
     }
 }

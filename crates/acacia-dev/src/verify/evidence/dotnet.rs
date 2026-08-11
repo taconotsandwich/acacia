@@ -280,7 +280,7 @@ pub(super) fn qualify_dotnet_test(
         .map(|(_, display)| display.as_str())
         .collect::<BTreeSet<_>>();
     let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
-    if observation.passed.len() != recorded.len() || observed != expected {
+    if observed != expected {
         return Err(inventory_drift(&descriptor, &expected, &observed));
     }
 

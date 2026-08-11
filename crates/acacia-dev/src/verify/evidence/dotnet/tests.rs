@@ -385,6 +385,63 @@ fn recorded_passed_inventory_rejects_equal_count_substitution() {
 }
 
 #[test]
+fn a_theory_case_that_stops_running_still_drifts_when_the_name_set_shrinks() {
+    let fact_display = "Acacia.Tests.Contract.ProvesBehavior";
+    let first_display = "Acacia.Tests.Contract.ProvesCases(value: 1)";
+    let missing_display = "Acacia.Tests.Contract.ProvesCases(value: 2)";
+    let recorded_target = DotnetTestTarget {
+        command: target_command(),
+        required_tests: vec![DotnetTestIdentity::fact(fact_display)],
+        passed_inventory: Some(vec![
+            fact_display.to_owned(),
+            first_display.to_owned(),
+            missing_display.to_owned(),
+        ]),
+    };
+    let one_case = document(
+        &[
+            definition("fact", "Acacia.Tests.Contract", "ProvesBehavior"),
+            definition("theory", "Acacia.Tests.Contract", "ProvesCases"),
+        ],
+        &[
+            result("fact", "fact-execution", "Passed", fact_display),
+            result("theory", "case-one", "Passed", first_display),
+        ],
+    );
+
+    let error = qualify(&recorded_target, &one_case).unwrap_err();
+    assert!(
+        error.contains(&format!("no longer passing (1): {missing_display}")),
+        "{error}"
+    );
+}
+
+#[test]
+fn repeated_theory_display_names_qualify_when_the_distinct_set_matches_the_inventory() {
+    let fact_display = "Acacia.Tests.Contract.ProvesBehavior";
+    let display = "Acacia.Tests.Contract.ProvesCases(value: truncated···)";
+    let recorded_target = DotnetTestTarget {
+        command: target_command(),
+        required_tests: vec![DotnetTestIdentity::fact(fact_display)],
+        passed_inventory: Some(vec![fact_display.to_owned(), display.to_owned()]),
+    };
+    let repeated_display = document(
+        &[
+            definition("fact", "Acacia.Tests.Contract", "ProvesBehavior"),
+            definition("theory", "Acacia.Tests.Contract", "ProvesCases"),
+        ],
+        &[
+            result("fact", "fact-execution", "Passed", fact_display),
+            result("theory", "case-one", "Passed", display),
+            result("theory", "case-two", "Passed", display),
+        ],
+    );
+
+    let detail = qualify(&recorded_target, &repeated_display).unwrap();
+    assert!(detail.contains("exactly 3 passed dotnet tests"), "{detail}");
+}
+
+#[test]
 fn requires_exactly_the_bound_fresh_trx_artifact() {
     let xml = exact_document();
     let missing = qualify_dotnet_test(&target(), Some(""), Some(""), &[]).unwrap_err();
