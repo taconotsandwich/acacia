@@ -16,6 +16,7 @@ pub mod diffusion_profile;
 pub mod draw;
 pub mod engine;
 pub mod features;
+mod gbuffer_contract;
 pub mod gpu_init;
 pub mod light_buffer;
 pub mod light_clusters;

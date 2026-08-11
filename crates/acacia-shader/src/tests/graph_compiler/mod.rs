@@ -2,17 +2,49 @@ use naga::{Binding, Expression, Function, Handle, Literal, Module, ResourceBindi
 
 use super::*;
 
-/// Stand-ins for the common modules every generated graph imports. They hold
-/// only what the graphs below reach, so these tests judge the emitter's WGSL.
-const IMPORT_STAND_INS: [(&str, &str); 2] = [
-    ("shaders/common/uniforms.wgsl", ""),
+/// Stand-ins for the shared modules generated graphs import. They hold only
+/// what the graphs below reach, so these tests judge the emitter's WGSL.
+const IMPORT_STAND_INS: [(&str, &str); 4] = [
+    (
+        "shaders/common/uniforms.wgsl",
+        concat!(
+            "struct CameraUniforms {\n",
+            "    pre_exposure: f32,\n",
+            "};\n",
+            "@group(0) @binding(0) var<uniform> camera: CameraUniforms;\n",
+        ),
+    ),
     (
         "shaders/common/vertex.wgsl",
         concat!(
             "struct VertexOutput {\n",
             "    @builtin(position) clip_position: vec4<f32>,\n",
             "    @location(1) world_normal: vec3<f32>,\n",
+            "    @location(9) lightmap_uv: vec2<f32>,\n",
+            "    @location(10) @interpolate(flat) gi_index: u32,\n",
             "};\n",
+        ),
+    ),
+    (
+        "shaders/common/gbuffer_output.wgsl",
+        concat!(
+            "struct GBufferOutput {\n",
+            "    @location(0) albedo: vec4<u32>,\n",
+            "    @location(1) normal: vec4<u32>,\n",
+            "    @location(2) metallic_roughness: vec2<u32>,\n",
+            "    @location(3) emissive: vec4<f32>,\n",
+            "    @location(4) model: vec4<u32>,\n",
+            "};\n",
+        ),
+    ),
+    (
+        "shaders/pbr/gbuffer_encode.wgsl",
+        concat!(
+            "const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);\n",
+            "fn encode_dielectric_f0(f0: f32) -> f32 { return f0; }\n",
+            "fn gbuffer_pack_albedo(color: vec4<f32>, gi: u32) -> vec4<u32> { return vec4<u32>(gi); }\n",
+            "fn gbuffer_pack_normal(normal: vec3<f32>, uv: vec2<f32>) -> vec4<u32> { return vec4<u32>(0u); }\n",
+            "fn gbuffer_pack_mr(mr: vec2<f32>, occlusion: f32) -> vec2<u32> { return vec2<u32>(0u); }\n",
         ),
     ),
 ];

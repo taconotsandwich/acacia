@@ -244,6 +244,31 @@ fn common_provider() -> InMemorySourceProvider {
         "shaders/common/screen_uv.wgsl",
         include_str!("../../../../shaders/common/screen_uv.wgsl"),
     );
+    provider.insert(
+        "shaders/common/gbuffer_output.wgsl",
+        include_str!("../../../../shaders/common/gbuffer_output.wgsl"),
+    );
+    // The G-buffer encoding a PBR graph writes through, with what it imports.
+    provider.insert(
+        "shaders/pbr/gbuffer_encode.wgsl",
+        include_str!("../../../../shaders/pbr/gbuffer_encode.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/constants.wgsl",
+        include_str!("../../../../shaders/common/constants.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/gbuffer_codec.wgsl",
+        include_str!("../../../../shaders/common/gbuffer_codec.wgsl"),
+    );
+    provider.insert(
+        "shaders/common/gbuffer_header.wgsl",
+        include_str!("../../../../shaders/common/gbuffer_header.wgsl"),
+    );
+    provider.insert(
+        "shaders/pbr/shading/surface.wgsl",
+        include_str!("../../../../shaders/pbr/shading/surface.wgsl"),
+    );
     // vertex.wgsl `#import`s instance.wgsl for the GPU-driven instancing model
     // matrix (added with advanced-rendering), so the graph preprocessor must be
     // able to resolve it too.

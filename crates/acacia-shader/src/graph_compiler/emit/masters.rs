@@ -17,13 +17,6 @@ const PBR_EMISSION: u32 = 4;
 const PBR_AO: u32 = 5;
 const PBR_ALPHA: u32 = 6;
 
-pub(super) const GBUFFER_STRUCT: &str = "struct GBufferOutput {\n\
-    \x20   @location(0) albedo: vec4<f32>,\n\
-    \x20   @location(1) normal: vec4<f32>,\n\
-    \x20   @location(2) metallic_roughness: vec2<f32>,\n\
-    \x20   @location(3) emissive: vec4<f32>,\n\
-};\n";
-
 impl EmitCtx<'_> {
     pub(super) fn emit_unlit_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
         let color = match self.input(master_id, UNLIT_PORT_COLOR) {
@@ -74,13 +67,25 @@ impl EmitCtx<'_> {
         f.push_str("@fragment\n");
         f.push_str("fn fs_main(in: VertexOutput) -> GBufferOutput {\n");
         f.push_str(&self.body);
+        let _ = writeln!(f, "    let _out_alpha = {alpha};");
         let _ = writeln!(f, "    var out: GBufferOutput;");
-        let _ = writeln!(f, "    out.albedo = vec4<f32>({albedo}, {alpha});");
-        let _ = writeln!(f, "    out.normal = vec4<f32>({normal}, {ao});");
-        let _ = writeln!(f, "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});");
-        // The deferred pass reads the depth buffer; emissive.w is unused.
-        let _ = writeln!(f, "    out.emissive = vec4<f32>({emission}, 0.0);");
-
+        // A graph is a Standard surface of the default IOR, as
+        // pbr/gbuffer_material.wgsl rests one: its dielectric F0 is 0.04, its
+        // roughness keeps the same floor and its extension slab is empty.
+        let _ = writeln!(
+            f,
+            "    out.albedo = gbuffer_pack_albedo(vec4<f32>({albedo}, encode_dielectric_f0(0.04)), in.gi_index);"
+        );
+        let _ = writeln!(f, "    out.normal = gbuffer_pack_normal({normal}, in.lightmap_uv);");
+        let _ = writeln!(
+            f,
+            "    out.metallic_roughness = gbuffer_pack_mr(vec2<f32>({metallic}, max({roughness}, 0.04)), {ao});"
+        );
+        let _ = writeln!(
+            f,
+            "    out.emissive = vec4<f32>(({emission}) * camera.pre_exposure, 0.0);"
+        );
+        let _ = writeln!(f, "    out.model = GBUFFER_MODEL_STANDARD;");
         let _ = writeln!(f, "    return out;");
         f.push_str("}\n");
         Ok(f)

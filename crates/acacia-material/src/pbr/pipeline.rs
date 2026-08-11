@@ -1,6 +1,7 @@
 use std::sync::Mutex;
 
 use super::*;
+use crate::gbuffer_contract::gbuffer_color_targets;
 use crate::lighting_group::{LightingLayouts, LightingVariant};
 use crate::retarget::PipelineTarget;
 use acacia_gpu::api::{PipelineLayout, ShaderArtifactPackage};
@@ -497,14 +498,7 @@ impl PbrPipelineRes {
             })
         };
         let all = acacia_rhi::ColorWrites::ALL;
-        // albedo, normal, metallic-roughness, emissive, model
-        let gbuffer_targets = [
-            color(acacia_rhi::TextureFormat::Rgba16Uint, None, all),
-            color(acacia_rhi::TextureFormat::Rgba16Uint, None, all),
-            color(acacia_rhi::TextureFormat::Rg16Uint, None, all),
-            color(acacia_rhi::TextureFormat::Rgba16Float, None, all),
-            color(acacia_rhi::TextureFormat::Rgba8Uint, None, all),
-        ];
+        let gbuffer_targets = gbuffer_color_targets();
         let blended = [color(hdr_format, Some(acacia_rhi::BlendState::ALPHA_BLENDING), all)];
         // Forward-opaque and transmissive composite over the deferred `hdr`:
         // no blending, depth-test + depth-write on, and alpha masked out so

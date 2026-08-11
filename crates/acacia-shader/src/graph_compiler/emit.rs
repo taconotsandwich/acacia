@@ -23,7 +23,6 @@ use crate::graph_compiler::ir::{GraphIR, MasterType, NodeId, PortType};
 use crate::graph_compiler::layout::{GraphMaterialLayout, compute_layout};
 use crate::graph_compiler::types::coerce_expr;
 
-use masters::GBUFFER_STRUCT;
 use support::{emit_bindings, node_by_id, validate_mask, vec4_literal, wgsl_f32};
 
 /// Emit pre-preprocessor WGSL, the property layout, and any non-fatal warnings.
@@ -72,8 +71,8 @@ pub fn emit(
         out.push('\n');
     }
     if graph.master_type == MasterType::Pbr {
-        out.push_str(GBUFFER_STRUCT);
-        out.push('\n');
+        out.push_str("#import \"../common/gbuffer_output.wgsl\"\n");
+        out.push_str("#import \"../pbr/gbuffer_encode.wgsl\"\n\n");
     }
     out.push_str(&fragment);
 

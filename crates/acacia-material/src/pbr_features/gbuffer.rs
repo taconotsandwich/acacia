@@ -1,4 +1,5 @@
 use super::*;
+use crate::gbuffer_contract::GBUFFER_ATTACHMENTS;
 use crate::pbr::{PbrPass, PbrVariantKey};
 use acacia_render::RenderPassEvent;
 
@@ -123,14 +124,12 @@ impl AcaciaRenderFeature for AcaciaGBufferFeature {
 
 impl acacia_render::engine::NativeRenderFeature for AcaciaGBufferFeature {
     fn produces(&self) -> Vec<PipelineSlot> {
-        vec![
-            PipelineSlot::Color("albedo".into()),
-            PipelineSlot::Color("normal".into()),
-            PipelineSlot::Color("metallic_roughness".into()),
-            PipelineSlot::Color("emissive".into()),
-            PipelineSlot::Color("model".into()),
-            PipelineSlot::Depth("depth".into()),
-        ]
+        let mut slots = GBUFFER_ATTACHMENTS
+            .iter()
+            .map(|attachment| PipelineSlot::Color(attachment.name.into()))
+            .collect::<Vec<_>>();
+        slots.push(PipelineSlot::Depth("depth".into()));
+        slots
     }
 
     fn warm(
@@ -151,10 +150,8 @@ pub(super) fn declare_gbuffer_attachments(
     b: &mut acacia_render::builder::PassBuilder<'_>,
     depth_format: acacia_rhi::TextureFormat,
 ) {
-    b.write_color("albedo", acacia_rhi::TextureFormat::Rgba16Uint);
-    b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
-    b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
-    b.write_color("emissive", acacia_rhi::TextureFormat::Rgba16Float);
-    b.write_color("model", acacia_rhi::TextureFormat::Rgba8Uint);
+    for attachment in GBUFFER_ATTACHMENTS {
+        b.write_color(attachment.name, attachment.format);
+    }
     b.write_depth("depth", depth_format);
 }
