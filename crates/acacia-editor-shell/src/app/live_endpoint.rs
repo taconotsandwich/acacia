@@ -4,9 +4,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use acacia_editor::protocol;
+use acacia_editor_host::control;
 use slint::ComponentHandle;
 
-use crate::{control, EditorActions, MainWindow};
+use crate::{EditorActions, MainWindow};
 
 use super::live_control::{control_dispatch_on_ui, LiveDispatcher};
 

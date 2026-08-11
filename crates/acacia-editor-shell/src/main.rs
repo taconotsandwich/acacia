@@ -1,6 +1,4 @@
 #[cfg(feature = "editor-package-acacia-editor")]
-mod control;
-#[cfg(feature = "editor-package-acacia-editor")]
 mod dock;
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use acacia_editor_host::graph_projection;

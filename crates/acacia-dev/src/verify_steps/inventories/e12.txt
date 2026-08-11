@@ -2176,6 +2176,10 @@ editor::tests::session_persists_state_across_requests_and_saves_to_disk
 editor::tests::session_survives_malformed_lines_and_keeps_going
 # breadth.e12.acacia-editor-host	acacia-editor-host	doc-tests:acacia_editor_host
 # breadth.e12.acacia-editor-host	acacia-editor-host	lib
+control::tests::dispatches_real_editor_commands_over_the_socket
+control::tests::dropping_guard_cancels_a_response_to_a_non_reading_client
+control::tests::dropping_guard_cancels_an_in_flight_handler_promptly
+control::tests::serves_ndjson_lines_with_the_injected_handler
 graph_projection::tests::hit_testing::graph_elements_in_rect_counts_edge_touching_as_intersecting
 graph_projection::tests::hit_testing::graph_elements_in_rect_selects_top_level_and_excludes_ports_and_edges
 graph_projection::tests::hit_testing::graph_hit_at_falls_through_to_group_then_note
@@ -2543,6 +2547,7 @@ app::tests::cfg_token_contract::active_cfg_attr_constraints_follow_non_test_sema
 app::tests::context_menus::component_actions_use_native_context_menu
 app::tests::context_menus::popup_search_fields_park_root_focus_before_show
 app::tests::context_menus::refresh_funnels_park_text_focus_before_target_swaps
+app::tests::control_socket_parity::control_socket_matches_world_authoring_semantics
 app::tests::controls_logic::control_logic_declares_and_wires_all_six_callbacks
 app::tests::controls_logic::wire_controls_logic_is_called_for_both_window_types
 app::tests::dock_tooltips::dock_area_origin_is_reported_at_drag_arm
@@ -2736,11 +2741,6 @@ app::wheel_scroll::tests::moved_always_propagates
 app::wheel_scroll::tests::started_with_no_known_cursor_propagates
 app::wheel_scroll::tests::started_with_nonzero_delta_and_known_cursor_dispatches
 app::wheel_scroll::tests::started_with_zero_delta_propagates
-control::tests::control_socket_matches_world_authoring_semantics
-control::tests::dispatches_real_editor_commands_over_the_socket
-control::tests::dropping_guard_cancels_a_response_to_a_non_reading_client
-control::tests::dropping_guard_cancels_an_in_flight_handler_promptly
-control::tests::serves_ndjson_lines_with_the_injected_handler
 dock::bind::tests::geometry::drag_drop_outside_every_leaf_floats_the_panel
 dock::bind::tests::geometry::drag_splitter_clamps_bottom_tool_stack_to_role_minimum
 dock::bind::tests::geometry::drag_splitter_resolves_index_and_moves_the_boundary
