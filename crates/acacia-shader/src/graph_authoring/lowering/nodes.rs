@@ -17,6 +17,13 @@ pub(super) enum NodeCategory {
     Arithmetic,
     VertexUV,
     SampleTexture2D,
+    Fixed {
+        inputs: &'static [PortType],
+        output: PortType,
+    },
+    Polymorphic {
+        input_count: u32,
+    },
     OutputUnlit,
     OutputPbr,
 }
@@ -136,6 +143,96 @@ pub(super) fn plan_node(
         ShaderGraphDescriptorKeys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic, None),
         ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
         ShaderGraphDescriptorKeys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D, None),
+        ShaderGraphDescriptorKeys::NODE_NOISE_SIMPLEX => (
+            NodeKind::NoiseSimplex,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_NOISE_VALUE => (
+            NodeKind::NoiseValue,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_NOISE_VORONOI => (
+            NodeKind::NoiseVoronoi,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SHAPE_CIRCLE => (
+            NodeKind::ShapeCircle,
+            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Float], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SHAPE_RECT => (
+            NodeKind::ShapeRect,
+            fixed(&[PortType::Vec2, PortType::Vec2, PortType::Vec2], PortType::Float),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SHAPE_ROUNDED_RECT => (
+            NodeKind::ShapeRoundedRect,
+            fixed(
+                &[PortType::Vec2, PortType::Vec2, PortType::Vec2, PortType::Float],
+                PortType::Float,
+            ),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_SHAPE_POLYGON => (
+            NodeKind::ShapePolygon,
+            fixed(
+                &[PortType::Vec2, PortType::Vec2, PortType::Float, PortType::Float],
+                PortType::Float,
+            ),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_POLAR => (NodeKind::Polar, fixed(&[PortType::Vec2], PortType::Vec2), None),
+        ShaderGraphDescriptorKeys::NODE_SPHERIZE => (
+            NodeKind::Spherize,
+            fixed(&[PortType::Vec2, PortType::Float], PortType::Vec2),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_FLIPBOOK => (
+            NodeKind::Flipbook,
+            fixed(
+                &[PortType::Vec2, PortType::Float, PortType::Float, PortType::Float],
+                PortType::Vec2,
+            ),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_REMAP => (NodeKind::Remap, NodeCategory::Polymorphic { input_count: 5 }, None),
+        ShaderGraphDescriptorKeys::NODE_REFRACT => (
+            NodeKind::Refract,
+            fixed(&[PortType::Vec3, PortType::Vec3, PortType::Float], PortType::Vec3),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_COLOR_SPACE_CONVERSION => {
+            let mode = property(node, ShaderGraphDescriptorKeys::PROPERTY_MODE)
+                .and_then(|value| match value {
+                    GraphValue::String(value) => Some(value.clone()),
+                    _ => None,
+                })
+                .ok_or_else(|| {
+                    Box::new(property_diagnostic(
+                        node,
+                        ShaderGraphDescriptorKeys::PROPERTY_MODE,
+                        "expected a color-space conversion mode",
+                    ))
+                })?;
+            (
+                NodeKind::ColorSpaceConversion(mode),
+                fixed(&[PortType::Vec3], PortType::Vec3),
+                None,
+            )
+        }
+        ShaderGraphDescriptorKeys::NODE_GRADIENT => (
+            NodeKind::Gradient,
+            fixed(&[PortType::Texture2D, PortType::Float], PortType::Color),
+            None,
+        ),
+        ShaderGraphDescriptorKeys::NODE_TEXTURE_SIZE => (
+            NodeKind::TextureSize,
+            fixed(&[PortType::Texture2D], PortType::Vec2),
+            None,
+        ),
         ShaderGraphDescriptorKeys::NODE_OUTPUT_UNLIT => {
             (NodeKind::Master, NodeCategory::OutputUnlit, Some(MasterType::Unlit))
         }
@@ -153,6 +250,10 @@ pub(super) fn plan_node(
         }
     };
     Ok(NodePlan { kind, category, master })
+}
+
+fn fixed(inputs: &'static [PortType], output: PortType) -> NodeCategory {
+    NodeCategory::Fixed { inputs, output }
 }
 
 #[derive(Clone, Copy)]
@@ -197,6 +298,16 @@ pub(super) fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDi
             ShaderGraphDescriptorKeys::PORT_SAMPLE_COLOR => Some((Output, 0, Exact(PortType::Color))),
             _ => None,
         },
+        NodeCategory::Fixed { inputs, output } => generic_port_semantic(inputs, output, key),
+        NodeCategory::Polymorphic { input_count } => {
+            if key == ShaderGraphDescriptorKeys::PORT_OUTPUT {
+                Some((Output, 0, Numeric))
+            } else {
+                generic_input_index(key)
+                    .filter(|index| *index < input_count)
+                    .map(|index| (Input, index, Numeric))
+            }
+        }
         NodeCategory::OutputUnlit => match key {
             ShaderGraphDescriptorKeys::PORT_UNLIT_COLOR => Some((Input, 0, Exact(PortType::Color))),
             ShaderGraphDescriptorKeys::PORT_UNLIT_ALPHA => Some((Input, 1, Exact(PortType::Float))),
@@ -212,6 +323,30 @@ pub(super) fn port_semantic(category: NodeCategory, key: &str) -> Option<(PortDi
             ShaderGraphDescriptorKeys::PORT_PBR_ALPHA => Some((Input, 6, Exact(PortType::Float))),
             _ => None,
         },
+        _ => None,
+    }
+}
+
+fn generic_port_semantic(
+    inputs: &'static [PortType],
+    output: PortType,
+    key: &str,
+) -> Option<(PortDirection, u32, PortExpectation)> {
+    if key == ShaderGraphDescriptorKeys::PORT_OUTPUT {
+        return Some((PortDirection::Output, 0, PortExpectation::Exact(output)));
+    }
+    let index = generic_input_index(key)?;
+    let expected = *inputs.get(index as usize)?;
+    Some((PortDirection::Input, index, PortExpectation::Exact(expected)))
+}
+
+fn generic_input_index(key: &str) -> Option<u32> {
+    match key {
+        ShaderGraphDescriptorKeys::PORT_INPUT_0 => Some(0),
+        ShaderGraphDescriptorKeys::PORT_INPUT_1 => Some(1),
+        ShaderGraphDescriptorKeys::PORT_INPUT_2 => Some(2),
+        ShaderGraphDescriptorKeys::PORT_INPUT_3 => Some(3),
+        ShaderGraphDescriptorKeys::PORT_INPUT_4 => Some(4),
         _ => None,
     }
 }

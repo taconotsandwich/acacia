@@ -39,11 +39,27 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_DIVIDE: &'static str = "acacia.shader.node.divide";
     pub const NODE_VERTEX_UV: &'static str = "acacia.shader.node.vertex_uv";
     pub const NODE_SAMPLE_TEXTURE_2D: &'static str = "acacia.shader.node.sample_texture_2d";
+    pub const NODE_NOISE_SIMPLEX: &'static str = "acacia.shader.node.noise.simplex";
+    pub const NODE_NOISE_VALUE: &'static str = "acacia.shader.node.noise.value";
+    pub const NODE_NOISE_VORONOI: &'static str = "acacia.shader.node.noise.voronoi";
+    pub const NODE_SHAPE_CIRCLE: &'static str = "acacia.shader.node.shape.circle";
+    pub const NODE_SHAPE_RECT: &'static str = "acacia.shader.node.shape.rect";
+    pub const NODE_SHAPE_ROUNDED_RECT: &'static str = "acacia.shader.node.shape.rounded_rect";
+    pub const NODE_SHAPE_POLYGON: &'static str = "acacia.shader.node.shape.polygon";
+    pub const NODE_POLAR: &'static str = "acacia.shader.node.uv.polar";
+    pub const NODE_SPHERIZE: &'static str = "acacia.shader.node.uv.spherize";
+    pub const NODE_FLIPBOOK: &'static str = "acacia.shader.node.uv.flipbook";
+    pub const NODE_REMAP: &'static str = "acacia.shader.node.math.remap";
+    pub const NODE_REFRACT: &'static str = "acacia.shader.node.math.refract";
+    pub const NODE_COLOR_SPACE_CONVERSION: &'static str = "acacia.shader.node.color.space_conversion";
+    pub const NODE_GRADIENT: &'static str = "acacia.shader.node.texture.gradient";
+    pub const NODE_TEXTURE_SIZE: &'static str = "acacia.shader.node.texture.size";
     pub const NODE_OUTPUT_UNLIT: &'static str = "acacia.shader.node.output.unlit";
     pub const NODE_OUTPUT_PBR: &'static str = "acacia.shader.node.output.pbr";
 
     pub const PROPERTY_VALUE: &'static str = "acacia.shader.property.value";
     pub const PROPERTY_VARIABLE: &'static str = "acacia.shader.property.variable";
+    pub const PROPERTY_MODE: &'static str = "acacia.shader.property.mode";
 
     pub const PORT_CONSTANT_FLOAT_VALUE: &'static str = "acacia.shader.port.constant.float.value";
     pub const PORT_CONSTANT_VEC2_VALUE: &'static str = "acacia.shader.port.constant.vec2.value";
@@ -58,6 +74,12 @@ impl ShaderGraphDescriptorKeys {
     pub const PORT_SAMPLE_TEXTURE: &'static str = "acacia.shader.port.sample.texture";
     pub const PORT_SAMPLE_UV: &'static str = "acacia.shader.port.sample.uv";
     pub const PORT_SAMPLE_COLOR: &'static str = "acacia.shader.port.sample.color";
+    pub const PORT_INPUT_0: &'static str = "acacia.shader.port.input.0";
+    pub const PORT_INPUT_1: &'static str = "acacia.shader.port.input.1";
+    pub const PORT_INPUT_2: &'static str = "acacia.shader.port.input.2";
+    pub const PORT_INPUT_3: &'static str = "acacia.shader.port.input.3";
+    pub const PORT_INPUT_4: &'static str = "acacia.shader.port.input.4";
+    pub const PORT_OUTPUT: &'static str = "acacia.shader.port.output";
     pub const PORT_UNLIT_COLOR: &'static str = "acacia.shader.port.unlit.color";
     pub const PORT_UNLIT_ALPHA: &'static str = "acacia.shader.port.unlit.alpha";
     pub const PORT_PBR_ALBEDO: &'static str = "acacia.shader.port.pbr.albedo";
