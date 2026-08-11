@@ -621,6 +621,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
+ "acacia-editor-protocol",
  "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",

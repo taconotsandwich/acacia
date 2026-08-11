@@ -22,13 +22,13 @@ const PROCESS_LOCAL_STARTUP_ENVIRONMENT: [&str; 4] = [
 /// different project therefore launches a clean child process instead of
 /// replacing the current session's world, render state, or action closures.
 #[derive(Debug)]
-pub(super) struct ProjectWindowCoordinator {
+pub struct ProjectWindowCoordinator {
     editor_executable: PathBuf,
     children: RefCell<Vec<Child>>,
 }
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum ProjectWindowError {
+pub enum ProjectWindowError {
     #[error("project validation or scaffolding failed: {0}")]
     Project(#[source] Box<LauncherServiceError>),
     #[error("the project was prepared but its editor window could not start: {source}")]
@@ -50,13 +50,13 @@ impl ProjectWindowCoordinator {
     /// Bind child-window launches to the exact editor executable that owns the
     /// composition root. A macOS app-bundle run resolves to the binary inside
     /// the bundle, which is also the correct target for a sibling window.
-    pub(super) fn from_current_process() -> std::io::Result<Self> {
+    pub fn from_current_process() -> std::io::Result<Self> {
         Ok(Self::new(std::env::current_exe()?))
     }
 
     /// Validate and record an existing project before launching its editor.
     /// The supplied session remains loaded with its current project.
-    pub(super) fn open(
+    pub fn open(
         &self,
         session: &EditorSession,
         project_root: &Path,
@@ -69,7 +69,7 @@ impl ProjectWindowCoordinator {
 
     /// Validate, scaffold, and record a project before launching its editor.
     /// The supplied session remains loaded with its current project.
-    pub(super) fn create(
+    pub fn create(
         &self,
         session: &EditorSession,
         project_root: &Path,
@@ -83,7 +83,7 @@ impl ProjectWindowCoordinator {
 
     /// Apply the two launcher routes that create sibling visible editor windows.
     /// Other launcher routes remain owned by [`acacia_editor::host::EditorHost`].
-    pub(super) fn dispatch_host_route(
+    pub fn dispatch_host_route(
         &self,
         route: LauncherRoute,
         session: &EditorSession,
@@ -135,7 +135,7 @@ impl ProjectWindowCoordinator {
         Ok(())
     }
 
-    pub(super) fn reap_finished(&self) -> usize {
+    pub fn reap_finished(&self) -> usize {
         reap_finished_children(&mut self.children.borrow_mut())
     }
 
@@ -167,6 +167,6 @@ fn reap_finished_children(children: &mut Vec<Child>) -> usize {
     reaped
 }
 
-#[cfg(test)]
-#[path = "../tests/app/project_window/mod.rs"]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/project_window/mod.rs"]
 mod tests;

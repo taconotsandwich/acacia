@@ -69,7 +69,6 @@ mod project_actions;
 mod project_capabilities;
 mod project_paths;
 mod project_settings;
-mod project_window;
 mod recent_projects;
 mod refresh;
 mod render_coordinator;

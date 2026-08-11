@@ -3,7 +3,7 @@ fn shell_uses_the_session_as_its_only_application_authority() {
     let application = include_str!("../../app/application.rs");
     let registry = include_str!("../../app/action_registry.rs");
     let projects = include_str!("../../app/project_actions/projects.rs");
-    let project_windows = include_str!("../../app/project_window.rs");
+    let project_windows = include_str!("../../../../acacia-editor-host/src/project_window.rs");
     let live = include_str!("../../app/live_control.rs");
 
     for (name, source) in [

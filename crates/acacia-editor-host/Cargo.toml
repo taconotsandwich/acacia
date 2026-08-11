@@ -54,7 +54,7 @@ editor-package-acacia-cameras = []
 editor-package-acacia-cloth = []
 editor-package-acacia-collections = []
 editor-package-acacia-compute = []
-editor-package-acacia-editor = ["dep:acacia-editor"]
+editor-package-acacia-editor = ["dep:acacia-editor", "dep:acacia-editor-protocol"]
 editor-package-acacia-graph = ["dep:acacia-graph"]
 editor-package-acacia-http = []
 editor-package-acacia-import-aseprite = []
@@ -125,6 +125,7 @@ editor-package-acacia-video = [
     "dep:acacia-video",
 ]
 editor-package-acacia-window = ["dep:acacia-window"]
+import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
 test-support = ["dep:acacia-gpu-test-support"]
 
 [dependencies]
@@ -137,6 +138,7 @@ acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gizmos = { path = "../acacia-gizmos", optional = true }

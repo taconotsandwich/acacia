@@ -7,6 +7,8 @@ pub mod game_view_metrics;
 pub mod graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
 pub mod managed_editor;
+#[cfg(feature = "editor-package-acacia-editor")]
+pub mod project_window;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"

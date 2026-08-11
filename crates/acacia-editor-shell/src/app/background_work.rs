@@ -7,6 +7,7 @@ use acacia_console::LogCollectorReceiver;
 use acacia_editor::session::{
     EditorCommandErrorKind, EditorCommandResult, EditorJobId, EditorRefreshHint, EditorSession,
 };
+use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use slint::ComponentHandle;
 
 use crate::managed_editor::ManagedEditorDeclarations;
@@ -15,7 +16,6 @@ use crate::{BuildContract, MainWindow};
 
 use super::console::{log_entry_to_console, push_console_error, push_console_info, sync_console};
 use super::play_actions::presentation::PlayPresentation;
-use super::project_window::ProjectWindowCoordinator;
 use super::render_coordinator::RenderCoordinator;
 use super::surface_sync::sync_hints_surfaces;
 use super::ui_resources::UiResources;
