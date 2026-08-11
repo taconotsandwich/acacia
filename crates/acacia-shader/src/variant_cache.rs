@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use acacia_ecs::Resource;
-use acacia_gpu::{GpuDevice, GpuShaderModuleId, ShaderArtifactPackage, ShaderModuleStore};
+use acacia_gpu::{GpuDevice, GpuShaderModuleId, PipelineCache, ShaderArtifactPackage, ShaderModuleStore};
 
 use crate::error::ShaderError;
 
@@ -133,8 +133,10 @@ impl ShaderVariantCache {
         Ok(handle)
     }
 
-    pub fn clear(&mut self, store: &mut ShaderModuleStore) {
-        for (_, handle) in self.entries.drain() {
+    pub fn clear(&mut self, store: &mut ShaderModuleStore, pipelines: &mut PipelineCache) {
+        let handles = self.entries.drain().map(|(_, handle)| handle).collect::<Vec<_>>();
+        pipelines.invalidate_shader(&handles);
+        for handle in handles {
             let _ = store.destroy(handle);
         }
     }

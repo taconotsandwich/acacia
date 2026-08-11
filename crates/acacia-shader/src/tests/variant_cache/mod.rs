@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
+use acacia_gpu::{GpuDevice, PipelineCache, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
@@ -112,13 +112,14 @@ fn cache_reuses_baked_module_and_clear_releases_it() {
     let library = ShaderLibrary::from_packages([(key.clone(), package(9))]).unwrap();
     let mut cache = ShaderVariantCache::new(Arc::new(library));
     let mut store = ShaderModuleStore::new();
+    let mut pipelines = PipelineCache::new();
 
     let first = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     let second = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     assert_eq!(first, second);
     assert_eq!(cache.len(), 1);
 
-    cache.clear(&mut store);
+    cache.clear(&mut store, &mut pipelines);
     assert!(cache.is_empty());
     assert!(store.get(first).is_err());
 
