@@ -33,6 +33,8 @@ fn plan_rejects_check_only_options() {
         "--all",
         "--no-cache",
         "--no-prewarm",
+        "--record",
+        "--record-removals",
         "--log-dir=target/logs",
     ] {
         assert_eq!(
@@ -96,6 +98,7 @@ fn compact_command_help_matches_each_parser() {
     assert!(check_help.contains("--no-cache"));
     assert!(check_help.contains("--no-prewarm"));
     assert!(check_help.contains("--record"));
+    assert!(check_help.contains("--record-removals"));
     assert!(check_help.contains("--log-dir"));
     assert!(plan_help.contains("just plan [tier]"));
     assert!(!plan_help.contains("--keep-going"));
@@ -103,6 +106,7 @@ fn compact_command_help_matches_each_parser() {
     assert!(!plan_help.contains("--no-cache"));
     assert!(!plan_help.contains("--no-prewarm"));
     assert!(!plan_help.contains("--record"));
+    assert!(!plan_help.contains("--record-removals"));
     assert!(!plan_help.contains("--log-dir"));
     assert!(check_help.contains("Default tier: fast"));
     assert!(plan_help.contains("Default tier: fast"));

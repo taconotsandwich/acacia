@@ -459,6 +459,8 @@ fn collect_runtime_rust_sources(
                         "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/progress_tests.rs",
                     )
                 || relative
+                    == Path::new("crates/acacia-dev/src/verify/runner/record/tests.rs")
+                || relative
                     == Path::new("crates/acacia-dev/src/verify_steps/breadth/tests.rs");
             if !excluded {
                 output.insert(relative);

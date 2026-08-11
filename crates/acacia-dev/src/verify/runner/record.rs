@@ -12,7 +12,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Write,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use crate::{
@@ -51,6 +51,7 @@ pub(super) fn record_passed_inventories(
     log_dir: &Path,
     steps: &[Step],
     outcomes: &[(usize, StepOutcome)],
+    record_removals: bool,
     output: &mut dyn Write,
 ) -> Result<(), String> {
     let mut observations = Vec::new();
@@ -86,7 +87,7 @@ pub(super) fn record_passed_inventories(
             Err(Refusal(reason)) => withheld.push(format!("{step_id} (failed: {reason})")),
         }
     }
-    write_shards(root, observations, output)?;
+    write_shards(root, observations, record_removals, output)?;
     if !withheld.is_empty() {
         writeln!(
             output,
@@ -196,9 +197,21 @@ fn observe_dotnet_step(
     })
 }
 
+/// One shard's rewritten text, held until every shard has been decided.
+struct PendingShard {
+    path: PathBuf,
+    rendered: String,
+    changes: Vec<Change>,
+}
+
+/// Builds every shard in memory before writing any of them, so the removal
+/// refusal below is one decision over the whole run. Writing as each batch is
+/// built would let a removal in the last shard land after earlier shards were
+/// already rewritten.
 fn write_shards(
     root: &Path,
     observations: Vec<Observation>,
+    record_removals: bool,
     output: &mut dyn Write,
 ) -> Result<(), String> {
     let mut batches: BTreeMap<&'static str, Vec<Observation>> = BTreeMap::new();
@@ -208,6 +221,7 @@ fn write_shards(
             .or_default()
             .push(observation);
     }
+    let mut pending = Vec::new();
     for (batch, observations) in batches {
         let path = inventories::shard_path(root, batch);
         let source = std::fs::read_to_string(&path)
@@ -224,11 +238,68 @@ fn write_shards(
         if rendered == source {
             continue;
         }
+        pending.push(PendingShard {
+            path,
+            rendered,
+            changes,
+        });
+    }
+    if !record_removals {
+        if let Some(refusal) = refuse_removals(&pending, output)? {
+            return Err(refusal);
+        }
+    }
+    for PendingShard {
+        path,
+        rendered,
+        changes,
+    } in pending
+    {
         std::fs::write(&path, rendered)
             .map_err(|error| format!("write {}: {error}", path.display()))?;
-        write_changes(&path, &changes, output)?;
+        write_changes("recorded", &path, &changes, output)?;
     }
     Ok(())
+}
+
+/// A recording may only grow a section on its own authority: a test that
+/// stopped running is the failure the inventories exist to catch, so erasing
+/// its name has to be a decision rather than a side effect. Nothing is written
+/// when this refuses, not even a section that only grew.
+fn refuse_removals(
+    pending: &[PendingShard],
+    output: &mut dyn Write,
+) -> Result<Option<String>, String> {
+    let dropping = pending
+        .iter()
+        .filter(|shard| {
+            shard
+                .changes
+                .iter()
+                .any(|change| !change.removed.is_empty())
+        })
+        .collect::<Vec<_>>();
+    if dropping.is_empty() {
+        return Ok(None);
+    }
+    writeln!(
+        output,
+        "\nrecording preview: this run would drop recorded test names; nothing was written"
+    )
+    .map_err(|error| format!("write refused passed inventories: {error}"))?;
+    for shard in &dropping {
+        write_changes("would record", &shard.path, &shard.changes, output)?;
+    }
+    let sections = dropping
+        .iter()
+        .flat_map(|shard| shard.changes.iter())
+        .filter(|change| !change.removed.is_empty())
+        .map(|change| inventories::describe(&change.key))
+        .collect::<BTreeSet<_>>();
+    Ok(Some(format!(
+        "recording would drop names from {}; pass --record-removals to authorise it",
+        sections.into_iter().collect::<Vec<_>>().join(", ")
+    )))
 }
 
 /// Whether a suite is recorded once or once per host is a human's call, so the
@@ -282,8 +353,13 @@ fn apply(shard: &mut Shard, key: InventoryKey, names: Vec<String>) -> Option<Cha
 
 /// Names every test that moved, because the whole point of storing names rather
 /// than a digest is that a drift report can say which test it was.
-fn write_changes(path: &Path, changes: &[Change], output: &mut dyn Write) -> Result<(), String> {
-    writeln!(output, "\nrecorded {}", path.display())
+fn write_changes(
+    heading: &str,
+    path: &Path,
+    changes: &[Change],
+    output: &mut dyn Write,
+) -> Result<(), String> {
+    writeln!(output, "\n{heading} {}", path.display())
         .and_then(|()| {
             changes.iter().try_for_each(|change| {
                 let Change {
@@ -315,290 +391,5 @@ fn write_changes(path: &Path, changes: &[Change], output: &mut dyn Write) -> Res
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::verify::evidence::{
-        CargoTestTarget, EvidencePolicy, LibtestSelection, LibtestSuite,
-    };
-
-    const EMPTY_SHARD: &str = "acacia-passed-inventory-v1\n";
-    const SHARD: &str = concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\n",
-        "verify::tests::metal\n",
-        "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "verify::tests::alpha\n",
-    );
-
-    fn key(target_key: &str, host: Option<&str>) -> InventoryKey {
-        InventoryKey {
-            step_id: "fast.dev-tests".to_owned(),
-            package: "acacia-dev".to_owned(),
-            target_key: target_key.to_owned(),
-            host: host.map(str::to_owned),
-        }
-    }
-
-    fn shard() -> Shard {
-        inventories::parse("steps", SHARD).expect("fixture shard parses")
-    }
-
-    #[test]
-    fn keeps_a_host_independent_section_host_independent() {
-        let resolved = resolve_key(&shard(), key("lib", None)).expect("a recorded suite resolves");
-        assert_eq!(resolved.host, None);
-    }
-
-    #[test]
-    fn fills_the_current_host_of_a_suite_the_file_splits() {
-        let Some(host) = current_host_triple() else {
-            return;
-        };
-        let resolved =
-            resolve_key(&shard(), key("bin:acacia-dev", None)).expect("a modeled host resolves");
-        assert_eq!(resolved.host.as_deref(), Some(host));
-    }
-
-    #[test]
-    fn records_an_unknown_suite_once_rather_than_per_host() {
-        let resolved =
-            resolve_key(&shard(), key("test:dependency_contract", None)).expect("a new suite");
-        assert_eq!(resolved.host, None);
-    }
-
-    #[test]
-    fn reports_the_tests_that_moved_and_leaves_an_unchanged_suite_alone() {
-        let mut shard = shard();
-        let change = apply(
-            &mut shard,
-            key("lib", None),
-            vec!["verify::tests::beta".to_owned()],
-        )
-        .expect("a replaced name is a change");
-        assert!(!change.fresh);
-        assert_eq!(change.added, vec!["verify::tests::beta".to_owned()]);
-        assert_eq!(change.removed, vec!["verify::tests::alpha".to_owned()]);
-
-        assert!(
-            apply(
-                &mut shard,
-                key("lib", None),
-                vec!["verify::tests::beta".to_owned()]
-            )
-            .is_none(),
-            "recording the same names again is not a change"
-        );
-    }
-
-    #[test]
-    fn records_a_new_suite_without_listing_every_name() {
-        let mut shard = shard();
-        let change = apply(
-            &mut shard,
-            key("doc-tests:acacia-dev", None),
-            vec!["src/lib.rs - (line 1)".to_owned()],
-        )
-        .expect("a new section is a change");
-        assert!(change.fresh);
-        assert_eq!(change.added.len(), 1);
-        assert!(change.removed.is_empty());
-
-        let mut rendered = Vec::new();
-        write_changes(Path::new("steps.txt"), &[change], &mut rendered).unwrap();
-        let rendered = String::from_utf8(rendered).unwrap();
-        assert!(rendered.contains("+1 -0 (first recording)"), "{rendered}");
-        assert!(!rendered.contains("src/lib.rs"), "{rendered}");
-    }
-
-    fn fixture_step() -> Step {
-        Step::command(
-            "record.fixture",
-            "record fixture",
-            "cargo",
-            vec!["test", "-p", "fixture", "--lib"],
-        )
-        .with_evidence(EvidencePolicy::libtest(
-            LibtestSelection::new(None, false, false),
-            vec![LibtestSuite::new(
-                "fixture",
-                CargoTestTarget::Lib,
-                vec!["proves_behavior"],
-            )],
-        ))
-    }
-
-    fn fixture_review(suite: &str, names: &[&str]) -> String {
-        serde_json::json!({
-            "format": "acacia-passed-inventory-review-v1",
-            "kind": "libtest",
-            "suites": [{ "suite": suite }],
-            "rows": names
-                .iter()
-                .map(|name| serde_json::json!({ "suite": suite, "passedName": name }))
-                .collect::<Vec<_>>(),
-        })
-        .to_string()
-    }
-
-    /// A workspace holding one shard and one step's review, laid out the way a
-    /// real run leaves them.
-    fn workspace(review: &str) -> tempfile::TempDir {
-        let temp = tempfile::tempdir().unwrap();
-        let shards = temp
-            .path()
-            .join("crates/acacia-dev/src/verify_steps/inventories");
-        std::fs::create_dir_all(&shards).unwrap();
-        std::fs::write(shards.join("steps.txt"), EMPTY_SHARD).unwrap();
-        let logs = temp.path().join("logs");
-        std::fs::create_dir_all(&logs).unwrap();
-        std::fs::write(step_inventory_path(&logs, 0, "record.fixture"), review).unwrap();
-        temp
-    }
-
-    fn record(temp: &tempfile::TempDir, outcome: StepOutcome) -> Result<String, String> {
-        let mut reported = Vec::new();
-        record_passed_inventories(
-            temp.path(),
-            &temp.path().join("logs"),
-            &[fixture_step()],
-            &[(0, outcome)],
-            &mut reported,
-        )?;
-        Ok(String::from_utf8(reported).unwrap())
-    }
-
-    fn recorded_shard(temp: &tempfile::TempDir) -> String {
-        std::fs::read_to_string(
-            temp.path()
-                .join("crates/acacia-dev/src/verify_steps/inventories/steps.txt"),
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn records_the_names_a_passing_step_reported() {
-        let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
-        let reported = record(&temp, StepOutcome::Passed).expect("a passing step records");
-        assert_eq!(
-            recorded_shard(&temp),
-            concat!(
-                "acacia-passed-inventory-v1\n",
-                "# record.fixture\tfixture\tlib\n",
-                "proves_behavior\n",
-            )
-        );
-        assert!(reported.contains("+1 -0 (first recording)"), "{reported}");
-    }
-
-    #[test]
-    fn takes_nothing_from_a_step_the_run_never_measured() {
-        for outcome in [
-            StepOutcome::Unreadable("output was malformed".to_owned()),
-            StepOutcome::Unavailable("wrong host".to_owned()),
-            StepOutcome::TimedOut(std::time::Duration::from_secs(1)),
-            StepOutcome::Cached,
-            StepOutcome::Failed(super::super::cache_identity::SOURCES_MOVED.to_owned()),
-        ] {
-            let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
-            let label = outcome.label();
-            let reported = record(&temp, outcome).expect("withholding is not a recorder fault");
-            assert_eq!(
-                recorded_shard(&temp),
-                EMPTY_SHARD,
-                "a {label} step must leave the recorded inventory alone"
-            );
-            assert!(reported.contains("record.fixture"), "{reported}");
-            assert!(reported.contains(label), "{reported}");
-        }
-    }
-
-    /// Drift is how a changed inventory reports itself, so the step the
-    /// recorder most needs to read is one that failed.
-    #[test]
-    fn records_from_a_step_that_failed_on_drift() {
-        let temp = workspace(&fixture_review(
-            "fixture:lib",
-            &["proves_behavior", "proves_more_behavior"],
-        ));
-        let reported = record(
-            &temp,
-            StepOutcome::Failed("cargo test target `fixture:lib` executed 2 tests".to_owned()),
-        )
-        .expect("a drifted step records");
-        assert_eq!(
-            recorded_shard(&temp),
-            concat!(
-                "acacia-passed-inventory-v1\n",
-                "# record.fixture\tfixture\tlib\n",
-                "proves_behavior\n",
-                "proves_more_behavior\n",
-            )
-        );
-        assert!(reported.contains("+2 -0 (first recording)"), "{reported}");
-    }
-
-    /// The safety property the carve-out rests on: `review_libtest` writes no
-    /// review when a test actually failed, so a genuine red has nothing to copy.
-    #[test]
-    fn takes_nothing_from_a_step_that_left_no_review() {
-        let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
-        std::fs::remove_file(step_inventory_path(
-            &temp.path().join("logs"),
-            0,
-            "record.fixture",
-        ))
-        .unwrap();
-        let reported = record(&temp, StepOutcome::Failed("a test failed".to_owned()))
-            .expect("withholding is not a recorder fault");
-        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
-        assert!(
-            reported.contains("no readable passed-inventory"),
-            "{reported}"
-        );
-    }
-
-    #[test]
-    fn refuses_when_a_declared_cargo_target_did_not_execute() {
-        let temp = workspace(&fixture_review("fixture:test:other", &["proves_behavior"]));
-        let error = record(&temp, StepOutcome::Passed)
-            .expect_err("a suite that stopped running is not a recording");
-        assert!(error.contains("did not execute"), "{error}");
-        assert!(error.contains("fixture:lib"), "{error}");
-        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
-    }
-
-    /// The same shape only withholds on a step that failed, because a red step
-    /// legitimately abandons the targets that never got to run.
-    #[test]
-    fn withholds_rather_than_refuses_when_a_failed_step_ran_only_some_targets() {
-        let temp = workspace(&fixture_review("fixture:test:other", &["proves_behavior"]));
-        let reported = record(&temp, StepOutcome::Failed("a test failed".to_owned()))
-            .expect("withholding is not a recorder fault");
-        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
-        assert!(reported.contains("did not execute"), "{reported}");
-    }
-
-    #[test]
-    fn refuses_when_an_undeclared_cargo_target_executed() {
-        let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
-        std::fs::write(
-            step_inventory_path(&temp.path().join("logs"), 0, "record.fixture"),
-            serde_json::json!({
-                "format": "acacia-passed-inventory-review-v1",
-                "kind": "libtest",
-                "suites": [
-                    { "suite": "fixture:lib" },
-                    { "suite": "fixture:bin:extra" },
-                ],
-                "rows": [{ "suite": "fixture:lib", "passedName": "proves_behavior" }],
-            })
-            .to_string(),
-        )
-        .unwrap();
-        let error =
-            record(&temp, StepOutcome::Passed).expect_err("an unexpected suite is not a recording");
-        assert!(error.contains("undeclared"), "{error}");
-        assert_eq!(recorded_shard(&temp), EMPTY_SHARD);
-    }
-}
+#[path = "record/tests.rs"]
+mod tests;

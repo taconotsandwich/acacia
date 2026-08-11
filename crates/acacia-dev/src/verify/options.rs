@@ -251,6 +251,10 @@ pub(crate) struct VerifyOptions {
     /// it takes nothing from a step that did not pass.
     #[arg(long)]
     pub(crate) record: bool,
+    /// Authorises deletions from the recorded passed-test inventories. It exists
+    /// so removing a test is a decision rather than a side effect of `--record`.
+    #[arg(long)]
+    pub(crate) record_removals: bool,
     #[arg(long)]
     pub(crate) json: bool,
     #[arg(long)]
@@ -312,6 +316,9 @@ impl VerifyOptions {
                 unexpected.name()
             ));
         }
+        if options.record_removals && !options.record {
+            return Err("--record-removals authorises inventory deletions, but without --record this run will not write anything".to_string());
+        }
         options.tier = tier;
         options.mode = mode;
         options.log_dir = options.log_dir_arg.take().map(PathBuf::from);
@@ -331,6 +338,7 @@ fn reject_plan_check_options(args: &[String]) -> Result<(), String> {
             "--no-cache",
             "--no-prewarm",
             "--record",
+            "--record-removals",
         ]
         .iter()
         .any(|option| {

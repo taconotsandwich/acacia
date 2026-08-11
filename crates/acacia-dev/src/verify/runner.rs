@@ -433,7 +433,14 @@ fn run_with_output(
     // Recording writes into the very tree the run measured, so a tree that moved
     // under the run has nothing trustworthy left to record.
     if let Some(recordable) = recordable.filter(|_| unstable_sources.is_none()) {
-        record_passed_inventories(&root, &log_dir, &steps, &recordable, output)?;
+        record_passed_inventories(
+            &root,
+            &log_dir,
+            &steps,
+            &recordable,
+            options.record_removals,
+            output,
+        )?;
     }
 
     let summary = VerifySummary {
