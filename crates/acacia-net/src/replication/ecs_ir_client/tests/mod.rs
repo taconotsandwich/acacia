@@ -63,7 +63,13 @@ thread_local! {
 }
 
 unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
+    // SAFETY: the dispatcher supplies exclusive access to a writable packet containing exactly
+    // `packet_len` bytes for the duration of this synchronous callback.
     let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+    handle_teardown_dispatch(packet)
+}
+
+fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {
     let request = {
         let view = PacketView::decode_request(packet).expect("valid teardown request");
         let request = view.header();

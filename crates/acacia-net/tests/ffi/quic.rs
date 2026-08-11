@@ -15,26 +15,17 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
-    let certificate_slice = FfiByteSlice {
-        ptr: certificate.as_ptr(),
-        len: certificate.len() as i32,
-    };
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
     let mut validator_lease = 0;
-    let status = unsafe {
-        ffi::acacia_net_quic_host_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            &certificate_slice,
-            1,
-            private_key.as_ptr(),
-            private_key.len() as i32,
-            Some(accept_bounded_join_ticket),
-            1,
-            &mut validator_lease,
-        )
-    };
+    let status = call_quic_host_authenticated(
+        address,
+        certificate,
+        private_key,
+        Some(accept_bounded_join_ticket),
+        1,
+        &mut validator_lease,
+    );
     assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
     assert_ne!(validator_lease, 0);
 
@@ -58,19 +49,14 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     );
 
     validator_lease = 0;
-    let restart_status = unsafe {
-        ffi::acacia_net_quic_host_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            &certificate_slice,
-            1,
-            private_key.as_ptr(),
-            private_key.len() as i32,
-            Some(accept_bounded_join_ticket),
-            1,
-            &mut validator_lease,
-        )
-    };
+    let restart_status = call_quic_host_authenticated(
+        address,
+        certificate,
+        private_key,
+        Some(accept_bounded_join_ticket),
+        1,
+        &mut validator_lease,
+    );
     assert_eq!(restart_status, StatusCode::Ok as u32, "{}", read_error());
     assert_ne!(validator_lease, 0);
     app.run_once();
@@ -101,44 +87,29 @@ fn quic_ffi_has_no_credentialless_server_or_client_path() {
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
-    let certificate_slice = FfiByteSlice {
-        ptr: certificate.as_ptr(),
-        len: certificate.len() as i32,
-    };
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:9";
     let mut validator_lease = 0;
-    let server_status = unsafe {
-        ffi::acacia_net_quic_host_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            &certificate_slice,
-            1,
-            private_key.as_ptr(),
-            private_key.len() as i32,
-            None,
-            0,
-            &mut validator_lease,
-        )
-    };
+    let server_status = call_quic_host_authenticated(
+        address,
+        certificate,
+        private_key,
+        None,
+        0,
+        &mut validator_lease,
+    );
     assert_eq!(server_status, StatusCode::InvalidArgument as u32);
     assert_eq!(validator_lease, 0);
 
     let server_name = b"localhost";
     let mut connection = 0;
-    let client_status = unsafe {
-        ffi::acacia_net_quic_connect_pinned_certificate_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            server_name.as_ptr(),
-            server_name.len() as i32,
-            certificate.as_ptr(),
-            certificate.len() as i32,
-            std::ptr::null(),
-            0,
-            &mut connection,
-        )
-    };
+    let client_status = call_quic_connect_pinned_certificate_authenticated(
+        address,
+        server_name,
+        certificate,
+        None,
+        &mut connection,
+    );
     assert_eq!(client_status, StatusCode::InvalidArgument as u32);
     assert_eq!(connection, 0);
 
@@ -163,26 +134,17 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
-    let certificate_slice = FfiByteSlice {
-        ptr: certificate.as_ptr(),
-        len: certificate.len() as i32,
-    };
     let private_key = development.private_key_der();
     let started = std::time::Instant::now();
     let mut validator_lease = 0;
-    let status = unsafe {
-        ffi::acacia_net_quic_host_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            &certificate_slice,
-            1,
-            private_key.as_ptr(),
-            private_key.len() as i32,
-            Some(accept_bounded_join_ticket),
-            1,
-            &mut validator_lease,
-        )
-    };
+    let status = call_quic_host_authenticated(
+        address.as_bytes(),
+        certificate,
+        private_key,
+        Some(accept_bounded_join_ticket),
+        1,
+        &mut validator_lease,
+    );
     assert_eq!(status, net_status::Transport, "{}", read_error());
     assert_eq!(validator_lease, 0);
     assert!(
@@ -192,7 +154,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
 
     let mut snapshot = FfiSessionStatus::default();
     assert_eq!(
-        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
+        call_session_status(&mut snapshot),
         StatusCode::Ok as u32
     );
     assert_eq!(snapshot.role, FfiSessionRole::Offline as u8);
@@ -202,7 +164,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
     let mut event = FfiNetEvent::default();
     let mut count = 0;
     assert_eq!(
-        unsafe { ffi::acacia_net_drain_events(&mut event, 1, &mut count) },
+        call_drain_events(std::slice::from_mut(&mut event), &mut count),
         StatusCode::Ok as u32
     );
     assert_eq!(count, 1);
@@ -222,18 +184,13 @@ fn local_development_identity_ffi_is_bounded_and_persistable() {
     let mut tiny_private_key = [0u8; 1];
     let mut required_certificate = 0;
     let mut required_private_key = 0;
-    let status = unsafe {
-        ffi::acacia_net_quic_generate_local_development_identity(
-            server_name.as_ptr(),
-            server_name.len() as i32,
-            tiny_certificate.as_mut_ptr(),
-            tiny_certificate.len() as i32,
-            &mut required_certificate,
-            tiny_private_key.as_mut_ptr(),
-            tiny_private_key.len() as i32,
-            &mut required_private_key,
-        )
-    };
+    let status = call_generate_local_development_identity(
+        server_name,
+        &mut tiny_certificate,
+        &mut required_certificate,
+        &mut tiny_private_key,
+        &mut required_private_key,
+    );
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert!(required_certificate > tiny_certificate.len() as i32);
     assert!(required_private_key > tiny_private_key.len() as i32);
@@ -242,18 +199,13 @@ fn local_development_identity_ffi_is_bounded_and_persistable() {
     let mut private_key = vec![0u8; required_private_key as usize + 1024];
     let mut certificate_len = 0;
     let mut private_key_len = 0;
-    let status = unsafe {
-        ffi::acacia_net_quic_generate_local_development_identity(
-            server_name.as_ptr(),
-            server_name.len() as i32,
-            certificate.as_mut_ptr(),
-            certificate.len() as i32,
-            &mut certificate_len,
-            private_key.as_mut_ptr(),
-            private_key.len() as i32,
-            &mut private_key_len,
-        )
-    };
+    let status = call_generate_local_development_identity(
+        server_name,
+        &mut certificate,
+        &mut certificate_len,
+        &mut private_key,
+        &mut private_key_len,
+    );
     assert_eq!(status, StatusCode::Ok as u32, "{}", read_error());
     certificate.truncate(certificate_len as usize);
     private_key.truncate(private_key_len as usize);

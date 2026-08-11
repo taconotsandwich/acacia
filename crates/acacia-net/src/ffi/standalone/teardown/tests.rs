@@ -10,14 +10,15 @@ use acacia_scripting_core::ffi::world_ptr::{
 
 use super::super::super::common::status_ok;
 use super::super::super::net_status;
-use super::super::super::tests::STANDALONE_TEST_GATE;
-use super::super::{
-    acacia_net_standalone_create, begin_managed_play_session, next_standalone_session_id,
-    restore_standalone_session, shutdown_and_drop_standalone_session, ActiveStandaloneSessionLease,
-    StandaloneSession, ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSIONS,
-    STANDALONE_SESSION_INVARIANT_BROKEN,
+use super::super::super::tests::{
+    call_standalone_create, call_standalone_destroy, STANDALONE_TEST_GATE,
 };
-use super::{acacia_net_standalone_destroy, stop_and_destroy_all_standalone_sessions};
+use super::super::{
+    begin_managed_play_session, next_standalone_session_id, restore_standalone_session,
+    shutdown_and_drop_standalone_session, ActiveStandaloneSessionLease, StandaloneSession,
+    ACTIVE_STANDALONE_SESSION_COUNT, STANDALONE_SESSIONS, STANDALONE_SESSION_INVARIANT_BROKEN,
+};
+use super::stop_and_destroy_all_standalone_sessions;
 
 fn reset_standalone_test_state() {
     let registered = STANDALONE_SESSIONS.with(|sessions| sessions.borrow_mut().take());
@@ -39,7 +40,7 @@ fn assert_accounting_poison_blocks_admission() {
 
     let mut handle = u64::MAX;
     assert_eq!(
-        unsafe { acacia_net_standalone_create(&mut handle) },
+        call_standalone_create(&mut handle),
         net_status::Transport
     );
     assert_eq!(handle, 0);
@@ -79,7 +80,7 @@ fn destroy_retries_without_shutdown_during_shared_world_borrow() {
 
     let status = with_world(|world| {
         assert_eq!(world as *const acacia_ecs::World as usize, world_address);
-        let status = unsafe { acacia_net_standalone_destroy(&mut handle) };
+        let status = call_standalone_destroy(&mut handle);
         assert_eq!(current_world_address(), Some(world_address));
         status
     })
@@ -97,7 +98,7 @@ fn destroy_retries_without_shutdown_during_shared_world_borrow() {
     assert!(peek_last_error().contains("retry after the active call returns"));
 
     assert_eq!(
-        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        call_standalone_destroy(&mut handle),
         status_ok()
     );
     assert_eq!(handle, 0);
@@ -171,7 +172,7 @@ fn claimed_session_prevents_world_clear_or_replacement() {
     assert_eq!(current_world_address(), Some(standalone_world as usize));
 
     assert_eq!(
-        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        call_standalone_destroy(&mut handle),
         status_ok()
     );
     assert_eq!(handle, 0);

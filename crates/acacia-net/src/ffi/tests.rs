@@ -18,6 +18,33 @@ fn reset_standalone_test_state() {
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();
 }
 
+pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
+    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
+    unsafe { acacia_net_standalone_create(handle) }
+}
+
+fn call_standalone_tick(handle: u64) -> u32 {
+    // SAFETY: the handle is passed by value, and the callee validates it before accessing a session.
+    unsafe { acacia_net_standalone_tick(handle) }
+}
+
+pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
+    // SAFETY: `handle` is a live, aligned, writable `u64` for the duration of the call.
+    unsafe { acacia_net_standalone_destroy(handle) }
+}
+
+fn read_last_error(buffer: &mut [u8]) -> usize {
+    let capacity = i32::try_from(buffer.len()).expect("last-error buffer exceeds i32 capacity");
+    // SAFETY: `buffer` is writable for exactly `capacity` bytes and outlives the synchronous call.
+    let len = unsafe {
+        acacia_scripting_core::error_buffer::acacia_get_last_error(
+            buffer.as_mut_ptr(),
+            capacity,
+        )
+    };
+    usize::try_from(len).expect("last-error length must be non-negative")
+}
+
 #[cfg(feature = "quic")]
 struct BlockingValidatorState {
     entered: std::sync::atomic::AtomicBool,
@@ -30,6 +57,7 @@ unsafe extern "C" fn blocking_validator(
     _ticket_ptr: *const u8,
     _ticket_len: i32,
 ) -> u8 {
+    // SAFETY: the test derives `context` from its boxed state and retains the box until callback completion.
     let state = unsafe { &*(context as *const BlockingValidatorState) };
     state.entered.store(true, Ordering::Release);
     while !state.release.load(Ordering::Acquire) {
@@ -45,6 +73,39 @@ unsafe extern "C" fn accept_validator(
     _ticket_len: i32,
 ) -> u8 {
     1
+}
+
+#[cfg(feature = "quic")]
+fn call_quic_listen_authenticated(
+    address: &[u8],
+    certificate: &[u8],
+    private_key: &[u8],
+    lease: &mut u64,
+) -> u32 {
+    let address_len = i32::try_from(address.len()).expect("address exceeds i32 capacity");
+    let certificate_len =
+        i32::try_from(certificate.len()).expect("certificate exceeds i32 capacity");
+    let private_key_len =
+        i32::try_from(private_key.len()).expect("private key exceeds i32 capacity");
+    let certificate_slice = FfiByteSlice {
+        ptr: certificate.as_ptr(),
+        len: certificate_len,
+    };
+    // SAFETY: every pointer has its exact checked length, all buffers and outputs outlive the
+    // synchronous call, and `accept_validator` does not dereference its opaque context or ticket.
+    unsafe {
+        acacia_net_quic_listen_authenticated_v1(
+            address.as_ptr(),
+            address_len,
+            &certificate_slice,
+            1,
+            private_key.as_ptr(),
+            private_key_len,
+            Some(accept_validator),
+            1,
+            lease,
+        )
+    }
 }
 
 #[cfg(feature = "quic")]
@@ -230,26 +291,15 @@ fn failed_authority_start_returns_only_after_validator_revocation() {
     let development =
         QuicLocalDevelopmentIdentity::generate("localhost").expect("development identity");
     let certificate = development.certificate_der();
-    let certificate_slice = FfiByteSlice {
-        ptr: certificate.as_ptr(),
-        len: certificate.len() as i32,
-    };
     let private_key = development.private_key_der();
     let address = b"127.0.0.1:0";
     let mut lease = u64::MAX;
-    let status = unsafe {
-        acacia_net_quic_listen_authenticated_v1(
-            address.as_ptr(),
-            address.len() as i32,
-            &certificate_slice,
-            1,
-            private_key.as_ptr(),
-            private_key.len() as i32,
-            Some(accept_validator),
-            1,
-            &mut lease,
-        )
-    };
+    let status = call_quic_listen_authenticated(
+        address,
+        certificate.as_ref(),
+        private_key.as_ref(),
+        &mut lease,
+    );
     assert_eq!(status, net_status::WorldUnavailable);
     assert_eq!(lease, 0);
 }
@@ -268,7 +318,7 @@ fn standalone_tick_restores_registry_after_schedule_panic() {
         .expect("acquire standalone session lease");
     restore_standalone_session(handle, session);
 
-    let status = unsafe { acacia_net_standalone_tick(handle) };
+    let status = call_standalone_tick(handle);
     assert_eq!(status, net_status::Transport);
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions
         .borrow()
@@ -276,26 +326,21 @@ fn standalone_tick_restores_registry_after_schedule_panic() {
         .is_some_and(|(registered_handle, _)| *registered_handle == handle)));
 
     let mut error = [0u8; 256];
-    let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(
-            error.as_mut_ptr(),
-            error.len() as i32,
-        )
-    };
-    let message = std::str::from_utf8(&error[..len.saturating_sub(1) as usize]).unwrap();
+    let len = read_last_error(&mut error);
+    let message = std::str::from_utf8(&error[..len.saturating_sub(1)]).unwrap();
     assert!(
         message.contains("standalone schedule exploded"),
         "{message}"
     );
 
     assert_eq!(
-        unsafe { acacia_net_standalone_tick(handle) },
+        call_standalone_tick(handle),
         net_status::Transport,
         "a panic-damaged standalone world must not be driven again"
     );
 
     assert_eq!(
-        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        call_standalone_destroy(&mut handle),
         status_ok()
     );
     assert_eq!(handle, 0);
@@ -311,7 +356,7 @@ fn standalone_create_world_pointer_conflict_cleans_up_before_returning() {
     assert!(set_world_ptr(&mut occupied_world));
     let mut handle = u64::MAX;
 
-    let status = unsafe { acacia_net_standalone_create(&mut handle) };
+    let status = call_standalone_create(&mut handle);
 
     assert_eq!(status, net_status::Conflict);
     assert_eq!(handle, 0);
@@ -347,7 +392,7 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
         .expect("acquire standalone session lease");
     restore_standalone_session(handle, session);
 
-    let status = unsafe { acacia_net_standalone_destroy(&mut handle) };
+    let status = call_standalone_destroy(&mut handle);
 
     assert_eq!(status, net_status::Transport);
     assert_eq!(handle, 0);
@@ -356,13 +401,8 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
     assert!(with_world(|_| ()).is_none());
     let mut error = [0u8; 512];
-    let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(
-            error.as_mut_ptr(),
-            error.len() as i32,
-        )
-    };
-    let message = std::str::from_utf8(&error[..len.saturating_sub(1) as usize]).unwrap();
+    let len = read_last_error(&mut error);
+    let message = std::str::from_utf8(&error[..len.saturating_sub(1)]).unwrap();
     assert!(
         message.contains("`panicking` panicked: join exploded"),
         "{message}"
@@ -372,7 +412,7 @@ fn standalone_destroy_consumes_session_after_fallible_and_panicking_hooks() {
         "{message}"
     );
     assert_eq!(
-        unsafe { acacia_net_standalone_destroy(&mut stale_handle) },
+        call_standalone_destroy(&mut stale_handle),
         StatusCode::InvalidArgument as u32
     );
     assert_ne!(stale_handle, 0);
@@ -404,7 +444,7 @@ fn destroy_all_consumes_session_after_shutdown_failure() {
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
     assert!(with_world(|_| ()).is_none());
     assert_eq!(
-        unsafe { acacia_net_standalone_destroy(&mut handle) },
+        call_standalone_destroy(&mut handle),
         StatusCode::InvalidArgument as u32
     );
     assert_ne!(handle, 0);
@@ -426,7 +466,7 @@ fn managed_play_and_standalone_session_admission_are_mutually_exclusive() {
     begin_managed_play_session().expect("managed play must claim an idle process");
     let mut handle = u64::MAX;
     assert_eq!(
-        unsafe { acacia_net_standalone_create(&mut handle) },
+        call_standalone_create(&mut handle),
         net_status::Conflict
     );
     assert_eq!(handle, 0);
@@ -434,7 +474,7 @@ fn managed_play_and_standalone_session_admission_are_mutually_exclusive() {
     finish_managed_play_session();
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
     assert_eq!(
-        unsafe { acacia_net_standalone_create(&mut handle) },
+        call_standalone_create(&mut handle),
         net_status::Conflict
     );
     assert_eq!(handle, 0);

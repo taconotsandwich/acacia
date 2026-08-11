@@ -18,7 +18,7 @@ fn local_client_id_server_returns_zero_sentinel() {
 
     set_world_ptr(&mut server.world as *mut acacia_ecs::World);
     let mut id: u64 = 9999;
-    let st = unsafe { ffi::acacia_net_local_client_id(&mut id) };
+    let st = call_local_client_id(&mut id);
     assert_eq!(st, StatusCode::Ok as u32);
     assert_eq!(
         id, 0,
@@ -43,7 +43,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
     // Pre-conn: client has no outbound; FFI should return 0.
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
     let mut id_pre: u64 = 0;
-    let st = unsafe { ffi::acacia_net_local_client_id(&mut id_pre) };
+    let st = call_local_client_id(&mut id_pre);
     assert_eq!(st, StatusCode::Ok as u32);
     assert_eq!(id_pre, 0, "client with no outbound link should report 0");
     clear_world_ptr();
@@ -72,7 +72,7 @@ fn local_client_id_client_returns_authoritative_server_id() {
 
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
     let mut id_post: u64 = 0;
-    let st = unsafe { ffi::acacia_net_local_client_id(&mut id_post) };
+    let st = call_local_client_id(&mut id_post);
     assert_eq!(st, StatusCode::Ok as u32);
     assert!(
         id_post != 0,
@@ -149,7 +149,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     set_world_ptr(&mut first.world as *mut acacia_ecs::World);
     let mut first_id = 0;
     assert_eq!(
-        unsafe { ffi::acacia_net_local_client_id(&mut first_id) },
+        call_local_client_id(&mut first_id),
         StatusCode::Ok as u32
     );
     clear_world_ptr();
@@ -157,7 +157,7 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
     set_world_ptr(&mut second.world as *mut acacia_ecs::World);
     let mut second_id = 0;
     assert_eq!(
-        unsafe { ffi::acacia_net_local_client_id(&mut second_id) },
+        call_local_client_id(&mut second_id),
         StatusCode::Ok as u32
     );
     clear_world_ptr();
@@ -247,9 +247,9 @@ fn invalid_channel_kind_returns_invalid_argument() {
 fn standalone_tick_rejects_invalid_handle() {
     for mut handle in [1_234_567_890_u64, u64::MAX, 0xACAC_1A00_DEAD_BEEF] {
         let invalid_handle = handle;
-        let tick = unsafe { ffi::acacia_net_standalone_tick(handle) };
+        let tick = call_standalone_tick(handle);
         assert_eq!(tick, StatusCode::InvalidArgument as u32);
-        let destroy = unsafe { ffi::acacia_net_standalone_destroy(&mut handle) };
+        let destroy = call_standalone_destroy(&mut handle);
         assert_eq!(destroy, StatusCode::InvalidArgument as u32);
         assert_eq!(handle, invalid_handle);
     }
@@ -265,9 +265,7 @@ fn standalone_tick_rejects_invalid_handle() {
 fn type_id_from_path_caps_oversize_path() {
     let path = b"my_game::Combat::RequestFire";
     let mut out: u64 = 0;
-    let st = unsafe {
-        ffi::acacia_net_message_type_id_from_path(path.as_ptr(), 1_000_000, &mut out as *mut u64)
-    };
+    let st = call_message_type_id_from_path_over_cap(path, &mut out);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
     assert_eq!(out, 0, "out_id must not be written on rejection");
 }
@@ -277,19 +275,7 @@ fn type_id_from_path_caps_oversize_path() {
 fn authenticated_socket_address_length_is_capped_before_slice_creation() {
     let one_byte = b"x";
     let mut validator_lease = 0;
-    let status = unsafe {
-        ffi::acacia_net_quic_listen_authenticated_v1(
-            one_byte.as_ptr(),
-            1_000_000,
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-            None,
-            0,
-            &mut validator_lease,
-        )
-    };
+    let status = call_quic_listen_with_overlong_address(one_byte, &mut validator_lease);
     assert_eq!(status, StatusCode::InvalidArgument as u32);
     assert!(read_error().contains("256-byte cap"));
     assert_eq!(validator_lease, 0);
