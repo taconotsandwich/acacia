@@ -344,6 +344,26 @@ impl<'w> UnsafeWorldCell<'w> {
         archetypes.get(archetype_id).has_component(type_id)
     }
 
+    /// Shared typed component reference, or `None` if the entity is dead or lacks
+    /// the component. The reference is projected directly from typed column storage.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared read access to `T`, and must not hold a
+    /// mutable reference to that column or the entity allocator concurrently. The
+    /// returned reference is valid only while no structural mutation runs.
+    pub unsafe fn get_component<T: 'static>(&self, entity: Entity) -> Option<&'w T> {
+        let type_id = ComponentTypeId::of::<T>();
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
+        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
+        archetypes
+            .get(archetype_id)
+            .typed_slice_by_id::<T>(type_id)?
+            .get(row)
+    }
+
     /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the
     /// entity is dead or lacks the column. No `&World` is formed: the entity is
     /// located through the allocator field and the value through a shared
@@ -489,5 +509,35 @@ mod tests {
         let _guard = DebugAccessGuard;
         let cell = unsafe { UnsafeWorldCell::new(&mut world) };
         let _ = unsafe { cell.reserve_entity() };
+    }
+
+    #[test]
+    fn get_component_projects_typed_storage() {
+        #[derive(Debug, PartialEq)]
+        struct Position(i32);
+        impl crate::Component for Position {
+            fn name() -> &'static str {
+                "Position"
+            }
+        }
+
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, Position(7));
+
+        #[cfg(debug_assertions)]
+        let mut access = Access::new();
+        #[cfg(debug_assertions)]
+        access.add_component_read(ComponentTypeId::of::<Position>());
+        #[cfg(debug_assertions)]
+        set_debug_access(&access);
+        #[cfg(debug_assertions)]
+        let _guard = DebugAccessGuard;
+
+        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        assert_eq!(
+            unsafe { cell.get_component::<Position>(entity) },
+            Some(&Position(7))
+        );
     }
 }

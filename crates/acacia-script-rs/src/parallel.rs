@@ -181,8 +181,6 @@ pub struct DeclaredScriptNode {
     started: StartedSet,
     /// Host-consistent id of the `Disabled` marker (own-row activeness gate).
     disabled_cid: ComponentTypeId,
-    /// Host-consistent id of the `DisabledByParent` derived flag.
-    dbp_cid: ComponentTypeId,
     /// The host's script-facing allowlists, from which this node rebuilds its
     /// per-pass seams. Owned (`Arc`s) because the node runs on a worker thread
     /// with no access to the shared registry.
@@ -494,13 +492,10 @@ impl DeclaredScriptNode {
         if unsafe { cell.has_component_by_id(entity, self.disabled_cid) } {
             return false;
         }
-        // SAFETY: `dbp_cid` read is declared; the projected pointer addresses a
-        // live `DisabledByParent` element for `entity` (the module seam guarantees
-        // `dbp_cid` is that column).
-        if let Some(ptr) = unsafe { cell.get_component_ptr_by_id(entity, self.dbp_cid) } {
-            if unsafe { (*ptr.cast::<DisabledByParent>()).0 } {
-                return false;
-            }
+        // SAFETY: the `DisabledByParent` read is declared and structural mutation
+        // is serialized against this node for the duration of the projection.
+        if unsafe { cell.get_component::<DisabledByParent>(entity) }.is_some_and(|gate| gate.0) {
+            return false;
         }
         true
     }
