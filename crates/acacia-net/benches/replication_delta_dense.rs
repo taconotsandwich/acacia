@@ -47,6 +47,10 @@ fn server(fabric: &LoopbackFabric) -> App {
     replication.replicate::<StressState>();
     app.add_plugin(net);
     app.add_plugin(replication);
+    app.world
+        .resource::<NetworkSession>()
+        .start_server(addr(7460))
+        .expect("start server");
     app.run_once();
     app
 }
