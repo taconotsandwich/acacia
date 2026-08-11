@@ -14,6 +14,45 @@ struct ArtifactScheduleState {
     readers_since_writer: BTreeSet<usize>,
 }
 
+pub(super) struct ArtifactProducerIndex {
+    indices_by_path: BTreeMap<String, Vec<usize>>,
+}
+
+impl ArtifactProducerIndex {
+    pub(super) fn new(steps: &[Step]) -> Self {
+        let mut indices_by_path = BTreeMap::<String, Vec<usize>>::new();
+        for (index, step) in steps.iter().enumerate() {
+            for artifact in step
+                .produced_artifacts
+                .iter()
+                .chain(&step.evidence_artifacts)
+            {
+                indices_by_path
+                    .entry(artifact.path.to_ascii_lowercase())
+                    .or_default()
+                    .push(index);
+            }
+        }
+        Self { indices_by_path }
+    }
+
+    pub(super) fn nearest_before(&self, path: &str, consumer_index: usize) -> Option<usize> {
+        self.indices_by_path
+            .get(&path.to_ascii_lowercase())?
+            .iter()
+            .rev()
+            .copied()
+            .find(|producer_index| *producer_index < consumer_index)
+    }
+
+    pub(super) fn first(&self, path: &str) -> Option<usize> {
+        self.indices_by_path
+            .get(&path.to_ascii_lowercase())?
+            .first()
+            .copied()
+    }
+}
+
 pub(crate) fn step_schedules(steps: &[Step]) -> Vec<StepSchedule> {
     let indices = steps
         .iter()
@@ -74,6 +113,7 @@ pub(crate) fn validate_catalog_schedule(steps: &[Step]) -> Result<(), String> {
         .enumerate()
         .map(|(index, step)| (step.id.as_str(), index))
         .collect::<BTreeMap<_, _>>();
+    let artifact_producers = ArtifactProducerIndex::new(steps);
     for (index, step) in steps.iter().enumerate() {
         for dependency in &step.dependencies {
             let Some(dependency_index) = indices.get(dependency).copied() else {
@@ -90,6 +130,29 @@ pub(crate) fn validate_catalog_schedule(steps: &[Step]) -> Result<(), String> {
                     step.id.as_str()
                 ));
             }
+        }
+        for required in &step.required_artifacts {
+            if artifact_producers
+                .nearest_before(required.path, index)
+                .is_some()
+            {
+                continue;
+            }
+            let Some(producer_index) = artifact_producers.first(required.path) else {
+                return Err(format!(
+                    "{} ({}) depends on missing verifier step producing artifact `{}`",
+                    step.name,
+                    step.id.as_str(),
+                    required.path
+                ));
+            };
+            return Err(format!(
+                "{} ({}) depends on `{}` for artifact `{}`, which must precede it in the catalog",
+                step.name,
+                step.id.as_str(),
+                steps[producer_index].id.as_str(),
+                required.path
+            ));
         }
     }
     Ok(())
@@ -171,6 +234,31 @@ mod tests {
         assert!(validate_catalog_schedule(&[consumer, producer])
             .unwrap_err()
             .contains("must precede"));
+    }
+
+    #[test]
+    fn a_required_artifact_without_a_producer_is_rejected() {
+        let consumer = Step::command("fixture.consumer", "consumer", "true", vec![])
+            .requiring_workspace_artifact("target/missing.bin");
+
+        let error = validate_catalog_schedule(&[consumer]).unwrap_err();
+
+        assert!(error.contains("missing verifier step"), "{error}");
+        assert!(error.contains("target/missing.bin"), "{error}");
+    }
+
+    #[test]
+    fn an_artifact_producer_after_its_consumer_is_rejected() {
+        let consumer = Step::command("fixture.consumer", "consumer", "true", vec![])
+            .requiring_workspace_artifact("target/shared.bin");
+        let producer = Step::command("fixture.producer", "producer", "true", vec![])
+            .producing_workspace_artifact("target/shared.bin");
+
+        let error = validate_catalog_schedule(&[consumer, producer]).unwrap_err();
+
+        assert!(error.contains("fixture.producer"), "{error}");
+        assert!(error.contains("target/shared.bin"), "{error}");
+        assert!(error.contains("must precede"), "{error}");
     }
 
     #[test]

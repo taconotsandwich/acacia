@@ -1,6 +1,10 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::{options::filter_steps, schedule::validate_catalog_schedule, step::Step};
+use super::super::{
+    options::filter_steps,
+    schedule::{validate_catalog_schedule, ArtifactProducerIndex},
+    step::Step,
+};
 
 pub(super) fn select_steps(
     catalog_steps: &[Step],
@@ -9,15 +13,15 @@ pub(super) fn select_steps(
 ) -> Result<Vec<Step>, String> {
     validate_steps(catalog_steps)?;
     let selected = filter_steps(catalog_steps.to_vec(), only, skip)?;
-    require_declared_predecessors(&selected)?;
+    require_selected_dependencies(catalog_steps, &selected)?;
     Ok(selected)
 }
 
-/// The catalog is checked whole, so a broken `.after()` edge can only come from
-/// the operator's own filter. Running a step without the predecessor it declared
-/// produces a red that describes the missing fixture rather than the step under
-/// test, which is the opposite of what the filter was reached for.
-fn require_declared_predecessors(steps: &[Step]) -> Result<(), String> {
+/// The catalog is checked whole, so a missing declared dependency can only come
+/// from the operator's own filter. Running a step without its `.after()`
+/// predecessor or an earlier workspace-artifact producer produces a red that
+/// describes the missing fixture rather than the step under test.
+fn require_selected_dependencies(catalog_steps: &[Step], steps: &[Step]) -> Result<(), String> {
     let selected = steps
         .iter()
         .map(|step| step.id.as_str())
@@ -32,24 +36,76 @@ fn require_declared_predecessors(steps: &[Step]) -> Result<(), String> {
                 .map(|dependency| (step.id.as_str(), dependency))
         })
         .collect::<BTreeSet<_>>();
-    if dropped.is_empty() {
-        return Ok(());
+    if !dropped.is_empty() {
+        let edges = dropped
+            .iter()
+            .map(|(step, dependency)| format!("`{step}` runs after `{dependency}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let includes = dropped
+            .iter()
+            .map(|(_, dependency)| format!("--only={dependency}"))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+            .join(" ");
+        return Err(format!(
+            "this selection excludes steps that selected steps declared they run after: {edges}; add {includes} or widen the filter"
+        ));
     }
-    let edges = dropped
+
+    require_selected_artifact_producers(catalog_steps, steps)
+}
+
+fn require_selected_artifact_producers(
+    catalog_steps: &[Step],
+    steps: &[Step],
+) -> Result<(), String> {
+    let catalog_indices = catalog_steps
         .iter()
-        .map(|(step, dependency)| format!("`{step}` runs after `{dependency}`"))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let includes = dropped
-        .iter()
-        .map(|(_, dependency)| format!("--only={dependency}"))
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>()
-        .join(" ");
-    Err(format!(
-        "this selection excludes steps that selected steps declared they run after: {edges}; add {includes} or widen the filter"
-    ))
+        .enumerate()
+        .map(|(index, step)| (step.id.as_str(), index))
+        .collect::<BTreeMap<_, _>>();
+    let catalog_producers = ArtifactProducerIndex::new(catalog_steps);
+    let selected_producers = ArtifactProducerIndex::new(steps);
+    for (consumer_index, step) in steps.iter().enumerate() {
+        let catalog_index = catalog_indices
+            .get(step.id.as_str())
+            .copied()
+            .expect("selected verifier steps come from the catalog");
+        for required in &step.required_artifacts {
+            if selected_producers
+                .nearest_before(required.path, consumer_index)
+                .is_some()
+            {
+                continue;
+            }
+            if let Some(producer_index) =
+                catalog_producers.nearest_before(required.path, catalog_index)
+            {
+                let producer = catalog_steps[producer_index].id.as_str();
+                return Err(format!(
+                    "this selection excludes steps that produce workspace artifacts selected steps require: `{}` requires `{}` produced by `{producer}`; add --only={producer} or widen the filter",
+                    step.id.as_str(),
+                    required.path
+                ));
+            } else if let Some(producer_index) = catalog_producers.first(required.path) {
+                return Err(format!(
+                    "this selection includes `{}`, which requires workspace artifact `{}` from `{}`, but that producer does not precede it in the catalog",
+                    step.id.as_str(),
+                    required.path,
+                    catalog_steps[producer_index].id.as_str()
+                ));
+            } else {
+                return Err(format!(
+                    "this selection includes `{}`, which requires workspace artifact `{}`, but no verifier step in the catalog produces it",
+                    step.id.as_str(),
+                    required.path
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_steps(steps: &[Step]) -> Result<(), String> {
@@ -97,6 +153,15 @@ mod tests {
         ]
     }
 
+    fn artifact_pair() -> [Step; 2] {
+        [
+            Step::command("fixture.producer", "producer", "true", vec![])
+                .producing_workspace_artifact("target/fixture.bin"),
+            Step::command("fixture.consumer", "consumer", "true", vec![])
+                .requiring_workspace_artifact("target/fixture.bin"),
+        ]
+    }
+
     #[test]
     fn filtering_out_a_declared_predecessor_names_it_instead_of_running_without_it() {
         let error =
@@ -130,5 +195,42 @@ mod tests {
             select_steps(&ordered_pair(), &["fixture.producer".to_string()], &[]).unwrap();
 
         assert_eq!(selected.len(), 1);
+    }
+
+    #[test]
+    fn filtering_out_an_artifact_producer_names_it_and_the_only_argument() {
+        let error =
+            select_steps(&artifact_pair(), &["fixture.consumer".to_string()], &[]).unwrap_err();
+
+        assert!(error.contains("fixture.consumer"), "{error}");
+        assert!(error.contains("target/fixture.bin"), "{error}");
+        assert!(error.contains("fixture.producer"), "{error}");
+        assert!(error.contains("--only=fixture.producer"), "{error}");
+    }
+
+    #[test]
+    fn a_selection_keeping_both_ends_of_an_artifact_edge_is_accepted() {
+        let selected = select_steps(&artifact_pair(), &["fixture.".to_string()], &[]).unwrap();
+
+        assert_eq!(selected.len(), 2);
+    }
+
+    #[test]
+    fn filtering_out_an_artifact_consumer_leaves_its_producer_selectable() {
+        let selected =
+            select_steps(&artifact_pair(), &["fixture.producer".to_string()], &[]).unwrap();
+
+        assert_eq!(selected.len(), 1);
+    }
+
+    #[test]
+    fn an_evidence_artifact_counts_as_a_producer() {
+        let producer = Step::command("fixture.producer", "producer", "true", vec![])
+            .producing_workspace_evidence("target/fixture.bin");
+        let consumer = Step::command("fixture.consumer", "consumer", "true", vec![])
+            .requiring_workspace_artifact("target/fixture.bin");
+        let catalog = [producer, consumer];
+
+        require_selected_dependencies(&catalog, &catalog).unwrap();
     }
 }
