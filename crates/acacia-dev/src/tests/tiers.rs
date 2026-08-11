@@ -199,6 +199,28 @@ fn all_tier_deduplicates_shared_steps() {
 }
 
 #[test]
+fn mac_steps_keep_check_mac_reachable_without_linux_host_requirements() {
+    assert!(
+        mac_steps().iter().all(|step| {
+            step.kind != StepKind::HostRequired(HostPlatform::LinuxX86_64)
+        }),
+        "check mac cannot tolerate an unavailable Linux host requirement"
+    );
+}
+
+#[test]
+fn linux_and_all_steps_keep_dogfood_backend_conformance() {
+    for (tier, steps) in [("linux", linux_steps()), ("all", all_steps())] {
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.id.as_str() == "dogfood.backend-conformance"),
+            "{tier} steps must keep dogfood backend conformance"
+        );
+    }
+}
+
+#[test]
 fn platform_aggregate_tiers_keep_native_requirements_scoped() {
     let mac = VerifyTier::Mac.steps();
     assert!(mac

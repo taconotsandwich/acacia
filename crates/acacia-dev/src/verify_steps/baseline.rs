@@ -1,3 +1,8 @@
+/// The steps every platform tier extends. A step pinned to a single host cannot
+/// live here: neither `Mac` nor `Linux` tolerates an `Unavailable` step, so a
+/// host-pinned member makes the other platform's tier structurally red. Such a
+/// step is extended by the tiers that can actually reach it, as `dogfood_steps`
+/// is below.
 pub(crate) fn headless_validation_steps() -> Vec<Step> {
     let mut steps = fast_steps();
     steps.extend(editor_steps());
@@ -10,7 +15,6 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(acceptance_steps());
     steps.extend(coreclr_steps());
     steps.extend(gpu_steps());
-    steps.extend(dogfood_steps());
     steps.extend(dogfood_runtime_steps());
     steps.extend(feature_isolation_steps());
     dedup_steps(steps)
@@ -18,6 +22,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
 
 pub(crate) fn all_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(dogfood_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     steps.extend(ui_mac_steps());
@@ -36,6 +41,7 @@ pub(crate) fn mac_steps() -> Vec<Step> {
 
 pub(crate) fn linux_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(dogfood_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
     dedup_steps(steps)
