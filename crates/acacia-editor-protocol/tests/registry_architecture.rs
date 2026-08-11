@@ -39,9 +39,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
             let source = fs::read_to_string(path).unwrap();
             let relative_text = relative.to_string_lossy();
             let production = if INLINE_TEST_FIXTURES.contains(&relative_text.as_ref()) {
-                source
-                    .split_once("#[cfg(test)]\nmod tests")
-                    .map_or(source.as_str(), |(production, _)| production)
+                inline_test_fixture_production(relative, &source)
             } else {
                 source.as_str()
             };
@@ -158,6 +156,33 @@ fn workspace_root() -> std::path::PathBuf {
         .and_then(Path::parent)
         .unwrap()
         .to_path_buf()
+}
+
+fn inline_test_fixture_production<'a>(path: &Path, source: &'a str) -> &'a str {
+    const MARKER: &str = "#[cfg(test)]\nmod tests {";
+
+    let (production, test_module) = source.split_once(MARKER).unwrap_or_else(|| {
+        panic!(
+            "{} must contain the exact inline test module marker `{MARKER}`",
+            path.display()
+        )
+    });
+    let mut closer_end = 0;
+    let found_closer = test_module.split_inclusive('\n').any(|line| {
+        closer_end += line.len();
+        line.strip_suffix('\n').unwrap_or(line) == "}"
+    });
+    assert!(
+        found_closer,
+        "{} inline test module must have a rustfmt-formatted column-zero `}}` closer",
+        path.display()
+    );
+    assert!(
+        test_module[closer_end..].chars().all(char::is_whitespace),
+        "{} must contain only whitespace after its inline test module",
+        path.display()
+    );
+    production
 }
 
 fn visit_rust_files(root: &Path, visit: &mut impl FnMut(&Path)) {

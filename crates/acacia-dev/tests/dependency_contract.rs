@@ -153,6 +153,7 @@ fn nothing_depends_on_the_editor_shell() {
 fn editor_host_is_frontend_neutral() {
     fn is_declared_frontend_dependency(name: &str) -> bool {
         name == "slint"
+            || name.starts_with("slint-")
             || name.starts_with("i-slint-")
             || matches!(
                 name,
@@ -201,6 +202,7 @@ fn editor_host_is_frontend_neutral() {
     }
 
     assert!(is_declared_frontend_dependency("acacia-winit"));
+    assert!(is_declared_frontend_dependency("slint-build"));
     assert!(frontend_identifiers("acacia_winit")
         .expect("frontend classifier fixture should tokenize")
         .contains("acacia_winit"));
@@ -209,11 +211,17 @@ fn editor_host_is_frontend_neutral() {
     let nodes = node_index(metadata);
     let names = name_index(metadata);
     let root = workspace_member(metadata, "acacia-editor-host");
+    let runtime_root = workspace_member(metadata, "acacia-runtime");
     let host = metadata
         .packages
         .iter()
         .find(|package| package.id == root)
         .expect("acacia-editor-host should appear in cargo metadata");
+    let runtime = metadata
+        .packages
+        .iter()
+        .find(|package| package.id == runtime_root)
+        .expect("acacia-runtime should appear in cargo metadata");
 
     let direct_frontend_dependencies = host
         .dependencies
@@ -225,6 +233,65 @@ fn editor_host_is_frontend_neutral() {
         direct_frontend_dependencies.is_empty(),
         "acacia-editor-host must not directly declare frontend dependencies, found: \
          {direct_frontend_dependencies:?}"
+    );
+
+    let mut runtime_winit_features = BTreeSet::new();
+    loop {
+        let mut changed = false;
+        for (feature, entries) in &runtime.features {
+            let reaches_winit = entries.iter().any(|entry| {
+                entry == "dep:acacia-winit"
+                    || (runtime.features.contains_key(entry)
+                        && runtime_winit_features.contains(entry))
+            });
+            if reaches_winit {
+                changed |= runtime_winit_features.insert(feature.clone());
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    assert!(
+        runtime_winit_features.contains("internal-window"),
+        "runtime winit feature analysis must reach the direct dependency activation"
+    );
+
+    let mut winit_feature_selections = BTreeSet::new();
+    for dependency in host
+        .dependencies
+        .iter()
+        .filter(|dependency| dependency.name == "acacia-runtime")
+    {
+        let selected_features = dependency
+            .features
+            .iter()
+            .map(String::as_str)
+            .chain(dependency.uses_default_features.then_some("default"));
+        for feature in selected_features {
+            if runtime_winit_features.contains(feature) {
+                winit_feature_selections.insert(format!(
+                    "direct acacia-runtime dependency selects `{feature}`"
+                ));
+            }
+        }
+    }
+    for (host_feature, entries) in &host.features {
+        for entry in entries {
+            let Some((dependency, runtime_feature)) = entry.split_once('/') else {
+                continue;
+            };
+            let dependency = dependency.strip_suffix('?').unwrap_or(dependency);
+            if dependency == "acacia-runtime" && runtime_winit_features.contains(runtime_feature) {
+                winit_feature_selections
+                    .insert(format!("host feature `{host_feature}` forwards `{entry}`"));
+            }
+        }
+    }
+    assert!(
+        winit_feature_selections.is_empty(),
+        "acacia-editor-host must not select acacia-runtime features that enable winit, found: \
+         {winit_feature_selections:?}"
     );
 
     let source_root = host
@@ -269,7 +336,7 @@ fn editor_host_is_frontend_neutral() {
     let closure = non_dev_closure(&root, &nodes, &names);
 
     // Cargo's workspace-wide resolve unions features, so this closure pins Slint's renderer
-    // stack and acacia-editor-shell. It deliberately cannot reject winit or acacia-winit:
+    // stack and acacia-editor-shell. It deliberately excludes winit and acacia-winit here:
     // workspace-unified shared-runtime features can inject both when the host requests neither.
     let offenders: BTreeMap<String, Vec<String>> = closure
         .into_iter()
