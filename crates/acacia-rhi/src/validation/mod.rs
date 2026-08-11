@@ -45,11 +45,13 @@ mod render {
 
 mod resource {
     mod buffer;
+    mod query;
     mod sampler;
     mod texture;
     mod view;
 
     pub use buffer::validate_buffer_descriptor;
+    pub use query::validate_query_set_descriptor;
     pub use sampler::validate_sampler_descriptor;
     pub use texture::validate_texture_descriptor;
     pub use view::{validate_texture_view, ValidatedTextureView};
@@ -72,8 +74,8 @@ pub use resolver::{
     ValidationResolver,
 };
 pub use resource::{
-    validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
-    validate_texture_view, ValidatedTextureView,
+    validate_buffer_descriptor, validate_query_set_descriptor, validate_sampler_descriptor,
+    validate_texture_descriptor, validate_texture_view, ValidatedTextureView,
 };
 pub use transfer::{buffer_copy_ranges_overlap, texture_copy_regions_overlap};
 

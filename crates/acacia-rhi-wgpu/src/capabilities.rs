@@ -1,8 +1,7 @@
 use acacia_rhi::{
-    first_graphics_feature_name, AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, GraphicsRequirements, PowerClass,
-    QueueCapabilities, QueueInfo, RhiError, RhiResult, TextureFormatCapabilities,
-    TextureFormatFeatures, TextureFormatRequirement,
+    AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimitRequirements, GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError,
+    RhiResult, TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
 };
 
 use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, texture_format};
@@ -18,11 +17,11 @@ pub(crate) fn adapter_info(
     enabled: Option<(wgpu::Features, wgpu::Limits)>,
 ) -> AdapterInfo {
     let native = adapter.get_info();
+    let supported_features = adapter.features();
     let (native_features, native_limits) = enabled
         .clone()
-        .unwrap_or_else(|| (adapter.features(), adapter.limits()));
-    let formats = all_texture_formats()
-        .into_iter()
+        .unwrap_or_else(|| (supported_features, adapter.limits()));
+    let formats = enableable_texture_formats(supported_features)
         .map(|format| {
             let native_format = texture_format(format);
             let native_capabilities = if enabled.is_some()
@@ -84,7 +83,6 @@ pub(crate) fn adapter_info(
 pub(crate) fn required_format_features(
     required: &[TextureFormatRequirement],
     adapter: &wgpu::Adapter,
-    advertised: &GraphicsCapabilities,
     mut enabled: wgpu::Features,
 ) -> RhiResult<wgpu::Features> {
     let supported_features = adapter.features();
@@ -128,11 +126,6 @@ pub(crate) fn required_format_features(
             }
             enabled |= wgpu::Features::FLOAT32_FILTERABLE;
         }
-        GraphicsRequirements {
-            formats: vec![*requirement],
-            ..GraphicsRequirements::default()
-        }
-        .validate_against(advertised)?;
         let guaranteed = native_format.guaranteed_format_features(enabled);
         let actual_features = format_features_from_native(native_format, guaranteed);
         let needs_adapter_specific = !guaranteed
@@ -183,19 +176,7 @@ pub(crate) fn requested_limits(
     required: &GraphicsLimitRequirements,
     supported: &wgpu::Limits,
     features: wgpu::Features,
-) -> RhiResult<wgpu::Limits> {
-    if required.max_immediate_data_size > 0 && !features.contains(wgpu::Features::IMMEDIATES) {
-        return Err(RhiError::RequiredFeatureMissing {
-            feature: first_graphics_feature_name(GraphicsFeatures::IMMEDIATE_DATA)
-                .unwrap_or("unknown graphics feature"),
-        });
-    }
-    if required.max_multiview_view_count > 1 && !features.contains(wgpu::Features::MULTIVIEW) {
-        return Err(RhiError::RequiredFeatureMissing {
-            feature: first_graphics_feature_name(GraphicsFeatures::MULTIVIEW)
-                .unwrap_or("unknown graphics feature"),
-        });
-    }
+) -> wgpu::Limits {
     let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(supported.clone());
     macro_rules! set_required {
         ($field:ident) => {
@@ -266,7 +247,7 @@ pub(crate) fn requested_limits(
     } else {
         limits.max_immediate_size = 0;
     }
-    Ok(limits)
+    limits
 }
 
 pub(crate) fn rhi_features(value: wgpu::Features) -> GraphicsFeatures {
@@ -297,10 +278,15 @@ pub(crate) fn wgpu_features(value: GraphicsFeatures) -> wgpu::Features {
         features |= wgpu::Features::UNIFORM_BUFFER_BINDING_ARRAYS
             | wgpu::Features::STORAGE_TEXTURE_ARRAY_NON_UNIFORM_INDEXING;
     }
-    if value.contains(GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS) {
-        features |= wgpu::Features::TIMESTAMP_QUERY;
-    }
     features
+}
+
+fn enableable_texture_formats(
+    supported_features: wgpu::Features,
+) -> impl Iterator<Item = acacia_rhi::TextureFormat> {
+    all_texture_formats().into_iter().filter(move |format| {
+        supported_features.contains(texture_format(*format).required_features())
+    })
 }
 
 fn feature_map() -> [(wgpu::Features, GraphicsFeatures); 22] {

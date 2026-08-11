@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, BackendId, GraphicsRequirements, OpenedDevice, RhiBackendFactory,
-    RhiError, RhiFuture, RhiResult, SharedSurfaceTarget,
+    AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture,
+    RhiResult, SharedSurfaceTarget,
 };
 use parking_lot::Mutex;
 
@@ -130,24 +130,10 @@ impl RhiBackendFactory for WgpuBackendFactory {
                 request.device.optional_features,
                 &supported_info.capabilities,
             );
-            GraphicsRequirements {
-                features: requirements.features,
-                ..GraphicsRequirements::default()
-            }
-            .validate_against(&supported_info.capabilities)?;
+            requirements.validate_against(&supported_info.capabilities)?;
             let features = wgpu_features(requirements.features);
-            let features = required_format_features(
-                &requirements.formats,
-                &adapter,
-                &supported_info.capabilities,
-                features,
-            )?;
-            GraphicsRequirements {
-                limits: requirements.limits.clone(),
-                ..GraphicsRequirements::default()
-            }
-            .validate_against(&supported_info.capabilities)?;
-            let limits = requested_limits(&requirements.limits, &adapter.limits(), features)?;
+            let features = required_format_features(&requirements.formats, &adapter, features)?;
+            let limits = requested_limits(&requirements.limits, &adapter.limits(), features);
             let (device, queue) = adapter
                 .request_device(&wgpu::DeviceDescriptor {
                     label: request.device.label.as_deref(),

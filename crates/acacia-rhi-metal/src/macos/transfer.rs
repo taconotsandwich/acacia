@@ -176,9 +176,9 @@ impl MetalDevice {
                 }
             }
             TransferCommand::WriteTimestamp { .. } => {
-                return Err(RhiError::Unsupported {
-                    operation: "Metal timestamp writes are not advertised",
-                });
+                unreachable!(
+                    "core validation rejects Metal timestamp writes without TIMESTAMP_QUERY"
+                );
             }
         }
         Ok(())

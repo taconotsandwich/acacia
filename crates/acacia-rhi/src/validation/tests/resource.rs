@@ -1,13 +1,13 @@
 use super::{
-    validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
-    validate_texture_view,
+    validate_buffer_descriptor, validate_query_set_descriptor, validate_sampler_descriptor,
+    validate_texture_descriptor, validate_texture_view,
 };
 use crate::{
     AddressMode, BufferDescriptor, BufferUsages, Extent3d, Fact, FilterMode, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, MemoryIntent, MipmapFilterMode, RhiError, SamplerBorderColor,
-    SamplerDescriptor, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension,
+    GraphicsFeatures, GraphicsLimits, MemoryIntent, MipmapFilterMode, QuerySetDescriptor,
+    QueryType, RhiError, SamplerBorderColor, SamplerDescriptor, TextureDescriptor,
+    TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
+    TextureUsages, TextureViewDescriptor, TextureViewDimension,
 };
 
 fn capabilities_with(
@@ -76,6 +76,25 @@ fn assert_limit(error: RhiError, name: &'static str, required: u64, supported: u
             && actual_required == required
             && actual_supported == supported
     ));
+}
+
+#[test]
+fn timestamp_query_sets_require_timestamp_query_feature() {
+    let descriptor = QuerySetDescriptor {
+        label: None,
+        ty: QueryType::Timestamp,
+        count: 1,
+    };
+    let without_feature = texture_capabilities();
+    assert!(matches!(
+        validate_query_set_descriptor(&descriptor, &without_feature),
+        Err(RhiError::RequiredFeatureMissing {
+            feature: "TIMESTAMP_QUERY"
+        })
+    ));
+
+    let with_feature = capabilities_with(&[], GraphicsFeatures::TIMESTAMP_QUERY);
+    assert!(validate_query_set_descriptor(&descriptor, &with_feature).is_ok());
 }
 
 #[test]

@@ -160,18 +160,20 @@ fn astc_hdr(block: AstcBlock) -> MTLPixelFormat {
 pub(crate) fn format_capabilities(
     bc: bool,
     apple_family: bool,
+    float32_filterable: bool,
     read_write_tier: MTLReadWriteTextureTier,
     sample_counts: &[u32],
 ) -> Vec<TextureFormatCapabilities> {
     all_formats()
         .into_iter()
         .filter(|format| (!is_bc(*format) || bc) && (!is_etc_or_astc(*format) || apple_family))
-        .map(|format| format_capability(format, read_write_tier, sample_counts))
+        .map(|format| format_capability(format, float32_filterable, read_write_tier, sample_counts))
         .collect()
 }
 
 fn format_capability(
     format: TextureFormat,
+    float32_filterable: bool,
     read_write_tier: MTLReadWriteTextureTier,
     sample_counts: &[u32],
 ) -> TextureFormatCapabilities {
@@ -199,7 +201,15 @@ fn format_capability(
             }
         }
         if !integer {
-            features |= TextureFormatFeatures::FILTERABLE | TextureFormatFeatures::BLENDABLE;
+            features |= TextureFormatFeatures::BLENDABLE;
+            if float32_filterable
+                || !matches!(
+                    format,
+                    TextureFormat::R32Float | TextureFormat::Rg32Float | TextureFormat::Rgba32Float
+                )
+            {
+                features |= TextureFormatFeatures::FILTERABLE;
+            }
         }
     }
     if !compressed {
@@ -448,7 +458,13 @@ mod tests {
 
     #[test]
     fn unsupported_compression_families_are_not_advertised() {
-        let formats = format_capabilities(false, false, MTLReadWriteTextureTier::TierNone, &[1, 4]);
+        let formats = format_capabilities(
+            false,
+            false,
+            false,
+            MTLReadWriteTextureTier::TierNone,
+            &[1, 4],
+        );
         assert!(!formats.iter().any(|value| value.format.is_compressed()));
         let rgba = formats
             .iter()
@@ -457,5 +473,42 @@ mod tests {
         assert!(rgba
             .features
             .contains(TextureFormatFeatures::MULTISAMPLE_X4));
+    }
+
+    #[test]
+    fn float32_filtering_probe_controls_only_float32_formats() {
+        let formats =
+            format_capabilities(false, false, false, MTLReadWriteTextureTier::TierNone, &[1]);
+        for format in [
+            TextureFormat::R32Float,
+            TextureFormat::Rg32Float,
+            TextureFormat::Rgba32Float,
+        ] {
+            let capability = formats.iter().find(|value| value.format == format).unwrap();
+            assert!(!capability
+                .features
+                .contains(TextureFormatFeatures::FILTERABLE));
+            assert!(capability
+                .features
+                .contains(TextureFormatFeatures::BLENDABLE));
+        }
+        let rgba16 = formats
+            .iter()
+            .find(|value| value.format == TextureFormat::Rgba16Float)
+            .unwrap();
+        assert!(rgba16.features.contains(TextureFormatFeatures::FILTERABLE));
+
+        let formats =
+            format_capabilities(false, false, true, MTLReadWriteTextureTier::TierNone, &[1]);
+        for format in [
+            TextureFormat::R32Float,
+            TextureFormat::Rg32Float,
+            TextureFormat::Rgba32Float,
+        ] {
+            let capability = formats.iter().find(|value| value.format == format).unwrap();
+            assert!(capability
+                .features
+                .contains(TextureFormatFeatures::FILTERABLE));
+        }
     }
 }

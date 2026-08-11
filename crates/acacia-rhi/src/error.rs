@@ -23,7 +23,9 @@ pub enum RhiError {
     DeviceRequestRejected { backend: BackendId, reason: String },
     #[error("required graphics feature is unavailable: {feature}")]
     RequiredFeatureMissing { feature: &'static str },
-    #[error("required graphics limit {name}={required} exceeds supported value {supported}")]
+    #[error(
+        "required graphics limit {name}={required} is not satisfied by supported value {supported}"
+    )]
     LimitExceeded {
         name: &'static str,
         required: u64,

@@ -3,9 +3,9 @@ use std::sync::Arc;
 use acacia_rhi::{
     validation::{
         ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-        validate_buffer_binding, validate_buffer_descriptor, validate_sampler_binding,
-        validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor,
-        validate_texture_view, BoundBufferSizes, DynamicBinding,
+        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
+        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
+        validate_texture_descriptor, validate_texture_view, BoundBufferSizes, DynamicBinding,
     },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType,
@@ -463,16 +463,11 @@ impl MetalDevice {
         &self,
         descriptor: &QuerySetDescriptor,
     ) -> RhiResult<QuerySetHandle> {
-        if descriptor.count == 0 {
-            return Err(RhiError::InvalidDescriptor {
-                object: "query set",
-                reason: "query count must be nonzero".to_string(),
-            });
-        }
+        validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
         if descriptor.ty != QueryType::Occlusion {
-            return Err(RhiError::Unsupported {
-                operation: "Metal timestamp query sets are not advertised by this backend",
-            });
+            unreachable!(
+                "core validation rejects Metal timestamp query sets without TIMESTAMP_QUERY"
+            );
         }
         let size = u64::from(descriptor.count).checked_mul(8).ok_or_else(|| {
             RhiError::InvalidDescriptor {

@@ -1,8 +1,8 @@
 use crate::{
     AstcBlock, AstcChannel, BufferDataLayout, BufferTextureCopyView, BufferUsages, CommandPacket,
     Extent3d, FrameOperation, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, Origin3d,
-    QueryType, TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat, TransferCommand,
-    TransferPacket,
+    QueryType, RhiError, TextureAspect, TextureCopyView, TextureDescriptor, TextureFormat,
+    TransferCommand, TransferPacket,
 };
 
 use super::test_support::{copyable_texture, TestResolver};
@@ -165,6 +165,34 @@ fn query_resolves_reject_a_range_past_the_set() {
         }],
     );
     assert!(error.contains("query range is out of bounds"));
+}
+
+#[test]
+fn timestamp_writes_require_timestamp_query_feature() {
+    let mut resolver = TestResolver::new();
+    let query_set = resolver.add_query_set(QueryType::Timestamp, 1);
+    let error = transfer(vec![TransferCommand::WriteTimestamp {
+        query_set,
+        query_index: 0,
+    }])
+    .validate(&capabilities(), &resolver)
+    .unwrap_err();
+
+    let RhiError::InvalidCommand { reason, .. } = &error else {
+        panic!("unexpected error: {error}");
+    };
+    assert!(reason.contains("TIMESTAMP_QUERY"));
+    assert!(!reason.contains("TIMESTAMP_QUERY_INSIDE_ENCODERS"));
+
+    let mut supported = capabilities();
+    supported.features =
+        GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    assert!(transfer(vec![TransferCommand::WriteTimestamp {
+        query_set,
+        query_index: 0,
+    }])
+    .validate(&supported, &resolver)
+    .is_ok());
 }
 
 #[test]

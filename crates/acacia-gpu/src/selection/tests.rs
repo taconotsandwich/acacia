@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
-    GraphicsFeatures, GraphicsLimits, OpenedDevice, PowerClass, RhiBackendFactory, RhiError,
-    RhiFuture, RhiResult, SharedSurfaceTarget,
+    GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, OpenedDevice, PowerClass,
+    RhiBackendFactory, RhiError, RhiFuture, RhiResult, SharedSurfaceTarget,
 };
 
 use super::*;
@@ -216,5 +216,31 @@ fn performance_and_efficiency_preferences_rank_device_class_independently() {
     assert_eq!(
         external_unified.address_space.value(),
         Some(&AddressSpace::Unified)
+    );
+}
+
+#[test]
+fn optional_features_are_selected_before_requirement_prefiltering() {
+    let id = backend_id(1);
+    let mut candidate = adapter(id, 0, "adapter", DeviceClass::Integrated);
+    candidate.capabilities.features =
+        GraphicsFeatures::IMMEDIATE_DATA | GraphicsFeatures::MULTIVIEW;
+    candidate.capabilities.limits.max_immediate_data_size = 4;
+    candidate.capabilities.limits.max_multiview_view_count = 2;
+    let requirements = BackendRequirements {
+        required: GraphicsRequirements {
+            limits: GraphicsLimitRequirements {
+                max_immediate_data_size: 4,
+                max_multiview_view_count: 2,
+                ..GraphicsLimitRequirements::default()
+            },
+            ..GraphicsRequirements::default()
+        },
+        optional_features: GraphicsFeatures::IMMEDIATE_DATA | GraphicsFeatures::MULTIVIEW,
+    };
+
+    assert_eq!(
+        rejection_reason(&candidate, &requirements, AdapterSelection::default()),
+        None
     );
 }

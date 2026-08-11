@@ -103,6 +103,7 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
         .collect();
     let thread_size = device.maxThreadsPerThreadgroup();
     let max_buffer_size = device.maxBufferLength() as u64;
+    let float32_filterable = device.supports32BitFloatFiltering();
     let mut features = GraphicsFeatures::INDIRECT_FIRST_INSTANCE
         | GraphicsFeatures::MULTI_DRAW_INDIRECT
         | GraphicsFeatures::DEPTH_CLIP_CONTROL
@@ -121,7 +122,7 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
         features |=
             GraphicsFeatures::TEXTURE_COMPRESSION_ETC2 | GraphicsFeatures::TEXTURE_COMPRESSION_ASTC;
     }
-    if device.supports32BitFloatFiltering() {
+    if float32_filterable {
         features |= GraphicsFeatures::FLOAT32_FILTERABLE;
     }
     GraphicsCapabilities {
@@ -171,7 +172,13 @@ fn capabilities(device: &ProtocolObject<dyn MTLDevice>) -> GraphicsCapabilities 
             max_non_sampler_bindings: 96,
             max_multiview_view_count: 1,
         },
-        formats: format_capabilities(bc, apple_family, device.readWriteTextureSupport(), &samples),
+        formats: format_capabilities(
+            bc,
+            apple_family,
+            float32_filterable,
+            device.readWriteTextureSupport(),
+            &samples,
+        ),
         timestamp_period_picoseconds: Fact::unavailable(),
     }
 }

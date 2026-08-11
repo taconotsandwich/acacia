@@ -7,9 +7,9 @@ use std::{
 use acacia_rhi::{
     validation::{
         ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
-        validate_buffer_binding, validate_buffer_descriptor, validate_sampler_binding,
-        validate_sampler_descriptor, validate_texture_binding, validate_texture_descriptor,
-        validate_texture_view, BoundBufferSizes,
+        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
+        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
+        validate_texture_descriptor, validate_texture_view, BoundBufferSizes,
     },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
@@ -379,7 +379,10 @@ impl WgpuDevice {
         descriptor: &QuerySetDescriptor,
     ) -> RhiResult<QuerySetHandle> {
         self.check_lost()?;
-        if descriptor.count == 0 || descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
+        validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
+        // The upper bound stays native: wgpu publishes one, Metal advertises no
+        // equivalent, and the RHI has no limit to carry it.
+        if descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
             return Err(invalid(
                 "query set",
                 format!(
@@ -387,17 +390,6 @@ impl WgpuDevice {
                     wgpu::QUERY_SET_MAX_QUERIES
                 ),
             ));
-        }
-        if descriptor.ty == QueryType::Timestamp
-            && !self
-                .info
-                .capabilities
-                .features
-                .contains(acacia_rhi::GraphicsFeatures::TIMESTAMP_QUERY)
-        {
-            return Err(RhiError::RequiredFeatureMissing {
-                feature: "TIMESTAMP_QUERY",
-            });
         }
         let ty = match descriptor.ty {
             QueryType::Occlusion => wgpu::QueryType::Occlusion,

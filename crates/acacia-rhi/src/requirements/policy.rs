@@ -13,12 +13,10 @@ impl GraphicsRequirements {
     pub fn validate_against(&self, supported: &GraphicsCapabilities) -> RhiResult<()> {
         let missing_features = self.features - supported.features;
         if !missing_features.is_empty() {
-            return Err(RhiError::RequiredFeatureMissing {
-                feature: first_graphics_feature_name(missing_features)
-                    .unwrap_or(UNKNOWN_GRAPHICS_FEATURE),
-            });
+            return Err(required_feature_missing(missing_features));
         }
 
+        validate_feature_limit_coherence(self)?;
         validate_limits(&self.limits, &supported.limits)?;
 
         for required in &self.formats {
@@ -58,6 +56,7 @@ impl GraphicsRequirements {
     ) -> Self {
         let mut normalized = self.clone();
         normalized.features |= optional_features & supported.features;
+        normalized.features = feature_implication_closure(normalized.features);
         normalized.limits.max_bind_groups = with_preference(
             normalized.limits.max_bind_groups,
             PREFERRED_MAX_BIND_GROUPS,
@@ -84,6 +83,37 @@ impl GraphicsRequirements {
         }
         normalized
     }
+}
+
+fn required_feature_missing(feature: GraphicsFeatures) -> RhiError {
+    RhiError::RequiredFeatureMissing {
+        feature: first_graphics_feature_name(feature).unwrap_or(UNKNOWN_GRAPHICS_FEATURE),
+    }
+}
+
+fn validate_feature_limit_coherence(required: &GraphicsRequirements) -> RhiResult<()> {
+    if required.limits.max_immediate_data_size > 0
+        && !required.features.contains(GraphicsFeatures::IMMEDIATE_DATA)
+    {
+        return Err(required_feature_missing(GraphicsFeatures::IMMEDIATE_DATA));
+    }
+    if required.limits.max_multiview_view_count > 1
+        && !required.features.contains(GraphicsFeatures::MULTIVIEW)
+    {
+        return Err(required_feature_missing(GraphicsFeatures::MULTIVIEW));
+    }
+    Ok(())
+}
+
+fn feature_implication_closure(features: GraphicsFeatures) -> GraphicsFeatures {
+    let mut closed = features;
+    if closed.contains(GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS) {
+        closed |= GraphicsFeatures::TIMESTAMP_QUERY;
+    }
+    if closed.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT) {
+        closed |= GraphicsFeatures::MULTI_DRAW_INDIRECT;
+    }
+    closed
 }
 
 fn with_preference(hard_requirement: u32, preference: u32, support: u32) -> u32 {
@@ -135,11 +165,6 @@ pub(super) fn validate_limits(
         max_color_attachments,
         max_color_attachment_bytes_per_sample,
         max_compute_workgroup_storage_size,
-        max_compute_invocations_per_workgroup,
-        max_compute_workgroups_per_dimension,
-        max_immediate_data_size,
-        max_non_sampler_bindings,
-        max_multiview_view_count,
     );
     for axis in 0..3 {
         if required.max_compute_workgroup_size[axis] > supported.max_compute_workgroup_size[axis] {
@@ -150,6 +175,13 @@ pub(super) fn validate_limits(
             });
         }
     }
+    maximum_limits!(
+        max_compute_invocations_per_workgroup,
+        max_compute_workgroups_per_dimension,
+        max_immediate_data_size,
+        max_non_sampler_bindings,
+        max_multiview_view_count,
+    );
     validate_alignment(
         "min_uniform_buffer_offset_alignment",
         required.min_uniform_buffer_offset_alignment,
@@ -234,6 +266,72 @@ mod tests {
     }
 
     #[test]
+    fn validate_against_uses_canonical_error_precedence() {
+        let supported = capabilities();
+
+        let mut feature_before_coherence = satisfied_requirements();
+        feature_before_coherence.features |= GraphicsFeatures::MULTIVIEW;
+        feature_before_coherence.limits.max_immediate_data_size = 1;
+        assert!(matches!(
+            feature_before_coherence.validate_against(&supported),
+            Err(RhiError::RequiredFeatureMissing {
+                feature: "MULTIVIEW"
+            })
+        ));
+
+        let mut coherence_before_limit = satisfied_requirements();
+        coherence_before_limit.limits.max_immediate_data_size = 1;
+        coherence_before_limit.limits.max_bind_groups = 5;
+        assert!(matches!(
+            coherence_before_limit.validate_against(&supported),
+            Err(RhiError::RequiredFeatureMissing {
+                feature: "IMMEDIATE_DATA"
+            })
+        ));
+
+        let mut limit_before_format = satisfied_requirements();
+        limit_before_format.limits.max_bind_groups = 5;
+        limit_before_format.formats[0].required_usages |= TextureUsages::RENDER_ATTACHMENT;
+        assert!(matches!(
+            limit_before_format.validate_against(&supported),
+            Err(RhiError::LimitExceeded {
+                name: "max_bind_groups",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn validate_against_rejects_immediate_data_limit_without_feature() {
+        let mut supported = capabilities();
+        supported.limits.max_immediate_data_size = 4;
+        let mut requirements = satisfied_requirements();
+        requirements.limits.max_immediate_data_size = 4;
+
+        assert!(matches!(
+            requirements.validate_against(&supported),
+            Err(RhiError::RequiredFeatureMissing {
+                feature: "IMMEDIATE_DATA"
+            })
+        ));
+    }
+
+    #[test]
+    fn validate_against_rejects_multiview_limit_without_feature() {
+        let mut supported = capabilities();
+        supported.limits.max_multiview_view_count = 2;
+        let mut requirements = satisfied_requirements();
+        requirements.limits.max_multiview_view_count = 2;
+
+        assert!(matches!(
+            requirements.validate_against(&supported),
+            Err(RhiError::RequiredFeatureMissing {
+                feature: "MULTIVIEW"
+            })
+        ));
+    }
+
+    #[test]
     fn validate_against_reports_exceeded_limit() {
         let mut requirements = satisfied_requirements();
         requirements.limits.max_bind_groups = 5;
@@ -246,6 +344,33 @@ mod tests {
                 supported: 4,
             }
         ));
+    }
+
+    #[test]
+    fn validate_against_reports_limits_in_declaration_order() {
+        let mut requirements = satisfied_requirements();
+        requirements.limits.max_compute_workgroup_size[0] = 257;
+        requirements.limits.max_compute_invocations_per_workgroup = 257;
+
+        assert!(matches!(
+            requirements.validate_against(&capabilities()),
+            Err(RhiError::LimitExceeded {
+                name: "max_compute_workgroup_size",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn minimum_alignment_error_message_describes_unsatisfied_requirement() {
+        let mut requirements = satisfied_requirements();
+        requirements.limits.min_uniform_buffer_offset_alignment = Some(128);
+        let error = requirements.validate_against(&capabilities()).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "required graphics limit min_uniform_buffer_offset_alignment=128 is not satisfied by supported value 256"
+        );
     }
 
     #[test]
@@ -352,6 +477,66 @@ mod tests {
         let normalized =
             requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
         assert_eq!(normalized.limits.max_bind_groups, 5);
+    }
+
+    #[test]
+    fn normalization_selects_implied_features() {
+        let implications = [
+            (
+                GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+                GraphicsFeatures::TIMESTAMP_QUERY,
+            ),
+            (
+                GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
+                GraphicsFeatures::MULTI_DRAW_INDIRECT,
+            ),
+        ];
+
+        for (dependent, implied) in implications {
+            let mut supported = capabilities();
+            supported.features = dependent | implied;
+            let requirements = GraphicsRequirements {
+                features: dependent,
+                ..GraphicsRequirements::default()
+            };
+            let normalized =
+                requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+
+            assert!(normalized.features.contains(dependent | implied));
+        }
+    }
+
+    #[test]
+    fn normalization_rejects_dependent_feature_without_advertised_base() {
+        let implications = [
+            (
+                GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+                GraphicsFeatures::TIMESTAMP_QUERY,
+                "TIMESTAMP_QUERY",
+            ),
+            (
+                GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
+                GraphicsFeatures::MULTI_DRAW_INDIRECT,
+                "MULTI_DRAW_INDIRECT",
+            ),
+        ];
+
+        for (dependent, implied, implied_name) in implications {
+            let mut supported = capabilities();
+            supported.features = dependent;
+            let requirements = GraphicsRequirements {
+                features: dependent,
+                ..GraphicsRequirements::default()
+            };
+            let normalized =
+                requirements.normalized_for_device_request(GraphicsFeatures::empty(), &supported);
+
+            assert!(normalized.features.contains(implied));
+            assert!(matches!(
+                normalized.validate_against(&supported),
+                Err(RhiError::RequiredFeatureMissing { feature }) if feature == implied_name
+            ));
+        }
     }
 
     #[test]

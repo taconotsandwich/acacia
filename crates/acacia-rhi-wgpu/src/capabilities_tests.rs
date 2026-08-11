@@ -1,6 +1,6 @@
-use acacia_rhi::GraphicsLimitRequirements;
+use acacia_rhi::{GraphicsLimitRequirements, TextureFormat};
 
-use super::{requested_limits, rhi_limits};
+use super::{enableable_texture_formats, requested_limits, rhi_limits};
 
 #[test]
 fn empty_requirements_keep_the_downlevel_profile_and_adapter_resolution() {
@@ -10,8 +10,7 @@ fn empty_requirements_keep_the_downlevel_profile_and_adapter_resolution() {
         &GraphicsLimitRequirements::default(),
         &supported,
         wgpu::Features::empty(),
-    )
-    .expect("empty requirements are supported");
+    );
     assert_eq!(
         requested.max_texture_dimension_2d,
         supported.max_texture_dimension_2d
@@ -37,8 +36,7 @@ fn enabled_immediates_request_the_advertised_limit() {
         max_immediate_data_size: 64,
         ..GraphicsLimitRequirements::default()
     };
-    let requested = requested_limits(&required, &supported, wgpu::Features::IMMEDIATES)
-        .expect("immediate requirement is supported");
+    let requested = requested_limits(&required, &supported, wgpu::Features::IMMEDIATES);
     assert_eq!(requested.max_immediate_size, supported.max_immediate_size);
 }
 
@@ -50,8 +48,7 @@ fn inter_stage_component_requirements_round_up_to_native_variables() {
         max_inter_stage_shader_variables: 1,
         ..GraphicsLimitRequirements::default()
     };
-    let requested = requested_limits(&required, &supported, wgpu::Features::empty())
-        .expect("inter-stage requirements are supported");
+    let requested = requested_limits(&required, &supported, wgpu::Features::empty());
     assert_eq!(
         requested.max_inter_stage_shader_variables,
         wgpu::Limits::downlevel_defaults()
@@ -69,4 +66,16 @@ fn native_inter_stage_variables_expand_to_rhi_component_capacity() {
     let limits = rhi_limits(&native);
     assert_eq!(limits.max_inter_stage_shader_variables, 7);
     assert_eq!(limits.max_inter_stage_shader_components, 28);
+}
+
+#[test]
+fn formats_requiring_unavailable_native_features_are_omitted() {
+    let formats =
+        enableable_texture_formats(wgpu::Features::TEXTURE_COMPRESSION_BC).collect::<Vec<_>>();
+
+    assert!(formats.contains(&TextureFormat::R8Unorm));
+    assert!(formats.contains(&TextureFormat::Bc1RgbaUnorm));
+    assert!(!formats.contains(&TextureFormat::R16Unorm));
+    assert!(!formats.contains(&TextureFormat::Etc2Rgb8Unorm));
+    assert!(!formats.contains(&TextureFormat::Depth32FloatStencil8));
 }

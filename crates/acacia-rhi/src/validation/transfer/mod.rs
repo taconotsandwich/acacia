@@ -352,6 +352,13 @@ pub(super) fn validate_transfer(
                     operation,
                     position,
                     capabilities.features,
+                    GraphicsFeatures::TIMESTAMP_QUERY,
+                    "TIMESTAMP_QUERY",
+                )?;
+                require_feature(
+                    operation,
+                    position,
+                    capabilities.features,
                     GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
                     "TIMESTAMP_QUERY_INSIDE_ENCODERS",
                 )?;
