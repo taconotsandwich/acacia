@@ -89,6 +89,14 @@ pub unsafe extern "C" fn acacia_node_clone(
             }
         }
 
+        if let Some(blocker) = world.recursive_clone_blocker(source) {
+            set_last_error(&format!(
+                "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
+                blocker.component_name, blocker.entity
+            ));
+            return StatusCode::InvalidArgument;
+        }
+
         let cloned = if has_transform_3d == 0 {
             world.clone_entity_recursive(source, parent)
         } else {

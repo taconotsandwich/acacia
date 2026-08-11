@@ -7,10 +7,51 @@ impl World {
 
     /// Clone a single entity without its children. Copies authored component
     /// data while leaving hierarchy edges and inherited activity to the caller.
-    pub(crate) fn clone_single_entity(&mut self, source: Entity) -> Entity {
+    pub(crate) fn clone_single_entity(
+        &mut self,
+        source: Entity,
+        component_type_ids: &[ComponentTypeId],
+    ) -> Entity {
         let cloned = self.spawn();
-        self.clone_components_onto(source, cloned);
+        self.clone_components_onto(source, cloned, component_type_ids);
         cloned
+    }
+
+    pub(crate) fn cloned_component_type_ids(&self, source: Entity) -> Vec<ComponentTypeId> {
+        use crate::disable::DisabledByParent;
+        use crate::hierarchy::{Children, Parent};
+
+        let parent_type_id = ComponentTypeId::of::<Parent>();
+        let children_type_id = ComponentTypeId::of::<Children>();
+        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
+        let meta = self.entities[source.index() as usize];
+        let archetype = self.archetypes.get(meta.archetype_id);
+
+        archetype
+            .component_types()
+            .iter()
+            .copied()
+            .filter(|type_id| {
+                *type_id != parent_type_id
+                    && *type_id != children_type_id
+                    && *type_id != disabled_by_parent_type_id
+            })
+            .filter(|type_id| self.component_registry.get(*type_id).is_some())
+            .filter(|type_id| archetype.get_column(*type_id).is_some())
+            .collect()
+    }
+
+    pub(crate) fn unclonable_component_name(
+        &self,
+        component_type_ids: &[ComponentTypeId],
+    ) -> Option<&'static str> {
+        component_type_ids.iter().copied().find_map(|type_id| {
+            let info = self
+                .component_registry
+                .get(type_id)
+                .expect("clone component selector only returns registered components");
+            info.clone_fn.is_none().then_some(info.name)
+        })
     }
 
     /// Copy `source`'s authored component data onto the already-alive `cloned`
@@ -22,34 +63,19 @@ impl World {
     /// `add_component_by_id` calls below materialize it into its archetype, so a
     /// caller that reserved an id up front (deferred instantiate) can have a
     /// prototype cloned onto that exact id.
-    pub(crate) fn clone_components_onto(&mut self, source: Entity, cloned: Entity) {
-        use crate::disable::DisabledByParent;
-        use crate::hierarchy::{Children, Parent};
-
-        let parent_type_id = ComponentTypeId::of::<Parent>();
-        let children_type_id = ComponentTypeId::of::<Children>();
-        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
-
-        // Get the archetype's component types for the source entity.
-        let meta = self.entities[source.index() as usize];
-        let component_types: Vec<ComponentTypeId> = self
-            .archetypes
-            .get(meta.archetype_id)
-            .component_types()
-            .to_vec();
-
-        for type_id in component_types {
-            // Skip hierarchy components — they'll be rebuilt.
-            if type_id == parent_type_id
-                || type_id == children_type_id
-                || type_id == disabled_by_parent_type_id
-            {
-                continue;
-            }
-
-            let (layout, clone_fn, drop_fn, name) = match self.component_registry.get(type_id) {
-                Some(info) => (info.layout, info.clone_fn, info.drop_fn, info.name),
-                None => continue,
+    pub(crate) fn clone_components_onto(
+        &mut self,
+        source: Entity,
+        cloned: Entity,
+        component_type_ids: &[ComponentTypeId],
+    ) {
+        for &type_id in component_type_ids {
+            let (layout, clone_fn, drop_fn, name) = {
+                let info = self
+                    .component_registry
+                    .get(type_id)
+                    .expect("clone component selector only returns registered components");
+                (info.layout, info.clone_fn, info.drop_fn, info.name)
             };
             let size = layout.size();
 

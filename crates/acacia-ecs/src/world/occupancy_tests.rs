@@ -109,7 +109,8 @@ fn occupancy_survives_reserved_bundle_command_clone_and_snapshot_paths() {
     queue.apply(&mut world);
     assert_active_matches_nonempty(&world);
 
-    let cloned = world.clone_single_entity(bundled);
+    let component_type_ids = world.cloned_component_type_ids(bundled);
+    let cloned = world.clone_single_entity(bundled, &component_type_ids);
     assert_eq!(world.get_component::<OccupancyA>(cloned).expect("A").0, 4);
     assert_active_matches_nonempty(&world);
 

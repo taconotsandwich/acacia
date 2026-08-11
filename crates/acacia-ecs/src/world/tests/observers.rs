@@ -151,7 +151,8 @@ fn clone_observer_fires_with_source_and_cloned() {
         *cc.lock().unwrap() = Some((src, cloned, hp));
     });
 
-    let cloned = world.clone_single_entity(source);
+    let component_type_ids = world.cloned_component_type_ids(source);
+    let cloned = world.clone_single_entity(source, &component_type_ids);
     let (seen_src, seen_cloned, seen_hp) = captured.lock().unwrap().expect("observer must fire");
     assert_eq!(seen_src, source);
     assert_eq!(seen_cloned, cloned);
@@ -272,7 +273,8 @@ fn keyed_clone_observer_registration_is_idempotent() {
         });
     }
 
-    let _ = world.clone_single_entity(source);
+    let component_type_ids = world.cloned_component_type_ids(source);
+    let _ = world.clone_single_entity(source, &component_type_ids);
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
@@ -298,7 +300,8 @@ fn clone_observers_not_carried_by_snapshot() {
     // snapshot, so `source` is still valid in `snap`.
     let mut snap = world.snapshot();
     assert!(snap.is_alive(source));
-    let _ = snap.clone_single_entity(source);
+    let component_type_ids = snap.cloned_component_type_ids(source);
+    let _ = snap.clone_single_entity(source, &component_type_ids);
     assert_eq!(
         count.load(Ordering::SeqCst),
         0,
@@ -306,7 +309,8 @@ fn clone_observers_not_carried_by_snapshot() {
     );
 
     // The original world still fires it.
-    let _ = world.clone_single_entity(source);
+    let component_type_ids = world.cloned_component_type_ids(source);
+    let _ = world.clone_single_entity(source, &component_type_ids);
     assert_eq!(count.load(Ordering::SeqCst), 1);
 }
 
@@ -315,6 +319,87 @@ fn clone_observers_not_carried_by_snapshot() {
 #[derive(Debug, Clone, PartialEq)]
 struct OwnedData {
     values: Vec<u32>,
+}
+
+#[test]
+fn recursive_clone_blocker_reflects_registered_clone_glue() {
+    use crate::hierarchy::RecursiveCloneBlocker;
+
+    let mut world = World::new();
+    world.register_component::<OwnedData>("OwnedData");
+    let source = world.spawn();
+    world.add_component(source, OwnedData { values: vec![1] });
+
+    assert_eq!(
+        world.recursive_clone_blocker(source),
+        Some(RecursiveCloneBlocker {
+            entity: source,
+            component_name: "OwnedData",
+        })
+    );
+
+    let mut clonable_world = World::new();
+    clonable_world.register_clonable_component::<OwnedData>("OwnedData");
+    let clonable_source = clonable_world.spawn();
+    clonable_world.add_component(clonable_source, OwnedData { values: vec![2] });
+
+    assert_eq!(
+        clonable_world.recursive_clone_blocker(clonable_source),
+        None
+    );
+}
+
+#[test]
+fn recursive_clone_blocker_finds_component_on_nested_child() {
+    use crate::hierarchy::{Children, Parent, RecursiveCloneBlocker};
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<OwnedData>("OwnedData");
+    let root = world.spawn();
+    let child = world.spawn();
+    world.add_component(child, OwnedData { values: vec![3] });
+    world.set_parent(child, root);
+
+    assert_eq!(
+        world.recursive_clone_blocker(root),
+        Some(RecursiveCloneBlocker {
+            entity: child,
+            component_name: "OwnedData",
+        })
+    );
+}
+
+#[test]
+fn recursive_clone_uses_preflight_column_plan_when_observer_mutates_source() {
+    use crate::hierarchy::{Children, Parent};
+
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<OwnedData>("OwnedData");
+    let root = world.spawn();
+    let child = world.spawn();
+    world.set_parent(child, root);
+    assert_eq!(world.recursive_clone_blocker(root), None);
+
+    world.register_clone_observer(move |world, source, _| {
+        if source == root {
+            world.add_component(child, OwnedData { values: vec![4] });
+        }
+    });
+
+    let cloned_root = world
+        .clone_entity_recursive(root, None)
+        .expect("clone must use the precomputed plan");
+    let cloned_child = world
+        .get_component::<Children>(cloned_root)
+        .and_then(|children| children.0.first().copied())
+        .expect("clone must retain the planned child");
+
+    assert!(world.get_component::<OwnedData>(child).is_some());
+    assert!(world.get_component::<OwnedData>(cloned_child).is_none());
 }
 
 #[test]
@@ -344,7 +429,8 @@ fn clonable_component_deep_clones_on_single_entity_clone() {
         },
     );
 
-    let cloned = world.clone_single_entity(source);
+    let component_type_ids = world.cloned_component_type_ids(source);
+    let cloned = world.clone_single_entity(source, &component_type_ids);
 
     // Mutating the source must not touch the clone: the clone owns an
     // independent heap allocation, not an aliased pointer.
