@@ -1,4 +1,5 @@
 use super::*;
+use crate::component::Component;
 
 pub(super) fn entity_location_in(
     entities: &[EntityMeta],
@@ -463,6 +464,16 @@ impl World {
                         .map(move |(row, entity)| (*entity, column.ptr_at(row)))
                 })
         })
+    }
+
+    pub fn iter_component<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> + '_ {
+        self.iter_component_by_id(ComponentTypeId::of::<T>())
+            .map(|(entity, ptr)| {
+                // SAFETY: the column keyed by `ComponentTypeId::of::<T>()` stores
+                // values of exactly `T`, and its pointers remain valid for the
+                // duration of the shared `self` borrow.
+                (entity, unsafe { &*(ptr as *const T) })
+            })
     }
 
     /// Iterate all `(Entity, *mut u8)` pairs across every archetype that

@@ -119,11 +119,11 @@ pub(crate) fn net_sync_server(world: &mut World) {
             .map(|change| change.entity)
             .collect();
         for entity in changed_entities {
-            let Some(component) = world.get_component_ptr_by_id(entity, *rust_tid) else {
+            let Some(encoded) = encode_full(world, entity) else {
                 continue;
             };
             let key = (entity, *rust_tid);
-            let bytes = Arc::from(encode_full(component));
+            let bytes = Arc::from(encoded);
             world.resource_mut::<ReplicationState>().insert(
                 key,
                 CacheEntry {
@@ -410,11 +410,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     .resource::<ReplicationRegistry>()
                     .by_rust(*rust_tid)
                     .map(|record| record.encode_delta.clone());
-                if let (Some(ptr), Some(encode_delta)) = (
-                    world.get_component_ptr_by_id(*entity, *rust_tid),
-                    encode_delta,
-                ) {
-                    match encode_delta(ptr, baseline_bytes.as_ref()) {
+                if let Some(encode_delta) = encode_delta {
+                    match encode_delta(world, *entity, baseline_bytes.as_ref()) {
                         Some(delta) if delta.len() < current_bytes.len() => (false, delta),
                         Some(_) => (true, current_bytes.to_vec()),
                         None => continue,

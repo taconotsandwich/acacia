@@ -19,7 +19,6 @@
 use std::collections::HashSet;
 
 use acacia_app::{App, Plugin};
-use acacia_core::ComponentTypeId;
 use acacia_ecs::{Phase, World};
 
 use crate::authority::baseline::ValidationBaseline;
@@ -125,7 +124,7 @@ impl Plugin for AuthorityPlugin {
             app.add_resource(ValidationStats::default());
         }
 
-        // Component registrations. Without these, `World::iter_component_by_id`
+        // Component registrations. Without these, `World::iter_component`
         // for `NetworkOwner` returns nothing.
         app.world.register_component::<NetworkOwner>("NetworkOwner");
         app.world
@@ -190,11 +189,8 @@ pub fn net_authority_handle_disconnect(world: &mut World) {
     }
     let lost_set: std::collections::HashSet<ConnectionId> = lost.into_iter().collect();
     // Snapshot the (entity, owner) tuples to avoid borrow-checker conflicts.
-    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
     let mut affected: Vec<acacia_core::Entity> = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
-        // SAFETY: pointer is valid for the lifetime of the shared world borrow.
-        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
+    for (entity, owner) in world.iter_component::<NetworkOwner>() {
         if lost_set.contains(&owner.0) {
             affected.push(entity);
         }
@@ -227,13 +223,8 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     // Step 1: collect (entity, owner) tuples up front. We cannot iterate
     // components AND mutate them in the same borrow, so we snapshot
     // entity identity into a buffer.
-    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
     let mut owned: Vec<(acacia_core::Entity, ConnectionId)> = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
-        // Safety: the world has registered NetworkOwner as a component;
-        // each column row points to a valid `NetworkOwner` for the
-        // duration of the shared borrow on world.
-        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
+    for (entity, owner) in world.iter_component::<NetworkOwner>() {
         owned.push((entity, owner.0));
     }
     pass_stats.owned_entities_seen = owned.len() as u64;

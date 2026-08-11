@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::ComponentHook;
-use acacia_ecs::{ChangeReader, Component, Phase};
+use acacia_ecs::{ChangeReader, Component, Phase, World};
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::core::channel::ChannelKind;
@@ -262,17 +262,17 @@ where
     let rust_type_id = ComponentTypeId::of::<T>();
     let type_name = T::wire_type_name();
 
-    // encode_full: ptr -> Vec<u8>
-    let encode_full: crate::replication::registry::EncodeFullFn = Arc::new(|ptr: *const u8| {
-        // SAFETY: ptr points to a valid T as guaranteed by the caller.
-        let val: &T = unsafe { &*(ptr as *const T) };
-        val.encode_full()
-    });
+    // encode_full: (world, entity) -> Option<Vec<u8>>
+    let encode_full: crate::replication::registry::EncodeFullFn =
+        Arc::new(|world: &World, entity: Entity| {
+            let val = world.get_component::<T>(entity)?;
+            Some(val.encode_full())
+        });
 
-    // encode_delta: (ptr, baseline_bytes) -> Option<Vec<u8>>
+    // encode_delta: (world, entity, baseline_bytes) -> Option<Vec<u8>>
     let encode_delta: crate::replication::registry::EncodeDeltaFn =
-        Arc::new(|ptr: *const u8, baseline_bytes: &[u8]| {
-            let val: &T = unsafe { &*(ptr as *const T) };
+        Arc::new(|world: &World, entity: Entity, baseline_bytes: &[u8]| {
+            let val = world.get_component::<T>(entity)?;
             let baseline = match T::decode_full(baseline_bytes) {
                 Ok(b) => b,
                 Err(e) => {
@@ -302,7 +302,7 @@ where
     });
 
     let prepare_delta: crate::replication::registry::PrepareDeltaFn =
-        Arc::new(|world: &acacia_ecs::World, entity: Entity, bytes: &[u8]| {
+        Arc::new(|world: &World, entity: Entity, bytes: &[u8]| {
             let mut value = world.get_component::<T>(entity).cloned().ok_or_else(|| {
                 format!(
                     "prepare_delta({}): {:?} has no {} component",
