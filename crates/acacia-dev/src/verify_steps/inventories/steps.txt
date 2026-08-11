@@ -1157,10 +1157,14 @@ verify::run_lock::tests::deleting_target_cannot_bypass_cross_process_exclusion
 verify::run_lock::tests::linked_worktree_file_resolves_its_actual_git_admin_directory
 verify::run_lock::tests::remaining_lock_file_does_not_block_a_fresh_acquire
 verify::run_lock::tests::second_acquire_while_held_reports_the_busy_message
+verify::runner::catalog::tests::a_selection_keeping_both_ends_of_an_artifact_edge_is_accepted
 verify::runner::catalog::tests::a_selection_keeping_both_ends_of_an_edge_is_accepted
+verify::runner::catalog::tests::an_evidence_artifact_counts_as_a_producer
 verify::runner::catalog::tests::filtering_cannot_hide_an_invalid_catalog_step
 verify::runner::catalog::tests::filtering_out_a_declared_predecessor_names_it_instead_of_running_without_it
 verify::runner::catalog::tests::filtering_out_a_dependent_leaves_its_predecessor_selectable
+verify::runner::catalog::tests::filtering_out_an_artifact_consumer_leaves_its_producer_selectable
+verify::runner::catalog::tests::filtering_out_an_artifact_producer_names_it_and_the_only_argument
 verify::runner::catalog::tests::skipping_a_declared_predecessor_is_refused_the_same_way
 verify::runner::record::tests::a_refused_removal_holds_back_an_addition_in_another_shard
 verify::runner::record::tests::drops_a_recorded_name_once_authorised
@@ -1185,7 +1189,9 @@ verify::runner::scheduler::tests::wave_execution_joins_siblings_after_a_worker_p
 verify::runner::scheduler::tests::wave_execution_returns_the_lowest_catalog_error_after_joining
 verify::runner::scheduler::tests::wave_execution_uses_workers_and_returns_catalog_order
 verify::runner::scheduler::tests::waves_are_catalog_ordered_and_wait_for_dependencies
+verify::schedule::tests::a_required_artifact_without_a_producer_is_rejected
 verify::schedule::tests::a_schedule_drops_an_edge_pointing_outside_the_steps_it_was_given
+verify::schedule::tests::an_artifact_producer_after_its_consumer_is_rejected
 verify::schedule::tests::an_artifact_read_write_configuration_error_does_not_self_depend
 verify::schedule::tests::artifact_dependencies_bind_to_the_nearest_prior_producer
 verify::schedule::tests::artifact_dependencies_use_portable_path_matching
