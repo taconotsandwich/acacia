@@ -62,6 +62,8 @@ thread_local! {
     static PREFLIGHT_REFERENCE_ID: Cell<Option<ReferenceId>> = const { Cell::new(None) };
 }
 
+// The extern ABI requires this unsafe dispatch shim.
+#[allow(unsafe_code)]
 unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     // SAFETY: the dispatcher supplies exclusive access to a writable packet containing exactly
     // `packet_len` bytes for the duration of this synchronous callback.
