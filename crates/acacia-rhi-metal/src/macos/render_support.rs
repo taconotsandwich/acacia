@@ -1,6 +1,6 @@
 use acacia_rhi::{
     ColorAttachment, DepthStencilAttachment, Face, FrontFace, IndexFormat, LoadOp,
-    PrimitiveTopology, RhiError, RhiResult, StoreOp,
+    PrimitiveTopology, RhiResult, StoreOp,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
@@ -136,31 +136,19 @@ pub(super) fn index_size(value: IndexFormat) -> u64 {
         IndexFormat::Uint32 => 4,
     }
 }
-pub(super) fn index_byte_offset(binding: &IndexBinding, first: u32, count: u32) -> RhiResult<u64> {
+pub(super) fn index_byte_offset(binding: &IndexBinding, first: u32, count: u32) -> u64 {
     let size = index_size(binding.format);
-    let relative =
-        u64::from(first)
-            .checked_mul(size)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
-                object: "indexed draw",
-                reason: "index offset overflowed".to_string(),
-            })?;
+    let relative = u64::from(first)
+        .checked_mul(size)
+        .expect("core validation prevents indexed draw offset overflow");
     let bytes = u64::from(count)
         .checked_mul(size)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
-            object: "indexed draw",
-            reason: "index count overflowed".to_string(),
-        })?;
-    if relative
+        .expect("core validation prevents indexed draw count overflow");
+    relative
         .checked_add(bytes)
-        .is_none_or(|end| end > binding.size)
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "indexed draw",
-            reason: "index range exceeds the bound slice".to_string(),
-        });
-    }
-    Ok(binding.offset + relative)
+        .filter(|end| *end <= binding.size)
+        .expect("core validation bounds indexed draws to the bound index slice");
+    binding.offset + relative
 }
 
 #[cfg(test)]

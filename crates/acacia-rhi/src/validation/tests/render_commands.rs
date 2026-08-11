@@ -336,6 +336,141 @@ fn indexed_strip_draw_requires_the_pipeline_index_format() {
 }
 
 #[test]
+fn indexed_draw_range_must_fit_the_bound_index_slice() {
+    // Metal enforced indexed-range bounds while wgpu did not.
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let buffer = resolver.add_buffer(8, BufferUsages::INDEX);
+    let commands = |indices| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::SetIndexBuffer {
+                slice: BufferSlice {
+                    buffer,
+                    offset: 0,
+                    size: Some(6),
+                },
+                format: IndexFormat::Uint16,
+            },
+            RenderCommand::DrawIndexed {
+                indices,
+                base_vertex: 0,
+                instances: 0..1,
+            },
+        ]
+    };
+
+    validate_render(descriptor.clone(), commands(0..3), &capabilities, &resolver).unwrap();
+    assert_invalid(
+        validate_render(descriptor, commands(0..4), &capabilities, &resolver),
+        "index range exceeds the bound slice",
+    );
+}
+
+#[test]
+fn indexed_draw_range_respects_the_index_format() {
+    // Metal enforced indexed-range bounds while wgpu did not.
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let buffer = resolver.add_buffer(8, BufferUsages::INDEX);
+    let commands = |format| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::SetIndexBuffer {
+                slice: BufferSlice {
+                    buffer,
+                    offset: 0,
+                    size: Some(8),
+                },
+                format,
+            },
+            RenderCommand::DrawIndexed {
+                indices: 0..4,
+                base_vertex: 0,
+                instances: 0..1,
+            },
+        ]
+    };
+
+    validate_render(
+        descriptor.clone(),
+        commands(IndexFormat::Uint16),
+        &capabilities,
+        &resolver,
+    )
+    .unwrap();
+    assert_invalid(
+        validate_render(
+            descriptor,
+            commands(IndexFormat::Uint32),
+            &capabilities,
+            &resolver,
+        ),
+        "index range exceeds the bound slice",
+    );
+}
+
+#[test]
+fn indexed_draw_range_includes_the_start() {
+    // Metal enforced indexed-range bounds while wgpu did not.
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+    let buffer = resolver.add_buffer(8, BufferUsages::INDEX);
+    let commands = |indices| {
+        vec![
+            RenderCommand::SetPipeline(pipeline),
+            RenderCommand::SetIndexBuffer {
+                slice: BufferSlice {
+                    buffer,
+                    offset: 0,
+                    size: Some(8),
+                },
+                format: IndexFormat::Uint16,
+            },
+            RenderCommand::DrawIndexed {
+                indices,
+                base_vertex: 0,
+                instances: 0..1,
+            },
+        ]
+    };
+
+    validate_render(descriptor.clone(), commands(0..3), &capabilities, &resolver).unwrap();
+    assert_invalid(
+        validate_render(descriptor, commands(2..5), &capabilities, &resolver),
+        "index range exceeds the bound slice",
+    );
+}
+
+#[test]
+fn indexed_draw_without_an_index_buffer_is_rejected() {
+    // Metal enforced indexed-range bounds while wgpu did not; this prerequisite is unchanged.
+    let capabilities = capabilities();
+    let (descriptor, mut resolver) = render_fixture(1, 1, None);
+    let pipeline = resolver.add_render_pipeline(render_pipeline(1, None), Vec::new());
+
+    assert_invalid(
+        validate_render(
+            descriptor,
+            vec![
+                RenderCommand::SetPipeline(pipeline),
+                RenderCommand::DrawIndexed {
+                    indices: 0..3,
+                    base_vertex: 0,
+                    instances: 0..1,
+                },
+            ],
+            &capabilities,
+            &resolver,
+        ),
+        "indexed draw has no index buffer",
+    );
+}
+
+#[test]
 fn reversed_vertex_instance_and_index_ranges_are_rejected() {
     let capabilities = capabilities();
     let (descriptor, mut resolver) = render_fixture(1, 1, None);

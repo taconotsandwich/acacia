@@ -184,7 +184,7 @@ impl MetalDevice {
                     let index = index_buffer
                         .as_ref()
                         .expect("core validation requires an index buffer for indexed draws");
-                    let offset = index_byte_offset(index, indices.start, indices.len() as u32)?;
+                    let offset = index_byte_offset(index, indices.start, indices.len() as u32);
                     bind_draw_state(
                         &encoder,
                         pipeline,

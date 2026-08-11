@@ -7,11 +7,17 @@ use crate::validation::{
     resolver::{ResolvedRenderPipeline, ValidationResolver},
 };
 
+#[derive(Clone, Copy)]
+struct IndexBinding {
+    format: IndexFormat,
+    size: u64,
+}
+
 pub(super) struct RenderState {
     pipeline: Option<ResolvedRenderPipeline>,
     bind_groups: PassBindings,
     vertex_buffers: Vec<bool>,
-    index_format: Option<IndexFormat>,
+    index_binding: Option<IndexBinding>,
 }
 
 impl RenderState {
@@ -20,7 +26,7 @@ impl RenderState {
             pipeline: None,
             bind_groups: PassBindings::new(capabilities),
             vertex_buffers: vec![false; capabilities.limits.max_vertex_buffers as usize],
-            index_format: None,
+            index_binding: None,
         }
     }
 
@@ -61,8 +67,15 @@ impl RenderState {
         self.vertex_buffers[slot as usize] = true;
     }
 
-    pub(super) fn set_index_buffer(&mut self, format: IndexFormat) {
-        self.index_format = Some(format);
+    pub(super) fn set_index_buffer(&mut self, format: IndexFormat, size: u64) {
+        self.index_binding = Some(IndexBinding { format, size });
+    }
+
+    pub(super) fn index_binding(&self) -> (IndexFormat, u64) {
+        let binding = self
+            .index_binding
+            .expect("indexed draw prerequisites require an index buffer");
+        (binding.format, binding.size)
     }
 
     pub(super) fn validate_immediate_data(
@@ -97,8 +110,9 @@ impl RenderState {
             .as_ref()
             .expect("draw prerequisites require an active pipeline");
         let index_format = indexed.then(|| {
-            self.index_format
+            self.index_binding
                 .expect("indexed draw prerequisites require an index buffer")
+                .format
         });
         self.bind_groups.validate(
             operation,
@@ -146,7 +160,7 @@ impl RenderState {
                 "draw or dispatch has no pipeline",
             ));
         }
-        if indexed && self.index_format.is_none() {
+        if indexed && self.index_binding.is_none() {
             return Err(invalid(
                 operation,
                 command,

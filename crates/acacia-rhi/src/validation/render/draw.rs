@@ -44,7 +44,7 @@ pub(super) fn validate_index_buffer(
     slice: BufferSlice,
     format: IndexFormat,
     resolver: &dyn ValidationResolver,
-) -> RhiResult<()> {
+) -> RhiResult<u64> {
     let size = validate_buffer_slice(operation, command, slice, BufferUsages::INDEX, resolver)?;
     let alignment = index_size(format);
     if !slice.offset.is_multiple_of(alignment) || !size.is_multiple_of(alignment) {
@@ -54,7 +54,7 @@ pub(super) fn validate_index_buffer(
             "index buffer range is not index-aligned",
         ));
     }
-    Ok(())
+    Ok(size)
 }
 
 pub(super) fn validate_viewport(
@@ -134,6 +134,30 @@ pub(super) fn validate_draw_ranges(
 ) -> RhiResult<()> {
     if ranges.iter().any(|range| range.start > range.end) {
         return Err(invalid(operation, command, "draw range is reversed"));
+    }
+    Ok(())
+}
+
+pub(super) fn validate_index_range(
+    operation: usize,
+    command: Option<usize>,
+    indices: &Range<u32>,
+    format: IndexFormat,
+    bound_size: u64,
+) -> RhiResult<()> {
+    let size = index_size(format);
+    let offset = u64::from(indices.start)
+        .checked_mul(size)
+        .ok_or_else(|| invalid(operation, command, "index offset overflows"))?;
+    let count = (indices.len() as u64)
+        .checked_mul(size)
+        .ok_or_else(|| invalid(operation, command, "index count overflows"))?;
+    if offset.checked_add(count).is_none_or(|end| end > bound_size) {
+        return Err(invalid(
+            operation,
+            command,
+            "index range exceeds the bound slice",
+        ));
     }
     Ok(())
 }

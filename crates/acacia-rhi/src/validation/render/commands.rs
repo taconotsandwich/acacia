@@ -6,8 +6,8 @@ use super::{
     attachments::validate_attachments,
     draw::{
         validate_blend_constant, validate_counted_draw, validate_draw_ranges,
-        validate_index_buffer, validate_indirect_draw, validate_multi_draw, validate_scissor,
-        validate_vertex_buffer, validate_viewport,
+        validate_index_buffer, validate_index_range, validate_indirect_draw, validate_multi_draw,
+        validate_scissor, validate_vertex_buffer, validate_viewport,
     },
     state::RenderState,
 };
@@ -71,8 +71,9 @@ pub(in crate::validation) fn validate_render(
                 state.set_vertex_buffer(*slot);
             }
             RenderCommand::SetIndexBuffer { slice, format } => {
-                validate_index_buffer(operation, command_position, *slice, *format, resolver)?;
-                state.set_index_buffer(*format);
+                let size =
+                    validate_index_buffer(operation, command_position, *slice, *format, resolver)?;
+                state.set_index_buffer(*format, size);
             }
             RenderCommand::SetViewport {
                 x,
@@ -159,6 +160,8 @@ pub(in crate::validation) fn validate_render(
                     command_position,
                     &[indices.clone(), instances.clone()],
                 )?;
+                let (format, size) = state.index_binding();
+                validate_index_range(operation, command_position, indices, format, size)?;
                 state.validate_draw(operation, command_position, true)?;
             }
             RenderCommand::DrawIndirect { buffer, offset } => {
