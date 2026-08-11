@@ -1,12 +1,13 @@
 use acacia_rhi::{
-    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities, MemoryHeapInfo,
-    MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo,
+    AdapterInfo, AddressSpace, BackendId, DeviceClass, Fact, GraphicsCapabilities,
+    GraphicsFeatures, MemoryHeapInfo, MemoryPropertyFlags, PowerClass, QueueCapabilities,
+    QueueInfo,
 };
 use ash::vk;
 
 use super::{
     features::{graphics_features, has_extension, FeatureFacts},
-    formats::{probe_format_capabilities, FormatProbeOptions},
+    formats::{probe_format_capabilities, required_compression_feature, FormatProbeOptions},
     instance::{VulkanError, VulkanInstance},
     limits::{graphics_limits, timestamp_period_picoseconds},
 };
@@ -61,7 +62,7 @@ impl VulkanInstance {
                 // output is returned by value without retaining pointers.
                 let properties =
                     unsafe { self.raw().get_physical_device_properties(*physical_device) };
-                properties.api_version >= vk::API_VERSION_1_1
+                self.effective_api_version(properties.api_version) >= vk::API_VERSION_1_1
             })
             .collect())
     }
@@ -83,18 +84,22 @@ impl VulkanInstance {
         .map_err(|error| {
             VulkanError::from_vk("failed to enumerate Vulkan device extensions", error)
         })?;
-        let supports_vulkan12 = properties.api_version >= vk::API_VERSION_1_2;
+        let api_version = self.effective_api_version(properties.api_version);
+        let supports_vulkan12 = api_version >= vk::API_VERSION_1_2;
 
-        let mut vulkan11_properties = vk::PhysicalDeviceVulkan11Properties::default();
-        let mut vulkan12_properties = vk::PhysicalDeviceVulkan12Properties::default();
-        let mut driver_properties = vk::PhysicalDeviceDriverProperties::default();
+        let mut multiview_properties = vk::PhysicalDeviceMultiviewProperties::default();
+        let mut vulkan12_properties =
+            supports_vulkan12.then(vk::PhysicalDeviceVulkan12Properties::default);
+        let mut driver_properties =
+            supports_vulkan12.then(vk::PhysicalDeviceDriverProperties::default);
         {
             let mut query =
-                vk::PhysicalDeviceProperties2::default().push_next(&mut vulkan11_properties);
-            if supports_vulkan12 {
-                query = query
-                    .push_next(&mut vulkan12_properties)
-                    .push_next(&mut driver_properties);
+                vk::PhysicalDeviceProperties2::default().push_next(&mut multiview_properties);
+            if let Some(properties) = vulkan12_properties.as_mut() {
+                query = query.push_next(properties);
+            }
+            if let Some(properties) = driver_properties.as_mut() {
+                query = query.push_next(properties);
             }
             // SAFETY: every pNext node is initialized, valid for this query,
             // and remains mutably borrowed until the synchronous call returns.
@@ -104,13 +109,14 @@ impl VulkanInstance {
             };
         }
 
-        let mut vulkan11_features = vk::PhysicalDeviceVulkan11Features::default();
-        let mut vulkan12_features = vk::PhysicalDeviceVulkan12Features::default();
+        let mut multiview_features = vk::PhysicalDeviceMultiviewFeatures::default();
+        let mut vulkan12_features =
+            supports_vulkan12.then(vk::PhysicalDeviceVulkan12Features::default);
         let core_features = {
             let mut query =
-                vk::PhysicalDeviceFeatures2::default().push_next(&mut vulkan11_features);
-            if supports_vulkan12 {
-                query = query.push_next(&mut vulkan12_features);
+                vk::PhysicalDeviceFeatures2::default().push_next(&mut multiview_features);
+            if let Some(features) = vulkan12_features.as_mut() {
+                query = query.push_next(features);
             }
             // SAFETY: the feature chain contains only initialized structures
             // supported by the physical device's advertised API version.
@@ -141,8 +147,7 @@ impl VulkanInstance {
             texture_compression_bc: core_features.texture_compression_bc != vk::FALSE,
             texture_compression_etc2: core_features.texture_compression_etc2 != vk::FALSE,
             texture_compression_astc_ldr: core_features.texture_compression_astc_ldr != vk::FALSE,
-            depth_stencil_resolve: supports_vulkan12
-                || has_extension(&extension_properties, ash::khr::depth_stencil_resolve::NAME),
+            depth_stencil_resolve: supports_vulkan12,
         };
         let format_probe =
             probe_format_capabilities(format_options, &properties.limits, |format| {
@@ -154,10 +159,10 @@ impl VulkanInstance {
                 }
             });
         let translated_features = graphics_features(&FeatureFacts {
-            api_version: properties.api_version,
+            api_version,
             features: core_features,
-            vulkan11_features,
-            vulkan12_features: supports_vulkan12.then_some(vulkan12_features),
+            multiview_features,
+            vulkan12_features,
             limits: properties.limits,
             extension_properties: &extension_properties,
             float32_filterable: format_probe.float32_filterable,
@@ -165,9 +170,9 @@ impl VulkanInstance {
         });
         let translated_limits = graphics_limits(
             properties.limits,
-            vulkan11_properties,
-            supports_vulkan12.then_some(vulkan12_properties),
-            vulkan11_features.multiview != vk::FALSE,
+            multiview_properties,
+            vulkan12_properties,
+            multiview_features.multiview != vk::FALSE,
         );
         // SAFETY: physical_device belongs to this live instance and ash copies
         // the queue-family properties into owned Rust storage.
@@ -185,7 +190,7 @@ impl VulkanInstance {
             driver: Some(driver_description(
                 properties.driver_version,
                 properties.api_version,
-                supports_vulkan12.then_some(&driver_properties),
+                driver_properties.as_ref(),
             )),
             device_class: device_class(properties.device_type),
             address_space: Fact::inferred(address_space(&memory_properties)),
@@ -205,6 +210,29 @@ impl VulkanInstance {
             },
         })
     }
+}
+
+pub(crate) fn project_adapter_info(
+    mut adapter: AdapterInfo,
+    selected: GraphicsFeatures,
+) -> AdapterInfo {
+    let unconditional = GraphicsFeatures::TIMESTAMP_QUERY
+        | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS
+        | GraphicsFeatures::IMMEDIATE_DATA
+        | GraphicsFeatures::FLOAT32_FILTERABLE
+        | GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM
+        | GraphicsFeatures::COMPARISON_SAMPLERS
+        | GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
+        | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO
+        | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER;
+    let enabled = adapter.capabilities.features & (selected | unconditional);
+
+    adapter.capabilities.formats.retain(|capability| {
+        required_compression_feature(capability.format)
+            .is_none_or(|required| enabled.contains(required))
+    });
+    adapter.capabilities.features = enabled;
+    adapter
 }
 
 fn device_name(properties: vk::PhysicalDeviceProperties) -> String {

@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages,
+    AstcBlock, AstcChannel, GraphicsFeatures, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages,
 };
 use ash::vk;
 
@@ -362,7 +362,17 @@ fn formats_all_support(
 }
 
 fn compression_is_enabled(format: TextureFormat, options: FormatProbeOptions) -> bool {
-    if is_bc(format) {
+    // ASTC HDR additionally needs VK_EXT_texture_compression_astc_hdr and its
+    // feature bit. Keep it out of the probe until that path is negotiated.
+    if matches!(
+        format,
+        TextureFormat::Astc {
+            channel: AstcChannel::Hdr,
+            ..
+        }
+    ) {
+        false
+    } else if is_bc(format) {
         options.texture_compression_bc
     } else if is_etc2_or_eac(format) {
         options.texture_compression_etc2
@@ -370,6 +380,18 @@ fn compression_is_enabled(format: TextureFormat, options: FormatProbeOptions) ->
         options.texture_compression_astc_ldr
     } else {
         true
+    }
+}
+
+pub(crate) fn required_compression_feature(format: TextureFormat) -> Option<GraphicsFeatures> {
+    if is_bc(format) {
+        Some(GraphicsFeatures::TEXTURE_COMPRESSION_BC)
+    } else if is_etc2_or_eac(format) {
+        Some(GraphicsFeatures::TEXTURE_COMPRESSION_ETC2)
+    } else if matches!(format, TextureFormat::Astc { .. }) {
+        Some(GraphicsFeatures::TEXTURE_COMPRESSION_ASTC)
+    } else {
+        None
     }
 }
 

@@ -6,7 +6,9 @@ use acacia_rhi::{
 };
 
 use super::{
+    adapter::project_adapter_info,
     device::VulkanDevice,
+    formats::required_compression_feature,
     instance::{VulkanError, VulkanInstance},
 };
 
@@ -72,18 +74,21 @@ impl RhiBackendFactory for AshBackendFactory {
                 &info.capabilities,
             );
             requirements.validate_against(&info.capabilities)?;
-            let device = VulkanDevice::new(
-                instance,
-                physical_device,
-                info.clone(),
-                requirements.features,
-            )
-            .map_err(|error| error.to_rhi_error())?;
+            let selected_features = requirements
+                .formats
+                .iter()
+                .filter_map(|requirement| required_compression_feature(requirement.format))
+                .fold(requirements.features, |selected, required| {
+                    selected | required
+                });
+            let info = project_adapter_info(info, selected_features);
+            let device = Arc::new(
+                VulkanDevice::new(instance, physical_device, info, selected_features)
+                    .map_err(|error| error.to_rhi_error())?,
+            );
+            let adapter = device.adapter().clone();
 
-            Ok(OpenedDevice {
-                adapter: info,
-                device: Arc::new(device),
-            })
+            Ok(OpenedDevice { adapter, device })
         })
     }
 }

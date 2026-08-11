@@ -1,5 +1,10 @@
 use super::*;
 
+use acacia_rhi::{
+    AstcBlock, AstcChannel, GraphicsLimits, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureUsages,
+};
+
 fn memory_properties(
     heaps: &[(u64, vk::MemoryHeapFlags)],
     types: &[(vk::MemoryPropertyFlags, u32)],
@@ -285,4 +290,80 @@ fn an_empty_driver_name_falls_back_to_the_version_numbers() {
     let described = driver_description(1, vk::API_VERSION_1_2, Some(&properties));
 
     assert_eq!(described, "Vulkan driver 0x00000001, API 1.2.0");
+}
+
+#[test]
+fn subset_device_projection_keeps_only_enabled_feature_backed_capabilities() {
+    let ordinary_format = TextureFormatCapabilities {
+        format: TextureFormat::Rgba8Unorm,
+        allowed_usages: TextureUsages::TEXTURE_BINDING | TextureUsages::STORAGE_BINDING,
+        features: TextureFormatFeatures::FILTERABLE | TextureFormatFeatures::STORAGE_ATOMIC,
+    };
+    let compressed_format = |format| TextureFormatCapabilities {
+        format,
+        allowed_usages: TextureUsages::TEXTURE_BINDING,
+        features: TextureFormatFeatures::COMPRESSED,
+    };
+    let supported = AdapterInfo {
+        backend: BackendId::VULKAN,
+        backend_adapter_index: 3,
+        name: "Projection fixture".to_owned(),
+        vendor_id: Some(1),
+        device_id: Some(2),
+        driver: Some("driver".to_owned()),
+        device_class: DeviceClass::Discrete,
+        address_space: Fact::inferred(AddressSpace::Separate),
+        power_class: Fact::inferred(PowerClass::Performance),
+        removable: Fact::unavailable(),
+        headless: Fact::unavailable(),
+        queues: Vec::new(),
+        memory_heaps: Vec::new(),
+        capabilities: GraphicsCapabilities {
+            features: GraphicsFeatures::MULTIVIEW
+                | GraphicsFeatures::SHADER_F16
+                | GraphicsFeatures::IMMEDIATE_DATA
+                | GraphicsFeatures::FLOAT32_FILTERABLE
+                | GraphicsFeatures::COMPARISON_SAMPLERS
+                | GraphicsFeatures::TEXTURE_COMPRESSION_BC
+                | GraphicsFeatures::TEXTURE_COMPRESSION_ETC2
+                | GraphicsFeatures::TEXTURE_COMPRESSION_ASTC,
+            limits: GraphicsLimits::default(),
+            formats: vec![
+                ordinary_format,
+                compressed_format(TextureFormat::Bc1RgbaUnorm),
+                compressed_format(TextureFormat::Etc2Rgb8Unorm),
+                compressed_format(TextureFormat::Astc {
+                    block: AstcBlock::B4x4,
+                    channel: AstcChannel::Unorm,
+                }),
+            ],
+            timestamp_period_picoseconds: Fact::exact(1_000),
+        },
+    };
+
+    let projected = project_adapter_info(
+        supported,
+        GraphicsFeatures::MULTIVIEW | GraphicsFeatures::TEXTURE_COMPRESSION_BC,
+    );
+
+    assert_eq!(
+        projected.capabilities.features,
+        GraphicsFeatures::MULTIVIEW
+            | GraphicsFeatures::TEXTURE_COMPRESSION_BC
+            | GraphicsFeatures::IMMEDIATE_DATA
+            | GraphicsFeatures::FLOAT32_FILTERABLE
+            | GraphicsFeatures::COMPARISON_SAMPLERS
+    );
+    assert_eq!(projected.capabilities.formats.len(), 2);
+    assert_eq!(projected.capabilities.formats[0], ordinary_format);
+    assert!(projected
+        .capabilities
+        .formats
+        .iter()
+        .any(|capability| capability.format == TextureFormat::Bc1RgbaUnorm));
+    assert_eq!(projected.name, "Projection fixture");
+    assert_eq!(
+        projected.capabilities.timestamp_period_picoseconds,
+        Fact::exact(1_000)
+    );
 }

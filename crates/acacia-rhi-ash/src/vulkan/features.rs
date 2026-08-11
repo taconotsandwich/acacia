@@ -7,7 +7,7 @@ use ash::vk;
 pub(crate) struct FeatureFacts<'a> {
     pub api_version: u32,
     pub features: vk::PhysicalDeviceFeatures,
-    pub vulkan11_features: vk::PhysicalDeviceVulkan11Features<'a>,
+    pub multiview_features: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12_features: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
     pub limits: vk::PhysicalDeviceLimits,
     pub extension_properties: &'a [vk::ExtensionProperties],
@@ -21,7 +21,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     let FeatureFacts {
         api_version,
         features,
-        vulkan11_features,
+        multiview_features,
         vulkan12_features,
         limits,
         extension_properties,
@@ -39,7 +39,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
         translated |=
             GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
     }
-    if features_enabled(vulkan11_features.multiview) {
+    if features_enabled(multiview_features.multiview) {
         translated |= GraphicsFeatures::MULTIVIEW;
     }
     if features_enabled(features.draw_indirect_first_instance) {
@@ -48,9 +48,12 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     if features_enabled(features.multi_draw_indirect) {
         translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT;
     }
-    if api_version >= vk::API_VERSION_1_2
-        || has_extension(extension_properties, ash::khr::draw_indirect_count::NAME)
-    {
+    let draw_indirect_count = if api_version >= vk::API_VERSION_1_2 {
+        vulkan12_features.is_some_and(|features| features_enabled(features.draw_indirect_count))
+    } else {
+        has_extension(extension_properties, ash::khr::draw_indirect_count::NAME)
+    };
+    if draw_indirect_count && features_enabled(features.multi_draw_indirect) {
         translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
     }
     if features_enabled(features.shader_sampled_image_array_dynamic_indexing) {
@@ -64,7 +67,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     {
         translated |= GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY;
     }
-    if has_extension(extension_properties, ash::ext::depth_clip_control::NAME) {
+    if features_enabled(features.depth_clamp) {
         translated |= GraphicsFeatures::DEPTH_CLIP_CONTROL;
     }
     if limits.max_push_constants_size > 0 {
@@ -92,22 +95,28 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
         translated |= GraphicsFeatures::DUAL_SOURCE_BLENDING;
     }
 
-    if let Some(vulkan12_features) = vulkan12_features {
-        if features_enabled(vulkan12_features.descriptor_binding_partially_bound) {
-            translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-        }
-        if features_enabled(vulkan12_features.shader_sampled_image_array_non_uniform_indexing)
-            && features_enabled(vulkan12_features.shader_storage_buffer_array_non_uniform_indexing)
-        {
-            translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
-        }
-        if features_enabled(vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing)
-            && features_enabled(vulkan12_features.shader_storage_image_array_non_uniform_indexing)
-        {
-            translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
-        }
-        if features_enabled(vulkan12_features.shader_float16) {
-            translated |= GraphicsFeatures::SHADER_F16;
+    if api_version >= vk::API_VERSION_1_2 {
+        if let Some(vulkan12_features) = vulkan12_features {
+            if features_enabled(vulkan12_features.descriptor_binding_partially_bound) {
+                translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+            }
+            if features_enabled(vulkan12_features.shader_sampled_image_array_non_uniform_indexing)
+                && features_enabled(
+                    vulkan12_features.shader_storage_buffer_array_non_uniform_indexing,
+                )
+            {
+                translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
+            }
+            if features_enabled(vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing)
+                && features_enabled(
+                    vulkan12_features.shader_storage_image_array_non_uniform_indexing,
+                )
+            {
+                translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
+            }
+            if features_enabled(vulkan12_features.shader_float16) {
+                translated |= GraphicsFeatures::SHADER_F16;
+            }
         }
     }
 
@@ -140,7 +149,7 @@ mod tests {
         FeatureFacts {
             api_version: vk::API_VERSION_1_1,
             features: vk::PhysicalDeviceFeatures::default(),
-            vulkan11_features: vk::PhysicalDeviceVulkan11Features::default(),
+            multiview_features: vk::PhysicalDeviceMultiviewFeatures::default(),
             vulkan12_features: None,
             limits: vk::PhysicalDeviceLimits::default(),
             extension_properties,
@@ -162,21 +171,19 @@ mod tests {
             .texture_compression_etc2(true)
             .texture_compression_astc_ldr(true)
             .image_cube_array(true)
+            .depth_clamp(true)
             .dual_src_blend(true);
-        let vulkan11_features = vk::PhysicalDeviceVulkan11Features::default().multiview(true);
+        let multiview_features = vk::PhysicalDeviceMultiviewFeatures::default().multiview(true);
         let limits = vk::PhysicalDeviceLimits {
             timestamp_compute_and_graphics: vk::TRUE,
             max_push_constants_size: 128,
             ..Default::default()
         };
-        let extension_properties = [
-            extension(ash::khr::draw_indirect_count::NAME),
-            extension(ash::ext::depth_clip_control::NAME),
-        ];
+        let extension_properties = [extension(ash::khr::draw_indirect_count::NAME)];
 
         let translated = graphics_features(&FeatureFacts {
             features,
-            vulkan11_features,
+            multiview_features,
             limits,
             float32_filterable: true,
             texture_format_16bit_norm: true,
@@ -216,10 +223,12 @@ mod tests {
             .shader_storage_buffer_array_non_uniform_indexing(true)
             .shader_uniform_buffer_array_non_uniform_indexing(true)
             .shader_storage_image_array_non_uniform_indexing(true)
-            .shader_float16(true);
+            .shader_float16(true)
+            .draw_indirect_count(true);
 
         let translated = graphics_features(&FeatureFacts {
             api_version: vk::API_VERSION_1_2,
+            features: vk::PhysicalDeviceFeatures::default().multi_draw_indirect(true),
             vulkan12_features: Some(vulkan12_features),
             ..baseline(&[])
         });
@@ -236,12 +245,36 @@ mod tests {
     }
 
     #[test]
+    fn draw_count_requires_count_support_and_native_multi_draw() {
+        let extension_properties = [extension(ash::khr::draw_indirect_count::NAME)];
+        let missing_count = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
+            features: vk::PhysicalDeviceFeatures::default().multi_draw_indirect(true),
+            vulkan12_features: Some(vk::PhysicalDeviceVulkan12Features::default()),
+            ..baseline(&extension_properties)
+        });
+        let missing_multi_draw = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
+            vulkan12_features: Some(
+                vk::PhysicalDeviceVulkan12Features::default().draw_indirect_count(true),
+            ),
+            ..baseline(&extension_properties)
+        });
+        let extension_without_multi_draw = graphics_features(&baseline(&extension_properties));
+
+        assert!(!missing_count.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
+        assert!(!missing_multi_draw.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
+        assert!(!extension_without_multi_draw.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
+    }
+
+    #[test]
     fn non_uniform_index_features_require_both_vulkan_capabilities() {
         let vulkan12_features = vk::PhysicalDeviceVulkan12Features::default()
             .shader_sampled_image_array_non_uniform_indexing(true)
             .shader_storage_image_array_non_uniform_indexing(true);
 
         let translated = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
             vulkan12_features: Some(vulkan12_features),
             ..baseline(&[])
         });

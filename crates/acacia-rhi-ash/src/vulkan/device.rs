@@ -10,6 +10,7 @@ use acacia_rhi::{table::Table, AdapterInfo, GraphicsFeatures, ObjectKind, RhiErr
 use ash::vk;
 
 use super::{
+    adapter::project_adapter_info,
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
@@ -58,7 +59,7 @@ impl VulkanDevice {
                 .raw()
                 .get_physical_device_properties(physical_device)
         };
-        let api_version = properties.api_version;
+        let api_version = instance.effective_api_version(properties.api_version);
         // SAFETY: both queries use a physical device advertised by the retained instance and
         // return fixed-size values with no borrowed Vulkan storage.
         let physical_features =
@@ -95,10 +96,9 @@ impl VulkanDevice {
         let queue_create_infos = [queue_create_info];
         let EnabledFeatures {
             core,
-            mut vulkan11,
+            mut multiview,
             mut vulkan12,
-            mut depth_clip_control,
-        } = enabled_features(selected_features, api_version, sampler_anisotropy);
+        } = enabled_features(selected_features, api_version, physical_features);
         let extension_names =
             device_extensions(selected_features, api_version, &extension_properties);
         let extension_name_ptrs: Vec<*const c_char> =
@@ -108,11 +108,8 @@ impl VulkanDevice {
             .queue_create_infos(&queue_create_infos)
             .enabled_extension_names(&extension_name_ptrs)
             .enabled_features(&core)
-            .push_next(&mut vulkan11);
+            .push_next(&mut multiview);
         if let Some(features) = vulkan12.as_mut() {
-            create_info = create_info.push_next(features);
-        }
-        if let Some(features) = depth_clip_control.as_mut() {
             create_info = create_info.push_next(features);
         }
 
@@ -146,7 +143,7 @@ impl VulkanDevice {
             textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
-            adapter,
+            adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
             owner,
         })

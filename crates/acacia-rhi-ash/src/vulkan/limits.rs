@@ -3,7 +3,7 @@ use ash::vk;
 
 pub(crate) fn graphics_limits(
     limits: vk::PhysicalDeviceLimits,
-    vulkan11_properties: vk::PhysicalDeviceVulkan11Properties<'_>,
+    multiview_properties: vk::PhysicalDeviceMultiviewProperties<'_>,
     descriptor_indexing_properties: Option<vk::PhysicalDeviceVulkan12Properties<'_>>,
     multiview_supported: bool,
 ) -> GraphicsLimits {
@@ -66,7 +66,7 @@ pub(crate) fn graphics_limits(
         max_immediate_data_size: limits.max_push_constants_size,
         max_non_sampler_bindings: limits.max_per_stage_resources,
         max_multiview_view_count: if multiview_supported {
-            vulkan11_properties.max_multiview_view_count
+            multiview_properties.max_multiview_view_count
         } else {
             1
         },
@@ -123,7 +123,7 @@ mod tests {
             ..Default::default()
         };
 
-        let vulkan11_properties = vk::PhysicalDeviceVulkan11Properties {
+        let multiview_properties = vk::PhysicalDeviceMultiviewProperties {
             max_multiview_view_count: 6,
             ..Default::default()
         };
@@ -135,7 +135,7 @@ mod tests {
 
         let translated = graphics_limits(
             limits,
-            vulkan11_properties,
+            multiview_properties,
             Some(descriptor_indexing_properties),
             true,
         );
@@ -161,7 +161,7 @@ mod tests {
     fn unavailable_descriptor_indexing_and_multiview_use_conservative_limits() {
         let translated = graphics_limits(
             vk::PhysicalDeviceLimits::default(),
-            vk::PhysicalDeviceVulkan11Properties {
+            vk::PhysicalDeviceMultiviewProperties {
                 max_multiview_view_count: 8,
                 ..Default::default()
             },

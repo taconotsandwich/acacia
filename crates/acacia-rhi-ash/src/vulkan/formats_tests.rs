@@ -348,6 +348,30 @@ fn a_compressed_family_is_omitted_wholesale_when_its_device_feature_is_off() {
 }
 
 #[test]
+fn astc_hdr_is_omitted_until_its_extension_feature_is_negotiated() {
+    let probe = probe_format_capabilities(
+        EVERY_COMPRESSION,
+        &sample_count_limits(vk::SampleCountFlags::TYPE_1),
+        |_| optimal(SAMPLED),
+    );
+
+    assert!(probe.capabilities.iter().any(|capability| {
+        capability.format
+            == TextureFormat::Astc {
+                block: AstcBlock::B4x4,
+                channel: AstcChannel::Unorm,
+            }
+    }));
+    assert!(!probe.capabilities.iter().any(|capability| matches!(
+        capability.format,
+        TextureFormat::Astc {
+            channel: AstcChannel::Hdr,
+            ..
+        }
+    )));
+}
+
+#[test]
 fn a_depth_format_stays_out_when_no_candidate_can_be_an_attachment() {
     let probe = probe_format_capabilities(
         EVERY_COMPRESSION,

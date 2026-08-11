@@ -30,15 +30,14 @@ pub(super) fn select_queue_family(
 
 pub(super) struct EnabledFeatures<'a> {
     pub core: vk::PhysicalDeviceFeatures,
-    pub vulkan11: vk::PhysicalDeviceVulkan11Features<'a>,
+    pub multiview: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
-    pub depth_clip_control: Option<vk::PhysicalDeviceDepthClipControlFeaturesEXT<'a>>,
 }
 
 pub(super) fn enabled_features(
     selected: GraphicsFeatures,
     api_version: u32,
-    sampler_anisotropy: bool,
+    supported_core: vk::PhysicalDeviceFeatures,
 ) -> EnabledFeatures<'static> {
     let storage_resource_binding_array =
         selected.contains(GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY);
@@ -63,8 +62,15 @@ pub(super) fn enabled_features(
         .texture_compression_astc_ldr(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_ASTC))
         .image_cube_array(selected.contains(GraphicsFeatures::CUBE_ARRAY_TEXTURES))
         .dual_src_blend(selected.contains(GraphicsFeatures::DUAL_SOURCE_BLENDING))
-        .sampler_anisotropy(sampler_anisotropy);
-    let vulkan11 = vk::PhysicalDeviceVulkan11Features::default()
+        .depth_clamp(selected.contains(GraphicsFeatures::DEPTH_CLIP_CONTROL))
+        .sampler_anisotropy(supported_core.sampler_anisotropy != vk::FALSE)
+        .independent_blend(supported_core.independent_blend != vk::FALSE)
+        .depth_bias_clamp(supported_core.depth_bias_clamp != vk::FALSE)
+        .vertex_pipeline_stores_and_atomics(
+            supported_core.vertex_pipeline_stores_and_atomics != vk::FALSE,
+        )
+        .fragment_stores_and_atomics(supported_core.fragment_stores_and_atomics != vk::FALSE);
+    let multiview = vk::PhysicalDeviceMultiviewFeatures::default()
         .multiview(selected.contains(GraphicsFeatures::MULTIVIEW));
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
         Some(
@@ -84,25 +90,18 @@ pub(super) fn enabled_features(
     } else {
         None
     };
-    let depth_clip_control = selected
-        .contains(GraphicsFeatures::DEPTH_CLIP_CONTROL)
-        .then_some(
-            vk::PhysicalDeviceDepthClipControlFeaturesEXT::default().depth_clip_control(true),
-        );
-
     // Both timestamp bits come from the timestamp_compute_and_graphics limit, not a feature.
     // IMMEDIATE_DATA uses core Vulkan push constants, which have no feature bit.
     // Below 1.2, MULTI_DRAW_INDIRECT_COUNT has no feature structure; its extension enables it.
     // FLOAT32_FILTERABLE and TEXTURE_FORMAT_16BIT_NORM are format-table facts.
     // COMPARISON_SAMPLERS and TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES are core behavior.
     // ADDRESS_MODE_CLAMP_TO_ZERO and ADDRESS_MODE_CLAMP_TO_BORDER are core behavior.
-    // Sampler anisotropy is enabled whenever native support exists because a valid sampler
-    // descriptor may request it without selecting a separate RHI feature.
+    // Native core bits with no RHI toggle are enabled whenever supported because otherwise-valid
+    // resource and pipeline descriptors can require them.
     EnabledFeatures {
         core,
-        vulkan11,
+        multiview,
         vulkan12,
-        depth_clip_control,
     }
 }
 
@@ -122,14 +121,10 @@ pub(super) fn device_extensions(
     }
     if selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
         && api_version < vk::API_VERSION_1_2
-        && has_extension(available, ash::khr::draw_indirect_count::NAME)
     {
+        // The advertised 1.1 feature requires this extension, so a validated
+        // selection is sufficient proof that it is available.
         extensions.push(ash::khr::draw_indirect_count::NAME);
-    }
-    if selected.contains(GraphicsFeatures::DEPTH_CLIP_CONTROL)
-        && has_extension(available, ash::ext::depth_clip_control::NAME)
-    {
-        extensions.push(ash::ext::depth_clip_control::NAME);
     }
 
     extensions
@@ -161,11 +156,12 @@ mod tests {
         api_version: u32,
         extension_properties: &[vk::ExtensionProperties],
     ) -> GraphicsFeatures {
-        let enabled = enabled_features(selected, api_version, false);
+        let enabled =
+            enabled_features(selected, api_version, vk::PhysicalDeviceFeatures::default());
         graphics_features(&FeatureFacts {
             api_version,
             features: enabled.core,
-            vulkan11_features: enabled.vulkan11,
+            multiview_features: enabled.multiview,
             vulkan12_features: enabled.vulkan12,
             limits: vk::PhysicalDeviceLimits::default(),
             extension_properties,
@@ -213,8 +209,12 @@ mod tests {
     }
 
     #[test]
-    fn empty_selection_uses_default_feature_structures_for_vulkan11() {
-        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, false);
+    fn empty_selection_uses_default_multiview_structure_for_vulkan11() {
+        let enabled = enabled_features(
+            GraphicsFeatures::empty(),
+            vk::API_VERSION_1_1,
+            vk::PhysicalDeviceFeatures::default(),
+        );
         let mapped_core = [
             enabled.core.draw_indirect_first_instance,
             enabled.core.multi_draw_indirect,
@@ -227,12 +227,17 @@ mod tests {
             enabled.core.texture_compression_astc_ldr,
             enabled.core.image_cube_array,
             enabled.core.dual_src_blend,
+            enabled.core.depth_clamp,
+            enabled.core.sampler_anisotropy,
+            enabled.core.independent_blend,
+            enabled.core.depth_bias_clamp,
+            enabled.core.vertex_pipeline_stores_and_atomics,
+            enabled.core.fragment_stores_and_atomics,
         ];
 
-        assert_eq!(mapped_core, [vk::FALSE; 11]);
-        assert_eq!(enabled.vulkan11.multiview, vk::FALSE);
+        assert_eq!(mapped_core, [vk::FALSE; 17]);
+        assert_eq!(enabled.multiview.multiview, vk::FALSE);
         assert!(enabled.vulkan12.is_none());
-        assert!(enabled.depth_clip_control.is_none());
     }
 
     #[test]
@@ -243,7 +248,11 @@ mod tests {
             | GraphicsFeatures::SHADER_F16
             | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
 
-        let enabled = enabled_features(selected, vk::API_VERSION_1_1, false);
+        let enabled = enabled_features(
+            selected,
+            vk::API_VERSION_1_1,
+            vk::PhysicalDeviceFeatures::default(),
+        );
 
         assert!(enabled.vulkan12.is_none());
     }
@@ -254,7 +263,11 @@ mod tests {
             | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
 
-        let enabled = enabled_features(selected, vk::API_VERSION_1_2, false);
+        let enabled = enabled_features(
+            selected,
+            vk::API_VERSION_1_2,
+            vk::PhysicalDeviceFeatures::default(),
+        );
         let vulkan12 = enabled
             .vulkan12
             .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
@@ -286,22 +299,20 @@ mod tests {
     }
 
     #[test]
-    fn depth_clip_control_structure_tracks_selected_feature() {
-        let disabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, false);
+    fn depth_clip_control_tracks_the_core_depth_clamp_feature() {
+        let disabled = enabled_features(
+            GraphicsFeatures::empty(),
+            vk::API_VERSION_1_1,
+            vk::PhysicalDeviceFeatures::default(),
+        );
         let enabled = enabled_features(
             GraphicsFeatures::DEPTH_CLIP_CONTROL,
             vk::API_VERSION_1_1,
-            false,
+            vk::PhysicalDeviceFeatures::default().depth_clamp(true),
         );
 
-        assert!(disabled.depth_clip_control.is_none());
-        assert_eq!(
-            enabled
-                .depth_clip_control
-                .expect("the selected extension feature has a feature structure")
-                .depth_clip_control,
-            vk::TRUE
-        );
+        assert_eq!(disabled.core.depth_clamp, vk::FALSE);
+        assert_eq!(enabled.core.depth_clamp, vk::TRUE);
     }
 
     #[test]
@@ -309,7 +320,6 @@ mod tests {
         let available = [
             extension(ash::khr::swapchain::NAME),
             extension(ash::khr::draw_indirect_count::NAME),
-            extension(ash::ext::depth_clip_control::NAME),
         ];
 
         assert_eq!(
@@ -342,10 +352,7 @@ mod tests {
                 vk::API_VERSION_1_1,
                 &available,
             ),
-            vec![
-                ash::khr::swapchain::NAME,
-                ash::ext::depth_clip_control::NAME,
-            ]
+            vec![ash::khr::swapchain::NAME]
         );
     }
 
@@ -360,10 +367,12 @@ mod tests {
             | GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES
             | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO
             | GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER;
+        let counted_multi_draw =
+            GraphicsFeatures::MULTI_DRAW_INDIRECT | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
         let draw_count = enabled_features(
-            GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
+            counted_multi_draw,
             vk::API_VERSION_1_2,
-            false,
+            vk::PhysicalDeviceFeatures::default(),
         )
         .vulkan12
         .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
@@ -381,14 +390,17 @@ mod tests {
                         vec![extension(ash::khr::draw_indirect_count::NAME)],
                     )
                 } else if selected == GraphicsFeatures::DEPTH_CLIP_CONTROL {
-                    (
-                        vk::API_VERSION_1_1,
-                        vec![extension(ash::ext::depth_clip_control::NAME)],
-                    )
+                    (vk::API_VERSION_1_1, Vec::new())
                 } else {
                     (vk::API_VERSION_1_2, Vec::new())
                 };
-            let translated = translated_features(selected, api_version, &extension_properties);
+            let native_selection = if selected == GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT {
+                selected | GraphicsFeatures::MULTI_DRAW_INDIRECT
+            } else {
+                selected
+            };
+            let translated =
+                translated_features(native_selection, api_version, &extension_properties);
 
             assert!(
                 translated.contains(selected),
@@ -398,9 +410,19 @@ mod tests {
     }
 
     #[test]
-    fn sampler_anisotropy_is_enabled_for_resource_creation_when_supported() {
-        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, true);
+    fn supported_untoggled_core_features_are_enabled_for_valid_native_operations() {
+        let supported = vk::PhysicalDeviceFeatures::default()
+            .sampler_anisotropy(true)
+            .independent_blend(true)
+            .depth_bias_clamp(true)
+            .vertex_pipeline_stores_and_atomics(true)
+            .fragment_stores_and_atomics(true);
+        let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, supported);
 
         assert_eq!(enabled.core.sampler_anisotropy, vk::TRUE);
+        assert_eq!(enabled.core.independent_blend, vk::TRUE);
+        assert_eq!(enabled.core.depth_bias_clamp, vk::TRUE);
+        assert_eq!(enabled.core.vertex_pipeline_stores_and_atomics, vk::TRUE);
+        assert_eq!(enabled.core.fragment_stores_and_atomics, vk::TRUE);
     }
 }
