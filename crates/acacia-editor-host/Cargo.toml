@@ -53,7 +53,7 @@ editor-package-acacia-behavior = []
 editor-package-acacia-cameras = []
 editor-package-acacia-cloth = []
 editor-package-acacia-collections = []
-editor-package-acacia-compute = []
+editor-package-acacia-compute = ["acacia-shader/compute"]
 editor-package-acacia-editor = ["dep:acacia-editor", "dep:acacia-editor-protocol"]
 editor-package-acacia-graph = ["dep:acacia-graph"]
 editor-package-acacia-http = []
@@ -75,7 +75,6 @@ editor-package-acacia-networking = []
 editor-package-acacia-particles2d = []
 editor-package-acacia-particles3d = []
 editor-package-acacia-physics2d = [
-    "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-tilemap?/physics-2d",
 ]
@@ -155,7 +154,6 @@ acacia-navigation-core = { path = "../acacia-navigation-core", features = ["auth
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
-acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-profiler = { path = "../acacia-profiler" }
