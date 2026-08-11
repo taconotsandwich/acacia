@@ -7,6 +7,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::{
     dispatch_controls_then, ActiveManagedDispatchSerial, DispatchControlBatch,
 };
+use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_fatal::{EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
@@ -37,12 +38,14 @@ enum DetachAccess {
 
 #[no_mangle]
 pub extern "C" fn acacia_script_detach(entity: FfiEntity, type_id: FfiScriptTypeId) -> StatusCode {
-    tracing::trace!(
-        "acacia_script_detach called entity={:?} type_id={:?}",
-        entity,
-        type_id
-    );
-    detach_from_bound_world(entity, type_id, true)
+    CommandStatusScope::capture(|| {
+        tracing::trace!(
+            "acacia_script_detach called entity={:?} type_id={:?}",
+            entity,
+            type_id
+        );
+        detach_from_bound_world(entity, type_id, true)
+    })
 }
 
 /// # Safety

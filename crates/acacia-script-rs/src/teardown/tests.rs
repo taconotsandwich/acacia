@@ -8,9 +8,11 @@
 //! asserting the `OnDisable`-then-`OnDestroy`-then-column-drop ordering, the
 //! `lifecycle_active` gate on `OnDisable`, panic isolation, and state pruning.
 
+use std::cell::Cell;
 use std::sync::{Arc, Mutex};
 
 use acacia_ecs::{Entity, World};
+use acacia_scripting_core::{FfiEntity, StatusCode};
 
 use super::install_native_script_teardown_observer;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
@@ -39,6 +41,11 @@ fn tracked(world: &World) -> usize {
     world
         .get_resource::<NativeScriptStates>()
         .map_or(0, |s| s.tracked())
+}
+
+thread_local! {
+    static BLOCKING_PROTOTYPE: Cell<Option<Entity>> = const { Cell::new(None) };
+    static INSTANTIATE_FAILURE: Cell<Option<StatusCode>> = const { Cell::new(None) };
 }
 
 // ---- Fixture: OnDisable -> OnDestroy -> Drop, on a live instance ------------
@@ -234,6 +241,90 @@ fn destroy_via_script_ctx_flushes_teardown_exactly_once() {
         "OnDestroy fired exactly once"
     );
     assert_eq!(tracked(&world), 0);
+}
+
+struct UnclonablePrototypeComponent;
+
+#[derive(Default, Clone)]
+struct TeardownInstantiator;
+nofields!(TeardownInstantiator);
+impl OnDestroy for TeardownInstantiator {
+    fn on_destroy(&mut self, cx: &mut ScriptCtx) {
+        let prototype = BLOCKING_PROTOTYPE.with(Cell::get).expect("prototype set");
+        let failure = cx.instantiate(prototype).err();
+        INSTANTIATE_FAILURE.with(|status| status.set(failure));
+    }
+}
+
+#[test]
+fn node_destroy_reports_teardown_instantiate_preflight_failure() {
+    BLOCKING_PROTOTYPE.with(|prototype| prototype.set(None));
+    INSTANTIATE_FAILURE.with(|status| status.set(None));
+
+    let records = [record!(
+        TeardownInstantiator,
+        "test_game::TeardownInstantiator"
+    )];
+    let mut registry = registry_of(&records);
+    let mut world = world_with_columns(&mut registry);
+    let registry = Arc::new(registry);
+    install_native_script_teardown_observer(&mut world, Arc::clone(&registry));
+
+    let (prototype, blocker_child, doomed) = {
+        let world_guard =
+            acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+                .expect("world pointer must install");
+        let prototype =
+            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        let blocker_child =
+            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        let doomed =
+            Entity::from(acacia_scripting_ffi::ffi::node::acacia_node_create_with_dimension(0));
+        drop(world_guard);
+        (prototype, blocker_child, doomed)
+    };
+    world.register_component::<UnclonablePrototypeComponent>("UnclonablePrototypeComponent");
+    world.add_component(blocker_child, UnclonablePrototypeComponent);
+    world.set_parent(blocker_child, prototype);
+    BLOCKING_PROTOTYPE.with(|stored| stored.set(Some(prototype)));
+
+    stage(
+        &mut world,
+        doomed,
+        &[("test_game::TeardownInstantiator", b"", true)],
+    );
+    assert_eq!(
+        attach_pending_native_scripts(&mut world, &registry).attached,
+        1
+    );
+    let before_entities = world.all_entities().collect::<Vec<_>>();
+
+    let world_guard =
+        acacia_scripting_core::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
+            .expect("world pointer must install");
+    let status = acacia_scripting_ffi::ffi::node::acacia_node_destroy(FfiEntity::from(doomed));
+    drop(world_guard);
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(
+        INSTANTIATE_FAILURE.with(Cell::get),
+        Some(StatusCode::InvalidArgument)
+    );
+    let error = acacia_scripting_core::error_buffer::peek_last_error();
+    assert!(error.contains("UnclonablePrototypeComponent"));
+    assert!(error.contains("World::register_clonable_component"));
+    assert!(world.is_alive(prototype));
+    assert!(world.is_alive(blocker_child));
+    assert!(!world.is_alive(doomed));
+    assert_eq!(
+        world.all_entities().collect::<Vec<_>>(),
+        before_entities
+            .into_iter()
+            .filter(|entity| *entity != doomed)
+            .collect::<Vec<_>>()
+    );
+    BLOCKING_PROTOTYPE.with(|prototype| prototype.set(None));
+    INSTANTIATE_FAILURE.with(|status| status.set(None));
 }
 
 // ---- Fixture: teardown via delayed-destroy expiry --------------------------

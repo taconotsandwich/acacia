@@ -1,6 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::DispatchControlBatch;
+use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{
     DispatchAttachmentEntry, DispatchLifecycleEntry, ScriptDispatchControl,
@@ -88,36 +89,38 @@ pub extern "C" fn acacia_script_set_enabled(
     attachment_identity: u64,
     enabled: FfiBool,
 ) -> StatusCode {
-    tracing::trace!(
-        "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",
-        entity,
-        type_id,
-        attachment_identity,
-        enabled
-    );
-    let (world, dispatch) = match with_world_mut(|world| {
-        set_enabled_storage(world, entity, type_id, attachment_identity, enabled)
-            .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
-    }) {
-        Some(Ok(result)) => result,
-        Some(Err(status)) => return status,
-        None => {
-            set_last_error("no world pointer set");
-            return StatusCode::InternalError;
+    CommandStatusScope::capture(|| {
+        tracing::trace!(
+            "acacia_script_set_enabled called entity={:?} type_id={:?} attachment_identity={:?} enabled={:?}",
+            entity,
+            type_id,
+            attachment_identity,
+            enabled
+        );
+        let (world, dispatch) = match with_world_mut(|world| {
+            set_enabled_storage(world, entity, type_id, attachment_identity, enabled)
+                .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
+        }) {
+            Some(Ok(result)) => result,
+            Some(Err(status)) => return status,
+            None => {
+                set_last_error("no world pointer set");
+                return StatusCode::InternalError;
+            }
+        };
+        if let Some(mut dispatch) = dispatch {
+            let leading_controls = std::mem::take(&mut dispatch.leading_controls);
+            let wave = std::mem::take(&mut dispatch.wave);
+            let accepted =
+                dispatch_lifecycle_transition(unsafe { &mut *world }, leading_controls, &[wave]);
+            if !accepted {
+                rollback_enabled_storage(unsafe { &mut *world }, &dispatch);
+                set_last_error("managed script enabled lifecycle dispatch was rejected");
+                return StatusCode::InternalError;
+            }
         }
-    };
-    if let Some(mut dispatch) = dispatch {
-        let leading_controls = std::mem::take(&mut dispatch.leading_controls);
-        let wave = std::mem::take(&mut dispatch.wave);
-        let accepted =
-            dispatch_lifecycle_transition(unsafe { &mut *world }, leading_controls, &[wave]);
-        if !accepted {
-            rollback_enabled_storage(unsafe { &mut *world }, &dispatch);
-            set_last_error("managed script enabled lifecycle dispatch was rejected");
-            return StatusCode::InternalError;
-        }
-    }
-    StatusCode::Ok
+        StatusCode::Ok
+    })
 }
 
 fn set_enabled_storage(

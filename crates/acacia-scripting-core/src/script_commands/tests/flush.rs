@@ -75,6 +75,22 @@ fn taking_world_commands_preserves_queue_capacity() {
 }
 
 #[test]
+fn nested_command_status_scope_does_not_poison_outer_scope() {
+    struct UnclonableComponent;
+
+    let mut world = setup();
+    world.register_component::<UnclonableComponent>("UnclonableComponent");
+    let source = world.spawn();
+    world.add_component(source, UnclonableComponent);
+
+    let outer = CommandStatusScope::enter();
+    let inner_status = CommandStatusScope::capture(|| preflight_recursive_clone(&world, source));
+
+    assert_eq!(inner_status, StatusCode::InvalidArgument);
+    assert_eq!(outer.finish(StatusCode::Ok), StatusCode::Ok);
+}
+
+#[test]
 fn flush_despawn_defers_until_flush() {
     let mut world = setup();
     let entity = world.spawn();
@@ -339,6 +355,58 @@ fn flush_clone_recursive_into_reserved_root() {
         world.has_component_by_id(root, comp_id),
         "the prototype is cloned onto the reserved root at flush"
     );
+}
+
+#[test]
+fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
+    struct UnclonableComponent;
+
+    let mut world = setup();
+    world.register_component::<UnclonableComponent>("UnclonableComponent");
+    let proto = world.spawn();
+    let child = world.spawn();
+    world.add_component(child, UnclonableComponent);
+    world.set_parent(child, proto);
+    let root = world.reserve_entity();
+    let before_entities = world.all_entities().collect::<Vec<_>>();
+
+    push_command(CoreCommand::CloneRecursiveInto {
+        source: proto,
+        root,
+    });
+    let status = flush_core_commands(&mut world);
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert!(
+        !world.is_alive(root),
+        "the rejected reservation is recycled"
+    );
+    assert_eq!(
+        world.all_entities().collect::<Vec<_>>(),
+        before_entities
+            .into_iter()
+            .filter(|entity| *entity != root)
+            .collect::<Vec<_>>()
+    );
+    let error = crate::error_buffer::peek_last_error();
+    assert!(error.contains("UnclonableComponent"));
+    assert!(error.contains("World::register_clonable_component"));
+}
+
+#[test]
+fn flush_clone_recursive_into_recycles_root_when_source_died_earlier() {
+    let mut world = setup();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+
+    push_command(CoreCommand::Despawn(source));
+    push_command(CoreCommand::CloneRecursiveInto { source, root });
+    let status = flush_core_commands(&mut world);
+
+    assert_eq!(status, StatusCode::EntityDead);
+    assert!(!world.is_alive(source));
+    assert!(!world.is_alive(root));
+    assert!(crate::error_buffer::peek_last_error().contains("cannot clone dead source entity"));
 }
 
 #[test]

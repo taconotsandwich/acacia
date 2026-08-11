@@ -2,9 +2,14 @@
 use glam::Vec2;
 
 use super::CoreCommand;
+use crate::status::StatusCode;
 
 /// Apply a vector of core commands to the world.
-pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) {
+pub fn apply_core_commands(
+    world: &mut acacia_ecs::World,
+    commands: Vec<CoreCommand>,
+) -> StatusCode {
+    let mut first_error = StatusCode::Ok;
     for cmd in commands {
         match cmd {
             #[cfg(feature = "managed")]
@@ -78,8 +83,26 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 // Both must still be alive at flush: the prototype may have been
                 // destroyed and the reserved root may have been destroyed by an
                 // earlier command in this same drain.
-                if world.is_alive(source) && world.is_alive(root) {
-                    world.clone_entity_recursive_into(source, root);
+                if world.is_alive(root) && !world.is_alive(source) {
+                    let status = StatusCode::EntityDead;
+                    super::record_command_failure(
+                        status,
+                        format!("cannot clone dead source entity {source:?}"),
+                    );
+                    let _ = world.despawn(root);
+                    if first_error == StatusCode::Ok {
+                        first_error = status;
+                    }
+                } else if world.is_alive(source) && world.is_alive(root) {
+                    let status = super::preflight_recursive_clone(world, source);
+                    if status == StatusCode::Ok {
+                        world.clone_entity_recursive_into(source, root);
+                    } else {
+                        let _ = world.despawn(root);
+                        if first_error == StatusCode::Ok {
+                            first_error = status;
+                        }
+                    }
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
@@ -198,4 +221,5 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
             }
         }
     }
+    first_error
 }

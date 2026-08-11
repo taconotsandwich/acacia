@@ -19,6 +19,7 @@
 use acacia_ecs::Entity;
 use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
 use acacia_scripting_core::script_teardown;
+use acacia_scripting_core::StatusCode;
 
 use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
 
@@ -47,18 +48,25 @@ impl ScriptCtx {
     /// raises the designed structural violation ([`INSTANTIATE_GUIDANCE`]),
     /// pointing the author at a world-exclusive callback or at making the script
     /// exclusive.
-    pub fn instantiate(&mut self, prototype: Entity) -> Entity {
+    pub fn instantiate(&mut self, prototype: Entity) -> Result<Entity, StatusCode> {
         // Declared arm: a designed violation with actionable guidance. Raised
         // before any allocator touch, so nothing is half-done.
         if let Some(view) = self.declared_view() {
             view.structural_violation("instantiate", INSTANTIATE_GUIDANCE);
+        }
+        let status = script_commands::preflight_recursive_clone(
+            self.whole_world_ref("instantiate"),
+            prototype,
+        );
+        if status != StatusCode::Ok {
+            return Err(status);
         }
         let root = self.whole_world_mut("instantiate").reserve_entity();
         self.enqueue(CoreCommand::CloneRecursiveInto {
             source: prototype,
             root,
         });
-        root
+        Ok(root)
     }
 
     /// Reparent `node` under `parent`. Deferred like every command here; the

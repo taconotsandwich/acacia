@@ -38,6 +38,7 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary" }
+acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 # The parallel-runner tests query the size of the same global rayon pool the
 # schedule executor dispatches on, to guard the real-overlap rendezvous assert.
 rayon = { workspace = true }

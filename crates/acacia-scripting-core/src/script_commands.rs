@@ -1,4 +1,6 @@
 use std::cell::{Cell, RefCell};
+use std::marker::PhantomData;
+use std::rc::Rc;
 
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use crate::types::FfiTransform2D;
@@ -7,6 +9,9 @@ use crate::types::FfiTransform3D;
 #[cfg(feature = "managed")]
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
+
+use crate::error_buffer::set_last_error;
+use crate::status::StatusCode;
 
 #[cfg(feature = "managed")]
 #[path = "script_commands/overlays.rs"]
@@ -145,12 +150,107 @@ pub enum CoreCommand {
 thread_local! {
     static DEFERRED_DEPTH: Cell<u32> = const { Cell::new(0) };
     static COMMANDS: RefCell<Vec<CoreCommand>> = const { RefCell::new(Vec::new()) };
+    static COMMAND_STATUS_SCOPES: RefCell<Vec<CapturedCommandStatus>> = const { RefCell::new(Vec::new()) };
     #[cfg(feature = "managed")]
     static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
 
 #[cfg(feature = "managed")]
 pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
+
+struct CapturedCommandStatus {
+    status: StatusCode,
+    error: Option<String>,
+}
+
+/// Collect deferred command failures for an enclosing status-returning call.
+#[doc(hidden)]
+pub struct CommandStatusScope {
+    active: bool,
+    _not_send: PhantomData<Rc<()>>,
+}
+
+impl CommandStatusScope {
+    pub fn enter() -> Self {
+        COMMAND_STATUS_SCOPES.with(|scopes| {
+            scopes.borrow_mut().push(CapturedCommandStatus {
+                status: StatusCode::Ok,
+                error: None,
+            });
+        });
+        Self {
+            active: true,
+            _not_send: PhantomData,
+        }
+    }
+
+    pub fn capture(operation: impl FnOnce() -> StatusCode) -> StatusCode {
+        let scope = Self::enter();
+        scope.finish(operation())
+    }
+
+    pub fn finish(mut self, status: StatusCode) -> StatusCode {
+        self.active = false;
+        let captured = COMMAND_STATUS_SCOPES.with(|scopes| {
+            scopes
+                .borrow_mut()
+                .pop()
+                .expect("command status scope stack underflow")
+        });
+        if status == StatusCode::Ok {
+            if let Some(error) = captured.error {
+                set_last_error(&error);
+            }
+            captured.status
+        } else {
+            status
+        }
+    }
+}
+
+impl Drop for CommandStatusScope {
+    fn drop(&mut self) {
+        if self.active {
+            let popped = COMMAND_STATUS_SCOPES.with(|scopes| scopes.borrow_mut().pop());
+            debug_assert!(popped.is_some(), "command status scope stack underflow");
+        }
+    }
+}
+
+fn record_command_failure(status: StatusCode, error: String) {
+    COMMAND_STATUS_SCOPES.with(|scopes| {
+        let mut scopes = scopes.borrow_mut();
+        match scopes.last_mut() {
+            None => set_last_error(&error),
+            Some(captured) if captured.status == StatusCode::Ok => {
+                set_last_error(&error);
+                captured.status = status;
+                captured.error = Some(error);
+            }
+            Some(_) => {}
+        }
+    });
+}
+
+/// Validate that a recursive clone can run without missing component clone glue.
+pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> StatusCode {
+    if !world.is_alive(source) {
+        let error = format!("cannot clone dead source entity {source:?}");
+        record_command_failure(StatusCode::EntityDead, error);
+        return StatusCode::EntityDead;
+    }
+
+    let Some(blocker) = world.recursive_clone_blocker(source) else {
+        return StatusCode::Ok;
+    };
+
+    let error = format!(
+        "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
+        blocker.component_name, blocker.entity
+    );
+    record_command_failure(StatusCode::InvalidArgument, error);
+    StatusCode::InvalidArgument
+}
 
 /// Returns `true` if structural FFI calls should be deferred.
 pub fn is_deferred() -> bool {
@@ -219,9 +319,9 @@ pub fn clear_world_commands() {
 }
 
 /// Flush all buffered core commands.
-pub fn flush_core_commands(world: &mut acacia_ecs::World) {
+pub fn flush_core_commands(world: &mut acacia_ecs::World) -> StatusCode {
     let commands = take_commands();
-    apply_core_commands(world, commands);
+    apply_core_commands(world, commands)
 }
 
 /// Flush all buffered domain-specific world commands.

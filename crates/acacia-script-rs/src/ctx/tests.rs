@@ -27,6 +27,7 @@ use crate::ScriptTypeId;
 
 mod drift;
 mod events;
+mod instantiate;
 mod resources;
 
 // ---- Fixtures --------------------------------------------------------------
@@ -254,45 +255,6 @@ fn hierarchy_parent_children_find_and_is_alive() {
 
     assert!(ctx.is_alive(root));
     assert!(!ctx.is_alive(doomed));
-}
-
-// ---- Structural commands: instantiate --------------------------------------
-
-#[test]
-fn instantiate_reserves_now_and_clones_at_flush() {
-    let mut world = World::new();
-    let health_id = register_script::<Health>(&mut world, "test_game::Health");
-    register_hierarchy(&mut world);
-
-    let proto = world.spawn();
-    attach_value(&mut world, proto, health_id, Health { hp: 55 });
-    let self_entity = world.spawn();
-
-    let _ = script_commands::take_commands();
-    script_commands::enter_deferred();
-
-    let seams = ScriptSeams::default();
-    let inst;
-    {
-        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
-        inst = ctx.instantiate(proto);
-        // The reserved id is alive and usable immediately, but empty until flush.
-        assert!(ctx.is_alive(inst));
-        assert!(ctx.get_on::<Health>(inst).is_none());
-    }
-
-    // The clone is deferred: nothing has landed on the reserved id yet.
-    assert!(world.is_alive(inst));
-    assert!(!world.has_component_by_id(inst, health_id));
-
-    script_commands::flush_core_commands(&mut world);
-    script_commands::exit_deferred();
-
-    // At flush, the prototype's subtree is deep-cloned onto the reserved id.
-    assert!(world.has_component_by_id(inst, health_id));
-    let ptr = world.get_component_ptr_by_id(inst, health_id).unwrap();
-    // SAFETY: `inst` carries the `Health` column after flush; `ptr` is live.
-    assert_eq!(unsafe { (*ptr.cast::<Health>()).hp }, 55);
 }
 
 // ---- Structural commands: set_parent (deferred) ----------------------------
