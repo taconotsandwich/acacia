@@ -28,19 +28,15 @@ pub type EncodeFullFn = Arc<dyn Fn(&World, Entity) -> Option<Vec<u8>> + Send + S
 /// Encodes a delta of the registered component on `entity` against
 /// `baseline_bytes`. Returns `None` when the component is missing, the
 /// baseline cannot be decoded, or the value is unchanged.
-pub(crate) type EncodeDeltaFn =
-    Arc<dyn Fn(&World, Entity, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
+pub(crate) type EncodeDeltaFn = Arc<dyn Fn(&World, Entity, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
 
 pub(crate) type PreparedComponentApply = Box<dyn FnOnce(&mut World, Entity) + Send>;
 
 pub(crate) type PrepareFullFn =
     Arc<dyn Fn(&[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
 
-pub(crate) type PrepareDeltaFn = Arc<
-    dyn Fn(&World, Entity, &[u8]) -> Result<PreparedComponentApply, String>
-        + Send
-        + Sync,
->;
+pub(crate) type PrepareDeltaFn =
+    Arc<dyn Fn(&World, Entity, &[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
 
 /// Per-registered-type metadata.
 pub struct ReplicatedTypeRecord {
@@ -123,11 +119,7 @@ impl ReplicationRegistry {
     ///
     /// Returns an empty `Vec` when no registered component is present on
     /// the entity (or when the entity is not alive).
-    pub fn dump_full(
-        &self,
-        world: &World,
-        entity: Entity,
-    ) -> Vec<(ReplicatedTypeId, Vec<u8>)> {
+    pub fn dump_full(&self, world: &World, entity: Entity) -> Vec<(ReplicatedTypeId, Vec<u8>)> {
         if !world.is_alive(entity) {
             return Vec::new();
         }

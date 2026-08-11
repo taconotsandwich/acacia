@@ -331,8 +331,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create(out_handle: *mut u64) -> u
                         standalone_panic_message(payload)
                     ));
                 }
-                let accounting_broken =
-                    STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
+                let accounting_broken = STANDALONE_SESSION_INVARIANT_BROKEN.load(Ordering::SeqCst);
                 let failure = if accounting_broken {
                     "standalone network session accounting invariant is broken"
                 } else {

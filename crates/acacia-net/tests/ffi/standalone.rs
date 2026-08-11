@@ -97,10 +97,7 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
     clear_world_ptr();
     acacia_clear_error();
     let mut handle = 0;
-    assert_eq!(
-        call_standalone_create(&mut handle),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_create(&mut handle), StatusCode::Ok as u32);
 
     let foreign = std::thread::spawn(move || {
         let mut foreign_handle = handle;
@@ -119,10 +116,7 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
         StatusCode::Ok as u32,
         "foreign destroy must leave the creator-owned session alive"
     );
-    assert_eq!(
-        call_standalone_destroy(&mut handle),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_destroy(&mut handle), StatusCode::Ok as u32);
     assert_eq!(handle, 0);
     clear_world_ptr();
     acacia_clear_error();
@@ -132,31 +126,19 @@ fn standalone_handle_is_thread_affine_and_foreign_destroy_cannot_free_it() {
 fn standalone_registry_ids_are_not_reused_after_destroy() {
     clear_world_ptr();
     let mut first = 0;
-    assert_eq!(
-        call_standalone_create(&mut first),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_create(&mut first), StatusCode::Ok as u32);
     let first_id = first;
-    assert_eq!(
-        call_standalone_destroy(&mut first),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_destroy(&mut first), StatusCode::Ok as u32);
     assert_eq!(first, 0);
 
     let mut second = 0;
-    assert_eq!(
-        call_standalone_create(&mut second),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_create(&mut second), StatusCode::Ok as u32);
     assert_ne!(first_id, second);
     assert_eq!(
         call_standalone_tick(first_id),
         StatusCode::InvalidArgument as u32
     );
-    assert_eq!(
-        call_standalone_destroy(&mut second),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_standalone_destroy(&mut second), StatusCode::Ok as u32);
     assert_eq!(second, 0);
     clear_world_ptr();
     acacia_clear_error();

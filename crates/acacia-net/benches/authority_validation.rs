@@ -40,7 +40,9 @@ fn owned_world(sample_seed: u64) -> World {
         let entity = world.spawn();
         world.add_component(
             entity,
-            NetworkOwner(ConnectionId(sample_seed.wrapping_add(index as u64) % CONNECTION_COUNT)),
+            NetworkOwner(ConnectionId(
+                sample_seed.wrapping_add(index as u64) % CONNECTION_COUNT,
+            )),
         );
         world.add_component(entity, Velocity::new(Vec3::new(1.0, 0.0, 0.0)));
         world.add_component(entity, Health::full(100.0));

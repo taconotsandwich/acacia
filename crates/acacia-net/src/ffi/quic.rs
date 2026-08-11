@@ -494,12 +494,7 @@ fn socket_addr_arg_len(ptr: *const u8, len: i32) -> Result<usize, u32> {
 }
 
 #[cfg(feature = "quic")]
-fn bounded_arg_len(
-    ptr: *const u8,
-    len: i32,
-    max_len: usize,
-    label: &str,
-) -> Result<usize, u32> {
+fn bounded_arg_len(ptr: *const u8, len: i32, max_len: usize, label: &str) -> Result<usize, u32> {
     if ptr.is_null() || len <= 0 {
         return Err(status_invalid(&format!(
             "{label} pointer/length is invalid"

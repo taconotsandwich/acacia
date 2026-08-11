@@ -153,10 +153,7 @@ fn quic_authority_ffi_reports_bind_failure_before_returning() {
     );
 
     let mut snapshot = FfiSessionStatus::default();
-    assert_eq!(
-        call_session_status(&mut snapshot),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
     assert_eq!(snapshot.role, FfiSessionRole::Offline as u8);
     assert_eq!(snapshot.state, FfiSessionState::Stopped as u8);
     assert!(snapshot.generation > 0);

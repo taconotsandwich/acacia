@@ -131,10 +131,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
     set_world_ptr(&mut server.world as *mut acacia_ecs::World);
 
     let mut snapshot = FfiSessionStatus::default();
-    assert_eq!(
-        call_session_status(&mut snapshot),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
     assert_eq!(snapshot.engine_events_dropped, 0);
     assert_eq!(snapshot.ffi_events_dropped, EXTRA as u64);
 
@@ -155,10 +152,7 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         .unwrap();
     server.update();
     set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-    assert_eq!(
-        call_session_status(&mut snapshot),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
     assert_eq!(snapshot.engine_events_dropped, 0);
     assert_eq!(snapshot.ffi_events_dropped, 0);
 

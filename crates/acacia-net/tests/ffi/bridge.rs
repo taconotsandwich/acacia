@@ -71,10 +71,7 @@ fn ecs_ir_bridge_ffi_routes_bounded_inbound_to_the_world() {
     );
 
     let bytes = b"snapshot";
-    assert_eq!(
-        call_ecs_ir_push_inbound(9, bytes),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_ecs_ir_push_inbound(9, bytes), StatusCode::Ok as u32);
     let inbound = app
         .world
         .resource::<ReplicationBridgeSession>()
@@ -105,16 +102,10 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
         StatusCode::Ok as u32
     );
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
-        assert_eq!(
-            call_ecs_ir_push_inbound(7, &[]),
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
     }
 
-    assert_eq!(
-        call_ecs_ir_push_inbound(7, &[]),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
     assert_eq!(
         call_ecs_ir_push_inbound(8, b"healthy"),
         StatusCode::Ok as u32

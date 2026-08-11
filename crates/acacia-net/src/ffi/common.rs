@@ -7,9 +7,9 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-use super::{net_status, AUTHENTICATED_ABI_V1};
 #[cfg(feature = "quic")]
 use super::FfiJoinTicketValidator;
+use super::{net_status, AUTHENTICATED_ABI_V1};
 
 #[no_mangle]
 pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
@@ -148,9 +148,8 @@ pub(super) fn claim_standalone_session(
     // SAFETY: Per `crates/acacia-net/FFI_CONTRACT.md`, the boxed app keeps its
     // world stable and exclusively owned until the returned session clears the
     // claim, destroys the world, and finally drops the claim guard.
-    let Some(world_claim) = (unsafe {
-        claim_world_ptr(&mut app.world as *mut acacia_ecs::World)
-    }) else {
+    let Some(world_claim) = (unsafe { claim_world_ptr(&mut app.world as *mut acacia_ecs::World) })
+    else {
         return Err(app);
     };
     super::standalone::StandaloneSession::with_world_claim(app, world_claim)

@@ -37,10 +37,7 @@ fn read_last_error(buffer: &mut [u8]) -> usize {
     let capacity = i32::try_from(buffer.len()).expect("last-error buffer exceeds i32 capacity");
     // SAFETY: `buffer` is writable for exactly `capacity` bytes and outlives the synchronous call.
     let len = unsafe {
-        acacia_scripting_core::error_buffer::acacia_get_last_error(
-            buffer.as_mut_ptr(),
-            capacity,
-        )
+        acacia_scripting_core::error_buffer::acacia_get_last_error(buffer.as_mut_ptr(), capacity)
     };
     usize::try_from(len).expect("last-error length must be non-negative")
 }
@@ -339,10 +336,7 @@ fn standalone_tick_restores_registry_after_schedule_panic() {
         "a panic-damaged standalone world must not be driven again"
     );
 
-    assert_eq!(
-        call_standalone_destroy(&mut handle),
-        status_ok()
-    );
+    assert_eq!(call_standalone_destroy(&mut handle), status_ok());
     assert_eq!(handle, 0);
     reset_standalone_test_state();
 }
@@ -465,18 +459,12 @@ fn managed_play_and_standalone_session_admission_are_mutually_exclusive() {
     ACTIVE_STANDALONE_SESSION_COUNT.store(0, Ordering::SeqCst);
     begin_managed_play_session().expect("managed play must claim an idle process");
     let mut handle = u64::MAX;
-    assert_eq!(
-        call_standalone_create(&mut handle),
-        net_status::Conflict
-    );
+    assert_eq!(call_standalone_create(&mut handle), net_status::Conflict);
     assert_eq!(handle, 0);
 
     finish_managed_play_session();
     acacia_scripting_core::dispatch::block_managed_play_service_starts();
-    assert_eq!(
-        call_standalone_create(&mut handle),
-        net_status::Conflict
-    );
+    assert_eq!(call_standalone_create(&mut handle), net_status::Conflict);
     assert_eq!(handle, 0);
 
     acacia_scripting_core::dispatch::allow_managed_play_service_starts();

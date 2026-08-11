@@ -26,11 +26,8 @@ fn message_type_id_rejects_bad_utf8() {
 fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
     clear_world_ptr();
     let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
-    let status = call_broadcast_oversized_without_payload(
-        1,
-        ChannelKind::ReliableOrdered as u8,
-        oversized,
-    );
+    let status =
+        call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
     assert_eq!(status, net_status::FrameTooLarge);
     acacia_clear_error();
 }

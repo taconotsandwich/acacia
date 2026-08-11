@@ -148,18 +148,12 @@ fn local_client_id_distinguishes_two_clients_with_same_local_link_id() {
 
     set_world_ptr(&mut first.world as *mut acacia_ecs::World);
     let mut first_id = 0;
-    assert_eq!(
-        call_local_client_id(&mut first_id),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_local_client_id(&mut first_id), StatusCode::Ok as u32);
     clear_world_ptr();
 
     set_world_ptr(&mut second.world as *mut acacia_ecs::World);
     let mut second_id = 0;
-    assert_eq!(
-        call_local_client_id(&mut second_id),
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_local_client_id(&mut second_id), StatusCode::Ok as u32);
     clear_world_ptr();
 
     let server_connections = server.world.resource::<NetworkSession>().connections();

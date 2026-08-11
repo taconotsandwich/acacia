@@ -39,10 +39,7 @@ fn assert_accounting_poison_blocks_admission() {
     assert!(error.contains("accounting invariant is broken"), "{error}");
 
     let mut handle = u64::MAX;
-    assert_eq!(
-        call_standalone_create(&mut handle),
-        net_status::Transport
-    );
+    assert_eq!(call_standalone_create(&mut handle), net_status::Transport);
     assert_eq!(handle, 0);
     assert!(peek_last_error().contains("accounting invariant is broken"));
 }
@@ -97,10 +94,7 @@ fn destroy_retries_without_shutdown_during_shared_world_borrow() {
     assert_eq!(current_world_address(), Some(world_address));
     assert!(peek_last_error().contains("retry after the active call returns"));
 
-    assert_eq!(
-        call_standalone_destroy(&mut handle),
-        status_ok()
-    );
+    assert_eq!(call_standalone_destroy(&mut handle), status_ok());
     assert_eq!(handle, 0);
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
     assert!(STANDALONE_SESSIONS.with(|sessions| sessions.borrow().is_none()));
@@ -171,10 +165,7 @@ fn claimed_session_prevents_world_clear_or_replacement() {
     assert!(!set_world_ptr(ambient_world_ptr));
     assert_eq!(current_world_address(), Some(standalone_world as usize));
 
-    assert_eq!(
-        call_standalone_destroy(&mut handle),
-        status_ok()
-    );
+    assert_eq!(call_standalone_destroy(&mut handle), status_ok());
     assert_eq!(handle, 0);
     assert_eq!(shutdown_calls.load(Ordering::SeqCst), 1);
     assert_eq!(ACTIVE_STANDALONE_SESSION_COUNT.load(Ordering::SeqCst), 0);
