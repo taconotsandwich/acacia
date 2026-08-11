@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use acacia_rhi::{
     validation::{validate_render_pass_attachments, ResolvedRenderPassAttachments},
     BufferUsages, ComputeCommand, ComputePassPacket, GraphicsFeatures, IndexFormat, RenderCommand,
@@ -163,8 +165,19 @@ impl WgpuDevice {
                     let pipeline = state.pipeline.as_ref().ok_or_else(missing_pipeline)?;
                     validate_immediate_range(pipeline.layout.immediate_size, *offset, data.len())?;
                 }
-                RenderCommand::Draw { .. } => validate_render_draw(&state, false)?,
-                RenderCommand::DrawIndexed { .. } => validate_render_draw(&state, true)?,
+                RenderCommand::Draw {
+                    vertices,
+                    instances,
+                } => {
+                    validate_draw_ranges(&[vertices.clone(), instances.clone()])?;
+                    validate_render_draw(&state, false)?;
+                }
+                RenderCommand::DrawIndexed {
+                    indices, instances, ..
+                } => {
+                    validate_draw_ranges(&[indices.clone(), instances.clone()])?;
+                    validate_render_draw(&state, true)?;
+                }
                 RenderCommand::DrawIndirect { buffer, offset } => {
                     validate_render_draw(&state, false)?;
                     validate_indirect_offset(*offset)?;
@@ -275,6 +288,15 @@ struct RenderState {
 fn validate_compute_dispatch(state: &ComputeState) -> RhiResult<()> {
     let pipeline = state.pipeline.as_ref().ok_or_else(missing_pipeline)?;
     validate_bound_groups(&pipeline.layout, &state.bind_groups)
+}
+
+// Metal already rejected a reversed draw range; wgpu used to accept it and let
+// `Range::len` silently report zero.
+fn validate_draw_ranges(ranges: &[Range<u32>]) -> RhiResult<()> {
+    if ranges.iter().any(|range| range.start > range.end) {
+        return Err(invalid("draw range is reversed"));
+    }
+    Ok(())
 }
 
 fn validate_render_draw(state: &RenderState, indexed: bool) -> RhiResult<()> {
@@ -538,7 +560,22 @@ fn invalid(reason: impl Into<String>) -> RhiError {
 
 #[cfg(test)]
 mod tests {
-    use super::{indirect_bytes, validate_immediate_range, validate_scissor, validate_viewport};
+    use std::ops::Range;
+
+    use super::{
+        indirect_bytes, validate_draw_ranges, validate_immediate_range, validate_scissor,
+        validate_viewport,
+    };
+
+    // Metal rejected a reversed range; this backend used to accept one.
+    // Range literals are spelled out because `3..0` is a clippy deny.
+    #[test]
+    fn reversed_draw_ranges_are_rejected() {
+        let reversed = Range { start: 3, end: 0 };
+        assert!(validate_draw_ranges(&[0..3, 0..1]).is_ok());
+        assert!(validate_draw_ranges(&[reversed.clone(), 0..1]).is_err());
+        assert!(validate_draw_ranges(&[0..3, reversed]).is_err());
+    }
 
     #[test]
     fn immediate_ranges_require_pipeline_bounds_and_alignment() {

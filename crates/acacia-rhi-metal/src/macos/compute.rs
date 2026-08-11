@@ -4,7 +4,10 @@ use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandEncoder, MTLComputeCommandEncoder, MTLSize};
 
 use super::{
-    bindings::{bind_compute_resources, write_immediate_data, BoundGroup},
+    bindings::{
+        bind_compute_resources, validate_bound_groups, validate_immediate_range,
+        write_immediate_data, BoundGroup,
+    },
     device::MetalDevice,
     resources::NativeComputePipeline,
 };
@@ -63,6 +66,20 @@ impl MetalDevice {
                     *destination = Some(bound);
                 }
                 ComputeCommand::SetImmediateData { offset, data } => {
+                    // wgpu required an active pipeline and bounded the write by
+                    // its layout; this backend only checked the device limit.
+                    let size = pipeline
+                        .as_ref()
+                        .ok_or_else(|| {
+                            invalid(
+                                operation,
+                                command_index,
+                                "command requires an active pipeline",
+                            )
+                        })?
+                        .descriptor
+                        .immediate_data_size;
+                    validate_immediate_range(size, *offset, data.len())?;
                     write_immediate_data(
                         &mut immediates,
                         self.info.capabilities.limits.max_immediate_data_size,
@@ -78,6 +95,11 @@ impl MetalDevice {
                             "dispatch requires an active pipeline",
                         )
                     })?;
+                    validate_bound_groups(
+                        &pipeline.descriptor.bind_group_layouts,
+                        &pipeline.binding_requirements,
+                        &groups,
+                    )?;
                     bind_compute_resources(
                         &encoder,
                         &pipeline.abi,
@@ -114,6 +136,11 @@ impl MetalDevice {
                             "indirect dispatch range or usage is invalid",
                         ));
                     }
+                    validate_bound_groups(
+                        &pipeline.descriptor.bind_group_layouts,
+                        &pipeline.binding_requirements,
+                        &groups,
+                    )?;
                     bind_compute_resources(
                         &encoder,
                         &pipeline.abi,

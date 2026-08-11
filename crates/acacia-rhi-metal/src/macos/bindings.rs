@@ -1,6 +1,9 @@
 use std::{collections::HashMap, ffi::c_void, ptr::NonNull};
 
-use acacia_rhi::{RhiError, RhiResult, ShaderStage};
+use acacia_rhi::{
+    validation::{BoundBufferSizes, ShaderBindingRequirement},
+    BindGroupLayoutHandle, RhiError, RhiResult, ShaderStage, IMMEDIATE_DATA_ALIGNMENT,
+};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
@@ -58,6 +61,14 @@ impl BoundGroup {
             group,
             dynamic_offsets: resolved,
         })
+    }
+
+    fn layout(&self) -> BindGroupLayoutHandle {
+        self.group.layout
+    }
+
+    fn buffer_sizes(&self) -> &[BoundBufferSizes] {
+        &self.group.buffer_sizes
     }
 
     fn entry(&self, binding: u32) -> RhiResult<&super::resources::NativeBinding> {
@@ -309,6 +320,76 @@ fn immediate_size_error(abi: &MetalEntryPointAbi, actual: usize) -> RhiError {
     }
 }
 
+// The two rules below were enforced by acacia-rhi-wgpu only; this backend
+// bound whatever the shader happened to read and bounded immediate writes by
+// the device limit alone. They now agree.
+
+pub(crate) fn validate_bound_groups(
+    bind_group_layouts: &[BindGroupLayoutHandle],
+    binding_requirements: &[ShaderBindingRequirement],
+    groups: &[Option<BoundGroup>],
+) -> RhiResult<()> {
+    for (index, expected) in bind_group_layouts.iter().enumerate() {
+        let group = groups
+            .get(index)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| bound_group_error(format!("bind group {index} is not set")))?;
+        if group.layout() != *expected {
+            return Err(bound_group_error(format!(
+                "bind group {index} was created from a different layout"
+            )));
+        }
+    }
+    for requirement in binding_requirements {
+        let group = groups
+            .get(requirement.group as usize)
+            .and_then(Option::as_ref)
+            .ok_or_else(|| bound_group_error("required shader bind group is not set"))?;
+        let Some(minimum) = requirement.minimum_buffer_size else {
+            continue;
+        };
+        let sizes = group
+            .buffer_sizes()
+            .iter()
+            .find(|bound| bound.binding == requirement.binding)
+            .ok_or_else(|| bound_group_error("required shader buffer binding is absent"))?;
+        if sizes.sizes.iter().any(|size| *size < minimum) {
+            return Err(bound_group_error(format!(
+                "buffer binding {}:{} is smaller than the shader requires",
+                requirement.group, requirement.binding
+            )));
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_immediate_range(total: u32, offset: u32, length: usize) -> RhiResult<()> {
+    let length = u32::try_from(length).map_err(|_| RhiError::InvalidDescriptor {
+        object: "immediate data",
+        reason: "immediate data is too large".to_string(),
+    })?;
+    if length == 0
+        || !offset.is_multiple_of(IMMEDIATE_DATA_ALIGNMENT)
+        || !length.is_multiple_of(IMMEDIATE_DATA_ALIGNMENT)
+        || offset.checked_add(length).is_none_or(|end| end > total)
+    {
+        return Err(RhiError::InvalidDescriptor {
+            object: "immediate data",
+            reason: "immediate data range is empty, unaligned, overflowing, or outside the \
+                     pipeline layout"
+                .to_string(),
+        });
+    }
+    Ok(())
+}
+
+fn bound_group_error(reason: impl Into<String>) -> RhiError {
+    RhiError::InvalidDescriptor {
+        object: "draw command",
+        reason: reason.into(),
+    }
+}
+
 pub(crate) fn write_immediate_data(
     data: &mut Vec<u8>,
     maximum_size: u32,
@@ -335,12 +416,106 @@ pub(crate) fn write_immediate_data(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
+    use crate::macos::resources::{NativeBindGroup, NativeBinding};
+
+    fn bound_group(
+        layout: BindGroupLayoutHandle,
+        buffer_sizes: Vec<BoundBufferSizes>,
+    ) -> BoundGroup {
+        BoundGroup::new(
+            NativeBindGroup {
+                layout,
+                entries: Arc::from(Vec::<NativeBinding>::new()),
+                buffers: Vec::new(),
+                dynamic_bindings: Vec::new(),
+                buffer_sizes,
+            },
+            &[],
+        )
+        .unwrap()
+    }
 
     #[test]
     fn immediate_writes_preserve_unwritten_bytes() {
         let mut data = Vec::new();
         write_immediate_data(&mut data, 12, 4, &[1, 2, 3, 4]).unwrap();
         assert_eq!(data, [0, 0, 0, 0, 1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn all_declared_bind_group_layouts_must_be_bound_exactly() {
+        // wgpu already required every declared bind group layout to be bound exactly.
+        let first_layout = BindGroupLayoutHandle::from_parts(1, 1).unwrap();
+        let second_layout = BindGroupLayoutHandle::from_parts(2, 1).unwrap();
+        let other_layout = BindGroupLayoutHandle::from_parts(3, 1).unwrap();
+        let first_group = bound_group(first_layout, Vec::new());
+        let second_group = bound_group(second_layout, Vec::new());
+
+        validate_bound_groups(
+            &[first_layout, second_layout],
+            &[],
+            &[Some(first_group.clone()), Some(second_group)],
+        )
+        .unwrap();
+        validate_bound_groups(
+            &[first_layout, second_layout],
+            &[],
+            &[Some(first_group.clone())],
+        )
+        .unwrap_err();
+        validate_bound_groups(
+            &[first_layout, second_layout],
+            &[],
+            &[
+                Some(first_group),
+                Some(bound_group(other_layout, Vec::new())),
+            ],
+        )
+        .unwrap_err();
+    }
+
+    #[test]
+    fn shader_buffer_bindings_must_meet_minimum_sizes() {
+        // wgpu already rejected buffers smaller than the shader's declared minimum.
+        let layout = BindGroupLayoutHandle::from_parts(1, 1).unwrap();
+        let requirements = [ShaderBindingRequirement {
+            group: 0,
+            binding: 3,
+            minimum_buffer_size: Some(64),
+        }];
+        let sufficient = bound_group(
+            layout,
+            vec![BoundBufferSizes {
+                binding: 3,
+                sizes: vec![64],
+            }],
+        );
+
+        validate_bound_groups(&[layout], &requirements, &[Some(sufficient)]).unwrap();
+
+        let undersized = bound_group(
+            layout,
+            vec![BoundBufferSizes {
+                binding: 3,
+                sizes: vec![63],
+            }],
+        );
+        validate_bound_groups(&[layout], &requirements, &[Some(undersized)]).unwrap_err();
+    }
+
+    #[test]
+    fn immediate_ranges_must_be_nonempty_aligned_and_pipeline_bounded() {
+        // wgpu already rejected empty, unaligned, and out-of-pipeline immediate writes.
+        validate_immediate_range(16, 4, 4).unwrap();
+        validate_immediate_range(16, 0, 0).unwrap_err();
+        validate_immediate_range(16, 2, 4).unwrap_err();
+        validate_immediate_range(16, 0, 2).unwrap_err();
+        validate_immediate_range(8, 4, 8).unwrap_err();
+
+        let length_above_u32 = usize::try_from(u64::from(u32::MAX) + 1).unwrap();
+        validate_immediate_range(u32::MAX, 0, length_above_u32).unwrap_err();
     }
 }

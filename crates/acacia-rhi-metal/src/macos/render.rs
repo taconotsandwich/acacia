@@ -10,7 +10,7 @@ use objc2_metal::{
 };
 
 use super::{
-    bindings::{write_immediate_data, BoundGroup},
+    bindings::{validate_immediate_range, write_immediate_data, BoundGroup},
     device::MetalDevice,
     render_support::*,
     resources::{NativeBuffer, NativeRenderPipeline},
@@ -33,6 +33,8 @@ pub(super) struct VertexBinding {
 pub(super) struct PassSignature {
     pub(super) colors: Vec<Option<(TextureFormat, u32)>>,
     pub(super) depth_stencil: Option<(TextureFormat, u32)>,
+    pub(super) multiview_mask: Option<u32>,
+    pub(super) extent: [u32; 2],
 }
 
 impl MetalDevice {
@@ -67,7 +69,7 @@ impl MetalDevice {
             match command {
                 RenderCommand::SetPipeline(handle) => {
                     let selected = self.render_pipelines.lock().get(*handle)?.clone();
-                    validate_pipeline_signature(&selected, &signature)
+                    validate_pipeline_signature(&selected.descriptor, &signature)
                         .map_err(|reason| invalid(operation, command_index, reason))?;
                     apply_pipeline_state(&encoder, &selected);
                     immediate_data.resize(
@@ -115,41 +117,63 @@ impl MetalDevice {
                     height,
                     min_depth,
                     max_depth,
-                } => encoder.setViewport(MTLViewport {
-                    originX: f64::from(*x),
-                    originY: f64::from(*y),
-                    width: f64::from(*width),
-                    height: f64::from(*height),
-                    znear: f64::from(*min_depth),
-                    zfar: f64::from(*max_depth),
-                }),
+                } => {
+                    validate_viewport(
+                        *x,
+                        *y,
+                        *width,
+                        *height,
+                        *min_depth,
+                        *max_depth,
+                        self.info.capabilities.limits.max_texture_dimension_2d,
+                    )?;
+                    encoder.setViewport(MTLViewport {
+                        originX: f64::from(*x),
+                        originY: f64::from(*y),
+                        width: f64::from(*width),
+                        height: f64::from(*height),
+                        znear: f64::from(*min_depth),
+                        zfar: f64::from(*max_depth),
+                    });
+                }
                 RenderCommand::SetScissorRect {
                     x,
                     y,
                     width,
                     height,
-                } => encoder.setScissorRect(MTLScissorRect {
-                    x: *x as usize,
-                    y: *y as usize,
-                    width: *width as usize,
-                    height: *height as usize,
-                }),
-                RenderCommand::SetBlendConstant(color) => encoder
-                    .setBlendColorRed_green_blue_alpha(
+                } => {
+                    validate_scissor(*x, *y, *width, *height, signature.extent)?;
+                    encoder.setScissorRect(MTLScissorRect {
+                        x: *x as usize,
+                        y: *y as usize,
+                        width: *width as usize,
+                        height: *height as usize,
+                    });
+                }
+                RenderCommand::SetBlendConstant(color) => {
+                    validate_blend_constant(*color)?;
+                    encoder.setBlendColorRed_green_blue_alpha(
                         color.r as f32,
                         color.g as f32,
                         color.b as f32,
                         color.a as f32,
-                    ),
+                    );
+                }
                 RenderCommand::SetStencilReference(value) => {
                     encoder.setStencilReferenceValue(*value)
                 }
-                RenderCommand::SetImmediateData { offset, data } => write_immediate_data(
-                    &mut immediate_data,
-                    self.info.capabilities.limits.max_immediate_data_size,
-                    *offset,
-                    data,
-                )?,
+                RenderCommand::SetImmediateData { offset, data } => {
+                    let size = require_pipeline(&pipeline, operation, command_index)?
+                        .descriptor
+                        .immediate_data_size;
+                    validate_immediate_range(size, *offset, data.len())?;
+                    write_immediate_data(
+                        &mut immediate_data,
+                        self.info.capabilities.limits.max_immediate_data_size,
+                        *offset,
+                        data,
+                    )?;
+                }
                 RenderCommand::BeginOcclusionQuery(index) => {
                     encoder.setVisibilityResultMode_offset(
                         MTLVisibilityResultMode::Boolean,
@@ -355,6 +379,8 @@ impl MetalDevice {
             depth_stencil: resolved_attachments
                 .depth_stencil
                 .map(|format| (format, sample_count)),
+            multiview_mask: resolved_attachments.multiview_mask,
+            extent: resolved_attachments.extent,
         };
         Ok((descriptor, signature))
     }
@@ -366,6 +392,8 @@ impl MetalDevice {
                 reason: "vertex binding requires VERTEX usage".to_string(),
             });
         }
+        // wgpu already required the offset to be four-byte aligned.
+        validate_vertex_offset(slice.offset)?;
         let size = slice
             .size
             .unwrap_or(buffer.descriptor.size.saturating_sub(slice.offset));
