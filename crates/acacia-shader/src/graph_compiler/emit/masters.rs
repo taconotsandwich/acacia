@@ -1,0 +1,102 @@
+use std::fmt::Write as _;
+
+use crate::graph_compiler::CompileError;
+use crate::graph_compiler::ir::{NodeId, PortType};
+
+use super::EmitCtx;
+use PortType::{Float, Vec3, Vec4};
+
+const UNLIT_PORT_COLOR: u32 = 0;
+const UNLIT_PORT_ALPHA: u32 = 1;
+
+const PBR_ALBEDO: u32 = 0;
+const PBR_NORMAL: u32 = 1;
+const PBR_METALLIC: u32 = 2;
+const PBR_ROUGHNESS: u32 = 3;
+const PBR_EMISSION: u32 = 4;
+const PBR_AO: u32 = 5;
+const PBR_ALPHA: u32 = 6;
+
+pub(super) const GBUFFER_STRUCT: &str = "struct GBufferOutput {\n\
+    \x20   @location(0) albedo: vec4<f32>,\n\
+    \x20   @location(1) normal: vec4<f32>,\n\
+    \x20   @location(2) metallic_roughness: vec2<f32>,\n\
+    \x20   @location(3) emissive: vec4<f32>,\n\
+};\n";
+
+impl EmitCtx<'_> {
+    pub(super) fn emit_unlit_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
+        let color = match self.input(master_id, UNLIT_PORT_COLOR) {
+            Some((name, ty)) => self.coerce(&name, ty, Vec4)?,
+            None => "vec4<f32>(1.0, 1.0, 1.0, 1.0)".to_string(),
+        };
+        let alpha = match self.input(master_id, UNLIT_PORT_ALPHA) {
+            Some((name, ty)) => Some(self.coerce(&name, ty, Float)?),
+            None => None,
+        };
+
+        let mut f = String::new();
+        f.push_str("@fragment\n");
+        f.push_str("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {\n");
+        f.push_str(&self.body);
+        match alpha {
+            Some(a) => {
+                let _ = writeln!(f, "    let _out_color = {color};");
+                let _ = writeln!(f, "    return vec4<f32>(_out_color.xyz, {a});");
+            }
+            None => {
+                let _ = writeln!(f, "    return {color};");
+            }
+        }
+        f.push_str("}\n");
+        Ok(f)
+    }
+
+    /// Emit the deferred PBR fragment producing a `GBufferOutput`. Master inputs
+    /// map directly onto the G-buffer channels; an unconnected
+    /// normal falls back to the interpolated world normal.
+    pub(super) fn emit_pbr_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
+        let albedo = self.master_vec3(master_id, PBR_ALBEDO, "vec3<f32>(0.5, 0.5, 0.5)")?;
+        let normal = match self.input(master_id, PBR_NORMAL) {
+            Some((n, t)) => {
+                let v = self.coerce(&n, t, Vec3)?;
+                format!("normalize({v})")
+            }
+            None => "normalize(in.world_normal)".to_string(),
+        };
+        let metallic = self.master_float(master_id, PBR_METALLIC, "0.0")?;
+        let roughness = self.master_float(master_id, PBR_ROUGHNESS, "0.5")?;
+        let emission = self.master_vec3(master_id, PBR_EMISSION, "vec3<f32>(0.0, 0.0, 0.0)")?;
+        let ao = self.master_float(master_id, PBR_AO, "1.0")?;
+        let alpha = self.master_float(master_id, PBR_ALPHA, "1.0")?;
+
+        let mut f = String::new();
+        f.push_str("@fragment\n");
+        f.push_str("fn fs_main(in: VertexOutput) -> GBufferOutput {\n");
+        f.push_str(&self.body);
+        let _ = writeln!(f, "    var out: GBufferOutput;");
+        let _ = writeln!(f, "    out.albedo = vec4<f32>({albedo}, {alpha});");
+        let _ = writeln!(f, "    out.normal = vec4<f32>({normal}, {ao});");
+        let _ = writeln!(f, "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});");
+        // The deferred pass reads the depth buffer; emissive.w is unused.
+        let _ = writeln!(f, "    out.emissive = vec4<f32>({emission}, 0.0);");
+
+        let _ = writeln!(f, "    return out;");
+        f.push_str("}\n");
+        Ok(f)
+    }
+
+    fn master_vec3(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
+        match self.input(node, port) {
+            Some((n, t)) => self.coerce(&n, t, Vec3),
+            None => Ok(default.to_string()),
+        }
+    }
+
+    fn master_float(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
+        match self.input(node, port) {
+            Some((n, t)) => self.coerce(&n, t, Float),
+            None => Ok(default.to_string()),
+        }
+    }
+}

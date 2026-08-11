@@ -9,41 +9,22 @@
 //! so generated shaders are identical-in-kind to hand-written ones; the caller
 //! resolves imports through `preprocess()`.
 
+mod masters;
+mod nodes;
+mod operations;
+mod support;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 use crate::graph_compiler::CompileError;
 use crate::graph_compiler::helpers::builtin_helper;
-use crate::graph_compiler::ir::{GraphIR, MasterType, NodeIR, NodeId, PortType};
-use acacia_rhi::TextureViewDimension;
-
+use crate::graph_compiler::ir::{GraphIR, MasterType, NodeId, PortType};
 use crate::graph_compiler::layout::{GraphMaterialLayout, compute_layout};
-use crate::graph_compiler::types::{coerce_expr, unify};
+use crate::graph_compiler::types::coerce_expr;
 
-use PortType::*;
-
-mod nodes;
-
-/// Unlit master input ports.
-const UNLIT_PORT_COLOR: u32 = 0;
-const UNLIT_PORT_ALPHA: u32 = 1;
-
-/// PBR master input ports.
-const PBR_ALBEDO: u32 = 0;
-const PBR_NORMAL: u32 = 1;
-const PBR_METALLIC: u32 = 2;
-const PBR_ROUGHNESS: u32 = 3;
-const PBR_EMISSION: u32 = 4;
-const PBR_AO: u32 = 5;
-const PBR_ALPHA: u32 = 6;
-
-/// The deferred G-buffer output struct, matching `shaders/pbr/gbuffer.wgsl`.
-const GBUFFER_STRUCT: &str = "struct GBufferOutput {\n\
-    \x20   @location(0) albedo: vec4<f32>,\n\
-    \x20   @location(1) normal: vec4<f32>,\n\
-    \x20   @location(2) metallic_roughness: vec2<f32>,\n\
-    \x20   @location(3) emissive: vec4<f32>,\n\
-};\n";
+use masters::GBUFFER_STRUCT;
+use support::{emit_bindings, node_by_id, validate_mask, vec4_literal, wgsl_f32};
 
 /// Emit pre-preprocessor WGSL, the property layout, and any non-fatal warnings.
 pub fn emit(
@@ -181,225 +162,5 @@ impl<'g> EmitCtx<'g> {
 
     fn push_let(&mut self, name: &str, expr: &str) {
         let _ = writeln!(self.body, "    let {name} = {expr};");
-    }
-
-    fn bin_op(&mut self, id: NodeId, op: &str) -> Result<(String, PortType), CompileError> {
-        let (a, at) = self.req(id, 0)?;
-        let (b, bt) = self.req(id, 1)?;
-        let t = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
-        let a = self.coerce(&a, at, t)?;
-        let b = self.coerce(&b, bt, t)?;
-        Ok((format!("({a} {op} {b})"), t))
-    }
-
-    fn bin_call(&mut self, id: NodeId, func: &str) -> Result<(String, PortType), CompileError> {
-        let (a, at) = self.req(id, 0)?;
-        let (b, bt) = self.req(id, 1)?;
-        let t = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
-        let a = self.coerce(&a, at, t)?;
-        let b = self.coerce(&b, bt, t)?;
-        Ok((format!("{func}({a}, {b})"), t))
-    }
-
-    fn unary_call(&mut self, id: NodeId, func: &str) -> Result<(String, PortType), CompileError> {
-        let (x, t) = self.req(id, 0)?;
-        Ok((format!("{func}({x})"), t))
-    }
-
-    fn ternary_call(&mut self, id: NodeId, func: &str) -> Result<(String, PortType), CompileError> {
-        let (a, at) = self.req(id, 0)?;
-        let (b, bt) = self.req(id, 1)?;
-        let (c, ct) = self.req(id, 2)?;
-        let t0 = unify(at, bt).ok_or(CompileError::IncompatibleTypes { from: bt, to: at })?;
-        let t = unify(t0, ct).ok_or(CompileError::IncompatibleTypes { from: ct, to: t0 })?;
-        let a = self.coerce(&a, at, t)?;
-        let b = self.coerce(&b, bt, t)?;
-        let c = self.coerce(&c, ct, t)?;
-        Ok((format!("{func}({a}, {b}, {c})"), t))
-    }
-
-    fn emit_unlit_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
-        let color = match self.input(master_id, UNLIT_PORT_COLOR) {
-            Some((name, ty)) => self.coerce(&name, ty, Vec4)?,
-            None => "vec4<f32>(1.0, 1.0, 1.0, 1.0)".to_string(),
-        };
-        let alpha = match self.input(master_id, UNLIT_PORT_ALPHA) {
-            Some((name, ty)) => Some(self.coerce(&name, ty, Float)?),
-            None => None,
-        };
-
-        let mut f = String::new();
-        f.push_str("@fragment\n");
-        f.push_str("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {\n");
-        f.push_str(&self.body);
-        match alpha {
-            Some(a) => {
-                let _ = writeln!(f, "    let _out_color = {color};");
-                let _ = writeln!(f, "    return vec4<f32>(_out_color.xyz, {a});");
-            }
-            None => {
-                let _ = writeln!(f, "    return {color};");
-            }
-        }
-        f.push_str("}\n");
-        Ok(f)
-    }
-
-    /// Emit the deferred PBR fragment producing a `GBufferOutput`. Master inputs
-    /// map directly onto the G-buffer channels; an unconnected
-    /// normal falls back to the interpolated world normal.
-    fn emit_pbr_master(&mut self, master_id: NodeId) -> Result<String, CompileError> {
-        let albedo = self.master_vec3(master_id, PBR_ALBEDO, "vec3<f32>(0.5, 0.5, 0.5)")?;
-        let normal = match self.input(master_id, PBR_NORMAL) {
-            Some((n, t)) => {
-                let v = self.coerce(&n, t, Vec3)?;
-                format!("normalize({v})")
-            }
-            None => "normalize(in.world_normal)".to_string(),
-        };
-        let metallic = self.master_float(master_id, PBR_METALLIC, "0.0")?;
-        let roughness = self.master_float(master_id, PBR_ROUGHNESS, "0.5")?;
-        let emission = self.master_vec3(master_id, PBR_EMISSION, "vec3<f32>(0.0, 0.0, 0.0)")?;
-        let ao = self.master_float(master_id, PBR_AO, "1.0")?;
-        let alpha = self.master_float(master_id, PBR_ALPHA, "1.0")?;
-
-        let mut f = String::new();
-        f.push_str("@fragment\n");
-        f.push_str("fn fs_main(in: VertexOutput) -> GBufferOutput {\n");
-        f.push_str(&self.body);
-        let _ = writeln!(f, "    var out: GBufferOutput;");
-        let _ = writeln!(f, "    out.albedo = vec4<f32>({albedo}, {alpha});");
-        let _ = writeln!(f, "    out.normal = vec4<f32>({normal}, {ao});");
-        let _ = writeln!(f, "    out.metallic_roughness = vec2<f32>({metallic}, {roughness});");
-        // The deferred pass reads the depth buffer; emissive.w is unused.
-        let _ = writeln!(f, "    out.emissive = vec4<f32>({emission}, 0.0);");
-
-        let _ = writeln!(f, "    return out;");
-        f.push_str("}\n");
-        Ok(f)
-    }
-
-    fn master_vec3(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
-        match self.input(node, port) {
-            Some((n, t)) => self.coerce(&n, t, Vec3),
-            None => Ok(default.to_string()),
-        }
-    }
-
-    fn master_float(&mut self, node: NodeId, port: u32, default: &str) -> Result<String, CompileError> {
-        match self.input(node, port) {
-            Some((n, t)) => self.coerce(&n, t, Float),
-            None => Ok(default.to_string()),
-        }
-    }
-}
-
-/// Emit the `MaterialUniforms` struct (with explicit padding) and the
-/// `@group(3)` texture/sampler bindings for a property layout.
-fn emit_bindings(layout: &GraphMaterialLayout) -> String {
-    let mut s = String::new();
-
-    if !layout.uniforms.is_empty() {
-        s.push_str("struct MaterialUniforms {\n");
-        let mut cursor = 0u32;
-        let mut pad = 0u32;
-        for field in &layout.uniforms {
-            while cursor < field.offset {
-                let _ = writeln!(s, "    _pad{pad}: f32,");
-                pad += 1;
-                cursor += 4;
-            }
-            let _ = writeln!(s, "    {}: {},", field.wgsl_name, wgsl_type(field.ty));
-            cursor = field.offset + field.size;
-        }
-        while cursor < layout.uniform_size {
-            let _ = writeln!(s, "    _pad{pad}: f32,");
-            pad += 1;
-            cursor += 4;
-        }
-        s.push_str("};\n");
-        s.push_str("@group(3) @binding(0) var<uniform> material: MaterialUniforms;\n");
-    }
-
-    for tex in &layout.textures {
-        let wgsl_ty = match tex.dimension {
-            TextureViewDimension::D2 => "texture_2d<f32>",
-            TextureViewDimension::Cube => "texture_cube<f32>",
-            TextureViewDimension::D2Array => "texture_2d_array<f32>",
-            other => unreachable!("unsupported graph material texture dimension: {other:?}"),
-        };
-        let _ = writeln!(
-            s,
-            "@group(3) @binding({}) var {}_texture: {wgsl_ty};",
-            tex.texture_binding, tex.wgsl_name
-        );
-        let _ = writeln!(
-            s,
-            "@group(3) @binding({}) var {}_sampler: sampler;",
-            tex.sampler_binding, tex.wgsl_name
-        );
-    }
-
-    if !s.is_empty() {
-        s.push('\n');
-    }
-    s
-}
-
-/// WGSL type name for a uniform field type.
-fn wgsl_type(ty: PortType) -> &'static str {
-    match ty {
-        Float => "f32",
-        Vec2 => "vec2<f32>",
-        Vec3 => "vec3<f32>",
-        Vec4 | Color => "vec4<f32>",
-        Int => "i32",
-        UInt => "u32",
-        Bool => "u32",
-        Mat3 => "mat3x3<f32>",
-        Mat4 => "mat4x4<f32>",
-        _ => "f32",
-    }
-}
-
-fn vec4_literal(v: &[f32; 4]) -> String {
-    format!(
-        "vec4<f32>({}, {}, {}, {})",
-        wgsl_f32(v[0]),
-        wgsl_f32(v[1]),
-        wgsl_f32(v[2]),
-        wgsl_f32(v[3])
-    )
-}
-
-fn node_by_id(graph: &GraphIR, id: NodeId) -> Result<&NodeIR, CompileError> {
-    graph
-        .nodes
-        .iter()
-        .find(|n| n.id == id)
-        .ok_or(CompileError::UnknownNode(id))
-}
-
-/// Validate a swizzle mask: 1-4 chars, all from `xyzw` or all from `rgba`
-/// (WGSL forbids mixing the two sets).
-fn validate_mask(mask: &str) -> Result<(), CompileError> {
-    let len = mask.chars().count();
-    if len == 0 || len > 4 {
-        return Err(CompileError::InvalidSwizzle(mask.to_string()));
-    }
-    let all_xyzw = mask.chars().all(|c| matches!(c, 'w'..='z'));
-    let all_rgba = mask.chars().all(|c| matches!(c, 'r' | 'g' | 'b' | 'a'));
-    if !all_xyzw && !all_rgba {
-        return Err(CompileError::InvalidSwizzle(mask.to_string()));
-    }
-    Ok(())
-}
-
-/// Format an `f32` as a WGSL float literal, always with a decimal point.
-fn wgsl_f32(v: f32) -> String {
-    if v.is_finite() && v.fract() == 0.0 {
-        format!("{v:.1}")
-    } else {
-        format!("{v}")
     }
 }
