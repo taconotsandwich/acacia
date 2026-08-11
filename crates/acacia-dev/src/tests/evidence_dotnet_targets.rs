@@ -1,5 +1,5 @@
 #[test]
-fn dotnet_policy_requires_a_bound_trx_path_and_complete_passed_inventory() {
+fn dotnet_policy_requires_a_bound_trx_path() {
     for trx in [
         DotnetTrxArtifact::new(
             "target/acacia-dev/not-dotnet-test-results/test-fixture",
@@ -20,7 +20,6 @@ fn dotnet_policy_requires_a_bound_trx_path_and_complete_passed_inventory() {
         let policy = EvidencePolicy::dotnet_test(
             command,
             vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-            1,
             None,
         );
         assert!(
@@ -28,15 +27,20 @@ fn dotnet_policy_requires_a_bound_trx_path_and_complete_passed_inventory() {
             "invalid TRX declaration was accepted: {trx:?}"
         );
     }
+}
 
-    let command = DotnetTestCommand::new("Tests.csproj", None, None, Vec::new(), dotnet_trx());
-    let args = command.args();
+#[test]
+fn dotnet_policy_derives_expected_count_from_the_recorded_inventory() {
     let policy = EvidencePolicy::dotnet_test(
-        command,
+        DotnetTestCommand::new("Tests.csproj", None, None, Vec::new(), dotnet_trx()),
         vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-        2,
-        None,
+        Some(vec![
+            "Acacia.Tests.Contract".to_owned(),
+            "Acacia.Tests.Other".to_owned(),
+        ]),
     );
-    let error = policy.configuration_error("dotnet", &args, 0, 0).unwrap();
-    assert!(error.contains("passed-inventory SHA-256"), "{error}");
+    let EvidencePolicy::DotnetTestTarget(target) = policy else {
+        panic!("dotnet evidence constructor returned another policy kind");
+    };
+    assert_eq!(target.expected_executed(), Some(2));
 }

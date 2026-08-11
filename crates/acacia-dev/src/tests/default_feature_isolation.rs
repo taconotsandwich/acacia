@@ -107,11 +107,6 @@ fn import_cli_default_surface_executes_the_unsupported_format_negative_test() {
         .current_outcome()
         .expect("import CLI negative-test evidence must cover the current host");
     assert_eq!(outcome.required_tests, vec![TEST]);
-    assert_eq!(outcome.expected_executed, 1);
-    assert_eq!(
-        outcome.passed_inventory_digest,
-        Some("0b85b49dff5cec52d6c36a0250186869e225183871e943654bbfdc38ca78eaa9")
-    );
 }
 
 #[test]

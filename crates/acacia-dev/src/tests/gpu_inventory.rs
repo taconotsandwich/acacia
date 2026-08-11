@@ -350,7 +350,6 @@ fn acacia_gpu_library_step_names_every_mac_runnable_hardware_probe() {
     let suite = &target.required_suites[0];
     let outcome = modeled_gpu_outcome(suite);
     assert_eq!(suite.target, CargoTestTarget::Lib);
-    assert_eq!(outcome.expected_executed, 106);
     assert!(step
         .args
         .windows(2)

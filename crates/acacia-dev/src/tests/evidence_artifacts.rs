@@ -367,7 +367,6 @@ fn zero_byte_evidence_cannot_qualify_a_successful_process() {
     .with_evidence(EvidencePolicy::dotnet_test(
         command,
         vec![DotnetTestIdentity::fact("Acacia.Tests.Contract")],
-        1,
         None,
     ))
     .producing_workspace_evidence(TRX_PATH)

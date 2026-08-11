@@ -399,10 +399,8 @@ fn import_cli_default_negative_test_step() -> Step {
         ],
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib, vec![TEST], 1)
-                .with_passed_inventory_digest(
-                    "0b85b49dff5cec52d6c36a0250186869e225183871e943654bbfdc38ca78eaa9",
-                ),
+            LibtestSuite::new("acacia-import-cli", CargoTestTarget::Lib, vec![TEST])
+                ,
         ],
     )
     .with_timeout(Duration::from_secs(180))

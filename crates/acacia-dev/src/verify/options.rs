@@ -246,6 +246,15 @@ pub(crate) struct VerifyOptions {
     pub(crate) no_cache: bool,
     #[arg(long)]
     pub(crate) no_prewarm: bool,
+    /// Rewrites the recorded passed-test inventories from what this run
+    /// observed. Authoring only: it records measurements and never asserts, so
+    /// it takes nothing from a step that did not pass.
+    #[arg(long)]
+    pub(crate) record: bool,
+    /// Authorises deletions from the recorded passed-test inventories. It exists
+    /// so removing a test is a decision rather than a side effect of `--record`.
+    #[arg(long)]
+    pub(crate) record_removals: bool,
     #[arg(long)]
     pub(crate) json: bool,
     #[arg(long)]
@@ -307,6 +316,9 @@ impl VerifyOptions {
                 unexpected.name()
             ));
         }
+        if options.record_removals && !options.record {
+            return Err("--record-removals authorises inventory deletions, but without --record this run will not write anything".to_string());
+        }
         options.tier = tier;
         options.mode = mode;
         options.log_dir = options.log_dir_arg.take().map(PathBuf::from);
@@ -320,15 +332,21 @@ impl VerifyOptions {
 
 fn reject_plan_check_options(args: &[String]) -> Result<(), String> {
     for arg in args {
-        if ["--keep-going", "--all", "--no-cache", "--no-prewarm"]
-            .iter()
-            .any(|option| {
-                arg == *option
-                    || arg
-                        .strip_prefix(*option)
-                        .is_some_and(|suffix| suffix.starts_with('='))
-            })
-            || arg == "--log-dir"
+        if [
+            "--keep-going",
+            "--all",
+            "--no-cache",
+            "--no-prewarm",
+            "--record",
+            "--record-removals",
+        ]
+        .iter()
+        .any(|option| {
+            arg == *option
+                || arg
+                    .strip_prefix(*option)
+                    .is_some_and(|suffix| suffix.starts_with('='))
+        }) || arg == "--log-dir"
             || arg.starts_with("--log-dir=")
         {
             return Err(format!("unknown plan option '{arg}'"));

@@ -14,7 +14,6 @@ fn breadth_step(id: &'static str, package: &'static str) -> Step {
             package,
             CargoTestTarget::Lib,
             vec!["sentinel"],
-            1,
         )],
     ))
     .requiring_host(HostPlatform::MacOsAarch64)

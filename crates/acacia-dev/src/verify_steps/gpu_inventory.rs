@@ -1,15 +1,3 @@
-const ACACIA_GPU_LIBRARY_PASSED_INVENTORY: &str =
-    "fc49258368b5d252a0d79909b4399e680d28dbe7dc28626385ea9bd579ec0d1f";
-const RENDER_ALLOCATOR_PASSED_INVENTORY: &str =
-    "162b9172a6ef291357a3ef183ede72f97f8cb149cab583a8ff21605bf76a58d9";
-const RENDER_PHASE_GATE_PASSED_INVENTORY: &str =
-    "312df434ed2839e1c46e1f27741744519ee197aff6f324be79411d575a09fa2b";
-const VFX_BUFFER_POOL_PASSED_INVENTORY: &str =
-    "a9abec4ffabe652c6de78fae0530f8a09cd647982bc4f88fccb054a4af24e884";
-const SHADER_VARIANT_CACHE_PASSED_INVENTORY: &str =
-    "d94d888667bdaf47293056ca6d606e57826dfd2b9528cbc644fe914e4d7423b0";
-const TILEMAP_FRAME_UPLOAD_PASSED_INVENTORY: &str =
-    "214ebaa5f51c8555658288bc26390143a2f8d1d4f3a9238e7a25106876ae11b1";
 const UNLIT_VERTEX_OVERRIDE_PROBE: &str =
     "gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path";
 
@@ -61,8 +49,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "texture_pool_reuses_released_textures",
                     "offscreen_clear_roundtrips_through_acacia_commands",
                     "texture_recreate_and_adapter_snapshot_use_backend_neutral_data",
-                ],
-                8,
+                ]
             ),
             300,
         ),
@@ -87,8 +74,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "texture_pool_thrash_reuses_one_allocation_set",
                     "buffer_pool_thrash_and_eviction_keep_live_handles_valid",
                     "ordered_packet_burst_keeps_explicit_submission_order",
-                ],
-                4,
+                ]
             ),
             600,
         ),
@@ -119,10 +105,9 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "allocator::tests::imported_passthrough",
                     "allocator::tests::release_returns_to_pool",
                     "allocator::tests::usage_flag_accumulation",
-                ],
-                12,
+                ]
             )
-            .with_passed_inventory_digest(RENDER_ALLOCATOR_PASSED_INVENTORY),
+            ,
             600,
         ),
         required_gpu_step(
@@ -148,8 +133,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "execute::tests::two_pass_chain_executes_in_order",
                     "execute::tests::overdraw_uses_load_not_clear",
                     "execute::tests::orphan_pass_callback_never_invoked",
-                ],
-                6,
+                ]
             ),
             600,
         ),
@@ -177,10 +161,9 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "missing_mesh_no_crash",
                     "invalid_shader_no_crash",
                     "zero_index_mesh_skip",
-                ],
-                15,
+                ]
             )
-            .with_passed_inventory_digest(RENDER_PHASE_GATE_PASSED_INVENTORY),
+            ,
             600,
         ),
         required_gpu_step(
@@ -205,10 +188,9 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                     "gpu::buffers::tests::pool_cool_reclaim_after_idle_frames",
                     "gpu::buffers::tests::buffer_set_byte_size_matches_components",
                     "gpu::buffers::tests::ping_pong_swaps_read_write",
-                ],
-                9,
+                ]
             )
-            .with_passed_inventory_digest(VFX_BUFFER_POOL_PASSED_INVENTORY),
+            ,
             600,
         ),
         required_gpu_step(
@@ -232,8 +214,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 vec![
                     "mesh_output::tests::gpu_upload_creates_vertex_buffer_and_clears_dirty",
                     "mesh_output::tests::gpu_store_cleanup_destroys_stale_buffer",
-                ],
-                2,
+                ]
             ),
             300,
         ),
@@ -256,10 +237,9 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 vec![
                     "variant_cache::tests::cache_reuses_baked_module_and_clear_releases_it",
                     "variant_cache::tests::different_baked_variants_create_different_modules",
-                ],
-                4,
+                ]
             )
-            .with_passed_inventory_digest(SHADER_VARIANT_CACHE_PASSED_INVENTORY),
+            ,
             300,
         ),
         required_gpu_step(
@@ -280,10 +260,9 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
-                ],
-                2,
+                ]
             )
-            .with_passed_inventory_digest(TILEMAP_FRAME_UPLOAD_PASSED_INVENTORY),
+            ,
             300,
         ),
         required_gpu_step(
@@ -312,8 +291,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 CargoTestTarget::IntegrationTest("downlevel_storage_buffers"),
                 vec![
                     "four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five",
-                ],
-                1,
+                ]
             ),
             600,
         ),
@@ -344,8 +322,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSuite::new(
                 "acacia-gpu",
                 CargoTestTarget::IntegrationTest("ordered_backend_recording"),
-                vec!["linked_backend_preserves_concurrently_recorded_packet_order"],
-                1,
+                vec!["linked_backend_preserves_concurrently_recorded_packet_order"]
             ),
             300,
         ),
@@ -403,10 +380,9 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                     "texture_store::tests::destroy_texture_stale_handle",
                     "texture_store::tests::release_keeps_external_texture_clones_alive",
                     "texture_store::tests::write_mip_rejects_out_of_range_level",
-                ],
-                106,
+                ]
             )
-            .with_passed_inventory_digest(ACACIA_GPU_LIBRARY_PASSED_INVENTORY),
+            ,
             600,
         ),
         required_gpu_step(
@@ -436,8 +412,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer",
-                ],
-                1,
+                ]
             ),
             300,
         ),
@@ -464,8 +439,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks",
-                ],
-                1,
+                ]
             ),
             300,
         ),
@@ -490,8 +464,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSuite::new(
                 "acacia-material",
                 CargoTestTarget::Lib,
-                vec![UNLIT_VERTEX_OVERRIDE_PROBE],
-                1,
+                vec![UNLIT_VERTEX_OVERRIDE_PROBE]
             ),
             300,
         ),
@@ -517,8 +490,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             LibtestSuite::new(
                 "acacia-light2d",
                 CargoTestTarget::IntegrationTest("plugin"),
-                vec!["light2d_plugin_bootstraps_gpu_resources_when_device_present"],
-                1,
+                vec!["light2d_plugin_bootstraps_gpu_resources_when_device_present"]
             ),
             300,
         ),
@@ -549,8 +521,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 vec![
                     "app::background_work::model_thumbnails::tests::gpu_tests::framed_fragment_instance_thumbnail_renders_non_blank",
                     "app::background_work::model_thumbnails::tests::gpu_tests::framed_model_thumbnail_renders_non_blank",
-                ],
-                2,
+                ]
             )
             .unix_only(),
             600,
@@ -581,8 +552,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer",
-                ],
-                1,
+                ]
             ),
             300,
         ),

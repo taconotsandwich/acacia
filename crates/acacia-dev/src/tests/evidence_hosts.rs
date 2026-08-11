@@ -6,10 +6,13 @@ fn host_specific_libtest_outcomes_emit_every_applicable_inventory() {
             "fixture-package",
             CargoTestTarget::Lib,
             HostExpectations::unix(
-                LibtestOutcome::new(vec!["mac-arm::sentinel"], 1),
-                LibtestOutcome::new(vec!["linux::sentinel"], 3).with_passed_inventory_digest(
-                    "1111111111111111111111111111111111111111111111111111111111111111",
-                ),
+                LibtestOutcome::new(vec!["mac-arm::sentinel"])
+                    .with_passed_inventory(vec!["mac-arm::sentinel"]),
+                LibtestOutcome::new(vec!["linux::sentinel"]).with_passed_inventory(vec![
+                    "linux::first",
+                    "linux::second",
+                    "linux::sentinel",
+                ]),
             ),
         )],
     );
@@ -42,6 +45,34 @@ fn host_specific_libtest_outcomes_emit_every_applicable_inventory() {
 }
 
 #[test]
+fn empty_recorded_inventory_allows_first_recording() {
+    let policy = EvidencePolicy::libtest(
+        LibtestSelection::new(None, false, false).with_package_wide(true),
+        vec![
+            LibtestSuite::new(
+                "fixture-package",
+                CargoTestTarget::Lib,
+                vec!["lib::sentinel"],
+            )
+            .with_passed_inventory(Vec::new()),
+            LibtestSuite::new(
+                "fixture-package",
+                CargoTestTarget::IntegrationTest("contract"),
+                vec!["contract::sentinel"],
+            )
+            .with_passed_inventory(vec!["contract::sentinel"]),
+        ],
+    );
+
+    assert!(
+        policy
+            .configuration_error("cargo", &["test", "-p", "fixture-package"], 0, 0)
+            .is_none(),
+        "an empty inventory must not block the execution that records it"
+    );
+}
+
+#[test]
 fn every_applicable_host_outcome_must_have_a_valid_sentinel_ledger() {
     let policy = EvidencePolicy::libtest(
         LibtestSelection::new(None, false, false),
@@ -49,9 +80,12 @@ fn every_applicable_host_outcome_must_have_a_valid_sentinel_ledger() {
             "fixture-package",
             CargoTestTarget::Lib,
             HostExpectations::new(
-                LibtestOutcome::new(vec!["mac-arm::sentinel"], 1),
-                LibtestOutcome::new(Vec::new(), 1),
-                LibtestOutcome::new(vec!["windows::sentinel"], 1),
+                LibtestOutcome::new(vec!["mac-arm::sentinel"])
+                    .with_passed_inventory(vec!["mac-arm::sentinel"]),
+                LibtestOutcome::new(Vec::new())
+                    .with_passed_inventory(vec!["linux::passing"]),
+                LibtestOutcome::new(vec!["windows::sentinel"])
+                    .with_passed_inventory(vec!["windows::sentinel"]),
             ),
         )],
     );
@@ -72,14 +106,12 @@ fn every_applicable_host_outcome_must_have_a_valid_sentinel_ledger() {
             LibtestSuite::new(
                 "fixture-package",
                 CargoTestTarget::Lib,
-                vec!["lib::sentinel"],
-                1,
+                vec!["lib::sentinel"]
             ),
             LibtestSuite::new(
                 "fixture-package",
                 CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::sentinel"],
-                1,
+                vec!["contract::sentinel"]
             )
             .unix_only(),
         ],

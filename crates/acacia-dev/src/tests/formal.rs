@@ -304,12 +304,16 @@ fn formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_iden
     let EvidencePolicy::LibtestTarget(policy) = &mut dev_tests.evidence_policy else {
         panic!("fast.dev-tests must retain a typed libtest policy");
     };
+    // The substitute sentinel has to name a test the recording lists, because a
+    // sentinel the inventory does not contain is a configuration error the
+    // projection rejects before any fingerprint can be compared.
     policy.required_suites[0]
         .expectations
         .macos_aarch64
         .as_mut()
         .expect("fast.dev-tests must retain Apple Silicon macOS evidence")
-        .required_tests[0] = "tests::formal_policy_identity_mutation_sentinel";
+        .required_tests[0] =
+        "tests::formal_catalog_oracle_and_step_policy_changes_invalidate_projected_cache_identity";
     let policy_projection = formal::build_projection(
         &catalog,
         &changed_steps,

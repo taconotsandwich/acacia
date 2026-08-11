@@ -18,11 +18,6 @@ fn shell_viewport_model_link_has_the_editor_shell_timeout() {
         .macos_aarch64
         .as_ref()
         .expect("shell viewport model must bind Apple Silicon outcomes");
-    assert_eq!(outcome.expected_executed, 152);
-    assert_eq!(
-        outcome.passed_inventory_digest,
-        Some("11030a9ef493a26e3e07ca3e9053098a6c4c3b5ca2de4496cc60664db090a097")
-    );
     assert!(!outcome
         .required_tests
         .contains(&"required_gpu_mode_classifies_missing_adapter_as_failure"));
@@ -201,6 +196,28 @@ fn all_tier_deduplicates_shared_steps() {
         .filter(|step| step.name == "editor CLI session tests")
         .count();
     assert_eq!(session_tests, 1);
+}
+
+#[test]
+fn mac_steps_keep_check_mac_reachable_without_linux_host_requirements() {
+    assert!(
+        mac_steps().iter().all(|step| {
+            step.kind != StepKind::HostRequired(HostPlatform::LinuxX86_64)
+        }),
+        "check mac cannot tolerate an unavailable Linux host requirement"
+    );
+}
+
+#[test]
+fn linux_and_all_steps_keep_dogfood_backend_conformance() {
+    for (tier, steps) in [("linux", linux_steps()), ("all", all_steps())] {
+        assert!(
+            steps
+                .iter()
+                .any(|step| step.id.as_str() == "dogfood.backend-conformance"),
+            "{tier} steps must keep dogfood backend conformance"
+        );
+    }
 }
 
 #[test]

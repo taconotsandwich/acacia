@@ -30,7 +30,7 @@ pub(crate) fn format_tier_catalog() -> String {
 
 pub(crate) fn format_check_help() -> String {
     let mut output = String::from(
-        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --log-dir <path>   Store logs in a custom directory\n\n",
+        "Usage: just check [tier] [-- <options>]\n\nDefault tier: fast\n\nOptions passed after --:\n  --only <text>      Include matching step IDs\n  --skip <text>      Exclude matching step IDs\n  --timeout <secs>   Override every step timeout\n  --json             Emit machine-readable output\n  --keep-going       Continue after a failed step\n  --all              Re-run every step and refresh the cache\n  --no-cache         Ignore the same-tree resume cache\n  --no-prewarm       Skip the compile prewarm phase\n  --record           Rewrite passed-test inventories from this run\n  --record-removals  Let --record delete recorded test names\n  --log-dir <path>   Store logs in a custom directory\n\n",
     );
     output.push_str(&format_tier_catalog());
     output

@@ -13,12 +13,9 @@ fn dev_test_step() -> Step {
                 vec![
                     "editor_mcp_tests_request_only_the_fixture_editor_feature",
                     "runtime_facing_crates_exclude_the_editor",
-                ],
-                10,
+                ]
             )
-            .with_passed_inventory_digest(
-                "808bce2a5254c0b6c71a7799c0c5caeec15438890eac83b98d9eae669b53b45a",
-            ),
+            ,
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -38,16 +35,12 @@ fn dev_bin_suite() -> LibtestSuite {
         "acacia-dev",
         CargoTestTarget::Bin("acacia-dev"),
         HostExpectations::unix(
-            LibtestOutcome::new(required.clone(), 553)
+            LibtestOutcome::new(required.clone())
                 .with_expected_ignored(ignored.clone())
-                .with_passed_inventory_digest(
-                    "fecc1bc3ef4fd93c13725297f657ad2b542d4b915ad0b80182294e0c67f207c6",
-                ),
-            LibtestOutcome::new(required, 557)
+                ,
+            LibtestOutcome::new(required)
                 .with_expected_ignored(ignored)
-                .with_passed_inventory_digest(
-                    "c76c30e2f4b944eece6ed342b273bfc22632b7b5cf3da4633cfde1152d0f5663",
-                ),
+                ,
         ),
     )
 }
@@ -57,9 +50,9 @@ fn backend_conformance_suite() -> LibtestSuite {
         "acacia-dev",
         CargoTestTarget::IntegrationTest("backend_conformance"),
         HostExpectations::new(
-            LibtestOutcome::new(Vec::new(), 0),
-            LibtestOutcome::new(Vec::new(), 0).with_expected_ignored(vec!["backend_conformance"]),
-            LibtestOutcome::new(Vec::new(), 0),
+            LibtestOutcome::new(Vec::new()),
+            LibtestOutcome::new(Vec::new()).with_expected_ignored(vec!["backend_conformance"]),
+            LibtestOutcome::new(Vec::new()),
         ),
     )
 }
@@ -74,25 +67,18 @@ fn import_format_contract_step() -> Step {
             LibtestSuite::new(
                 "acacia-import-cli",
                 CargoTestTarget::Lib,
-                vec!["import_model::tests::stage_external_model_rejects_unsupported_extension"],
-                6,
+                vec!["import_model::tests::stage_external_model_rejects_unsupported_extension"]
             )
-            .with_passed_inventory_digest(
-                "700c672ad7a4b8c9ff5410fec4be86bffcebe0d9a740f2afa5a77e933cebf942",
-            ),
+            ,
             LibtestSuite::for_hosts(
                 "acacia-import-cli",
                 CargoTestTarget::IntegrationTest("import_model"),
                 HostExpectations::new(
-                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3)
-                        .with_passed_inventory_digest(
-                            "31fa62f359bad396351f48e60b297d3d3aa85dfe85d858dd43bd5b8779f7e0a9",
-                        ),
-                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 3)
-                        .with_passed_inventory_digest(
-                            "31fa62f359bad396351f48e60b297d3d3aa85dfe85d858dd43bd5b8779f7e0a9",
-                        ),
-                    LibtestOutcome::new(vec!["rejects_unsupported_extension"], 2),
+                    LibtestOutcome::new(vec!["rejects_unsupported_extension"])
+                        ,
+                    LibtestOutcome::new(vec!["rejects_unsupported_extension"])
+                        ,
+                    LibtestOutcome::new(vec!["rejects_unsupported_extension"]),
                 ),
             ),
             doc_tests_suite("acacia-import-cli", "acacia_import_cli"),
@@ -137,8 +123,8 @@ fn editor_lib_suite() -> LibtestSuite {
         "acacia-editor",
         CargoTestTarget::Lib,
         HostExpectations::unix(
-            LibtestOutcome::new(unix.clone(), 862).with_expected_ignored(ignored.clone()),
-            LibtestOutcome::new(unix, 862).with_expected_ignored(ignored),
+            LibtestOutcome::new(unix.clone()).with_expected_ignored(ignored.clone()),
+            LibtestOutcome::new(unix).with_expected_ignored(ignored),
         ),
     )
 }
@@ -162,8 +148,7 @@ fn editor_package_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-editor",
                 CargoTestTarget::IntegrationTest("control_parity"),
-                vec!["direct_host_and_ndjson_session_have_world_authoring_parity"],
-                1,
+                vec!["direct_host_and_ndjson_session_have_world_authoring_parity"]
             )
             .unix_only(),
             LibtestSuite::new(
@@ -174,29 +159,25 @@ fn editor_package_test_step() -> Step {
                     "presentation_panels_hold_both_public_surface_kinds",
                     "registration_rejects_each_single_missing_panel",
                     "route_actions_drive_hint_scoped_panel_projections",
-                ],
-                4,
+                ]
             )
             .unix_only(),
             LibtestSuite::new(
                 "acacia-editor",
                 CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
-                vec!["hud_corpus_round_trip"],
-                1,
+                vec!["hud_corpus_round_trip"]
             )
             .unix_only(),
             LibtestSuite::new(
                 "acacia-editor",
                 CargoTestTarget::IntegrationTest("ux_snapshots"),
-                vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"],
-                9,
+                vec!["routes::route_schema_and_session_replay_ux_contract_snapshot"]
             )
             .unix_only(),
             LibtestSuite::new(
                 "acacia-editor",
                 CargoTestTarget::IntegrationTest("workflows"),
-                vec!["headless_world::headless_host_world_asset_and_console_routes_workflow"],
-                6,
+                vec!["headless_world::headless_host_world_asset_and_console_routes_workflow"]
             )
             .unix_only(),
             doc_tests_suite("acacia-editor", "acacia_editor"),
@@ -206,7 +187,11 @@ fn editor_package_test_step() -> Step {
     .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
     .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(240))
+    // Serial by necessity, so the budget scales with the test count rather than
+    // with the machine. The lib target alone is 875 tests in 172s, and it is one
+    // of seven; the old 240s left no room for the other six and killed the run
+    // mid-suite, which is why its failures could never be read.
+    .with_timeout(Duration::from_secs(600))
 }
 
 fn editor_runtime_package_test_step() -> Step {
@@ -227,17 +212,13 @@ fn editor_runtime_package_test_step() -> Step {
                     "full::tests::architecture::scripting_app_installs_recurring_pending_script_attach_pass",
                     "full::tests::stepping::controlled_timestep_changes_the_observed_physics_trajectory",
                     "full::tests::stepping::controlled_timestep_rejects_non_physical_values_exactly",
-                ],
-                70,
+                ]
             )
-            .with_passed_inventory_digest(
-                "7dc954559e5b15804ab654d60eac2966f850a94f4fae0d75d9f46e31e4594174",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("input_injection"),
-                vec![],
-                0,
+                vec![]
             )
             .with_expected_ignored(vec![
                 "injected_keys_reach_a_script_via_the_keyboard_api",
@@ -245,8 +226,7 @@ fn editor_runtime_package_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("mixed_scripted_play"),
-                vec![],
-                0,
+                vec![]
             )
             .with_expected_ignored(vec![
                 "managed_and_native_scripts_run_in_one_session",
@@ -257,14 +237,12 @@ fn editor_runtime_package_test_step() -> Step {
                 vec![
                     "native_rust_script_enters_play_and_ticks",
                     "native_rust_script_reads_injected_keyboard_input",
-                ],
-                2,
+                ]
             ),
             LibtestSuite::new(
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("render_frame"),
-                vec![],
-                0,
+                vec![]
             )
             .with_expected_ignored(vec![
                 "render_camera_clear_to_image",
@@ -274,8 +252,7 @@ fn editor_runtime_package_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("runtime_api_probe"),
-                vec![],
-                0,
+                vec![]
             )
             .with_expected_ignored(vec![
                 "runtime_window_input_and_asset_server_apis",
@@ -283,8 +260,7 @@ fn editor_runtime_package_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-editor-runtime",
                 CargoTestTarget::IntegrationTest("scripted_play"),
-                vec![],
-                0,
+                vec![]
             )
             .with_expected_ignored(vec![
                 "coreclr_script_executes_and_mutates_transform",
@@ -306,30 +282,21 @@ fn physics_3d_rapier_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
                 CargoTestTarget::Lib,
-                vec!["system_tests::step::gravity_moves_dynamic_body_down"],
-                146,
+                vec!["system_tests::step::gravity_moves_dynamic_body_down"]
             )
-            .with_passed_inventory_digest(
-                "ab1bfc9655163a4dad3102eb4483fe97ae66621dc028196503148e9bfe8824ed",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
                 CargoTestTarget::IntegrationTest("ffi_rigidbody"),
-                vec!["center_of_mass_reads_live_physics_body"],
-                7,
+                vec!["center_of_mass_reads_live_physics_body"]
             )
-            .with_passed_inventory_digest(
-                "90a0f6df17595b2acf8ff21f3b3559209d17f0aac8d156c6808bf90b227c44fc",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-physics3d-rapier",
                 CargoTestTarget::IntegrationTest("physics_phase_gate"),
-                vec!["app_queries::compound_collider_via_app"],
-                19,
+                vec!["app_queries::compound_collider_via_app"]
             )
-            .with_passed_inventory_digest(
-                "77fb956a53d42f500e9b53de5e6a1fe4e554948793d35af01b3d84bc1db19351",
-            ),
+            ,
             doc_tests_suite("acacia-physics3d-rapier", "acacia_physics3d_rapier"),
         ],
     )
@@ -346,30 +313,21 @@ fn physics_2d_rapier_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
                 CargoTestTarget::Lib,
-                vec!["plugin::tests::gravity_pulls_dynamic_body_down"],
-                91,
+                vec!["plugin::tests::gravity_pulls_dynamic_body_down"]
             )
-            .with_passed_inventory_digest(
-                "10d862116781bf4fa6effa673c1d203ce4f297e118d7b0c54837a5ca72ab86cb",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
                 CargoTestTarget::IntegrationTest("ffi_gravity"),
-                vec!["gravity_get_set_default_world"],
-                1,
+                vec!["gravity_get_set_default_world"]
             )
-            .with_passed_inventory_digest(
-                "c96ac319c58678d7f1e04a917c4ce062cae2093050c5aeea9e841c3642c702ec",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-physics2d-rapier",
                 CargoTestTarget::IntegrationTest("physics2d_phase_gate"),
-                vec!["forces_worlds::force_buffer_impulse_produces_analytical_delta_v"],
-                25,
+                vec!["forces_worlds::force_buffer_impulse_produces_analytical_delta_v"]
             )
-            .with_passed_inventory_digest(
-                "74fec9ebe68a09c15abfb8db7545fee450a60a5b6f0796d589cad9601dcee7da",
-            ),
+            ,
             doc_tests_suite("acacia-physics2d-rapier", "acacia_physics2d_rapier"),
         ],
     )
@@ -386,20 +344,16 @@ fn node_featureless_test_step() -> Step {
             LibtestSuite::new(
                 "acacia-node",
                 CargoTestTarget::Lib,
-                vec!["canonicalize::tests::canonicalize_rewrites_names_to_descriptor_ids"],
-                114,
+                vec!["canonicalize::tests::canonicalize_rewrites_names_to_descriptor_ids"]
             )
-            .with_passed_inventory_digest(
-                "b773cc9215fde59cfc3e405549bf68eef5d695b90540f946f4a89ec838c4332d",
-            ),
+            ,
             LibtestSuite::new(
                 "acacia-node",
                 CargoTestTarget::IntegrationTest("dimension_boundary"),
                 vec![
                     "packed_2d_dimension_is_a_hard_error_when_2d_is_disabled",
                     "packed_3d_dimension_is_a_hard_error_when_3d_is_disabled",
-                ],
-                2,
+                ]
             ),
             doc_tests_suite("acacia-node", "acacia_node"),
         ],
@@ -408,7 +362,7 @@ fn node_featureless_test_step() -> Step {
 }
 
 fn empty_libtest_suite(package: &'static str, target: CargoTestTarget) -> LibtestSuite {
-    LibtestSuite::new(package, target, Vec::new(), 0)
+    LibtestSuite::new(package, target, Vec::new())
 }
 
 fn doc_tests_suite(package: &'static str, crate_name: &'static str) -> LibtestSuite {
@@ -419,32 +373,16 @@ fn library_and_docs_suites(
     package: &'static str,
     crate_name: &'static str,
     required_tests: Vec<&'static str>,
-    expected_executed: usize,
-    passed_inventory_digest: &'static str,
 ) -> Vec<LibtestSuite> {
     vec![
-        LibtestSuite::new(
-            package,
-            CargoTestTarget::Lib,
-            required_tests,
-            expected_executed,
-        )
-        .with_passed_inventory_digest(passed_inventory_digest),
+        LibtestSuite::new(package, CargoTestTarget::Lib, required_tests),
         doc_tests_suite(package, crate_name),
     ]
 }
 
-fn editor_filtered_suites(
-    required_tests: Vec<&'static str>,
-    expected_executed: usize,
-) -> Vec<LibtestSuite> {
+fn editor_filtered_suites(required_tests: Vec<&'static str>) -> Vec<LibtestSuite> {
     vec![
-        LibtestSuite::new(
-            "acacia-editor",
-            CargoTestTarget::Lib,
-            required_tests,
-            expected_executed,
-        ),
+        LibtestSuite::new("acacia-editor", CargoTestTarget::Lib, required_tests),
         empty_libtest_suite(
             "acacia-editor",
             CargoTestTarget::IntegrationTest("hud_corpus_round_trip"),
@@ -456,21 +394,12 @@ fn editor_filtered_suites(
     ]
 }
 
-fn tilemap_filtered_lib_suite(
-    required_tests: Vec<&'static str>,
-    expected_executed: usize,
-    passed_inventory_digest: Option<&'static str>,
-) -> Vec<LibtestSuite> {
-    let mut library = LibtestSuite::new(
+fn tilemap_filtered_lib_suite(required_tests: Vec<&'static str>) -> Vec<LibtestSuite> {
+    vec![LibtestSuite::new(
         "acacia-tilemap",
         CargoTestTarget::Lib,
         required_tests,
-        expected_executed,
-    );
-    if let Some(digest) = passed_inventory_digest {
-        library = library.with_passed_inventory_digest(digest);
-    }
-    vec![library]
+    )]
 }
 
 fn dev_filtered_bin_suites(required_test: &'static str) -> Vec<LibtestSuite> {
@@ -478,8 +407,7 @@ fn dev_filtered_bin_suites(required_test: &'static str) -> Vec<LibtestSuite> {
         LibtestSuite::new(
             "acacia-dev",
             CargoTestTarget::Bin("acacia-dev"),
-            vec![required_test],
-            1,
+            vec![required_test]
         ),
         empty_libtest_suite(
             "acacia-dev",

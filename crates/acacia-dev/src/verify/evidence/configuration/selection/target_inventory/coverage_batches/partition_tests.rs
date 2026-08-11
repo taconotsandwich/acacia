@@ -34,7 +34,6 @@ fn libtest_step(id: &'static str, package: &'static str) -> Step {
                 package,
                 CargoTestTarget::Lib,
                 vec!["sentinel"],
-                1,
             )],
         ),
     )

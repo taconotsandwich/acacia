@@ -136,12 +136,6 @@ fn acceptance_tier_provisions_every_reviewed_partition_and_exact_worker() {
             "checked_in_automated_partitions_exactly_cover_the_approved_corpus",
         ]
     );
-    assert_eq!(contract_outcome.expected_executed, 7);
-    assert_eq!(
-        contract_outcome.passed_inventory_digest,
-        Some("ea01d1d7b3a10b5e0e2b40718483711a93076175646d9dda305f6dc7be52787a")
-    );
-
     let runners = acceptance_runners(&steps);
     assert_eq!(runners.len(), AcceptancePartition::ALL.len());
     let observed_partitions = runners

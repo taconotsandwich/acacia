@@ -21,6 +21,9 @@ plan *args:
 tiers:
     @cargo run --quiet -p acacia-dev -- tiers
 
+evidence *args:
+    @cargo run --quiet -p acacia-dev -- evidence "$@"
+
 inspect *args:
     @cargo run --quiet -p acacia-dev -- inspect "$@"
 

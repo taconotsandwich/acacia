@@ -11,6 +11,7 @@ mod error;
 mod inventory;
 mod libtest;
 mod libtest_contract;
+mod step_id;
 
 use self::acceptance::qualify_acceptance_artifact;
 use self::acceptance_catalog::qualify_acceptance_catalog;
@@ -34,40 +35,14 @@ pub(crate) use self::dotnet_contract::{
 };
 pub(crate) use self::error::EvidenceError;
 use self::inventory::PassedInventoryReview;
+pub(crate) use self::inventory::{parse_dotnet_review, parse_libtest_review};
 use self::libtest::{qualify_libtest, review_libtest};
 pub(crate) use self::libtest_contract::{
-    current_host_triple, CargoTestTarget, HostExpectations, LibtestOutcome, LibtestSelection,
-    LibtestSuite, LibtestTarget, ModeledHostScope,
+    current_host_triple, modeled_hosts, CargoTestTarget, HostExpectations, LibtestOutcome,
+    LibtestSelection, LibtestSuite, LibtestTarget, ModeledHostScope,
 };
+pub(crate) use self::step_id::{valid_step_id, StepId};
 use super::capability::RequiredCapabilityKind;
-
-pub(crate) const PENDING_PASSED_INVENTORY_DIGEST: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(crate) struct StepId(&'static str);
-
-impl StepId {
-    pub(crate) const fn new(value: &'static str) -> Self {
-        Self(value)
-    }
-
-    pub(crate) const fn as_str(self) -> &'static str {
-        self.0
-    }
-
-    pub(crate) fn is_valid(self) -> bool {
-        !self.0.is_empty()
-            && self.0.bytes().all(|byte| {
-                byte.is_ascii_lowercase() || byte.is_ascii_digit() || b".-_".contains(&byte)
-            })
-            && self
-                .0
-                .bytes()
-                .next()
-                .is_some_and(|byte| byte.is_ascii_lowercase())
-    }
-}
 
 pub(crate) struct EvidenceArtifact<'a> {
     pub(crate) path: &'static str,
@@ -207,14 +182,12 @@ impl EvidencePolicy {
     pub(crate) fn dotnet_test(
         command: DotnetTestCommand,
         required_tests: Vec<DotnetTestIdentity>,
-        expected_executed: usize,
-        passed_inventory_digest: Option<&'static str>,
+        passed_inventory: Option<Vec<String>>,
     ) -> Self {
         Self::DotnetTestTarget(DotnetTestTarget {
             command,
             required_tests,
-            expected_executed,
-            passed_inventory_digest,
+            passed_inventory,
         })
     }
 
@@ -284,18 +257,26 @@ impl EvidencePolicy {
     }
 
     pub(crate) fn is_libtest(&self) -> bool {
+        self.libtest_target().is_some()
+    }
+
+    pub(crate) fn libtest_target(&self) -> Option<&LibtestTarget> {
         match self {
-            Self::LibtestTarget(_) => true,
-            Self::RequiredCapability(required) => required.oracle.is_libtest(),
-            _ => false,
+            Self::LibtestTarget(target) => Some(target),
+            Self::RequiredCapability(required) => required.oracle.libtest_target(),
+            _ => None,
         }
     }
 
     pub(crate) fn is_dotnet_test(&self) -> bool {
+        self.dotnet_test_target().is_some()
+    }
+
+    pub(crate) fn dotnet_test_target(&self) -> Option<&DotnetTestTarget> {
         match self {
-            Self::DotnetTestTarget(_) => true,
-            Self::RequiredCapability(required) => required.oracle.is_dotnet_test(),
-            _ => false,
+            Self::DotnetTestTarget(target) => Some(target),
+            Self::RequiredCapability(required) => required.oracle.dotnet_test_target(),
+            _ => None,
         }
     }
 
@@ -599,9 +580,11 @@ impl EvidencePolicy {
             )
             .map(Some)
             .map_err(Into::into),
-            Self::DotnetTestTarget(target) => review_dotnet_test(target, input.artifacts)
-                .map(Some)
-                .map_err(Into::into),
+            Self::DotnetTestTarget(target) => {
+                review_dotnet_test(target, input.process_success, input.artifacts)
+                    .map(Some)
+                    .map_err(Into::into)
+            }
             Self::RequiredCapability(required) => required.oracle.passed_inventory_review(input),
             Self::MaintenanceCommand
             | Self::CompileOnly

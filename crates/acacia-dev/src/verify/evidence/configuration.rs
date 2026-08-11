@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
 
-use super::inventory::valid_sha256;
 use super::{
     AcceptanceCatalog, ArtifactInspectionCommand, CargoTestTarget, LibtestOutcome, LibtestSuite,
     LibtestTarget,
@@ -355,13 +354,30 @@ pub(super) fn libtest_configuration_error(
             if let Some(error) = suite_name_ledger_error(suite, host, outcome) {
                 return Some(error);
             }
-            if outcome.required_tests.len() > outcome.expected_executed {
-                return Some(format!(
-                    "{host} libtest suite {} requires {} passing identities but expects only {} executed tests",
-                    suite.target.descriptor(),
-                    outcome.required_tests.len(),
-                    outcome.expected_executed
-                ));
+            // The sentinel names behaviour that must be covered; the inventory
+            // records what ran. A sentinel the inventory does not contain is
+            // either a typo or a test that no longer exists, and the old arity
+            // comparison could see neither.
+            //
+            // An empty host recording must reach execution so `--record` can
+            // populate it for the first time. Qualification still requires the
+            // sentinel to be observed passing before the step can succeed.
+            if let Some(recorded) = outcome
+                .passed_inventory
+                .as_deref()
+                .filter(|recorded| !recorded.is_empty())
+            {
+                let inventory = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
+                if let Some(missing) = outcome
+                    .required_tests
+                    .iter()
+                    .find(|required| !inventory.contains(*required))
+                {
+                    return Some(format!(
+                        "{host} libtest suite {} requires `{missing}`, which its recorded inventory does not list",
+                        suite.target.descriptor()
+                    ));
+                }
             }
             if target.selection.include_ignored && !outcome.expected_ignored.is_empty() {
                 return Some(format!(
@@ -375,11 +391,11 @@ pub(super) fn libtest_configuration_error(
                     suite.target.descriptor()
                 ));
             }
+            let executed = outcome.expected_executed();
             if let Some(filter) = target.selection.filter {
                 if target.selection.exact {
-                    if outcome.expected_executed > 0
-                        && (outcome.expected_executed != 1
-                            || outcome.required_tests.as_slice() != [filter])
+                    if executed.is_some_and(|executed| executed > 0)
+                        && (executed != Some(1) || outcome.required_tests.as_slice() != [filter])
                     {
                         return Some(format!(
                             "{host} exact-filtered libtest suite {} must execute exactly the required identity `{filter}`",
@@ -396,35 +412,25 @@ pub(super) fn libtest_configuration_error(
                     ));
                 }
             }
-            expected_suite_totals[index] = match expected_suite_totals[index]
-                .unwrap_or(0usize)
-                .checked_add(outcome.expected_executed)
-            {
-                Some(total) => Some(total),
-                None => return Some("libtest suite expected executed count overflow".to_string()),
-            };
-            if outcome.expected_executed > 0 && outcome.required_tests.is_empty() {
-                return Some(format!(
-                    "{host} executing libtest suite {} requires an exact named sentinel",
-                    suite.target.descriptor()
-                ));
-            }
-            match outcome.passed_inventory_digest {
-                None if outcome.required_tests.len() != outcome.expected_executed => {
+            // A suite with no recording contributes no expectation. It fails at
+            // run time, where the message can say which step to re-record;
+            // failing here would report it once per host as a schema fault.
+            if let Some(executed) = executed {
+                expected_suite_totals[index] = match expected_suite_totals[index]
+                    .unwrap_or(0usize)
+                    .checked_add(executed)
+                {
+                    Some(total) => Some(total),
+                    None => {
+                        return Some("libtest suite expected executed count overflow".to_string())
+                    }
+                };
+                if executed > 0 && outcome.required_tests.is_empty() {
                     return Some(format!(
-                        "{host} libtest suite {} requires a passed-inventory SHA-256 because {} required names do not exhaust {} executed tests",
-                        suite.target.descriptor(),
-                        outcome.required_tests.len(),
-                        outcome.expected_executed
-                    ))
-                }
-                Some(digest) if !valid_sha256(digest) => {
-                    return Some(format!(
-                        "{host} libtest suite {} has invalid passed-inventory SHA-256 `{digest}`",
+                        "{host} executing libtest suite {} requires an exact named sentinel",
                         suite.target.descriptor()
-                    ))
+                    ));
                 }
-                _ => {}
             }
         }
     }

@@ -123,21 +123,42 @@ impl DotnetTestCommand {
         ]);
         args
     }
+
+    pub(crate) fn project_name(&self) -> Option<&str> {
+        self.project
+            .rsplit('/')
+            .next()?
+            .strip_suffix(".csproj")
+            .filter(|name| !name.is_empty())
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct DotnetTestTarget {
     pub(crate) command: DotnetTestCommand,
     pub(crate) required_tests: Vec<DotnetTestIdentity>,
-    pub(crate) expected_executed: usize,
-    pub(crate) passed_inventory_digest: Option<&'static str>,
+    /// Every test display the target was recorded passing, or `None` when the
+    /// inventory files carry no section for it.
+    ///
+    /// `None` is not "no tests": a target that genuinely runs none is recorded
+    /// as an empty list. It means nobody has run this target on this host since
+    /// the pin was retired, so there is nothing to compare against and the gate
+    /// has to say so.
+    pub(crate) passed_inventory: Option<Vec<String>>,
 }
 
 impl DotnetTestTarget {
+    pub(crate) fn expected_executed(&self) -> Option<usize> {
+        self.passed_inventory.as_ref().map(Vec::len)
+    }
+
     pub(super) fn descriptor(&self) -> String {
         format!(
-            "command={:?}:required={:?}:expected={}:passed-inventory={:?}",
-            self.command, self.required_tests, self.expected_executed, self.passed_inventory_digest
+            "command={:?}:required={:?}:expected={:?}:passed-inventory={:?}",
+            self.command,
+            self.required_tests,
+            self.expected_executed(),
+            self.passed_inventory
         )
     }
 
@@ -151,8 +172,8 @@ impl DotnetTestTarget {
             "properties": self.command.properties,
             "trxPath": self.command.trx.path,
             "requiredTests": self.required_tests.iter().map(DotnetTestIdentity::to_json).collect::<Vec<_>>(),
-            "expectedExecuted": self.expected_executed,
-            "passedInventoryDigest": self.passed_inventory_digest,
+            "expectedExecuted": self.expected_executed(),
+            "passedInventoryRecorded": self.passed_inventory.is_some(),
         })
     }
 }

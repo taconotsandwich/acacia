@@ -28,8 +28,7 @@ pub(crate) fn release_steps() -> Vec<Step> {
                     "platform::tests::desktop_platforms_produce_exact_targets",
                     "platform::tests::mobile_platform_produces_exact_target",
                     "platform::tests::web_platform_produces_exact_target",
-                ],
-                19,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -59,8 +58,7 @@ pub(crate) fn release_steps() -> Vec<Step> {
                     "bundle::tests::test_bundle_macos_missing_executable",
                     "bundle::tests::test_bundle_windows_missing_executable",
                     "bundle::tests::test_bundle_linux_missing_executable",
-                ],
-                11,
+                ]
             )],
         )
         .with_timeout(Duration::from_secs(180)),
@@ -72,10 +70,9 @@ pub(crate) fn release_steps() -> Vec<Step> {
             vec!["test", "-p", "acacia-editor", "run_streaming_command"],
             LibtestSelection::new(Some("run_streaming_command"), false, false)
                 .with_package_wide(true),
-            editor_filtered_suites(
-                vec!["project::tests::run_streaming_command_streams_lines_in_order"],
-                3,
-            ),
+            editor_filtered_suites(vec![
+                "project::tests::run_streaming_command_streams_lines_in_order",
+            ]),
         )
         .requiring_host(HostPlatform::UnixDesktop)
         .with_timeout(Duration::from_secs(180)),
@@ -152,10 +149,8 @@ fn real_macos_distribution_step() -> Step {
         RequiredCapabilityKind::MacOsCodesignHdiutil,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)
-                .with_passed_inventory_digest(
-                    "d637ccee73cd70b049f50799cd4009466a95a5cdcf65e61e0a7fb1dfbc9b0650",
-                ),
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST])
+                ,
         ],
     )
     .with_env("RUST_TEST_THREADS", "1")
@@ -183,10 +178,8 @@ fn real_unix_tarball_step() -> Step {
         RequiredCapabilityKind::UnixTar,
         LibtestSelection::new(Some(TEST), true, false),
         vec![
-            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST], 1)
-                .with_passed_inventory_digest(
-                    "bbc6bf3809fa8098cd5c12099d96b86203c79f6d58007dfbadabe92d2cb104ef",
-                ),
+            LibtestSuite::new("acacia-dev-bundle", CargoTestTarget::Lib, vec![TEST])
+                ,
         ],
     )
     .with_env("RUST_TEST_THREADS", "1")

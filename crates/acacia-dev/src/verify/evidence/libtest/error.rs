@@ -35,15 +35,12 @@ impl std::error::Error for LibtestError {}
 
 #[cfg(test)]
 mod tests {
-    use std::sync::LazyLock;
-
     use super::super::{
         qualify_libtest, qualify_libtest_with_ledger, tolerated_failures::ToleratedFailure,
     };
     use super::LibtestError;
     use crate::verify::evidence::{
-        inventory::libtest_passed_digest, CargoTestTarget, LibtestSelection, LibtestSuite,
-        LibtestTarget, StepId,
+        CargoTestTarget, LibtestSelection, LibtestSuite, LibtestTarget, StepId,
     };
 
     const STEP_ID: StepId = StepId::new("test.fixture");
@@ -67,11 +64,16 @@ test proves_behavior ... ok
 
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
-    static EXPECTED_DIGEST: LazyLock<String> =
-        LazyLock::new(|| libtest_passed_digest(&["proves_behavior".to_string()]));
-
+    /// A suite whose recorded inventory is exactly what it requires, so a clean
+    /// run of those names is the only thing that qualifies.
     fn target(required_tests: Vec<&'static str>) -> LibtestTarget {
-        let expected_executed = required_tests.len();
+        recorded_target(required_tests.clone(), required_tests)
+    }
+
+    fn recorded_target(
+        required_tests: Vec<&'static str>,
+        passed_inventory: Vec<&'static str>,
+    ) -> LibtestTarget {
         LibtestTarget {
             packages: vec!["fixture"],
             selection: LibtestSelection::new(None, false, false),
@@ -79,25 +81,22 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
                 "fixture",
                 CargoTestTarget::Lib,
                 required_tests,
-                expected_executed,
-            )],
+            )
+            .with_passed_inventory(passed_inventory)],
         }
     }
 
     fn pinned_target() -> LibtestTarget {
-        let mut target = target(vec!["proves_behavior"]);
-        target.required_suites[0] = target.required_suites[0]
-            .clone()
-            .with_passed_inventory_digest(EXPECTED_DIGEST.as_str());
-        target
+        target(vec!["proves_behavior"])
     }
 
+    /// The tolerated failure is required but never passes, so it is absent from
+    /// the recorded inventory.
     fn partially_failing_pinned_target() -> LibtestTarget {
-        let mut target = target(vec!["known_failure", "proves_behavior"]);
-        target.required_suites[0] = target.required_suites[0]
-            .clone()
-            .with_passed_inventory_digest(EXPECTED_DIGEST.as_str());
-        target
+        recorded_target(
+            vec!["known_failure", "proves_behavior"],
+            vec!["proves_behavior"],
+        )
     }
 
     fn entry(test: &'static str) -> ToleratedFailure {
@@ -133,7 +132,7 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
     }
 
     #[test]
-    fn listed_failure_is_excluded_from_passed_inventory_and_digest() {
+    fn listed_failure_is_excluded_from_the_passed_inventory() {
         let detail = qualify_libtest_with_ledger(
             STEP_ID,
             &partially_failing_pinned_target(),
@@ -142,7 +141,7 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
             Some(STDERR),
             &[entry("known_failure")],
         )
-        .expect("the passed-only inventory digest must qualify a listed failure");
+        .expect("the passed-only inventory must qualify a listed failure");
 
         assert!(detail.contains("1 tolerated failure"), "{detail}");
     }
@@ -157,11 +156,11 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
             Some(STDERR),
             &[],
         )
-        .expect_err("an unlisted failure must be diagnosed before its inventory digest");
+        .expect_err("an unlisted failure must be diagnosed before its inventory drift");
 
         assert!(matches!(error, LibtestError::Red(_)), "{error:?}");
         assert!(error.to_string().contains("failed without tolerance"));
-        assert!(!error.to_string().contains("passed-inventory SHA-256"));
+        assert!(!error.to_string().contains("recorded inventory"));
     }
 
     #[test]

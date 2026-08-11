@@ -33,6 +33,8 @@ fn plan_rejects_check_only_options() {
         "--all",
         "--no-cache",
         "--no-prewarm",
+        "--record",
+        "--record-removals",
         "--log-dir=target/logs",
     ] {
         assert_eq!(
@@ -95,12 +97,16 @@ fn compact_command_help_matches_each_parser() {
     assert!(check_help.contains("--all"));
     assert!(check_help.contains("--no-cache"));
     assert!(check_help.contains("--no-prewarm"));
+    assert!(check_help.contains("--record"));
+    assert!(check_help.contains("--record-removals"));
     assert!(check_help.contains("--log-dir"));
     assert!(plan_help.contains("just plan [tier]"));
     assert!(!plan_help.contains("--keep-going"));
     assert!(!plan_help.contains("--all"));
     assert!(!plan_help.contains("--no-cache"));
     assert!(!plan_help.contains("--no-prewarm"));
+    assert!(!plan_help.contains("--record"));
+    assert!(!plan_help.contains("--record-removals"));
     assert!(!plan_help.contains("--log-dir"));
     assert!(check_help.contains("Default tier: fast"));
     assert!(plan_help.contains("Default tier: fast"));
@@ -395,6 +401,36 @@ fn summary_splits_executed_cached_and_unavailable_steps() {
     assert_eq!(json["executedPassedSteps"], 2);
     assert_eq!(json["cachedSteps"], 1);
     assert_eq!(json["unavailableSteps"], 1);
+}
+
+#[test]
+fn tolerated_unavailable_summary_names_the_step_id_that_did_not_run() {
+    let skipped_id = "breadth.fixture.unavailable";
+    let summary = VerifySummary {
+        tier: VerifyTier::AllAvailable,
+        mode: VerifyMode::Check,
+        duration: Duration::from_secs(1),
+        log_dir: PathBuf::from("target/logs"),
+        reports: vec![StepReport {
+            id: skipped_id.to_string(),
+            name: "unavailable breadth fixture".to_string(),
+            command: vec!["cargo".to_string(), "test".to_string()],
+            evidence_policy: "required-capability".to_string(),
+            evidence: None,
+            duration: Duration::from_millis(1),
+            outcome: StepOutcome::Unavailable("not on this host".to_string()),
+            stdout_log: None,
+            stderr_log: None,
+        }],
+    };
+
+    assert!(summary.passed());
+    let output = format_summary(&summary);
+    assert!(
+        output.contains(&format!("unavailable steps not run:\n  {skipped_id}\n")),
+        "unexpected summary: {output}"
+    );
+    assert_eq!(summary.to_json()["unavailableStepIds"][0], skipped_id);
 }
 
 #[test]

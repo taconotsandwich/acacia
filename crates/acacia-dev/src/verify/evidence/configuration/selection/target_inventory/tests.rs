@@ -43,7 +43,6 @@ fn libtest_fixture_step(args: Vec<&'static str>, target: &'static str, package_w
             "fixture",
             CargoTestTarget::IntegrationTest(target),
             vec!["sentinel"],
-            1,
         )],
     ))
 }
@@ -94,7 +93,6 @@ fn source_gated_live_step(
     package: &'static str,
     target: &'static str,
     args: Vec<&'static str>,
-    expected_count: usize,
 ) -> Step {
     Step::command(id, "source-gated target fixture", "cargo", args).with_evidence(
         EvidencePolicy::libtest(
@@ -103,8 +101,8 @@ fn source_gated_live_step(
                 package,
                 CargoTestTarget::IntegrationTest(target),
                 vec!["sentinel"],
-                expected_count,
-            )],
+            )
+            .with_passed_inventory(vec!["sentinel"])],
         ),
     )
 }
@@ -177,20 +175,20 @@ fn live_inverse_source_feature_gates_require_the_exact_enabled_set() {
             Some(expected_gate)
         );
 
-        let valid = source_gated_live_step("fixture.source-valid", package, target, valid_args, 1);
+        let valid = source_gated_live_step("fixture.source-valid", package, target, valid_args);
         assert!(
             validate_catalog(&inventory, &[valid]).is_empty(),
             "{package}/{target} exact inverse configuration must be reachable"
         );
 
         let disabled =
-            source_gated_live_step("fixture.source-disabled", package, target, invalid_args, 0);
+            source_gated_live_step("fixture.source-disabled", package, target, invalid_args);
         let errors = validate_catalog(&inventory, &[disabled]);
         assert!(
             errors
                 .iter()
                 .any(|error| error.contains("disabled by source feature cfg")),
-            "a zero-count claim cannot cover cfg-disabled {package}/{target}: {errors:?}"
+            "no claim can cover cfg-disabled {package}/{target}: {errors:?}"
         );
     }
 }

@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::inventory::{dotnet_passed_digest, valid_sha256, PassedInventoryReview};
+use super::inventory::{inventory_drift, PassedInventoryReview};
 use super::{captured_output, DotnetTestTarget, EvidenceArtifact};
 
 mod configuration;
@@ -90,7 +90,7 @@ pub(super) fn dotnet_test_configuration_error(
                 .to_string(),
         );
     }
-    if target.expected_executed == 0 {
+    if target.expected_executed() == Some(0) {
         return Some("dotnet-test-target expected executed count must be positive".to_string());
     }
     if target.required_tests.is_empty() {
@@ -152,25 +152,12 @@ pub(super) fn dotnet_test_configuration_error(
             ));
         }
     }
-    if required_cases > target.expected_executed {
-        return Some(format!(
-            "dotnet-test-target requires {required_cases} named cases but expects only {} executed tests",
-            target.expected_executed
-        ));
-    }
-    match target.passed_inventory_digest {
-        None if required_cases != target.expected_executed => {
+    if let Some(expected_executed) = target.expected_executed() {
+        if required_cases > expected_executed {
             return Some(format!(
-                "dotnet-test-target requires a passed-inventory SHA-256 because {required_cases} named cases do not exhaust {} executed tests",
-                target.expected_executed
-            ))
+                "dotnet-test-target requires {required_cases} named cases but expects only {expected_executed} executed tests"
+            ));
         }
-        Some(digest) if !valid_sha256(digest) => {
-            return Some(format!(
-                "dotnet-test-target has invalid passed-inventory SHA-256 `{digest}`"
-            ))
-        }
-        _ => {}
     }
     None
 }
@@ -261,13 +248,6 @@ pub(super) fn qualify_dotnet_test(
 ) -> Result<String, String> {
     captured_output(stdout, stderr)?;
     let observation = observe_dotnet(target, evidence_artifacts)?;
-    if observation.passed.len() != target.expected_executed {
-        return Err(format!(
-            "dotnet TRX recorded {} passed results; expected exactly {}",
-            observation.passed.len(),
-            target.expected_executed
-        ));
-    }
     let mut passed_cases = BTreeMap::<&str, Vec<&str>>::new();
     for (identity, display) in &observation.passed {
         passed_cases
@@ -288,52 +268,20 @@ pub(super) fn qualify_dotnet_test(
             ));
         }
     }
-    let required_cases = target
-        .required_tests
+    let descriptor = format!("dotnet test target `{}`", target.command.project);
+    let Some(recorded) = target.passed_inventory.as_deref() else {
+        return Err(format!(
+            "{descriptor} has no recorded passed inventory; run the step again with `--record`"
+        ));
+    };
+    let observed = observation
+        .passed
         .iter()
-        .map(|test| test.expected_cases())
-        .sum::<usize>();
-    if required_cases == target.expected_executed {
-        let mut expected = target
-            .required_tests
-            .iter()
-            .flat_map(|test| {
-                test.expected_displays()
-                    .into_iter()
-                    .map(|display| (test.name, display))
-            })
-            .collect::<Vec<_>>();
-        expected.sort();
-        let mut observed = observation
-            .passed
-            .iter()
-            .map(|(identity, display)| (identity.as_str(), display.as_str()))
-            .collect::<Vec<_>>();
-        observed.sort();
-        if observed != expected {
-            return Err(format!(
-                "dotnet TRX passed inventory {observed:?}; expected exactly {expected:?}"
-            ));
-        }
-    }
-    let actual_digest = dotnet_passed_digest(&observation.passed);
-    match target.passed_inventory_digest {
-        Some(expected_digest) if expected_digest == super::PENDING_PASSED_INVENTORY_DIGEST => {
-            return Err(format!(
-                "dotnet test still has a pending passed-inventory SHA-256; actual `{actual_digest}`"
-            ))
-        }
-        Some(expected_digest) if actual_digest != expected_digest => {
-            return Err(format!(
-                "dotnet TRX passed-inventory SHA-256 was `{actual_digest}`; expected `{expected_digest}`"
-            ))
-        }
-        None if required_cases != target.expected_executed => {
-            return Err(format!(
-                "dotnet test omitted the required passed-inventory SHA-256; actual `{actual_digest}`"
-            ))
-        }
-        _ => {}
+        .map(|(_, display)| display.as_str())
+        .collect::<BTreeSet<_>>();
+    let expected = recorded.iter().map(String::as_str).collect::<BTreeSet<_>>();
+    if observed != expected {
+        return Err(inventory_drift(&descriptor, &expected, &observed));
     }
 
     Ok(format!(
@@ -350,8 +298,12 @@ pub(super) fn qualify_dotnet_test(
 
 pub(super) fn review_dotnet_test(
     target: &DotnetTestTarget,
+    process_success: bool,
     evidence_artifacts: &[EvidenceArtifact<'_>],
 ) -> Result<PassedInventoryReview, String> {
+    if !process_success {
+        return Err("dotnet test process did not succeed".to_string());
+    }
     let observation = observe_dotnet(target, evidence_artifacts)?;
     Ok(PassedInventoryReview::dotnet(observation.passed))
 }

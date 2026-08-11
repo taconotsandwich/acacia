@@ -2,8 +2,8 @@ fn qualified_libtest_policy(required_tests: Vec<&'static str>) -> EvidencePolicy
     EvidencePolicy::libtest(
         LibtestSelection::new(Some("contract::"), false, false),
         vec![
-            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, required_tests, 1)
-                .with_pending_passed_inventory_digest(PENDING_PASSED_INVENTORY_DIGEST),
+            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, required_tests)
+                .with_passed_inventory(vec!["contract::proves_behavior"]),
         ],
     )
 }
@@ -25,15 +25,15 @@ fn two_suite_libtest_policy(second_required: Vec<&'static str>) -> EvidencePolic
             LibtestSuite::new(
                 "fixture-package",
                 CargoTestTarget::Lib,
-                vec!["contract::proves_behavior"],
-                1,
-            ),
+                vec!["contract::proves_behavior"]
+            )
+            .with_passed_inventory(vec!["contract::proves_behavior"]),
             LibtestSuite::new(
                 "fixture-package",
                 CargoTestTarget::IntegrationTest("contract"),
-                second_required,
-                1,
-            ),
+                second_required
+            )
+            .with_passed_inventory(vec!["contract::proves_behavior"]),
         ],
     )
 }
@@ -107,7 +107,7 @@ fn libtest_evidence_rejects_zero_executed_tests() {
         .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
         .unwrap_err();
 
-    assert!(error.contains("executed 0 tests"), "{error}");
+    assert!(error.contains("no longer passing (1)"), "{error}");
 }
 
 #[test]
@@ -120,22 +120,25 @@ fn libtest_evidence_rejects_unreviewed_extra_tests() {
         .qualify(Some(output), Some(libtest_target_announcement()), 0, 0)
         .unwrap_err();
 
-    assert!(error.contains("expected exactly 1"), "{error}");
+    assert!(
+        error.contains("not in the inventory (1): contract::unreviewed_behavior"),
+        "{error}"
+    );
 }
 
 #[test]
 fn libtest_passed_inventory_rejects_an_equal_count_substitution() {
-    const EXPECTED_DIGEST: &str =
-        "f2eafd3b143fd18d5772c8022edc5b59be2e3bc36b2f9acae5e8c9840ccb984d";
     let policy = EvidencePolicy::libtest(
         LibtestSelection::new(Some("contract::"), false, false),
         vec![LibtestSuite::new(
             "fixture-package",
             CargoTestTarget::Lib,
             vec!["contract::proves_behavior"],
-            2,
         )
-        .with_passed_inventory_digest(EXPECTED_DIGEST)],
+        .with_passed_inventory(vec![
+            "contract::proves_behavior",
+            "contract::unreviewed_behavior",
+        ])],
     );
     let original = "running 2 tests\n\
                     test contract::proves_behavior ... ok\n\
@@ -157,7 +160,14 @@ fn libtest_passed_inventory_rejects_an_equal_count_substitution() {
             0,
         )
         .unwrap_err();
-    assert!(error.contains("passed-inventory SHA-256"), "{error}");
+    assert!(
+        error.contains("no longer passing (1): contract::unreviewed_behavior"),
+        "{error}"
+    );
+    assert!(
+        error.contains("not in the inventory (1): contract::substituted_behavior"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -305,13 +315,14 @@ fn libtest_evidence_accounts_for_every_suite_status_line() {
     let detail = EvidencePolicy::libtest(
         LibtestSelection::new(Some("contract::proves_behavior"), false, false),
         vec![
-            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, Vec::new(), 0),
+            LibtestSuite::new("fixture-package", CargoTestTarget::Lib, Vec::new())
+                .with_passed_inventory(Vec::new()),
             LibtestSuite::new(
                 "fixture-package",
                 CargoTestTarget::IntegrationTest("contract"),
-                vec!["contract::proves_behavior"],
-                1,
-            ),
+                vec!["contract::proves_behavior"]
+            )
+            .with_passed_inventory(vec!["contract::proves_behavior"]),
         ],
     )
     .qualify(Some(output), Some(two_suite_announcements()), 0, 0)
@@ -374,9 +385,9 @@ fn libtest_policy_filter_must_be_a_real_positional_filter() {
         vec![LibtestSuite::new(
             "fixture-package",
             CargoTestTarget::IntegrationTest("contract"),
-            vec!["contract::sentinel"],
-            1,
-        )],
+            vec!["contract::sentinel"]
+        )
+        .with_passed_inventory(vec!["contract::sentinel"])],
     );
     let error = policy
         .configuration_error(
@@ -492,7 +503,7 @@ fn gpu_qualification_steps_enable_required_hardware_mode_exactly_once() {
 
 #[test]
 fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
-    let step_with_count = |expected_executed| {
+    let step_with_inventory = |passed_inventory: Vec<&'static str>| {
         Step::command(
             "test.plan-evidence",
             "human readable plan step",
@@ -505,11 +516,11 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
                 "fixture-package",
                 CargoTestTarget::Lib,
                 vec!["contract::proves_behavior"],
-                expected_executed,
-            )],
+            )
+            .with_passed_inventory(passed_inventory)],
         ))
     };
-    let step = step_with_count(1);
+    let step = step_with_inventory(vec!["contract::proves_behavior"]);
     let declared_targets = step
         .env
         .iter()
@@ -521,7 +532,8 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
         current_host_triple().into_iter().collect::<Vec<_>>(),
         "exact libtest evidence must pin Cargo to the modeled native host"
     );
-    let overridden = step_with_count(1).with_env("CARGO_BUILD_TARGET", "substituted-target");
+    let overridden = step_with_inventory(vec!["contract::proves_behavior"])
+        .with_env("CARGO_BUILD_TARGET", "substituted-target");
     assert!(
         overridden.configuration_error().is_some(),
         "a later environment override must not detach the command from its host ledger"
@@ -531,8 +543,9 @@ fn fingerprints_and_plan_json_include_id_and_evidence_policy() {
     assert!(salt.contains("evidence=libtest-target:"));
     assert_ne!(
         salt,
-        step_with_count(2).fingerprint_salt(step.timeout),
-        "changing only the exact execution count must invalidate cache evidence"
+        step_with_inventory(vec!["contract::proves_more"])
+            .fingerprint_salt(step.timeout),
+        "changing only the recorded inventory must invalidate cache evidence"
     );
 
     let options = VerifyOptions::parse_plan(vec!["fast".into(), "--json".into()]).unwrap();

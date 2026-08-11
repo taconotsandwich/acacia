@@ -30,8 +30,7 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
                 "render_camera_clear_to_image",
                 "render_ui_canvas_overlay_to_image",
                 "render_cube_geometry_to_image",
-            ],
-            3,
+            ]
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
@@ -62,8 +61,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 vec![
                     "read_texture_rgba8_strips_row_padding",
                     "runtime_srgb_texture_allocates_srgb_and_roundtrips",
-                ],
-                2,
+                ]
             )],
         )
         .with_env("RUST_TEST_THREADS", "1")
@@ -97,8 +95,7 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 CargoTestTarget::Lib,
                 vec![
                     "headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control",
-                ],
-                1,
+                ]
             )],
         )
         .with_env("RUST_TEST_THREADS", "1")
@@ -158,12 +155,9 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
                 "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
                 "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
-            ],
-            152,
+            ]
         )
-        .with_passed_inventory_digest(
-            "11030a9ef493a26e3e07ca3e9053098a6c4c3b5ca2de4496cc60664db090a097",
-        )],
+        ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")
@@ -210,8 +204,7 @@ pub(crate) fn ui_linux_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["reload_world_preserves_editor_camera"],
-                1,
+                vec!["reload_world_preserves_editor_camera"]
             )],
         )
         .with_env("ACACIA_REQUIRE_GPU", "1")
@@ -240,8 +233,7 @@ pub(crate) fn ui_linux_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["play_overlay::resize_changes_readback_dimensions"],
-                1,
+                vec!["play_overlay::resize_changes_readback_dimensions"]
             )],
         )
         .with_env("ACACIA_REQUIRE_GPU", "1")
@@ -312,8 +304,7 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["reload_world_preserves_editor_camera"],
-                1,
+                vec!["reload_world_preserves_editor_camera"]
             )],
         )
         .with_env("ACACIA_REQUIRE_GPU", "1")
@@ -343,8 +334,7 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
             vec![LibtestSuite::new(
                 "acacia-editor-shell",
                 CargoTestTarget::IntegrationTest("viewport_render"),
-                vec!["play_overlay::resize_changes_readback_dimensions"],
-                1,
+                vec!["play_overlay::resize_changes_readback_dimensions"]
             )],
         )
         .with_env("ACACIA_REQUIRE_GPU", "1")
@@ -377,8 +367,7 @@ pub(crate) fn dogfood_steps() -> Vec<Step> {
         vec![LibtestSuite::new(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("backend_conformance"),
-            vec!["backend_conformance"],
-            1,
+            vec!["backend_conformance"]
         )],
     )
     .requiring_host(HostPlatform::LinuxX86_64)

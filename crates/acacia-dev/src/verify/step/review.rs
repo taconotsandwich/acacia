@@ -183,15 +183,13 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ";
     const STDERR: &str = "Running unittests src/lib.rs (/tmp/fixture-0123456789abcdef)\n";
 
-    fn policy(expected_executed: usize) -> EvidencePolicy {
+    fn policy(passed_inventory: Vec<&'static str>) -> EvidencePolicy {
         EvidencePolicy::libtest(
             LibtestSelection::new(None, false, false),
-            vec![LibtestSuite::new(
-                "fixture",
-                CargoTestTarget::Lib,
-                vec!["proves_behavior"],
-                expected_executed,
-            )],
+            vec![
+                LibtestSuite::new("fixture", CargoTestTarget::Lib, vec!["proves_behavior"])
+                    .with_passed_inventory(passed_inventory),
+            ],
         )
     }
 
@@ -200,7 +198,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
         let malformed =
             "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out\n";
         let (outcome, evidence) = qualify(
-            &policy(1),
+            &policy(vec!["proves_behavior"]),
             QualificationInput {
                 step_id: STEP_ID,
                 repository_root: Path::new("."),
@@ -230,7 +228,7 @@ test proves_behavior ... FAILED
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 ";
         let (outcome, evidence) = qualify(
-            &policy(1),
+            &policy(vec!["proves_behavior"]),
             QualificationInput {
                 step_id: STEP_ID,
                 repository_root: Path::new("."),
@@ -253,7 +251,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
         let temp = tempfile::tempdir().unwrap();
         let passed_path = temp.path().join("passed.json");
         let (outcome, evidence) = qualify(
-            &policy(1),
+            &policy(vec!["proves_behavior"]),
             QualificationInput {
                 step_id: STEP_ID,
                 repository_root: Path::new("."),
@@ -275,7 +273,7 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
 
         let failed_path = temp.path().join("failed.json");
         let (outcome, evidence) = qualify(
-            &policy(2),
+            &policy(vec!["proves_behavior", "never_ran"]),
             QualificationInput {
                 step_id: STEP_ID,
                 repository_root: Path::new("."),
@@ -323,8 +321,8 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
                 "fixture",
                 CargoTestTarget::Lib,
                 vec!["tests::proves_behavior"],
-                1,
-            )],
+            )
+            .with_passed_inventory(vec!["tests::proves_behavior"])],
         ))
         .with_workspace_env("CARGO_TARGET_DIR", "target");
 
@@ -385,7 +383,6 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
                 "red-fixture",
                 CargoTestTarget::Lib,
                 vec!["tests::fails_behavior"],
-                1,
             )],
         ))
         .with_workspace_env("CARGO_TARGET_DIR", "target");

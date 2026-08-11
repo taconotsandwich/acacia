@@ -55,6 +55,8 @@ fn parses_verify_runner_options() {
         "--json".into(),
         "--keep-going".into(),
         "--no-prewarm".into(),
+        "--record".into(),
+        "--record-removals".into(),
         "--only".into(),
         "snapshot".into(),
         "--only=shader".into(),
@@ -71,6 +73,8 @@ fn parses_verify_runner_options() {
     assert!(options.json);
     assert!(options.keep_going);
     assert!(options.no_prewarm);
+    assert!(options.record);
+    assert!(options.record_removals);
     assert_eq!(options.only, vec!["snapshot", "shader"]);
     assert_eq!(options.skip, vec!["slow", "flaky"]);
     assert_eq!(options.timeout_override, Some(Duration::from_secs(7)));
@@ -113,6 +117,10 @@ fn parses_the_full_run_flag_beside_the_cache_and_filter_options() {
 
 #[test]
 fn rejects_bad_verify_runner_options() {
+    assert_eq!(
+        VerifyOptions::parse(vec!["--record-removals".into()]).unwrap_err(),
+        "--record-removals authorises inventory deletions, but without --record this run will not write anything"
+    );
     assert_eq!(
         VerifyOptions::parse(vec!["--timeout=0".into()]).unwrap_err(),
         "check: invalid value '0' for '--timeout <TIMEOUT_OVERRIDE>': timeout must be at least 1 second"

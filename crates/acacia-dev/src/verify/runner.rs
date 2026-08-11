@@ -1,6 +1,6 @@
 use std::io::Write;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::{formal::live_projection, workspace_root};
 
@@ -24,8 +24,14 @@ use super::{
 mod cache_identity;
 #[path = "runner/catalog.rs"]
 mod catalog;
+#[path = "runner/evidence_report.rs"]
+mod evidence_report;
 #[path = "runner/presentation.rs"]
 mod presentation;
+#[path = "runner/record.rs"]
+mod record;
+#[path = "runner/reports.rs"]
+mod reports;
 #[path = "runner/scheduler.rs"]
 mod scheduler;
 pub(crate) use cache_identity::reusable_step_ids;
@@ -33,9 +39,14 @@ use cache_identity::{cache_input_stability_error, source_stability_error, step_f
 #[cfg(test)]
 pub(crate) use cache_identity::{step_cache_salt, step_fingerprint};
 use catalog::select_steps;
+pub(crate) use evidence_report::evidence;
+#[cfg(test)]
+pub(crate) use evidence_report::{format_rows, tier_rows, unrecorded_error};
 pub(crate) use presentation::{
     format_check_help, format_plan_help, format_plan_if_requested, format_tier_catalog,
 };
+use record::record_passed_inventories;
+use reports::{cached_report, source_stability_report, step_source_stability_report};
 use scheduler::{execute_wave, WaveScheduler};
 
 pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
@@ -277,7 +288,8 @@ fn run_with_output(
     )?;
     // --all keeps the cache open for writing and only stops it answering, so a
     // full run leaves every step warm; --no-cache still neither reads nor writes.
-    let reuse_recorded = !options.all;
+    // --record joins it: a reused step produces no review to record from.
+    let reuse_recorded = !options.all && !options.record;
 
     // Compile the tier's binaries untimed up front so each step's timeout only
     // ever measures execution, never a cold-cache compile.
@@ -396,17 +408,24 @@ fn run_with_output(
             false,
         )?;
     }
+    let recordable = options.record.then(|| {
+        indexed_reports
+            .iter()
+            .map(|(index, report)| (*index, report.outcome.clone()))
+            .collect::<Vec<_>>()
+    });
     let mut reports = indexed_reports
         .into_iter()
         .map(|(_, report)| report)
         .collect::<Vec<_>>();
 
-    if let Some(reason) = source_stability_error(&root, &run_source_identity) {
+    let unstable_sources = source_stability_error(&root, &run_source_identity);
+    if let Some(reason) = &unstable_sources {
         let already_reported = reports.iter().any(
-            |report| matches!(&report.outcome, StepOutcome::Failed(existing) if existing == &reason),
+            |report| matches!(&report.outcome, StepOutcome::Failed(existing) if existing == reason),
         );
         if !already_reported {
-            let report = source_stability_report(reason);
+            let report = source_stability_report(reason.clone());
             if !options.json {
                 write!(
                     output,
@@ -417,6 +436,19 @@ fn run_with_output(
             }
             reports.push(report);
         }
+    }
+
+    // Recording writes into the very tree the run measured, so a tree that moved
+    // under the run has nothing trustworthy left to record.
+    if let Some(recordable) = recordable.filter(|_| unstable_sources.is_none()) {
+        record_passed_inventories(
+            &root,
+            &log_dir,
+            &steps,
+            &recordable,
+            options.record_removals,
+            output,
+        )?;
     }
 
     let summary = VerifySummary {
@@ -590,48 +622,4 @@ fn run_or_reuse_step_guarded<C: StepCacheAccess>(
         }
     }
     Ok(report)
-}
-
-fn step_source_stability_report(step: &Step, reason: String) -> StepReport {
-    StepReport {
-        id: step.id.as_str().to_string(),
-        name: step.name.to_string(),
-        command: step.command_words(),
-        evidence_policy: step.evidence_policy.descriptor(),
-        evidence: None,
-        duration: Duration::ZERO,
-        outcome: StepOutcome::Failed(reason),
-        stdout_log: None,
-        stderr_log: None,
-    }
-}
-
-fn source_stability_report(reason: String) -> StepReport {
-    StepReport {
-        id: "verify.source-stability".to_string(),
-        name: "whole-tree source stability".to_string(),
-        command: vec!["internal source-stability check".to_string()],
-        evidence_policy: "source-stability".to_string(),
-        evidence: None,
-        duration: Duration::ZERO,
-        outcome: StepOutcome::Failed(reason),
-        stdout_log: None,
-        stderr_log: None,
-    }
-}
-
-fn cached_report(step: &Step) -> StepReport {
-    StepReport {
-        id: step.id.as_str().to_string(),
-        name: step.name.to_string(),
-        command: step.command_words(),
-        evidence_policy: step.evidence_policy.descriptor(),
-        // Cache entries bind the step identity and policy, but do not preserve
-        // captured output. Do not present a cache hit as freshly parsed evidence.
-        evidence: None,
-        duration: Duration::ZERO,
-        outcome: StepOutcome::Cached,
-        stdout_log: None,
-        stderr_log: None,
-    }
 }

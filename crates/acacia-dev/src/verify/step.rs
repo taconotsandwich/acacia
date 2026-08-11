@@ -11,10 +11,9 @@ use crate::process_helpers::{exit_status_label, step_log_paths};
 use super::{
     artifact::{
         clear_produced_artifacts, prepare_artifact_parents, resolve_workspace_path,
-        validate_artifact_content, validate_artifact_declarations, ArtifactKind, WorkspaceArtifact,
+        validate_artifact_content, ArtifactKind, WorkspaceArtifact,
     },
     cache::file_digest,
-    capability::RequiredCapabilityKind,
     evidence::{current_host_triple, is_test_command, EvidencePolicy, ModeledHostScope, StepId},
     process::spawn_isolated_process,
     report::{StepOutcome, StepReport},
@@ -22,6 +21,7 @@ use super::{
 };
 
 mod completion;
+mod configuration;
 mod environment;
 mod review;
 mod scheduling;
@@ -32,6 +32,25 @@ pub(crate) enum StepKind {
     Command,
     HostRequired(HostPlatform),
     UiSessionRequired(UiPlatform),
+}
+
+impl StepKind {
+    /// The modeled hosts a step of this kind can run on, or `None` when it can
+    /// run on any of them.
+    ///
+    /// This is the one answer to "where does this step run": it narrows the
+    /// step's libtest expectations below, and anything else asking the same
+    /// question reads it here rather than restating the mapping.
+    pub(crate) fn modeled_host_scope(&self) -> Option<ModeledHostScope> {
+        match self {
+            Self::Command => None,
+            Self::HostRequired(HostPlatform::LinuxX86_64)
+            | Self::UiSessionRequired(UiPlatform::LinuxKde) => Some(ModeledHostScope::LinuxX86_64),
+            Self::HostRequired(HostPlatform::MacOsAarch64)
+            | Self::UiSessionRequired(UiPlatform::MacOs) => Some(ModeledHostScope::MacosAarch64),
+            Self::HostRequired(HostPlatform::UnixDesktop) => Some(ModeledHostScope::UnixDesktop),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -153,13 +172,8 @@ impl Step {
     }
 
     fn retain_evidence_for_kind(&mut self) {
-        let scope = match self.kind {
-            StepKind::Command => return,
-            StepKind::HostRequired(HostPlatform::LinuxX86_64)
-            | StepKind::UiSessionRequired(UiPlatform::LinuxKde) => ModeledHostScope::LinuxX86_64,
-            StepKind::HostRequired(HostPlatform::MacOsAarch64)
-            | StepKind::UiSessionRequired(UiPlatform::MacOs) => ModeledHostScope::MacosAarch64,
-            StepKind::HostRequired(HostPlatform::UnixDesktop) => ModeledHostScope::UnixDesktop,
+        let Some(scope) = self.kind.modeled_host_scope() else {
+            return;
         };
         self.evidence_policy.retain_libtest_hosts(scope);
     }
@@ -335,143 +349,7 @@ impl Step {
     }
 
     pub(crate) fn configuration_error(&self) -> Option<String> {
-        if !self.id.is_valid() {
-            return Some(format!(
-                "invalid step ID {:?}; expected lowercase machine-safe text",
-                self.id.as_str()
-            ));
-        }
-        if let Err(reason) = validate_artifact_declarations(
-            &self.produced_artifacts,
-            &self.evidence_artifacts,
-            &self.required_artifacts,
-        ) {
-            return Some(format!("invalid workspace artifact declarations: {reason}"));
-        }
-        for (index, dependency) in self.dependencies.iter().copied().enumerate() {
-            let dependency_id = StepId::new(dependency);
-            if !dependency_id.is_valid() {
-                return Some(format!(
-                    "invalid dependency step ID {dependency:?}; expected lowercase machine-safe text"
-                ));
-            }
-            if dependency == self.id.as_str() {
-                return Some("a verifier step cannot depend on itself".to_string());
-            }
-            if self.dependencies[..index].contains(&dependency) {
-                return Some(format!(
-                    "dependency `{dependency}` is declared more than once"
-                ));
-            }
-        }
-        for (index, resource) in self.exclusive_resources.iter().copied().enumerate() {
-            if self.exclusive_resources[..index].contains(&resource) {
-                return Some(format!(
-                    "exclusive resource `{}` is declared more than once",
-                    resource.name()
-                ));
-            }
-        }
-        for (index, key) in self.removed_env.iter().copied().enumerate() {
-            if key.trim().is_empty() {
-                return Some("removed environment variable name must not be empty".to_owned());
-            }
-            if self.removed_env[..index].contains(&key) {
-                return Some(format!(
-                    "environment variable `{key}` is removed more than once"
-                ));
-            }
-            if self.env.iter().any(|(candidate, _)| *candidate == key)
-                || self
-                    .workspace_env
-                    .iter()
-                    .any(|(candidate, _)| *candidate == key)
-            {
-                return Some(format!(
-                    "environment variable `{key}` is both removed and assigned"
-                ));
-            }
-        }
-        if self.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
-            && !self.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
-        {
-            return Some(
-                "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
-                    .to_string(),
-            );
-        }
-        if self.evidence_policy.is_libtest() {
-            let Some(expected_target) = current_host_triple() else {
-                return Some(
-                    "exact libtest evidence is unsupported on this unmodeled build host"
-                        .to_string(),
-                );
-            };
-            let declared = self
-                .env
-                .iter()
-                .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
-                .map(|(_, value)| *value)
-                .collect::<Vec<_>>();
-            let workspace_declarations = self
-                .workspace_env
-                .iter()
-                .filter(|(key, _)| key.eq_ignore_ascii_case("CARGO_BUILD_TARGET"))
-                .count();
-            if declared.as_slice() != [expected_target] || workspace_declarations != 0 {
-                return Some(format!(
-                    "exact libtest evidence requires one CARGO_BUILD_TARGET={expected_target}; found env {declared:?} and {workspace_declarations} workspace declarations"
-                ));
-            }
-        }
-        if self.evidence_policy.is_dotnet_test() {
-            let declared = self
-                .env
-                .iter()
-                .filter(|(key, _)| key.eq_ignore_ascii_case("DOTNET_CLI_UI_LANGUAGE"))
-                .map(|(_, value)| *value)
-                .collect::<Vec<_>>();
-            let workspace_declarations = self
-                .workspace_env
-                .iter()
-                .filter(|(key, _)| key.eq_ignore_ascii_case("DOTNET_CLI_UI_LANGUAGE"))
-                .count();
-            if declared.as_slice() != ["en-US"] || workspace_declarations != 0 {
-                return Some(format!(
-                    "dotnet test evidence requires one DOTNET_CLI_UI_LANGUAGE=en-US; found env {declared:?} and {workspace_declarations} workspace declarations"
-                ));
-            }
-        }
-        let required_artifacts = self
-            .required_artifacts
-            .iter()
-            .map(|artifact| artifact.path)
-            .collect::<Vec<_>>();
-        let evidence_artifacts = self
-            .evidence_artifacts
-            .iter()
-            .map(|artifact| artifact.path)
-            .collect::<Vec<_>>();
-        if let Some(reason) = self
-            .evidence_policy
-            .evidence_artifact_path_error(&evidence_artifacts)
-        {
-            return Some(format!("invalid evidence policy: {reason}"));
-        }
-        if let Some(reason) = self
-            .evidence_policy
-            .artifact_required_path_error(&required_artifacts)
-        {
-            return Some(format!("invalid evidence policy: {reason}"));
-        }
-        self.evidence_policy
-            .configuration_error(
-                self.program,
-                &self.args,
-                self.produced_artifacts.len(),
-                self.required_artifacts.len(),
-            )
-            .map(|reason| format!("invalid evidence policy: {reason}"))
+        configuration::error(self)
     }
 
     pub(crate) fn run(

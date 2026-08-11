@@ -2,11 +2,13 @@ use std::{collections::BTreeSet, str::from_utf8, time::Duration};
 
 use crate::verify::{
     command_selection, CargoTestTarget, EvidencePolicy, HostPlatform, LibtestSelection,
-    LibtestSuite, RequiredCapabilityKind, Step, StepId, PENDING_PASSED_INVENTORY_DIGEST,
+    LibtestSuite, RequiredCapabilityKind, Step, StepId,
 };
 
+use super::super::inventories;
+
 const HEADER: &str =
-    "step_id\tname\tpackage\tselection\targs\ttarget\texecuted\trequired\tignored\tdigest\ttimeout\tfixture\tcapability";
+    "step_id\tname\tpackage\tselection\targs\ttarget\trequired\tignored\ttimeout\tfixture\tcapability";
 const E9: &[u8] = include_bytes!("e9.tsv");
 const E10: &[u8] = include_bytes!("e10.tsv");
 const E11: &[u8] = include_bytes!("e11.tsv");
@@ -63,10 +65,8 @@ struct Row {
     args: Vec<&'static str>,
     target_key: &'static str,
     target: CargoTestTarget,
-    executed: usize,
     required: Vec<&'static str>,
     ignored: Vec<&'static str>,
-    digest: &'static str,
     timeout: u64,
     fixture: Fixture,
     capability: Capability,
@@ -81,14 +81,19 @@ pub(super) fn steps() -> Result<Vec<Step>, String> {
 }
 
 fn parse_all() -> Result<Vec<Row>, String> {
+    let recorded = inventories::recorded()?;
     let mut rows = Vec::new();
     for (batch, bytes) in [("e9", E9), ("e10", E10), ("e11", E11), ("e12", E12)] {
-        rows.extend(parse_shard(batch, bytes)?);
+        rows.extend(parse_shard_with(batch, bytes, recorded)?);
     }
     Ok(rows)
 }
 
-fn parse_shard(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
+fn parse_shard_with(
+    batch: &str,
+    bytes: &'static [u8],
+    recorded: &inventories::Shard,
+) -> Result<Vec<Row>, String> {
     let source =
         from_utf8(bytes).map_err(|error| format!("breadth {batch} registry is not UTF-8: {error}"))?;
     if !source.ends_with('\n') {
@@ -112,12 +117,12 @@ fn parse_shard(batch: &str, bytes: &'static [u8]) -> Result<Vec<Row>, String> {
             ));
         }
         let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 13 {
+        if fields.len() != 11 {
             return Err(format!(
-                "breadth {batch} line {line_number} must contain exactly 13 tab-separated fields"
+                "breadth {batch} line {line_number} must contain exactly 11 tab-separated fields"
             ));
         }
-        let row = parse_row(batch, line_number, &fields)?;
+        let row = parse_row(batch, line_number, &fields, recorded)?;
         let key = (row.step_id, row.target_key);
         if previous.is_some_and(|previous| previous >= key) {
             return Err(format!(
@@ -135,6 +140,7 @@ fn parse_row(
     batch: &str,
     line_number: usize,
     fields: &[&'static str],
+    recorded: &inventories::Shard,
 ) -> Result<Row, String> {
     let step_id = fields[0];
     if !StepId::new(step_id).is_valid()
@@ -168,39 +174,26 @@ fn parse_row(
     };
     let args = parse_args(batch, line_number, package, fields[4])?;
     let (target_key, target) = parse_target(batch, line_number, fields[5])?;
-    let executed = fields[6].parse::<usize>().map_err(|_| {
-        format!(
-            "breadth {batch} line {line_number} has invalid executed count `{}`",
-            fields[6]
-        )
-    })?;
-    let required = parse_names(batch, line_number, "required", fields[7])?;
-    let ignored = parse_names(batch, line_number, "ignored", fields[8])?;
-    if executed > 0 && required.is_empty() {
-        return Err(format!(
-            "breadth {batch} line {line_number} needs a semantic sentinel for a nonempty suite"
-        ));
-    }
-    if required.len() > executed {
-        return Err(format!(
-            "breadth {batch} line {line_number} requires more named tests than it executes"
-        ));
-    }
+    let required = parse_names(batch, line_number, "required", fields[6])?;
+    let ignored = parse_names(batch, line_number, "ignored", fields[7])?;
     if required.iter().any(|name| ignored.contains(name)) {
         return Err(format!(
             "breadth {batch} line {line_number} lists a test as both required and ignored"
         ));
     }
-    let digest = fields[9];
-    if !valid_sha256(digest) || digest == PENDING_PASSED_INVENTORY_DIGEST {
-        return Err(format!(
-            "breadth {batch} line {line_number} has invalid or pending passed-inventory digest"
-        ));
-    }
-    let timeout = fields[10].parse::<u64>().map_err(|_| {
+    validate_against_inventory(
+        batch,
+        line_number,
+        step_id,
+        package,
+        target_key,
+        &required,
+        recorded,
+    )?;
+    let timeout = fields[8].parse::<u64>().map_err(|_| {
         format!(
             "breadth {batch} line {line_number} has invalid timeout `{}`",
-            fields[10]
+            fields[8]
         )
     })?;
     if !(30..=1800).contains(&timeout) {
@@ -208,7 +201,7 @@ fn parse_row(
             "breadth {batch} line {line_number} timeout must be between 30 and 1800 seconds"
         ));
     }
-    let fixture = match fields[11] {
+    let fixture = match fields[9] {
         "none" => Fixture::None,
         "import-worker" if IMPORT_WORKER_OWNERS.contains(&package) => Fixture::ImportWorker,
         "import-worker" => {
@@ -238,7 +231,7 @@ fn parse_row(
             ))
         }
     };
-    let capability = match fields[12] {
+    let capability = match fields[10] {
         "none" => Capability::None,
         "gpu-adapter" => Capability::GpuAdapter,
         "audio-output-device" => Capability::AudioOutputDevice,
@@ -257,10 +250,8 @@ fn parse_row(
         args,
         target_key,
         target,
-        executed,
         required,
         ignored,
-        digest,
         timeout,
         fixture,
         capability,
@@ -320,6 +311,52 @@ fn parse_target(
         }
     };
     Ok((value, target))
+}
+
+/// Holds the row's sentinels against the recording they describe.
+///
+/// The row asserts which behaviour must be covered and the inventory measures
+/// what ran, so the two can only disagree by mistake: a sentinel the suite never
+/// runs is a typo or a rename, and a suite that runs tests without naming one
+/// has nothing a human vouched for.
+///
+/// A row with nothing recorded yet is left alone. It has to be, or no row could
+/// ever be recorded a first time; the gate refuses the empty inventory when the
+/// step actually runs.
+fn validate_against_inventory(
+    batch: &str,
+    line_number: usize,
+    step_id: &str,
+    package: &str,
+    target_key: &str,
+    required: &[&str],
+    recorded: &inventories::Shard,
+) -> Result<(), String> {
+    let sections = recorded
+        .iter()
+        .filter(|(key, _)| {
+            key.step_id == step_id && key.package == package && key.target_key == target_key
+        })
+        .map(|(_, names)| names);
+    for names in sections {
+        if names.is_empty() {
+            continue;
+        }
+        if required.is_empty() {
+            return Err(format!(
+                "breadth {batch} line {line_number} needs a semantic sentinel for a nonempty suite"
+            ));
+        }
+        if let Some(missing) = required
+            .iter()
+            .find(|name| !names.iter().any(|recorded| recorded == *name))
+        {
+            return Err(format!(
+                "breadth {batch} line {line_number} requires `{missing}`, which its recorded inventory does not list"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn parse_names(
@@ -385,11 +422,11 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         let suites = rows[offset..end]
             .iter()
             .map(|row| {
-                LibtestSuite::new(row.package, row.target, row.required.clone(), row.executed)
+                LibtestSuite::new(row.package, row.target, row.required.clone())
                     .with_expected_ignored(row.ignored.clone())
-                    .with_passed_inventory_digest(row.digest)
             })
             .collect::<Vec<_>>();
+        let suites = super::recorded_passed_inventories(first.step_id, suites);
         let command = command_selection(&first.args)
             .map_err(|error| format!("breadth step `{}`: {error}", first.step_id))?;
         if command.include_ignored {
@@ -459,13 +496,6 @@ fn valid_target_name(value: &str) -> bool {
         && value.bytes().all(|byte| {
             byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"-_".contains(&byte)
         })
-}
-
-fn valid_sha256(value: &str) -> bool {
-    value.len() == 64
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 #[cfg(test)]
