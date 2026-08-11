@@ -1,4 +1,7 @@
-use naga::{Binding, Expression, Function, Handle, Literal, Module, ResourceBinding, Statement, TypeInner, VectorSize};
+use naga::{
+    BinaryOperator, Binding, Block, BuiltIn, EntryPoint, Expression, Function, Handle, Literal, Module,
+    ResourceBinding, Statement, TypeInner, UnaryOperator, VectorSize,
+};
 
 use super::*;
 
@@ -120,6 +123,39 @@ fn emits_naga_valid_unlit_and_pbr_outputs() {
             .iter()
             .any(|member| member.name.as_deref() == Some("metallic_roughness"))
     );
+    assert!(
+        flips_the_normal_of_a_back_face(&fragment_entry(&pbr).function),
+        "the PBR fragment writes one normal for both faces"
+    );
+}
+
+#[test]
+fn emits_alpha_cutoff_uniform_and_discard_for_every_master() {
+    for (master, alpha_port) in [(MasterType::Unlit, 1), (MasterType::Pbr, 6)] {
+        let graph = graph(
+            master,
+            vec![node(1, NodeKind::ConstFloat(0.25)), node(100, NodeKind::Master)],
+            vec![edge(1, 100, alpha_port)],
+        );
+        let (_, layout, _) = lowered(&graph);
+        assert_eq!(layout.alpha_cutoff_offset, 0, "{master:?}");
+
+        let module = emitted_module(&graph);
+        assert!(module.overrides.is_empty(), "{master:?}");
+        assert_eq!(
+            material_member(&module, "alpha_cutoff"),
+            &TypeInner::Scalar(naga::Scalar::F32),
+            "{master:?}"
+        );
+        assert_eq!(alpha_cutoff_bounds(&module), [0.0, 0.25], "{master:?}");
+
+        let body = &fragment_entry(&module).function.body;
+        assert_eq!(discards(body), 1, "{master:?}");
+        assert!(
+            !body.iter().any(|statement| matches!(statement, Statement::Kill)),
+            "{master:?} discards every fragment"
+        );
+    }
 }
 
 #[test]
@@ -158,17 +194,97 @@ fn lowered(graph: &GraphIR) -> (String, layout::GraphMaterialLayout, Vec<String>
     emit::emit(graph, master, &order).expect("the graph lowers")
 }
 
-/// The result `fs_main` returns.
-fn fragment_result(module: &Module) -> &naga::FunctionResult {
+fn fragment_entry(module: &Module) -> &EntryPoint {
     module
         .entry_points
         .iter()
         .find(|entry| entry.name == "fs_main")
         .expect("the module has the fragment entry point")
+}
+
+/// The result `fs_main` returns.
+fn fragment_result(module: &Module) -> &naga::FunctionResult {
+    fragment_entry(module)
         .function
         .result
         .as_ref()
         .expect("fs_main returns a value")
+}
+
+/// Whether `function` picks between a value and its negation by the face the
+/// fragment belongs to, the negation on a back face.
+fn flips_the_normal_of_a_back_face(function: &Function) -> bool {
+    function.expressions.iter().any(|(_, expression)| {
+        let Expression::Select {
+            condition,
+            accept,
+            reject,
+        } = expression
+        else {
+            return false;
+        };
+        let Expression::FunctionArgument(argument) = function.expressions[*condition] else {
+            return false;
+        };
+        function.arguments[argument as usize].binding == Some(Binding::BuiltIn(BuiltIn::FrontFacing))
+            && matches!(
+                function.expressions[*reject],
+                Expression::Unary { op: UnaryOperator::Negate, expr } if expr == *accept
+            )
+    })
+}
+
+/// The constants `fs_main` compares the material's alpha cutoff to, each of
+/// which the cutoff must exceed.
+fn alpha_cutoff_bounds(module: &Module) -> Vec<f32> {
+    let function = &fragment_entry(module).function;
+    function
+        .expressions
+        .iter()
+        .filter_map(|(_, expression)| match *expression {
+            Expression::Binary {
+                op: BinaryOperator::Greater,
+                left,
+                right,
+            } if reads_alpha_cutoff(module, function, left) => Some(right),
+            Expression::Binary {
+                op: BinaryOperator::Less,
+                left,
+                right,
+            } if reads_alpha_cutoff(module, function, right) => Some(left),
+            _ => None,
+        })
+        .flat_map(|bound| evaluate(function, bound))
+        .collect()
+}
+
+fn reads_alpha_cutoff(module: &Module, function: &Function, expression: Handle<Expression>) -> bool {
+    let Expression::Load { pointer } = function.expressions[expression] else {
+        return false;
+    };
+    let Expression::AccessIndex { base, index } = function.expressions[pointer] else {
+        return false;
+    };
+    let Expression::GlobalVariable(variable) = function.expressions[base] else {
+        return false;
+    };
+    let TypeInner::Struct { members, .. } = &module.types[module.global_variables[variable].ty].inner else {
+        return false;
+    };
+    members[index as usize].name.as_deref() == Some("alpha_cutoff")
+}
+
+/// How many `discard` statements `block` holds, nested ones included.
+fn discards(block: &Block) -> usize {
+    block
+        .iter()
+        .map(|statement| match statement {
+            Statement::Kill => 1,
+            Statement::Block(block) => discards(block),
+            Statement::If { accept, reject, .. } => discards(accept) + discards(reject),
+            _ => 0,
+        })
+        .sum()
 }
 
 /// Lowers `graph` through the emitter, resolves its imports against the
@@ -190,11 +306,7 @@ fn emitted_module(graph: &GraphIR) -> Module {
 /// Evaluates the value `fs_main` returns from the module's own expressions.
 /// The graphs that use it feed the master from constants only.
 fn fragment_output(module: &Module) -> Vec<f32> {
-    let entry = module
-        .entry_points
-        .iter()
-        .find(|entry| entry.name == "fs_main")
-        .expect("the module has the fragment entry point");
+    let entry = fragment_entry(module);
     let value = entry
         .function
         .body
@@ -221,6 +333,7 @@ fn evaluate(function: &Function, expression: Handle<Expression>) -> Vec<f32> {
                 .map(|component| source[*component as usize])
                 .collect()
         }
+        Expression::AccessIndex { base, index } => vec![evaluate(function, *base)[*index as usize]],
         other => panic!("fs_main's value depends on {other:?}, not only on constants"),
     }
 }

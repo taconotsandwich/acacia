@@ -30,7 +30,8 @@ fn packs_mixed_types_with_std140_offsets() {
     assert_eq!(layout.uniforms[0].offset, 0);
     assert_eq!(layout.uniforms[1].offset, 8);
     assert_eq!(layout.uniforms[2].offset, 16);
-    assert_eq!(layout.uniform_size, 32);
+    assert_eq!(layout.alpha_cutoff_offset, 32);
+    assert_eq!(layout.uniform_size, 48);
 }
 
 #[test]
@@ -39,7 +40,8 @@ fn vec3_then_scalar_fills_the_tail() {
     let layout = compute_layout(&graph_with(vec![("N", Vec3), ("S", Float)]));
     assert_eq!(layout.uniforms[0].offset, 0);
     assert_eq!(layout.uniforms[1].offset, 12);
-    assert_eq!(layout.uniform_size, 16);
+    assert_eq!(layout.alpha_cutoff_offset, 16);
+    assert_eq!(layout.uniform_size, 32);
 }
 
 #[test]
@@ -50,7 +52,9 @@ fn textures_get_binding_pairs() {
     assert_eq!(layout.textures[0].sampler_binding, 2);
     assert_eq!(layout.textures[1].texture_binding, 3);
     assert_eq!(layout.textures[1].sampler_binding, 4);
-    assert_eq!(layout.uniform_size, 0);
+    assert_eq!(layout.alpha_cutoff_offset, 0);
+    assert_eq!(layout.uniform_size, 16);
+    assert_eq!(layout.uniform_defaults, vec![0; 16]);
 }
 
 #[test]
@@ -58,6 +62,15 @@ fn duplicate_sanitized_names_are_disambiguated() {
     use PortType::*;
     let layout = compute_layout(&graph_with(vec![("a b", Float), ("a_b", Float)]));
     assert_ne!(layout.uniforms[0].wgsl_name, layout.uniforms[1].wgsl_name);
+}
+
+#[test]
+fn authored_cutoff_property_does_not_shadow_the_engine_field() {
+    let layout = compute_layout(&graph_with(vec![("alpha_cutoff", PortType::Float)]));
+    assert_eq!(layout.uniforms[0].name, "alpha_cutoff");
+    assert_eq!(layout.uniforms[0].wgsl_name, "alpha_cutoff_1");
+    assert_eq!(layout.uniforms[0].offset, 0);
+    assert_eq!(layout.alpha_cutoff_offset, 4);
 }
 
 #[test]

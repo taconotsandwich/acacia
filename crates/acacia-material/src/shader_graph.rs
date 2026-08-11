@@ -1,18 +1,22 @@
 mod loader;
+mod pipeline;
 mod value;
 
+use std::any::Any;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, MaterialPipelineKind, Resource};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_shader::{ShaderGraphMaster, ShaderGraphReflection, ShaderGraphTexture, ShaderGraphUniform, VariantKey};
 use acacia_value::Value;
 
-use crate::material::AlphaMode;
+use crate::engine::MaterialEngine;
+use crate::material::{AlphaMode, Material, MaterialPassInfo, MaterialPassMask};
 
 pub use loader::{SHADER_GRAPH_MATERIAL_TYPE, ShaderGraphMaterialLoader};
+pub(crate) use pipeline::{GraphPipelineLayouts, prepare_graph_pipeline};
 use value::encode_property;
 
 #[derive(Clone, Debug)]
@@ -246,6 +250,52 @@ impl ShaderGraphMaterial {
             && self
                 .reflection()
                 .is_some_and(|reflection| reflection.master == ShaderGraphMaster::Unlit)
+    }
+}
+
+impl MaterialEngine for ShaderGraphMaterial {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn pipeline_kind(&self) -> MaterialPipelineKind {
+        match self.reflection().map(|reflection| reflection.master) {
+            Some(ShaderGraphMaster::Pbr) => MaterialPipelineKind::Pbr,
+            Some(ShaderGraphMaster::Unlit) | None => MaterialPipelineKind::Unlit,
+        }
+    }
+
+    fn pass_info(&self) -> MaterialPassInfo {
+        let (pipeline, passes) = match self.reflection().map(|reflection| reflection.master) {
+            Some(ShaderGraphMaster::Pbr) if self.alpha_mode != AlphaMode::Blend => {
+                (MaterialPipelineKind::Pbr, MaterialPassMask::GBUFFER)
+            }
+            Some(ShaderGraphMaster::Unlit) if self.alpha_mode == AlphaMode::Blend => (
+                MaterialPipelineKind::Unlit,
+                MaterialPassMask::FORWARD.union(MaterialPassMask::TRANSPARENT),
+            ),
+            Some(ShaderGraphMaster::Unlit) => (MaterialPipelineKind::Unlit, MaterialPassMask::FORWARD),
+            Some(ShaderGraphMaster::Pbr) | None => (MaterialPipelineKind::Unlit, MaterialPassMask::NONE),
+        };
+        MaterialPassInfo {
+            pipeline,
+            alpha_mode: self.alpha_mode,
+            passes,
+        }
+    }
+}
+
+impl Material for ShaderGraphMaterial {
+    fn alpha_mode(&self) -> AlphaMode {
+        self.alpha_mode
+    }
+
+    fn double_sided(&self) -> bool {
+        self.double_sided
     }
 }
 

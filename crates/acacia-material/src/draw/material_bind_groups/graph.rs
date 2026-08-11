@@ -4,6 +4,7 @@ use acacia_gpu::CachedBindGroupEntry;
 use acacia_shader::{ShaderGraphPropertyType, ShaderGraphReflection};
 
 use super::*;
+use crate::material::AlphaMode;
 use crate::shader_graph::ShaderGraphMaterial;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +33,7 @@ impl ReflectedLayoutSignature {
             .collect::<Vec<_>>();
         textures.sort_by_key(|texture| (texture.texture_binding, texture.sampler_binding));
         Self {
-            has_uniforms: !reflection.uniforms.is_empty(),
+            has_uniforms: reflection.uniform_size > 0,
             textures,
         }
     }
@@ -101,22 +102,22 @@ impl MaterialBindGroupStore {
 
         let signature = ReflectedMaterialSignature {
             layout: layout_signature.clone(),
-            uniform_bytes: material.uniform_bytes().to_vec(),
+            uniform_bytes: reflected_uniform_bytes(material, reflection)?,
             textures: texture_signatures,
             sampler: sampler.value(),
         };
-        let cache_signature = MaterialBindGroupSignature::Reflected(signature);
         let frame = self.frame;
-        if let Some(entry) = self.entries.get_mut(&material_id) {
-            if entry.signature == cache_signature {
-                entry.last_used_frame = frame;
-                return Ok(PreparedMaterialBinding {
-                    layout: entry
-                        .layout
-                        .expect("reflected binding entries reference their pooled layout"),
-                    bind_group: entry.bind_group,
-                });
-            }
+        if let Some(entry) = self.entries.get_mut(&material_id)
+            && let MaterialBindGroupSignature::Reflected(cached) = &entry.signature
+            && *cached == signature
+        {
+            entry.last_used_frame = frame;
+            return Ok(PreparedMaterialBinding {
+                layout: entry
+                    .layout
+                    .expect("reflected binding entries reference their pooled layout"),
+                bind_group: entry.bind_group,
+            });
         }
 
         let layout = if let Some((_, layout)) = self
@@ -132,7 +133,7 @@ impl MaterialBindGroupStore {
         };
 
         let (uniform_buffer, bind_group) = create_reflected_bind_group(
-            material,
+            &signature.uniform_bytes,
             reflection,
             gpu,
             buffers,
@@ -150,7 +151,7 @@ impl MaterialBindGroupStore {
                 buffer: uniform_buffer,
                 bind_group,
                 layout: Some(layout),
-                signature: cache_signature,
+                signature: MaterialBindGroupSignature::Reflected(signature),
                 last_used_frame: frame,
             },
         );
@@ -167,7 +168,7 @@ impl MaterialBindGroupStore {
 
 fn validate_reflected_layout(reflection: &ShaderGraphReflection) -> Result<(), String> {
     let mut bindings = HashSet::new();
-    if !reflection.uniforms.is_empty() {
+    if reflection.uniform_size > 0 {
         bindings.insert(0);
     }
     for texture in &reflection.textures {
@@ -193,7 +194,7 @@ fn create_reflected_layout(
     bind_groups: &mut BindGroupStore,
 ) -> GpuBindGroupLayoutId {
     let mut entries = Vec::new();
-    if !reflection.uniforms.is_empty() {
+    if reflection.uniform_size > 0 {
         entries.push(acacia_rhi::BindGroupLayoutEntry {
             binding: 0,
             visibility: acacia_rhi::ShaderStages::FRAGMENT,
@@ -238,7 +239,7 @@ fn create_reflected_layout(
 
 #[allow(clippy::too_many_arguments)]
 fn create_reflected_bind_group(
-    material: &ShaderGraphMaterial,
+    uniform_bytes: &[u8],
     reflection: &ShaderGraphReflection,
     gpu: &GpuDevice,
     buffers: &mut BufferStore,
@@ -250,13 +251,13 @@ fn create_reflected_bind_group(
     sampler: GpuSamplerId,
 ) -> Result<(Option<GpuBufferId>, GpuBindGroupId), String> {
     let mut entries = Vec::new();
-    let uniform_buffer = if reflection.uniforms.is_empty() {
+    let uniform_buffer = if reflection.uniform_size == 0 {
         None
     } else {
         let buffer = buffers.create_init(
             gpu,
             "shader_graph_material",
-            material.uniform_bytes(),
+            uniform_bytes,
             acacia_rhi::BufferUsages::UNIFORM,
         );
         entries.push(CachedBindGroupEntry::Buffer {
@@ -285,6 +286,24 @@ fn create_reflected_bind_group(
             Err(error.to_string())
         }
     }
+}
+
+fn reflected_uniform_bytes(
+    material: &ShaderGraphMaterial,
+    reflection: &ShaderGraphReflection,
+) -> Result<Vec<u8>, String> {
+    let mut bytes = material.uniform_bytes().to_vec();
+    let start = reflection.alpha_cutoff_offset as usize;
+    let end = start
+        .checked_add(4)
+        .filter(|end| *end <= bytes.len())
+        .ok_or_else(|| "shader graph alpha cutoff exceeds its uniform buffer".to_owned())?;
+    let cutoff = match material.alpha_mode {
+        AlphaMode::Cutoff(value) => value,
+        AlphaMode::Opaque | AlphaMode::Blend => 0.0,
+    };
+    bytes[start..end].copy_from_slice(&cutoff.to_le_bytes());
+    Ok(bytes)
 }
 
 #[cfg(test)]

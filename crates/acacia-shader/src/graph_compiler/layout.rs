@@ -48,9 +48,9 @@ pub struct TextureSlot {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphMaterialLayout {
     pub master: MasterType,
-    /// Total uniform buffer size in bytes (0 if there are no uniform fields),
-    /// rounded up to a multiple of 16.
+    /// Total uniform buffer size in bytes, rounded up to a multiple of 16.
     pub uniform_size: u32,
+    pub alpha_cutoff_offset: u32,
     /// Packed little-endian defaults, including layout padding.
     pub uniform_defaults: Vec<u8>,
     pub uniforms: Vec<UniformField>,
@@ -122,7 +122,7 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
     let mut textures = Vec::new();
     let mut cursor = 0u32;
     let mut next_binding = 1u32; // binding 0 is reserved for the uniform buffer.
-    let mut seen = HashSet::new();
+    let mut seen = HashSet::from(["alpha_cutoff".to_owned()]);
 
     for prop in &graph.properties {
         if let Some(default) = &prop.default_value {
@@ -175,7 +175,8 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
         }
     }
 
-    let uniform_size = if uniforms.is_empty() { 0 } else { round_up(cursor, 16) };
+    let alpha_cutoff_offset = cursor;
+    let uniform_size = round_up(cursor + 4, 16);
     let mut uniform_defaults = vec![0; uniform_size as usize];
     for (offset, default) in authored_uniform_defaults {
         let bytes = uniform_default_bytes(&default);
@@ -186,6 +187,7 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
     GraphMaterialLayout {
         master: graph.master_type,
         uniform_size,
+        alpha_cutoff_offset,
         uniform_defaults,
         uniforms,
         textures,

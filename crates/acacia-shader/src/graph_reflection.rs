@@ -8,7 +8,7 @@ use crate::byte_codec::Writer;
 use crate::byte_codec::{CodecError, Reader};
 
 const MAGIC: &[u8; 4] = b"ASGR";
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaderGraphMaster {
@@ -47,6 +47,7 @@ pub struct ShaderGraphTexture {
 pub struct ShaderGraphReflection {
     pub master: ShaderGraphMaster,
     pub uniform_size: u32,
+    pub alpha_cutoff_offset: u32,
     pub uniform_defaults: Vec<u8>,
     pub uniforms: Vec<ShaderGraphUniform>,
     pub textures: Vec<ShaderGraphTexture>,
@@ -78,6 +79,7 @@ impl ShaderGraphReflection {
             ShaderGraphMaster::Pbr => 1,
         });
         writer.u32(self.uniform_size);
+        writer.u32(self.alpha_cutoff_offset);
         writer.count(self.uniform_defaults.len(), "uniform defaults length")?;
         writer.bytes(&self.uniform_defaults);
         writer.count(self.uniforms.len(), "uniform count")?;
@@ -120,6 +122,12 @@ impl ShaderGraphReflection {
             _ => return Err(ShaderGraphReflectionError::new("invalid graph master")),
         };
         let uniform_size = reader.u32("uniform size")?;
+        let alpha_cutoff_offset = reader.u32("alpha cutoff offset")?;
+        if !alpha_cutoff_offset.is_multiple_of(4)
+            || alpha_cutoff_offset.checked_add(4).is_none_or(|end| end > uniform_size)
+        {
+            return Err(ShaderGraphReflectionError::new("invalid alpha cutoff uniform offset"));
+        }
         let uniform_defaults_len = reader.count("uniform defaults length", 1)?;
         let expected_defaults_len =
             usize::try_from(uniform_size).map_err(|_| ShaderGraphReflectionError::new("uniform size exceeds usize"))?;
@@ -182,6 +190,7 @@ impl ShaderGraphReflection {
         Ok(Self {
             master,
             uniform_size,
+            alpha_cutoff_offset,
             uniform_defaults,
             uniforms,
             textures,

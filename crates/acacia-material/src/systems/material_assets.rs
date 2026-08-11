@@ -10,6 +10,7 @@ use acacia_shader::Shader;
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
 use crate::project_material::{AuthoredMaterialAsset, AuthoredMaterialStore};
+use crate::shader_graph::ShaderGraphMaterial;
 use crate::stylized::StylizedMaterial;
 use crate::unlit::UnlitMaterial;
 use acacia_render::material::{MaterialInstance, MaterialShader};
@@ -78,7 +79,30 @@ pub fn sync_referenced_material_assets(
         if material_store.contains(material) {
             continue;
         }
-        if is_stylized_material_asset(&server, material_id) {
+        if is_shader_graph_material_asset(&server, material_id) {
+            let handle = match server.get_handle::<ShaderGraphMaterial>(material_id) {
+                Some(handle) => handle,
+                _ => {
+                    if server.has_catalog_entry(material_id) {
+                        server.load::<ShaderGraphMaterial>(material_id)
+                    } else {
+                        continue;
+                    }
+                }
+            };
+
+            if let Some(material) = handle.get() {
+                match resolve_graph_material(&server, &material) {
+                    Ok(Some(material)) => {
+                        material_store.insert(MaterialId(material_id), material);
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        tracing::error!(%material_id, %error, "shader graph material was rejected");
+                    }
+                }
+            }
+        } else if is_stylized_material_asset(&server, material_id) {
             let handle = match server.get_handle::<StylizedMaterial>(material_id) {
                 Some(handle) => handle,
                 _ => {
@@ -153,11 +177,32 @@ pub fn sync_referenced_material_assets(
     }
 }
 
-fn canonical_image_handle(
+fn resolve_graph_material(
     server: &AssetServer,
-    handle: &acacia_loader::Handle<acacia_image::Texture>,
-) -> acacia_loader::Handle<acacia_image::Texture> {
-    let id = handle.id();
+    material: &ShaderGraphMaterial,
+) -> Result<Option<ShaderGraphMaterial>, String> {
+    if material.is_ready() {
+        return Ok(Some(material.clone()));
+    }
+    if material.pending.is_none() {
+        return Err("shader graph material has neither reflected nor pending state".to_owned());
+    }
+    let reflection_id = material.reflection_id();
+    let reflection = server
+        .get_handle::<acacia_shader::ShaderGraphReflection>(reflection_id)
+        .unwrap_or_else(|| server.load::<acacia_shader::ShaderGraphReflection>(reflection_id));
+    let Some(reflection) = reflection.get() else {
+        return Ok(None);
+    };
+    let textures = material
+        .effective_texture_assets(reflection.as_ref())?
+        .into_iter()
+        .map(|(name, id)| (name, canonical_image_handle(server, id)))
+        .collect();
+    material.resolve(reflection, textures).map(Some)
+}
+
+fn canonical_image_handle(server: &AssetServer, id: AssetId) -> acacia_loader::Handle<acacia_image::Texture> {
     server
         .get_handle::<acacia_image::Texture>(id)
         .unwrap_or_else(|| server.load::<acacia_image::Texture>(id))
@@ -165,67 +210,67 @@ fn canonical_image_handle(
 
 fn bind_unlit_material_dependencies(server: &AssetServer, material: &mut UnlitMaterial) {
     if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
+        material.albedo_texture = Some(canonical_image_handle(server, handle.id()));
     }
 }
 
 fn bind_stylized_material_dependencies(server: &AssetServer, material: &mut StylizedMaterial) {
     if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
+        material.albedo_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.normal_texture_asset.as_ref() {
-        material.normal_texture_asset = Some(canonical_image_handle(server, handle));
+        material.normal_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.shade_texture_asset.as_ref() {
-        material.shade_texture_asset = Some(canonical_image_handle(server, handle));
+        material.shade_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.shade_mask_texture_asset.as_ref() {
-        material.shade_mask_texture_asset = Some(canonical_image_handle(server, handle));
+        material.shade_mask_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.matcap_texture_asset.as_ref() {
-        material.matcap_texture_asset = Some(canonical_image_handle(server, handle));
+        material.matcap_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.matcap_mask_texture_asset.as_ref() {
-        material.matcap_mask_texture_asset = Some(canonical_image_handle(server, handle));
+        material.matcap_mask_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.rim_mask_texture_asset.as_ref() {
-        material.rim_mask_texture_asset = Some(canonical_image_handle(server, handle));
+        material.rim_mask_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.outline_mask_texture_asset.as_ref() {
-        material.outline_mask_texture_asset = Some(canonical_image_handle(server, handle));
+        material.outline_mask_texture_asset = Some(canonical_image_handle(server, handle.id()));
     }
 }
 
 fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMaterial) {
     if let Some(handle) = material.albedo_texture.as_ref() {
-        material.albedo_texture = Some(canonical_image_handle(server, handle));
+        material.albedo_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.normal_texture.as_ref() {
-        material.normal_texture = Some(canonical_image_handle(server, handle));
+        material.normal_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.metallic_roughness_texture.as_ref() {
-        material.metallic_roughness_texture = Some(canonical_image_handle(server, handle));
+        material.metallic_roughness_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.emissive_texture.as_ref() {
-        material.emissive_texture = Some(canonical_image_handle(server, handle));
+        material.emissive_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.clearcoat_texture.as_ref() {
-        material.clearcoat_texture = Some(canonical_image_handle(server, handle));
+        material.clearcoat_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.clearcoat_normal_texture.as_ref() {
-        material.clearcoat_normal_texture = Some(canonical_image_handle(server, handle));
+        material.clearcoat_normal_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.sheen_color_texture.as_ref() {
-        material.sheen_color_texture = Some(canonical_image_handle(server, handle));
+        material.sheen_color_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.specular_texture.as_ref() {
-        material.specular_texture = Some(canonical_image_handle(server, handle));
+        material.specular_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.transmission_texture.as_ref() {
-        material.transmission_texture = Some(canonical_image_handle(server, handle));
+        material.transmission_texture = Some(canonical_image_handle(server, handle.id()));
     }
     if let Some(handle) = material.anisotropy_texture.as_ref() {
-        material.anisotropy_texture = Some(canonical_image_handle(server, handle));
+        material.anisotropy_texture = Some(canonical_image_handle(server, handle.id()));
     }
 }
 
@@ -280,6 +325,10 @@ fn loaded_authored_material(server: &AssetServer, asset_id: AssetId) -> Option<A
         })
         .collect();
     Some(AuthoredMaterialAsset::new(instance, shader, shader_asset, textures))
+}
+
+fn is_shader_graph_material_asset(server: &AssetServer, id: AssetId) -> bool {
+    server.type_name_for_id(id).as_deref() == Some(<ShaderGraphMaterial as Asset>::TYPE_NAME)
 }
 
 #[cfg(test)]

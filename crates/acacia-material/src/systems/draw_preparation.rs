@@ -13,6 +13,13 @@ pub(super) type CollectDrawGpuResources<'a> = (
     Option<Res<'a, DefaultMaterialBindGroups>>,
 );
 
+pub(super) type CollectShaderGraphGpuResources<'a> = (
+    Option<ResMut<'a, ShaderVariantCache>>,
+    Option<ResMut<'a, ShaderModuleStore>>,
+    Option<ResMut<'a, PipelineCache>>,
+    Option<Res<'a, RenderTargetSettings>>,
+);
+
 pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, MaterialStore>>,
     Option<Res<'a, crate::DiffusionProfileTable>>,
@@ -76,6 +83,14 @@ pub(super) struct PreparedMaterialDraw {
     pub(super) material_passes: MaterialPassMask,
     pub(super) list: DrawListKind,
     pub(super) double_sided: bool,
+    pub(super) pipeline_override: Option<GpuRenderPipelineId>,
+}
+
+pub(super) struct GraphDrawPreparation<'a> {
+    pub(super) variants: &'a mut ShaderVariantCache,
+    pub(super) modules: &'a mut ShaderModuleStore,
+    pub(super) pipelines: &'a mut PipelineCache,
+    pub(super) target: RenderTargetSettings,
 }
 
 #[derive(Clone)]
@@ -183,6 +198,7 @@ pub(super) fn prepare_material_draw(
     textures: &mut TextureStore,
     samplers: &mut SamplerCache,
     default_materials: &DefaultMaterialBindGroups,
+    graph_resources: Option<&mut GraphDrawPreparation<'_>>,
 ) -> Option<PreparedRendererMaterial> {
     let object_bind_group = object_materials.and_then(|store| store.bind_group(entity, material_id));
     if let Some(store) = authored_materials
@@ -210,25 +226,76 @@ pub(super) fn prepare_material_draw(
         return None;
     }
 
-    let Some(material_bind_group) = material_bind_groups.get_or_update(
-        material_id,
-        material,
-        profiles,
-        gpu,
-        buffers,
-        bind_groups,
-        textures,
-        samplers,
-        default_materials.layout_for_pipeline(material_info.pipeline),
-        default_materials.white_texture,
-    ) else {
-        tracing::debug!(
-            "collect_draw_lists: skipping {label} entity {:?} because material {:?} has no GPU binding",
-            entity,
-            material_id
-        );
-        return None;
-    };
+    let (material_bind_group, pipeline_override) =
+        if let Some(material) = material.as_any().downcast_ref::<ShaderGraphMaterial>() {
+            let Some(graph_resources) = graph_resources else {
+                tracing::debug!(
+                    "collect_draw_lists: skipping {label} entity {:?} because shader graph GPU caches are unavailable",
+                    entity
+                );
+                return None;
+            };
+            let binding = match material_bind_groups.get_or_update_reflected(
+                material_id,
+                material,
+                gpu,
+                buffers,
+                bind_groups,
+                textures,
+                samplers,
+                default_materials.white_texture,
+                default_materials.material_sampler,
+            ) {
+                Ok(binding) => binding,
+                Err(error) => {
+                    tracing::error!(?entity, ?material_id, %error, "shader graph material binding failed");
+                    return None;
+                }
+            };
+            let pipeline = match prepare_graph_pipeline(
+                gpu,
+                graph_resources.variants,
+                graph_resources.modules,
+                graph_resources.pipelines,
+                bind_groups,
+                material,
+                binding.layout,
+                GraphPipelineLayouts {
+                    camera: default_materials.camera_layout,
+                    empty: default_materials.empty_layout,
+                    model: default_materials.model_layout,
+                },
+                graph_resources.target,
+            ) {
+                Ok(pipeline) => pipeline,
+                Err(error) => {
+                    tracing::error!(?entity, ?material_id, %error, "shader graph pipeline preparation failed");
+                    return None;
+                }
+            };
+            (binding.bind_group, Some(pipeline))
+        } else {
+            let Some(bind_group) = material_bind_groups.get_or_update(
+                material_id,
+                material,
+                profiles,
+                gpu,
+                buffers,
+                bind_groups,
+                textures,
+                samplers,
+                default_materials.layout_for_pipeline(material_info.pipeline),
+                default_materials.white_texture,
+            ) else {
+                tracing::debug!(
+                    "collect_draw_lists: skipping {label} entity {:?} because material {:?} has no GPU binding",
+                    entity,
+                    material_id
+                );
+                return None;
+            };
+            (bind_group, None)
+        };
 
     Some(PreparedRendererMaterial::Builtin(PreparedMaterialDraw {
         material_bind_groups: MaterialPassBindGroups::for_passes(
@@ -240,6 +307,7 @@ pub(super) fn prepare_material_draw(
         material_passes: material_info.passes,
         list,
         double_sided: material.double_sided(),
+        pipeline_override,
     }))
 }
 

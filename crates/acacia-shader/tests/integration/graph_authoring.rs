@@ -189,7 +189,8 @@ fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
     assert_eq!(output.auxiliary_outputs.len(), 1);
     let reflection = ShaderGraphReflection::decode(&output.auxiliary_outputs[0].bytes).unwrap();
     assert_eq!(reflection.master, ShaderGraphMaster::Unlit);
-    assert_eq!(reflection.uniform_size, 16);
+    assert_eq!(reflection.uniform_size, 32);
+    assert_eq!(reflection.alpha_cutoff_offset, 16);
     assert_eq!(reflection.uniforms[0].name, "Tint");
     assert!(wgsl.contains("struct MaterialUniforms"));
     assert!(wgsl.contains("Tint: vec4<f32>"));

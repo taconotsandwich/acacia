@@ -20,10 +20,12 @@ fn variable_defaults_are_baked_into_reflection_and_dependencies() {
     assert!(diagnostics.is_empty());
     assert!(dependencies.is_empty());
     let uniform_reflection = decode_reflection(&uniform_output);
-    let expected = tint
+    let mut expected = tint
         .into_iter()
         .flat_map(|value| (value as f32).to_le_bytes())
         .collect::<Vec<_>>();
+    expected.resize(32, 0);
+    assert_eq!(uniform_reflection.alpha_cutoff_offset, 16);
     assert_eq!(uniform_reflection.uniform_defaults, expected);
     assert_eq!(
         uniform_reflection.uniform_defaults.len(),

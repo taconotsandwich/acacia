@@ -56,6 +56,22 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
     let mut table = world.remove_resource::<InstanceTable>().unwrap();
     let mut material_bind_groups = world.remove_resource::<MaterialBindGroupStore>().unwrap();
+    let mut shader_variants = world.remove_resource::<ShaderVariantCache>();
+    let mut shader_modules = world.remove_resource::<ShaderModuleStore>();
+    let mut pipelines = world.remove_resource::<PipelineCache>();
+    let target = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+        .unwrap_or_default();
+    let graph_resources = match (shader_variants.as_mut(), shader_modules.as_mut(), pipelines.as_mut()) {
+        (Some(variants), Some(modules), Some(pipelines)) => Some(GraphDrawPreparation {
+            variants,
+            modules,
+            pipelines,
+            target,
+        }),
+        _ => None,
+    };
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap_or_default();
     let mut skinned_gpu_store = world.remove_resource::<SkinnedMeshGpuStore>();
     let mut billboard_quad = world.remove_resource::<BillboardQuadGpuMesh>().unwrap_or_default();
@@ -89,6 +105,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             authored_materials: Some(&authored_materials),
             object_materials: object_materials.as_deref(),
             vertex_overrides: vertex_overrides.as_deref(),
+            graph_resources,
             draw_lists: &mut draw_lists,
             live_materials: &mut live_materials,
         };
@@ -272,6 +289,15 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     world.insert_resource(material_bind_groups);
     world.insert_resource(draw_lists);
     world.insert_resource(billboard_quad);
+    if let Some(variants) = shader_variants {
+        world.insert_resource(variants);
+    }
+    if let Some(modules) = shader_modules {
+        world.insert_resource(modules);
+    }
+    if let Some(cache) = pipelines {
+        world.insert_resource(cache);
+    }
     if let Some(store) = skinned_gpu_store {
         world.insert_resource(store);
     }

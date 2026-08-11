@@ -5,8 +5,9 @@ fn sample_reflection() -> (ShaderGraphReflection, AssetId) {
     (
         ShaderGraphReflection {
             master: ShaderGraphMaster::Unlit,
-            uniform_size: 16,
-            uniform_defaults: [0.25f32, 0.5, 0.75, 1.0]
+            uniform_size: 32,
+            alpha_cutoff_offset: 16,
+            uniform_defaults: [0.25f32, 0.5, 0.75, 1.0, 0.0, 0.0, 0.0, 0.0]
                 .into_iter()
                 .flat_map(f32::to_le_bytes)
                 .collect(),
@@ -74,12 +75,13 @@ fn reflection_rejects_mismatched_uniform_defaults_length() {
     let reflection = ShaderGraphReflection {
         master: ShaderGraphMaster::Unlit,
         uniform_size: 16,
+        alpha_cutoff_offset: 0,
         uniform_defaults: vec![0; 16],
         uniforms: Vec::new(),
         textures: Vec::new(),
     };
     let mut encoded = reflection.encode().unwrap();
-    encoded[11..15].copy_from_slice(&15u32.to_le_bytes());
+    encoded[15..19].copy_from_slice(&15u32.to_le_bytes());
 
     let error = ShaderGraphReflection::decode(&encoded).unwrap_err();
     assert!(error.to_string().contains("uniform defaults length"));
@@ -90,6 +92,7 @@ fn reflection_encode_requires_exact_uniform_defaults_length() {
     let reflection = ShaderGraphReflection {
         master: ShaderGraphMaster::Unlit,
         uniform_size: 16,
+        alpha_cutoff_offset: 0,
         uniform_defaults: vec![0; 15],
         uniforms: Vec::new(),
         textures: Vec::new(),

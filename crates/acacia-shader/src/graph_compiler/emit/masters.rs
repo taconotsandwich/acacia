@@ -32,15 +32,14 @@ impl EmitCtx<'_> {
         f.push_str("@fragment\n");
         f.push_str("fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {\n");
         f.push_str(&self.body);
-        match alpha {
-            Some(a) => {
-                let _ = writeln!(f, "    let _out_color = {color};");
-                let _ = writeln!(f, "    return vec4<f32>(_out_color.xyz, {a});");
-            }
-            None => {
-                let _ = writeln!(f, "    return {color};");
-            }
-        }
+        let _ = writeln!(f, "    let _out_color = {color};");
+        let _ = writeln!(
+            f,
+            "    let _out_alpha = {};",
+            alpha.as_deref().unwrap_or("_out_color.w")
+        );
+        emit_alpha_cutoff(&mut f);
+        let _ = writeln!(f, "    return vec4<f32>(_out_color.xyz, _out_alpha);");
         f.push_str("}\n");
         Ok(f)
     }
@@ -65,9 +64,15 @@ impl EmitCtx<'_> {
 
         let mut f = String::new();
         f.push_str("@fragment\n");
-        f.push_str("fn fs_main(in: VertexOutput) -> GBufferOutput {\n");
+        f.push_str("fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBufferOutput {\n");
         f.push_str(&self.body);
         let _ = writeln!(f, "    let _out_alpha = {alpha};");
+        emit_alpha_cutoff(&mut f);
+        let _ = writeln!(f, "    let _surface_normal = {normal};");
+        let _ = writeln!(
+            f,
+            "    let _out_normal = select(-_surface_normal, _surface_normal, front_facing);"
+        );
         let _ = writeln!(f, "    var out: GBufferOutput;");
         // A graph is a Standard surface of the default IOR, as
         // pbr/gbuffer_material.wgsl rests one: its dielectric F0 is 0.04, its
@@ -76,7 +81,7 @@ impl EmitCtx<'_> {
             f,
             "    out.albedo = gbuffer_pack_albedo(vec4<f32>({albedo}, encode_dielectric_f0(0.04)), in.gi_index);"
         );
-        let _ = writeln!(f, "    out.normal = gbuffer_pack_normal({normal}, in.lightmap_uv);");
+        let _ = writeln!(f, "    out.normal = gbuffer_pack_normal(_out_normal, in.lightmap_uv);");
         let _ = writeln!(
             f,
             "    out.metallic_roughness = gbuffer_pack_mr(vec2<f32>({metallic}, max({roughness}, 0.04)), {ao});"
@@ -104,4 +109,10 @@ impl EmitCtx<'_> {
             None => Ok(default.to_string()),
         }
     }
+}
+
+fn emit_alpha_cutoff(output: &mut String) {
+    output.push_str("    if (material.alpha_cutoff > 0.0 && _out_alpha < material.alpha_cutoff) {\n");
+    output.push_str("        discard;\n");
+    output.push_str("    }\n");
 }

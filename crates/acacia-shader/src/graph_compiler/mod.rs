@@ -64,6 +64,7 @@ impl CompiledGraph {
                 MasterType::Pbr => ShaderGraphMaster::Pbr,
             },
             uniform_size: self.layout.uniform_size,
+            alpha_cutoff_offset: self.layout.alpha_cutoff_offset,
             uniform_defaults: self.layout.uniform_defaults.clone(),
             uniforms: self
                 .layout

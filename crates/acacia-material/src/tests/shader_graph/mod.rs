@@ -2,7 +2,7 @@ use super::*;
 use acacia_shader::{ShaderGraphPropertyType, ShaderGraphTexture, ShaderGraphUniform};
 
 fn reflection(default_texture: Option<AssetId>) -> Arc<ShaderGraphReflection> {
-    let mut defaults = vec![0; 64];
+    let mut defaults = vec![0; 80];
     write_f32s(&mut defaults, 0, &[0.5]);
     write_f32s(&mut defaults, 8, &[1.0, 2.0]);
     write_f32s(&mut defaults, 16, &[3.0, 4.0, 5.0]);
@@ -10,7 +10,8 @@ fn reflection(default_texture: Option<AssetId>) -> Arc<ShaderGraphReflection> {
     write_f32s(&mut defaults, 48, &[0.1, 0.2, 0.3, 1.0]);
     Arc::new(ShaderGraphReflection {
         master: ShaderGraphMaster::Unlit,
-        uniform_size: 64,
+        uniform_size: 80,
+        alpha_cutoff_offset: 64,
         uniform_defaults: defaults,
         uniforms: vec![
             uniform("Scalar", ShaderGraphPropertyType::Float, 0, 4),

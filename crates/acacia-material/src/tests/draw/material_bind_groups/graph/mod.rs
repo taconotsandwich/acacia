@@ -4,8 +4,9 @@ use acacia_shader::ShaderGraphTexture;
 fn reflection(texture_binding: u32) -> ShaderGraphReflection {
     ShaderGraphReflection {
         master: acacia_shader::ShaderGraphMaster::Unlit,
-        uniform_size: 0,
-        uniform_defaults: Vec::new(),
+        uniform_size: 16,
+        alpha_cutoff_offset: 0,
+        uniform_defaults: vec![0; 16],
         uniforms: Vec::new(),
         textures: vec![ShaderGraphTexture {
             name: "albedo".to_owned(),
@@ -43,15 +44,7 @@ fn reflected_layout_identity_tracks_bindings_not_property_names() {
 
 #[test]
 fn reflected_layout_rejects_binding_collisions_before_gpu_creation() {
-    let mut collision = reflection(0);
-    collision.uniform_size = 16;
-    collision.uniform_defaults = vec![0; 16];
-    collision.uniforms.push(acacia_shader::ShaderGraphUniform {
-        name: "tint".to_owned(),
-        property_type: ShaderGraphPropertyType::Color,
-        offset: 0,
-        size: 16,
-    });
+    let collision = reflection(0);
 
     let error = validate_reflected_layout(&collision).unwrap_err();
     assert!(error.contains("binding 0"), "{error}");

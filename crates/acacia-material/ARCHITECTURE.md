@@ -89,9 +89,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `(pipeline, material, mesh)` over `MeshPool`: `opaque_compact.wgsl` compacts
    `VisibilityBitset3D` on the main view (two-phase or forward HiZ), GPU-culls
    extra cameras/probes, and union-culls shadow views (1..=8 frusta) with table
-   LOD (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature` GPU-culls
-   per view (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort`, and compacts
-   indirect draws. Only batched passes draw graphs, keyed by pipeline handle and sidedness.
+   LOD (`AcaciaObjectMotionFeature` reuses rigid batches). `AcaciaTransparentFeature` culls
+   (`transparent_cull_sort.wgsl`), sorts back to front via `KeyedSort` and compacts indirect draws per
+   view. Only batched passes draw graphs, by pipeline and sidedness; their alpha cutoff is a bound uniform.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    light buffer and shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other
@@ -100,7 +100,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    (`edge-feature-purity`). The crate forbids `unsafe`.
 10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR materials draw their current
     level from a primary `InstanceTable` slot (`+factor`) and the next coarser level from a secondary
-    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, authored,
+    slot (`-factor`) via `lod_dither_discard`; only the current level casts shadows. Unlit, graph, authored,
     deformed, skinned, billboard and static draws draw one level: under a vertex override (static
     morphs, cloth) the primary mesh, whose vertices the override deforms; skinned, the `LodIndex` level
     once uploaded and `maps_level` accepts it, else the base mesh. Billboards orient per view in vertex
