@@ -1,16 +1,13 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture,
-    RhiResult, SharedSurfaceTarget,
+    AdapterInfo, AdapterRequest, BackendId, GraphicsRequirements, OpenedDevice, RhiBackendFactory,
+    RhiError, RhiFuture, RhiResult, SharedSurfaceTarget,
 };
 use parking_lot::Mutex;
 
 use crate::{
-    capabilities::{
-        adapter_info, requested_limits, required_features, required_format_features, rhi_features,
-        wgpu_features,
-    },
+    capabilities::{adapter_info, requested_limits, required_format_features, wgpu_features},
     device::WgpuDevice,
     surface::OwnedSurface,
 };
@@ -128,16 +125,29 @@ impl RhiBackendFactory for WgpuBackendFactory {
                         backend: BackendId::WGPU,
                         adapter_index: request.adapter_index,
                     })?;
-            let supported = adapter.features();
-            let features = required_features(request.device.requirements.features, supported)?
-                | wgpu_features(request.device.optional_features & rhi_features(supported));
-            let features =
-                required_format_features(&request.device.requirements.formats, &adapter, features)?;
-            let limits = requested_limits(
-                &request.device.requirements.limits,
-                &adapter.limits(),
+            let supported_info = adapter_info(&adapter, request.adapter_index, can_present, None);
+            let requirements = request.device.requirements.normalized_for_device_request(
+                request.device.optional_features,
+                &supported_info.capabilities,
+            );
+            GraphicsRequirements {
+                features: requirements.features,
+                ..GraphicsRequirements::default()
+            }
+            .validate_against(&supported_info.capabilities)?;
+            let features = wgpu_features(requirements.features);
+            let features = required_format_features(
+                &requirements.formats,
+                &adapter,
+                &supported_info.capabilities,
                 features,
             )?;
+            GraphicsRequirements {
+                limits: requirements.limits.clone(),
+                ..GraphicsRequirements::default()
+            }
+            .validate_against(&supported_info.capabilities)?;
+            let limits = requested_limits(&requirements.limits, &adapter.limits(), features)?;
             let (device, queue) = adapter
                 .request_device(&wgpu::DeviceDescriptor {
                     label: request.device.label.as_deref(),

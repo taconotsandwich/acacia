@@ -1,7 +1,8 @@
 use acacia_rhi::{
-    AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimitRequirements, GraphicsLimits, PowerClass, QueueCapabilities, QueueInfo, RhiError,
-    RhiResult, TextureFormatCapabilities, TextureFormatFeatures, TextureFormatRequirement,
+    first_graphics_feature_name, AdapterInfo, AddressSpace, BackendId, Fact, GraphicsCapabilities,
+    GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits, GraphicsRequirements, PowerClass,
+    QueueCapabilities, QueueInfo, RhiError, RhiResult, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureFormatRequirement,
 };
 
 use crate::formats::{all_texture_formats, format_features, rhi_texture_usages, texture_format};
@@ -80,22 +81,10 @@ pub(crate) fn adapter_info(
     }
 }
 
-pub(crate) fn required_features(
-    required: GraphicsFeatures,
-    supported: wgpu::Features,
-) -> RhiResult<wgpu::Features> {
-    let available = rhi_features(supported);
-    for (feature, name) in feature_names() {
-        if required.contains(feature) && !available.contains(feature) {
-            return Err(RhiError::RequiredFeatureMissing { feature: name });
-        }
-    }
-    Ok(wgpu_features(required))
-}
-
 pub(crate) fn required_format_features(
     required: &[TextureFormatRequirement],
     adapter: &wgpu::Adapter,
+    advertised: &GraphicsCapabilities,
     mut enabled: wgpu::Features,
 ) -> RhiResult<wgpu::Features> {
     let supported_features = adapter.features();
@@ -139,20 +128,13 @@ pub(crate) fn required_format_features(
             }
             enabled |= wgpu::Features::FLOAT32_FILTERABLE;
         }
-        let actual = adapter.get_texture_format_features(native_format);
-        let mut actual_features = format_features_from_native(native_format, actual);
-        if !actual
-            .allowed_usages
-            .contains(texture_usages_from_requirement(requirement))
-            || !actual_features.contains(requirement.required_features)
-        {
-            return Err(format_requirement_error(
-                requirement,
-                "the adapter lacks a required usage or format feature",
-            ));
+        GraphicsRequirements {
+            formats: vec![*requirement],
+            ..GraphicsRequirements::default()
         }
+        .validate_against(advertised)?;
         let guaranteed = native_format.guaranteed_format_features(enabled);
-        actual_features = format_features_from_native(native_format, guaranteed);
+        let actual_features = format_features_from_native(native_format, guaranteed);
         let needs_adapter_specific = !guaranteed
             .allowed_usages
             .contains(texture_usages_from_requirement(requirement))
@@ -202,15 +184,16 @@ pub(crate) fn requested_limits(
     supported: &wgpu::Limits,
     features: wgpu::Features,
 ) -> RhiResult<wgpu::Limits> {
-    validate_limits(required, &rhi_limits(supported))?;
     if required.max_immediate_data_size > 0 && !features.contains(wgpu::Features::IMMEDIATES) {
         return Err(RhiError::RequiredFeatureMissing {
-            feature: "IMMEDIATE_DATA",
+            feature: first_graphics_feature_name(GraphicsFeatures::IMMEDIATE_DATA)
+                .unwrap_or("unknown graphics feature"),
         });
     }
     if required.max_multiview_view_count > 1 && !features.contains(wgpu::Features::MULTIVIEW) {
         return Err(RhiError::RequiredFeatureMissing {
-            feature: "MULTIVIEW",
+            feature: first_graphics_feature_name(GraphicsFeatures::MULTIVIEW)
+                .unwrap_or("unknown graphics feature"),
         });
     }
     let mut limits = wgpu::Limits::downlevel_defaults().using_resolution(supported.clone());
@@ -263,17 +246,6 @@ pub(crate) fn requested_limits(
     set_required!(max_compute_invocations_per_workgroup);
     set_required!(max_compute_workgroups_per_dimension);
     set_required!(max_non_sampler_bindings);
-    limits.max_bind_groups = limits.max_bind_groups.max(7).min(supported.max_bind_groups);
-    if features.contains(wgpu::Features::TEXTURE_BINDING_ARRAY) {
-        limits.max_sampled_textures_per_shader_stage = limits
-            .max_sampled_textures_per_shader_stage
-            .max(64)
-            .min(supported.max_sampled_textures_per_shader_stage);
-        limits.max_binding_array_elements_per_shader_stage = limits
-            .max_binding_array_elements_per_shader_stage
-            .max(64)
-            .min(supported.max_binding_array_elements_per_shader_stage);
-    }
     if features.contains(wgpu::Features::MULTIVIEW) {
         limits.max_multiview_view_count = supported
             .max_multiview_view_count
@@ -415,90 +387,6 @@ fn feature_map() -> [(wgpu::Features, GraphicsFeatures); 22] {
     ]
 }
 
-fn feature_names() -> [(GraphicsFeatures, &'static str); 26] {
-    let mut names = [
-        (GraphicsFeatures::TIMESTAMP_QUERY, "TIMESTAMP_QUERY"),
-        (
-            GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
-            "TIMESTAMP_QUERY_INSIDE_ENCODERS",
-        ),
-        (GraphicsFeatures::MULTIVIEW, "MULTIVIEW"),
-        (
-            GraphicsFeatures::INDIRECT_FIRST_INSTANCE,
-            "INDIRECT_FIRST_INSTANCE",
-        ),
-        (GraphicsFeatures::MULTI_DRAW_INDIRECT, "MULTI_DRAW_INDIRECT"),
-        (
-            GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
-            "MULTI_DRAW_INDIRECT_COUNT",
-        ),
-        (
-            GraphicsFeatures::TEXTURE_BINDING_ARRAY,
-            "TEXTURE_BINDING_ARRAY",
-        ),
-        (
-            GraphicsFeatures::BUFFER_BINDING_ARRAY,
-            "BUFFER_BINDING_ARRAY",
-        ),
-        (
-            GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
-            "STORAGE_RESOURCE_BINDING_ARRAY",
-        ),
-        (
-            GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY,
-            "PARTIALLY_BOUND_BINDING_ARRAY",
-        ),
-        (
-            GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
-            "SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX",
-        ),
-        (
-            GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
-            "UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX",
-        ),
-        (GraphicsFeatures::DEPTH_CLIP_CONTROL, "DEPTH_CLIP_CONTROL"),
-        (GraphicsFeatures::IMMEDIATE_DATA, "IMMEDIATE_DATA"),
-        (
-            GraphicsFeatures::TEXTURE_COMPRESSION_BC,
-            "TEXTURE_COMPRESSION_BC",
-        ),
-        (
-            GraphicsFeatures::TEXTURE_COMPRESSION_ETC2,
-            "TEXTURE_COMPRESSION_ETC2",
-        ),
-        (
-            GraphicsFeatures::TEXTURE_COMPRESSION_ASTC,
-            "TEXTURE_COMPRESSION_ASTC",
-        ),
-        (GraphicsFeatures::SHADER_F16, "SHADER_F16"),
-        (GraphicsFeatures::FLOAT32_FILTERABLE, "FLOAT32_FILTERABLE"),
-        (
-            GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM,
-            "TEXTURE_FORMAT_16BIT_NORM",
-        ),
-        (GraphicsFeatures::CUBE_ARRAY_TEXTURES, "CUBE_ARRAY_TEXTURES"),
-        (GraphicsFeatures::COMPARISON_SAMPLERS, "COMPARISON_SAMPLERS"),
-        (
-            GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES,
-            "TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES",
-        ),
-        (
-            GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO,
-            "ADDRESS_MODE_CLAMP_TO_ZERO",
-        ),
-        (
-            GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER,
-            "ADDRESS_MODE_CLAMP_TO_BORDER",
-        ),
-        (
-            GraphicsFeatures::DUAL_SOURCE_BLENDING,
-            "DUAL_SOURCE_BLENDING",
-        ),
-    ];
-    names.sort_unstable_by_key(|(feature, _)| feature.bits());
-    names
-}
-
 fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
     GraphicsLimits {
         max_texture_dimension_1d: value.max_texture_dimension_1d,
@@ -544,86 +432,6 @@ fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
         max_non_sampler_bindings: value.max_non_sampler_bindings,
         max_multiview_view_count: value.max_multiview_view_count.max(1),
     }
-}
-
-fn validate_limits(
-    required: &GraphicsLimitRequirements,
-    supported: &GraphicsLimits,
-) -> RhiResult<()> {
-    macro_rules! max_limit {
-        ($field:ident) => {
-            if required.$field > supported.$field {
-                return Err(RhiError::LimitExceeded {
-                    name: stringify!($field),
-                    required: required.$field as u64,
-                    supported: supported.$field as u64,
-                });
-            }
-        };
-    }
-    max_limit!(max_texture_dimension_1d);
-    max_limit!(max_texture_dimension_2d);
-    max_limit!(max_texture_dimension_3d);
-    max_limit!(max_texture_array_layers);
-    max_limit!(max_bind_groups);
-    max_limit!(max_bindings_per_bind_group);
-    max_limit!(max_binding_array_elements_per_shader_stage);
-    max_limit!(max_binding_array_sampler_elements_per_shader_stage);
-    max_limit!(max_sampled_textures_per_shader_stage);
-    max_limit!(max_samplers_per_shader_stage);
-    max_limit!(max_storage_buffers_per_shader_stage);
-    max_limit!(max_storage_textures_per_shader_stage);
-    max_limit!(max_uniform_buffers_per_shader_stage);
-    max_limit!(max_dynamic_uniform_buffers_per_pipeline_layout);
-    max_limit!(max_dynamic_storage_buffers_per_pipeline_layout);
-    max_limit!(max_uniform_buffer_binding_size);
-    max_limit!(max_storage_buffer_binding_size);
-    max_limit!(max_buffer_size);
-    max_limit!(max_vertex_buffers);
-    max_limit!(max_vertex_attributes);
-    max_limit!(max_vertex_buffer_array_stride);
-    max_limit!(max_inter_stage_shader_components);
-    max_limit!(max_inter_stage_shader_variables);
-    max_limit!(max_color_attachments);
-    max_limit!(max_color_attachment_bytes_per_sample);
-    max_limit!(max_compute_workgroup_storage_size);
-    max_limit!(max_compute_invocations_per_workgroup);
-    max_limit!(max_compute_workgroups_per_dimension);
-    max_limit!(max_immediate_data_size);
-    max_limit!(max_non_sampler_bindings);
-    max_limit!(max_multiview_view_count);
-    for axis in 0..3 {
-        if required.max_compute_workgroup_size[axis] > supported.max_compute_workgroup_size[axis] {
-            return Err(RhiError::LimitExceeded {
-                name: "max_compute_workgroup_size",
-                required: u64::from(required.max_compute_workgroup_size[axis]),
-                supported: u64::from(supported.max_compute_workgroup_size[axis]),
-            });
-        }
-    }
-    for (name, required, supported) in [
-        (
-            "min_uniform_buffer_offset_alignment",
-            required.min_uniform_buffer_offset_alignment,
-            supported.min_uniform_buffer_offset_alignment,
-        ),
-        (
-            "min_storage_buffer_offset_alignment",
-            required.min_storage_buffer_offset_alignment,
-            supported.min_storage_buffer_offset_alignment,
-        ),
-    ] {
-        if let Some(required) = required {
-            if supported > required {
-                return Err(RhiError::LimitExceeded {
-                    name,
-                    required: u64::from(required),
-                    supported: u64::from(supported),
-                });
-            }
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

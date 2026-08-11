@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::{BackendId, ObjectKind};
+use crate::{BackendId, ObjectKind, TextureFormat, TextureFormatFeatures, TextureUsages};
 
 pub type RhiResult<T> = Result<T, RhiError>;
 
@@ -28,6 +28,16 @@ pub enum RhiError {
         name: &'static str,
         required: u64,
         supported: u64,
+    },
+    #[error(
+        "required texture format {format:?} is unsupported: required usages {required_usages:?}, supported usages {supported_usages:?}, required features {required_features:?}, supported features {supported_features:?}"
+    )]
+    RequiredFormatUnsupported {
+        format: TextureFormat,
+        required_usages: TextureUsages,
+        supported_usages: TextureUsages,
+        required_features: TextureFormatFeatures,
+        supported_features: TextureFormatFeatures,
     },
     #[error("invalid {kind:?} handle {bits:#018x}")]
     InvalidHandle { kind: ObjectKind, bits: u64 },
