@@ -112,3 +112,13 @@ required-features = ["insecure-skip-verify"]
 name = "replication_sparse"
 harness = false
 required-features = ["replication"]
+
+[[bench]]
+name = "replication_delta_dense"
+harness = false
+required-features = ["replication"]
+
+[[bench]]
+name = "authority_validation"
+harness = false
+required-features = ["authority"]
