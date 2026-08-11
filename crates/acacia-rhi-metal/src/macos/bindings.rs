@@ -1,10 +1,10 @@
 use std::{collections::HashMap, ffi::c_void, ptr::NonNull};
 
-use acacia_rhi::{RhiError, RhiResult, ShaderStage};
+use acacia_rhi::{RhiError, RhiResult, ShaderAbiEntry, ShaderStage};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::resources::{NativeBindGroup, NativeBindingResource};
 
@@ -41,7 +41,7 @@ impl BoundGroup {
 
 pub(crate) fn bind_render_resources(
     encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     groups: &[Option<BoundGroup>],
     immediate_data: &[u8],
 ) -> RhiResult<()> {
@@ -51,7 +51,7 @@ pub(crate) fn bind_render_resources(
             reason: "non-render ABI used by a render encoder".to_string(),
         });
     }
-    for mapping in &abi.bindings {
+    for mapping in &abi.extension.bindings {
         let group = required_group(groups, mapping.group);
         let entry = group.entry(mapping.binding);
         match (
@@ -104,7 +104,7 @@ pub(crate) fn bind_render_resources(
         }
     }
     let sizes = sizes_data(abi, groups)?;
-    if let Some(slot) = abi.sizes_buffer_slot {
+    if let Some(slot) = abi.extension.sizes_buffer_slot {
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
@@ -125,17 +125,22 @@ pub(crate) fn bind_render_resources(
 
 fn bind_render_immediates(
     encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     data: &[u8],
 ) -> RhiResult<()> {
-    let Some(slot) = abi.immediates_buffer_slot else {
+    let Some(slot) = abi.extension.immediates_buffer_slot else {
         return if data.is_empty() {
             Ok(())
         } else {
             Err(immediate_size_error(abi, data.len()))
         };
     };
-    if data.len() != abi.immediate_data_size.expect("validated Metal ABI") as usize {
+    if data.len()
+        != abi
+            .extension
+            .immediate_data_size
+            .expect("validated Metal ABI") as usize
+    {
         return Err(immediate_size_error(abi, data.len()));
     }
     let pointer = NonNull::new(data.as_ptr().cast_mut())
@@ -157,7 +162,7 @@ fn bind_render_immediates(
 
 pub(crate) fn bind_compute_resources(
     encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     groups: &[Option<BoundGroup>],
     immediate_data: &[u8],
 ) -> RhiResult<()> {
@@ -167,7 +172,7 @@ pub(crate) fn bind_compute_resources(
             reason: "non-compute ABI used by a compute encoder".to_string(),
         });
     }
-    for mapping in &abi.bindings {
+    for mapping in &abi.extension.bindings {
         let group = required_group(groups, mapping.group);
         let entry = group.entry(mapping.binding);
         match (
@@ -193,7 +198,7 @@ pub(crate) fn bind_compute_resources(
         }
     }
     let sizes = sizes_data(abi, groups)?;
-    if let Some(slot) = abi.sizes_buffer_slot {
+    if let Some(slot) = abi.extension.sizes_buffer_slot {
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
@@ -201,8 +206,13 @@ pub(crate) fn bind_compute_resources(
             encoder.setBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize);
         }
     }
-    if let Some(slot) = abi.immediates_buffer_slot {
-        if immediate_data.len() != abi.immediate_data_size.expect("validated Metal ABI") as usize {
+    if let Some(slot) = abi.extension.immediates_buffer_slot {
+        if immediate_data.len()
+            != abi
+                .extension
+                .immediate_data_size
+                .expect("validated Metal ABI") as usize
+        {
             return Err(immediate_size_error(abi, immediate_data.len()));
         }
         let pointer = NonNull::new(immediate_data.as_ptr().cast_mut())
@@ -214,7 +224,13 @@ pub(crate) fn bind_compute_resources(
     } else if !immediate_data.is_empty() {
         return Err(immediate_size_error(abi, immediate_data.len()));
     }
-    for (index, length) in abi.threadgroup_memory_lengths.iter().copied().enumerate() {
+    for (index, length) in abi
+        .extension
+        .threadgroup_memory_lengths
+        .iter()
+        .copied()
+        .enumerate()
+    {
         unsafe {
             encoder.setThreadgroupMemoryLength_atIndex(length as usize, index);
         }
@@ -222,8 +238,12 @@ pub(crate) fn bind_compute_resources(
     Ok(())
 }
 
-fn sizes_data(abi: &MetalEntryPointAbi, groups: &[Option<BoundGroup>]) -> RhiResult<Vec<u32>> {
-    abi.sized_bindings
+fn sizes_data(
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
+    groups: &[Option<BoundGroup>],
+) -> RhiResult<Vec<u32>> {
+    abi.extension
+        .sized_bindings
         .iter()
         .map(|sized| {
             let group = required_group(groups, sized.group);
@@ -250,21 +270,25 @@ fn required_group(groups: &[Option<BoundGroup>], group: u32) -> &BoundGroup {
         .expect("core validation requires shader bind groups")
 }
 
-fn abi_resource_mismatch(abi: &MetalEntryPointAbi, group: u32, binding: u32) -> RhiError {
+fn abi_resource_mismatch(
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
+    group: u32,
+    binding: u32,
+) -> RhiError {
     RhiError::ShaderRejected {
         reason: format!(
             "entry point '{}' Metal ABI disagrees with resource class at ({group}, {binding})",
-            abi.entry_point
+            abi.extension.logical_entry_point
         ),
     }
 }
 
-fn immediate_size_error(abi: &MetalEntryPointAbi, actual: usize) -> RhiError {
+fn immediate_size_error(abi: &ShaderAbiEntry<MetalEntryPointExtension>, actual: usize) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "immediate data",
         reason: format!(
             "entry point '{}' expects {:?} immediate bytes, state has {actual}",
-            abi.entry_point, abi.immediate_data_size
+            abi.extension.logical_entry_point, abi.extension.immediate_data_size
         ),
     }
 }

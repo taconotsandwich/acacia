@@ -1,4 +1,6 @@
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
+
+use thiserror::Error;
 
 use crate::BackendId;
 
@@ -76,11 +78,89 @@ pub enum ShaderStage {
     Compute,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderAbi<E = ()> {
+    pub interface_digest: [u8; 32],
+    pub entry_points: Vec<ShaderAbiEntry<E>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShaderAbiEntry<E = ()> {
+    pub id: ShaderEntryPointId,
+    pub stage: ShaderStage,
+    pub emitted_symbol: String,
+    pub extension: E,
+}
+
+pub type ShaderAbiCore = ShaderAbi<()>;
+
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum ShaderAbiValidationError {
+    #[error("shader ABI interface digest must not be all zero")]
+    ZeroInterfaceDigest,
+    #[error("shader ABI must contain at least one entry point")]
+    NoEntryPoints,
+    #[error(
+        "shader ABI entry point ids are not strictly increasing: {previous:?} precedes {current:?}"
+    )]
+    EntryPointIdsNotStrictlyIncreasing {
+        previous: ShaderEntryPointId,
+        current: ShaderEntryPointId,
+    },
+    #[error("shader ABI entry point {id:?} has an empty emitted symbol")]
+    EmptyEmittedSymbol { id: ShaderEntryPointId },
+    #[error("shader ABI entry point {id:?} emitted symbol contains a NUL byte")]
+    EmittedSymbolContainsNul { id: ShaderEntryPointId },
+    #[error("shader ABI emitted symbol {symbol:?} is duplicated")]
+    DuplicateEmittedSymbol { symbol: String },
+}
+
+impl<E> ShaderAbi<E> {
+    pub fn validate_common(&self) -> Result<(), ShaderAbiValidationError> {
+        if self.interface_digest.iter().all(|byte| *byte == 0) {
+            return Err(ShaderAbiValidationError::ZeroInterfaceDigest);
+        }
+        if self.entry_points.is_empty() {
+            return Err(ShaderAbiValidationError::NoEntryPoints);
+        }
+        for entries in self.entry_points.windows(2) {
+            if entries[0].id >= entries[1].id {
+                return Err(
+                    ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
+                        previous: entries[0].id,
+                        current: entries[1].id,
+                    },
+                );
+            }
+        }
+
+        let mut emitted_symbols = HashSet::with_capacity(self.entry_points.len());
+        for entry in &self.entry_points {
+            if entry.emitted_symbol.is_empty() {
+                return Err(ShaderAbiValidationError::EmptyEmittedSymbol { id: entry.id });
+            }
+            if entry.emitted_symbol.as_bytes().contains(&0) {
+                return Err(ShaderAbiValidationError::EmittedSymbolContainsNul { id: entry.id });
+            }
+            if !emitted_symbols.insert(entry.emitted_symbol.as_str()) {
+                return Err(ShaderAbiValidationError::DuplicateEmittedSymbol {
+                    symbol: entry.emitted_symbol.clone(),
+                });
+            }
+        }
+
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use crate::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderEntryPointId};
+    use crate::{
+        ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry,
+        ShaderAbiValidationError, ShaderArtifact, ShaderEntryPointId, ShaderStage,
+    };
 
     #[test]
     fn artifact_identity_is_open_and_backend_owned() {
@@ -99,5 +179,83 @@ mod tests {
         assert!(ShaderEntryPointId::new(1, 2).is_some());
         assert!(ShaderEntryPointId::new(0, 2).is_none());
         assert!(ShaderEntryPointId::new(1, 0).is_none());
+    }
+
+    #[test]
+    fn shader_abi_validate_common_rejects_the_shared_failures() {
+        let id = |local| ShaderEntryPointId::new(1, local).unwrap();
+        let entry = |local, emitted_symbol: &str| ShaderAbiEntry {
+            id: id(local),
+            stage: ShaderStage::Compute,
+            emitted_symbol: emitted_symbol.to_owned(),
+            extension: (),
+        };
+        let valid = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![entry(1, "first"), entry(2, "second")],
+        };
+
+        assert_eq!(valid.validate_common(), Ok(()));
+
+        let zero_digest = ShaderAbi {
+            interface_digest: [0; 32],
+            entry_points: valid.entry_points.clone(),
+        };
+        assert_eq!(
+            zero_digest.validate_common(),
+            Err(ShaderAbiValidationError::ZeroInterfaceDigest)
+        );
+
+        let no_entries: ShaderAbiCore = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: Vec::new(),
+        };
+        assert_eq!(
+            no_entries.validate_common(),
+            Err(ShaderAbiValidationError::NoEntryPoints)
+        );
+
+        let non_increasing = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![entry(1, "first"), entry(1, "second")],
+        };
+        assert_eq!(
+            non_increasing.validate_common(),
+            Err(
+                ShaderAbiValidationError::EntryPointIdsNotStrictlyIncreasing {
+                    previous: id(1),
+                    current: id(1),
+                }
+            )
+        );
+
+        let empty_symbol = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![entry(1, "")],
+        };
+        assert_eq!(
+            empty_symbol.validate_common(),
+            Err(ShaderAbiValidationError::EmptyEmittedSymbol { id: id(1) })
+        );
+
+        let nul_symbol = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![entry(1, "contains\0nul")],
+        };
+        assert_eq!(
+            nul_symbol.validate_common(),
+            Err(ShaderAbiValidationError::EmittedSymbolContainsNul { id: id(1) })
+        );
+
+        let duplicate_symbol = ShaderAbi {
+            interface_digest: [1; 32],
+            entry_points: vec![entry(1, "duplicate"), entry(2, "duplicate")],
+        };
+        assert_eq!(
+            duplicate_symbol.validate_common(),
+            Err(ShaderAbiValidationError::DuplicateEmittedSymbol {
+                symbol: "duplicate".to_owned(),
+            })
+        );
     }
 }

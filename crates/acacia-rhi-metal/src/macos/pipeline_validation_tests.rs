@@ -1,10 +1,10 @@
 use acacia_rhi::{
-    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderEntryPointId,
-    ShaderStage,
+    Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, RhiError, ShaderAbiEntry,
+    ShaderEntryPointId, ShaderStage,
 };
 
 use super::validate_immediate_size;
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 fn capabilities(max_immediate_data_size: u32) -> GraphicsCapabilities {
     GraphicsCapabilities {
@@ -43,23 +43,25 @@ fn assert_limit(error: RhiError, name: &'static str, required: u64, supported: u
     }
 }
 
-fn immediate_abi(size: Option<u32>) -> MetalEntryPointAbi {
-    MetalEntryPointAbi {
+fn immediate_abi(size: Option<u32>) -> ShaderAbiEntry<MetalEntryPointExtension> {
+    ShaderAbiEntry {
         id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point"),
-        entry_point: "compute_main".to_string(),
-        function_name: "compute_main_0".to_string(),
         stage: ShaderStage::Compute,
-        workgroup_size: Some([1; 3]),
-        workgroup_memory_size: 0,
-        threadgroup_memory_lengths: Vec::new(),
-        immediate_data_size: size,
-        sizes_buffer_slot: None,
-        immediates_buffer_slot: size.map(|_| 0),
-        bindings: Vec::new(),
-        sized_bindings: Vec::new(),
-        buffer_binding_requirements: Vec::new(),
-        function_constant_ids: Vec::new(),
-        baked_constants: Vec::new(),
+        emitted_symbol: "compute_main_0".to_string(),
+        extension: MetalEntryPointExtension {
+            logical_entry_point: "compute_main".to_string(),
+            workgroup_size: Some([1; 3]),
+            workgroup_memory_size: 0,
+            threadgroup_memory_lengths: Vec::new(),
+            immediate_data_size: size,
+            sizes_buffer_slot: None,
+            immediates_buffer_slot: size.map(|_| 0),
+            bindings: Vec::new(),
+            sized_bindings: Vec::new(),
+            buffer_binding_requirements: Vec::new(),
+            function_constant_ids: Vec::new(),
+            baked_constants: Vec::new(),
+        },
     }
 }
 

@@ -2,7 +2,7 @@ mod codec;
 
 use std::{error::Error, fmt};
 
-use acacia_rhi::{PipelineConstant, ShaderEntryPointId, ShaderStage};
+use acacia_rhi::{PipelineConstant, ShaderAbi};
 
 pub use codec::decode_metal_backend_abi;
 #[cfg(any(feature = "authoring", test))]
@@ -71,11 +71,8 @@ pub struct MetalBufferBindingRequirement {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct MetalEntryPointAbi {
-    pub id: ShaderEntryPointId,
-    pub entry_point: String,
-    pub function_name: String,
-    pub stage: ShaderStage,
+pub struct MetalEntryPointExtension {
+    pub logical_entry_point: String,
     pub workgroup_size: Option<[u32; 3]>,
     pub workgroup_memory_size: u32,
     pub threadgroup_memory_lengths: Vec<u32>,
@@ -95,6 +92,5 @@ pub struct MetalEntryPointAbi {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MetalBackendAbi {
     pub target: MetalTarget,
-    pub interface_digest: [u8; 32],
-    pub entry_points: Vec<MetalEntryPointAbi>,
+    pub shader: ShaderAbi<MetalEntryPointExtension>,
 }

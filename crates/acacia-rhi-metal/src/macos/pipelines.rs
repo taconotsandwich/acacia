@@ -4,7 +4,7 @@ use acacia_rhi::{
     validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
     BindingType, BufferBindingType, ComputePipelineDescriptor, ComputePipelineHandle,
     DepthStencilState, PipelineConstant, PipelineConstantValue, RenderPipelineDescriptor,
-    RenderPipelineHandle, RhiError, RhiResult, ShaderStage, ShaderStages,
+    RenderPipelineHandle, RhiError, RhiResult, ShaderAbiEntry, ShaderStage, ShaderStages,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSString;
@@ -13,7 +13,7 @@ use objc2_metal::{
     MTLFunction, MTLFunctionConstantValues, MTLLibrary, MTLRenderPipelineDescriptor,
 };
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::{
     device::MetalDevice,
@@ -157,10 +157,13 @@ impl MetalDevice {
             &self.info.capabilities,
             &[&abi],
         )?;
-        let workgroup_size = abi.workgroup_size.expect("validated Metal compute ABI");
+        let workgroup_size = abi
+            .extension
+            .workgroup_size
+            .expect("validated Metal compute ABI");
         validate_compute_workgroup(
             workgroup_size,
-            abi.workgroup_memory_size,
+            abi.extension.workgroup_memory_size,
             &self.info.capabilities,
         )?;
         let invocations = workgroup_size
@@ -180,7 +183,7 @@ impl MetalDevice {
             return Err(RhiError::ShaderRejected {
                 reason: format!(
                     "entry point '{}' workgroup exceeds its compiled Metal pipeline limit",
-                    abi.entry_point
+                    abi.extension.logical_entry_point
                 ),
             });
         }
@@ -196,31 +199,37 @@ impl MetalDevice {
     fn validate_abi_layouts(
         &self,
         layout_handles: &[acacia_rhi::BindGroupLayoutHandle],
-        abi: &MetalEntryPointAbi,
+        abi: &ShaderAbiEntry<MetalEntryPointExtension>,
         stage: ShaderStages,
     ) -> RhiResult<()> {
         let layouts = self.bind_group_layouts.lock();
-        if abi.bindings.iter().any(|mapping| {
+        if abi.extension.bindings.iter().any(|mapping| {
             mapping.buffer.is_some_and(|slot| slot >= 31)
                 || mapping.texture.is_some_and(|slot| slot >= 128)
                 || mapping.sampler.is_some_and(|slot| slot >= 16)
-        }) || abi.sizes_buffer_slot.is_some_and(|slot| slot >= 31)
-            || abi.immediates_buffer_slot.is_some_and(|slot| slot >= 31)
+        }) || abi
+            .extension
+            .sizes_buffer_slot
+            .is_some_and(|slot| slot >= 31)
+            || abi
+                .extension
+                .immediates_buffer_slot
+                .is_some_and(|slot| slot >= 31)
         {
             return Err(RhiError::ShaderRejected {
                 reason: format!(
                     "entry point '{}' uses a native Metal slot outside the backend limits",
-                    abi.entry_point
+                    abi.extension.logical_entry_point
                 ),
             });
         }
-        for mapping in &abi.bindings {
+        for mapping in &abi.extension.bindings {
             let layout_handle = layout_handles.get(mapping.group as usize).ok_or_else(|| {
                 RhiError::InvalidDescriptor {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' uses absent bind group {}",
-                        abi.entry_point, mapping.group
+                        abi.extension.logical_entry_point, mapping.group
                     ),
                 }
             })?;
@@ -234,7 +243,7 @@ impl MetalDevice {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' uses absent binding ({}, {})",
-                        abi.entry_point, mapping.group, mapping.binding
+                        abi.extension.logical_entry_point, mapping.group, mapping.binding
                     ),
                 })?;
             if !entry.visibility.contains(stage) {
@@ -267,17 +276,20 @@ impl MetalDevice {
                 return Err(RhiError::ShaderRejected {
                     reason: format!(
                         "entry point '{}' native resource class disagrees with binding ({}, {})",
-                        abi.entry_point, mapping.group, mapping.binding
+                        abi.extension.logical_entry_point, mapping.group, mapping.binding
                     ),
                 });
             }
         }
-        for sized in &abi.sized_bindings {
+        for sized in &abi.extension.sized_bindings {
             let layout = layout_handles
                 .get(sized.group as usize)
                 .and_then(|handle| layouts.get(*handle).ok())
                 .ok_or_else(|| RhiError::ShaderRejected {
-                    reason: format!("entry point '{}' sizes an absent binding", abi.entry_point),
+                    reason: format!(
+                        "entry point '{}' sizes an absent binding",
+                        abi.extension.logical_entry_point
+                    ),
                 })?;
             if !layout.descriptor.entries.iter().any(|entry| {
                 entry.binding == sized.binding
@@ -292,7 +304,7 @@ impl MetalDevice {
                 return Err(RhiError::ShaderRejected {
                     reason: format!(
                         "entry point '{}' sizes a non-storage-buffer binding",
-                        abi.entry_point
+                        abi.extension.logical_entry_point
                     ),
                 });
             }
@@ -337,7 +349,7 @@ fn find_abi(
     shader: &NativeShader,
     stage: ShaderStage,
     id: acacia_rhi::ShaderEntryPointId,
-) -> RhiResult<MetalEntryPointAbi> {
+) -> RhiResult<ShaderAbiEntry<MetalEntryPointExtension>> {
     shader
         .entry_points
         .iter()
@@ -350,10 +362,10 @@ fn find_abi(
 
 fn load_function(
     shader: &NativeShader,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     constants: &[PipelineConstant],
 ) -> RhiResult<Retained<ProtocolObject<dyn MTLFunction>>> {
-    let name = NSString::from_str(&abi.function_name);
+    let name = NSString::from_str(&abi.emitted_symbol);
     let mut ids = HashSet::with_capacity(constants.len());
     if constants.iter().any(|constant| !ids.insert(constant.id)) {
         return Err(RhiError::InvalidDescriptor {
@@ -364,19 +376,21 @@ fn load_function(
     let mut live_constants = Vec::new();
     for constant in constants {
         if let Ok(index) = abi
+            .extension
             .baked_constants
             .binary_search_by_key(&constant.id, |baked| baked.id)
         {
-            if !constant_values_match(constant.value, abi.baked_constants[index].value) {
+            if !constant_values_match(constant.value, abi.extension.baked_constants[index].value) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' was compiled with a different value for specialization constant {}",
-                        abi.entry_point, constant.id
+                        abi.extension.logical_entry_point, constant.id
                     ),
                 });
             }
         } else if abi
+            .extension
             .function_constant_ids
             .binary_search(&constant.id)
             .is_ok()
@@ -387,12 +401,13 @@ fn load_function(
                 object: "pipeline",
                 reason: format!(
                     "entry point '{}' does not declare specialization constant {}",
-                    abi.entry_point, constant.id
+                    abi.extension.logical_entry_point, constant.id
                 ),
             });
         }
     }
     if let Some(missing) = abi
+        .extension
         .baked_constants
         .iter()
         .find(|baked| !ids.contains(&baked.id))
@@ -401,7 +416,7 @@ fn load_function(
             object: "pipeline",
             reason: format!(
                 "entry point '{}' requires baked specialization constant {}",
-                abi.entry_point, missing.id
+                abi.extension.logical_entry_point, missing.id
             ),
         });
     }
@@ -410,7 +425,7 @@ fn load_function(
             .library
             .newFunctionWithName(&name)
             .ok_or_else(|| RhiError::ShaderRejected {
-                reason: format!("metallib symbol '{}' is missing", abi.function_name),
+                reason: format!("metallib symbol '{}' is missing", abi.emitted_symbol),
             });
     }
     let values = MTLFunctionConstantValues::new();
@@ -516,7 +531,7 @@ mod tests {
             .collect()
     }
 
-    fn vertex_abi(bindings: Vec<MetalBindingMap>) -> MetalEntryPointAbi {
+    fn vertex_abi(bindings: Vec<MetalBindingMap>) -> ShaderAbiEntry<MetalEntryPointExtension> {
         let buffer_binding_requirements = bindings
             .iter()
             .filter(|mapping| mapping.buffer.is_some())
@@ -526,22 +541,24 @@ mod tests {
                 minimum_size: 16,
             })
             .collect();
-        MetalEntryPointAbi {
+        ShaderAbiEntry {
             id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point ID"),
-            entry_point: "vertex_main".to_string(),
-            function_name: "vertex_main_0".to_string(),
             stage: ShaderStage::Vertex,
-            workgroup_size: None,
-            workgroup_memory_size: 0,
-            threadgroup_memory_lengths: Vec::new(),
-            immediate_data_size: None,
-            sizes_buffer_slot: None,
-            immediates_buffer_slot: None,
-            bindings,
-            sized_bindings: Vec::new(),
-            buffer_binding_requirements,
-            function_constant_ids: Vec::new(),
-            baked_constants: Vec::new(),
+            emitted_symbol: "vertex_main_0".to_string(),
+            extension: MetalEntryPointExtension {
+                logical_entry_point: "vertex_main".to_string(),
+                workgroup_size: None,
+                workgroup_memory_size: 0,
+                threadgroup_memory_lengths: Vec::new(),
+                immediate_data_size: None,
+                sizes_buffer_slot: None,
+                immediates_buffer_slot: None,
+                bindings,
+                sized_bindings: Vec::new(),
+                buffer_binding_requirements,
+                function_constant_ids: Vec::new(),
+                baked_constants: Vec::new(),
+            },
         }
     }
 

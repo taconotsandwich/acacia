@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use acacia_rhi::{
     BlendFactor, BlendOperation, ColorWrites, FragmentState, PrimitiveTopology, RhiError,
-    RhiResult, StencilFaceState, StencilOperation, TextureFormat, VertexBufferLayout, VertexFormat,
-    VertexStepMode,
+    RhiResult, ShaderAbiEntry, StencilFaceState, StencilOperation, TextureFormat,
+    VertexBufferLayout, VertexFormat, VertexStepMode,
 };
 use objc2::rc::Retained;
 use objc2_metal::{
@@ -12,7 +12,7 @@ use objc2_metal::{
     MTLVertexFormat, MTLVertexStepFunction,
 };
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::{formats::metal_pixel_format, resource_validation::compare_function};
 
@@ -185,15 +185,16 @@ pub(super) fn color_write_mask(value: ColorWrites) -> MTLColorWriteMask {
 
 pub(super) fn make_vertex_descriptor(
     layouts: &[VertexBufferLayout],
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
 ) -> RhiResult<(Retained<MTLVertexDescriptor>, Vec<u16>)> {
     let mut unavailable: HashSet<u16> = abi
+        .extension
         .bindings
         .iter()
         .filter_map(|binding| binding.buffer)
         .collect();
-    unavailable.extend(abi.sizes_buffer_slot);
-    unavailable.extend(abi.immediates_buffer_slot);
+    unavailable.extend(abi.extension.sizes_buffer_slot);
+    unavailable.extend(abi.extension.immediates_buffer_slot);
     let mut available = (0u16..31).rev().filter(|slot| !unavailable.contains(slot));
     let slots: Vec<u16> = (0..layouts.len())
         .map(|_| {

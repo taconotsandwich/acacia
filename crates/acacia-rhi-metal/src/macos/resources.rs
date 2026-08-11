@@ -4,8 +4,8 @@ use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor, BufferHandle,
     ComputePipelineDescriptor, Extent3d, QuerySetDescriptor, RenderPipelineDescriptor,
-    SamplerDescriptor, SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle, TextureAspect,
-    TextureDescriptor, TextureDimension, TextureHandle, TextureViewDescriptor,
+    SamplerDescriptor, ShaderAbiEntry, SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle,
+    TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TextureViewDescriptor,
     TextureViewDimension,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
@@ -16,7 +16,7 @@ use objc2_metal::{
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer};
 use parking_lot::Mutex;
 
-use crate::MetalEntryPointAbi;
+use crate::abi::MetalEntryPointExtension;
 
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {
@@ -74,7 +74,7 @@ pub(crate) struct NativeSampler {
 #[derive(Clone)]
 pub(crate) struct NativeShader {
     pub(crate) library: Retained<ProtocolObject<dyn MTLLibrary>>,
-    pub(crate) entry_points: Arc<[MetalEntryPointAbi]>,
+    pub(crate) entry_points: Arc<[ShaderAbiEntry<MetalEntryPointExtension>]>,
 }
 
 #[derive(Clone)]
@@ -115,8 +115,8 @@ pub(crate) struct NativeRenderPipeline {
     pub(crate) binding_requirements: Arc<[ShaderBindingRequirement]>,
     pub(crate) depth_stencil: Option<Retained<ProtocolObject<dyn MTLDepthStencilState>>>,
     pub(crate) vertex_buffer_slots: Arc<[u16]>,
-    pub(crate) vertex_abi: MetalEntryPointAbi,
-    pub(crate) fragment_abi: Option<MetalEntryPointAbi>,
+    pub(crate) vertex_abi: ShaderAbiEntry<MetalEntryPointExtension>,
+    pub(crate) fragment_abi: Option<ShaderAbiEntry<MetalEntryPointExtension>>,
 }
 
 #[derive(Clone)]
@@ -124,7 +124,7 @@ pub(crate) struct NativeComputePipeline {
     pub(crate) value: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
     pub(crate) descriptor: Arc<ComputePipelineDescriptor>,
     pub(crate) binding_requirements: Arc<[ShaderBindingRequirement]>,
-    pub(crate) abi: MetalEntryPointAbi,
+    pub(crate) abi: ShaderAbiEntry<MetalEntryPointExtension>,
 }
 
 #[derive(Clone)]

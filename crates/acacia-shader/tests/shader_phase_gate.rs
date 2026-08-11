@@ -12,10 +12,10 @@ use acacia_gpu::{
     ShaderArtifactPackage, ShaderEntryPoint,
 };
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
-    ShaderStages,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
+    ShaderEntryPointId, ShaderStage, ShaderStages,
 };
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuEntryPointAbi};
+use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
 use acacia_shader::{
     ComputeShaderMetadata, ShaderAsset, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey,
 };
@@ -34,12 +34,15 @@ fn fixture() -> (ShaderAsset, Arc<ShaderLibrary>) {
     let entry_id = ShaderEntryPointId::new(41, 1).unwrap();
     let interface_digest = [3; 32];
     let abi = WgpuBackendAbi {
-        interface_digest,
-        entry_points: vec![WgpuEntryPointAbi {
-            id: entry_id,
-            stage: ShaderStage::Compute,
-            emitted_name: "main".to_string(),
-        }],
+        shader: ShaderAbi {
+            interface_digest,
+            entry_points: vec![ShaderAbiEntry {
+                id: entry_id,
+                stage: ShaderStage::Compute,
+                emitted_symbol: "main".to_string(),
+                extension: (),
+            }],
+        },
         overrides: Vec::new(),
         immediate_data_size: 0,
         immediate_stages: ShaderStages::empty(),

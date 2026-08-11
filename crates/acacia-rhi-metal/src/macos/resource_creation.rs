@@ -46,7 +46,7 @@ fn validate_shader_identity(descriptor: &ShaderDescriptor, abi: &MetalBackendAbi
             reason: "shader package, artifact, and interface digests must be nonzero".to_string(),
         });
     }
-    if descriptor.interface_digest != abi.interface_digest {
+    if descriptor.interface_digest != abi.shader.interface_digest {
         return Err(RhiError::ShaderRejected {
             reason: "Metal ABI was built for a different shader interface digest".to_string(),
         });
@@ -277,7 +277,7 @@ impl MetalDevice {
         }
         Ok(self.shaders.lock().insert(NativeShader {
             library,
-            entry_points: Arc::from(abi.entry_points),
+            entry_points: Arc::from(abi.shader.entry_points),
         }))
     }
 

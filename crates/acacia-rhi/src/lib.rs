@@ -66,7 +66,8 @@ pub use resource::{
     VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
-    ArtifactFormatId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
+    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
 pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,

@@ -43,6 +43,7 @@ pub(crate) fn prepare_shader_stage(
 ) -> RhiResult<PreparedShaderStage> {
     let entry_index = metadata
         .abi
+        .shader
         .entry_points
         .binary_search_by_key(&entry_point, |entry| entry.id)
         .map_err(|_| {
@@ -55,7 +56,7 @@ pub(crate) fn prepare_shader_stage(
                 ),
             )
         })?;
-    let entry = &metadata.abi.entry_points[entry_index];
+    let entry = &metadata.abi.shader.entry_points[entry_index];
     if entry.stage != expected_stage {
         return Err(invalid(
             object,
@@ -106,7 +107,7 @@ pub(crate) fn prepare_shader_stage(
         constant_values.push(constant_value(constant.value));
     }
     Ok(PreparedShaderStage {
-        entry_point: entry.emitted_name.clone(),
+        entry_point: entry.emitted_symbol.clone(),
         interface: metadata.entry_interfaces[entry_index].clone(),
         constant_names,
         constant_values,
@@ -204,21 +205,24 @@ fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
 mod tests {
     use acacia_rhi::{
         Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PipelineConstantType,
-        ShaderEntryPointId,
+        ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId,
     };
 
     use super::*;
-    use crate::{WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap};
+    use crate::{WgpuBackendAbi, WgpuOverrideMap};
 
     fn metadata() -> ShaderMetadata {
         ShaderMetadata {
             abi: WgpuBackendAbi {
-                interface_digest: [1; 32],
-                entry_points: vec![WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(2, 3).unwrap(),
-                    stage: ShaderStage::Compute,
-                    emitted_name: "emitted_compute".to_string(),
-                }],
+                shader: ShaderAbiCore {
+                    interface_digest: [1; 32],
+                    entry_points: vec![ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(2, 3).unwrap(),
+                        stage: ShaderStage::Compute,
+                        emitted_symbol: "emitted_compute".to_string(),
+                        extension: (),
+                    }],
+                },
                 overrides: vec![WgpuOverrideMap {
                     logical_id: 7,
                     emitted_name: "emitted_count".to_string(),

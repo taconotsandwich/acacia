@@ -80,6 +80,7 @@ impl MetalDevice {
                         mtl_size(
                             pipeline
                                 .abi
+                                .extension
                                 .workgroup_size
                                 .expect("validated Metal compute ABI"),
                         ),
@@ -102,7 +103,17 @@ impl MetalDevice {
                         &immediates[..pipeline.descriptor.immediate_data_size as usize],
                     )?;
                     unsafe {
-                        encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(&buffer.value, *offset as usize, mtl_size(pipeline.abi.workgroup_size.expect("validated Metal compute ABI")));
+                        encoder.dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup(
+                            &buffer.value,
+                            *offset as usize,
+                            mtl_size(
+                                pipeline
+                                    .abi
+                                    .extension
+                                    .workgroup_size
+                                    .expect("validated Metal compute ABI"),
+                            ),
+                        );
                     }
                 }
             }

@@ -1,11 +1,11 @@
-use acacia_rhi::{GraphicsCapabilities, RhiError, RhiResult};
+use acacia_rhi::{GraphicsCapabilities, RhiError, RhiResult, ShaderAbiEntry};
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 pub(super) fn validate_immediate_size(
     size: u32,
     capabilities: &GraphicsCapabilities,
-    abis: &[&MetalEntryPointAbi],
+    abis: &[&ShaderAbiEntry<MetalEntryPointExtension>],
 ) -> RhiResult<()> {
     if !size.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
         return Err(RhiError::InvalidDescriptor {
@@ -18,7 +18,7 @@ pub(super) fn validate_immediate_size(
     }
     let mut expected = None;
     for abi in abis {
-        let Some(required) = abi.immediate_data_size else {
+        let Some(required) = abi.extension.immediate_data_size else {
             continue;
         };
         if expected.is_some_and(|expected| expected != required) {

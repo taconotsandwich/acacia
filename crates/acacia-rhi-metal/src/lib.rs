@@ -4,7 +4,7 @@ mod abi;
 pub use abi::encode_metal_backend_abi;
 pub use abi::{
     decode_metal_backend_abi, MetalAbiError, MetalBackendAbi, MetalBindingMap,
-    MetalBufferBindingRequirement, MetalEntryPointAbi, MetalSizedBinding, MetalTarget,
+    MetalBufferBindingRequirement, MetalEntryPointExtension, MetalSizedBinding, MetalTarget,
     MetalTargetEnvironment, MetalTargetPlatform,
 };
 

@@ -77,17 +77,18 @@ pub(crate) fn reflect_entry_interfaces(
     layouter
         .update(module.to_ctx())
         .map_err(|error| rejected(format!("shader type layout failed: {error}")))?;
-    abi.entry_points
+    abi.shader
+        .entry_points
         .iter()
         .map(|abi_entry| {
             let entry_index = module
                 .entry_points
                 .iter()
-                .position(|entry| entry.name == abi_entry.emitted_name)
+                .position(|entry| entry.name == abi_entry.emitted_symbol)
                 .ok_or_else(|| {
                     rejected(format!(
                         "WGSL entry point '{}' disappeared during reflection",
-                        abi_entry.emitted_name
+                        abi_entry.emitted_symbol
                     ))
                 })?;
             let entry = &module.entry_points[entry_index];
@@ -330,10 +331,12 @@ fn rejected(reason: impl Into<String>) -> RhiError {
 
 #[cfg(test)]
 mod tests {
-    use acacia_rhi::{ShaderEntryPointId, ShaderStage, ShaderStages};
+    use acacia_rhi::{
+        ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages,
+    };
 
     use super::*;
-    use crate::{WgpuBackendAbi, WgpuEntryPointAbi};
+    use crate::WgpuBackendAbi;
 
     #[test]
     fn reflection_derives_checked_per_entry_workgroup_storage_size() {
@@ -354,19 +357,23 @@ mod tests {
         .validate(&module)
         .expect("test WGSL validates");
         let abi = WgpuBackendAbi {
-            interface_digest: [1; 32],
-            entry_points: vec![
-                WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point"),
-                    stage: ShaderStage::Compute,
-                    emitted_name: "uses_first".to_string(),
-                },
-                WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(1, 2).expect("nonzero entry point"),
-                    stage: ShaderStage::Compute,
-                    emitted_name: "uses_both".to_string(),
-                },
-            ],
+            shader: ShaderAbiCore {
+                interface_digest: [1; 32],
+                entry_points: vec![
+                    ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point"),
+                        stage: ShaderStage::Compute,
+                        emitted_symbol: "uses_first".to_string(),
+                        extension: (),
+                    },
+                    ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(1, 2).expect("nonzero entry point"),
+                        stage: ShaderStage::Compute,
+                        emitted_symbol: "uses_both".to_string(),
+                        extension: (),
+                    },
+                ],
+            },
             overrides: Vec::new(),
             immediate_data_size: 0,
             immediate_stages: ShaderStages::empty(),

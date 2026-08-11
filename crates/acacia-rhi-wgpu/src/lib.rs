@@ -24,7 +24,5 @@ mod headless_tests;
 
 #[cfg(any(feature = "authoring", test))]
 pub use abi::encode_wgpu_backend_abi;
-pub use abi::{
-    decode_wgpu_backend_abi, WgpuAbiError, WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap,
-};
+pub use abi::{decode_wgpu_backend_abi, WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 pub use factory::WgpuBackendFactory;

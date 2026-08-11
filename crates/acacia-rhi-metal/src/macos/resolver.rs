@@ -7,10 +7,11 @@ use acacia_rhi::{
         ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
     },
     BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle,
-    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, TextureHandle, TextureViewHandle,
+    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry, TextureHandle,
+    TextureViewHandle,
 };
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::{
     device::MetalDevice,
@@ -18,18 +19,19 @@ use super::{
 };
 
 pub(super) fn pipeline_binding_requirements(
-    entries: &[&MetalEntryPointAbi],
+    entries: &[&ShaderAbiEntry<MetalEntryPointExtension>],
 ) -> RhiResult<Arc<[ShaderBindingRequirement]>> {
     let mut merged = BTreeMap::new();
     for entry in entries {
-        for binding in &entry.bindings {
+        for binding in &entry.extension.bindings {
             let minimum_buffer_size = entry
+                .extension
                 .buffer_binding_requirements
                 .binary_search_by_key(&(binding.group, binding.binding), |requirement| {
                     (requirement.group, requirement.binding)
                 })
                 .ok()
-                .map(|index| entry.buffer_binding_requirements[index].minimum_size);
+                .map(|index| entry.extension.buffer_binding_requirements[index].minimum_size);
             let key = (binding.group, binding.binding);
             if merged
                 .insert(key, minimum_buffer_size)

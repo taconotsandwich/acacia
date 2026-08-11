@@ -12,12 +12,12 @@ use acacia_rhi::{
     BufferBindingType, BufferDescriptor, BufferReadback, BufferUsages, CommandPacket,
     ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, DeviceClass, DeviceDescriptor,
     FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsRequirements,
-    MemoryIntent, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderArtifact,
-    ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages, TransferCommand,
-    TransferPacket,
+    MemoryIntent, OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry,
+    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages,
+    TransferCommand, TransferPacket,
 };
 
-use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory, WgpuEntryPointAbi};
+use crate::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuBackendFactory};
 
 const COMPUTE_SOURCE: &str = r#"
 @group(0) @binding(0)
@@ -312,12 +312,15 @@ fn execute_data_path(device: &Arc<dyn RhiDevice>, workgroups: u32) -> Vec<u32> {
 
 fn compute_shader_descriptor() -> ShaderDescriptor {
     let abi = WgpuBackendAbi {
-        interface_digest: INTERFACE_DIGEST,
-        entry_points: vec![WgpuEntryPointAbi {
-            id: ENTRY_POINT,
-            stage: ShaderStage::Compute,
-            emitted_name: "transform".to_string(),
-        }],
+        shader: ShaderAbiCore {
+            interface_digest: INTERFACE_DIGEST,
+            entry_points: vec![ShaderAbiEntry {
+                id: ENTRY_POINT,
+                stage: ShaderStage::Compute,
+                emitted_symbol: "transform".to_string(),
+                extension: (),
+            }],
+        },
         overrides: Vec::new(),
         immediate_data_size: 0,
         immediate_stages: ShaderStages::empty(),
