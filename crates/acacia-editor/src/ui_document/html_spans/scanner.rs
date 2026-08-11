@@ -1,3 +1,5 @@
+use quick_xml::XmlVersion;
+
 use super::*;
 
 pub(super) fn scan_elements(original: &str) -> Result<Vec<RawElement>, HtmlSpanError> {
@@ -92,7 +94,7 @@ pub(super) fn element_id(start: &BytesStart<'_>) -> Result<Option<String>, HtmlS
         let attr = attr.map_err(|err| HtmlSpanError::Scan(err.to_string()))?;
         if attr.key.as_ref() == UI_ELEMENT_ID_ATTR.as_bytes() {
             let value = attr
-                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|err| HtmlSpanError::Scan(err.to_string()))?
                 .into_owned();
             return Ok(Some(value));
