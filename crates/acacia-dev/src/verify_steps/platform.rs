@@ -184,6 +184,8 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "test",
                 "-p",
                 "acacia-editor-host",
+                "--features",
+                "import-worker-fixtures",
                 "--lib",
                 "--",
             ],
@@ -206,10 +208,12 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                     "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
                     "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
                     "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
-                ]
+                ],
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
         required_libtest_step(
