@@ -90,17 +90,37 @@ impl OpaqueBucket {
 /// Pipeline identity key carried by one batch or multi-draw run.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum BatchPipelineSpec {
-    Pbr { crossfade: bool, double_sided: bool },
-    Unlit { alpha: AlphaVariant, double_sided: bool },
-    Lit { alpha: AlphaVariant, crossfade: bool },
-    Stylized { alpha: AlphaVariant, crossfade: bool },
-    Authored { pipelines: Arc<[GpuRenderPipelineId]> },
+    Pbr {
+        crossfade: bool,
+        double_sided: bool,
+    },
+    Unlit {
+        alpha: AlphaVariant,
+        double_sided: bool,
+    },
+    Lit {
+        alpha: AlphaVariant,
+        crossfade: bool,
+    },
+    Stylized {
+        alpha: AlphaVariant,
+        crossfade: bool,
+    },
+    ShaderGraph {
+        pipeline: GpuRenderPipelineId,
+        double_sided: bool,
+    },
+    Authored {
+        pipelines: Arc<[GpuRenderPipelineId]>,
+    },
 }
 
 impl BatchPipelineSpec {
     pub fn double_sided(&self) -> bool {
         match self {
-            Self::Pbr { double_sided, .. } | Self::Unlit { double_sided, .. } => *double_sided,
+            Self::ShaderGraph { double_sided, .. }
+            | Self::Pbr { double_sided, .. }
+            | Self::Unlit { double_sided, .. } => *double_sided,
             Self::Lit { .. } | Self::Stylized { .. } | Self::Authored { .. } => false,
         }
     }
@@ -114,6 +134,7 @@ impl BatchPipelineSpec {
             Self::Unlit { alpha, double_sided } => (1, *alpha as u8, u8::from(*double_sided)),
             Self::Lit { alpha, crossfade } => (2, *alpha as u8, u8::from(*crossfade)),
             Self::Stylized { alpha, crossfade } => (3, *alpha as u8, u8::from(*crossfade)),
+            Self::ShaderGraph { double_sided, .. } => (5, u8::from(*double_sided), 0),
             Self::Authored { .. } => (4, 0, 0),
         }
     }
@@ -126,6 +147,7 @@ impl Ord for BatchPipelineSpec {
             return ord;
         }
         match (self, other) {
+            (Self::ShaderGraph { pipeline: a, .. }, Self::ShaderGraph { pipeline: b, .. }) => a.value().cmp(&b.value()),
             (Self::Authored { pipelines: a }, Self::Authored { pipelines: b }) => {
                 a.iter().map(|h| h.value()).cmp(b.iter().map(|h| h.value()))
             }

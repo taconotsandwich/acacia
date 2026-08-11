@@ -19,7 +19,7 @@ fn draw_builtin_commands(
     let mut all_draws_encoded = true;
     let mut current_pipeline: Option<RenderPipeline> = None;
     for cmd in commands {
-        if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
+        if cmd.pipeline_override.is_some() || cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
             continue;
         }
         let target_pipeline = match pipeline_for(cmd) {

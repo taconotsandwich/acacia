@@ -46,6 +46,7 @@ pub struct DrawCommand {
     pub moving: bool,
     pub alpha_mode: AlphaMode,
     pub pipeline_kind: MaterialPipelineKind,
+    pub pipeline_override: Option<GpuRenderPipelineId>,
     pub material_passes: MaterialPassMask,
     pub shadow_casting_mode: acacia_core::ShadowCastingMode,
     pub sort_key: SortKey,

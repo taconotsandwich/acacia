@@ -116,6 +116,9 @@ pub(super) fn draw_transparent_plan(
         stylized_pipeline: stylized_pipeline.as_deref(),
         media_bg: &media_bg,
         authored_camera,
+        graph_empty: world
+            .get_resource::<DefaultMaterialBindGroups>()
+            .and_then(|g| res.bind_groups.get_group(g.empty).ok()),
         lit_light_bg: lit_light_bg.as_ref(),
         pbr_light_bg: pbr_light_bg.as_ref(),
         cookies_active,
@@ -173,6 +176,7 @@ pub(super) fn draw_transparent_plan(
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SceneBindingKind {
+    ShaderGraph,
     Unlit,
     LitOrStylized,
     Pbr,
@@ -195,6 +199,7 @@ struct DrawCtx<'a> {
     pbr_pipeline: Option<&'a PbrPipelineRes>,
     stylized_pipeline: Option<&'a StylizedPipelineRes>,
     media_bg: &'a BindGroup,
+    graph_empty: Option<&'a BindGroup>,
     authored_camera: Option<&'a BindGroup>,
     lit_light_bg: Option<&'a BindGroup>,
     pbr_light_bg: Option<&'a BindGroup>,
@@ -205,6 +210,11 @@ struct DrawCtx<'a> {
 
 fn resolve_builtin_pipeline(ctx: &DrawCtx<'_>, spec: &BatchPipelineSpec) -> Option<(RenderPipeline, SceneBindingKind)> {
     let (lookup, label, scene_kind) = match spec {
+        BatchPipelineSpec::ShaderGraph { pipeline, .. } => (
+            ctx.res.pipelines.get_render(*pipeline),
+            "shader graph",
+            SceneBindingKind::ShaderGraph,
+        ),
         BatchPipelineSpec::Unlit { double_sided, .. } => (
             ctx.unlit_pipeline.pipeline_for(AlphaMode::Blend, *double_sided),
             "unlit",
@@ -299,7 +309,15 @@ fn draw_group_range(
             let Some((pipeline, scene_kind)) = resolve_builtin_pipeline(ctx, spec) else {
                 return;
             };
+            let mut camera = ctx.media_bg;
             let scene_bg = match scene_kind {
+                SceneBindingKind::ShaderGraph => {
+                    let (Some(plain), Some(empty)) = (ctx.authored_camera, ctx.graph_empty) else {
+                        return;
+                    };
+                    camera = plain;
+                    empty
+                }
                 SceneBindingKind::Unlit => &ctx.unlit_pipeline.empty_bg,
                 SceneBindingKind::Pbr => {
                     let Some(bg) = ctx.pbr_light_bg else {
@@ -320,7 +338,7 @@ fn draw_group_range(
                 state.pipeline = Some(pipeline);
             }
             if state.scene != Some(scene_kind) {
-                pass.set_bind_group(0, ctx.media_bg, &[]);
+                pass.set_bind_group(0, camera, &[]);
                 pass.set_bind_group(1, scene_bg, &[]);
                 state.scene = Some(scene_kind);
             }

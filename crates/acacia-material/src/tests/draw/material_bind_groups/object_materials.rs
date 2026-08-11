@@ -44,10 +44,13 @@ fn scene() -> Option<Scene> {
     let mut bind_groups = BindGroupStore::new();
     let mut textures = TextureStore::new();
     let defaults = DefaultMaterialBindGroups {
+        empty: GpuBindGroupId::PLACEHOLDER,
         unlit: GpuBindGroupId::PLACEHOLDER,
         lit: GpuBindGroupId::PLACEHOLDER,
         pbr: GpuBindGroupId::PLACEHOLDER,
         stylized: GpuBindGroupId::PLACEHOLDER,
+        camera_layout: GpuBindGroupLayoutId::PLACEHOLDER,
+        empty_layout: GpuBindGroupLayoutId::PLACEHOLDER,
         unlit_layout: UnlitMaterial::bind_group_layout(&gpu, &mut bind_groups),
         lit_layout: LitMaterial::bind_group_layout(&gpu, &mut bind_groups),
         pbr_layout: PbrMaterial::bind_group_layout(&gpu, &mut bind_groups),

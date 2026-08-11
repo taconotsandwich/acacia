@@ -221,6 +221,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     crossfade: emit.crossfade,
                     double_sided: prepared.double_sided,
                     instances: None,
+                    pipeline_override: None,
                     #[cfg(test)]
                     lod_fade: _lod_fade,
                 };

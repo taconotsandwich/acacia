@@ -144,6 +144,7 @@ pub(super) fn collect_static_instance_draws(
                     moving: batch.moving,
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
+                    pipeline_override: None,
                     material_passes: prepared.material_passes,
                     shadow_casting_mode: batch.shadow_casting_mode,
                     sort_key,

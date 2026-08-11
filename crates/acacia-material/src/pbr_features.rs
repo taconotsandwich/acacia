@@ -64,6 +64,10 @@ pub(crate) fn draw_pbr_opaque_buckets(
     buckets: &[OpaqueBucket],
 ) -> Option<bool> {
     try_draw_opaque_buckets(pass, world, res, buffers, buckets, |spec| match spec {
+        BatchPipelineSpec::ShaderGraph { pipeline, .. } => match pbr_pass {
+            PbrPass::GBuffer => res.pipelines.get_render(*pipeline).map(ResolvedPipelines::Graph),
+            _ => Ok(ResolvedPipelines::Omit),
+        },
         BatchPipelineSpec::Pbr {
             crossfade,
             double_sided,
@@ -94,7 +98,7 @@ fn draw_pbr<'a>(
     let mut encoded = true;
     let mut current_pipeline: Option<RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
-        if !cmd.material_passes.contains(pass_mask) {
+        if cmd.pipeline_override.is_some() || !cmd.material_passes.contains(pass_mask) {
             continue;
         }
 

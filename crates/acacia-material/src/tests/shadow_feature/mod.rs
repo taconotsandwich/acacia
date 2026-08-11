@@ -467,6 +467,7 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
         crossfade: false,
         double_sided,
         instances: None,
+        pipeline_override: None,
         lod_fade: 0.0,
     };
 

@@ -12,10 +12,13 @@ pub(crate) use object_materials::{AuthoredObjectValues, ObjectMaterialStore, pre
 
 /// Default material bind groups created during GPU pipeline initialization.
 pub struct DefaultMaterialBindGroups {
+    pub empty: GpuBindGroupId,
     pub unlit: GpuBindGroupId,
     pub lit: GpuBindGroupId,
     pub pbr: GpuBindGroupId,
     pub stylized: GpuBindGroupId,
+    pub camera_layout: GpuBindGroupLayoutId,
+    pub empty_layout: GpuBindGroupLayoutId,
     pub unlit_layout: GpuBindGroupLayoutId,
     pub lit_layout: GpuBindGroupLayoutId,
     pub pbr_layout: GpuBindGroupLayoutId,

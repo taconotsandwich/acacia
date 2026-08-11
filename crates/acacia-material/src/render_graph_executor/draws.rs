@@ -50,6 +50,9 @@ impl MaterialRenderGraphExecutor {
         let pass = ctx.pass();
         for idx in indices {
             let cmd = &commands[idx];
+            if cmd.pipeline_override.is_some() {
+                continue;
+            }
             let Some(mat_bg_id) = cmd.material_bind_group_for(required_pass) else {
                 continue;
             };

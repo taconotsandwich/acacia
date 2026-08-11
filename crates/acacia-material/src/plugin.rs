@@ -397,10 +397,13 @@ impl UnlitPlugin {
         skinned_store.install_deformer(skinned_deformer);
         world.insert_resource(skinned_store);
         let default_materials = DefaultMaterialBindGroups {
+            empty: init.empty_bg,
             unlit: init.default_material_bg,
             lit: init.default_lit_material_bg,
             pbr: init.default_pbr_material_bg,
             stylized: init.default_stylized_material_bg,
+            camera_layout: init.camera_ub.layout,
+            empty_layout: init.empty_bg_layout,
             unlit_layout: init.material_bg_layout,
             lit_layout: init.lit_material_bg_layout,
             pbr_layout: init.pbr_material_bg_layout,

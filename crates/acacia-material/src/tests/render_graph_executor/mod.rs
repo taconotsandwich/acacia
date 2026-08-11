@@ -206,6 +206,7 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
         crossfade: false,
         double_sided: false,
         instances: None,
+        pipeline_override: None,
         lod_fade: 0.0,
     });
 

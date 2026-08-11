@@ -155,6 +155,12 @@ struct RawTransparentCommand {
 }
 
 fn builtin_transparent_spec(cmd: &DrawCommand) -> BatchPipelineSpec {
+    if let Some(pipeline) = cmd.pipeline_override {
+        return BatchPipelineSpec::ShaderGraph {
+            pipeline,
+            double_sided: cmd.double_sided,
+        };
+    }
     let crossfade = cmd.crossfade && cmd.instances.is_none();
     match cmd.pipeline_kind {
         MaterialPipelineKind::Pbr => BatchPipelineSpec::Pbr {
