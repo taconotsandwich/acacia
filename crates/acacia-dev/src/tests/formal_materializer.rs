@@ -172,14 +172,15 @@ fn real_selector_rejects_orphaned_formal_gate_for_check_and_plan() {
             );
             let report: serde_json::Value =
                 serde_json::from_slice(&output).expect("parse selector initialization report");
-            assert_eq!(
-                report["steps"][0]["id"],
-                "verify.formal-structure-plan"
-            );
+            // The gate reads its catalog from an artifact the materializer produces, so the
+            // general selection guard refuses this before the formal-specific plan check can
+            // run. `formal_materializer_rejects_substitution_and_shared_output_ownership`
+            // still pins that check's own message.
+            assert_eq!(report["steps"][0]["id"], "verify.catalog-selection");
             assert!(report["steps"][0]["detail"]
                 .as_str()
-                .is_some_and(|detail| detail
-                    .contains("requires one unique selected exact producer")));
+                .is_some_and(|detail| detail.contains("formal.materialize-structure")
+                    && detail.contains("--only=formal.materialize-structure")));
         }
     }
 }
