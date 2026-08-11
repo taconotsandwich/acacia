@@ -28,7 +28,7 @@ impl BoundGroup {
 
     fn entry(&self, binding: u32) -> &super::resources::NativeBinding {
         self.group
-            .entries
+            .native_entries
             .iter()
             .find(|entry| entry.binding == binding)
             .expect("bind group creation validates binding entries")

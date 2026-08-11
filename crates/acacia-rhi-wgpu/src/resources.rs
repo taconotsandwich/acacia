@@ -368,6 +368,7 @@ impl WgpuDevice {
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
             value,
             layout: descriptor.layout,
+            entries: Arc::from(descriptor.entries.as_slice()),
             buffers,
             dynamic_bindings,
             buffer_sizes,

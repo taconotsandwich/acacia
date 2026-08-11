@@ -6,9 +6,9 @@ use acacia_rhi::{
         ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
         ResolvedTextureView, ShaderBindingRequirement, TextureSubresourceRange, ValidationResolver,
     },
-    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, QuerySetHandle,
-    RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry, TextureHandle,
-    TextureViewHandle,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
+    QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle, ShaderAbiEntry,
+    SubmissionCatalog, TextureHandle, TextureViewHandle,
 };
 
 use crate::MetalEntryPointExtension;
@@ -159,6 +159,13 @@ impl ValidationResolver for MetalDevice {
     }
 }
 
+impl SubmissionCatalog for MetalDevice {
+    fn bind_group_entries(&self, h: BindGroupHandle) -> RhiResult<Arc<[BindGroupEntry]>> {
+        let native = self.bind_groups.lock().get(h)?.clone();
+        Ok(native.entries)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use acacia_rhi::validation::{BoundBufferSizes, DynamicBinding};
@@ -172,7 +179,8 @@ mod tests {
         let buffer = BufferHandle::from_parts(5, 7).unwrap();
         let native = NativeBindGroup {
             layout,
-            entries: Arc::from(Vec::<NativeBinding>::new()),
+            native_entries: Arc::from(Vec::<NativeBinding>::new()),
+            entries: Arc::from(Vec::<BindGroupEntry>::new()),
             buffers: vec![buffer],
             dynamic_bindings: vec![DynamicBinding {
                 binding: 4,

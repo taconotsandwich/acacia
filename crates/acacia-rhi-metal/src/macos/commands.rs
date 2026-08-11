@@ -1,4 +1,6 @@
-use acacia_rhi::{FrameOperation, OrderedSubmission, RhiError, RhiResult, SubmissionId};
+use acacia_rhi::{
+    collect_access_plan, FrameOperation, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+};
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
 
@@ -12,6 +14,8 @@ impl MetalDevice {
         self.check_lost()?;
         self.reap_completed()?;
         submission.validate(&self.info.capabilities, self)?;
+        // The discarded plan keeps the access walk honest until a backend consumes it.
+        collect_access_plan(&submission, self)?;
         let command_buffer = self
             .queue
             .commandBuffer()

@@ -5,7 +5,7 @@ use std::{
 
 use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
-    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
     ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
     PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
@@ -64,6 +64,9 @@ pub(crate) struct NativeQuerySet {
 pub(crate) struct NativeBindGroup {
     pub(crate) value: wgpu::BindGroup,
     pub(crate) layout: BindGroupLayoutHandle,
+    /// The descriptor's own entries, kept verbatim. Validation never needed them; the access
+    /// walk does, because a `BindGroupHandle` alone does not say which textures it names.
+    pub(crate) entries: Arc<[BindGroupEntry]>,
     pub(crate) buffers: Vec<BufferHandle>,
     pub(crate) dynamic_bindings: Vec<DynamicBinding>,
     pub(crate) buffer_sizes: Vec<BoundBufferSizes>,

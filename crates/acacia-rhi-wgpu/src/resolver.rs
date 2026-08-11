@@ -6,10 +6,10 @@ use acacia_rhi::{
         ResolvedQuerySet, ResolvedRenderPipeline, ResolvedSampler, ResolvedTexture,
         ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
     },
-    BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle, Extent3d,
-    QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, TextureDescriptor,
-    TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension,
-    TextureViewHandle,
+    BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
+    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureViewDescriptor,
+    TextureViewDimension, TextureViewHandle,
 };
 
 use crate::device::WgpuDevice;
@@ -99,6 +99,13 @@ impl ValidationResolver for WgpuDevice {
         Ok(ResolvedQuerySet {
             descriptor: query_set.descriptor,
         })
+    }
+}
+
+impl SubmissionCatalog for WgpuDevice {
+    fn bind_group_entries(&self, handle: BindGroupHandle) -> RhiResult<Arc<[BindGroupEntry]>> {
+        let bind_group = self.bind_groups.lock().get_cloned(handle)?;
+        Ok(bind_group.entries)
     }
 }
 

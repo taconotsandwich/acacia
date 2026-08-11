@@ -339,13 +339,14 @@ impl MetalDevice {
         buffers.dedup();
         dynamic_bindings.sort_unstable_by_key(|binding| binding.binding);
         buffer_sizes.sort_unstable_by_key(|binding| binding.binding);
-        let entries = resolved
+        let native_entries = resolved
             .into_iter()
             .map(|(entry, _)| entry)
             .collect::<Vec<_>>();
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
             layout: descriptor.layout,
-            entries: Arc::from(entries),
+            native_entries: Arc::from(native_entries),
+            entries: Arc::from(descriptor.entries.as_slice()),
             buffers,
             dynamic_bindings,
             buffer_sizes,

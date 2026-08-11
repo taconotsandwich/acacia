@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use acacia_rhi::{
     validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
-    BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor, BufferHandle,
-    ComputePipelineDescriptor, Extent3d, QuerySetDescriptor, RenderPipelineDescriptor,
-    SamplerDescriptor, ShaderAbiEntry, SurfaceConfiguration, SurfaceFrameHandle, SurfaceHandle,
-    TextureAspect, TextureDescriptor, TextureDimension, TextureHandle, TextureViewDescriptor,
-    TextureViewDimension,
+    BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutHandle, BufferDescriptor,
+    BufferHandle, ComputePipelineDescriptor, Extent3d, QuerySetDescriptor,
+    RenderPipelineDescriptor, SamplerDescriptor, ShaderAbiEntry, SurfaceConfiguration,
+    SurfaceFrameHandle, SurfaceHandle, TextureAspect, TextureDescriptor, TextureDimension,
+    TextureHandle, TextureViewDescriptor, TextureViewDimension,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_metal::{
@@ -102,7 +102,10 @@ pub(crate) struct NativeBinding {
 #[derive(Clone)]
 pub(crate) struct NativeBindGroup {
     pub(crate) layout: BindGroupLayoutHandle,
-    pub(crate) entries: Arc<[NativeBinding]>,
+    pub(crate) native_entries: Arc<[NativeBinding]>,
+    /// The descriptor's own entries, kept verbatim. Validation never needed them; the access
+    /// walk does, because a `BindGroupHandle` alone does not say which textures it names.
+    pub(crate) entries: Arc<[BindGroupEntry]>,
     pub(crate) buffers: Vec<BufferHandle>,
     pub(crate) dynamic_bindings: Vec<DynamicBinding>,
     pub(crate) buffer_sizes: Vec<BoundBufferSizes>,
