@@ -33,7 +33,7 @@ fn replication_record(
         wire_id,
         rust_type_id,
         type_name: "ValidationReplica",
-        encode_full: Arc::new(|_, _| None),
+        encode_full: Arc::new(|_, _, _| false),
         encode_delta: Arc::new(|_, _, _| None),
         prepare_full: Arc::new(move |bytes| {
             validate_full(bytes)?;
@@ -53,7 +53,7 @@ fn component_replication_registry() -> ReplicationRegistry {
         wire_id: ReplicatedTypeId(91),
         rust_type_id: ComponentTypeId::of::<ComponentReplica>(),
         type_name: "ComponentReplica",
-        encode_full: Arc::new(|_, _| None),
+        encode_full: Arc::new(|_, _, _| false),
         encode_delta: Arc::new(|_, _, _| None),
         prepare_full: Arc::new(|_| {
             let apply: crate::replication::registry::PreparedComponentApply =

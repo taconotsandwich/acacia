@@ -101,9 +101,10 @@ fn parse_wire_attrs(
 ///
 /// Generates:
 /// - `wire_id()` — stable u64 path hash for this replicated type.
-/// - `encode_full(&self)` — postcard-serialize the whole value (used for the
-///   first delta a receiver sees and for re-baselining after dropped acks).
-/// - `decode_full(&[u8])` — inverse of `encode_full`.
+/// - `encode_full_into(&self, out)` — append the postcard-serialized whole
+///   value (used for the first delta a receiver sees and for re-baselining
+///   after dropped acks).
+/// - `decode_full(&[u8])` — inverse of `encode_full_into`.
 /// - `encode_delta(&self, baseline)` — produces a length-prefixed bitmask of
 ///   changed fields followed by postcard payloads for each changed field, in
 ///   declaration order. Returns `None` when nothing changed (caller can skip).
@@ -229,9 +230,9 @@ pub fn derive_replicated(input: TokenStream) -> TokenStream {
                 &[ #( #field_name_strs ),* ]
             }
 
-            fn encode_full(&self) -> ::std::vec::Vec<u8> {
-                ::acacia_net::core::codec::encode_bounded_str(self)
-                    .expect("Replicated::encode_full: postcard")
+            fn encode_full_into(&self, out: &mut ::std::vec::Vec<u8>) {
+                ::acacia_net::core::codec::encode_bounded_into_str(self, out)
+                    .expect("Replicated::encode_full_into: postcard");
             }
 
             fn decode_full(bytes: &[u8]) -> ::std::result::Result<Self, ::std::string::String> {

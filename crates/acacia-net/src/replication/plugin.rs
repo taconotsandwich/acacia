@@ -41,7 +41,9 @@ pub trait Replicated: Sized + Send + Sync + 'static + Serialize + DeserializeOwn
     fn wire_type_name() -> &'static str;
     fn field_count() -> usize;
     fn field_names() -> &'static [&'static str];
-    fn encode_full(&self) -> Vec<u8>;
+    /// Append the full postcard encoding of `self` to `out`. Callers clear
+    /// `out` first when they want a fresh encoding.
+    fn encode_full_into(&self, out: &mut Vec<u8>);
     fn decode_full(bytes: &[u8]) -> Result<Self, String>;
     /// Encode a per-field delta of `self` vs `baseline`. Returns `None` if
     /// `self == baseline` (no work to send).
@@ -262,11 +264,14 @@ where
     let rust_type_id = ComponentTypeId::of::<T>();
     let type_name = T::wire_type_name();
 
-    // encode_full: (world, entity) -> Option<Vec<u8>>
+    // encode_full: (world, entity, out) -> bool
     let encode_full: crate::replication::registry::EncodeFullFn =
-        Arc::new(|world: &World, entity: Entity| {
-            let val = world.get_component::<T>(entity)?;
-            Some(val.encode_full())
+        Arc::new(|world: &World, entity: Entity, out: &mut Vec<u8>| {
+            let Some(val) = world.get_component::<T>(entity) else {
+                return false;
+            };
+            val.encode_full_into(out);
+            true
         });
 
     // encode_delta: (world, entity, baseline_bytes) -> Option<Vec<u8>>

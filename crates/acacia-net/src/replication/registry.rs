@@ -16,14 +16,14 @@ use acacia_ecs::World;
 
 use crate::replication::wire::ReplicatedTypeId;
 
-/// Encodes a full snapshot of the registered component on `entity`.
-/// Returns `None` when the component is missing.
+/// Appends a full snapshot of the registered component on `entity` to `out`.
+/// Returns `false` when the component is missing and `true` after encoding.
 ///
 /// **W4.5 visibility widening:** the closure type is now `pub` (was
 /// `pub(crate)`) so sibling modules — notably the interest module's
 /// `SpawnMessage::payload` filling path — can dump full component state
 /// for an entity via [`ReplicationRegistry::dump_full`].
-pub type EncodeFullFn = Arc<dyn Fn(&World, Entity) -> Option<Vec<u8>> + Send + Sync>;
+pub type EncodeFullFn = Arc<dyn Fn(&World, Entity, &mut Vec<u8>) -> bool + Send + Sync>;
 
 /// Encodes a delta of the registered component on `entity` against
 /// `baseline_bytes`. Returns `None` when the component is missing, the
@@ -129,7 +129,8 @@ impl ReplicationRegistry {
                 Some(r) => r,
                 None => continue,
             };
-            if let Some(bytes) = (rec.encode_full)(world, entity) {
+            let mut bytes = Vec::new();
+            if (rec.encode_full)(world, entity, &mut bytes) {
                 out.push((rec.wire_id, bytes));
             }
         }

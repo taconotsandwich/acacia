@@ -10,7 +10,8 @@ fn replicated_derive_snapshot_health_full_encode() {
         current: 100.0,
         max: 100.0,
     };
-    let full = h.encode_full();
+    let mut full = Vec::new();
+    h.encode_full_into(&mut full);
     // Lock the postcard encoding: two fixed-width little-endian f32s.
     assert_eq!(
         full.len(),

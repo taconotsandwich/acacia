@@ -125,17 +125,22 @@ pub(crate) fn net_sync_server(world: &mut World) {
             .queue_component_removal(key);
     }
 
+    let mut scratch: Vec<u8> = Vec::new();
+    let mut changed_entities: Vec<Entity> = Vec::new();
     for (rust_tid, encode_full, wire_id) in &registered_types {
-        let changed_entities: Vec<Entity> = world
-            .iter_component_changes_by_id(*rust_tid, change_read)
-            .map(|change| change.entity)
-            .collect();
-        for entity in changed_entities {
-            let Some(encoded) = encode_full(world, entity) else {
+        changed_entities.clear();
+        changed_entities.extend(
+            world
+                .iter_component_changes_by_id(*rust_tid, change_read)
+                .map(|change| change.entity),
+        );
+        for entity in changed_entities.iter().copied() {
+            scratch.clear();
+            if !encode_full(world, entity, &mut scratch) {
                 continue;
-            };
+            }
             let key = (entity, *rust_tid);
-            let bytes = Arc::from(encoded);
+            let bytes: std::sync::Arc<[u8]> = Arc::from(scratch.as_slice());
             world.resource_mut::<ReplicationState>().insert(
                 key,
                 CacheEntry {

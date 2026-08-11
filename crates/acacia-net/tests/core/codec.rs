@@ -91,7 +91,7 @@ fn codec_rejects_oversize_payload_len_header() {
 }
 
 // ---------------------------------------------------------------------------
-// W8.5 fix A4: `ReplicationState` skips `encode_full` for unchanged rows.
+// W8.5 fix A4: `ReplicationState` skips `encode_full_into` for unchanged rows.
 //
 // We assert the resource exists after `ReplicationPlugin::server` builds
 // the App. The actual perf improvement is measured by the stress
