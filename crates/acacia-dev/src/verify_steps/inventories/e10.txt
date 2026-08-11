@@ -3046,6 +3046,7 @@ resource::tests::stable_format_codes_round_trip_without_gaps
 resource::tests::usage_flags_compose_without_backend_values
 shader::tests::artifact_identity_is_open_and_backend_owned
 shader::tests::entry_point_ids_require_both_identity_parts
+shader::tests::shader_abi_validate_common_rejects_the_shared_failures
 surface::tests::configuration_keeps_usage_separate_from_allocation_policy
 validation::tests::buffer_uploads_require_portable_copy_alignment
 validation::tests::dispatch_requires_a_pipeline
