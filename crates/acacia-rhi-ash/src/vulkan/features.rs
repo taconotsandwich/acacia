@@ -56,15 +56,24 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     if draw_indirect_count && features_enabled(features.multi_draw_indirect) {
         translated |= GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT;
     }
-    if features_enabled(features.shader_sampled_image_array_dynamic_indexing) {
+    let runtime_descriptor_array = api_version >= vk::API_VERSION_1_2
+        && vulkan12_features
+            .is_some_and(|features| features_enabled(features.runtime_descriptor_array));
+    let texture_binding_array = runtime_descriptor_array
+        && features_enabled(features.shader_sampled_image_array_dynamic_indexing);
+    let buffer_binding_array = runtime_descriptor_array
+        && features_enabled(features.shader_uniform_buffer_array_dynamic_indexing);
+    let storage_buffer_binding_array = runtime_descriptor_array
+        && features_enabled(features.shader_storage_buffer_array_dynamic_indexing);
+    let storage_image_binding_array = runtime_descriptor_array
+        && features_enabled(features.shader_storage_image_array_dynamic_indexing);
+    if texture_binding_array {
         translated |= GraphicsFeatures::TEXTURE_BINDING_ARRAY;
     }
-    if features_enabled(features.shader_uniform_buffer_array_dynamic_indexing) {
+    if buffer_binding_array {
         translated |= GraphicsFeatures::BUFFER_BINDING_ARRAY;
     }
-    if features_enabled(features.shader_storage_buffer_array_dynamic_indexing)
-        && features_enabled(features.shader_storage_image_array_dynamic_indexing)
-    {
+    if storage_buffer_binding_array && storage_image_binding_array {
         translated |= GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY;
     }
     if features_enabled(features.depth_clamp) {
@@ -97,17 +106,27 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
 
     if api_version >= vk::API_VERSION_1_2 {
         if let Some(vulkan12_features) = vulkan12_features {
-            if features_enabled(vulkan12_features.descriptor_binding_partially_bound) {
+            if runtime_descriptor_array
+                && features_enabled(vulkan12_features.descriptor_binding_partially_bound)
+            {
                 translated |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
             }
-            if features_enabled(vulkan12_features.shader_sampled_image_array_non_uniform_indexing)
+            if texture_binding_array
+                && storage_buffer_binding_array
+                && features_enabled(
+                    vulkan12_features.shader_sampled_image_array_non_uniform_indexing,
+                )
                 && features_enabled(
                     vulkan12_features.shader_storage_buffer_array_non_uniform_indexing,
                 )
             {
                 translated |= GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX;
             }
-            if features_enabled(vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing)
+            if buffer_binding_array
+                && storage_image_binding_array
+                && features_enabled(
+                    vulkan12_features.shader_uniform_buffer_array_non_uniform_indexing,
+                )
                 && features_enabled(
                     vulkan12_features.shader_storage_image_array_non_uniform_indexing,
                 )
@@ -195,9 +214,6 @@ mod tests {
             | GraphicsFeatures::INDIRECT_FIRST_INSTANCE
             | GraphicsFeatures::MULTI_DRAW_INDIRECT
             | GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT
-            | GraphicsFeatures::TEXTURE_BINDING_ARRAY
-            | GraphicsFeatures::BUFFER_BINDING_ARRAY
-            | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
             | GraphicsFeatures::DEPTH_CLIP_CONTROL
             | GraphicsFeatures::IMMEDIATE_DATA
             | GraphicsFeatures::TEXTURE_COMPRESSION_BC
@@ -218,6 +234,7 @@ mod tests {
     #[test]
     fn vulkan12_features_control_descriptor_indexing_and_float16_bits() {
         let vulkan12_features = vk::PhysicalDeviceVulkan12Features::default()
+            .runtime_descriptor_array(true)
             .descriptor_binding_partially_bound(true)
             .shader_sampled_image_array_non_uniform_indexing(true)
             .shader_storage_buffer_array_non_uniform_indexing(true)
@@ -228,7 +245,12 @@ mod tests {
 
         let translated = graphics_features(&FeatureFacts {
             api_version: vk::API_VERSION_1_2,
-            features: vk::PhysicalDeviceFeatures::default().multi_draw_indirect(true),
+            features: vk::PhysicalDeviceFeatures::default()
+                .multi_draw_indirect(true)
+                .shader_sampled_image_array_dynamic_indexing(true)
+                .shader_uniform_buffer_array_dynamic_indexing(true)
+                .shader_storage_buffer_array_dynamic_indexing(true)
+                .shader_storage_image_array_dynamic_indexing(true),
             vulkan12_features: Some(vulkan12_features),
             ..baseline(&[])
         });
@@ -270,11 +292,17 @@ mod tests {
     #[test]
     fn non_uniform_index_features_require_both_vulkan_capabilities() {
         let vulkan12_features = vk::PhysicalDeviceVulkan12Features::default()
+            .runtime_descriptor_array(true)
             .shader_sampled_image_array_non_uniform_indexing(true)
             .shader_storage_image_array_non_uniform_indexing(true);
 
         let translated = graphics_features(&FeatureFacts {
             api_version: vk::API_VERSION_1_2,
+            features: vk::PhysicalDeviceFeatures::default()
+                .shader_sampled_image_array_dynamic_indexing(true)
+                .shader_uniform_buffer_array_dynamic_indexing(true)
+                .shader_storage_buffer_array_dynamic_indexing(true)
+                .shader_storage_image_array_dynamic_indexing(true),
             vulkan12_features: Some(vulkan12_features),
             ..baseline(&[])
         });
@@ -286,26 +314,26 @@ mod tests {
     }
 
     #[test]
-    fn vulkan11_device_without_vulkan12_features_omits_vulkan12_descriptor_indexing_bits() {
+    fn runtime_descriptor_arrays_are_required_for_binding_array_features() {
         let features = vk::PhysicalDeviceFeatures::default()
             .shader_sampled_image_array_dynamic_indexing(true)
             .shader_uniform_buffer_array_dynamic_indexing(true)
             .shader_storage_buffer_array_dynamic_indexing(true)
             .shader_storage_image_array_dynamic_indexing(true);
         let translated = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
             features,
+            vulkan12_features: Some(vk::PhysicalDeviceVulkan12Features::default()),
             ..baseline(&[])
         });
-        let vulkan12_only = GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY
+        let descriptor_arrays = GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | GraphicsFeatures::BUFFER_BINDING_ARRAY
+            | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+            | GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY
             | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
 
-        assert!(translated.contains(
-            GraphicsFeatures::TEXTURE_BINDING_ARRAY
-                | GraphicsFeatures::BUFFER_BINDING_ARRAY
-                | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
-        ));
-        assert!(!translated.intersects(vulkan12_only));
+        assert!(!translated.intersects(descriptor_arrays));
     }
 
     #[test]

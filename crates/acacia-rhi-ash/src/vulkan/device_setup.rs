@@ -39,8 +39,27 @@ pub(super) fn enabled_features(
     api_version: u32,
     supported_core: vk::PhysicalDeviceFeatures,
 ) -> EnabledFeatures<'static> {
-    let storage_resource_binding_array =
-        selected.contains(GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY);
+    let texture_binding_array = selected.intersects(
+        GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
+    );
+    let uniform_buffer_binding_array = selected.intersects(
+        GraphicsFeatures::BUFFER_BINDING_ARRAY
+            | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
+    );
+    let storage_buffer_binding_array = selected.intersects(
+        GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+            | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
+    );
+    let storage_image_binding_array = selected.intersects(
+        GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+            | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
+    );
+    let runtime_descriptor_array = texture_binding_array
+        || uniform_buffer_binding_array
+        || storage_buffer_binding_array
+        || storage_image_binding_array
+        || selected.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY);
     let sampled_storage_non_uniform =
         selected.contains(GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX);
     let uniform_storage_non_uniform =
@@ -49,14 +68,10 @@ pub(super) fn enabled_features(
     let core = vk::PhysicalDeviceFeatures::default()
         .draw_indirect_first_instance(selected.contains(GraphicsFeatures::INDIRECT_FIRST_INSTANCE))
         .multi_draw_indirect(selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT))
-        .shader_sampled_image_array_dynamic_indexing(
-            selected.contains(GraphicsFeatures::TEXTURE_BINDING_ARRAY),
-        )
-        .shader_uniform_buffer_array_dynamic_indexing(
-            selected.contains(GraphicsFeatures::BUFFER_BINDING_ARRAY),
-        )
-        .shader_storage_buffer_array_dynamic_indexing(storage_resource_binding_array)
-        .shader_storage_image_array_dynamic_indexing(storage_resource_binding_array)
+        .shader_sampled_image_array_dynamic_indexing(texture_binding_array)
+        .shader_uniform_buffer_array_dynamic_indexing(uniform_buffer_binding_array)
+        .shader_storage_buffer_array_dynamic_indexing(storage_buffer_binding_array)
+        .shader_storage_image_array_dynamic_indexing(storage_image_binding_array)
         .texture_compression_bc(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_BC))
         .texture_compression_etc2(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_ETC2))
         .texture_compression_astc_ldr(selected.contains(GraphicsFeatures::TEXTURE_COMPRESSION_ASTC))
@@ -75,6 +90,7 @@ pub(super) fn enabled_features(
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
         Some(
             vk::PhysicalDeviceVulkan12Features::default()
+                .runtime_descriptor_array(runtime_descriptor_array)
                 .descriptor_binding_partially_bound(
                     selected.contains(GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY),
                 )
@@ -258,8 +274,11 @@ mod tests {
     }
 
     #[test]
-    fn paired_resource_binding_features_enable_both_vulkan_fields() {
-        let selected = GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+    fn binding_array_features_enable_the_complete_native_feature_set() {
+        let selected = GraphicsFeatures::TEXTURE_BINDING_ARRAY
+            | GraphicsFeatures::BUFFER_BINDING_ARRAY
+            | GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY
+            | GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY
             | GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
             | GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
 
@@ -272,6 +291,14 @@ mod tests {
             .vulkan12
             .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
 
+        assert_eq!(
+            enabled.core.shader_sampled_image_array_dynamic_indexing,
+            vk::TRUE
+        );
+        assert_eq!(
+            enabled.core.shader_uniform_buffer_array_dynamic_indexing,
+            vk::TRUE
+        );
         assert_eq!(
             enabled.core.shader_storage_buffer_array_dynamic_indexing,
             vk::TRUE
@@ -296,6 +323,8 @@ mod tests {
             vulkan12.shader_storage_image_array_non_uniform_indexing,
             vk::TRUE
         );
+        assert_eq!(vulkan12.runtime_descriptor_array, vk::TRUE);
+        assert_eq!(vulkan12.descriptor_binding_partially_bound, vk::TRUE);
     }
 
     #[test]

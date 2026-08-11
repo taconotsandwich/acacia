@@ -13,14 +13,19 @@ pub(crate) fn graphics_limits(
     let max_compute_workgroups_per_dimension = limits.max_compute_work_group_count[0]
         .min(limits.max_compute_work_group_count[1])
         .min(limits.max_compute_work_group_count[2]);
-    // Binding arrays need descriptor indexing; the core descriptor limits do not describe them.
+    // These layouts use ordinary descriptors, not update-after-bind descriptors. The one RHI
+    // non-sampler array limit must therefore fit every descriptor class it can represent.
     let (
         max_binding_array_elements_per_shader_stage,
         max_binding_array_sampler_elements_per_shader_stage,
-    ) = descriptor_indexing_properties.map_or((0, 0), |properties| {
+    ) = descriptor_indexing_properties.map_or((0, 0), |_| {
         (
-            properties.max_per_stage_descriptor_update_after_bind_sampled_images,
-            properties.max_per_stage_descriptor_update_after_bind_samplers,
+            limits
+                .max_per_stage_descriptor_sampled_images
+                .min(limits.max_per_stage_descriptor_uniform_buffers)
+                .min(limits.max_per_stage_descriptor_storage_buffers)
+                .min(limits.max_per_stage_descriptor_storage_images),
+            limits.max_per_stage_descriptor_samplers,
         )
     });
 
@@ -98,8 +103,8 @@ mod tests {
             max_image_array_layers: 1_024,
             max_bound_descriptor_sets: 8,
             max_per_stage_resources: 192,
-            max_per_stage_descriptor_sampled_images: 96,
-            max_per_stage_descriptor_samplers: 32,
+            max_per_stage_descriptor_sampled_images: 72,
+            max_per_stage_descriptor_samplers: 28,
             max_per_stage_descriptor_storage_buffers: 24,
             max_per_stage_descriptor_storage_images: 16,
             max_per_stage_descriptor_uniform_buffers: 20,
@@ -127,11 +132,7 @@ mod tests {
             max_multiview_view_count: 6,
             ..Default::default()
         };
-        let descriptor_indexing_properties = vk::PhysicalDeviceVulkan12Properties {
-            max_per_stage_descriptor_update_after_bind_sampled_images: 72,
-            max_per_stage_descriptor_update_after_bind_samplers: 28,
-            ..Default::default()
-        };
+        let descriptor_indexing_properties = vk::PhysicalDeviceVulkan12Properties::default();
 
         let translated = graphics_limits(
             limits,
@@ -142,7 +143,7 @@ mod tests {
 
         assert_eq!(translated.max_texture_dimension_2d, 16_384);
         assert_eq!(translated.max_bindings_per_bind_group, 192);
-        assert_eq!(translated.max_binding_array_elements_per_shader_stage, 72);
+        assert_eq!(translated.max_binding_array_elements_per_shader_stage, 16);
         assert_eq!(
             translated.max_binding_array_sampler_elements_per_shader_stage,
             28
