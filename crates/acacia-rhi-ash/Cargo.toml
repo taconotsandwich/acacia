@@ -1,0 +1,12 @@
+[package]
+name = "acacia-rhi-ash"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = []
+
+[dependencies]
+acacia-rhi = { path = "../acacia-rhi" }

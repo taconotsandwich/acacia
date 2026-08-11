@@ -1634,6 +1634,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rhi-ash"
+version = "0.1.0"
+dependencies = [
+ "acacia-rhi",
+]
+
+[[package]]
 name = "acacia-rhi-metal"
 version = "0.1.0"
 dependencies = [

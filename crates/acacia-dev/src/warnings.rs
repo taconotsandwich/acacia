@@ -78,6 +78,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-render2d",
     "acacia-render3d",
     "acacia-rhi",
+    "acacia-rhi-ash",
     "acacia-rhi-metal",
     "acacia-rhi-wgpu",
     "acacia-run",
