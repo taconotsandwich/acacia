@@ -40,12 +40,8 @@ impl World {
 
         // Entity already has the base component — store extra in side-table.
         // Ensure the type is registered with the multi-instance map.
-        let base_info = self.component_registry.get(base_id).expect("registered");
-        let layout = base_info.layout;
-        let drop_fn = base_info.drop_fn;
-        let clone_fn = base_info.clone_fn;
-        self.multi_instance_map
-            .register(base_id, layout, drop_fn, clone_fn);
+        let registration = self.archetypes.column_registration(base_id).clone();
+        self.multi_instance_map.register(base_id, registration);
 
         let value_ptr = &value as *const T as *const u8;
         // SAFETY: value_ptr points to a valid, initialised T whose layout
@@ -79,19 +75,22 @@ impl World {
         let mut result = Vec::new();
 
         // Base instance from archetype.
-        if let Some(col) = table.get_column(base_id) {
-            let ptr = col.get(row);
-            result.push(unsafe { &*(ptr as *const T) });
-        } else {
+        if !table.has_component(base_id) {
             return Vec::new();
         }
+        let value = table
+            .typed_slice::<T>()
+            .expect("typed multi-instance access resolved to a raw component column")
+            .get(row)
+            .expect("component row is out of bounds");
+        result.push(value);
 
         // Extra instances from side-table.
-        let extra_count = self.multi_instance_map.extra_count(entity, base_id);
-        for i in 0..extra_count {
-            if let Some(ptr) = self.multi_instance_map.get_extra(entity, base_id, i) {
-                result.push(unsafe { &*(ptr as *const T) });
-            }
+        if let Some(values) = self
+            .multi_instance_map
+            .get_typed_extras::<T>(entity, base_id)
+        {
+            result.extend(values);
         }
 
         result
@@ -126,17 +125,24 @@ impl World {
         let base_id = ComponentTypeId::of::<T>();
         let mut result = Vec::new();
 
-        // Collect base instances from archetypes.
-        for (entity, ptr) in self.iter_component_by_id(base_id) {
-            result.push((entity, unsafe { &*(ptr as *const T) }));
+        // Resolve each base column once, then walk its typed slice.
+        for &archetype_id in self.archetypes.active_ids() {
+            let table = self.archetypes.get(archetype_id);
+            if !table.has_component(base_id) {
+                continue;
+            }
+            let values = table
+                .typed_slice::<T>()
+                .expect("typed multi-instance iteration resolved to a raw component column");
+            result.extend(table.entities().iter().copied().zip(values));
         }
 
         // Collect extra instances from side-table.
-        for (entity, blob) in self.multi_instance_map.iter_extras_for_type(base_id) {
-            for i in 0..blob.len() {
-                let ptr = blob.get(i);
-                result.push((entity, unsafe { &*(ptr as *const T) }));
-            }
+        for (entity, values) in self
+            .multi_instance_map
+            .iter_typed_extras_for_type::<T>(base_id)
+        {
+            result.extend(values.iter().map(|value| (entity, value)));
         }
 
         result
@@ -195,14 +201,13 @@ impl World {
         // Entity already has the base component — store extra in side-table.
         let layout = info.layout;
         let drop_fn = info.drop_fn;
-        let clone_fn = info.clone_fn;
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }
         let mut staged_data = BlobVec::new(layout, drop_fn, None);
         unsafe { staged_data.push(data) };
-        self.multi_instance_map
-            .register(type_id, layout, drop_fn, clone_fn);
+        let registration = self.archetypes.column_registration(type_id).clone();
+        self.multi_instance_map.register(type_id, registration);
 
         let extra_index = unsafe {
             self.multi_instance_map

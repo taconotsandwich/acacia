@@ -455,28 +455,12 @@ impl World {
                 cached
             } else {
                 let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
-                let infos: Vec<(ComponentTypeId, ComponentInfo)> = old_types
+                let retained_types: Vec<ComponentTypeId> = old_types
                     .iter()
                     .filter(|tid| **tid != type_id)
-                    .map(|tid| {
-                        let src = self.component_registry.get(*tid).expect("registered");
-                        (
-                            *tid,
-                            ComponentInfo {
-                                type_id: src.type_id,
-                                layout: src.layout,
-                                drop_fn: src.drop_fn,
-                                clone_fn: src.clone_fn,
-                                name: src.name,
-                                byte_accessible: src.byte_accessible,
-                                required_components: Vec::new(),
-                            },
-                        )
-                    })
+                    .copied()
                     .collect();
-                let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
-                    infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-                let target = self.archetypes.get_or_insert(&refs);
+                let target = self.archetypes.get_or_insert(&retained_types);
                 self.archetypes
                     .cache_remove_edge(archetype_id, type_id, target);
                 target
@@ -510,8 +494,11 @@ impl World {
         &self.component_registry
     }
 
-    pub fn component_registry_mut(&mut self) -> &mut ComponentRegistry {
-        &mut self.component_registry
+    pub fn component_registry_mut(&mut self) -> ComponentRegistryMut<'_> {
+        ComponentRegistryMut {
+            registry: &mut self.component_registry,
+            archetypes: &mut self.archetypes,
+        }
     }
 
     /// Iterate all `(Entity, *const u8)` pairs across every archetype that

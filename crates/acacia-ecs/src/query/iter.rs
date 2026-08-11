@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use acacia_core::ArchetypeId;
 
-use crate::archetype::{ArchetypeTable, Archetypes};
+use crate::archetype::Archetypes;
 use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::query::access::Access;
 
@@ -16,7 +16,7 @@ pub struct QueryIter<'w, Q: WorldQuery, F: QueryFilter = ()> {
     write_cursor: ChangeCursor,
     arch_index: usize,
     current_fetch: Option<Q::Fetch<'w>>,
-    current_table: Option<&'w ArchetypeTable>,
+    current_filter: Option<F::Fetch<'w>>,
     row: usize,
     table_len: usize,
     _marker: PhantomData<(Q, F)>,
@@ -36,6 +36,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
     ) -> Self {
         let mut access = Access::new();
         Q::update_access(&mut access);
+        F::validate_query_access(&access);
         let mut filter_access = Access::new();
         F::update_access(&mut filter_access);
         access.merge(&filter_access);
@@ -53,7 +54,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
             write_cursor,
             arch_index: 0,
             current_fetch: None,
-            current_table: None,
+            current_filter: None,
             row: 0,
             table_len: 0,
             _marker: PhantomData,
@@ -68,7 +69,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
                 MatchSource::Cached(ids) => {
                     if self.arch_index >= ids.len() {
                         self.current_fetch = None;
-                        self.current_table = None;
+                        self.current_filter = None;
                         return;
                     }
                     let id = ids[self.arch_index];
@@ -79,7 +80,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
                     let active = self.archetypes.active_ids();
                     if *active_index >= active.len() {
                         self.current_fetch = None;
-                        self.current_table = None;
+                        self.current_filter = None;
                         return;
                     }
                     let id = active[*active_index];
@@ -96,8 +97,9 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
             }
 
             let fetch = unsafe { Q::init_fetch(table, self.write_cursor) };
+            let filter = F::init_fetch(table);
             self.current_fetch = Some(fetch);
-            self.current_table = Some(table);
+            self.current_filter = Some(filter);
             self.row = 0;
             self.table_len = table.len();
             return;
@@ -110,13 +112,13 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIter<'w, Q, F> {
 
     fn next(&mut self) -> Option<Self::Item> {
         loop {
-            let fetch = self.current_fetch.as_ref()?;
-            let table = self.current_table?;
+            let fetch = self.current_fetch.as_mut()?;
+            let filter = self.current_filter.as_ref()?;
 
             while self.row < self.table_len {
                 if self.row.is_multiple_of(CHANGE_CHUNK_ROWS) {
                     let chunk = self.row / CHANGE_CHUNK_ROWS;
-                    if !F::matches_chunk(table, chunk, self.read) {
+                    if !F::matches_chunk(filter, chunk, self.read) {
                         self.row = self
                             .row
                             .saturating_add(CHANGE_CHUNK_ROWS)
@@ -127,10 +129,10 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Iterator for QueryIter<'w, Q, F> {
 
                 let row = self.row;
                 self.row += 1;
-                if !F::matches_row(table, row, self.read) {
+                if !F::matches_row(filter, row, self.read) {
                     continue;
                 }
-                let item = unsafe { Q::fetch(fetch, row) };
+                let item = Q::fetch(fetch, row);
                 return Some(item);
             }
 

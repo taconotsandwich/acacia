@@ -2,7 +2,6 @@ use acacia_core::ComponentTypeId;
 
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
-use crate::blob_vec::BlobVec;
 use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
 use crate::component::Component;
 
@@ -12,8 +11,12 @@ use crate::component::Component;
 ///
 /// Implementors must correctly report their access in `update_access`,
 /// and `fetch` must only access data consistent with that access report.
+/// `split_fetch` must divide the remaining rows into adjacent ranges at
+/// `left_len`; any references held by the returned fetches must be disjoint so
+/// the two fetches may be consumed concurrently, and their row bases must stay
+/// consistent with the row indices passed to `fetch`.
 pub unsafe trait WorldQuery {
-    type Fetch<'w>: Send + Sync;
+    type Fetch<'w>: Send;
     type Item<'w>;
 
     /// Record what this query reads/writes.
@@ -29,12 +32,14 @@ pub unsafe trait WorldQuery {
     /// The table must match (i.e., `matches_archetype` returned true).
     unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
 
-    /// Fetch the item at the given row.
-    ///
-    /// # Safety
-    ///
-    /// `row` must be in bounds, and the caller must ensure no aliasing violations.
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w>;
+    /// Split an unconsumed fetch into adjacent, disjoint row ranges.
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>);
+
+    /// Fetch a monotonically increasing row from this fetch's range.
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w>;
 }
 
 /// Marker trait for `WorldQuery` types that only read data.
@@ -51,8 +56,13 @@ pub unsafe trait ReadOnlyWorldQuery: WorldQuery {}
 // &T -- shared component reference
 // ---------------------------------------------------------------------------
 
+pub struct ReadFetch<'w, T> {
+    values: &'w [T],
+    base_row: usize,
+}
+
 unsafe impl<T: Component> WorldQuery for &T {
-    type Fetch<'w> = &'w BlobVec;
+    type Fetch<'w> = ReadFetch<'w, T>;
     type Item<'w> = &'w T;
 
     fn update_access(access: &mut Access) {
@@ -64,13 +74,36 @@ unsafe impl<T: Component> WorldQuery for &T {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        table
-            .get_column(ComponentTypeId::of::<T>())
-            .expect("matches_archetype was true but column not found")
+        ReadFetch {
+            values: table
+                .typed_slice::<T>()
+                .expect("typed query resolved to a non-typed component column"),
+            base_row: 0,
+        }
     }
 
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
-        &*((*fetch).get(row) as *const T)
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+        let (left, right) = fetch.values.split_at(left_len);
+        (
+            ReadFetch {
+                values: left,
+                base_row: fetch.base_row,
+            },
+            ReadFetch {
+                values: right,
+                base_row: fetch.base_row + left_len,
+            },
+        )
+    }
+
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+        fetch
+            .values
+            .get(row - fetch.base_row)
+            .expect("query row is outside its component slice")
     }
 }
 
@@ -81,28 +114,21 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 // &mut T -- exclusive component reference
 // ---------------------------------------------------------------------------
 
-/// Fetch state for `&mut T` queries. Holds a raw pointer to the `BlobVec`
-/// to allow mutable access without requiring `&mut ArchetypeTable`.
+/// Fetch state for `&mut T` queries. Owns one disjoint mutable slice.
 ///
 /// # Safety
 ///
 /// The scheduler must guarantee that no other system or query concurrently
 /// reads or writes the same component column.
-pub struct WriteFetch {
-    blob: *const BlobVec,
-    change_trackers: *const ComponentChangeTrackers,
+pub struct WriteFetch<'w, T> {
+    values: &'w mut [T],
+    next_row: usize,
+    change_trackers: &'w ComponentChangeTrackers,
     write_cursor: ChangeCursor,
 }
 
-/// SAFETY: The scheduler guarantees that no other system is reading or writing
-/// the same component concurrently when WriteFetch is used.
-unsafe impl Send for WriteFetch {}
-
-/// SAFETY: See Send impl above.
-unsafe impl Sync for WriteFetch {}
-
 unsafe impl<T: Component> WorldQuery for &mut T {
-    type Fetch<'w> = WriteFetch;
+    type Fetch<'w> = WriteFetch<'w, T>;
     type Item<'w> = &'w mut T;
 
     fn update_access(access: &mut Access) {
@@ -114,26 +140,58 @@ unsafe impl<T: Component> WorldQuery for &mut T {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        let blob = table
-            .get_column(ComponentTypeId::of::<T>())
-            .expect("matches_archetype was true but column not found");
         let change_trackers = table
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
         WriteFetch {
-            blob: blob as *const BlobVec,
+            // SAFETY: WorldQuery access validation gives this fetch exclusive
+            // access to T for the lifetime of the table visit.
+            values: unsafe {
+                &mut *table
+                    .typed_slice_mut_ptr::<T>()
+                    .expect("typed query resolved to a non-typed component column")
+            },
+            next_row: 0,
             change_trackers,
             write_cursor,
         }
     }
 
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
-        // SAFETY: Access the data through the raw pointer directly, without
-        // creating an intermediate &BlobVec, to avoid Stacked Borrows violations.
-        // The scheduler guarantees exclusive access to this component column.
-        (*fetch.change_trackers).mark_changed(row, fetch.write_cursor);
-        let ptr = (*fetch.blob).get(row);
-        &mut *(ptr as *mut T)
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+        let (left, right) = fetch.values.split_at_mut(left_len);
+        (
+            WriteFetch {
+                values: left,
+                next_row: fetch.next_row,
+                change_trackers: fetch.change_trackers,
+                write_cursor: fetch.write_cursor,
+            },
+            WriteFetch {
+                values: right,
+                next_row: fetch.next_row + left_len,
+                change_trackers: fetch.change_trackers,
+                write_cursor: fetch.write_cursor,
+            },
+        )
+    }
+
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+        assert!(
+            row >= fetch.next_row,
+            "query rows must increase monotonically"
+        );
+        let remaining = std::mem::take(&mut fetch.values);
+        let (_, remaining) = remaining.split_at_mut(row - fetch.next_row);
+        let (value, tail) = remaining
+            .split_first_mut()
+            .expect("query row is outside its component slice");
+        fetch.values = tail;
+        fetch.next_row = row + 1;
+        fetch.change_trackers.mark_changed(row, fetch.write_cursor);
+        value
     }
 }
 
@@ -142,7 +200,7 @@ unsafe impl<T: Component> WorldQuery for &mut T {
 // ---------------------------------------------------------------------------
 
 unsafe impl<T: Component> WorldQuery for Option<&T> {
-    type Fetch<'w> = Option<&'w BlobVec>;
+    type Fetch<'w> = Option<ReadFetch<'w, T>>;
     type Item<'w> = Option<&'w T>;
 
     fn update_access(access: &mut Access) {
@@ -154,11 +212,34 @@ unsafe impl<T: Component> WorldQuery for Option<&T> {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        table.get_column(ComponentTypeId::of::<T>())
+        if !table.has_component(ComponentTypeId::of::<T>()) {
+            return None;
+        }
+        Some(ReadFetch {
+            values: table
+                .typed_slice::<T>()
+                .expect("typed query resolved to a non-typed component column"),
+            base_row: 0,
+        })
     }
 
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
-        fetch.map(|blob| &*(blob.get(row) as *const T))
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+        match fetch {
+            Some(fetch) => {
+                let (left, right) = <&T as WorldQuery>::split_fetch(fetch, left_len);
+                (Some(left), Some(right))
+            }
+            None => (None, None),
+        }
+    }
+
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+        fetch
+            .as_mut()
+            .map(|fetch| <&T as WorldQuery>::fetch(fetch, row))
     }
 }
 
@@ -169,21 +250,8 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for Option<&T> {}
 // Option<&mut T> -- optional exclusive component reference
 // ---------------------------------------------------------------------------
 
-/// Fetch state for `Option<&mut T>` queries.
-pub struct OptionWriteFetch {
-    blob: Option<*const BlobVec>,
-    change_trackers: Option<*const ComponentChangeTrackers>,
-    write_cursor: ChangeCursor,
-}
-
-/// SAFETY: Same guarantees as WriteFetch -- scheduler ensures exclusivity.
-unsafe impl Send for OptionWriteFetch {}
-
-/// SAFETY: See Send impl above.
-unsafe impl Sync for OptionWriteFetch {}
-
 unsafe impl<T: Component> WorldQuery for Option<&mut T> {
-    type Fetch<'w> = OptionWriteFetch;
+    type Fetch<'w> = Option<WriteFetch<'w, T>>;
     type Item<'w> = Option<&'w mut T>;
 
     fn update_access(access: &mut Access) {
@@ -195,29 +263,29 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        let blob = table
-            .get_column(ComponentTypeId::of::<T>())
-            .map(|b| b as *const BlobVec);
-        let change_trackers = table
-            .change_trackers(ComponentTypeId::of::<T>())
-            .map(|trackers| trackers as *const ComponentChangeTrackers);
-        OptionWriteFetch {
-            blob,
-            change_trackers,
-            write_cursor,
+        if !table.has_component(ComponentTypeId::of::<T>()) {
+            return None;
+        }
+        Some(unsafe { <&mut T as WorldQuery>::init_fetch(table, write_cursor) })
+    }
+
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+        match fetch {
+            Some(fetch) => {
+                let (left, right) = <&mut T as WorldQuery>::split_fetch(fetch, left_len);
+                (Some(left), Some(right))
+            }
+            None => (None, None),
         }
     }
 
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
-        fetch.blob.map(|blob_ptr| {
-            // SAFETY: Access through raw pointer without intermediate &BlobVec
-            // to avoid Stacked Borrows violations.
-            if let Some(trackers) = fetch.change_trackers {
-                (*trackers).mark_changed(row, fetch.write_cursor);
-            }
-            let ptr = (*blob_ptr).get(row);
-            &mut *(ptr as *mut T)
-        })
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+        fetch
+            .as_mut()
+            .map(|fetch| <&mut T as WorldQuery>::fetch(fetch, row))
     }
 }
 
@@ -226,7 +294,7 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
 // ---------------------------------------------------------------------------
 
 unsafe impl WorldQuery for acacia_core::Entity {
-    type Fetch<'w> = &'w [acacia_core::Entity];
+    type Fetch<'w> = ReadFetch<'w, acacia_core::Entity>;
     type Item<'w> = acacia_core::Entity;
 
     fn update_access(_access: &mut Access) {}
@@ -236,11 +304,34 @@ unsafe impl WorldQuery for acacia_core::Entity {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        table.entities()
+        ReadFetch {
+            values: table.entities(),
+            base_row: 0,
+        }
     }
 
-    unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
-        fetch[row]
+    fn split_fetch<'w>(
+        fetch: Self::Fetch<'w>,
+        left_len: usize,
+    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+        let (left, right) = fetch.values.split_at(left_len);
+        (
+            ReadFetch {
+                values: left,
+                base_row: fetch.base_row,
+            },
+            ReadFetch {
+                values: right,
+                base_row: fetch.base_row + left_len,
+            },
+        )
+    }
+
+    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+        *fetch
+            .values
+            .get(row - fetch.base_row)
+            .expect("query row is outside its entity slice")
     }
 }
 
@@ -269,7 +360,14 @@ macro_rules! impl_world_query_tuple {
             ) -> Self::Fetch<'_> {
             }
 
-            unsafe fn fetch<'w>(_fetch: &Self::Fetch<'w>, _row: usize) -> Self::Item<'w> {
+            fn split_fetch<'w>(
+                _fetch: Self::Fetch<'w>,
+                _left_len: usize,
+            ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+                ((), ())
+            }
+
+            fn fetch<'w>(_fetch: &mut Self::Fetch<'w>, _row: usize) -> Self::Item<'w> {
             }
         }
 
@@ -297,8 +395,17 @@ macro_rules! impl_world_query_tuple {
                 ($($name::init_fetch(table, write_cursor),)+)
             }
 
+            fn split_fetch<'w>(
+                fetch: Self::Fetch<'w>,
+                left_len: usize,
+            ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+                let ($($name,)+) = fetch;
+                let ($($name,)+) = ($($name::split_fetch($name, left_len),)+);
+                (($($name.0,)+), ($($name.1,)+))
+            }
+
             #[allow(clippy::unused_unit)]
-            unsafe fn fetch<'w>(fetch: &Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+            fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
                 let ($($name,)+) = fetch;
                 ($($name::fetch($name, row),)+)
             }

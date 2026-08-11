@@ -27,35 +27,52 @@ pub struct DisabledByParent(pub bool);
 /// Query filter: include only entities active in the hierarchy.
 pub struct Active;
 
+pub struct ActiveFetch<'w> {
+    disabled_by_parent: Option<&'w [DisabledByParent]>,
+}
+
 /// SAFETY: `Active` excludes authored-disabled archetypes and reads the
 /// row-local derived state when it is present, matching
 /// [`World::is_active_in_hierarchy`].
 unsafe impl QueryFilter for Active {
+    type Fetch<'w> = ActiveFetch<'w>;
+
     fn update_access(access: &mut Access) {
         access.add_component_read(ComponentTypeId::of::<DisabledByParent>());
+    }
+
+    fn validate_query_access(query_access: &Access) {
+        assert!(
+            !query_access
+                .component_writes()
+                .contains(&ComponentTypeId::of::<DisabledByParent>()),
+            "Active cannot filter a query that mutably borrows DisabledByParent"
+        );
     }
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
         !table.has_component(ComponentTypeId::of::<Disabled>())
     }
 
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        let disabled_by_parent = if table.has_component(ComponentTypeId::of::<DisabledByParent>()) {
+            Some(
+                table
+                    .typed_slice::<DisabledByParent>()
+                    .expect("active filter resolved to a non-typed component column"),
+            )
+        } else {
+            None
+        };
+        ActiveFetch { disabled_by_parent }
+    }
+
     fn matches_row(
-        table: &ArchetypeTable,
+        fetch: &Self::Fetch<'_>,
         row: usize,
         _read: crate::change_detection::ChangeRead,
     ) -> bool {
-        let Some(column) = table.get_column(ComponentTypeId::of::<DisabledByParent>()) else {
-            return true;
-        };
-        debug_assert!(row < column.len());
-        debug_assert_eq!(column.item_size(), std::mem::size_of::<DisabledByParent>());
-        let value = unsafe {
-            &*column
-                .data_ptr()
-                .add(row * column.item_stride())
-                .cast::<DisabledByParent>()
-        };
-        !value.0
+        fetch.disabled_by_parent.is_none_or(|values| !values[row].0)
     }
 }
 
@@ -377,5 +394,10 @@ mod tests {
         world.query_each::<Entity, Active>(|entity| active.push(entity));
         assert!(!active.contains(&root));
         assert!(!active.contains(&child));
+
+        let conflicting_query = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            world.query_each_mut::<&mut DisabledByParent, Active>(|_| {});
+        }));
+        assert!(conflicting_query.is_err());
     }
 }

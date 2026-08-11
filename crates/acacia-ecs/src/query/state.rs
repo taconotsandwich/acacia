@@ -23,6 +23,7 @@ impl<Q: WorldQuery, F: QueryFilter> QueryState<Q, F> {
     pub fn new(world: &World) -> Self {
         let mut access = Access::new();
         Q::update_access(&mut access);
+        F::validate_query_access(&access);
         let mut filter_access = Access::new();
         F::update_access(&mut filter_access);
         access.merge(&filter_access);

@@ -193,27 +193,7 @@ impl World {
             }
         }
 
-        let infos: Vec<(ComponentTypeId, ComponentInfo)> = all_type_ids
-            .iter()
-            .map(|tid| {
-                let src = self.component_registry.get(*tid).expect("registered");
-                (
-                    *tid,
-                    ComponentInfo {
-                        type_id: src.type_id,
-                        layout: src.layout,
-                        drop_fn: src.drop_fn,
-                        clone_fn: src.clone_fn,
-                        name: src.name,
-                        byte_accessible: src.byte_accessible,
-                        required_components: Vec::new(),
-                    },
-                )
-            })
-            .collect();
-        let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
-            infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-        let target = self.archetypes.get_or_insert(&refs);
+        let target = self.archetypes.get_or_insert(&all_type_ids);
 
         self.archetypes
             .cache_bundle_add_edge(base_archetype_id, signature, target);
@@ -410,32 +390,7 @@ impl World {
             .copied()
             .filter(|type_id| !removed_types.contains(type_id))
             .collect();
-        let infos: SmallVec<[(ComponentTypeId, ComponentInfo); 16]> = retained_types
-            .iter()
-            .map(|type_id| {
-                let source = self
-                    .component_registry
-                    .get(*type_id)
-                    .expect("registered component");
-                (
-                    *type_id,
-                    ComponentInfo {
-                        type_id: source.type_id,
-                        layout: source.layout,
-                        drop_fn: source.drop_fn,
-                        clone_fn: source.clone_fn,
-                        name: source.name,
-                        byte_accessible: source.byte_accessible,
-                        required_components: Vec::new(),
-                    },
-                )
-            })
-            .collect();
-        let refs: SmallVec<[(ComponentTypeId, &ComponentInfo); 16]> = infos
-            .iter()
-            .map(|(type_id, info)| (*type_id, info))
-            .collect();
-        let target = self.archetypes.get_or_insert(&refs);
+        let target = self.archetypes.get_or_insert(&retained_types);
         if removed_types.len() == 1 {
             self.archetypes
                 .cache_remove_edge(source, removed_types[0], target);

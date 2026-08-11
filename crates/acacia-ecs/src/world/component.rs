@@ -28,12 +28,14 @@ impl World {
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
             let table = self.archetypes.get_mut(archetype_id);
-            let col = table.get_column_mut(type_id).expect("column must exist");
-            let dst = col.get_mut(row);
-            // SAFETY: dst points to a valid, initialised T in the column.
+            let destination = table
+                .typed_slice_mut::<T>()
+                .expect("typed add resolved to a non-typed component column")
+                .get_mut(row)
+                .expect("component row is out of bounds");
             // Install the replacement before running the old destructor so an
             // unwind always leaves a live value in world storage.
-            let old = unsafe { ptr::replace(dst as *mut T, value) };
+            let old = std::mem::replace(destination, value);
             table.mark_changed(type_id, row, change);
             drop(old);
             return;
@@ -343,28 +345,12 @@ impl World {
                 cached
             } else {
                 let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
-                let infos: Vec<(ComponentTypeId, ComponentInfo)> = old_types
+                let retained_types: Vec<ComponentTypeId> = old_types
                     .iter()
                     .filter(|tid| **tid != type_id)
-                    .map(|tid| {
-                        let src = self.component_registry.get(*tid).expect("registered");
-                        (
-                            *tid,
-                            ComponentInfo {
-                                type_id: src.type_id,
-                                layout: src.layout,
-                                drop_fn: src.drop_fn,
-                                clone_fn: src.clone_fn,
-                                name: src.name,
-                                byte_accessible: src.byte_accessible,
-                                required_components: Vec::new(),
-                            },
-                        )
-                    })
+                    .copied()
                     .collect();
-                let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
-                    infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-                let target = self.archetypes.get_or_insert(&refs);
+                let target = self.archetypes.get_or_insert(&retained_types);
                 self.archetypes
                     .cache_remove_edge(archetype_id, type_id, target);
                 target
@@ -420,12 +406,13 @@ impl World {
 
         let meta = self.entities[entity.index() as usize];
         let table = self.archetypes.get(meta.archetype_id);
-        let col = table.get_column(type_id)?;
-        let ptr = col.get(meta.row as usize);
-        // SAFETY: the BlobVec owns the data, which is valid and initialised as
-        // T. The returned reference borrows &self so the data cannot be moved
-        // or freed while the reference is live.
-        Some(unsafe { &*(ptr as *const T) })
+        if !table.has_component(type_id) {
+            return None;
+        }
+        table
+            .typed_slice_by_id::<T>(type_id)
+            .expect("typed get resolved to a non-typed component column")
+            .get(meta.row as usize)
     }
 
     /// Get an exclusive reference to a component on an entity.
@@ -446,12 +433,9 @@ impl World {
         let change = self.change_clock.next();
         let table = self.archetypes.get_mut(meta.archetype_id);
         table.mark_changed(type_id, meta.row as usize, change);
-        let col = table
-            .get_column_mut(type_id)
-            .expect("component column was checked above");
-        let ptr = col.get_mut(meta.row as usize);
-        // SAFETY: same reasoning as get_component; we hold &mut self so
-        // exclusive access is guaranteed.
-        Some(unsafe { &mut *(ptr as *mut T) })
+        table
+            .typed_slice_mut::<T>()
+            .expect("typed get resolved to a non-typed component column")
+            .get_mut(meta.row as usize)
     }
 }

@@ -504,6 +504,17 @@ fn iter_component_by_id_dynamic_registration() {
             .unwrap();
     }
 
+    let table = world
+        .archetypes()
+        .tables_iter()
+        .find(|table| table.has_component(comp_id))
+        .expect("dynamic component table must exist");
+    assert!(table
+        .get_column(comp_id)
+        .expect("dynamic column must exist")
+        .as_any()
+        .is::<crate::column::RawColumn>());
+
     let results: Vec<_> = world.iter_component_by_id(comp_id).collect();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0, e);

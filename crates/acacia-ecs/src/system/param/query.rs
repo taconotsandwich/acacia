@@ -41,29 +41,39 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
             return;
         }
         let fetch = unsafe { Q::init_fetch(table, write_cursor) };
+        let filter_fetch = F::init_fetch(table);
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
 
         rayon::scope(|scope| {
+            let mut remaining_fetch = Some(fetch);
             let mut start = 0;
             while start < len {
                 let end = (start + batch_size).min(len);
                 let batch_start = start;
                 let batch_end = end;
-                let fetch_ref = &fetch;
+                let (batch_fetch, rest) = Q::split_fetch(
+                    remaining_fetch
+                        .take()
+                        .expect("parallel query fetch was already consumed"),
+                    batch_end - batch_start,
+                );
+                remaining_fetch = Some(rest);
+                let filter_ref = &filter_fetch;
                 let f_ref = &f;
 
                 scope.spawn(move |_| {
+                    let mut batch_fetch = batch_fetch;
                     let mut row = batch_start;
                     while row < batch_end {
                         let chunk = row / CHANGE_CHUNK_ROWS;
                         let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
 
-                        if F::matches_chunk(table, chunk, read) {
+                        if F::matches_chunk(filter_ref, chunk, read) {
                             for candidate_row in row..chunk_end {
-                                if !F::matches_row(table, candidate_row, read) {
+                                if !F::matches_row(filter_ref, candidate_row, read) {
                                     continue;
                                 }
-                                let item = unsafe { Q::fetch(fetch_ref, candidate_row) };
+                                let item = Q::fetch(&mut batch_fetch, candidate_row);
                                 f_ref(item);
                             }
                         }

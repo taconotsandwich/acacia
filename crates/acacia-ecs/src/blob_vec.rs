@@ -3,10 +3,9 @@ use std::ptr::{self, NonNull};
 
 /// Type-erased, contiguous, properly-aligned growable array.
 ///
-/// `BlobVec` is the column storage backing archetype tables. It stores
-/// elements of a single type whose layout and drop glue are provided at
-/// construction time, allowing the ECS to work with components without
-/// monomorphising storage.
+/// `BlobVec` backs dynamically registered raw columns and short-lived erased
+/// staging values. Statically registered archetype and multi-instance columns
+/// use `TypedColumn<T>` instead.
 ///
 /// # Safety invariants
 ///

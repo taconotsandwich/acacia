@@ -364,7 +364,6 @@ mod tests {
             for _ in 0..3 {
                 let zst = CloneZst;
                 push_val(&mut v, &zst);
-                std::mem::forget(zst);
             }
         }
 

@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
+use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
-use crate::blob_vec::BlobVec;
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
+use crate::column::{ColumnCell, ColumnRegistration, ComponentColumn, TypedColumn};
 
 // ---------------------------------------------------------------------------
 // ArchetypeTable
@@ -13,7 +13,7 @@ use crate::change_detection::{
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
-/// its own `BlobVec` column, and all columns are kept in lockstep with the
+/// its own contiguous column, and all columns are kept in lockstep with the
 /// `entities` vec.
 pub struct ArchetypeTable {
     id: ArchetypeId,
@@ -22,7 +22,7 @@ pub struct ArchetypeTable {
     /// Entity handles, one per row. `entities[row]` owns the data at `columns[*][row]`.
     entities: Vec<Entity>,
     /// Component data columns, keyed by component type.
-    columns: HashMap<ComponentTypeId, BlobVec>,
+    columns: HashMap<ComponentTypeId, ColumnCell>,
     /// Per-component row versions. Storage is fixed per row and does not grow
     /// with the number of systems or external change readers.
     changes: HashMap<ComponentTypeId, ComponentChangeTrackers>,
@@ -31,24 +31,33 @@ pub struct ArchetypeTable {
 impl ArchetypeTable {
     /// Create a new, empty table for the given archetype id and component types.
     ///
-    /// `component_infos` provides both the type ids and the memory/drop
-    /// metadata needed to construct each `BlobVec` column.
-    pub fn new(id: ArchetypeId, component_infos: &[(ComponentTypeId, &ComponentInfo)]) -> Self {
-        let mut component_types: Vec<ComponentTypeId> =
-            component_infos.iter().map(|(tid, _)| *tid).collect();
+    fn new(
+        id: ArchetypeId,
+        component_type_ids: &[ComponentTypeId],
+        registrations: &HashMap<ComponentTypeId, ColumnRegistration>,
+    ) -> Self {
+        let mut component_types = component_type_ids.to_vec();
         component_types.sort_unstable();
 
-        let columns = component_infos
+        let columns = component_types
             .iter()
-            .map(|(tid, info)| {
-                let blob = BlobVec::new(info.layout, info.drop_fn, info.clone_fn);
-                (*tid, blob)
+            .map(|type_id| {
+                let registration = registrations.get(type_id).unwrap_or_else(|| {
+                    panic!("component type {type_id:?} has no column registration")
+                });
+                let column = registration.create();
+                assert_eq!(
+                    column.component_type_id(),
+                    *type_id,
+                    "component column constructor returned the wrong type id"
+                );
+                (*type_id, ColumnCell::new(column))
             })
             .collect();
 
-        let changes = component_infos
+        let changes = component_types
             .iter()
-            .map(|(tid, _)| (*tid, ComponentChangeTrackers::new()))
+            .map(|type_id| (*type_id, ComponentChangeTrackers::new()))
             .collect();
 
         Self {
@@ -91,7 +100,7 @@ impl ArchetypeTable {
     }
 
     /// Push a new row: append `entity` to the entity list and push the
-    /// corresponding component data into each column's `BlobVec`.
+    /// corresponding component data into each column.
     ///
     /// `component_data` must contain exactly one entry for each component type
     /// in this archetype; extra or missing types will cause a panic.
@@ -136,7 +145,7 @@ impl ArchetypeTable {
                 .unwrap_or_else(|| panic!("component type {:?} not found in archetype", type_id));
             // SAFETY: The caller guarantees the column's full representation,
             // metadata, and ownership-transfer contract for `ptr`.
-            unsafe { col.push(*ptr) };
+            unsafe { col.get_mut().push(*ptr) };
         }
 
         for (type_id, change) in change_data {
@@ -167,7 +176,7 @@ impl ArchetypeTable {
         let mut first_panic = None;
         for col in self.columns.values_mut() {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                col.swap_remove(row);
+                col.get_mut().swap_remove(row);
             }));
             if first_panic.is_none() {
                 first_panic = result.err();
@@ -189,46 +198,58 @@ impl ArchetypeTable {
         }
     }
 
-    /// Remove the entity at `row` using swap-remove across all columns
-    /// WITHOUT calling drop on any column data. The caller has already
-    /// transferred ownership (e.g. copied bytes to a new archetype).
-    ///
-    /// # Panics
-    ///
-    /// Panics if `row >= self.len()`.
-    fn swap_remove_row_forget(&mut self, row: usize) -> Option<Entity> {
-        let last = self.entities.len().checked_sub(1).expect("table is empty");
-
-        self.entities.swap(row, last);
-        self.entities.pop();
-
-        for col in self.columns.values_mut() {
-            col.swap_remove_forget(row);
-        }
-
-        for trackers in self.changes.values_mut() {
-            trackers.swap_remove(row);
-        }
-
-        if row == last {
-            None
-        } else {
-            Some(self.entities[row])
-        }
+    /// Return a shared erased column for raw-id APIs.
+    #[inline]
+    pub fn get_column(&self, type_id: ComponentTypeId) -> Option<&dyn ComponentColumn> {
+        self.columns.get(&type_id).map(ColumnCell::get)
     }
 
-    /// Return a shared reference to the `BlobVec` column for `type_id`, if
-    /// present.
+    /// Return an exclusive erased column for raw-id APIs.
     #[inline]
-    pub fn get_column(&self, type_id: ComponentTypeId) -> Option<&BlobVec> {
-        self.columns.get(&type_id)
+    pub fn get_column_mut(&mut self, type_id: ComponentTypeId) -> Option<&mut dyn ComponentColumn> {
+        self.columns.get_mut(&type_id).map(ColumnCell::get_mut)
     }
 
-    /// Return an exclusive reference to the `BlobVec` column for `type_id`,
-    /// if present.
     #[inline]
-    pub fn get_column_mut(&mut self, type_id: ComponentTypeId) -> Option<&mut BlobVec> {
-        self.columns.get_mut(&type_id)
+    pub(crate) fn typed_slice<T: 'static>(&self) -> Option<&[T]> {
+        self.typed_slice_by_id(ComponentTypeId::of::<T>())
+    }
+
+    #[inline]
+    pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<&[T]> {
+        self.columns
+            .get(&type_id)?
+            .get()
+            .as_any()
+            .downcast_ref::<TypedColumn<T>>()
+            .map(TypedColumn::as_slice)
+    }
+
+    #[inline]
+    pub(crate) fn typed_slice_mut<T: 'static>(&mut self) -> Option<&mut [T]> {
+        self.columns
+            .get_mut(&ComponentTypeId::of::<T>())?
+            .get_mut()
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .map(TypedColumn::as_mut_slice)
+    }
+
+    /// Resolve a statically typed column through a shared table projection.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have exclusive scheduler access to `T` in this table
+    /// for the returned slice's lifetime.
+    #[inline]
+    pub(crate) unsafe fn typed_slice_mut_ptr<T: 'static>(&self) -> Option<*mut [T]> {
+        let column = self.columns.get(&ComponentTypeId::of::<T>())?;
+        // SAFETY: the caller provides exclusive access to this component column.
+        let column = unsafe { &mut **column.as_ptr() };
+        column
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .map(|typed| typed.as_mut_slice() as *mut [T])
     }
 
     #[inline]
@@ -268,30 +289,6 @@ impl ArchetypeTable {
         self.changes
             .get(&component)
             .map(|trackers| trackers.candidate_chunks(read))
-    }
-
-    #[inline]
-    pub(crate) fn component_added_chunk_may_match(
-        &self,
-        component: ComponentTypeId,
-        chunk: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.changes
-            .get(&component)
-            .is_some_and(|trackers| trackers.added_chunk_may_match(chunk, read))
-    }
-
-    #[inline]
-    pub(crate) fn component_changed_chunk_may_match(
-        &self,
-        component: ComponentTypeId,
-        chunk: usize,
-        read: ChangeRead,
-    ) -> bool {
-        self.changes
-            .get(&component)
-            .is_some_and(|trackers| trackers.changed_chunk_may_match(chunk, read))
     }
 
     #[inline]
@@ -337,33 +334,6 @@ impl ArchetypeTable {
     pub fn has_component(&self, type_id: ComponentTypeId) -> bool {
         self.columns.contains_key(&type_id)
     }
-
-    /// Produce a deep clone of this table.
-    ///
-    /// Every `BlobVec` column is deep-cloned via `BlobVec::clone_from`. This
-    /// panics for any column whose component was not registered with clone
-    /// glue.
-    pub fn clone_deep(&self) -> Self {
-        let columns = self
-            .columns
-            .iter()
-            .map(|(tid, blob)| (*tid, blob.clone_from()))
-            .collect();
-
-        let changes = self
-            .changes
-            .iter()
-            .map(|(tid, trackers)| (*tid, trackers.clone_deep()))
-            .collect();
-
-        Self {
-            id: self.id,
-            component_types: self.component_types.clone(),
-            entities: self.entities.clone(),
-            columns,
-            changes,
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -374,6 +344,7 @@ impl ArchetypeTable {
 /// graph edges and identity lookups.
 pub struct Archetypes {
     tables: Vec<ArchetypeTable>,
+    column_registrations: HashMap<ComponentTypeId, ColumnRegistration>,
     /// Identity map: sorted component-type set -> archetype id.
     by_components: HashMap<Vec<ComponentTypeId>, ArchetypeId>,
     /// Graph edge cache for component additions:
@@ -398,12 +369,14 @@ impl Archetypes {
     /// Create the `Archetypes` collection with the mandatory empty archetype
     /// pre-inserted at index 0 (`ArchetypeId::EMPTY`).
     pub fn new() -> Self {
-        let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[]);
+        let column_registrations = HashMap::new();
+        let empty_table = ArchetypeTable::new(ArchetypeId::EMPTY, &[], &column_registrations);
         let mut by_components = HashMap::new();
         by_components.insert(Vec::new(), ArchetypeId::EMPTY);
 
         Self {
             tables: vec![empty_table],
+            column_registrations,
             by_components,
             add_edges: HashMap::new(),
             bundle_add_edges: HashMap::new(),
@@ -437,13 +410,10 @@ impl Archetypes {
     /// Look up the archetype for the given set of component types, creating a
     /// new table if one does not yet exist.
     ///
-    /// The component types in `component_infos` need not be sorted; this
+    /// The component types in `component_type_ids` need not be sorted; this
     /// method sorts them internally for the identity lookup.
-    pub fn get_or_insert(
-        &mut self,
-        component_infos: &[(ComponentTypeId, &ComponentInfo)],
-    ) -> ArchetypeId {
-        let mut key: Vec<ComponentTypeId> = component_infos.iter().map(|(tid, _)| *tid).collect();
+    pub(crate) fn get_or_insert(&mut self, component_type_ids: &[ComponentTypeId]) -> ArchetypeId {
+        let mut key = component_type_ids.to_vec();
         key.sort_unstable();
 
         if let Some(&id) = self.by_components.get(&key) {
@@ -451,11 +421,32 @@ impl Archetypes {
         }
 
         let new_id = ArchetypeId(self.tables.len() as u32);
-        let table = ArchetypeTable::new(new_id, component_infos);
+        let table = ArchetypeTable::new(new_id, component_type_ids, &self.column_registrations);
         self.tables.push(table);
         self.generation += 1;
         self.by_components.insert(key, new_id);
         new_id
+    }
+
+    pub(crate) fn register_column(
+        &mut self,
+        type_id: ComponentTypeId,
+        registration: ColumnRegistration,
+    ) {
+        if let Some(existing) = self.column_registrations.get(&type_id) {
+            assert!(
+                existing.matches(&registration),
+                "component type {type_id:?} was registered with a different column kind"
+            );
+            return;
+        }
+        self.column_registrations.insert(type_id, registration);
+    }
+
+    pub(crate) fn column_registration(&self, type_id: ComponentTypeId) -> &ColumnRegistration {
+        self.column_registrations
+            .get(&type_id)
+            .unwrap_or_else(|| panic!("component type {type_id:?} has no column registration"))
     }
 
     /// Check the add-edge cache for the archetype reached by adding `add` to
@@ -587,24 +578,6 @@ impl Archetypes {
     pub fn tables_iter_mut(&mut self) -> impl Iterator<Item = &mut ArchetypeTable> {
         self.tables.iter_mut()
     }
-
-    /// Produce a deep clone of all archetype tables and their edge caches.
-    ///
-    /// Delegates to `ArchetypeTable::clone_deep` for every table, which will
-    /// panic for any component column that has no `clone_fn`.
-    pub fn clone_deep(&self) -> Self {
-        let tables = self.tables.iter().map(|t| t.clone_deep()).collect();
-        Self {
-            tables,
-            by_components: self.by_components.clone(),
-            add_edges: self.add_edges.clone(),
-            bundle_add_edges: self.bundle_add_edges.clone(),
-            remove_edges: self.remove_edges.clone(),
-            bundle_remove_edges: self.bundle_remove_edges.clone(),
-            active_ids: self.active_ids.clone(),
-            generation: self.generation,
-        }
-    }
 }
 
 impl Default for Archetypes {
@@ -617,6 +590,7 @@ impl Default for Archetypes {
 // Tests
 // ---------------------------------------------------------------------------
 
+mod clone;
 mod occupancy;
 mod transfer;
 

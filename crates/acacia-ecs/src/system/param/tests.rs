@@ -20,23 +20,31 @@ struct Historical<const N: usize>;
 struct ActiveScanCountingFilter;
 
 unsafe impl QueryFilter for ActiveScanCountingFilter {
+    type Fetch<'w> = ();
+
     fn update_access(_access: &mut Access) {}
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
         ACTIVE_SCAN_MATCH_CHECKS.fetch_add(1, Ordering::SeqCst);
         true
     }
+
+    fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {}
 }
 
 struct CachedSourceCountingFilter;
 
 unsafe impl QueryFilter for CachedSourceCountingFilter {
+    type Fetch<'w> = ();
+
     fn update_access(_access: &mut Access) {}
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
         CACHED_SOURCE_MATCH_CHECKS.fetch_add(1, Ordering::SeqCst);
         true
     }
+
+    fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {}
 }
 
 fn create_empty_rare_archetype<const N: usize>(world: &mut World) {
@@ -77,6 +85,8 @@ macro_rules! for_historical_types {
 struct ParallelCountingChangedHealth;
 
 unsafe impl QueryFilter for ParallelCountingChangedHealth {
+    type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
+
     fn update_access(access: &mut Access) {
         <Changed<Health> as QueryFilter>::update_access(access);
     }
@@ -89,13 +99,17 @@ unsafe impl QueryFilter for ParallelCountingChangedHealth {
         true
     }
 
-    fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
-        <Changed<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        <Changed<Health> as QueryFilter>::init_fetch(table)
     }
 
-    fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
+        <Changed<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         PARALLEL_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Changed<Health> as QueryFilter>::matches_row(table, row, read)
+        <Changed<Health> as QueryFilter>::matches_row(fetch, row, read)
     }
 }
 

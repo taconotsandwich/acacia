@@ -64,9 +64,9 @@ impl World {
                 if let Err(payload) = hook_result {
                     let remaining = &removed_types[index + 1..];
                     let detached_remaining = self.detach_component_extras(entity, remaining);
-                    drop_blob_without_unwinding(extras_after_hook);
+                    drop_column_without_unwinding(extras_after_hook);
                     for extras in detached_remaining {
-                        drop_blob_without_unwinding(extras);
+                        drop_column_without_unwinding(extras);
                     }
                     std::panic::resume_unwind(payload);
                 }
@@ -77,7 +77,7 @@ impl World {
                     let detached_remaining =
                         self.detach_component_extras(entity, &removed_types[index + 1..]);
                     for extras in detached_remaining {
-                        drop_blob_without_unwinding(extras);
+                        drop_column_without_unwinding(extras);
                     }
                     std::panic::resume_unwind(payload);
                 }
@@ -89,7 +89,7 @@ impl World {
                 let detached_remaining =
                     self.detach_component_extras(entity, &removed_types[index..]);
                 for extras in detached_remaining {
-                    drop_blob_without_unwinding(extras);
+                    drop_column_without_unwinding(extras);
                 }
                 std::panic::resume_unwind(payload);
             }
@@ -100,7 +100,7 @@ impl World {
         &mut self,
         entity: Entity,
         type_ids: &[ComponentTypeId],
-    ) -> SmallVec<[Option<BlobVec>; 8]> {
+    ) -> SmallVec<[Option<Box<dyn ComponentColumn>>; 8]> {
         type_ids
             .iter()
             .map(|type_id| self.multi_instance_map.take_extras(entity, *type_id))
@@ -110,13 +110,13 @@ impl World {
     fn cleanup_component_extras(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
         let detached = self.detach_component_extras(entity, type_ids);
         for extras in detached {
-            drop_blob_without_unwinding(extras);
+            drop_column_without_unwinding(extras);
         }
     }
 }
 
-fn drop_blob_without_unwinding(blob: Option<BlobVec>) {
-    if let Some(blob) = blob {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(blob)));
+fn drop_column_without_unwinding(column: Option<Box<dyn ComponentColumn>>) {
+    if let Some(column) = column {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
     }
 }

@@ -3,7 +3,7 @@ use smallvec::SmallVec;
 use super::*;
 
 impl Archetypes {
-    /// Copy one row into another archetype and forget the source ownership.
+    /// Move one row into another archetype.
     ///
     /// Returns the new row and the entity swapped into the vacated source row.
     ///
@@ -37,43 +37,97 @@ impl Archetypes {
         };
         let target_was_empty = target_table.is_empty();
 
-        let mut component_data: SmallVec<[(ComponentTypeId, *const u8); 16]> =
-            SmallVec::with_capacity(target_table.component_types().len());
-        let mut change_data: SmallVec<[(ComponentTypeId, RowChange); 16]> =
-            SmallVec::with_capacity(target_table.component_types().len());
-        for &type_id in target_table.component_types() {
-            if let Some((_, data)) = added_components
+        let target_types: SmallVec<[ComponentTypeId; 16]> =
+            target_table.component_types.iter().copied().collect();
+        for &type_id in &target_types {
+            if added_components
+                .iter()
+                .any(|(added_type, _)| *added_type == type_id)
+            {
+                continue;
+            }
+            let source = source_table
+                .columns
+                .get(&type_id)
+                .expect("retained component must exist in source archetype")
+                .get();
+            let destination = target_table
+                .columns
+                .get(&type_id)
+                .expect("retained component must exist in target archetype")
+                .get();
+            assert_eq!(
+                source.as_any().type_id(),
+                destination.as_any().type_id(),
+                "matching component id resolved to different column implementations"
+            );
+        }
+
+        let new_row = target_table.entities.len();
+        target_table.entities.push(entity);
+
+        for type_id in target_types {
+            let change = if let Some((_, data)) = added_components
                 .iter()
                 .find(|(added_type, _)| *added_type == type_id)
             {
-                component_data.push((type_id, *data));
-                change_data.push((
-                    type_id,
-                    RowChange {
-                        added: added_cursor.expect("new components require an addition cursor"),
-                        changed: ChangeCursor::START,
-                    },
-                ));
-                continue;
-            }
-
-            let column = source_table
-                .get_column(type_id)
-                .expect("retained component must exist in source archetype");
-            component_data.push((type_id, column.get(source_row)));
-            change_data.push((
-                type_id,
-                source_table
+                let destination = target_table
+                    .columns
+                    .get_mut(&type_id)
+                    .expect("added component must exist in target archetype")
+                    .get_mut();
+                // SAFETY: the caller provides the representation and ownership
+                // contract for newly added values.
+                unsafe { destination.push(*data) };
+                RowChange {
+                    added: added_cursor.expect("new components require an addition cursor"),
+                    changed: ChangeCursor::START,
+                }
+            } else {
+                let change = source_table
                     .row_change(type_id, source_row)
-                    .expect("retained component must have change state"),
-            ));
+                    .expect("retained component must have change state");
+                let source = source_table
+                    .columns
+                    .get_mut(&type_id)
+                    .expect("retained component must exist in source archetype")
+                    .get_mut();
+                let destination = target_table
+                    .columns
+                    .get_mut(&type_id)
+                    .expect("retained component must exist in target archetype")
+                    .get_mut();
+                source.move_to(source_row, destination);
+                change
+            };
+            target_table
+                .changes
+                .get_mut(&type_id)
+                .expect("target component must have change state")
+                .push(change);
         }
 
-        // SAFETY: Retained values move from the source row, which is forgotten
-        // below, and the caller supplies the representation and ownership
-        // guarantees for added values.
-        let new_row = unsafe { target_table.push_row(entity, &component_data, &change_data) };
-        let swapped = source_table.swap_remove_row_forget(source_row);
+        for (&type_id, column) in &mut source_table.columns {
+            if !target_table.columns.contains_key(&type_id) {
+                column.get_mut().swap_remove_forget(source_row);
+            }
+        }
+
+        let last = source_table
+            .entities
+            .len()
+            .checked_sub(1)
+            .expect("source table is empty");
+        source_table.entities.swap(source_row, last);
+        source_table.entities.pop();
+        for trackers in source_table.changes.values_mut() {
+            trackers.swap_remove(source_row);
+        }
+        let swapped = if source_row == last {
+            None
+        } else {
+            Some(source_table.entities[source_row])
+        };
         let source_became_empty = source_table.is_empty();
         if target_was_empty {
             self.activate(target);

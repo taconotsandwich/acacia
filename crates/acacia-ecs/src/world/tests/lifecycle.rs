@@ -197,17 +197,28 @@ impl Resource for GpuDevice {}
 
 #[test]
 fn snapshot_skips_all_resources() {
+    #[derive(Debug, PartialEq)]
+    struct SnapshotLate(u32);
+
     let mut world = world_with_components();
+    world.register_component::<SnapshotLate>("SnapshotLate");
     world.insert_resource(GpuDevice { _handle: 99 });
     world.insert_resource_cloneable(GameConfig {
         difficulty: 3,
         name: "hard".to_string(),
     });
 
-    let snap = world.snapshot();
+    let mut snap = world.snapshot();
     // Snapshot should not clone any resources, even cloneable ones.
     assert!(snap.get_resource::<GpuDevice>().is_none());
     assert!(snap.get_resource::<GameConfig>().is_none());
+
+    let entity = snap.spawn();
+    snap.add_component(entity, SnapshotLate(7));
+    assert_eq!(
+        snap.get_component::<SnapshotLate>(entity),
+        Some(&SnapshotLate(7))
+    );
 }
 
 // ------------------------------------------------------------------

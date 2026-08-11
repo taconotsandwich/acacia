@@ -398,7 +398,10 @@ impl World {
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
-        self.component_registry.get_or_register::<T>(name)
+        let type_id = self.component_registry.get_or_register::<T>(name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed::<T>());
+        type_id
     }
 
     /// Register a `Clone + Send + Sync + 'static` component type, storing clone
@@ -408,7 +411,20 @@ impl World {
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
-        self.component_registry.get_or_register_clone::<T>(name)
+        let type_id = self.component_registry.get_or_register_clone::<T>(name);
+        let registration = if self
+            .component_registry
+            .get(type_id)
+            .expect("component was just registered")
+            .clone_fn
+            .is_some()
+        {
+            ColumnRegistration::typed_clonable::<T>()
+        } else {
+            ColumnRegistration::typed::<T>()
+        };
+        self.archetypes.register_column(type_id, registration);
+        type_id
     }
 
     // ------------------------------------------------------------------

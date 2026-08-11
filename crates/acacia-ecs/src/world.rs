@@ -1,4 +1,6 @@
+use std::alloc::Layout;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::ops::Deref;
 use std::ptr;
 use std::sync::Arc;
 
@@ -6,8 +8,8 @@ use smallvec::SmallVec;
 use uuid::Uuid;
 
 use acacia_core::{
-    ArchetypeId, ComponentInfo, ComponentRegistry, ComponentTypeId, Entity, EntityMeta,
-    RemovalPolicy, TypedComponentTypeId,
+    ArchetypeId, ComponentRegistry, ComponentTypeId, Entity, EntityMeta, RemovalPolicy,
+    TypedComponentTypeId,
 };
 
 use crate::archetype::Archetypes;
@@ -15,6 +17,7 @@ use crate::blob_vec::BlobVec;
 use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };
+use crate::column::{ColumnRegistration, ComponentColumn};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
 use crate::resource::{Resource, Resources};
@@ -50,6 +53,178 @@ type CloneObserverFn = Arc<dyn Fn(&mut World, Entity, Entity) + Send + Sync>;
 
 /// Type-erased default-value factory used by the requirement system.
 type DefaultFn = Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>;
+
+/// Mutable access to component metadata paired with ECS column registration.
+///
+/// Registration methods are shadowed so metadata and the private column
+/// constructor side table are updated atomically. Read-only registry operations
+/// remain available through [`Deref`], while other mutations are forwarded
+/// explicitly so registration cannot bypass the side table.
+pub struct ComponentRegistryMut<'w> {
+    registry: &'w mut ComponentRegistry,
+    archetypes: &'w mut Archetypes,
+}
+
+impl ComponentRegistryMut<'_> {
+    pub fn add_required<R: Default + Send + Sync + 'static>(
+        &mut self,
+        component_id: ComponentTypeId,
+        name: &'static str,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        self.registry
+            .add_required::<R>(component_id, name, removal_policy)
+    }
+
+    /// Add a dynamically identified required component to a registration.
+    ///
+    /// # Safety
+    ///
+    /// The caller must uphold [`ComponentRegistry::add_required_by_id`]'s
+    /// complete contract.
+    pub unsafe fn add_required_by_id(
+        &mut self,
+        component_id: ComponentTypeId,
+        required_id: ComponentTypeId,
+        name: &'static str,
+        default_fn: Option<DefaultFn>,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        // SAFETY: the caller supplies the required-component representation
+        // contract.
+        unsafe {
+            self.registry.add_required_by_id(
+                component_id,
+                required_id,
+                name,
+                default_fn,
+                removal_policy,
+            )
+        }
+    }
+
+    pub fn rebuild_required_by(&mut self) {
+        self.registry.rebuild_required_by();
+    }
+
+    pub fn register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+        let type_id = self.registry.register::<T>(name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed::<T>());
+        type_id
+    }
+
+    pub fn get_or_register<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let type_id = self.registry.get_or_register::<T>(name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed::<T>());
+        type_id
+    }
+
+    pub fn register_clone<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let type_id = self.registry.register_clone::<T>(name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
+        type_id
+    }
+
+    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let type_id = self.registry.get_or_register_clone::<T>(name);
+        let registration = if self
+            .registry
+            .get(type_id)
+            .expect("component was just registered")
+            .clone_fn
+            .is_some()
+        {
+            ColumnRegistration::typed_clonable::<T>()
+        } else {
+            ColumnRegistration::typed::<T>()
+        };
+        self.archetypes.register_column(type_id, registration);
+        type_id
+    }
+
+    /// Register a dynamically identified component and its raw column factory.
+    ///
+    /// # Safety
+    ///
+    /// The caller must uphold [`ComponentRegistry::register_by_id`]'s complete
+    /// representation and glue contract.
+    pub unsafe fn register_by_id(
+        &mut self,
+        type_id: ComponentTypeId,
+        layout: Layout,
+        drop_fn: Option<unsafe fn(*mut u8)>,
+        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        // SAFETY: the caller supplies the registry representation contract.
+        unsafe {
+            self.registry
+                .register_by_id(type_id, layout, drop_fn, clone_fn, name)
+        };
+        self.archetypes.register_column(
+            type_id,
+            ColumnRegistration::raw(type_id, layout, drop_fn, clone_fn),
+        );
+        type_id
+    }
+
+    /// Register a dynamic component if absent and record its raw factory.
+    ///
+    /// # Safety
+    ///
+    /// The caller must uphold
+    /// [`ComponentRegistry::get_or_register_by_id`]'s complete contract.
+    pub unsafe fn get_or_register_by_id(
+        &mut self,
+        type_id: ComponentTypeId,
+        layout: Layout,
+        drop_fn: Option<unsafe fn(*mut u8)>,
+        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        // SAFETY: the caller supplies the registry representation contract.
+        let registered = unsafe {
+            self.registry
+                .get_or_register_by_id(type_id, layout, drop_fn, clone_fn, name)
+        };
+        assert!(
+            self.registry
+                .get(registered)
+                .expect("component was just registered")
+                .byte_accessible,
+            "dynamic registration collided with a statically typed component"
+        );
+        let info = self
+            .registry
+            .get(registered)
+            .expect("component was just registered");
+        self.archetypes.register_column(
+            registered,
+            ColumnRegistration::raw(registered, info.layout, info.drop_fn, info.clone_fn),
+        );
+        registered
+    }
+}
+
+impl Deref for ComponentRegistryMut<'_> {
+    type Target = ComponentRegistry;
+
+    fn deref(&self) -> &Self::Target {
+        self.registry
+    }
+}
 
 #[derive(Clone)]
 struct ResolvedRequirement {
@@ -165,7 +340,7 @@ pub struct World {
     /// pointer: entity spawn, reserved-entity flush, despawn, and archetype
     /// migration (component add/remove). Growing a column reallocates it, but
     /// every column mutation flows through one of those four choke points
-    /// (`push_row`/`swap_remove_row`/`swap_remove_row_forget` have no other
+    /// (`push_row`/`swap_remove_row`/`transfer_row` have no other
     /// production callers), so bumping there covers growth too.
     ///
     /// This is a validity token for raw pointers cached across the FFI boundary
