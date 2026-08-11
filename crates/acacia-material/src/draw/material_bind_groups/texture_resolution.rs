@@ -158,6 +158,14 @@ impl MaterialBindGroupStore {
                 visit_asset_sources(material.texture_sources(), |source, color_space| {
                     insert_live_texture(&mut live_textures, source, color_space);
                 });
+                if let Some(material) = material
+                    .as_any()
+                    .downcast_ref::<crate::shader_graph::ShaderGraphMaterial>()
+                {
+                    for handle in material.textures().values() {
+                        insert_live_texture(&mut live_textures, Some(handle), TextureColorSpace::Srgb);
+                    }
+                }
             }
         }
         if let Some(authored) = users.authored {

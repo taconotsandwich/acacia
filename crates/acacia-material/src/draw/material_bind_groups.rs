@@ -4,6 +4,7 @@ use acacia_core::TextureColorSpace;
 
 use super::*;
 
+mod graph;
 mod object_materials;
 mod texture_resolution;
 
@@ -84,17 +85,25 @@ impl MaterialTextureKey {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum MaterialBindGroupSignature {
+    BuiltIn(MaterialGpuSignature),
+    Reflected(graph::ReflectedMaterialSignature),
+}
+
+#[derive(Clone, Debug)]
 struct MaterialBindGroupEntry {
-    buffer: GpuBufferId,
+    buffer: Option<GpuBufferId>,
     bind_group: GpuBindGroupId,
-    signature: MaterialGpuSignature,
+    layout: Option<GpuBindGroupLayoutId>,
+    signature: MaterialBindGroupSignature,
     last_used_frame: u64,
 }
 
 pub struct MaterialBindGroupStore {
     entries: HashMap<MaterialId, MaterialBindGroupEntry>,
     reported_unsupported_static: HashSet<MaterialId>,
+    reflected_layouts: Vec<(graph::ReflectedLayoutSignature, GpuBindGroupLayoutId)>,
     textures: HashMap<MaterialTextureKey, MaterialTextureEntry>,
     frame: u64,
 }
@@ -106,6 +115,7 @@ impl MaterialBindGroupStore {
         Self {
             entries: HashMap::new(),
             reported_unsupported_static: HashSet::new(),
+            reflected_layouts: Vec::new(),
             textures: HashMap::new(),
             frame: 0,
         }
@@ -145,15 +155,15 @@ impl MaterialBindGroupStore {
             return None;
         }
         let texture_bindings = self.resolve_pipeline_textures(material, gpu, textures, samplers, white_texture);
-        let signature = material.gpu_signature_for_textures(&texture_bindings, profiles);
+        let signature =
+            MaterialBindGroupSignature::BuiltIn(material.gpu_signature_for_textures(&texture_bindings, profiles));
 
         if let Some(bind_group) = self.cached_bind_group(material_id, &signature) {
             return Some(bind_group);
         }
 
         if let Some(entry) = self.entries.remove(&material_id) {
-            let _ = buffers.destroy(entry.buffer);
-            let _ = bind_groups.destroy_group(entry.bind_group);
+            Self::destroy_entry(entry, buffers, bind_groups);
         }
 
         let uniforms = material.gpu_uniforms(&texture_bindings, profiles)?;
@@ -163,8 +173,9 @@ impl MaterialBindGroupStore {
         self.entries.insert(
             material_id,
             MaterialBindGroupEntry {
-                buffer,
+                buffer: Some(buffer),
                 bind_group,
+                layout: None,
                 signature,
                 last_used_frame: self.frame,
             },
@@ -175,7 +186,7 @@ impl MaterialBindGroupStore {
     fn cached_bind_group(
         &mut self,
         material_id: MaterialId,
-        signature: &MaterialGpuSignature,
+        signature: &MaterialBindGroupSignature,
     ) -> Option<GpuBindGroupId> {
         let frame = self.frame;
         self.entries
@@ -209,8 +220,7 @@ impl MaterialBindGroupStore {
         let count = stale.len();
         for material in stale {
             if let Some(entry) = self.entries.remove(&material) {
-                let _ = buffers.destroy(entry.buffer);
-                let _ = bind_groups.destroy_group(entry.bind_group);
+                Self::destroy_entry(entry, buffers, bind_groups);
             }
         }
 
@@ -242,6 +252,13 @@ impl MaterialBindGroupStore {
         }
         let key = MaterialTextureKey::new(albedo.id(), TextureColorSpace::Srgb, &image);
         self.textures.get(&key).map(|entry| entry.texture)
+    }
+
+    fn destroy_entry(entry: MaterialBindGroupEntry, buffers: &mut BufferStore, bind_groups: &mut BindGroupStore) {
+        if let Some(buffer) = entry.buffer {
+            let _ = buffers.destroy(buffer);
+        }
+        let _ = bind_groups.destroy_group(entry.bind_group);
     }
 }
 

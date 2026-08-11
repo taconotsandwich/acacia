@@ -64,7 +64,7 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     let second_texture = GpuTextureId::from_bits((1_u64 << 32) | 1).unwrap();
     let initial_samplers = [first_sampler; 10];
     let initial_textures = [first_texture; 10];
-    let initial_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
+    let initial_gpu_signature = pbr_signature(&pbr_bindings(initial_textures, initial_samplers));
 
     let material_id = MaterialId(AssetId::new());
     let bind_group = GpuBindGroupId::PLACEHOLDER;
@@ -72,12 +72,14 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     store.entries.insert(
         material_id,
         MaterialBindGroupEntry {
-            buffer: GpuBufferId::PLACEHOLDER,
+            buffer: Some(GpuBufferId::PLACEHOLDER),
             bind_group,
-            signature: initial_signature,
+            layout: None,
+            signature: MaterialBindGroupSignature::BuiltIn(initial_gpu_signature),
             last_used_frame: 0,
         },
     );
+    let initial_signature = MaterialBindGroupSignature::BuiltIn(initial_gpu_signature);
     assert_eq!(
         store.cached_bind_group(material_id, &initial_signature),
         Some(bind_group)
@@ -85,7 +87,8 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
 
     let mut changed_samplers = initial_samplers;
     changed_samplers[2] = second_sampler;
-    let changed_signature = pbr_signature(&pbr_bindings(initial_textures, changed_samplers));
+    let changed_signature =
+        MaterialBindGroupSignature::BuiltIn(pbr_signature(&pbr_bindings(initial_textures, changed_samplers)));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_signature),
         None,
@@ -96,13 +99,14 @@ fn sampler_or_extension_texture_only_change_invalidates_same_id_cached_bind_grou
     unused_shared_slot_change[8] = second_sampler;
     let normalized_signature = pbr_signature(&pbr_bindings(initial_textures, unused_shared_slot_change));
     assert_eq!(
-        initial_signature, normalized_signature,
+        initial_gpu_signature, normalized_signature,
         "shared map slots must use their effective sampler identity"
     );
 
     let mut changed_textures = initial_textures;
     changed_textures[6] = second_texture;
-    let changed_texture_signature = pbr_signature(&pbr_bindings(changed_textures, initial_samplers));
+    let changed_texture_signature =
+        MaterialBindGroupSignature::BuiltIn(pbr_signature(&pbr_bindings(changed_textures, initial_samplers)));
     assert_eq!(
         store.cached_bind_group(material_id, &changed_texture_signature),
         None,
