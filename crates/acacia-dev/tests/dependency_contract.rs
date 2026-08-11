@@ -124,6 +124,35 @@ fn nothing_depends_on_the_editor_shell() {
 }
 
 #[test]
+fn editor_host_is_frontend_neutral() {
+    let metadata = metadata();
+    let nodes = node_index(metadata);
+    let names = name_index(metadata);
+    let root = workspace_member(metadata, "acacia-editor-host");
+    let closure = non_dev_closure(&root, &nodes, &names);
+
+    // This dependency-edge contract walks Cargo's workspace-wide resolve and pins the host's
+    // Slint-freedom and editor-shell-freedom. Winit is deliberately excluded: the shared
+    // runtime's workspace-unioned internal-window edge makes it unassertable by this method.
+    let offenders: BTreeMap<String, Vec<String>> = closure
+        .into_iter()
+        .filter(|(name, _)| {
+            name == "slint"
+                || name.starts_with("i-slint-")
+                || matches!(
+                    name.as_str(),
+                    "skia-safe" | "skia-bindings" | "femtovg" | "acacia-editor-shell"
+                )
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "acacia-editor-host must stay frontend-neutral and free of acacia-editor-shell, found: {}",
+        describe(&offenders)
+    );
+}
+
+#[test]
 fn editor_mcp_tests_request_only_the_fixture_editor_feature() {
     let metadata = metadata();
     let package_id = workspace_member(metadata, "acacia-editor-mcp");

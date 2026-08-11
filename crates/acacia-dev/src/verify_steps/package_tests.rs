@@ -13,9 +13,8 @@ fn dev_test_step() -> Step {
                 vec![
                     "editor_mcp_tests_request_only_the_fixture_editor_feature",
                     "runtime_facing_crates_exclude_the_editor",
-                ]
-            )
-            ,
+                ],
+            ),
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
