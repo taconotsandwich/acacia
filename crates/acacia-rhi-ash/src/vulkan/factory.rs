@@ -5,7 +5,10 @@ use acacia_rhi::{
     RhiResult, SharedSurfaceTarget,
 };
 
-use super::instance::{VulkanError, VulkanInstance};
+use super::{
+    device::VulkanDevice,
+    instance::{VulkanError, VulkanInstance},
+};
 
 pub struct AshBackendFactory {
     instance: OnceLock<Result<Arc<VulkanInstance>, VulkanError>>,
@@ -56,13 +59,10 @@ impl RhiBackendFactory for AshBackendFactory {
 
     fn open_device(&self, request: AdapterRequest) -> RhiFuture<'_, RhiResult<OpenedDevice>> {
         Box::pin(async move {
-            let adapters = self
-                .instance()?
-                .enumerate_adapters()
-                .map_err(|error| error.to_rhi_error())?;
-            let info = adapters
-                .into_iter()
-                .nth(request.adapter_index as usize)
+            let instance = self.instance()?;
+            let (physical_device, info) = instance
+                .advertised_adapter(request.adapter_index)
+                .map_err(|error| error.to_rhi_error())?
                 .ok_or(RhiError::AdapterNotFound {
                     backend: BackendId::VULKAN,
                     adapter_index: request.adapter_index,
@@ -72,8 +72,17 @@ impl RhiBackendFactory for AshBackendFactory {
                 &info.capabilities,
             );
             requirements.validate_against(&info.capabilities)?;
-            Err(RhiError::Unsupported {
-                operation: "Vulkan device creation",
+            let device = VulkanDevice::new(
+                instance,
+                physical_device,
+                info.clone(),
+                requirements.features,
+            )
+            .map_err(|error| error.to_rhi_error())?;
+
+            Ok(OpenedDevice {
+                adapter: info,
+                device: Arc::new(device),
             })
         })
     }

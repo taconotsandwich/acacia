@@ -28,6 +28,22 @@ impl VulkanInstance {
             .collect()
     }
 
+    pub(crate) fn advertised_adapter(
+        &self,
+        adapter_index: u32,
+    ) -> Result<Option<(vk::PhysicalDevice, AdapterInfo)>, VulkanError> {
+        let Ok(index) = usize::try_from(adapter_index) else {
+            return Ok(None);
+        };
+        let Some(physical_device) = self.advertised_physical_devices()?.into_iter().nth(index)
+        else {
+            return Ok(None);
+        };
+        let info = self.adapter_info(physical_device, adapter_index)?;
+
+        Ok(Some((physical_device, info)))
+    }
+
     pub(crate) fn advertised_physical_devices(
         &self,
     ) -> Result<Vec<vk::PhysicalDevice>, VulkanError> {
