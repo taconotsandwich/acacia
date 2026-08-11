@@ -66,7 +66,7 @@
 
 #![allow(clippy::result_large_err)]
 
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod core;
 
 // C ABI for the C# bridge. Off by default; see
@@ -76,22 +76,22 @@ pub mod ffi;
 
 // Game-layer modules.
 #[cfg(feature = "authority")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod authority;
 #[cfg(feature = "interest")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod interest;
 #[cfg(feature = "interpolation")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod interpolation;
 #[cfg(feature = "prediction")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod prediction;
 #[cfg(feature = "replication")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod replication;
 #[cfg(feature = "rpc")]
-#[deny(unsafe_code)]
+#[forbid(unsafe_code)]
 pub mod rpc;
 
 // -- Re-exports for the common surface --------------------------------------

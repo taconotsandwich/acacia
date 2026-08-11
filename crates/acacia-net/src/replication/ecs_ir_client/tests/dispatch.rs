@@ -237,7 +237,7 @@ fn dispatch_scope_invoke_then_reject_panics_after_one_commit() {
 fn managed_dispatch_without_scope_rejects_before_state_changes() {
     let mut fixture = Fixture::new();
     fixture.world.insert_resource(ScriptDispatcher {
-        dispatch_packet: Some(teardown_dispatch),
+        dispatch_packet: Some(teardown_dispatch()),
     });
     let batch = fixture.snapshot_batch(1);
 
