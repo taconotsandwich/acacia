@@ -7,9 +7,9 @@ use crate::{AshBackendAbi, VulkanEntryPointExtension};
 
 #[derive(Debug, Clone)]
 pub(super) struct NativeShaderEntry {
-    pub _abi: ShaderAbiEntry<VulkanEntryPointExtension>,
-    pub _bindings: Vec<ShaderBinding>,
-    pub _sampling_pairs: Vec<ShaderSamplingPair>,
+    pub abi: ShaderAbiEntry<VulkanEntryPointExtension>,
+    pub bindings: Vec<ShaderBinding>,
+    pub sampling_pairs: Vec<ShaderSamplingPair>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -208,9 +208,9 @@ pub(super) fn validate_spirv_module(
         sampling_pairs.sort_unstable();
         sampling_pairs.dedup();
         native_entries.push(NativeShaderEntry {
-            _abi: abi_entry.clone(),
-            _bindings: reflected_bindings,
-            _sampling_pairs: sampling_pairs,
+            abi: abi_entry.clone(),
+            bindings: reflected_bindings,
+            sampling_pairs,
         });
     }
     Ok(native_entries)

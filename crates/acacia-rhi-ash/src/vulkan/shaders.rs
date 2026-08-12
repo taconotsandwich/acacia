@@ -19,7 +19,7 @@ const SPIRV_HEADER_WORDS: usize = 5;
 
 pub(super) struct NativeShader {
     pub value: vk::ShaderModule,
-    pub _entry_points: Arc<[NativeShaderEntry]>,
+    pub entry_points: Arc<[NativeShaderEntry]>,
     owner: Arc<DeviceOwner>,
 }
 
@@ -168,7 +168,7 @@ impl VulkanDevice {
             .map_err(|error| shader_error("failed to create a Vulkan shader module", error))?;
         Ok(lock(&self.shaders).insert(NativeShader {
             value,
-            _entry_points: Arc::from(entry_points),
+            entry_points: Arc::from(entry_points),
             owner: Arc::clone(&self.owner),
         }))
     }
@@ -298,99 +298,99 @@ fn rejected(reason: impl Into<String>) -> RhiError {
 }
 
 #[cfg(test)]
-mod tests {
-    use acacia_rhi::{
-        GraphicsFeatures, ObjectHandle, RhiDevice, ShaderAbi, ShaderAbiEntry, ShaderArtifact,
-        ShaderEntryPointId, ShaderStage,
-    };
+pub(super) fn test_compute_shader_descriptor() -> ShaderDescriptor {
+    use acacia_rhi::{ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderEntryPointId, ShaderStage};
 
     use crate::{encode_ash_backend_abi, VulkanEntryPointExtension, VulkanTarget};
+
+    let abi = AshBackendAbi {
+        target: VulkanTarget {
+            api_version: [1, 1, 0],
+            spirv_version: [1, 3],
+        },
+        shader: ShaderAbi {
+            interface_digest: [3; 32],
+            entry_points: vec![ShaderAbiEntry {
+                id: ShaderEntryPointId::new(1, 1).unwrap(),
+                stage: ShaderStage::Compute,
+                emitted_symbol: "main".to_string(),
+                extension: VulkanEntryPointExtension {
+                    workgroup_size: Some([1, 1, 1]),
+                    workgroup_memory_size: 0,
+                    push_constant_size: None,
+                    bindings: Vec::new(),
+                    sized_bindings: Vec::new(),
+                    buffer_binding_requirements: Vec::new(),
+                    baked_constants: Vec::new(),
+                },
+            }],
+        },
+    };
+    let words = [
+        SPIRV_MAGIC,
+        0x0001_0300,
+        0,
+        5,
+        0,
+        0x0002_0011,
+        1,
+        0x0003_000e,
+        0,
+        1,
+        0x0005_000f,
+        5,
+        3,
+        0x6e69_616d,
+        0,
+        0x0006_0010,
+        3,
+        17,
+        1,
+        1,
+        1,
+        0x0002_0013,
+        1,
+        0x0003_0021,
+        2,
+        1,
+        0x0005_0036,
+        1,
+        3,
+        0,
+        2,
+        0x0002_00f8,
+        4,
+        0x0001_00fd,
+        0x0001_0038,
+    ];
+    let payload = words
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    ShaderDescriptor {
+        label: None,
+        package_digest: [1; 32],
+        artifact_digest: [2; 32],
+        interface_digest: [3; 32],
+        artifact: ShaderArtifact {
+            backend: BackendId::VULKAN,
+            format: ArtifactFormatId::SPIR_V,
+            payload: payload.into(),
+            backend_abi: encode_ash_backend_abi(&abi).unwrap().into(),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use acacia_rhi::{GraphicsFeatures, ObjectHandle, RhiDevice};
 
     use super::super::instance::VulkanInstance;
     use super::*;
 
-    fn descriptor() -> ShaderDescriptor {
-        let abi = AshBackendAbi {
-            target: VulkanTarget {
-                api_version: [1, 1, 0],
-                spirv_version: [1, 3],
-            },
-            shader: ShaderAbi {
-                interface_digest: [3; 32],
-                entry_points: vec![ShaderAbiEntry {
-                    id: ShaderEntryPointId::new(1, 1).unwrap(),
-                    stage: ShaderStage::Compute,
-                    emitted_symbol: "main".to_string(),
-                    extension: VulkanEntryPointExtension {
-                        workgroup_size: Some([1, 1, 1]),
-                        workgroup_memory_size: 0,
-                        push_constant_size: None,
-                        bindings: Vec::new(),
-                        sized_bindings: Vec::new(),
-                        buffer_binding_requirements: Vec::new(),
-                        baked_constants: Vec::new(),
-                    },
-                }],
-            },
-        };
-        let words = [
-            SPIRV_MAGIC,
-            0x0001_0300,
-            0,
-            5,
-            0,
-            0x0002_0011,
-            1,
-            0x0003_000e,
-            0,
-            1,
-            0x0005_000f,
-            5,
-            3,
-            0x6e69_616d,
-            0,
-            0x0006_0010,
-            3,
-            17,
-            1,
-            1,
-            1,
-            0x0002_0013,
-            1,
-            0x0003_0021,
-            2,
-            1,
-            0x0005_0036,
-            1,
-            3,
-            0,
-            2,
-            0x0002_00f8,
-            4,
-            0x0001_00fd,
-            0x0001_0038,
-        ];
-        let payload = words
-            .into_iter()
-            .flat_map(u32::to_le_bytes)
-            .collect::<Vec<_>>();
-        ShaderDescriptor {
-            label: None,
-            package_digest: [1; 32],
-            artifact_digest: [2; 32],
-            interface_digest: [3; 32],
-            artifact: ShaderArtifact {
-                backend: BackendId::VULKAN,
-                format: ArtifactFormatId::SPIR_V,
-                payload: payload.into(),
-                backend_abi: encode_ash_backend_abi(&abi).unwrap().into(),
-            },
-        }
-    }
-
     #[test]
     fn shader_preparation_holds_payload_target_and_identity_together() {
-        let descriptor = descriptor();
+        let descriptor = test_compute_shader_descriptor();
         let environment = ShaderEnvironment::new(
             GraphicsFeatures::IMMEDIATE_DATA,
             &vk::PhysicalDeviceFeatures::default(),
@@ -400,7 +400,7 @@ mod tests {
         );
         let (entries, words) =
             prepare_shader(&descriptor, vk::API_VERSION_1_2, &environment).unwrap();
-        assert_eq!(entries[0]._abi.emitted_symbol, "main");
+        assert_eq!(entries[0].abi.emitted_symbol, "main");
         assert_eq!(words[0], SPIRV_MAGIC);
 
         let mut wrong_backend = descriptor.clone();
@@ -542,7 +542,9 @@ mod tests {
             GraphicsFeatures::empty(),
         )
         .expect("the Vulkan logical device is created");
-        let shader = device.create_shader(&descriptor()).unwrap();
+        let shader = device
+            .create_shader(&test_compute_shader_descriptor())
+            .unwrap();
 
         device.destroy(ObjectHandle::Shader(shader)).unwrap();
     }

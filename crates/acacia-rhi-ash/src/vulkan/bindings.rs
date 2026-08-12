@@ -26,11 +26,11 @@ pub(super) struct NativeBindGroupLayout {
 
 pub(super) struct NativeBindGroup {
     pub _value: vk::DescriptorSet,
-    pub _layout: BindGroupLayoutHandle,
-    pub _entries: Arc<[BindGroupEntry]>,
-    pub _buffers: Vec<BufferHandle>,
-    pub _dynamic_bindings: Vec<DynamicBinding>,
-    pub _buffer_sizes: Vec<BoundBufferSizes>,
+    pub layout: BindGroupLayoutHandle,
+    pub entries: Arc<[BindGroupEntry]>,
+    pub buffers: Vec<BufferHandle>,
+    pub dynamic_bindings: Vec<DynamicBinding>,
+    pub buffer_sizes: Vec<BoundBufferSizes>,
     pool: vk::DescriptorPool,
     _resources: Vec<RetainedResource>,
     owner: Arc<DeviceOwner>,
@@ -201,11 +201,11 @@ impl VulkanDevice {
             .collect();
         Ok(lock(&self.bind_groups).insert(NativeBindGroup {
             _value: value,
-            _layout: descriptor.layout,
-            _entries: Arc::from(descriptor.entries.as_slice()),
-            _buffers: buffers,
-            _dynamic_bindings: dynamic_bindings,
-            _buffer_sizes: buffer_sizes,
+            layout: descriptor.layout,
+            entries: Arc::from(descriptor.entries.as_slice()),
+            buffers,
+            dynamic_bindings,
+            buffer_sizes,
             pool,
             _resources: resources,
             owner: Arc::clone(&self.owner),
@@ -488,7 +488,7 @@ fn descriptor_type(value: BindingType) -> vk::DescriptorType {
     }
 }
 
-fn shader_stages(value: ShaderStages) -> vk::ShaderStageFlags {
+pub(super) fn shader_stages(value: ShaderStages) -> vk::ShaderStageFlags {
     let mut stages = vk::ShaderStageFlags::empty();
     if value.contains(ShaderStages::VERTEX) {
         stages |= vk::ShaderStageFlags::VERTEX;

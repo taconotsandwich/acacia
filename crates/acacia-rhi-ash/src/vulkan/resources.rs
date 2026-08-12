@@ -40,15 +40,15 @@ pub(super) struct NativeTexture {
 pub(super) struct NativeTextureView {
     pub value: vk::ImageView,
     pub texture: TextureHandle,
-    pub _descriptor: Arc<TextureViewDescriptor>,
+    pub descriptor: Arc<TextureViewDescriptor>,
     pub texture_descriptor: Arc<TextureDescriptor>,
     pub format: TextureFormat,
     pub dimension: TextureViewDimension,
     pub aspect: TextureAspect,
-    pub _base_mip_level: u32,
+    pub base_mip_level: u32,
     pub mip_level_count: u32,
-    pub _base_array_layer: u32,
-    pub _array_layer_count: u32,
+    pub base_array_layer: u32,
+    pub array_layer_count: u32,
     _source: Arc<NativeTexture>,
     owner: Arc<DeviceOwner>,
 }
@@ -291,15 +291,15 @@ impl VulkanDevice {
         let native = NativeTextureView {
             value,
             texture,
-            _descriptor: Arc::new(descriptor.clone()),
+            descriptor: Arc::new(descriptor.clone()),
             texture_descriptor,
             format: validated.format,
             dimension: validated.dimension,
             aspect: descriptor.aspect,
-            _base_mip_level: descriptor.base_mip_level,
+            base_mip_level: descriptor.base_mip_level,
             mip_level_count: validated.mip_level_count,
-            _base_array_layer: descriptor.base_array_layer,
-            _array_layer_count: validated.array_layer_count,
+            base_array_layer: descriptor.base_array_layer,
+            array_layer_count: validated.array_layer_count,
             _source: source,
             owner: Arc::clone(&self.owner),
         };
@@ -389,6 +389,9 @@ impl VulkanDevice {
             }
             ObjectHandle::Sampler(handle) => drop(lock(&self.samplers).remove(handle)?),
             ObjectHandle::Shader(handle) => drop(lock(&self.shaders).remove(handle)?),
+            ObjectHandle::ComputePipeline(handle) => {
+                drop(lock(&self.compute_pipelines).remove(handle)?);
+            }
             ObjectHandle::BindGroup(handle) => drop(lock(&self.bind_groups).remove(handle)?),
             ObjectHandle::BindGroupLayout(handle) => {
                 drop(lock(&self.bind_group_layouts).remove(handle)?);

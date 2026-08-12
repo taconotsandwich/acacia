@@ -14,12 +14,14 @@ use super::{
     bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
+    pipelines::NativeComputePipeline,
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
 };
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
+    pub(super) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
     pub(super) bind_groups: Mutex<Table<NativeBindGroup>>,
     pub(super) shaders: Mutex<Table<NativeShader>>,
     pub(super) bind_group_layouts: Mutex<Table<NativeBindGroupLayout>>,
@@ -156,6 +158,7 @@ impl VulkanDevice {
 
         Ok(Self {
             api_gate: Mutex::new(()),
+            compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
             bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),
             shaders: Mutex::new(Table::new(ObjectKind::Shader, 5)),
             bind_group_layouts: Mutex::new(Table::new(ObjectKind::BindGroupLayout, 9)),

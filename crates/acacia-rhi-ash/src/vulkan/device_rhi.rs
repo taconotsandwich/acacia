@@ -65,11 +65,9 @@ impl RhiDevice for VulkanDevice {
 
     fn create_compute_pipeline(
         &self,
-        _descriptor: &ComputePipelineDescriptor,
+        descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan compute pipeline creation",
-        })
+        self.serialized(|| self.create_compute_pipeline_impl(descriptor))
     }
 
     fn create_query_set(&self, _descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
