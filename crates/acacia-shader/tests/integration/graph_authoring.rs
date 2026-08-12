@@ -501,3 +501,6 @@ mod defaults;
 
 #[path = "graph_authoring/lowering.rs"]
 mod lowering;
+
+#[path = "graph_authoring/palette.rs"]
+mod palette;
