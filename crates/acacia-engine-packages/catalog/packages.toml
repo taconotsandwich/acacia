@@ -376,7 +376,7 @@ editor_shell_feature_entries = ["dep:acacia-graph", "dep:acacia-graph-view", "ac
 [[packages]]
 id = "acacia-video"
 display_name = "Video"
-description = "Video assets, UI playback, lifecycle events, and audio routing."
+description = "FFmpeg-backed video assets, UI playback, lifecycle events, and audio routing."
 kind = "optional"
 domain = "feature"
 server_runtime_features = []

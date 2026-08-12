@@ -290,6 +290,18 @@ keys = ["project://assets/test.txt"]
     }
 
     assert_eq!(handle.get().unwrap().content, "hello");
+
+    handle.set_missing();
+    let retried = server.retry::<TextAsset>(id);
+    let start = std::time::Instant::now();
+    while retried.state() != HandleState::Loaded {
+        if start.elapsed() > std::time::Duration::from_secs(5) {
+            panic!("retry timed out");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(retried.get().unwrap().content, "hello");
 }
 
 #[test]

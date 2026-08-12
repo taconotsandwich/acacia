@@ -6,62 +6,71 @@
 //!   nodes, keeps a [`VideoPlayback`] per node in sync with its attributes
 //!   (`src`, `loop`, `autoplay`, `playback-speed`, `data-playing`), advances
 //!   the playback clock, and marks the node so the painter draws a quad.
-//! * [`video_ui_bind_system`] (PreRender) uploads the active playback's current
-//!   frame into the UI's background-image texture slot.
-//!
-//! Because the UI image pipeline currently exposes a single global texture slot
-//! ("MVP: single image"), only one `<video>` can be presented at a time. The
-//! `<video>` node attributes carry all control state, so no bespoke FFI is
-//! needed — C# drives playback through the existing attribute FFI.
+//! * [`video_ui_bind_system`] (PreRender) uploads each changed frame into that
+//!   surface's keyed UI texture.
 
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
-
-use acacia_app::Time;
-use acacia_core::AssetId;
-use acacia_ecs::{Resource, World};
-use acacia_gpu::GpuDevice;
-use acacia_loader::{AssetServer, Handle, HandleState};
-use acacia_ui::{DomNode, DomTree, UiDocumentStore};
-use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiGpuBuffers, UiPipelineRes, UiSurfaceRgbaUpload};
-use uuid::Uuid;
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::clip::VideoClip;
 use crate::decode::VideoFrame;
 use crate::events::{VideoEvent, VideoEventKind};
 use crate::instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 use crate::stream::StreamState;
+use acacia_app::Time;
+use acacia_core::AssetId;
+use acacia_ecs::{Resource, World};
+use acacia_loader::{AssetError, AssetServer, Handle, HandleState};
+use acacia_ui::{DomNode, UiDocumentStore};
+use acacia_ui_layout::DirtyFlags;
+use uuid::Uuid;
+
+pub use bind::video_ui_bind_system;
+pub(crate) use bind::VideoUiScratch;
+use bind::{restore_background, set_background_sentinel, video_sentinel};
+
+mod bind;
 
 /// Tag (lowercased by html5ever) of the video element.
 const VIDEO_TAG: &str = "video";
 
-#[derive(Debug, Default)]
-pub(crate) struct VideoUiScratch {
-    seen_surfaces: HashSet<SurfaceId>,
-    live_surface_keys: HashSet<u32>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SourceFingerprint {
+    len: u64,
+    modified: Option<SystemTime>,
 }
 
-impl Resource for VideoUiScratch {}
+#[derive(Clone, Debug)]
+struct FailedSource {
+    src: String,
+    fingerprint: Option<SourceFingerprint>,
+    attempts: u8,
+    retry_at: Instant,
+}
 
-impl VideoUiScratch {
-    pub(crate) fn new() -> Self {
-        Self::default()
+impl FailedSource {
+    fn capture(src: &str, attempts: u8) -> Self {
+        let multiplier = 1u32 << u32::from(attempts.min(5));
+        Self {
+            src: src.to_string(),
+            fingerprint: source_fingerprint(src),
+            attempts,
+            retry_at: Instant::now() + Duration::from_millis(250).saturating_mul(multiplier),
+        }
+    }
+
+    fn is_same_source(&self, src: &str) -> bool {
+        self.src == src && self.fingerprint == source_fingerprint(src)
     }
 }
 
-/// Per-surface streaming decode state for `<video>` surfaces whose clip is a
-/// [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) source.
-///
-/// The clock is advanced in [`ui_video_system`] (LateUpdate) and the frame is
-/// uploaded in [`video_ui_bind_system`] (PreRender), so the current frame must
-/// persist between the two systems. It lives here, keyed by [`SurfaceId`]
-/// (mirroring [`VideoState::playbacks`]); advancing the decoder in LateUpdate
-/// keeps decode work off the PreRender bind path.
+/// Per-surface FFmpeg workers, polled in `LateUpdate` and uploaded in
+/// `PreRender` without blocking either phase on decode work.
 #[derive(Default)]
 pub struct UiVideoStreams {
-    /// surface -> live streaming decode position
     map: HashMap<SurfaceId, StreamState>,
+    failures: HashMap<SurfaceId, FailedSource>,
 }
 
 impl Resource for UiVideoStreams {}
@@ -71,7 +80,6 @@ impl UiVideoStreams {
         Self::default()
     }
 
-    /// Number of live streaming decoders (for tests/introspection).
     pub fn len(&self) -> usize {
         self.map.len()
     }
@@ -80,36 +88,27 @@ impl UiVideoStreams {
         self.map.is_empty()
     }
 
-    /// The frame currently held for surface `id`'s streaming decode, if any.
     pub fn current_for(&self, id: SurfaceId) -> Option<&VideoFrame> {
         self.map.get(&id).and_then(|s| s.current())
     }
 
-    /// Drop streams for surfaces no longer present in `live` (dropping a
-    /// [`StreamState`] drops its decoder and deletes the decoder's temp file).
+    fn current_with_revision(&self, id: SurfaceId) -> Option<(&VideoFrame, u64)> {
+        let stream = self.map.get(&id)?;
+        Some((stream.current()?, stream.revision()))
+    }
+
     fn sweep(&mut self, live: &HashSet<SurfaceId>) {
         self.map.retain(|id, _| live.contains(id));
+        self.failures.retain(|id, _| live.contains(id));
     }
 }
 
-/// A stable, non-zero texture key for a video surface. The painter binds image
-/// batches by key, so each `<video>` node samples its own GPU texture. The top
-/// bit is set so video keys never collide with the static background-image slot
-/// (key 0). Collisions between distinct surfaces within a frame are
-/// astronomically unlikely and would only mis-route a texture, not crash.
-fn surface_key(id: SurfaceId) -> u32 {
-    let (entity, dom) = id;
-    let h = entity.index().wrapping_mul(2_654_435_761)
-        ^ entity.generation().wrapping_mul(2_246_822_519)
-        ^ dom.wrapping_mul(40_503);
-    0x8000_0000 | (h & 0x7fff_ffff)
-}
-
-/// The `background-image` sentinel for a video surface. Any non-empty CSS value
-/// makes the painter emit the node's quad; the `video:<key>` form additionally
-/// tells the paint pipeline which texture to bind.
-fn video_sentinel(key: u32) -> String {
-    format!("url(\"video:{key}\")")
+fn source_fingerprint(src: &str) -> Option<SourceFingerprint> {
+    let metadata = std::fs::metadata(src).ok()?;
+    Some(SourceFingerprint {
+        len: metadata.len(),
+        modified: metadata.modified().ok(),
+    })
 }
 
 fn attr<'a>(attrs: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -142,16 +141,71 @@ fn take_node_attr(node: &mut DomNode, key: &str) -> Option<String> {
     Some(node.attributes.remove(pos).1)
 }
 
-/// Resolve a `src` to a decoded clip handle by reading the file and decoding it
-/// synchronously through the registered `VideoClipLoader`.
-fn load_clip(server: &AssetServer, src: &str) -> Result<Handle<VideoClip>, String> {
+fn clear_transport_status(node: &mut DomNode) {
+    node.attributes
+        .retain(|(key, _)| key != "data-position" && key != "data-duration");
+}
+
+/// Resolve a catalog key first, with direct filesystem paths reserved for
+/// external/development sources that are not present in the catalog.
+fn load_clip(server: &AssetServer, src: &str) -> Result<(Handle<VideoClip>, bool), String> {
+    match server.load_key::<VideoClip>(src) {
+        Ok(handle) => {
+            let handle = if matches!(handle.state(), HandleState::Failed | HandleState::Missing) {
+                server.retry::<VideoClip>(handle.id())
+            } else {
+                handle
+            };
+            return Ok((handle, false));
+        }
+        Err(AssetError::NotFound(_)) => {}
+        Err(error) => return Err(format!("load video asset '{src}': {error}")),
+    }
+
     let bytes = std::fs::read(src).map_err(|e| format!("read '{src}': {e}"))?;
-    let id = AssetId::from_uuid(Uuid::new_v5(&Uuid::NAMESPACE_URL, src.as_bytes()));
+    let namespace = Uuid::new_v5(&Uuid::NAMESPACE_URL, b"acacia://runtime/video");
+    let id = AssetId::from_uuid(Uuid::new_v5(&namespace, &bytes));
     let handle = server.load_from_bytes::<VideoClip>(id, &bytes);
     if handle.state() == HandleState::Failed {
-        return Err(format!("decode '{src}' failed"));
+        let detail = handle
+            .error()
+            .map(|error| error.to_string())
+            .unwrap_or_else(|| "unknown loader error".to_string());
+        drop(handle);
+        server.release(id);
+        return Err(format!("decode '{src}' failed: {detail}"));
     }
-    Ok(handle)
+    Ok((handle, true))
+}
+
+#[cfg(feature = "audio")]
+type OptionalAudioState<'a> = Option<&'a acacia_audio::AudioState>;
+#[cfg(not(feature = "audio"))]
+type OptionalAudioState<'a> = ();
+
+fn remove_playback(
+    state: &mut VideoState,
+    id: SurfaceId,
+    server: &AssetServer,
+    audio_state: OptionalAudioState<'_>,
+) {
+    let Some(mut playback) = state.playbacks.remove(&id) else {
+        return;
+    };
+    #[cfg(feature = "audio")]
+    crate::audio_route::stop_audio(&mut playback, audio_state);
+    #[cfg(not(feature = "audio"))]
+    let _ = audio_state;
+    let asset_id = playback.clip.id();
+    let release_transient = playback.transient_asset
+        && !state
+            .playbacks
+            .values()
+            .any(|other| other.transient_asset && other.clip.id() == asset_id);
+    drop(playback);
+    if release_transient {
+        server.release(asset_id);
+    }
 }
 
 /// LateUpdate: reconcile `<video>` DOM nodes with their playbacks and advance
@@ -204,6 +258,8 @@ pub fn ui_video_system(world: &mut World) {
     let audio_state = audio_state_ptr.map(|p| unsafe { &*p });
     #[cfg(feature = "audio")]
     let audio_clock = audio_clock_ptr.map(|p| unsafe { &*p });
+    #[cfg(not(feature = "audio"))]
+    let audio_state = ();
 
     for (&entity, canvas) in store.iter_mut() {
         for i in 0..canvas.dom.nodes.len() {
@@ -212,6 +268,7 @@ pub fn ui_video_system(world: &mut World) {
             }
             let id: SurfaceId = (entity, i as u32);
             scratch.seen_surfaces.insert(id);
+            let surface_key = scratch.key_for(id);
 
             let attrs = &canvas.dom.nodes[i].attributes;
             let src = attr(attrs, "src").unwrap_or("").to_string();
@@ -219,33 +276,58 @@ pub fn ui_video_system(world: &mut World) {
             let autoplay = attr(attrs, "autoplay") == Some("true");
             let speed = attr(attrs, "playback-speed")
                 .and_then(|s| s.parse::<f32>().ok())
+                .filter(|speed| speed.is_finite())
                 .unwrap_or(1.0);
             let playing_attr = attr(attrs, "data-playing").map(str::to_owned);
 
             if src.is_empty() {
+                remove_playback(state, id, server, audio_state);
+                streams.map.remove(&id);
+                streams.failures.remove(&id);
+                scratch.uploaded_revisions.remove(&surface_key);
+                restore_background(&mut canvas.dom, i, id, &mut scratch.previous_backgrounds);
+                clear_transport_status(&mut canvas.dom.nodes[i]);
+                set_node_attr(
+                    &mut canvas.dom.nodes[i],
+                    "data-state",
+                    "stopped".to_string(),
+                );
                 continue;
             }
+
+            let failure_attempt = match streams.failures.get(&id) {
+                Some(failure) if failure.is_same_source(&src) => {
+                    if Instant::now() < failure.retry_at {
+                        continue;
+                    }
+                    failure.attempts.saturating_add(1)
+                }
+                _ => 0,
+            };
+            streams.failures.remove(&id);
 
             // (Re)create the playback when missing or when `src` changed.
             let needs_load = state.playbacks.get(&id).is_none_or(|pb| pb.src != src);
             if needs_load {
-                // A changed (or first-seen) src invalidates any existing stream
-                // for this surface; drop it so the compressed path below rebuilds
-                // a fresh decoder for the new clip.
                 streams.map.remove(&id);
+                streams.failures.remove(&id);
+                scratch.uploaded_revisions.remove(&surface_key);
+                remove_playback(state, id, server, audio_state);
                 match load_clip(server, &src) {
-                    Ok(handle) => {
+                    Ok((handle, transient_asset)) => {
                         let mut pb = VideoPlayback::new(handle, src.clone());
+                        pb.transient_asset = transient_asset;
                         if autoplay {
                             pb.state = PlaybackState::Playing;
-                            state.events.push(VideoEvent {
-                                entity,
-                                dom_index: i as u32,
-                                kind: VideoEventKind::Started,
-                            });
                         }
                         state.playbacks.insert(id, pb);
-                        set_background_sentinel(&mut canvas.dom, i, surface_key(id));
+                        set_background_sentinel(
+                            &mut canvas.dom,
+                            i,
+                            id,
+                            surface_key,
+                            &mut scratch.previous_backgrounds,
+                        );
                     }
                     Err(message) => {
                         state.events.push(VideoEvent {
@@ -254,113 +336,269 @@ pub fn ui_video_system(world: &mut World) {
                             kind: VideoEventKind::Error(message),
                         });
                         state.playbacks.remove(&id);
+                        streams
+                            .failures
+                            .insert(id, FailedSource::capture(&src, failure_attempt));
+                        restore_background(
+                            &mut canvas.dom,
+                            i,
+                            id,
+                            &mut scratch.previous_backgrounds,
+                        );
+                        clear_transport_status(&mut canvas.dom.nodes[i]);
+                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
                         continue;
                     }
                 }
             }
 
-            let Some(pb) = state.playbacks.get_mut(&id) else {
-                continue;
-            };
-            pb.looping = looping;
-            pb.speed = speed;
-            apply_play_state(
-                pb,
-                playing_attr.as_deref(),
-                entity,
-                i as u32,
-                &mut state.events,
-            );
+            let sentinel = video_sentinel(surface_key);
+            if state.playbacks.contains_key(&id)
+                && attr(&canvas.dom.nodes[i].attributes, "style:background-image")
+                    != Some(sentinel.as_str())
+            {
+                scratch.previous_backgrounds.remove(&id);
+                set_background_sentinel(
+                    &mut canvas.dom,
+                    i,
+                    id,
+                    surface_key,
+                    &mut scratch.previous_backgrounds,
+                );
+            }
 
-            if let Some(clip) = pb.clip.get() {
-                // One-shot seek request: apply, then clear the attribute. A
-                // seek also restarts the audio voice so the sound jumps to the
-                // new position rather than continuing from its old one.
-                if let Some(seek_str) = take_node_attr(&mut canvas.dom.nodes[i], "data-seek") {
-                    if let Ok(secs) = seek_str.parse::<f64>() {
-                        pb.seek(secs, &clip);
+            let mut playback_failed = false;
+            {
+                let Some(pb) = state.playbacks.get_mut(&id) else {
+                    continue;
+                };
+                let mut stream_seek = false;
+                pb.looping = looping;
+                pb.speed = speed.max(0.0);
+                apply_play_state(pb, playing_attr.as_deref());
+
+                match pb.clip.state() {
+                    HandleState::Failed | HandleState::Missing => {
+                        let detail = pb
+                            .clip
+                            .error()
+                            .map(|error| error.to_string())
+                            .unwrap_or_else(|| "video asset is missing".to_string());
+                        state.events.push(VideoEvent {
+                            entity,
+                            dom_index: i as u32,
+                            kind: VideoEventKind::Error(format!(
+                                "load video asset '{src}' failed: {detail}"
+                            )),
+                        });
+                        pb.state = PlaybackState::Stopped;
+                        playback_failed = true;
+                        streams
+                            .failures
+                            .insert(id, FailedSource::capture(&src, failure_attempt));
+                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
+                        #[cfg(feature = "audio")]
+                        crate::audio_route::stop_audio(pb, audio_state);
+                    }
+                    HandleState::NotLoaded | HandleState::Loading => {
+                        streams.map.remove(&id);
+                        scratch.uploaded_revisions.remove(&surface_key);
+                        #[cfg(feature = "audio")]
+                        crate::audio_route::stop_audio(pb, audio_state);
+                        clear_transport_status(&mut canvas.dom.nodes[i]);
+                        set_node_attr(
+                            &mut canvas.dom.nodes[i],
+                            "data-state",
+                            "loading".to_string(),
+                        );
+                        continue;
+                    }
+                    HandleState::Loaded => {}
+                }
+
+                if !playback_failed {
+                    let Some(clip) = pb.clip.get() else {
+                        continue;
+                    };
+                    if streams
+                        .map
+                        .get(&id)
+                        .is_some_and(|stream| !stream.matches_clip(&clip))
+                    {
+                        streams.map.remove(&id);
+                        scratch.uploaded_revisions.remove(&surface_key);
+                        #[cfg(feature = "audio")]
+                        crate::audio_route::stop_audio(pb, audio_state);
+                    }
+                    // Setting play after a completed non-looping run starts from
+                    // the beginning rather than immediately ending again.
+                    if pb.state == PlaybackState::Playing
+                        && clip.duration.is_finite()
+                        && clip.duration > 0.0
+                        && pb.clock >= clip.duration
+                    {
+                        pb.seek(0.0, clip.duration);
+                        stream_seek = true;
                         #[cfg(feature = "audio")]
                         crate::audio_route::reset_audio_after_seek(pb, audio_state);
                     }
-                    canvas.dom.mark_dirty(i as u32, DirtyFlags::PAINT_DIRTY);
-                }
 
-                // When the clip has an audio track and the audio engine is
-                // present, route the PCM and let the audio sample clock be the
-                // sync master; otherwise advance on the frame dt.
-                #[cfg(feature = "audio")]
-                let master_seconds = crate::audio_route::route_audio_and_master(
-                    pb,
-                    &clip,
-                    surface_key(id),
-                    audio_state,
-                    audio_clock,
-                );
-                #[cfg(not(feature = "audio"))]
-                let master_seconds: Option<f64> = None;
+                    if let Some(seek_str) = take_node_attr(&mut canvas.dom.nodes[i], "data-seek") {
+                        if let Ok(secs) = seek_str.parse::<f64>() {
+                            pb.seek(secs, clip.duration);
+                            stream_seek = true;
+                            #[cfg(feature = "audio")]
+                            crate::audio_route::reset_audio_after_seek(pb, audio_state);
+                        }
+                        canvas.dom.mark_dirty(i as u32, DirtyFlags::PAINT_DIRTY);
+                    }
 
-                for kind in pb.advance_synced(master_seconds, dt, &clip) {
-                    state.events.push(VideoEvent {
-                        entity,
-                        dom_index: i as u32,
-                        kind,
-                    });
-                }
+                    #[cfg(feature = "audio")]
+                    let master_seconds = crate::audio_route::route_audio_and_master(
+                        pb,
+                        &clip,
+                        surface_key,
+                        audio_state,
+                        audio_clock,
+                    );
+                    #[cfg(not(feature = "audio"))]
+                    let master_seconds: Option<f64> = None;
 
-                // A compressed clip streams on demand: advance its decoder to the
-                // playback clock here (LateUpdate) so the PreRender bind path only
-                // uploads the already-decoded current frame. Eager clips index
-                // their in-RAM frames and keep no stream.
-                if clip.frames().is_none() {
-                    let stream = match streams.map.entry(id) {
-                        Entry::Occupied(e) => Some(e.into_mut()),
-                        Entry::Vacant(v) => StreamState::for_clip(&clip).map(|s| v.insert(s)),
+                    let lifecycle = pb.advance_synced(master_seconds, dt, clip.duration);
+                    let ended = lifecycle
+                        .iter()
+                        .any(|kind| matches!(kind, VideoEventKind::Ended));
+                    for kind in lifecycle {
+                        state.events.push(VideoEvent {
+                            entity,
+                            dom_index: i as u32,
+                            kind,
+                        });
+                    }
+
+                    if ended {
+                        pb.started_emitted = false;
+                        set_node_attr(
+                            &mut canvas.dom.nodes[i],
+                            "data-playing",
+                            "false".to_string(),
+                        );
+                        #[cfg(feature = "audio")]
+                        crate::audio_route::stop_audio(pb, audio_state);
+                    }
+
+                    let stream_result = match streams.map.entry(id) {
+                        Entry::Occupied(mut entry) => {
+                            let stream = entry.get_mut();
+                            let request = if stream_seek {
+                                stream.seek_frame(pb.clock)
+                            } else {
+                                stream.poll_frame(pb.clock)
+                            };
+                            request.map(|_| stream.current().is_some())
+                        }
+                        Entry::Vacant(entry) => match StreamState::for_clip(clip.clone()) {
+                            Ok(mut stream) => {
+                                let result = stream
+                                    .poll_frame(pb.clock)
+                                    .map(|_| stream.current().is_some());
+                                if result.is_ok() {
+                                    entry.insert(stream);
+                                }
+                                result
+                            }
+                            Err(error) => Err(error),
+                        },
                     };
-                    if let Some(stream) = stream {
-                        stream.frame_at(pb.clock);
+                    match stream_result {
+                        Err(error) => {
+                            state.events.push(VideoEvent {
+                                entity,
+                                dom_index: i as u32,
+                                kind: VideoEventKind::Error(error.to_string()),
+                            });
+                            pb.state = PlaybackState::Stopped;
+                            playback_failed = true;
+                            streams.map.remove(&id);
+                            streams
+                                .failures
+                                .insert(id, FailedSource::capture(&src, failure_attempt));
+                            set_node_attr(
+                                &mut canvas.dom.nodes[i],
+                                "data-state",
+                                "error".to_string(),
+                            );
+                            #[cfg(feature = "audio")]
+                            crate::audio_route::stop_audio(pb, audio_state);
+                        }
+                        Ok(has_frame) => {
+                            if has_frame
+                                && pb.state == PlaybackState::Playing
+                                && !pb.started_emitted
+                            {
+                                state.events.push(VideoEvent {
+                                    entity,
+                                    dom_index: i as u32,
+                                    kind: VideoEventKind::Started,
+                                });
+                                pb.started_emitted = true;
+                            }
+                            let node = &mut canvas.dom.nodes[i];
+                            set_node_attr(node, "data-position", format!("{:.6}", pb.clock));
+                            set_node_attr(node, "data-duration", format!("{:.6}", clip.duration));
+                            set_node_attr(node, "data-state", state_str(pb.state).to_string());
+                        }
                     }
                 }
+            }
 
-                // Publish read-only status back to the DOM so the managed UI
-                // Video control can read it.
-                let node = &mut canvas.dom.nodes[i];
-                set_node_attr(node, "data-position", format!("{:.6}", pb.clock));
-                set_node_attr(node, "data-duration", format!("{:.6}", clip.duration));
-                set_node_attr(node, "data-state", state_str(pb.state).to_string());
+            if playback_failed {
+                remove_playback(state, id, server, audio_state);
+                scratch.uploaded_revisions.remove(&surface_key);
+                restore_background(&mut canvas.dom, i, id, &mut scratch.previous_backgrounds);
+                clear_transport_status(&mut canvas.dom.nodes[i]);
             }
         }
     }
 
-    // Drop playbacks (and their streams) whose `<video>` node disappeared.
-    state
+    let removed: Vec<SurfaceId> = state
         .playbacks
-        .retain(|id, _| scratch.seen_surfaces.contains(id));
+        .keys()
+        .filter(|id| !scratch.seen_surfaces.contains(id))
+        .copied()
+        .collect();
+    for id in removed {
+        remove_playback(state, id, server, audio_state);
+        let (entity, dom_index) = id;
+        if let Some(canvas) = store.get_mut(entity) {
+            if (dom_index as usize) < canvas.dom.nodes.len() {
+                restore_background(
+                    &mut canvas.dom,
+                    dom_index as usize,
+                    id,
+                    &mut scratch.previous_backgrounds,
+                );
+            }
+        }
+    }
     streams.sweep(&scratch.seen_surfaces);
+    scratch
+        .surface_keys
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch
+        .previous_backgrounds
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
     scratch.seen_surfaces.clear();
     world.insert_resource(scratch);
 }
 
-/// Apply the `data-playing` attribute to the transport state, emitting a
-/// `Started` event on a stopped -> playing transition.
-fn apply_play_state(
-    pb: &mut VideoPlayback,
-    playing_attr: Option<&str>,
-    entity: acacia_core::Entity,
-    dom_index: u32,
-    events: &mut Vec<VideoEvent>,
-) {
+/// Apply the `data-playing` command. `Started` is emitted only after the first
+/// frame is decoded successfully.
+fn apply_play_state(pb: &mut VideoPlayback, playing_attr: Option<&str>) {
     match playing_attr {
         Some("true") => {
             if pb.state != PlaybackState::Playing {
-                let was_stopped = pb.state == PlaybackState::Stopped;
                 pb.state = PlaybackState::Playing;
-                if was_stopped {
-                    events.push(VideoEvent {
-                        entity,
-                        dom_index,
-                        kind: VideoEventKind::Started,
-                    });
-                }
             }
         }
         Some("false") => {
@@ -371,104 +609,11 @@ fn apply_play_state(
         Some("stopped") => {
             pb.state = PlaybackState::Stopped;
             pb.clock = 0.0;
-            pb.current_index = 0;
+            pb.audio_loop_index = 0;
+            pb.started_emitted = false;
         }
         _ => {}
     }
-}
-
-/// Set the node's inline `background-image` to the keyed sentinel (so the
-/// painter emits its quad bound to this surface's texture) and mark it dirty so
-/// the style cascade picks it up.
-fn set_background_sentinel(dom: &mut DomTree, index: usize, key: u32) {
-    let attr_key = "style:background-image".to_string();
-    let sentinel = video_sentinel(key);
-    let node = &mut dom.nodes[index];
-    if node
-        .attributes
-        .iter()
-        .any(|(k, v)| *k == attr_key && *v == sentinel)
-    {
-        return;
-    }
-    if let Some(existing) = node.attributes.iter_mut().find(|(k, _)| *k == attr_key) {
-        existing.1 = sentinel;
-    } else {
-        node.attributes.push((attr_key, sentinel));
-    }
-    dom.mark_dirty(
-        index as u32,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
-}
-
-/// PreRender: upload every active playback's current frame into its own UI
-/// image texture slot, and release textures for surfaces that disappeared.
-pub fn video_ui_bind_system(world: &mut World) {
-    let state_ptr: *const VideoState = match world.get_resource::<VideoState>() {
-        Some(state) => state,
-        None => return,
-    };
-    let streams_ptr: *const UiVideoStreams = match world.get_resource::<UiVideoStreams>() {
-        Some(streams) => streams,
-        None => return,
-    };
-    let gpu_ptr: *const GpuDevice = match world.get_resource::<GpuDevice>() {
-        Some(gpu) => gpu,
-        None => return,
-    };
-    let pipeline_ptr: *const UiPipelineRes = match world.get_resource::<UiPipelineRes>() {
-        Some(pipeline) => pipeline,
-        None => return,
-    };
-    let mut scratch = world
-        .remove_resource::<VideoUiScratch>()
-        .unwrap_or_default();
-    scratch.live_surface_keys.clear();
-    let Some(buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
-        world.insert_resource(scratch);
-        return;
-    };
-
-    // SAFETY: VideoState, UiVideoStreams, GpuDevice, UiPipelineRes and
-    // UiGpuBuffers are distinct resources; only UiGpuBuffers is mutated.
-    let state = unsafe { &*state_ptr };
-    let streams = unsafe { &*streams_ptr };
-    let gpu = unsafe { &*gpu_ptr };
-    let pipeline_res = unsafe { &*pipeline_ptr };
-
-    for (&id, pb) in &state.playbacks {
-        let Some(clip) = pb.clip.get() else {
-            continue;
-        };
-        // Eager clips index their in-RAM frames; a compressed clip's current
-        // frame was decoded to the clock in `ui_video_system` and held in the
-        // per-surface stream state.
-        let frame = match clip.frames() {
-            Some(frames) => frames.get(pb.current_index),
-            None => streams.current_for(id),
-        };
-        let Some(frame) = frame else {
-            continue;
-        };
-        let key = surface_key(id);
-        scratch.live_surface_keys.insert(key);
-        if let Err(error) = buffers.upload_surface_rgba(
-            gpu,
-            pipeline_res,
-            UiSurfaceRgbaUpload {
-                key,
-                width: frame.width,
-                height: frame.height,
-                rgba: &frame.rgba,
-            },
-        ) {
-            tracing::warn!(%error, "failed to upload video UI surface");
-        }
-    }
-    buffers.clear_unused_surfaces(&scratch.live_surface_keys);
-    scratch.live_surface_keys.clear();
-    world.insert_resource(scratch);
 }
 
 #[cfg(test)]

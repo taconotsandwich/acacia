@@ -210,4 +210,33 @@ fn platform_build_validation_requires_concrete_platform_package() {
         err.to_string().contains("acacia-platform-fedora"),
         "unexpected error: {err}"
     );
+
+    let video_packages =
+        acacia_engine_packages::resolve_engine_packages(["acacia-video"]).unwrap();
+    let host = TargetPlatform::detect_native_host().unwrap();
+    validate_engine_package_target_support(host, &video_packages, ImportRole::Client).unwrap();
+    let err = validate_engine_package_target_support(
+        TargetPlatform::Web,
+        &video_packages,
+        ImportRole::Client,
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("native desktop builds only"));
+    validate_engine_package_target_support(
+        TargetPlatform::Web,
+        &video_packages,
+        ImportRole::Server,
+    )
+    .unwrap();
+
+    if host == TargetPlatform::Linux {
+        for alias in [
+            TargetPlatform::SteamOS,
+            TargetPlatform::Fedora,
+            TargetPlatform::Ubuntu,
+        ] {
+            validate_engine_package_target_support(alias, &video_packages, ImportRole::Client)
+                .unwrap();
+        }
+    }
 }

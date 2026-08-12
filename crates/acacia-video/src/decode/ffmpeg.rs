@@ -1,73 +1,116 @@
-//! Unified native decode backend built on `ffmpeg-next` (feature `codec-ffmpeg`).
+//! Sole video decode backend, built on `ffmpeg-next`.
 //!
-//! One backend demuxes a compressed container (WebM/MP4) and *streams* its AV1
-//! or H.264 video: the container stays open and each [`FfmpegDecoder::next_frame`]
-//! pulls the next packet, decodes it, and scales it to packed RGBA8 via
-//! libswscale on demand, so a clip need not materialize every frame at once.
-//! The accompanying Opus/AAC audio is still decoded eagerly up front (it is tiny
-//! and the mixer wants the whole PCM track), resampled to interleaved f32 by
-//! libswresample. This links FFmpeg's C libraries, so it is off by default; a
-//! plain build never sees it.
+//! FFmpeg demuxes every supported container, decodes audio once per clip, and
+//! streams video per presented surface. Frames are converted to packed RGBA8 by
+//! libswscale; audio is converted to interleaved f32 by libswresample.
 //!
-//! Bytes are handed to FFmpeg through a temp file (in-memory AVIO streaming is
-//! deferred to a later wave). The temp file is a decode buffer, not an authored
-//! asset; a RAII guard held *inside* the decoder deletes it once the decoder
-//! (and the container it keeps open) drops.
+//! Asset loaders provide bytes, while FFmpeg's safe Rust API opens paths. One
+//! shared temporary file therefore backs each loaded clip. Every surface opens
+//! that same file, and the final clip/decoder owner removes it automatically.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 
 use ffmpeg_next as ff;
 
-use super::{VideoAudioTrack, VideoCodec, VideoDecoder, VideoError, VideoFrame};
+use super::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
+use audio::{decode_all_audio, probe_audio_metadata};
+
+mod audio;
 
 /// Frame rate assumed when the container reports none (avoids a zero divide).
 const DEFAULT_FRAME_RATE: f32 = 30.0;
+
+static FFMPEG_INIT: OnceLock<Result<(), String>> = OnceLock::new();
 
 /// `Send` wrapper around libswscale's scaling context.
 ///
 /// `ffmpeg-next` marks its `Input`, codec `Context`, and resampling `Context` as
 /// `Send` but omits the scaling `Context` (an oversight). The wrapped
 /// `SwsContext` is a plain heap object touched only through `&mut self`, so
-/// transferring ownership across threads is sound; the [`VideoDecoder: Send`]
-/// bound requires it.
+/// transferring ownership across threads is sound; [`FfmpegDecoder`] owns it.
 struct SendScaler(ff::software::scaling::context::Context);
 
 // SAFETY: the scaler is accessed exclusively through `&mut` and never shared,
 // mirroring the crate's own `Send` impls for the sibling FFmpeg contexts.
 unsafe impl Send for SendScaler {}
 
-/// Deletes its path on drop, removing the transient decode file once the decoder
-/// (which keeps the container open on that path) is dropped.
-struct TempFileGuard {
+/// Shared compressed source backing one loaded clip and all of its decoders.
+#[derive(Debug)]
+pub(crate) struct FfmpegSource {
     path: PathBuf,
+    temporary: bool,
 }
 
-impl Drop for TempFileGuard {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+impl FfmpegSource {
+    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Arc<Self>, VideoError> {
+        init_ffmpeg()?;
+        let source = Arc::new(Self {
+            path: std::env::temp_dir()
+                .join(format!("acacia-video-{}.container", uuid::Uuid::new_v4())),
+            temporary: true,
+        });
+        std::fs::write(&source.path, bytes)
+            .map_err(|e| VideoError::Decode(format!("temporary video write: {e}")))?;
+        Ok(source)
+    }
+
+    pub(crate) fn from_path(path: &std::path::Path) -> Result<Arc<Self>, VideoError> {
+        init_ffmpeg()?;
+        let metadata = std::fs::metadata(path)
+            .map_err(|e| VideoError::Decode(format!("video source metadata: {e}")))?;
+        if !metadata.is_file() {
+            return Err(VideoError::Unsupported(
+                "video source is not a regular file".into(),
+            ));
+        }
+        if metadata.len() == 0 {
+            return Err(VideoError::Empty);
+        }
+        Ok(Arc::new(Self {
+            path: path.to_path_buf(),
+            temporary: false,
+        }))
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.path
     }
 }
 
-/// A lazily-streaming clip decoder: the container stays open and video frames are
-/// pulled/scaled on demand, while the audio track is decoded in full up front.
+impl Drop for FfmpegSource {
+    fn drop(&mut self) {
+        if self.temporary {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Lazily streaming FFmpeg decoder. Audio is optional because [`crate::VideoClip`]
+/// decodes and shares it once, while per-surface decoders only need video.
 pub struct FfmpegDecoder {
-    /// Input B: the container, kept open and positioned for lazy video pulls.
     ictx: ff::format::context::Input,
     video_index: usize,
     video_decoder: ff::decoder::Video,
     scaler: SendScaler,
+    source_format: ff::format::Pixel,
     /// Video stream time base (numerator / denominator) for pts conversion.
     tb_num: i32,
     tb_den: i32,
+    start_pts: i64,
     frame_rate: f32,
     duration: f64,
     width: u32,
     height: u32,
-    codec: VideoCodec,
-    frame_count: usize,
+    codec: String,
+    container: String,
+    frame_count: Option<usize>,
     /// Frames decoded but not yet handed out, in presentation order.
     staging: VecDeque<VideoFrame>,
+    /// Most recently decoded frame. It is held until the following PTS is known,
+    /// allowing variable-frame-rate clips to expose accurate frame durations.
+    pending: Option<VideoFrame>,
     /// Set once the demuxer is exhausted and the decoder has been flushed.
     eof: bool,
     /// Count of frames pushed to `staging`, used only for the pts fallback when
@@ -75,70 +118,59 @@ pub struct FfmpegDecoder {
     produced: usize,
     /// The full audio track, decoded eagerly up front.
     audio: Option<VideoAudioTrack>,
-    /// Deletes the temp file when the decoder (and its open container) drops.
-    _temp: TempFileGuard,
-}
-
-/// Owned audio decode state, built before the packet loop so it never borrows
-/// the input context. `samples` accumulates interleaved f32 PCM.
-struct AudioState {
-    index: usize,
-    decoder: ff::decoder::Audio,
-    resampler: ff::software::resampling::context::Context,
-    sample_rate: u32,
-    channels: u16,
-    samples: Vec<f32>,
+    audio_metadata: Option<VideoAudioMetadata>,
+    /// Keeps the shared temporary source alive while the demuxer has it open.
+    _source: Arc<FfmpegSource>,
 }
 
 impl FfmpegDecoder {
-    /// Decode a compressed container from memory. The bytes are written to a
-    /// unique temp file (cleaned up by [`TempFileGuard`]); the audio is decoded
-    /// eagerly from one input context, then a second context is kept open for
-    /// on-demand video pulls.
+    /// Open a clip from bytes, including its complete decoded audio track.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, VideoError> {
-        ff::init().map_err(|e| VideoError::Decode(format!("ffmpeg init: {e}")))?;
+        let source = FfmpegSource::from_bytes(bytes)?;
+        Self::from_source(source, true)
+    }
 
-        let path = std::env::temp_dir().join(format!("acacia-vid-{}.bin", uuid::Uuid::new_v4()));
-        // Install the cleanup guard before writing so the file is removed even
-        // if the write or decode fails; the guard then lives in the returned
-        // decoder, keeping the file alive as long as the container is open.
-        let temp = TempFileGuard { path: path.clone() };
-        std::fs::write(&path, bytes)
-            .map_err(|e| VideoError::Decode(format!("temp file write: {e}")))?;
+    pub(crate) fn from_source(
+        source: Arc<FfmpegSource>,
+        decode_audio: bool,
+    ) -> Result<Self, VideoError> {
+        init_ffmpeg()?;
 
-        // Input A: decode the whole audio track eagerly, then drop the context.
-        // Draining audio advances A to EOF, so video streams from a fresh B.
-        let audio = {
-            let ictx_audio = ff::format::input(&path)
-                .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
-            decode_all_audio(ictx_audio)?
-        };
-
-        // Input B: kept open, positioned at the start, for on-demand video pulls.
-        let ictx = ff::format::input(&path)
+        let ictx = ff::format::input(source.path())
             .map_err(|e| VideoError::Decode(format!("open input (video): {e}")))?;
         let container_secs = ictx.duration() as f64 / 1_000_000.0;
+        let container = ictx.format().name().to_string();
+        let audio_metadata = probe_audio_metadata(&ictx)?;
 
-        // Video metadata + codec parameters. `parameters()` returns owned data,
-        // so nothing here keeps borrowing `ictx` past the block.
-        let (video_index, codec, tb_num, tb_den, frame_rate, stream_frames, vparams) = {
+        let (
+            video_index,
+            codec,
+            tb_num,
+            tb_den,
+            start_pts,
+            frame_rate,
+            stream_frames,
+            stream_duration,
+            vparams,
+        ) = {
             let stream = ictx
                 .streams()
                 .best(ff::media::Type::Video)
                 .ok_or_else(|| VideoError::Unsupported("no video stream".into()))?;
             let params = stream.parameters();
-            let codec = match params.id() {
-                ff::codec::Id::AV1 => VideoCodec::Av1,
-                ff::codec::Id::H264 => VideoCodec::H264,
-                other => return Err(VideoError::Unsupported(format!("video codec {other:?}"))),
-            };
+            let codec = params.id().name().to_string();
             let tb = stream.time_base();
+            let start_pts = if stream.start_time() == ff::ffi::AV_NOPTS_VALUE {
+                0
+            } else {
+                stream.start_time()
+            };
             let afr = stream.avg_frame_rate();
             let frame_rate = if afr.denominator() == 0 {
                 DEFAULT_FRAME_RATE
             } else {
                 let r = afr.numerator() as f32 / afr.denominator() as f32;
-                if r == 0.0 {
+                if !r.is_finite() || r <= 0.0 {
                     DEFAULT_FRAME_RATE
                 } else {
                     r
@@ -149,8 +181,10 @@ impl FfmpegDecoder {
                 codec,
                 tb.numerator(),
                 tb.denominator(),
+                start_pts,
                 frame_rate,
                 stream.frames(),
+                stream.duration(),
                 params,
             )
         };
@@ -163,8 +197,14 @@ impl FfmpegDecoder {
             .map_err(|e| VideoError::Decode(format!("video decoder: {e}")))?;
         let width = video_decoder.width();
         let height = video_decoder.height();
+        if width == 0 || height == 0 {
+            return Err(VideoError::Unsupported(
+                "video stream has zero dimensions".into(),
+            ));
+        }
+        let source_format = video_decoder.format();
         let scaler = ff::software::scaling::context::Context::get(
-            video_decoder.format(),
+            source_format,
             width,
             height,
             ff::format::Pixel::RGBA,
@@ -174,53 +214,97 @@ impl FfmpegDecoder {
         )
         .map_err(|e| VideoError::Decode(format!("rgba scaler: {e}")))?;
 
-        let duration = if container_secs > 0.0 {
-            container_secs
+        let stream_secs = if stream_duration > 0 && tb_den != 0 {
+            stream_duration as f64 * tb_num as f64 / tb_den as f64
         } else {
-            stream_frames.max(0) as f64 / frame_rate as f64
+            0.0
         };
-        let frame_count = if stream_frames > 0 {
-            stream_frames as usize
+        let frame_count = (stream_frames > 0)
+            .then(|| usize::try_from(stream_frames).ok())
+            .flatten();
+        let duration = if container_secs.is_finite() && container_secs > 0.0 {
+            container_secs
+        } else if stream_secs.is_finite() && stream_secs > 0.0 {
+            stream_secs
         } else {
-            (duration * frame_rate as f64).round() as usize
+            frame_count.map_or(0.0, |count| count as f64 / f64::from(frame_rate))
+        };
+        let video_start_seconds = if tb_den == 0 {
+            0.0
+        } else {
+            start_pts as f64 * tb_num as f64 / tb_den as f64
         };
 
-        Ok(Self {
+        let mut decoder = Self {
             ictx,
             video_index,
             video_decoder,
             scaler: SendScaler(scaler),
+            source_format,
             tb_num,
             tb_den,
+            start_pts,
             frame_rate,
             duration,
             width,
             height,
             codec,
+            container,
             frame_count,
             staging: VecDeque::new(),
+            pending: None,
             eof: false,
             produced: 0,
-            audio,
-            _temp: temp,
-        })
+            audio: None,
+            audio_metadata,
+            _source: source,
+        };
+
+        // Probing must prove that the selected video stream can produce a real
+        // frame. Put it back so callers still observe the complete stream.
+        let first = decoder.next_frame()?.ok_or(VideoError::Empty)?;
+        decoder.staging.push_front(first);
+
+        if decode_audio {
+            let ictx_audio = ff::format::input(decoder._source.path())
+                .map_err(|e| VideoError::Decode(format!("open input (audio): {e}")))?;
+            decoder.audio = decode_all_audio(ictx_audio, video_start_seconds, duration)?;
+        }
+
+        Ok(decoder)
     }
 
     /// The codec label the container's video stream decoded as.
-    pub fn codec(&self) -> VideoCodec {
-        self.codec
+    pub fn codec(&self) -> &str {
+        &self.codec
+    }
+
+    /// FFmpeg demuxer name selected for the source container.
+    pub fn container(&self) -> &str {
+        &self.container
     }
 
     /// Drain every currently-decodable video frame, scaling each to packed RGBA
-    /// and pushing it onto the staging queue. `receive_frame` returning `Err`
-    /// means the decoder needs more input (EAGAIN) or hit EOF: stop draining.
+    /// and pushing it onto the staging queue.
     fn drain_into_staging(&mut self) -> Result<(), VideoError> {
         let mut decoded = ff::frame::Video::empty();
-        while self.video_decoder.receive_frame(&mut decoded).is_ok() {
+        loop {
+            match self.video_decoder.receive_frame(&mut decoded) {
+                Ok(()) => {}
+                Err(ff::Error::Other { errno }) if errno == ff::util::error::EAGAIN => break,
+                Err(ff::Error::Eof) => break,
+                Err(error) => {
+                    return Err(VideoError::Decode(format!("video receive_frame: {error}")))
+                }
+            }
+            self.update_scaler_for(&decoded)?;
+
             // Presentation timestamp from the decoded frame; fall back to a
             // synthesized index-based stamp when the container omits one.
             let pts = match decoded.pts() {
-                Some(ts) if self.tb_den != 0 => ts as f64 * self.tb_num as f64 / self.tb_den as f64,
+                Some(ts) if self.tb_den != 0 => {
+                    (ts - self.start_pts) as f64 * self.tb_num as f64 / self.tb_den as f64
+                }
                 _ => self.produced as f64 / self.frame_rate as f64,
             };
 
@@ -234,138 +318,117 @@ impl FfmpegDecoder {
             // Copy the meaningful `width * 4` bytes of each row to pack tightly.
             let stride = rgba_frame.stride(0);
             let src = rgba_frame.data(0);
-            let row_bytes = self.width as usize * 4;
-            let mut rgba = Vec::with_capacity(row_bytes * self.height as usize);
+            let row_bytes = usize::try_from(self.width)
+                .ok()
+                .and_then(|width| width.checked_mul(4))
+                .ok_or_else(|| VideoError::Decode("video frame row is too large".into()))?;
+            let rgba_len = row_bytes
+                .checked_mul(self.height as usize)
+                .ok_or_else(|| VideoError::Decode("video frame is too large".into()))?;
+            let mut rgba = Vec::new();
+            rgba.try_reserve_exact(rgba_len)
+                .map_err(|_| VideoError::Decode("video frame allocation is too large".into()))?;
             for row in 0..self.height as usize {
-                let start = row * stride;
-                rgba.extend_from_slice(&src[start..start + row_bytes]);
+                let start = row
+                    .checked_mul(stride)
+                    .ok_or_else(|| VideoError::Decode("video frame stride overflow".into()))?;
+                let end = start
+                    .checked_add(row_bytes)
+                    .ok_or_else(|| VideoError::Decode("video frame row overflow".into()))?;
+                let row = src.get(start..end).ok_or_else(|| {
+                    VideoError::Decode("scaled video frame has truncated row data".into())
+                })?;
+                rgba.extend_from_slice(row);
             }
 
-            self.staging.push_back(VideoFrame {
+            let frame = VideoFrame {
                 rgba,
                 width: self.width,
                 height: self.height,
                 pts,
-                duration: 1.0 / self.frame_rate as f64,
-            });
+                duration: 0.0,
+            };
+            if let Some(mut previous) = self.pending.replace(frame) {
+                let next_pts = self.pending.as_ref().expect("frame was inserted").pts;
+                previous.duration =
+                    positive_frame_duration(next_pts - previous.pts, self.frame_rate);
+                self.staging.push_back(previous);
+            }
             self.produced += 1;
         }
         Ok(())
     }
-}
 
-/// Decode the entire audio track from `ictx` (Input A), consuming the context.
-/// Returns `None` when the container carries no audio or produced no samples.
-fn decode_all_audio(
-    mut ictx: ff::format::context::Input,
-) -> Result<Option<VideoAudioTrack>, VideoError> {
-    let Some(mut audio) = build_audio_state(&ictx)? else {
-        return Ok(None);
-    };
-    for (stream, packet) in ictx.packets() {
-        if stream.index() == audio.index {
-            audio
-                .decoder
-                .send_packet(&packet)
-                .map_err(|e| VideoError::Decode(format!("audio send_packet: {e}")))?;
-            drain_audio(&mut audio)?;
+    fn finish_pending(&mut self) {
+        if let Some(mut frame) = self.pending.take() {
+            frame.duration = positive_frame_duration(frame.duration, self.frame_rate);
+            self.staging.push_back(frame);
         }
     }
-    audio
-        .decoder
-        .send_eof()
-        .map_err(|e| VideoError::Decode(format!("audio send_eof: {e}")))?;
-    drain_audio(&mut audio)?;
 
-    if audio.samples.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(VideoAudioTrack {
-            samples: audio.samples.into(),
-            sample_rate: audio.sample_rate,
-            channels: audio.channels,
-        }))
-    }
-}
-
-/// Build the audio decode state from the best audio stream, if any. Everything
-/// returned owns its state, so the caller can then mutably borrow `ictx` for the
-/// packet loop.
-fn build_audio_state(ictx: &ff::format::context::Input) -> Result<Option<AudioState>, VideoError> {
-    let Some(stream) = ictx.streams().best(ff::media::Type::Audio) else {
-        return Ok(None);
-    };
-    let index = stream.index();
-    let params = stream.parameters();
-    let decoder = ff::codec::context::Context::from_parameters(params)
-        .map_err(|e| VideoError::Decode(format!("audio codec context: {e}")))?
-        .decoder()
-        .audio()
-        .map_err(|e| VideoError::Decode(format!("audio decoder: {e}")))?;
-
-    let sample_rate = decoder.rate();
-    let channels = decoder.channels();
-    let layout = decoder.channel_layout();
-    // Target: interleaved f32 at the source rate/layout (Opus and AAC decode to
-    // planar f32, so a planar->packed resample is required regardless).
-    let resampler = ff::software::resampling::context::Context::get(
-        decoder.format(),
-        layout,
-        sample_rate,
-        ff::format::Sample::F32(ff::format::sample::Type::Packed),
-        layout,
-        sample_rate,
-    )
-    .map_err(|e| VideoError::Decode(format!("audio resampler: {e}")))?;
-
-    Ok(Some(AudioState {
-        index,
-        decoder,
-        resampler,
-        sample_rate,
-        channels,
-        samples: Vec::new(),
-    }))
-}
-
-/// Drain every currently-decodable audio frame, resampling each to interleaved
-/// f32 and appending it to the accumulator.
-fn drain_audio(audio: &mut AudioState) -> Result<(), VideoError> {
-    let mut decoded = ff::frame::Audio::empty();
-    while audio.decoder.receive_frame(&mut decoded).is_ok() {
-        let mut out = ff::frame::Audio::empty();
-        audio
-            .resampler
-            .run(&decoded, &mut out)
-            .map_err(|e| VideoError::Decode(format!("audio resample: {e}")))?;
-        // Packed output: plane 0 is the interleaved slice (samples * channels).
-        audio.samples.extend_from_slice(out.plane::<f32>(0));
-    }
-    Ok(())
-}
-
-impl VideoDecoder for FfmpegDecoder {
-    fn dimensions(&self) -> (u32, u32) {
+    /// Pixel dimensions of the decoded video stream.
+    pub fn dimensions(&self) -> (u32, u32) {
         (self.width, self.height)
     }
 
-    fn frame_rate(&self) -> f32 {
+    /// Nominal frame rate reported by the container.
+    pub fn frame_rate(&self) -> f32 {
         self.frame_rate
     }
 
-    fn duration(&self) -> f64 {
+    /// Clip duration in seconds.
+    pub fn duration(&self) -> f64 {
         self.duration
     }
 
-    fn frame_count(&self) -> usize {
+    /// Exact frame count when the container provides one.
+    pub fn frame_count(&self) -> Option<usize> {
         self.frame_count
     }
 
-    fn audio(&self) -> Option<VideoAudioTrack> {
+    /// Shared decoded audio track, when present.
+    pub fn audio(&self) -> Option<VideoAudioTrack> {
         self.audio.clone()
     }
 
-    fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
+    /// Audio stream metadata without requiring the PCM payload to be decoded.
+    pub fn audio_metadata(&self) -> Option<VideoAudioMetadata> {
+        self.audio_metadata.clone()
+    }
+
+    fn update_scaler_for(&mut self, decoded: &ff::frame::Video) -> Result<(), VideoError> {
+        let width = decoded.width();
+        let height = decoded.height();
+        let format = decoded.format();
+        if width == 0 || height == 0 {
+            return Err(VideoError::Decode(
+                "decoded video frame has zero dimensions".into(),
+            ));
+        }
+        if width == self.width && height == self.height && format == self.source_format {
+            return Ok(());
+        }
+
+        self.scaler = SendScaler(
+            ff::software::scaling::context::Context::get(
+                format,
+                width,
+                height,
+                ff::format::Pixel::RGBA,
+                width,
+                height,
+                ff::software::scaling::flag::Flags::BILINEAR,
+            )
+            .map_err(|e| VideoError::Decode(format!("rgba scaler reconfigure: {e}")))?,
+        );
+        self.source_format = format;
+        self.width = width;
+        self.height = height;
+        Ok(())
+    }
+
+    /// Decode and return the next frame in presentation order.
+    pub fn next_frame(&mut self) -> Result<Option<VideoFrame>, VideoError> {
         loop {
             if let Some(frame) = self.staging.pop_front() {
                 return Ok(Some(frame));
@@ -374,134 +437,74 @@ impl VideoDecoder for FfmpegDecoder {
                 return Ok(None);
             }
 
-            // Read one packet. The demuxer's read cursor lives in the
-            // AVFormatContext, so a fresh iterator each call still advances
-            // through the stream; only the owned video packet (if any) escapes
-            // the block, so the borrowing `Stream` is dropped before we touch
-            // the decoder.
-            let (video_packet, reached_eof) = {
-                let vindex = self.video_index;
-                let mut packets = self.ictx.packets();
-                match packets.next() {
-                    Some((stream, packet)) => {
-                        if stream.index() == vindex {
-                            (Some(packet), false)
-                        } else {
-                            (None, false)
-                        }
-                    }
-                    None => (None, true),
+            let mut packet = ff::Packet::empty();
+            match packet.read(&mut self.ictx) {
+                Ok(()) if packet.stream() == self.video_index => {
+                    self.video_decoder
+                        .send_packet(&packet)
+                        .map_err(|e| VideoError::Decode(format!("video send_packet: {e}")))?;
+                    self.drain_into_staging()?;
                 }
-            };
-
-            if let Some(packet) = video_packet {
-                self.video_decoder
-                    .send_packet(&packet)
-                    .map_err(|e| VideoError::Decode(format!("video send_packet: {e}")))?;
-                self.drain_into_staging()?;
-            } else if reached_eof {
-                self.video_decoder
-                    .send_eof()
-                    .map_err(|e| VideoError::Decode(format!("video send_eof: {e}")))?;
-                self.eof = true;
-                self.drain_into_staging()?;
+                Ok(()) => {}
+                Err(ff::Error::Eof) => {
+                    self.video_decoder
+                        .send_eof()
+                        .map_err(|e| VideoError::Decode(format!("video send_eof: {e}")))?;
+                    self.drain_into_staging()?;
+                    self.finish_pending();
+                    self.eof = true;
+                }
+                Err(error) => return Err(VideoError::Decode(format!("video demux read: {error}"))),
             }
         }
     }
 
-    fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+    /// Reposition to the nearest keyframe at or before `time` seconds.
+    pub fn seek(&mut self, time: f64) -> Result<(), VideoError> {
+        if !time.is_finite() {
+            return Err(VideoError::Decode("seek time must be finite".into()));
+        }
         let clamped = time.clamp(0.0, self.duration);
-        let ts_micros = (clamped * 1_000_000.0) as i64;
-        // `avformat_seek_file(-1, i64::MIN, ts, ts, 0)`: the nearest keyframe at
-        // or before `ts` (in AV_TIME_BASE microseconds). `RangeToInclusive` is
-        // not one of the crate's `Range` impls, so the exclusive `..ts` form is
-        // used with `ts` supplied separately.
+        let start_seconds = if self.tb_den == 0 {
+            0.0
+        } else {
+            self.start_pts as f64 * self.tb_num as f64 / self.tb_den as f64
+        };
+        let timestamp = (start_seconds + clamped) * 1_000_000.0;
+        if !timestamp.is_finite() || timestamp < i64::MIN as f64 || timestamp > i64::MAX as f64 {
+            return Err(VideoError::Decode("seek timestamp is out of range".into()));
+        }
+        let ts_micros = timestamp.round() as i64;
         self.ictx
             .seek(ts_micros, ..ts_micros)
             .map_err(|e| VideoError::Decode(format!("seek: {e}")))?;
         self.video_decoder.flush();
         self.staging.clear();
+        self.pending = None;
         self.eof = false;
+        self.produced = (clamped * f64::from(self.frame_rate)).floor() as usize;
         Ok(())
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+fn init_ffmpeg() -> Result<(), VideoError> {
+    FFMPEG_INIT
+        .get_or_init(|| {
+            ff::init().map_err(|error| format!("ffmpeg init: {error}"))?;
+            ff::util::log::set_level(ff::util::log::Level::Error);
+            Ok(())
+        })
+        .clone()
+        .map_err(VideoError::Decode)
+}
 
-    const WEBM: &[u8] = include_bytes!("fixtures/tiny_av1_opus.webm");
-    const MP4: &[u8] = include_bytes!("fixtures/tiny_av1_aac.mp4");
-
-    #[test]
-    fn decodes_av1_opus_webm() {
-        let mut decoder = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
-        assert_eq!(decoder.dimensions(), (64, 64));
-        assert_eq!(decoder.codec(), VideoCodec::Av1);
-
-        let audio = decoder.audio().expect("webm carries Opus audio");
-        assert_eq!(audio.sample_rate, 48_000);
-        assert!(audio.channels >= 1);
-        assert!(!audio.samples.is_empty());
-
-        let frames = decoder.collect_frames().expect("frames drain");
-        assert_eq!(frames.len(), 6);
-        assert_eq!(frames[0].rgba.len(), 64 * 64 * 4);
-        assert_eq!(frames[0].rgba[3], 255, "opaque alpha");
-    }
-
-    #[test]
-    fn decodes_av1_aac_mp4() {
-        let mut decoder = FfmpegDecoder::from_bytes(MP4).expect("mp4 decodes");
-        assert_eq!(decoder.dimensions(), (64, 64));
-        assert_eq!(decoder.codec(), VideoCodec::Av1);
-
-        let audio = decoder.audio().expect("mp4 carries AAC audio");
-        assert_eq!(audio.sample_rate, 48_000);
-        assert!(audio.channels >= 1);
-        assert!(!audio.samples.is_empty());
-
-        let frames = decoder.collect_frames().expect("frames drain");
-        assert_eq!(frames.len(), 6);
-        assert_eq!(frames[0].rgba.len(), 64 * 64 * 4);
-        assert_eq!(frames[0].rgba[3], 255, "opaque alpha");
-    }
-
-    #[test]
-    fn streams_all_frames() {
-        let mut decoder = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
-        let mut count = 0usize;
-        let mut first_len = 0usize;
-        while let Some(frame) = decoder.next_frame().expect("pull frame") {
-            if count == 0 {
-                first_len = frame.rgba.len();
-            }
-            count += 1;
-        }
-        assert_eq!(count, 6);
-        assert_eq!(first_len, 64 * 64 * 4);
-    }
-
-    #[test]
-    fn seek_repositions() {
-        let mut decoder = FfmpegDecoder::from_bytes(WEBM).expect("webm decodes");
-        decoder.seek(0.0).expect("seek to start");
-        let first = decoder.next_frame().expect("pull").expect("frame at start");
-        assert!(first.pts < 0.05, "first frame near t=0, got {}", first.pts);
-
-        // `collect_frames` rewinds to the start, so it still drains all frames.
-        let frames = decoder.collect_frames().expect("drain from start");
-        assert_eq!(frames.len(), 6);
-    }
-
-    #[test]
-    fn collect_frames_drains() {
-        let mut decoder = FfmpegDecoder::from_bytes(MP4).expect("mp4 decodes");
-        assert_eq!(decoder.collect_frames().expect("drain").len(), 6);
-    }
-
-    #[test]
-    fn rejects_garbage() {
-        assert!(FfmpegDecoder::from_bytes(b"not a video at all").is_err());
+fn positive_frame_duration(duration: f64, frame_rate: f32) -> f64 {
+    if duration.is_finite() && duration > 0.0 {
+        duration
+    } else {
+        1.0 / f64::from(frame_rate.max(f32::EPSILON))
     }
 }
+
+#[cfg(test)]
+mod tests;

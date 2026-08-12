@@ -214,41 +214,56 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<Image> {
 }
 
 /// Whether `asset` is a video clip whose poster frame can be decoded: the
-/// importer-assigned `VideoClip` kind, or a recognized source container by
-/// extension (`.avi`, or a `.gif` decoded as a clip) before the asset DB has
-/// stamped the kind.
+/// importer-assigned `VideoClip` kind, or an FFmpeg-supported project video
+/// extension before the asset DB has stamped the kind.
 ///
 /// This intentionally differs from the inspector's clip-preview gate on `.gif`:
 /// a `.gif` is owned by the image importer (its kind resolves to `Sprite`, never
 /// `VideoClip`), so the inspector treats it as an image, but `is_image_path`
-/// excludes `.gif`, so admitting it here is what gives an animated GIF a
-/// first-frame poster thumbnail instead of a bare glyph. Baked `.acaciadata`
-/// output is not matched by extension and is caught by the `VideoClip` kind
-/// check above.
+/// excludes `.gif`, so admitting it here gives an animated GIF a first-frame
+/// poster thumbnail instead of a bare glyph.
 pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
     if kind == "VideoClip" {
         return true;
     }
     let path = path.split('#').next().unwrap_or(path);
+    path.rsplit('.')
+        .next()
+        .map(str::to_ascii_lowercase)
+        .is_some_and(|extension| is_video_extension(&extension))
+}
+
+#[cfg(feature = "editor-package-acacia-video")]
+fn is_video_extension(extension: &str) -> bool {
+    acacia_video::VIDEO_LOADER_EXTENSIONS.contains(&extension)
+}
+
+#[cfg(not(feature = "editor-package-acacia-video"))]
+fn is_video_extension(extension: &str) -> bool {
     matches!(
-        path.rsplit('.')
-            .next()
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("avi" | "gif")
+        extension,
+        "avi"
+            | "flv"
+            | "gif"
+            | "m2ts"
+            | "m4v"
+            | "mkv"
+            | "mov"
+            | "mp4"
+            | "mpeg"
+            | "mpg"
+            | "ogv"
+            | "webm"
+            | "wmv"
     )
 }
 
-/// Decode a clip's first frame into a clamped thumbnail. The decoders bake the
-/// whole clip up front (no cheap single-frame seek yet), so this is gated to
-/// cache misses; a future streaming decoder would make poster extraction cheap.
+/// Decode a clip's first frame through FFmpeg into a clamped thumbnail.
 #[cfg(feature = "editor-package-acacia-video")]
 fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
     let source = asset_path.split('#').next().unwrap_or(asset_path);
     let full = project_asset_source_path(project_path, source);
-    let bytes = std::fs::read(&full).ok()?;
-    let clip = acacia_video::VideoClip::from_bytes(&bytes).ok()?;
-    let frame = clip.poster_frame()?;
+    let frame = acacia_video::VideoClip::poster_frame_from_path(&full).ok()?;
     if frame.width == 0
         || frame.height == 0
         || frame.rgba.len() != (frame.width as usize) * (frame.height as usize) * 4
@@ -365,13 +380,11 @@ mod tests {
     #[test]
     fn is_video_asset_matches_kind_and_container_extensions() {
         assert!(is_video_asset("VideoClip", "videos/intro.avi"));
-        // Baked output is admitted via the VideoClip kind, never by extension.
-        assert!(is_video_asset("VideoClip", "videos/intro.acaciadata"));
+        assert!(is_video_asset("VideoClip", "videos/intro.cache"));
         assert!(is_video_asset("Unknown", "clips/loop.GIF"));
         assert!(is_video_asset("Unknown", "footage/scene.avi"));
-        // `.avid` is a phantom: the importer never emits it (the magic `AVID` is
-        // content, not a file extension), so it is not a video source by name.
-        assert!(!is_video_asset("Unknown", "cache/clip.avid"));
+        assert!(is_video_asset("Unknown", "footage/scene.MP4"));
+        assert!(is_video_asset("Unknown", "footage/scene.mkv"));
         assert!(!is_video_asset("Texture", "textures/hero.png"));
         assert!(!is_video_asset("Mesh", "model.glb#mesh/Main"));
     }

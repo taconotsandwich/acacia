@@ -140,6 +140,20 @@ impl AssetServer {
         Ok(self.load::<T>(id))
     }
 
+    /// Retry a failed or missing catalog asset while preserving its shared
+    /// handle identity. Loaded and in-flight handles are returned unchanged.
+    pub fn retry<T: Asset>(&self, id: AssetId) -> Handle<T> {
+        let handle = self.load::<T>(id);
+        if handle.prepare_retry() {
+            self.eviction_pool
+                .lock()
+                .expect("eviction_pool lock poisoned")
+                .remove(id);
+            self.start_load::<T>(&handle);
+        }
+        handle
+    }
+
     /// Load an asset by canonical `project://` URI, resolving it against
     /// `project_root`, then load the bytes synchronously.
     #[cfg(feature = "development")]

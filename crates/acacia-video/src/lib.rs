@@ -1,13 +1,12 @@
 //! Video playback for the Acacia engine.
 //!
-//! Decodes video to RGBA frames behind a codec-agnostic [`decode::VideoDecoder`]
-//! seam and presents them through a `<Video>` UI element.
+//! FFmpeg demuxes and decodes compressed clips on demand. Decoded RGBA frames
+//! are presented through keyed `<Video>` UI textures; decoded PCM is routed to
+//! the audio mixer when the `audio` feature is enabled.
 //!
 //! # Capabilities
-//! * **Codecs (pure Rust, no C dependencies, CI-safe everywhere):** animated
-//!   **GIF** ([`decode::gif::GifDecoder`]) and **Motion-JPEG in AVI**
-//!   ([`decode::avi::AviDecoder`]), the latter with full color and an optional
-//!   PCM audio track. The loader content-sniffs the container.
+//! * **One backend:** FFmpeg handles container probing, metadata, video, audio,
+//!   scaling, resampling, and seeking for every clip.
 //! * **Multiple simultaneous videos** — each `<Video>` element samples its own
 //!   GPU texture (the UI image pipeline binds per-node texture keys).
 //! * **Full transport:** play / pause / stop / **loop** / **playback speed** /
@@ -15,24 +14,10 @@
 //!   read-back, driven by `<Video>` element attributes (feature `ui`).
 //! * **Audio + A/V sync** (feature `audio`, default on): a clip's PCM is routed
 //!   to the `acacia-audio` mixer and the video frame is locked to the audio
-//!   sample clock so it can never drift ([`av_sync`]).
-//!
-//! * **Compressed containers** (feature `codec-ffmpeg`, off by default): **AV1**
-//!   and **H.264** video plus **Opus**/**AAC** audio in **WebM**/**MP4**,
-//!   demuxed and decoded through the `ffmpeg-next` binding to FFmpeg's C
-//!   libraries and fed into the same [`decode::VideoDecoder`] seam. Off by
-//!   default so a plain build links no FFmpeg.
-//!
-//! # Remaining work
-//! * Whole clips are decoded up front; a streaming/threaded decoder would plug
-//!   into the same [`decode::VideoDecoder`] seam for very large videos.
-//! * VP9 (its Rust bindings need `nasm`) and platform hardware decoders (which
-//!   need their target-OS SDKs) would extend the same seam.
+//!   sample clock so sound and video share one transport clock.
 
 #[cfg(feature = "audio")]
 pub(crate) mod audio_route;
-pub mod av_sync;
-pub mod baked;
 pub mod clip;
 pub mod decode;
 pub mod events;
@@ -43,10 +28,11 @@ pub mod stream;
 #[cfg(feature = "ui")]
 pub mod ui;
 
-pub use av_sync::{decide, target_index, SyncAction};
-pub use baked::{parse_baked, write_baked, BAKED_MAGIC, BAKED_VIDEO_V1};
-pub use clip::{VideoClip, VideoClipLoader, VideoSource};
-pub use decode::{frame_index_at, VideoAudioTrack, VideoCodec, VideoDecoder, VideoFrame};
+pub use clip::{
+    VideoClip, VideoClipLoader, VideoMetadata, IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS,
+};
+pub use decode::ffmpeg::FfmpegDecoder;
+pub use decode::{VideoAudioMetadata, VideoAudioTrack, VideoError, VideoFrame};
 pub use events::{VideoEvent, VideoEventKind};
 pub use instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 pub use plugin::VideoPlugin;
@@ -56,6 +42,3 @@ pub use stream::StreamState;
 
 #[cfg(feature = "ui")]
 pub use ui::{ui_video_system, video_ui_bind_system, UiVideoStreams};
-
-#[cfg(feature = "codec-ffmpeg")]
-pub use decode::ffmpeg::FfmpegDecoder;

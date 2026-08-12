@@ -1,136 +1,298 @@
-//! Per-surface streaming decode state (feature `ui`).
+//! Per-surface FFmpeg decode state.
 //!
-//! A [`VideoSource::Compressed`](crate::clip::VideoSource::Compressed) clip keeps
-//! only its raw container bytes; its frames are decoded on demand. A
-//! [`StreamState`] holds one decoder open for one presented surface and tracks the
-//! single currently-presentable frame, decoding forward (or re-seeking backward)
-//! to match the playback clock each tick. There is no background thread: the
-//! frame matching the clock is pulled inline on the surface's update, holding only
-//! the current frame (KISS; a threaded/prefetch decoder can plug into the same
-//! [`VideoDecoder`] seam later if measurement calls for it).
+//! Each presented surface owns one decoder worker and one current RGBA frame.
+//! `PreRender` only uploads a ready frame.
 
-use std::sync::Mutex;
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::JoinHandle;
 
-use crate::clip::{VideoClip, VideoSource};
-use crate::decode::{VideoDecoder, VideoFrame};
+use crate::clip::VideoClip;
+use crate::decode::ffmpeg::FfmpegDecoder;
+use crate::decode::{VideoError, VideoFrame};
 
-/// A live streaming decode position for one presented surface. Holds the decoder
-/// open and the single currently-presentable frame; [`StreamState::frame_at`]
-/// decodes forward (or re-seeks backward) to match the playback clock.
-///
-/// The decoder is behind a [`Mutex`] purely so this state is `Sync` (a
-/// [`VideoDecoder`] is `Send` but not `Sync`, and an ECS resource must be both).
-/// It is only ever accessed through `&mut self`, so the lock is never contended;
-/// [`Mutex::get_mut`] hands out the decoder without locking.
+const REQUEST_QUEUE_CAPACITY: usize = 1;
+const DECODED_QUEUE_CAPACITY: usize = 2;
+
+/// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    decoder: Mutex<Box<dyn VideoDecoder>>,
+    requests: Option<mpsc::SyncSender<DecodeRequest>>,
+    responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
+    worker: Option<JoinHandle<()>>,
+    clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
+    revision: u64,
+    next_sequence: u64,
+    generation: u64,
+    requested_clock: Option<f64>,
+    pending_request: Option<DecodeRequest>,
+}
+
+struct DecoderPosition {
+    decoder: FfmpegDecoder,
+    current: Option<FrameTiming>,
+}
+
+#[derive(Clone, Copy)]
+struct FrameTiming {
+    pts: f64,
+    duration: f64,
+}
+
+enum DecodeUpdate {
+    Unchanged,
+    Replace(Option<VideoFrame>),
+}
+
+#[derive(Clone, Copy)]
+struct DecodeRequest {
+    sequence: u64,
+    generation: u64,
+    clock: f64,
+    seek: bool,
+}
+
+struct DecodeResponse {
+    sequence: u64,
+    generation: u64,
+    update: Result<DecodeUpdate, VideoError>,
 }
 
 impl StreamState {
-    /// Build a stream for a `Compressed` clip's container bytes. Returns `None`
-    /// without the `codec-ffmpeg` feature (a `Compressed` clip cannot exist then).
-    #[cfg(feature = "codec-ffmpeg")]
-    pub fn from_compressed(bytes: &[u8]) -> Option<StreamState> {
-        let decoder = crate::decode::ffmpeg::FfmpegDecoder::from_bytes(bytes).ok()?;
-        Some(StreamState {
-            decoder: Mutex::new(Box::new(decoder)),
+    pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
+        let decoder = DecoderPosition {
+            decoder: clip.open_decoder()?,
             current: None,
+        };
+        let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+        // Every response owns at most one RGBA frame, so this capacity bounds
+        // both queued frame count and queued pixel bytes while the caller stalls.
+        let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+        let worker = std::thread::Builder::new()
+            .name("acacia-video-decode".to_string())
+            .spawn(move || decode_worker(decoder, request_rx, response_tx))
+            .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
+        Ok(Self {
+            requests: Some(request_tx),
+            responses: Some(Mutex::new(response_rx)),
+            worker: Some(worker),
+            clip,
+            current: None,
+            revision: 0,
+            next_sequence: 0,
+            generation: 0,
+            requested_clock: None,
+            pending_request: None,
         })
     }
 
-    #[cfg(not(feature = "codec-ffmpeg"))]
-    pub fn from_compressed(_bytes: &[u8]) -> Option<StreamState> {
-        None
-    }
-
-    /// Convenience: build a stream from a clip iff it is `Compressed`.
-    pub fn for_clip(clip: &VideoClip) -> Option<StreamState> {
-        match &clip.source {
-            VideoSource::Compressed(bytes) => StreamState::from_compressed(bytes),
-            VideoSource::Eager(_) => None,
+    /// Advance to the frame covering `clock`. Backward movement seeks first.
+    pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
+        let target = self.poll_frame(clock)?;
+        while self.next_response()? != target {
+            self.flush_pending_request()?;
         }
+        Ok(self.current.as_ref())
     }
 
-    /// The frame that should be shown at `clock` seconds, decoding forward or
-    /// re-seeking as needed. Holds the last frame at EOF. Decode errors yield the
-    /// last good frame (this runs in the render loop and must never panic).
-    pub fn frame_at(&mut self, clock: f64) -> Option<&VideoFrame> {
-        // `&mut self` guarantees exclusive access, so the mutex is never
-        // contended; `get_mut` avoids the lock entirely.
-        let decoder = self
-            .decoder
-            .get_mut()
-            .expect("stream decoder never poisoned");
-        let reseek = match &self.current {
-            Some(current) => clock < current.pts, // looped or seeked backward
-            None => true,                         // first pull
+    pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
+        let seek = self
+            .requested_clock
+            .is_some_and(|requested| clock < requested);
+        self.request_frame(clock, seek)
+    }
+
+    pub(crate) fn seek_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
+        self.request_frame(clock, true)
+    }
+
+    fn request_frame(&mut self, clock: f64, seek: bool) -> Result<u64, VideoError> {
+        if !clock.is_finite() {
+            return Err(VideoError::Decode("playback clock must be finite".into()));
+        }
+        if seek {
+            self.generation = self.generation.wrapping_add(1);
+            self.current = None;
+        }
+        self.drain_responses()?;
+        self.next_sequence = self.next_sequence.wrapping_add(1).max(1);
+        let mut request = DecodeRequest {
+            sequence: self.next_sequence,
+            generation: self.generation,
+            clock: clock.max(0.0),
+            seek,
         };
-        if reseek && decoder.seek(clock).is_ok() {
-            self.current = decoder.next_frame().ok().flatten();
+        if self
+            .pending_request
+            .is_some_and(|pending| pending.generation == request.generation && pending.seek)
+        {
+            request.seek = true;
         }
-        while let Some(current) = &self.current {
-            if current.pts + current.duration <= clock {
-                match decoder.next_frame().ok().flatten() {
-                    Some(frame) => self.current = Some(frame),
-                    None => break, // hold the last frame at EOF
-                }
-            } else {
-                break;
-            }
-        }
-        self.current.as_ref()
+        self.pending_request = Some(request);
+        self.requested_clock = Some(request.clock);
+        self.flush_pending_request()?;
+        Ok(self.next_sequence)
     }
 
-    /// The currently-held frame without advancing (for a separate upload pass).
     pub fn current(&self) -> Option<&VideoFrame> {
         self.current.as_ref()
     }
-}
 
-#[cfg(all(test, feature = "codec-ffmpeg"))]
-mod tests {
-    use super::*;
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
 
-    const WEBM: &[u8] = include_bytes!("decode/fixtures/tiny_av1_opus.webm");
+    pub fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
+        Arc::ptr_eq(&self.clip, clip)
+    }
 
-    #[test]
-    fn streams_frames_to_the_clock_and_reseeks_backward() {
-        let mut stream = StreamState::from_compressed(WEBM).expect("stream builds");
-
-        // First pull at t=0 decodes the first frame (64x64).
-        let first = stream.frame_at(0.0).expect("first frame");
-        assert_eq!((first.width, first.height), (64, 64));
-        let start_pts = first.pts;
-
-        // Advancing the clock across the clip advances the frame (pts grows and
-        // never regresses). Steps are coarse enough to cross frame boundaries and
-        // long enough to run past EOF (the last frame is then held).
-        let mut prev_pts = start_pts;
-        let mut advanced = false;
-        for i in 1..=20 {
-            let clock = i as f64 * 0.02;
-            if let Some(frame) = stream.frame_at(clock) {
-                assert!(
-                    frame.pts >= prev_pts - 1e-9,
-                    "pts is monotonic as the clock advances"
-                );
-                if frame.pts > start_pts + 1e-6 {
-                    advanced = true;
+    fn drain_responses(&mut self) -> Result<(), VideoError> {
+        loop {
+            let response = self
+                .responses
+                .as_mut()
+                .expect("live stream owns a response receiver")
+                .get_mut()
+                .expect("stream response mutex is never poisoned")
+                .try_recv();
+            match response {
+                Ok(response) => {
+                    self.apply_response(response)?;
                 }
-                prev_pts = frame.pts;
+                Err(mpsc::TryRecvError::Empty) => return Ok(()),
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    return Err(VideoError::Decode("decoder worker stopped".into()))
+                }
             }
         }
-        assert!(
-            advanced,
-            "frames advanced past the first as the clock moved"
-        );
+    }
 
-        // A backward clock re-seeks and returns the first frame again.
-        let restart = stream.frame_at(0.0).expect("re-seek to start");
-        assert!(
-            (restart.pts - start_pts).abs() < 1e-6,
-            "a backward clock re-seeks to the first frame"
-        );
+    fn next_response(&mut self) -> Result<u64, VideoError> {
+        self.flush_pending_request()?;
+        let response = self
+            .responses
+            .as_mut()
+            .expect("live stream owns a response receiver")
+            .get_mut()
+            .expect("stream response mutex is never poisoned")
+            .recv()
+            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))?;
+        self.apply_response(response)
+    }
+
+    fn apply_response(&mut self, response: DecodeResponse) -> Result<u64, VideoError> {
+        let sequence = response.sequence;
+        if response.generation != self.generation {
+            return Ok(sequence);
+        }
+        match response.update {
+            Ok(DecodeUpdate::Unchanged) => {}
+            Ok(DecodeUpdate::Replace(frame)) => {
+                set_current(&mut self.current, &mut self.revision, frame);
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(sequence)
+    }
+
+    fn flush_pending_request(&mut self) -> Result<(), VideoError> {
+        let Some(request) = self.pending_request.take() else {
+            return Ok(());
+        };
+        let requests = self
+            .requests
+            .as_ref()
+            .expect("live stream owns a request sender");
+        match requests.try_send(request) {
+            Ok(()) => Ok(()),
+            Err(mpsc::TrySendError::Full(request)) => {
+                self.pending_request = Some(request);
+                Ok(())
+            }
+            Err(mpsc::TrySendError::Disconnected(_)) => {
+                Err(VideoError::Decode("decoder worker stopped".into()))
+            }
+        }
     }
 }
+
+impl Drop for StreamState {
+    fn drop(&mut self) {
+        // Disconnect both channels before joining: the worker may be waiting
+        // for a request or blocked publishing into the bounded response queue.
+        drop(self.requests.take());
+        drop(self.responses.take());
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+fn decode_worker(
+    mut decoder: DecoderPosition,
+    requests: mpsc::Receiver<DecodeRequest>,
+    responses: mpsc::SyncSender<DecodeResponse>,
+) {
+    for request in requests {
+        if responses
+            .send(DecodeResponse {
+                sequence: request.sequence,
+                generation: request.generation,
+                update: decoder.frame_at(request.clock, request.seek),
+            })
+            .is_err()
+        {
+            break;
+        }
+    }
+}
+
+impl DecoderPosition {
+    fn frame_at(&mut self, clock: f64, seek: bool) -> Result<DecodeUpdate, VideoError> {
+        let mut replacement = None;
+        if seek {
+            self.decoder.seek(clock)?;
+            self.current = None;
+        }
+        if self.current.is_none() {
+            if !seek && clock > 0.0 {
+                self.decoder.seek(clock)?;
+            }
+            let frame = self.decoder.next_frame()?;
+            replacement = Some(self.replace(frame));
+        } else if self.current.is_some_and(|frame| clock < frame.pts) {
+            self.decoder.seek(clock)?;
+            let frame = self.decoder.next_frame()?;
+            replacement = Some(self.replace(frame));
+        }
+
+        while self
+            .current
+            .is_some_and(|frame| frame.pts + frame.duration <= clock)
+        {
+            let Some(frame) = self.decoder.next_frame()? else {
+                break;
+            };
+            replacement = Some(self.replace(Some(frame)));
+        }
+
+        Ok(replacement.map_or(DecodeUpdate::Unchanged, DecodeUpdate::Replace))
+    }
+
+    fn replace(&mut self, frame: Option<VideoFrame>) -> Option<VideoFrame> {
+        self.current = frame.as_ref().map(|frame| FrameTiming {
+            pts: frame.pts,
+            duration: frame.duration,
+        });
+        frame
+    }
+}
+
+fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Option<VideoFrame>) {
+    if frame.is_some() {
+        *revision = revision.wrapping_add(1).max(1);
+    }
+    *current = frame;
+}
+
+#[cfg(test)]
+mod tests;

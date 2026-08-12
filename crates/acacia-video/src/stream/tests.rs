@@ -1,0 +1,181 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use super::*;
+
+const WEBM: &[u8] = include_bytes!("../decode/fixtures/tiny_av1_opus.webm");
+
+fn clip() -> Arc<VideoClip> {
+    Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"))
+}
+
+fn frame(pts: f64) -> VideoFrame {
+    VideoFrame {
+        rgba: vec![0, 0, 0, 255],
+        width: 1,
+        height: 1,
+        pts,
+        duration: 0.04,
+    }
+}
+
+fn stream_with_worker(
+    requests: mpsc::SyncSender<DecodeRequest>,
+    responses: mpsc::Receiver<DecodeResponse>,
+    worker: JoinHandle<()>,
+) -> StreamState {
+    StreamState {
+        requests: Some(requests),
+        responses: Some(Mutex::new(responses)),
+        worker: Some(worker),
+        clip: clip(),
+        current: None,
+        revision: 0,
+        next_sequence: 0,
+        generation: 0,
+        requested_clock: None,
+        pending_request: None,
+    }
+}
+
+#[test]
+fn asynchronous_worker_publishes_frames() {
+    let mut stream = StreamState::for_clip(clip()).expect("stream opens");
+
+    stream.poll_frame(0.0).expect("request frame");
+    assert!(
+        stream.current().is_none(),
+        "requesting never waits for decode"
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while stream.current().is_none() {
+        stream.drain_responses().expect("poll responses");
+        assert!(Instant::now() < deadline, "decoder worker timed out");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(stream.revision() > 0);
+}
+
+#[test]
+fn saturated_request_queue_keeps_latest_clock() {
+    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+    let (_response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+    let gate = Arc::new(std::sync::Barrier::new(2));
+    let worker_gate = gate.clone();
+    let worker = std::thread::spawn(move || {
+        worker_gate.wait();
+        for _ in request_rx {}
+    });
+    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+
+    stream.poll_frame(0.0).expect("first request");
+    stream.poll_frame(0.1).expect("queued request");
+    stream.poll_frame(0.2).expect("replace queued request");
+
+    let pending = stream
+        .pending_request
+        .expect("latest request remains pending");
+    assert_eq!(pending.sequence, 3);
+    assert_eq!(pending.clock, 0.2);
+    gate.wait();
+}
+
+#[test]
+fn stale_seek_generation_cannot_replace_current_frame() {
+    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+    let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+    let worker = std::thread::spawn(move || for _ in request_rx {});
+    let mut stream = stream_with_worker(request_tx, response_rx, worker);
+
+    let sequence = stream.seek_frame(0.2).expect("seek request");
+    response_tx
+        .send(DecodeResponse {
+            sequence: sequence.saturating_sub(1),
+            generation: stream.generation.saturating_sub(1),
+            update: Ok(DecodeUpdate::Replace(Some(frame(0.0)))),
+        })
+        .expect("stale response");
+    stream.drain_responses().expect("drain stale response");
+    assert!(stream.current().is_none());
+
+    response_tx
+        .send(DecodeResponse {
+            sequence,
+            generation: stream.generation,
+            update: Ok(DecodeUpdate::Replace(Some(frame(0.2)))),
+        })
+        .expect("current response");
+    stream.drain_responses().expect("drain current response");
+    assert_eq!(stream.current().expect("current frame").pts, 0.2);
+    drop(response_tx);
+}
+
+#[test]
+fn drop_unblocks_and_joins_saturated_worker() {
+    let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+    let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
+    let (saturated_tx, saturated_rx) = mpsc::sync_channel(1);
+    let finished = Arc::new(AtomicBool::new(false));
+    let worker_finished = finished.clone();
+    let worker = std::thread::spawn(move || {
+        drop(request_rx);
+        for sequence in 0..DECODED_QUEUE_CAPACITY {
+            response_tx
+                .send(DecodeResponse {
+                    sequence: sequence as u64,
+                    generation: 0,
+                    update: Ok(DecodeUpdate::Unchanged),
+                })
+                .expect("fill response queue");
+        }
+        saturated_tx.send(()).expect("report saturation");
+        assert!(response_tx
+            .send(DecodeResponse {
+                sequence: DECODED_QUEUE_CAPACITY as u64,
+                generation: 0,
+                update: Ok(DecodeUpdate::Unchanged),
+            })
+            .is_err());
+        worker_finished.store(true, Ordering::Release);
+    });
+    let stream = stream_with_worker(request_tx, response_rx, worker);
+    saturated_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("worker saturates queue");
+
+    let (dropped_tx, dropped_rx) = mpsc::sync_channel(1);
+    let dropper = std::thread::spawn(move || {
+        drop(stream);
+        dropped_tx.send(()).expect("report stream drop");
+    });
+    dropped_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("stream drop joins worker");
+    dropper.join().expect("dropper exits");
+    assert!(finished.load(Ordering::Acquire));
+}
+
+#[test]
+fn streams_to_clock_and_reseeks_backward() {
+    let mut stream = StreamState::for_clip(clip()).expect("stream opens");
+
+    let first = stream.frame_at(0.0).expect("decode").expect("first frame");
+    let first_pts = first.pts;
+    let first_revision = stream.revision();
+
+    let mut advanced = false;
+    for step in 1..=20 {
+        if let Some(frame) = stream.frame_at(f64::from(step) * 0.02).expect("decode") {
+            advanced |= frame.pts > first_pts + 1e-6;
+        }
+    }
+    assert!(advanced, "clock advances decoded frames");
+    assert!(stream.revision() > first_revision);
+
+    let restart = stream
+        .frame_at(0.0)
+        .expect("reseek")
+        .expect("first frame again");
+    assert!((restart.pts - first_pts).abs() < 1e-6);
+}

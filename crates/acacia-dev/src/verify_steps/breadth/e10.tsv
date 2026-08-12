@@ -218,5 +218,5 @@ breadth.e10.acacia-ufbx	E10 acacia-ufbx breadth tests	acacia-ufbx	wide	test|-p|a
 breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	doc:acacia_vfx	-	-	1200	none	gpu-adapter
 breadth.e10.acacia-vfx	E10 acacia-vfx breadth tests	acacia-vfx	wide	test|-p|acacia-vfx	lib	budget::tests::account_subtracts_existing_without_spawning	-	1200	none	gpu-adapter
 breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	doc:acacia_video	-	-	600	none	none
-breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	lib	av_sync::tests::drops_when_far_behind_audio	-	600	none	none
+breadth.e10.acacia-video	E10 acacia-video breadth tests	acacia-video	wide	test|-p|acacia-video	lib	clip::tests::lightweight_probe_validates_video_and_reports_audio_metadata	-	600	none	none
 breadth.e10.acacia-wgsl-minify	E10 acacia-wgsl-minify breadth tests	acacia-wgsl-minify	wide	test|-p|acacia-wgsl-minify	lib	minify::tests::blank_and_whitespace_only_lines_stay_as_lines	-	600	none	none
