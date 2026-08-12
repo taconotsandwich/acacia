@@ -82,8 +82,10 @@ pub use acacia_cloth_runtime as cloth;
 pub use acacia_collections as collections;
 #[cfg(feature = "acacia-http")]
 pub use acacia_http as http;
-#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
-pub use acacia_navigation as navigation;
+#[cfg(feature = "acacia-navigation2d")]
+pub use acacia_navigation as navigation2d;
+#[cfg(feature = "acacia-navigation3d")]
+pub use acacia_navigation as navigation3d;
 #[cfg(feature = "acacia-net")]
 pub use acacia_net as net;
 #[cfg(feature = "acacia-storage")]

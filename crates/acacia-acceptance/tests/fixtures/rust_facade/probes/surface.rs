@@ -21,7 +21,8 @@ use acacia::{
     material::PbrPlugin,
     math::Vec3,
     mesh::Mesh,
-    navigation::NavMesh,
+    navigation2d::NavMeshAgent2D,
+    navigation3d::{NavMesh, NavMeshAgent3D},
     net::NetPlugin,
     node::NodePlugin,
     physics3d::Rigidbody3D,
@@ -68,7 +69,9 @@ fn main() {
     existing_public_symbol::<PbrPlugin>();
     existing_public_symbol::<Vec3>();
     existing_public_symbol::<Mesh>();
+    existing_public_symbol::<NavMeshAgent2D>();
     existing_public_symbol::<NavMesh>();
+    existing_public_symbol::<NavMeshAgent3D>();
     existing_public_symbol::<NetPlugin>();
     existing_public_symbol::<NodePlugin>();
     existing_public_symbol::<Rigidbody3D>();
