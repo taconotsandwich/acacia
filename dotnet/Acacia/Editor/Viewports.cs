@@ -126,48 +126,55 @@ public static class EditorOverlayRegistry
 {
     public static void Register<TOverlay>(EditorOverlayDescriptor descriptor, Func<TOverlay> factory)
         where TOverlay : EditorOverlay =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER,
             EditorApi.Arg("overlayType", typeof(TOverlay)),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
-        EditorApi.NotReady<IReadOnlyList<EditorOverlayDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<EditorOverlayDescriptor>>(EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS);
 }
 
 public static class EditorGizmos
 {
     public static void Register<TGizmo>(ComponentTypeRef componentType, Func<TGizmo> factory)
         where TGizmo : EditorGizmo =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_REGISTER,
             EditorApi.Arg("gizmoType", typeof(TGizmo)),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("factory", factory));
 
     public static void InvokeWorldGUI(ComponentTypeRef componentType, WorldGuiContext context) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI,
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("context", context));
 
     public static void InvokeDrawGizmos(ComponentTypeRef componentType, Viewport viewport) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS,
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("viewport", viewport));
 
     public static void DrawLine(Vector3 from, Vector3 to, Color color) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_LINE,
             EditorApi.Arg("from", from),
             EditorApi.Arg("to", to),
             EditorApi.Arg("color", color));
 
     public static void DrawWireCube(Vector3 center, Vector3 size, Color color) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_CUBE,
             EditorApi.Arg("center", center),
             EditorApi.Arg("size", size),
             EditorApi.Arg("color", color));
 
     public static void DrawWireSphere(Vector3 center, float radius, Color color) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_DRAW_WIRE_SPHERE,
             EditorApi.Arg("center", center),
             EditorApi.Arg("radius", radius),
             EditorApi.Arg("color", color));
@@ -185,100 +192,112 @@ public sealed class Viewport
 
     public ViewportMode Mode
     {
-        get => EditorApi.NotReady<ViewportMode>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<ViewportMode>(EditorRoutes.VIEWPORTS_VIEWPORT_MODE, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_MODE,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
     public ViewportCameraState Camera
     {
-        get => EditorApi.NotReady<ViewportCameraState>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<ViewportCameraState>(EditorRoutes.VIEWPORTS_VIEWPORT_CAMERA, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_CAMERA,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
     public ViewportTool ActiveTool
     {
-        get => EditorApi.NotReady<ViewportTool>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<ViewportTool>(EditorRoutes.VIEWPORTS_VIEWPORT_ACTIVE_TOOL, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_ACTIVE_TOOL,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
     public TransformSpace TransformSpace
     {
-        get => EditorApi.NotReady<TransformSpace>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<TransformSpace>(EditorRoutes.VIEWPORTS_VIEWPORT_TRANSFORM_SPACE, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_TRANSFORM_SPACE,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
     public SnapSettings SnapSettings
     {
-        get => EditorApi.NotReady<SnapSettings>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<SnapSettings>(EditorRoutes.VIEWPORTS_VIEWPORT_SNAP_SETTINGS, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_SNAP_SETTINGS,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
     public ViewportOptions Options
     {
-        get => EditorApi.NotReady<ViewportOptions>(EditorApi.Arg("id", Id));
-        set => EditorApi.NotReady(
+        get => EditorApi.Invoke<ViewportOptions>(EditorRoutes.VIEWPORTS_VIEWPORT_OPTIONS, EditorApi.Arg("id", Id));
+        set => EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_OPTIONS,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));
     }
 
-    public void FrameSelection() => EditorApi.NotReady(EditorApi.Arg("id", Id));
+    public void FrameSelection() => EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORT_FRAME_SELECTION, EditorApi.Arg("id", Id));
 
     public void Focus(NodeRef node) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_FOCUS,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("node", node));
 
     public PickResult Pick(Vector2 screenPosition) =>
-        EditorApi.NotReady<PickResult>(
+        EditorApi.Invoke<PickResult>(
+            EditorRoutes.VIEWPORTS_VIEWPORT_PICK,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("screenPosition", screenPosition));
 
     public void BeginGizmoDrag(GizmoDrag drag) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_BEGIN_GIZMO_DRAG,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("drag", drag));
 
     public void UpdateGizmoDrag(GizmoDrag drag) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORT_UPDATE_GIZMO_DRAG,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("drag", drag));
 
-    public void EndGizmoDrag() => EditorApi.NotReady(EditorApi.Arg("id", Id));
+    public void EndGizmoDrag() => EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORT_END_GIZMO_DRAG, EditorApi.Arg("id", Id));
 
-    public void CancelGizmoDrag() => EditorApi.NotReady(EditorApi.Arg("id", Id));
+    public void CancelGizmoDrag() => EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORT_CANCEL_GIZMO_DRAG, EditorApi.Arg("id", Id));
 
-    public Texture2D Capture() => EditorApi.NotReady<Texture2D>(EditorApi.Arg("id", Id));
+    public Texture2D Capture() => EditorApi.Invoke<Texture2D>(EditorRoutes.VIEWPORTS_VIEWPORT_CAPTURE, EditorApi.Arg("id", Id));
 }
 
 /// <summary>Viewport registry facade used by editor chrome.</summary>
 public static class Viewports
 {
     public static Viewport Get(ViewportId id) =>
-        EditorApi.NotReady<Viewport>(EditorApi.Arg("id", id));
+        EditorApi.Invoke<Viewport>(EditorRoutes.VIEWPORTS_VIEWPORTS_GET, EditorApi.Arg("id", id));
 
     public static IReadOnlyList<Viewport> GetOpenViewports() =>
-        EditorApi.NotReady<IReadOnlyList<Viewport>>();
+        EditorApi.Invoke<IReadOnlyList<Viewport>>(EditorRoutes.VIEWPORTS_VIEWPORTS_GET_OPEN_VIEWPORTS);
 
     public static Viewport Open(ViewportId id, ViewportMode mode) =>
-        EditorApi.NotReady<Viewport>(
+        EditorApi.Invoke<Viewport>(
+            EditorRoutes.VIEWPORTS_VIEWPORTS_OPEN,
             EditorApi.Arg("id", id),
             EditorApi.Arg("mode", mode));
 
     public static void Close(ViewportId id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.VIEWPORTS_VIEWPORTS_CLOSE, EditorApi.Arg("id", id));
 
     public static void SetViewportRect(ViewportId id, EditorRect rect) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.VIEWPORTS_VIEWPORTS_SET_VIEWPORT_RECT,
             EditorApi.Arg("id", id),
             EditorApi.Arg("rect", rect));
 }

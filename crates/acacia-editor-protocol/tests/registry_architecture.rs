@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use acacia_editor_protocol::routes::route_specs;
+use acacia_editor_protocol::routes::route_ids;
 
 const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor/src",
@@ -62,7 +62,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
 
     assert!(
         violations.is_empty(),
-        "production route literals must be defined only by RouteSpec registry modules:\n{}",
+        "production route literals must be defined only by route registry modules:\n{}",
         violations.join("\n")
     );
 }
@@ -76,50 +76,79 @@ fn every_registered_api_has_exactly_one_canonical_literal() {
         source.push('\n');
     });
 
-    let specs = route_specs().collect::<Vec<_>>();
+    let routes = route_ids().collect::<Vec<_>>();
     assert_eq!(
         source.matches("\"Acacia.Editor.").count(),
-        specs.len(),
-        "registry source must contain only its one literal per RouteSpec"
+        routes.len(),
+        "registry source must contain only one literal per route ID"
     );
-    for spec in specs {
+    for route in routes {
         assert_eq!(
-            source.matches(&format!("\"{}\"", spec.api)).count(),
+            source.matches(&format!("\"{}\"", route.api)).count(),
             1,
             "{} must have one exact canonical literal",
-            spec.api
+            route.constant
         );
     }
 }
 
 #[test]
-fn native_csharp_transport_does_not_duplicate_registered_route_literals() {
+fn generated_managed_route_file_is_the_only_csharp_route_literal_source() {
+    let workspace = workspace_root();
+    let generated = workspace.join("dotnet/Acacia/Editor/EditorRoutes.g.cs");
+    let source = fs::read_to_string(generated).unwrap();
+    let routes = route_ids().collect::<Vec<_>>();
+
+    assert_eq!(
+        source.matches("internal const string ").count(),
+        routes.len()
+    );
+    for route in routes {
+        assert!(
+            source.contains(&format!(
+                "internal const string {} = \"{}\";",
+                route.constant, route.api
+            )),
+            "generated managed route file is missing {}",
+            route.constant
+        );
+    }
+}
+
+#[test]
+fn managed_csharp_production_uses_only_generated_route_literals() {
     let workspace = workspace_root();
     let editor_dir = workspace.join("dotnet/Acacia/Editor");
     let mut violations = Vec::new();
-    for entry in fs::read_dir(editor_dir).unwrap() {
-        let path = entry.unwrap().path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if !name.starts_with("NativeEditorHost")
-            || path.extension().and_then(|ext| ext.to_str()) != Some("cs")
-        {
-            continue;
+    visit_csharp_files(&editor_dir, &mut |path| {
+        let relative = path.strip_prefix(&workspace).unwrap();
+        if is_test_path(relative) || is_generated_managed_route_path(relative) {
+            return;
         }
-        let source = fs::read_to_string(&path).unwrap();
-        for spec in route_specs() {
-            if source.contains(&format!("\"{}\"", spec.api)) {
-                violations.push(format!("{} duplicates {}", path.display(), spec.api));
+        let source = fs::read_to_string(path).unwrap();
+        for route in route_ids() {
+            if source.contains(&format!("\"{}\"", route.api)) {
+                violations.push(format!("{} duplicates {}", path.display(), route.api));
             }
         }
-    }
+    });
 
     assert!(
         violations.is_empty(),
-        "native C# transport routes must be symbol-derived instead of duplicating RouteSpec APIs:\n{}",
+        "managed C# production routes must use generated EditorRoutes constants:\n{}",
         violations.join("\n")
     );
+}
+
+fn visit_csharp_files(root: &Path, visit: &mut impl FnMut(&Path)) {
+    for entry in fs::read_dir(root).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            visit_csharp_files(&path, visit);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("cs") {
+            visit(&path);
+        }
+    }
 }
 
 fn workspace_root() -> std::path::PathBuf {
@@ -146,9 +175,16 @@ fn is_test_path(path: &Path) -> bool {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("");
-    path.components().any(|part| part.as_os_str() == "tests")
-        || file_name == "tests.rs"
+    path.components().any(|part| {
+        part.as_os_str()
+            .to_str()
+            .is_some_and(|part| part.eq_ignore_ascii_case("tests"))
+    }) || file_name == "tests.rs"
         || file_name.ends_with("_tests.rs")
+}
+
+fn is_generated_managed_route_path(path: &Path) -> bool {
+    path == Path::new("dotnet/Acacia/Editor/EditorRoutes.g.cs")
 }
 
 fn is_registry_path(path: &Path) -> bool {

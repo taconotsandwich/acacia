@@ -305,6 +305,7 @@ dependencies = [
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor-protocol",
  "insta",
  "serde",
  "thiserror 2.0.19",

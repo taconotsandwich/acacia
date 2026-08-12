@@ -43,19 +43,19 @@ public sealed record EditorToolDescriptor(
 public static class EditorCreateMenu
 {
     public static void Register(NodeCreationDescriptor descriptor) =>
-        EditorApi.NotReady(EditorApi.Arg("descriptor", descriptor));
+        EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER, EditorApi.Arg("descriptor", descriptor));
 
     public static IReadOnlyList<NodeCreationDescriptor> GetNodeEntries() =>
-        EditorApi.NotReady<IReadOnlyList<NodeCreationDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<NodeCreationDescriptor>>(EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES);
 }
 
 public static class EditorTools
 {
     public static void Register(EditorToolDescriptor descriptor) =>
-        EditorApi.NotReady(EditorApi.Arg("descriptor", descriptor));
+        EditorApi.Invoke(EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER, EditorApi.Arg("descriptor", descriptor));
 
     public static IReadOnlyList<EditorToolDescriptor> GetRegisteredTools() =>
-        EditorApi.NotReady<IReadOnlyList<EditorToolDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<EditorToolDescriptor>>(EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS);
 }
 
 public static class BuiltinEditorDeclarations
@@ -254,25 +254,27 @@ public abstract class AssetPreviewProvider
 public static class AssetActionRegistry
 {
     public static void Register(AssetActionDescriptor descriptor, Action<AssetActionContext> handler) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER,
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("handler", handler));
 
     public static void Execute(AssetActionContext context) =>
-        EditorApi.NotReady(EditorApi.Arg("context", context));
+        EditorApi.Invoke(EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE, EditorApi.Arg("context", context));
 
     public static IReadOnlyList<AssetActionDescriptor> GetRegisteredActions() =>
-        EditorApi.NotReady<IReadOnlyList<AssetActionDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<AssetActionDescriptor>>(EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS);
 }
 
 public static class AssetPreviewProviderRegistry
 {
     public static void Register<TProvider>(Func<TProvider> factory)
         where TProvider : AssetPreviewProvider =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER,
             EditorApi.Arg("providerType", typeof(TProvider)),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<AssetPreviewProviderDescriptor> GetRegisteredProviders() =>
-        EditorApi.NotReady<IReadOnlyList<AssetPreviewProviderDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<AssetPreviewProviderDescriptor>>(EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS);
 }

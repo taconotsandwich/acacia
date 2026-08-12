@@ -88,44 +88,47 @@ public static class BuildPipeline
     public static event Action<BuildReport>? BuildFinished;
 
     public static IReadOnlyList<BuildProfile> GetProfiles() =>
-        EditorApi.NotReady<IReadOnlyList<BuildProfile>>();
+        EditorApi.Invoke<IReadOnlyList<BuildProfile>>(EditorRoutes.BUILD_BUILD_PIPELINE_GET_PROFILES);
 
     public static BuildProfile GetActiveProfile() =>
-        EditorApi.NotReady<BuildProfile>();
+        EditorApi.Invoke<BuildProfile>(EditorRoutes.BUILD_BUILD_PIPELINE_GET_ACTIVE_PROFILE);
 
     public static void SetActiveProfile(BuildProfileId id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_SET_ACTIVE_PROFILE, EditorApi.Arg("id", id));
 
     public static BuildReport Build(BuildProfileId id, BuildOptions? options = null) =>
-        EditorApi.NotReady<BuildReport>(
+        EditorApi.Invoke<BuildReport>(
+            EditorRoutes.BUILD_BUILD_PIPELINE_BUILD,
             EditorApi.Arg("id", id),
             EditorApi.Arg("options", options));
 
     public static BuildReport Build(BuildProfile profile, BuildOptions? options = null) =>
-        EditorApi.NotReady<BuildReport>(
+        EditorApi.Invoke<BuildReport>(
+            EditorRoutes.BUILD_BUILD_PIPELINE_BUILD,
             EditorApi.Arg("profile", profile),
             EditorApi.Arg("options", options));
 
     public static BuildReport BuildAndRun(BuildProfileId id) =>
-        EditorApi.NotReady<BuildReport>(EditorApi.Arg("id", id));
+        EditorApi.Invoke<BuildReport>(EditorRoutes.BUILD_BUILD_PIPELINE_BUILD_AND_RUN, EditorApi.Arg("id", id));
 
     public static void Clean(BuildProfileId id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_CLEAN, EditorApi.Arg("id", id));
 
     public static void RegisterProcessor<TProcessor>(Func<TProcessor> factory)
         where TProcessor : BuildProcessor =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR,
             EditorApi.Arg("processorType", typeof(TProcessor)),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<Type> GetRegisteredProcessors() =>
-        EditorApi.NotReady<IReadOnlyList<Type>>();
+        EditorApi.Invoke<IReadOnlyList<Type>>(EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS);
 
     public static void RunPreprocessProcessors(BuildProfile profile) =>
-        EditorApi.NotReady(EditorApi.Arg("profile", profile));
+        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS, EditorApi.Arg("profile", profile));
 
     public static void RunPostprocessProcessors(BuildReport report) =>
-        EditorApi.NotReady(EditorApi.Arg("report", report));
+        EditorApi.Invoke(EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS, EditorApi.Arg("report", report));
 
     internal static void RaiseBuildStarted(BuildProfile profile) => BuildStarted?.Invoke(profile);
 

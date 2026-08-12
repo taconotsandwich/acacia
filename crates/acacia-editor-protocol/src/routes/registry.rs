@@ -30,6 +30,7 @@ macro_rules! route_group {
         pub static $routes: &[crate::routes::RouteSpec] = &[
             $(
                 crate::routes::RouteSpec {
+                    constant: stringify!($constant),
                     api: api::$constant,
                     kind: crate::routes::RouteKind::$kind,
                     requirements: &[$($requirement),*],
@@ -65,6 +66,7 @@ mod inspection;
 mod jobs;
 mod launcher;
 mod live;
+mod managed;
 mod packages;
 mod undo;
 mod world;
@@ -84,6 +86,10 @@ pub use packages::PackagesRoute;
 pub use undo::UndoRoute;
 pub use world::WorldRoute;
 pub use world_document::WorldDocumentRoute;
+
+pub(super) const fn managed_route_ids() -> &'static [super::RouteId] {
+    managed::ROUTE_IDS
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum HostRoute {
@@ -115,6 +121,7 @@ pub mod api {
     pub use super::jobs::api::*;
     pub use super::launcher::api::*;
     pub use super::live::api::*;
+    pub use super::managed::api::*;
     pub use super::packages::api::*;
     pub use super::undo::api::*;
     pub use super::world::api::*;

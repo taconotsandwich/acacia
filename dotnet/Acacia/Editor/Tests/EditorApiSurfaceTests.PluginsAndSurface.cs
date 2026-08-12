@@ -288,7 +288,7 @@ public sealed partial class EditorApiSurfaceTests
         SampleBuildProcessor.Reset();
         var transport = new RecordingTransport();
         var profile = TestBuildProfile();
-        transport.ResponsesByApi["Acacia.Editor.Build.BuildPipeline.Build"] =
+        transport.ResponsesByApi[EditorRoutes.BUILD_BUILD_PIPELINE_BUILD] =
             HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
 
         using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
@@ -310,7 +310,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
         var buildRequest = Assert.Single(
             transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.Build.BuildPipeline.Build");
+            requestJson => RequestApi(requestJson) == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD);
         using var document = JsonDocument.Parse(buildRequest);
         var arguments = document.RootElement.GetProperty("arguments");
         Assert.Equal("desktop-dev", arguments

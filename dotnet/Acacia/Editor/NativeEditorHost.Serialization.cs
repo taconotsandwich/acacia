@@ -90,7 +90,7 @@ internal static partial class NativeEditorHostWire
         var wireArguments = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
         foreach (var (name, value) in arguments)
         {
-            if (EditorApi.IsApi(api, typeof(EditorAssets), nameof(EditorAssets.Import))
+            if (api == EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT
                 && name == "options"
                 && value is AssetImportOptions options)
             {

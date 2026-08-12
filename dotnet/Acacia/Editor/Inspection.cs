@@ -133,16 +133,18 @@ public static class InspectorEditorRegistry
 {
     public static void Register<TEditor>(InspectorEditorDescriptor descriptor, Func<TEditor> factory)
         where TEditor : InspectorEditor =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER,
             EditorApi.Arg("editorType", typeof(TEditor)),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
-        EditorApi.NotReady<IReadOnlyList<InspectorEditorDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<InspectorEditorDescriptor>>(EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS);
 
     public static void Invoke(string id, InspectorContext context) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE,
             EditorApi.Arg("id", id),
             EditorApi.Arg("context", context));
 }
@@ -151,29 +153,32 @@ public static class InspectorEditorRegistry
 public static class Inspector
 {
     public static InspectorContext Inspect(NodeRef node) =>
-        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<InspectorContext>(EditorRoutes.INSPECTION_INSPECTOR_INSPECT, EditorApi.Arg("node", node));
 
     public static InspectorContext Inspect(IReadOnlyList<NodeRef> nodes) =>
-        EditorApi.NotReady<InspectorContext>(EditorApi.Arg("nodes", nodes));
+        EditorApi.Invoke<InspectorContext>(EditorRoutes.INSPECTION_INSPECTOR_INSPECT, EditorApi.Arg("nodes", nodes));
 
     public static IReadOnlyList<ComponentSchema> GetComponentSchemas(NodeRef node) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<IReadOnlyList<ComponentSchema>>(EditorRoutes.INSPECTION_INSPECTOR_GET_COMPONENT_SCHEMAS, EditorApi.Arg("node", node));
 
     public static IReadOnlyList<ComponentSchema> GetAttachableComponents(NodeRef node) =>
-        EditorApi.NotReady<IReadOnlyList<ComponentSchema>>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<IReadOnlyList<ComponentSchema>>(EditorRoutes.INSPECTION_INSPECTOR_GET_ATTACHABLE_COMPONENTS, EditorApi.Arg("node", node));
 
     public static void AttachComponent(NodeRef node, ComponentTypeRef componentType) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_ATTACH_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType));
 
     public static void RemoveComponent(NodeRef node, ComponentTypeRef componentType) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_REMOVE_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType));
 
     public static PropertyValue GetValue(NodeRef node, ComponentTypeRef componentType, PropertyPath path) =>
-        EditorApi.NotReady<PropertyValue>(
+        EditorApi.Invoke<PropertyValue>(
+            EditorRoutes.INSPECTION_INSPECTOR_GET_VALUE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path));
@@ -183,14 +188,16 @@ public static class Inspector
         ComponentTypeRef componentType,
         PropertyPath path,
         PropertyValue value) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_SET_VALUE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path),
             EditorApi.Arg("value", value));
 
     public static void ResetComponent(NodeRef node, ComponentTypeRef componentType) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_RESET_COMPONENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType));
 
@@ -201,14 +208,15 @@ public static class Inspector
         NodeRef node,
         ComponentTypeRef componentType,
         PropertyPath path) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.INSPECTION_INSPECTOR_REVERT_PROPERTY,
             EditorApi.Arg("node", node),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("path", path));
 
     /// <summary>Revert every override on the node-asset instance owning the node.</summary>
     public static void RevertAll(NodeRef node) =>
-        EditorApi.NotReady(EditorApi.Arg("node", node));
+        EditorApi.Invoke(EditorRoutes.INSPECTION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
 
     public static void RegisterCustomEditor<TEditor>(
         InspectorEditorDescriptor descriptor,

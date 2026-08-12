@@ -8,29 +8,6 @@ namespace Acacia.Editor;
 
 internal sealed partial class ManagedEditorDeclarationHost
 {
-    private const string CommandRegisterApi = "Acacia.Editor.Windows.EditorCommands.Register";
-    private const string CommandExecuteStringApi = "Acacia.Editor.Windows.EditorCommands.Execute";
-    private const string CommandsApi = "Acacia.Editor.Windows.EditorCommands.GetRegisteredCommands";
-    private const string CommandSearchApi = "Acacia.Editor.Windows.EditorCommands.Search";
-    private const string MenuRegisterApi = "Acacia.Editor.Windows.EditorCommands.RegisterMenuItem";
-    private const string MenusApi = "Acacia.Editor.Windows.EditorCommands.GetRegisteredMenuItems";
-    private const string ShortcutRegisterApi = "Acacia.Editor.Windows.EditorCommands.RegisterShortcut";
-    private const string ShortcutsApi = "Acacia.Editor.Windows.EditorCommands.GetRegisteredShortcuts";
-    private const string CreateRegisterApi = "Acacia.Editor.Authoring.EditorCreateMenu.Register";
-    private const string CreateEntriesApi = "Acacia.Editor.Authoring.EditorCreateMenu.GetNodeEntries";
-    private const string ToolRegisterApi = "Acacia.Editor.Authoring.EditorTools.Register";
-    private const string ToolsApi = "Acacia.Editor.Authoring.EditorTools.GetRegisteredTools";
-    private const string AssetActionRegisterApi = "Acacia.Editor.Authoring.AssetActionRegistry.Register";
-    private const string AssetActionExecuteApi = "Acacia.Editor.Authoring.AssetActionRegistry.Execute";
-    private const string AssetActionsApi = "Acacia.Editor.Authoring.AssetActionRegistry.GetRegisteredActions";
-    private const string PreviewProviderRegisterApi = "Acacia.Editor.Authoring.AssetPreviewProviderRegistry.Register";
-    private const string PreviewProvidersApi = "Acacia.Editor.Authoring.AssetPreviewProviderRegistry.GetRegisteredProviders";
-    private const string OverlayRegisterApi = "Acacia.Editor.Viewports.EditorOverlayRegistry.Register";
-    private const string OverlaysApi = "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
-    private const string GizmoRegisterApi = "Acacia.Editor.Viewports.EditorGizmos.Register";
-    private const string GizmoWorldGuiApi = "Acacia.Editor.Viewports.EditorGizmos.InvokeWorldGUI";
-    private const string GizmoDrawApi = "Acacia.Editor.Viewports.EditorGizmos.InvokeDrawGizmos";
-
     private static readonly HashSet<string> ValidIconIds = new(StringComparer.Ordinal)
     {
         "select",
@@ -96,28 +73,28 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             response = request.Api switch
             {
-                CommandRegisterApi => RegisterCommand(request),
-                CommandExecuteStringApi => ExecuteCommand(request),
-                CommandsApi => EditorHostResponse.Success(Commands()),
-                CommandSearchApi => EditorHostResponse.Success(SearchCommands(RequiredString(request, "query"))),
-                MenuRegisterApi => RegisterMenuItem(request),
-                MenusApi => EditorHostResponse.Success(MenuItems()),
-                ShortcutRegisterApi => RegisterShortcut(request),
-                ShortcutsApi => EditorHostResponse.Success(Shortcuts()),
-                CreateRegisterApi => RegisterCreateEntry(request),
-                CreateEntriesApi => EditorHostResponse.Success(CreateEntries()),
-                ToolRegisterApi => RegisterTool(request),
-                ToolsApi => EditorHostResponse.Success(Tools()),
-                AssetActionRegisterApi => RegisterAssetAction(request),
-                AssetActionExecuteApi => ExecuteAssetAction(request),
-                AssetActionsApi => EditorHostResponse.Success(AssetActions()),
-                PreviewProviderRegisterApi => RegisterPreviewProvider(request),
-                PreviewProvidersApi => EditorHostResponse.Success(PreviewProviders()),
-                OverlayRegisterApi => RegisterOverlay(request),
-                OverlaysApi => EditorHostResponse.Success(Overlays()),
-                GizmoRegisterApi => RegisterGizmo(request),
-                GizmoWorldGuiApi => InvokeGizmoWorldGui(request),
-                GizmoDrawApi => InvokeGizmoDraw(request),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER => RegisterCommand(request),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE => ExecuteCommand(request),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS => EditorHostResponse.Success(Commands()),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH => EditorHostResponse.Success(SearchCommands(RequiredString(request, "query"))),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM => RegisterMenuItem(request),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS => EditorHostResponse.Success(MenuItems()),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT => RegisterShortcut(request),
+                EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS => EditorHostResponse.Success(Shortcuts()),
+                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER => RegisterCreateEntry(request),
+                EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES => EditorHostResponse.Success(CreateEntries()),
+                EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER => RegisterTool(request),
+                EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS => EditorHostResponse.Success(Tools()),
+                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER => RegisterAssetAction(request),
+                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE => ExecuteAssetAction(request),
+                EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS => EditorHostResponse.Success(AssetActions()),
+                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER => RegisterPreviewProvider(request),
+                EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS => EditorHostResponse.Success(PreviewProviders()),
+                EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER => RegisterOverlay(request),
+                EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS => EditorHostResponse.Success(Overlays()),
+                EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_REGISTER => RegisterGizmo(request),
+                EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI => InvokeGizmoWorldGui(request),
+                EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS => InvokeGizmoDraw(request),
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
@@ -132,28 +109,28 @@ internal sealed partial class ManagedEditorDeclarationHost
             return true;
         }
 
-        return request.Api is CommandRegisterApi
-            or CommandExecuteStringApi
-            or CommandsApi
-            or CommandSearchApi
-            or MenuRegisterApi
-            or MenusApi
-            or ShortcutRegisterApi
-            or ShortcutsApi
-            or CreateRegisterApi
-            or CreateEntriesApi
-            or ToolRegisterApi
-            or ToolsApi
-            or AssetActionRegisterApi
-            or AssetActionExecuteApi
-            or AssetActionsApi
-            or PreviewProviderRegisterApi
-            or PreviewProvidersApi
-            or OverlayRegisterApi
-            or OverlaysApi
-            or GizmoRegisterApi
-            or GizmoWorldGuiApi
-            or GizmoDrawApi;
+        return request.Api is EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT
+            or EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS
+            or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_REGISTER
+            or EditorRoutes.AUTHORING_EDITOR_CREATE_MENU_GET_NODE_ENTRIES
+            or EditorRoutes.AUTHORING_EDITOR_TOOLS_REGISTER
+            or EditorRoutes.AUTHORING_EDITOR_TOOLS_GET_REGISTERED_TOOLS
+            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_REGISTER
+            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_EXECUTE
+            or EditorRoutes.AUTHORING_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
+            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_REGISTER
+            or EditorRoutes.AUTHORING_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS
+            or EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_REGISTER
+            or EditorRoutes.VIEWPORTS_EDITOR_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS
+            or EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_REGISTER
+            or EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_WORLD_GUI
+            or EditorRoutes.VIEWPORTS_EDITOR_GIZMOS_INVOKE_DRAW_GIZMOS;
     }
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)

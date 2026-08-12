@@ -44,24 +44,24 @@ public static class EditorConsole
     public static event Action<ConsoleLogEntry>? EntryReceived;
 
     public static IReadOnlyList<ConsoleLogEntry> GetEntries(ConsoleLogFilter filter = default) =>
-        EditorApi.NotReady<IReadOnlyList<ConsoleLogEntry>>(EditorApi.Arg("filter", filter));
+        EditorApi.Invoke<IReadOnlyList<ConsoleLogEntry>>(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_GET_ENTRIES, EditorApi.Arg("filter", filter));
 
-    public static void Clear() => EditorApi.NotReady();
+    public static void Clear() => EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_CLEAR);
 
     public static void SetErrorPauseEnabled(bool enabled) =>
-        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
+        EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_SET_ERROR_PAUSE_ENABLED, EditorApi.Arg("enabled", enabled));
 
     public static void SetCollapseEnabled(bool enabled) =>
-        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
+        EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_SET_COLLAPSE_ENABLED, EditorApi.Arg("enabled", enabled));
 
     public static void SetClearOnPlay(bool enabled) =>
-        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
+        EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_SET_CLEAR_ON_PLAY, EditorApi.Arg("enabled", enabled));
 
     public static ConsoleCommandResult Execute(string commandLine) =>
-        EditorApi.NotReady<ConsoleCommandResult>(EditorApi.Arg("commandLine", commandLine));
+        EditorApi.Invoke<ConsoleCommandResult>(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_EXECUTE, EditorApi.Arg("commandLine", commandLine));
 
     public static IReadOnlyList<ConsoleCommand> GetCommands() =>
-        EditorApi.NotReady<IReadOnlyList<ConsoleCommand>>();
+        EditorApi.Invoke<IReadOnlyList<ConsoleCommand>>(EditorRoutes.DIAGNOSTICS_EDITOR_CONSOLE_GET_COMMANDS);
 
     internal static void RaiseEntryReceived(ConsoleLogEntry entry) => EntryReceived?.Invoke(entry);
 }
@@ -100,24 +100,24 @@ public static class EditorProfiler
 
     public static ProfilerConfig Config
     {
-        get => EditorApi.NotReady<ProfilerConfig>();
-        set => EditorApi.NotReady(EditorApi.Arg("value", value));
+        get => EditorApi.Invoke<ProfilerConfig>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_CONFIG);
+        set => EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_CONFIG, EditorApi.Arg("value", value));
     }
 
     public static ProfilerFrame GetFrame(ulong frameId) =>
-        EditorApi.NotReady<ProfilerFrame>(EditorApi.Arg("frameId", frameId));
+        EditorApi.Invoke<ProfilerFrame>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_GET_FRAME, EditorApi.Arg("frameId", frameId));
 
     public static IReadOnlyList<ProfilerFrame> GetFrames(ProfilerFrameRange range) =>
-        EditorApi.NotReady<IReadOnlyList<ProfilerFrame>>(EditorApi.Arg("range", range));
+        EditorApi.Invoke<IReadOnlyList<ProfilerFrame>>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_GET_FRAMES, EditorApi.Arg("range", range));
 
-    public static void Clear() => EditorApi.NotReady();
+    public static void Clear() => EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_CLEAR);
 
-    public static void Pause() => EditorApi.NotReady();
+    public static void Pause() => EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_PAUSE);
 
-    public static void Resume() => EditorApi.NotReady();
+    public static void Resume() => EditorApi.Invoke(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_RESUME);
 
     public static string ExportChromeTrace(ProfilerFrameRange range) =>
-        EditorApi.NotReady<string>(EditorApi.Arg("range", range));
+        EditorApi.Invoke<string>(EditorRoutes.DIAGNOSTICS_EDITOR_PROFILER_EXPORT_CHROME_TRACE, EditorApi.Arg("range", range));
 
     internal static void RaiseFrameReceived(ProfilerFrame frame) => FrameReceived?.Invoke(frame);
 }

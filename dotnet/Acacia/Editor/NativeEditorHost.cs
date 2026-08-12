@@ -55,7 +55,7 @@ internal sealed class NativeEditorHost : IEditorHost
             return buildProcessorResponse;
         }
 
-        if (EditorApi.IsApi(request.Api, typeof(BuildPipeline), nameof(BuildPipeline.Build)))
+        if (request.Api == EditorRoutes.BUILD_BUILD_PIPELINE_BUILD)
         {
             return DispatchBuild(request);
         }
@@ -123,22 +123,13 @@ internal sealed class ManagedInspectorEditorRegistry
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
-        var registerApi = EditorApi.ApiName(
-            typeof(InspectorEditorRegistry),
-            nameof(InspectorEditorRegistry.Register));
-        var registeredEditorsApi = EditorApi.ApiName(
-            typeof(InspectorEditorRegistry),
-            nameof(InspectorEditorRegistry.GetRegisteredEditors));
-        var invokeApi = EditorApi.ApiName(
-            typeof(InspectorEditorRegistry),
-            nameof(InspectorEditorRegistry.Invoke));
         try
         {
-            if (request.Api == registerApi)
+            if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER)
             {
                 response = Register(request);
             }
-            else if (request.Api == registeredEditorsApi)
+            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS)
             {
                 response = EditorHostResponse.Success(
                     editors
@@ -148,7 +139,7 @@ internal sealed class ManagedInspectorEditorRegistry
                         .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
                         .ToArray());
             }
-            else if (request.Api == invokeApi)
+            else if (request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE)
             {
                 response = Invoke(request);
             }
@@ -163,9 +154,9 @@ internal sealed class ManagedInspectorEditorRegistry
             return true;
         }
 
-        return request.Api == registerApi
-            || request.Api == registeredEditorsApi
-            || request.Api == invokeApi;
+        return request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_REGISTER
+            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_GET_REGISTERED_EDITORS
+            || request.Api == EditorRoutes.INSPECTION_INSPECTOR_EDITOR_REGISTRY_INVOKE;
     }
 
     private EditorHostResponse Register(EditorHostRequest request)

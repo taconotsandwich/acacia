@@ -11,6 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let rust_out = get_arg(&args, "--rust-out").map(PathBuf::from);
     let csharp_out = get_arg(&args, "--csharp-out").map(PathBuf::from);
+    let editor_routes_out = get_arg(&args, "--editor-routes-out").map(PathBuf::from);
     let header_out = get_arg(&args, "--header-out").map(PathBuf::from);
     let audio_bus_config = get_arg(&args, "--audio-bus-config").map(PathBuf::from);
     let audio_bus_csharp_out = get_arg(&args, "--audio-bus-csharp-out").map(PathBuf::from);
@@ -101,6 +102,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let content = acacia_bindgen::emit_c_header::emit_c_header(model);
         std::fs::write(path, content)?;
+        eprintln!("Wrote {}", path.display());
+    }
+
+    if let Some(path) = &editor_routes_out {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, acacia_bindgen::emit_editor_routes::emit())?;
         eprintln!("Wrote {}", path.display());
     }
 

@@ -16,6 +16,7 @@ use crate::routes::{
 
 pub static ROUTES: &[RouteSpec] = &[
     RouteSpec {
+        constant: "VIEWPORT_RENDER_FRAME",
         api: api::VIEWPORT_RENDER_FRAME,
         kind: RouteKind::Query,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::Viewport],
@@ -30,6 +31,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::ViewportRenderFrame),
     },
     RouteSpec {
+        constant: "GAME_VIEW_RENDER_FRAME",
         api: api::GAME_VIEW_RENDER_FRAME,
         kind: RouteKind::Query,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
@@ -44,6 +46,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewRenderFrame),
     },
     RouteSpec {
+        constant: "GAME_VIEW_PLAY",
         api: api::GAME_VIEW_PLAY,
         kind: RouteKind::CommandValue,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
@@ -60,6 +63,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewPlay),
     },
     RouteSpec {
+        constant: "GAME_VIEW_SEND_TEXT",
         api: api::GAME_VIEW_SEND_TEXT,
         kind: RouteKind::CommandValue,
         requirements: &[
@@ -79,6 +83,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewSendText),
     },
     RouteSpec {
+        constant: "GAME_VIEW_SEND_INPUT",
         api: api::GAME_VIEW_SEND_INPUT,
         kind: RouteKind::CommandValue,
         requirements: &[
@@ -98,6 +103,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewSendInput),
     },
     RouteSpec {
+        constant: "GAME_VIEW_INPUT_STATE",
         api: api::GAME_VIEW_INPUT_STATE,
         kind: RouteKind::Query,
         requirements: &[RouteRequirement::VisibleEditor, RouteRequirement::GameView],
@@ -109,6 +115,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::GameViewInputState),
     },
     RouteSpec {
+        constant: "DOCK_SELECT_PANEL",
         api: api::DOCK_SELECT_PANEL,
         kind: RouteKind::CommandValue,
         requirements: &[RouteRequirement::VisibleEditor],
@@ -125,6 +132,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::DockSelectPanel),
     },
     RouteSpec {
+        constant: "LIVE_SELECT_ASSET",
         api: api::LIVE_SELECT_ASSET,
         kind: RouteKind::CommandValue,
         requirements: &[
@@ -148,6 +156,7 @@ pub static ROUTES: &[RouteSpec] = &[
         binding: RouteBinding::Live(LiveRoute::SelectAsset),
     },
     RouteSpec {
+        constant: "LIVE_TIMELINE_SCRUB",
         api: api::LIVE_TIMELINE_SCRUB,
         kind: RouteKind::CommandValue,
         requirements: &[
