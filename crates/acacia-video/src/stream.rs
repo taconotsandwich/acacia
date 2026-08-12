@@ -1,9 +1,10 @@
 //! Per-surface FFmpeg decode state.
 //!
-//! Each presented surface owns one decoder and one current RGBA frame. Decode
-//! remains synchronous in `LateUpdate`; `PreRender` only uploads a ready frame.
+//! Each presented surface owns one decoder worker and one current RGBA frame.
+//! `PreRender` only uploads a ready frame.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::JoinHandle;
 
 use crate::clip::VideoClip;
 use crate::decode::ffmpeg::FfmpegDecoder;
@@ -11,7 +12,9 @@ use crate::decode::{VideoError, VideoFrame};
 
 /// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    decoder: Mutex<DecoderPosition>,
+    requests: mpsc::Sender<f64>,
+    responses: Mutex<mpsc::Receiver<Result<DecodeUpdate, VideoError>>>,
+    _worker: JoinHandle<()>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,
@@ -35,11 +38,20 @@ enum DecodeUpdate {
 
 impl StreamState {
     pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
+        let decoder = DecoderPosition {
+            decoder: clip.open_decoder()?,
+            current: None,
+        };
+        let (request_tx, request_rx) = mpsc::channel();
+        let (response_tx, response_rx) = mpsc::channel();
+        let worker = std::thread::Builder::new()
+            .name("acacia-video-decode".to_string())
+            .spawn(move || decode_worker(decoder, request_rx, response_tx))
+            .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
         Ok(Self {
-            decoder: Mutex::new(DecoderPosition {
-                decoder: clip.open_decoder()?,
-                current: None,
-            }),
+            requests: request_tx,
+            responses: Mutex::new(response_rx),
+            _worker: worker,
             clip,
             current: None,
             revision: 0,
@@ -52,11 +64,15 @@ impl StreamState {
             return Err(VideoError::Decode("playback clock must be finite".into()));
         }
         let clock = clock.max(0.0);
+        self.requests
+            .send(clock)
+            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))?;
         let update = self
-            .decoder
+            .responses
             .get_mut()
-            .expect("stream decoder mutex is never poisoned")
-            .frame_at(clock)?;
+            .expect("stream response mutex is never poisoned")
+            .recv()
+            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))??;
         if let DecodeUpdate::Replace(frame) = update {
             set_current(&mut self.current, &mut self.revision, frame);
         }
@@ -74,6 +90,18 @@ impl StreamState {
 
     pub fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
         Arc::ptr_eq(&self.clip, clip)
+    }
+}
+
+fn decode_worker(
+    mut decoder: DecoderPosition,
+    requests: mpsc::Receiver<f64>,
+    responses: mpsc::Sender<Result<DecodeUpdate, VideoError>>,
+) {
+    for clock in requests {
+        if responses.send(decoder.frame_at(clock)).is_err() {
+            break;
+        }
     }
 }
 
