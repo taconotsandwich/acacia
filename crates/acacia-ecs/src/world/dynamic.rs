@@ -466,14 +466,23 @@ impl World {
         })
     }
 
+    /// Iterate statically registered components through their typed column.
+    /// A dynamically registered component id panics inside `typed_slice_by_id`
+    /// rather than silently reinterpreting its bytes.
     pub fn iter_component<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> + '_ {
-        self.iter_component_by_id(ComponentTypeId::of::<T>())
-            .map(|(entity, ptr)| {
-                // SAFETY: the column keyed by `ComponentTypeId::of::<T>()` stores
-                // values of exactly `T`, and its pointers remain valid for the
-                // duration of the shared `self` borrow.
-                (entity, unsafe { &*(ptr as *const T) })
-            })
+        self.archetypes.active_ids().iter().flat_map(move |id| {
+            let table = self.archetypes.get(*id);
+            table
+                .typed_slice::<T>()
+                .into_iter()
+                .flat_map(move |components| {
+                    table
+                        .entities()
+                        .iter()
+                        .enumerate()
+                        .map(move |(row, entity)| (*entity, &components[row]))
+                })
+        })
     }
 
     /// Iterate all `(Entity, *mut u8)` pairs across every archetype that
