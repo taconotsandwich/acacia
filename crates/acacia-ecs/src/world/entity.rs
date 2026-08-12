@@ -423,7 +423,16 @@ impl World {
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
-        let type_id = self.component_registry.get_or_register::<T>(name);
+        let type_id = ComponentTypeId::of::<T>();
+        if let Some(info) = self.component_registry.get(type_id) {
+            assert!(
+                !info.byte_accessible,
+                "typed component registration collided with a dynamic component"
+            );
+            return type_id;
+        }
+
+        let type_id = self.component_registry.register::<T>(name);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
         type_id
