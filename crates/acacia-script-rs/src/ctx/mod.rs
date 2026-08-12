@@ -443,13 +443,8 @@ impl ScriptCtx {
 
     /// The host component registry, for name resolution, per world view.
     fn component_registry(&self) -> &ComponentRegistry {
-        match self.world {
-            // SAFETY: exclusive arm owns a live `&World` for `&self`'s duration.
-            CtxWorld::Exclusive(world) => unsafe { (*world).component_registry() },
-            // SAFETY: the registry is immutable during a parallel window; the
-            // declared arm's cell wraps the live world.
-            CtxWorld::Declared(view) => unsafe { view.cell.component_registry() },
-        }
+        // SAFETY: component registration never runs during callback dispatch.
+        unsafe { self.world_cell().component_registry() }
     }
 
     /// Resolve `T`'s host-issued component id by name (cached per type). The one
@@ -479,14 +474,26 @@ impl ScriptCtx {
         }
     }
 
+    fn world_cell(&self) -> UnsafeWorldCell<'static> {
+        match self.world {
+            CtxWorld::Exclusive(world) => {
+                // SAFETY: the context keeps `world` live for its reachable life.
+                unsafe { UnsafeWorldCell::new_raw(world) }
+            }
+            CtxWorld::Declared(view) => view.cell,
+        }
+    }
+
     /// Shared raw pointer to component `id` (named `name`) on `node`, gated by the
     /// declared access in the declared arm (an undeclared read raises the designed
     /// [`Violation`] naming `name`).
     fn component_ptr(&self, node: Entity, id: ComponentTypeId, name: &str) -> Option<*const u8> {
         self.assert_not_self_row(node, id, name);
         match self.world {
-            // SAFETY: exclusive world borrow for `&self`.
-            CtxWorld::Exclusive(world) => unsafe { (*world).get_component_ptr_by_id(node, id) },
+            // SAFETY: exclusive callback dispatch owns every component column.
+            CtxWorld::Exclusive(_) => unsafe {
+                self.world_cell().get_component_ptr_by_id(node, id)
+            },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
                 // SAFETY: read is declared (checked above), the scheduler
@@ -508,9 +515,11 @@ impl ScriptCtx {
     ) -> Option<*mut u8> {
         self.assert_not_self_row(node, id, name);
         match self.world {
-            // SAFETY: `&mut self` grants the unique world access the exclusive
-            // `get_component_ptr_mut_by_id` demands.
-            CtxWorld::Exclusive(world) => unsafe { (*world).get_component_ptr_mut_by_id(node, id) },
+            // SAFETY: exclusive callback dispatch owns every component column.
+            CtxWorld::Exclusive(_) => unsafe {
+                self.world_cell()
+                    .get_component_ptr_mut_by_id_unchecked(node, id)
+            },
             CtxWorld::Declared(view) => {
                 view.require_writable(id, name);
                 // SAFETY: write is declared (checked above); the scheduler makes
@@ -527,8 +536,8 @@ impl ScriptCtx {
     /// `read(name)`; otherwise the designed [`Violation`] naming `name` is raised.
     fn has_component(&self, node: Entity, id: ComponentTypeId, name: &str) -> bool {
         match self.world {
-            // SAFETY: exclusive world borrow for `&self`.
-            CtxWorld::Exclusive(world) => unsafe { (*world).has_component_by_id(node, id) },
+            // SAFETY: exclusive callback dispatch owns every component column.
+            CtxWorld::Exclusive(_) => unsafe { self.world_cell().has_component_by_id(node, id) },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
                 // SAFETY: read is declared; cell wraps the live world.
@@ -579,48 +588,22 @@ impl ScriptCtx {
         Some(unsafe { &mut *ptr.as_ptr().cast::<T>() })
     }
 
+    fn native_script_states_mut(&mut self) -> Option<&mut crate::lifecycle::NativeScriptStates> {
+        let cell = self.world_cell();
+        // SAFETY: this helper is used only by the exclusive callback arm; the
+        // lifecycle state resource is disjoint from the live script component.
+        unsafe { cell.resources().get_unchecked_mut() }
+    }
+
     /// Whether `node` is a currently-live entity, per world view.
     fn node_is_alive(&self, node: Entity) -> bool {
         match self.world {
-            // SAFETY: exclusive world borrow for `&self`.
-            CtxWorld::Exclusive(world) => unsafe { (*world).is_alive(node) },
+            // SAFETY: exclusive callback dispatch owns the entity allocator.
+            CtxWorld::Exclusive(_) => unsafe { self.world_cell().is_alive(node) },
             // SAFETY: the declared node declares entity-allocator read, which the
             // scheduler serializes against any allocator writer, so reading the
             // allocator field through the cell is sound.
             CtxWorld::Declared(view) => unsafe { view.cell.is_alive(node) },
-        }
-    }
-
-    /// The whole world as a shared borrow, for operations that inspect
-    /// world-global state (name/id lookups). Every declared caller now has a
-    /// gated declared form, so the declared arm here is a designed-violation
-    /// fallback only.
-    fn whole_world_ref(&self, op: &str) -> &World {
-        match self.world {
-            // SAFETY: exclusive world borrow for `&self`.
-            CtxWorld::Exclusive(world) => unsafe { &*world },
-            CtxWorld::Declared(view) => view.structural_violation(
-                op,
-                "it needs whole-world access with no sound declared form; use the gated declared \
-                 query instead, or run this from a world-exclusive callback.",
-            ),
-        }
-    }
-
-    /// The whole world as an exclusive borrow, for structural operations that
-    /// mutate world-global state immediately. Structural commands from a declared
-    /// script are instead deferred to the flush barrier, so the declared arm here
-    /// is a designed-violation fallback only.
-    fn whole_world_mut(&mut self, op: &str) -> &mut World {
-        match self.world {
-            // SAFETY: `&mut self` grants unique world access.
-            CtxWorld::Exclusive(world) => unsafe { &mut *world },
-            CtxWorld::Declared(view) => view.structural_violation(
-                op,
-                "it mutates the whole world immediately, which cannot run concurrently with other \
-                 declared scripts; defer it via a structural command, or run it from a \
-                 world-exclusive callback.",
-            ),
         }
     }
 }

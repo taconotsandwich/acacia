@@ -296,6 +296,33 @@ pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> S
     StatusCode::InvalidArgument
 }
 
+/// Validate a recursive clone without forming a whole-world reference.
+///
+/// # Safety
+///
+/// `world` must wrap a live, structurally stable world for the call.
+#[doc(hidden)]
+pub unsafe fn preflight_recursive_clone_cell(
+    world: acacia_ecs::UnsafeWorldCell<'_>,
+    source: Entity,
+) -> StatusCode {
+    if !unsafe { world.is_alive(source) } {
+        let error = format!("cannot clone dead source entity {source:?}");
+        record_command_failure(StatusCode::EntityDead, error);
+        return StatusCode::EntityDead;
+    }
+
+    let Some(blocker) = (unsafe { world.recursive_clone_blocker(source) }) else {
+        return StatusCode::Ok;
+    };
+    let error = format!(
+        "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
+        blocker.component_name, blocker.entity
+    );
+    record_command_failure(StatusCode::InvalidArgument, error);
+    StatusCode::InvalidArgument
+}
+
 /// Returns `true` if structural FFI calls should be deferred.
 pub fn is_deferred() -> bool {
     CORE_COMMANDS.with(|buffer| buffer.borrow().deferred_depth != 0)

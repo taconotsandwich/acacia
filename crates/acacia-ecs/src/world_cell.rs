@@ -4,6 +4,7 @@ use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
 use crate::event::Events;
+use crate::hierarchy::{Children, RecursiveCloneBlocker};
 use crate::resource::{Resource, Resources};
 use crate::world::World;
 
@@ -449,6 +450,83 @@ impl<'w> UnsafeWorldCell<'w> {
     pub unsafe fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
         let map = unsafe { &*World::id_to_entity_raw(self.world) };
         map.get(&id).copied()
+    }
+
+    /// Validate a recursive clone using only shared storage projections.
+    ///
+    /// # Safety
+    ///
+    /// The world must remain structurally stable for the call. No mutable
+    /// reference to the entity allocator, archetypes, or component registry may
+    /// exist concurrently.
+    pub unsafe fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
+        let archetypes = unsafe { self.archetypes() };
+        let registry = unsafe { self.component_registry() };
+        let mut visited = std::collections::HashSet::from([source]);
+        let mut stack = vec![source];
+
+        while let Some(entity) = stack.pop() {
+            let Some((archetype_id, row)) =
+                (unsafe { World::entity_location_raw(self.world, entity) })
+            else {
+                continue;
+            };
+            let table = archetypes.get(archetype_id);
+            for &type_id in table.component_types() {
+                if type_id == ComponentTypeId::of::<crate::hierarchy::Parent>()
+                    || type_id == ComponentTypeId::of::<Children>()
+                    || type_id == ComponentTypeId::of::<crate::disable::DisabledByParent>()
+                    || table.get_owned_column(type_id).is_none()
+                {
+                    continue;
+                }
+                let info = registry
+                    .get(type_id)
+                    .expect("archetype component must be registered");
+                if info.clone_fn.is_none() {
+                    return Some(RecursiveCloneBlocker {
+                        entity,
+                        component_name: info.name,
+                    });
+                }
+            }
+
+            let children_id = ComponentTypeId::of::<Children>();
+            if let Some(ptr) = table.column_ptr_at(children_id, row) {
+                let children = unsafe { &*ptr.cast::<Children>() };
+                stack.extend(
+                    children
+                        .0
+                        .iter()
+                        .rev()
+                        .copied()
+                        .filter(|child| visited.insert(*child)),
+                );
+            }
+        }
+
+        None
+    }
+
+    /// Mark and project a mutable component without debug access validation.
+    ///
+    /// # Safety
+    ///
+    /// The caller must exclusively own `type_id`'s column for the projection.
+    pub unsafe fn get_component_ptr_mut_by_id_unchecked(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*mut u8> {
+        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
+        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
+        let table = archetypes.get(archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        let cursor = unsafe { self.next_change_cursor() };
+        table.mark_changed(type_id, row, cursor);
+        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
     }
 }
 

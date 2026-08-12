@@ -356,10 +356,10 @@ fn set_parent_defers_until_flush() {
     assert_eq!(world.get_component::<Parent>(child).unwrap().0, root);
 }
 
-// ---- Structural commands: destroy conditional deferral ---------------------
+// ---- Structural commands: destroy callback deferral ------------------------
 
 #[test]
-fn destroy_defers_in_deferred_mode_and_is_immediate_otherwise() {
+fn destroy_requires_and_uses_callback_deferral() {
     let mut world = World::new();
     let self_entity = world.spawn();
 
@@ -378,16 +378,16 @@ fn destroy_defers_in_deferred_mode_and_is_immediate_otherwise() {
     script_commands::exit_deferred();
     assert!(!world.is_alive(victim));
 
-    // Not deferred: destroy applies immediately, matching destroy_runtime_node.
+    // Callback contexts require the dispatcher's deferred scope.
     let victim2 = world.spawn();
     assert!(!script_commands::is_deferred());
     let seams2 = ScriptSeams::default();
-    {
+    let result = catch_unwind(AssertUnwindSafe(|| {
         let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
         ctx.destroy(victim2);
-        assert!(!ctx.is_alive(victim2), "immediate destroy applies at once");
-    }
-    assert!(!world.is_alive(victim2));
+    }));
+    assert!(result.is_err());
+    assert!(world.is_alive(victim2));
 }
 
 // ---- Structural commands: destroy_delayed ----------------------------------
@@ -400,18 +400,22 @@ fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
     let now = world.spawn();
 
     let seams = ScriptSeams::default();
+    script_commands::enter_deferred_for(&mut world);
     {
         let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
         ctx.destroy_delayed(delayed, 0.5);
         assert!(ctx.is_alive(delayed), "alive right after scheduling");
         ctx.destroy_delayed(now, 0.0);
         assert!(
-            !ctx.is_alive(now),
-            "non-positive delay destroys immediately"
+            ctx.is_alive(now),
+            "non-positive delay waits for the callback flush"
         );
     }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
 
     assert!(world.is_alive(delayed));
+    assert!(!world.is_alive(now));
     world.tick_delayed_destroys(0.25);
     assert!(world.is_alive(delayed), "timer not yet elapsed");
     world.tick_delayed_destroys(0.30);
@@ -426,7 +430,7 @@ fn set_enabled_toggles_disabled_marker() {
     let self_entity = world.spawn();
     let node = world.spawn();
 
-    assert!(!script_commands::is_deferred());
+    script_commands::enter_deferred_for(&mut world);
 
     let seams = ScriptSeams::default();
     {
@@ -434,6 +438,7 @@ fn set_enabled_toggles_disabled_marker() {
         ctx.set_enabled(node, false);
         assert!(ctx.is_alive(node));
     }
+    script_commands::flush_core_commands(&mut world);
     assert!(
         world.get_component::<Disabled>(node).is_some(),
         "disabled after set_enabled(false)"
@@ -444,6 +449,8 @@ fn set_enabled_toggles_disabled_marker() {
         let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
         ctx.set_enabled(node, true);
     }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
     assert!(
         world.get_component::<Disabled>(node).is_none(),
         "enabled after set_enabled(true)"
@@ -467,6 +474,7 @@ fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() 
     let health_id = register_script::<Health>(&mut world, "test_game::Health");
     let entity = world.spawn();
     attach_value(&mut world, entity, health_id, Health { hp: 3 });
+    world.insert_resource(NativeScriptStates::new());
 
     let seams = ScriptSeams::default();
     {

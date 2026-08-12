@@ -5,11 +5,7 @@
 //! ([`acacia_scripting_core::script_commands`]); this module never invents a
 //! parallel buffer. When dispatch runs in deferred mode
 //! ([`script_commands::is_deferred`]) each command is pushed and applied later
-//! at the host's flush point; outside deferred mode it is applied immediately
-//! through the very same [`apply_core_commands`] arm - so behaviour is
-//! identical up to *when* it runs. That is the "conditional deferral" the
-//! managed `destroy_runtime_node` has, obtained here for free by routing
-//! through the shared apply path.
+//! at the host's flush point. Callback dispatch always opens that scope.
 //!
 //! [`ScriptCtx::set_script_enabled`] sits here as the odd one out: it is not a
 //! structural mutation but a flip of the instance's own lifecycle bit, so it
@@ -17,8 +13,7 @@
 //! its docs for the per-arm timing.
 
 use acacia_ecs::Entity;
-use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
-use acacia_scripting_core::script_teardown;
+use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
 use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
@@ -54,14 +49,15 @@ impl ScriptCtx {
         if let Some(view) = self.declared_view() {
             view.structural_violation("instantiate", INSTANTIATE_GUIDANCE);
         }
-        let status = script_commands::preflight_recursive_clone(
-            self.whole_world_ref("instantiate"),
-            prototype,
-        );
+        let cell = self.world_cell();
+        // SAFETY: exclusive callback dispatch keeps the world structurally
+        // stable until deferred commands flush after the callback.
+        let status = unsafe { script_commands::preflight_recursive_clone_cell(cell, prototype) };
         if status != StatusCode::Ok {
             return Err(status);
         }
-        let root = self.whole_world_mut("instantiate").reserve_entity();
+        // SAFETY: the exclusive context owns entity-allocator access.
+        let root = unsafe { cell.reserve_entity() };
         self.enqueue(CoreCommand::CloneRecursiveInto {
             source: prototype,
             root,
@@ -83,8 +79,7 @@ impl ScriptCtx {
     /// Mirrors the managed `destroy_runtime_node`: the enqueued
     /// [`CoreCommand::DespawnRecursive`]'s apply arm skips entities already
     /// retiring through managed teardown, and - like every command here - runs
-    /// immediately when not in deferred mode or at flush when in it. That is the
-    /// same conditional deferral the managed path uses.
+    /// at the callback flush point.
     pub fn destroy(&mut self, node: Entity) {
         self.enqueue(CoreCommand::DespawnRecursive(node));
     }
@@ -105,8 +100,8 @@ impl ScriptCtx {
     /// `read(Children)` - else the capture raises the designed violation naming
     /// `Children`. Each captured node's timer is then registered through a
     /// deferred [`CoreCommand::DespawnDelayed`] at the flush barrier instead of
-    /// immediately; because every node gets the same delay in the same frame, the
-    /// end-state is identical to the exclusive arm's immediate registration.
+    /// at the callback flush barrier; because every node gets the same delay in
+    /// the same frame, the end-state is identical across callback access modes.
     pub fn destroy_delayed(&mut self, node: Entity, seconds: f32) {
         // A non-positive (or non-finite, e.g. NaN) delay is not schedulable, so
         // it destroys immediately - the managed `<= 0` branch. `NaN > 0.0` is
@@ -115,41 +110,17 @@ impl ScriptCtx {
             self.destroy(node);
             return;
         }
-        match self.declared_view() {
-            // Exclusive arm: immediate registration (managed FFI parity).
-            None => {
-                // Mirror the managed early-out: a node already retiring is left
-                // alone. (No entity is retiring during a parallel stage window, so
-                // the declared arm below need not - and cannot - re-check this.)
-                if script_teardown::is_entity_retiring(
-                    self.whole_world_ref("destroy_delayed"),
-                    node,
-                ) {
-                    return;
-                }
-                let world = self.whole_world_mut("destroy_delayed");
-                let mut targets = vec![node];
-                targets.extend(world.collect_descendants(node));
-                for target in targets {
-                    world.push_delayed_destroy(target, seconds);
-                }
-            }
-            // Declared arm: capture the subtree now via the gated `Children`
-            // reads, then defer one timer per node to the flush barrier.
-            Some(_) => {
-                let mut targets = vec![node];
-                let mut stack = self.children(node);
-                while let Some(next) = stack.pop() {
-                    targets.push(next);
-                    stack.extend(self.children(next));
-                }
-                for target in targets {
-                    self.enqueue(CoreCommand::DespawnDelayed {
-                        entity: target,
-                        delay_secs: seconds,
-                    });
-                }
-            }
+        let mut targets = vec![node];
+        let mut stack = self.children(node);
+        while let Some(next) = stack.pop() {
+            targets.push(next);
+            stack.extend(self.children(next));
+        }
+        for target in targets {
+            self.enqueue(CoreCommand::DespawnDelayed {
+                entity: target,
+                delay_secs: seconds,
+            });
         }
     }
 
@@ -200,8 +171,10 @@ impl ScriptCtx {
         match self.declared_view() {
             // Exclusive arm: flip the shared table in place.
             None => {
-                let world = self.whole_world_mut("set_script_enabled");
-                crate::lifecycle::states_mut(world).set_enabled(entity, cid, enabled);
+                let states = self
+                    .native_script_states_mut()
+                    .expect("NativeScriptStates must be installed before callback dispatch");
+                states.set_enabled(entity, cid, enabled);
             }
             // Declared arm: buffer for the flush barrier (no write access here).
             Some(_) => crate::lifecycle::push_declared_toggle(entity, cid, enabled),
@@ -215,13 +188,7 @@ impl ScriptCtx {
         if script_commands::is_deferred() {
             script_commands::push_command(command);
         } else {
-            // Immediate apply happens only outside a deferred window; declared
-            // runners always dispatch deferred, so this arm is exclusive-only
-            // and panics crudely if ever reached in a declared script.
-            apply_core_commands(
-                self.whole_world_mut("apply command immediately"),
-                vec![command],
-            );
+            panic!("structural commands require a deferred callback scope");
         }
     }
 }
