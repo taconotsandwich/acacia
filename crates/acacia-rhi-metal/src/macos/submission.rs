@@ -52,110 +52,115 @@ impl MetalDevice {
         &self,
         request: BufferReadback,
     ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        Box::pin(async move {
-            self.poll_impl(PollMode::WaitFor(request.after))?;
-            let source = self.buffers.lock().get(request.buffer)?.clone();
-            if !source
-                .descriptor
-                .usage
-                .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
-            {
-                return Err(RhiError::UsageMismatch {
-                    reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
-                });
+        Box::pin(async move { self.serialized(|| self.read_buffer_sync(request)) })
+    }
+
+    fn read_buffer_sync(&self, request: BufferReadback) -> RhiResult<Vec<u8>> {
+        self.poll_impl(PollMode::WaitFor(request.after))?;
+        let source = self.buffers.lock().get(request.buffer)?.clone();
+        if !source
+            .descriptor
+            .usage
+            .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
+        {
+            return Err(RhiError::UsageMismatch {
+                reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
+            });
+        }
+        let size = request
+            .range
+            .end
+            .checked_sub(request.range.start)
+            .ok_or_else(|| RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range is reversed".to_string(),
+            })?;
+        if request.range.end > source.descriptor.size {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range exceeds the buffer".to_string(),
+            });
+        }
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        match source.value.storageMode() {
+            MTLStorageMode::Shared => {
+                return Ok(copy_buffer_bytes(&source, request.range.start, size));
             }
-            let size = request
-                .range
-                .end
-                .checked_sub(request.range.start)
-                .ok_or_else(|| RhiError::InvalidDescriptor {
-                    object: "buffer readback",
-                    reason: "range is reversed".to_string(),
-                })?;
-            if request.range.end > source.descriptor.size {
-                return Err(RhiError::InvalidDescriptor {
-                    object: "buffer readback",
-                    reason: "range exceeds the buffer".to_string(),
-                });
-            }
-            if size == 0 {
-                return Ok(Vec::new());
-            }
-            match source.value.storageMode() {
-                MTLStorageMode::Shared => {
-                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
-                }
-                MTLStorageMode::Managed => {
-                    let command_buffer =
-                        self.queue
-                            .commandBuffer()
-                            .ok_or_else(|| RhiError::DeviceLost {
-                                reason: "Metal could not create a managed-buffer synchronization command buffer"
-                                    .to_string(),
-                            })?;
-                    let encoder = command_buffer.blitCommandEncoder().ok_or_else(|| {
-                        RhiError::DeviceLost {
+            MTLStorageMode::Managed => {
+                let command_buffer =
+                    self.queue
+                        .commandBuffer()
+                        .ok_or_else(|| {
+                            RhiError::DeviceLost {
+                        reason:
+                            "Metal could not create a managed-buffer synchronization command buffer"
+                                .to_string(),
+                    }
+                        })?;
+                let encoder =
+                    command_buffer
+                        .blitCommandEncoder()
+                        .ok_or_else(|| RhiError::DeviceLost {
                             reason:
                                 "Metal could not create a managed-buffer synchronization encoder"
                                     .to_string(),
-                        }
-                    })?;
-                    encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));
-                    encoder.endEncoding();
-                    command_buffer.commit();
-                    command_buffer.waitUntilCompleted();
-                    check_command_buffer(&command_buffer)?;
-                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
-                }
-                _ => {}
+                        })?;
+                encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));
+                encoder.endEncoding();
+                command_buffer.commit();
+                command_buffer.waitUntilCompleted();
+                check_command_buffer(&command_buffer)?;
+                return Ok(copy_buffer_bytes(&source, request.range.start, size));
             }
-            if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
-                return Err(RhiError::UsageMismatch {
-                    reason: "private Metal buffers require COPY_SRC for readback".to_string(),
-                });
-            }
-            let value = self
-                .native
-                .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
-                .ok_or_else(|| RhiError::ResourceExhausted {
-                    reason: format!("Metal could not allocate {size} readback bytes"),
-                })?;
-            let destination = NativeBuffer {
-                value,
-                descriptor: acacia_rhi::BufferDescriptor {
-                    label: Some("Metal readback staging".to_string()),
-                    size,
-                    usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-                    memory: MemoryIntent::CpuReadback,
-                },
-            };
-            let command_buffer =
-                self.queue
-                    .commandBuffer()
-                    .ok_or_else(|| RhiError::DeviceLost {
-                        reason: "Metal could not create a readback command buffer".to_string(),
-                    })?;
-            let encoder =
-                command_buffer
-                    .blitCommandEncoder()
-                    .ok_or_else(|| RhiError::DeviceLost {
-                        reason: "Metal could not create a readback blit encoder".to_string(),
-                    })?;
-            unsafe {
-                encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
-                    &source.value,
-                    request.range.start as usize,
-                    &destination.value,
-                    0,
-                    size as usize,
-                );
-            }
-            encoder.endEncoding();
-            command_buffer.commit();
-            command_buffer.waitUntilCompleted();
-            check_command_buffer(&command_buffer)?;
-            Ok(copy_buffer_bytes(&destination, 0, size))
-        })
+            _ => {}
+        }
+        if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
+            return Err(RhiError::UsageMismatch {
+                reason: "private Metal buffers require COPY_SRC for readback".to_string(),
+            });
+        }
+        let value = self
+            .native
+            .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
+            .ok_or_else(|| RhiError::ResourceExhausted {
+                reason: format!("Metal could not allocate {size} readback bytes"),
+            })?;
+        let destination = NativeBuffer {
+            value,
+            descriptor: acacia_rhi::BufferDescriptor {
+                label: Some("Metal readback staging".to_string()),
+                size,
+                usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+                memory: MemoryIntent::CpuReadback,
+            },
+        };
+        let command_buffer = self
+            .queue
+            .commandBuffer()
+            .ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a readback command buffer".to_string(),
+            })?;
+        let encoder = command_buffer
+            .blitCommandEncoder()
+            .ok_or_else(|| RhiError::DeviceLost {
+                reason: "Metal could not create a readback blit encoder".to_string(),
+            })?;
+        unsafe {
+            encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
+                &source.value,
+                request.range.start as usize,
+                &destination.value,
+                0,
+                size as usize,
+            );
+        }
+        encoder.endEncoding();
+        command_buffer.commit();
+        command_buffer.waitUntilCompleted();
+        check_command_buffer(&command_buffer)?;
+        Ok(copy_buffer_bytes(&destination, 0, size))
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {

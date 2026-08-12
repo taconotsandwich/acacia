@@ -109,17 +109,12 @@ impl RhiBackendFactory for WgpuBackendFactory {
     fn open_device(&self, request: AdapterRequest) -> RhiFuture<'_, RhiResult<OpenedDevice>> {
         Box::pin(async move {
             let surface_key = request.compatible_surface.as_ref().map(surface_key);
-            let cached = {
-                let mut cache = self.last_enumeration.lock();
-                if cache
-                    .as_ref()
-                    .is_some_and(|cached| cached.surface_key == surface_key)
-                {
-                    cache.take().map(|cached| cached.adapters)
-                } else {
-                    None
-                }
-            };
+            let cached = self
+                .last_enumeration
+                .lock()
+                .as_ref()
+                .filter(|cached| cached.surface_key == surface_key)
+                .map(|cached| cached.adapters.clone());
             let adapters = match cached {
                 Some(adapters) => adapters,
                 None => self.matching_adapters(request.compatible_surface).await?,

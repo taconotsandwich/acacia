@@ -37,6 +37,7 @@ pub(crate) struct SubmissionState {
 }
 
 pub(crate) struct MetalDevice {
+    api_gate: Mutex<()>,
     pub(crate) native: Retained<ProtocolObject<dyn MTLDevice>>,
     pub(crate) queue: Retained<ProtocolObject<dyn MTLCommandQueue>>,
     pub(crate) info: AdapterInfo,
@@ -58,10 +59,9 @@ pub(crate) struct MetalDevice {
 }
 
 // Metal objects are designed to be retained and submitted across threads. The
-// backend never exposes them, and every mutable Rust-side table/state transition
-// is serialized by its owning mutex. AppKit access is limited to surface
-// creation; subsequent CAMetalLayer operations are serialized by the surface
-// and frame tables.
+// backend never exposes them, and public operations are serialized by the API
+// gate before touching the finer-grained tables. AppKit access is limited to
+// surface creation.
 unsafe impl Send for MetalDevice {}
 unsafe impl Sync for MetalDevice {}
 
@@ -72,6 +72,7 @@ impl MetalDevice {
         info: AdapterInfo,
     ) -> Self {
         Self {
+            api_gate: Mutex::new(()),
             native,
             queue,
             info,
@@ -97,6 +98,11 @@ impl MetalDevice {
             lost: Mutex::new(None),
         }
     }
+
+    pub(crate) fn serialized<T>(&self, operation: impl FnOnce() -> T) -> T {
+        let _guard = self.api_gate.lock();
+        operation()
+    }
 }
 
 impl RhiDevice for MetalDevice {
@@ -105,11 +111,11 @@ impl RhiDevice for MetalDevice {
     }
 
     fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
-        self.create_buffer_impl(descriptor)
+        self.serialized(|| self.create_buffer_impl(descriptor))
     }
 
     fn create_texture(&self, descriptor: &TextureDescriptor) -> RhiResult<TextureHandle> {
-        self.create_texture_impl(descriptor)
+        self.serialized(|| self.create_texture_impl(descriptor))
     }
 
     fn create_texture_view(
@@ -117,56 +123,56 @@ impl RhiDevice for MetalDevice {
         texture: TextureHandle,
         descriptor: &TextureViewDescriptor,
     ) -> RhiResult<TextureViewHandle> {
-        self.create_texture_view_impl(texture, descriptor)
+        self.serialized(|| self.create_texture_view_impl(texture, descriptor))
     }
 
     fn create_sampler(&self, descriptor: &SamplerDescriptor) -> RhiResult<SamplerHandle> {
-        self.create_sampler_impl(descriptor)
+        self.serialized(|| self.create_sampler_impl(descriptor))
     }
 
     fn create_shader(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
-        self.create_shader_impl(descriptor)
+        self.serialized(|| self.create_shader_impl(descriptor))
     }
 
     fn create_bind_group_layout(
         &self,
         descriptor: &BindGroupLayoutDescriptor,
     ) -> RhiResult<BindGroupLayoutHandle> {
-        self.create_bind_group_layout_impl(descriptor)
+        self.serialized(|| self.create_bind_group_layout_impl(descriptor))
     }
 
     fn create_bind_group(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
-        self.create_bind_group_impl(descriptor)
+        self.serialized(|| self.create_bind_group_impl(descriptor))
     }
 
     fn create_render_pipeline(
         &self,
         descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        self.create_render_pipeline_impl(descriptor)
+        self.serialized(|| self.create_render_pipeline_impl(descriptor))
     }
 
     fn create_compute_pipeline(
         &self,
         descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
-        self.create_compute_pipeline_impl(descriptor)
+        self.serialized(|| self.create_compute_pipeline_impl(descriptor))
     }
 
     fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
-        self.create_query_set_impl(descriptor)
+        self.serialized(|| self.create_query_set_impl(descriptor))
     }
 
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
-        self.destroy_impl(object)
+        self.serialized(|| self.destroy_impl(object))
     }
 
     fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
-        self.submit_impl(submission)
+        self.serialized(|| self.submit_impl(submission))
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
-        self.poll_impl(mode)
+        self.serialized(|| self.poll_impl(mode))
     }
 
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
@@ -174,11 +180,11 @@ impl RhiDevice for MetalDevice {
     }
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
-        self.create_surface_impl(descriptor)
+        self.serialized(|| self.create_surface_impl(descriptor))
     }
 
     fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
-        self.surface_capabilities_impl(surface)
+        self.serialized(|| self.surface_capabilities_impl(surface))
     }
 
     fn configure_surface(
@@ -186,18 +192,18 @@ impl RhiDevice for MetalDevice {
         surface: SurfaceHandle,
         configuration: &SurfaceConfiguration,
     ) -> RhiResult<()> {
-        self.configure_surface_impl(surface, configuration)
+        self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 
     fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
-        self.acquire_surface_frame_impl(surface)
+        self.serialized(|| self.acquire_surface_frame_impl(surface))
     }
 
     fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.finish_surface_frame(frame, true)
+        self.serialized(|| self.finish_surface_frame(frame, true))
     }
 
     fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
-        self.finish_surface_frame(frame, false)
+        self.serialized(|| self.finish_surface_frame(frame, false))
     }
 }

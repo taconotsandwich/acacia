@@ -184,16 +184,15 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu};
+    use crate::test_helpers::try_init_gpu;
 
     #[test]
     fn plugin_inserts_only_rendering_resources() {
-        if try_init_gpu().is_none() {
+        let Some(gpu) = try_init_gpu() else {
             return;
         };
         let mut app = App::new();
-        app.add_resource(gpu_test_graphics_config());
-        GpuPlugin::try_build(&mut app).expect("gpu should initialize");
+        GpuPlugin::insert_device(&mut app, gpu.clone());
 
         app.world.resource::<GpuDevice>();
         app.world.resource::<GraphicsRuntimeInfo>();
@@ -235,12 +234,11 @@ mod tests {
 
     #[test]
     fn evict_system_runs_without_panic() {
-        if try_init_gpu().is_none() {
+        let Some(gpu) = try_init_gpu() else {
             return;
         };
         let mut app = App::new();
-        app.add_resource(gpu_test_graphics_config());
-        GpuPlugin::try_build(&mut app).expect("gpu should initialize");
+        GpuPlugin::insert_device(&mut app, gpu.clone());
         app.update();
     }
 
@@ -250,17 +248,13 @@ mod tests {
             return;
         }
         let mut app = App::new();
-        app.add_resource(gpu_test_graphics_config());
-        match GpuPlugin::try_build(&mut app) {
-            Ok(()) => {
-                app.world.resource::<GpuDevice>();
-                app.world.resource::<BufferStore>();
-            }
-            Err(_err) => {
-                assert!(app.world.get_resource::<GpuDevice>().is_none());
-                assert!(app.world.get_resource::<BufferStore>().is_none());
-            }
-        }
+        let mut config = GraphicsConfig::default();
+        config.requirements.required.limits.max_buffer_size = u64::MAX;
+        app.add_resource(config);
+
+        assert!(GpuPlugin::try_build(&mut app).is_err());
+        assert!(app.world.get_resource::<GpuDevice>().is_none());
+        assert!(app.world.get_resource::<BufferStore>().is_none());
     }
 
     #[test]
