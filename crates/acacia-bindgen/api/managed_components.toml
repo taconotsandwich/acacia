@@ -80,26 +80,26 @@ rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
 [[managed_components]]
 id = 12
 name = "Camera3D"
-csharp_type = "Camera3D"
+csharp_type = "global::Acacia.Engine.Cameras3D.Camera3D"
 rust_probe = "world.get_component::<acacia_render3d::Camera3D>(entity).is_some()"
 
 [[managed_components]]
 id = 13
 name = "DirectionalLight3D"
-csharp_type = "DirectionalLight3D"
-rust_probe = "world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.DirectionalLight3D"
+rust_probe = "world.get_component::<acacia_light3d::DirectionalLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 14
 name = "PointLight3D"
-csharp_type = "PointLight3D"
-rust_probe = "world.get_component::<acacia_light3d::PointLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.PointLight3D"
+rust_probe = "world.get_component::<acacia_light3d::PointLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 15
 name = "SpotLight3D"
-csharp_type = "SpotLight3D"
-rust_probe = "world.get_component::<acacia_light3d::SpotLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight3D"
+rust_probe = "world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 16
@@ -157,7 +157,7 @@ rust_probe = "world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e
 [[managed_components]]
 id = 34
 name = "Camera2D"
-csharp_type = "Camera2D"
+csharp_type = "global::Acacia.Engine.Cameras2D.Camera2D"
 rust_probe = "world.get_component::<acacia_render2d::Camera2D>(entity).is_some()"
 
 [[managed_components]]

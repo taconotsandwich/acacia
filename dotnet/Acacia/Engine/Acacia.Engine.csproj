@@ -98,7 +98,22 @@
     <Compile Remove="RootMotionMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA'))">
-    <Compile Remove="Cinemachine/**/*.cs" />
+    <Compile Remove="Cameras/AnimationCurve.cs" />
+    <Compile Remove="Cameras/CameraChannel.cs" />
+    <Compile Remove="Cameras/CinemachineGuards.cs" />
+    <Compile Remove="Cameras2D/CameraConfiner2D.cs" />
+    <Compile Remove="Cameras2D/CameraFollow2D.cs" />
+    <Compile Remove="Cameras2D/VirtualCamera2D.cs" />
+    <Compile Remove="Cameras2D/CameraBlend2D.cs" />
+    <Compile Remove="Cameras2D/CameraBrain2D.cs" />
+    <Compile Remove="Cameras2D/CameraState2D.cs" />
+    <Compile Remove="Cameras3D/CameraConfiner3D.cs" />
+    <Compile Remove="Cameras3D/CameraFollow3D.cs" />
+    <Compile Remove="Cameras3D/SplineMath.cs" />
+    <Compile Remove="Cameras3D/VirtualCamera3D.cs" />
+    <Compile Remove="Cameras3D/CameraBlend3D.cs" />
+    <Compile Remove="Cameras3D/CameraBrain3D.cs" />
+    <Compile Remove="Cameras3D/CameraState3D.cs" />
     <Compile Remove="Tweening/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER'))">
@@ -119,11 +134,7 @@
     <Compile Remove="AcaciaRenderPipeline.RendererTypes2D.cs" />
     <Compile Remove="AnimationClip2D.cs" />
     <Compile Remove="Animator2D.cs" />
-    <Compile Remove="Camera2D.cs" />
-    <Compile Remove="Cinemachine/CameraBlend2D.cs" />
-    <Compile Remove="Cinemachine/CameraBrain2D.cs" />
-    <Compile Remove="Cinemachine/CameraState2D.cs" />
-    <Compile Remove="Cinemachine/VirtualCamera2D.cs" />
+    <Compile Remove="Cameras2D/**/*.cs" />
     <Compile Remove="Sprite.cs" />
     <Compile Remove="SpriteRenderer2D.cs" />
     <Compile Remove="SpriteRendererNativeMethods.cs" />
@@ -143,13 +154,9 @@
     <Compile Remove="AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Remove="AssetServerRender3DAssets.cs" />
     <Compile Remove="BillboardRenderer3D.cs" />
-    <Compile Remove="Camera3D.cs" />
-    <Compile Remove="Cinemachine/CameraBlend.cs" />
-    <Compile Remove="Cinemachine/CameraBrain.cs" />
-    <Compile Remove="Cinemachine/CameraState.cs" />
-    <Compile Remove="Cinemachine/VirtualCamera3D.cs" />
+    <Compile Remove="Cameras3D/**/*.cs" />
     <Compile Remove="Decal3D.cs" />
-    <Compile Remove="DirectionalLight3D.cs" />
+    <Compile Remove="Lighting3D/**/*.cs" />
     <Compile Remove="LineRenderer3D.cs" />
     <Compile Remove="LitMaterial.cs" />
     <Compile Remove="Material.cs" />
@@ -157,10 +164,8 @@
     <Compile Remove="MeshFilter3D.cs" />
     <Compile Remove="MeshRenderer3D.cs" />
     <Compile Remove="PbrMaterial.cs" />
-    <Compile Remove="PointLight3D.cs" />
     <Compile Remove="PrimitiveMesh.cs" />
     <Compile Remove="SkinnedMeshRenderer3D.cs" />
-    <Compile Remove="SpotLight3D.cs" />
     <Compile Remove="StylizedMaterial.cs" />
     <Compile Remove="TrailRenderer3D.cs" />
     <Compile Remove="UnlitMaterial.cs" />
@@ -185,7 +190,7 @@
     <Compile Remove="Joint2D.cs" />
     <Compile Remove="Layers2D.cs" />
     <Compile Remove="Physics2D.cs" />
-    <Compile Remove="Physics2DSettings.cs" />
+    <Compile Remove="PhysicsSettings2D.cs" />
     <Compile Remove="PrismaticJoint2D.cs" />
     <Compile Remove="RevoluteJoint2D.cs" />
     <Compile Remove="Rigidbody2D.cs" />
@@ -203,7 +208,7 @@
     <Compile Remove="Joint3D.cs" />
     <Compile Remove="MeshCollider3D.cs" />
     <Compile Remove="Physics3D.cs" />
-    <Compile Remove="Physics3DSettings.cs" />
+    <Compile Remove="PhysicsSettings3D.cs" />
     <Compile Remove="PhysicsHit3D.cs" />
     <Compile Remove="PhysicsQuery3D.cs" />
     <Compile Remove="PrismaticJoint3D.cs" />
@@ -314,7 +319,7 @@
                       Private="false" />
   </ItemGroup>
   <!-- The engine assembly is an AcaciaScript-family assembly like any game
-       assembly: its Cinemachine/Timeline/AgentBrain components subclass
+       assembly: its Cameras/Timeline/AgentBrain components subclass
        AcaciaScript. Locked charter ruling: the engine weaves ITSELF at engine
        build, so pure-C# engine components are first-class and later
        field-rewriting passes apply to the engine with zero extra plumbing.

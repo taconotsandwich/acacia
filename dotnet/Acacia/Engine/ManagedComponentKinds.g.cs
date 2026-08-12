@@ -148,16 +148,16 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<Camera3D>(ManagedComponentKind.Camera3D);
+        RegisterNativeKind<global::Acacia.Engine.Cameras3D.Camera3D>(ManagedComponentKind.Camera3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<DirectionalLight3D>(ManagedComponentKind.DirectionalLight3D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.DirectionalLight3D>(ManagedComponentKind.DirectionalLight3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<PointLight3D>(ManagedComponentKind.PointLight3D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.PointLight3D>(ManagedComponentKind.PointLight3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<SpotLight3D>(ManagedComponentKind.SpotLight3D);
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.SpotLight3D>(ManagedComponentKind.SpotLight3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
         RegisterNativeKind<LineRenderer3D>(ManagedComponentKind.LineRenderer3D);
@@ -212,7 +212,7 @@ internal static partial class ComponentRegistry
 #endif
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
+        RegisterNativeKind<global::Acacia.Engine.Cameras2D.Camera2D>(ManagedComponentKind.Camera2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
@@ -392,16 +392,16 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Cloth3D => new Cloth3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.Camera3D => new Camera3D(entityRef),
+            ManagedComponentKind.Camera3D => new global::Acacia.Engine.Cameras3D.Camera3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.DirectionalLight3D => new DirectionalLight3D(entityRef),
+            ManagedComponentKind.DirectionalLight3D => new global::Acacia.Engine.Lighting3D.DirectionalLight3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.PointLight3D => new PointLight3D(entityRef),
+            ManagedComponentKind.PointLight3D => new global::Acacia.Engine.Lighting3D.PointLight3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.SpotLight3D => new SpotLight3D(entityRef),
+            ManagedComponentKind.SpotLight3D => new global::Acacia.Engine.Lighting3D.SpotLight3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
             ManagedComponentKind.LineRenderer3D => new LineRenderer3D(entityRef),
@@ -456,7 +456,7 @@ internal static partial class ComponentRegistry
 #endif
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-            ManagedComponentKind.Camera2D => new Camera2D(entityRef),
+            ManagedComponentKind.Camera2D => new global::Acacia.Engine.Cameras2D.Camera2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
