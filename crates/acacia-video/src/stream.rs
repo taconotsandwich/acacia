@@ -15,12 +15,14 @@ const DECODED_QUEUE_CAPACITY: usize = 2;
 
 /// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    requests: mpsc::SyncSender<f64>,
-    responses: Mutex<mpsc::Receiver<Result<DecodeUpdate, VideoError>>>,
+    requests: mpsc::SyncSender<DecodeRequest>,
+    responses: Mutex<mpsc::Receiver<DecodeResponse>>,
     _worker: JoinHandle<()>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,
+    next_sequence: u64,
+    pending_request: Option<DecodeRequest>,
 }
 
 struct DecoderPosition {
@@ -37,6 +39,17 @@ struct FrameTiming {
 enum DecodeUpdate {
     Unchanged,
     Replace(Option<VideoFrame>),
+}
+
+#[derive(Clone, Copy)]
+struct DecodeRequest {
+    sequence: u64,
+    clock: f64,
+}
+
+struct DecodeResponse {
+    sequence: u64,
+    update: Result<DecodeUpdate, VideoError>,
 }
 
 impl StreamState {
@@ -60,29 +73,32 @@ impl StreamState {
             clip,
             current: None,
             revision: 0,
+            next_sequence: 0,
+            pending_request: None,
         })
     }
 
     /// Advance to the frame covering `clock`. Backward movement seeks first.
     pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
+        let target = self.poll_frame(clock)?;
+        while self.next_response()? != target {
+            self.flush_pending_request()?;
+        }
+        Ok(self.current.as_ref())
+    }
+
+    pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
         if !clock.is_finite() {
             return Err(VideoError::Decode("playback clock must be finite".into()));
         }
-        let clock = clock.max(0.0);
-        self.requests
-            .send(clock)
-            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))?;
-        let update = self
-            .responses
-            .get_mut()
-            .expect("stream response mutex is never poisoned")
-            .recv()
-            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))??;
-        if let DecodeUpdate::Replace(frame) = update {
-            set_current(&mut self.current, &mut self.revision, frame);
-        }
-
-        Ok(self.current.as_ref())
+        self.drain_responses()?;
+        self.next_sequence = self.next_sequence.wrapping_add(1).max(1);
+        self.pending_request = Some(DecodeRequest {
+            sequence: self.next_sequence,
+            clock: clock.max(0.0),
+        });
+        self.flush_pending_request()?;
+        Ok(self.next_sequence)
     }
 
     pub fn current(&self) -> Option<&VideoFrame> {
@@ -96,15 +112,79 @@ impl StreamState {
     pub fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
         Arc::ptr_eq(&self.clip, clip)
     }
+
+    fn drain_responses(&mut self) -> Result<(), VideoError> {
+        loop {
+            let response = self
+                .responses
+                .get_mut()
+                .expect("stream response mutex is never poisoned")
+                .try_recv();
+            match response {
+                Ok(response) => {
+                    self.apply_response(response)?;
+                }
+                Err(mpsc::TryRecvError::Empty) => return Ok(()),
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    return Err(VideoError::Decode("decoder worker stopped".into()))
+                }
+            }
+        }
+    }
+
+    fn next_response(&mut self) -> Result<u64, VideoError> {
+        self.flush_pending_request()?;
+        let response = self
+            .responses
+            .get_mut()
+            .expect("stream response mutex is never poisoned")
+            .recv()
+            .map_err(|_| VideoError::Decode("decoder worker stopped".into()))?;
+        self.apply_response(response)
+    }
+
+    fn apply_response(&mut self, response: DecodeResponse) -> Result<u64, VideoError> {
+        let sequence = response.sequence;
+        match response.update {
+            Ok(DecodeUpdate::Unchanged) => {}
+            Ok(DecodeUpdate::Replace(frame)) => {
+                set_current(&mut self.current, &mut self.revision, frame);
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(sequence)
+    }
+
+    fn flush_pending_request(&mut self) -> Result<(), VideoError> {
+        let Some(request) = self.pending_request.take() else {
+            return Ok(());
+        };
+        match self.requests.try_send(request) {
+            Ok(()) => Ok(()),
+            Err(mpsc::TrySendError::Full(request)) => {
+                self.pending_request = Some(request);
+                Ok(())
+            }
+            Err(mpsc::TrySendError::Disconnected(_)) => {
+                Err(VideoError::Decode("decoder worker stopped".into()))
+            }
+        }
+    }
 }
 
 fn decode_worker(
     mut decoder: DecoderPosition,
-    requests: mpsc::Receiver<f64>,
-    responses: mpsc::SyncSender<Result<DecodeUpdate, VideoError>>,
+    requests: mpsc::Receiver<DecodeRequest>,
+    responses: mpsc::SyncSender<DecodeResponse>,
 ) {
-    for clock in requests {
-        if responses.send(decoder.frame_at(clock)).is_err() {
+    for request in requests {
+        if responses
+            .send(DecodeResponse {
+                sequence: request.sequence,
+                update: decoder.frame_at(request.clock),
+            })
+            .is_err()
+        {
             break;
         }
     }
