@@ -460,6 +460,14 @@ impl ScriptCtx {
         self.ids().resolve_in::<T>(self.component_registry())
     }
 
+    fn assert_not_self_row(&self, node: Entity, id: ComponentTypeId, name: &str) {
+        if node == self.entity && self.self_cid == Some(id) {
+            panic!(
+                "script callback cannot access its own `{name}` component through ScriptCtx; use callback `self` instead"
+            );
+        }
+    }
+
     /// The declared view if this context is access-carrying, else `None` (the
     /// exclusive arm). Lets the structural-command and hierarchy submodules take a
     /// declared-specific path - a designed violation, or a gated projection -
@@ -475,6 +483,7 @@ impl ScriptCtx {
     /// declared access in the declared arm (an undeclared read raises the designed
     /// [`Violation`] naming `name`).
     fn component_ptr(&self, node: Entity, id: ComponentTypeId, name: &str) -> Option<*const u8> {
+        self.assert_not_self_row(node, id, name);
         match self.world {
             // SAFETY: exclusive world borrow for `&self`.
             CtxWorld::Exclusive(world) => unsafe { (*world).get_component_ptr_by_id(node, id) },
@@ -497,6 +506,7 @@ impl ScriptCtx {
         id: ComponentTypeId,
         name: &str,
     ) -> Option<*mut u8> {
+        self.assert_not_self_row(node, id, name);
         match self.world {
             // SAFETY: `&mut self` grants the unique world access the exclusive
             // `get_component_ptr_mut_by_id` demands.
