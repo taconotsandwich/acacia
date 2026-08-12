@@ -134,7 +134,7 @@ internal static partial class NativeEditorHostWire
                     ["displayName"] = EditorHostWireValue.String(typed.DisplayName),
                     ["priority"] = EditorHostWireValue.I64(typed.Priority),
                 }),
-            EditorTransform typed => EditorHostWireValue.Object(
+            EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["position"] = ToWireVector3(typed.Position),

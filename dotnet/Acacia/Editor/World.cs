@@ -31,7 +31,7 @@ public sealed record NodeCreateOptions(
     string Name,
     NodeDimension Dimension,
     NodeRef? Parent = null,
-    EditorTransform? Transform = null);
+    EditorTransform3D? Transform = null);
 
 public readonly record struct NodeDeleteOptions(bool KeepChildren);
 
@@ -182,11 +182,11 @@ public static class WorldNodes
             EditorApi.Arg("transform", transform));
 
     /// <summary>Get a 3D node's transform.</summary>
-    public static EditorTransform GetTransform3D(NodeRef node) =>
-        EditorApi.NotReady<EditorTransform>(EditorApi.Arg("node", node));
+    public static EditorTransform3D GetTransform3D(NodeRef node) =>
+        EditorApi.NotReady<EditorTransform3D>(EditorApi.Arg("node", node));
 
     /// <summary>Set a 3D node's transform.</summary>
-    public static void SetTransform3D(NodeRef node, EditorTransform transform) =>
+    public static void SetTransform3D(NodeRef node, EditorTransform3D transform) =>
         EditorApi.NotReady(
             EditorApi.Arg("node", node),
             EditorApi.Arg("transform", transform));

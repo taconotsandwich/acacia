@@ -87,7 +87,7 @@ public sealed record SetNodeEnabledOperation(
     public override EditorOperationKind Kind => EditorOperationKind.SetNodeEnabled;
 }
 
-public sealed record SetTransform2DOperation(
+public sealed record SetTransformOperation2D(
     string Label,
     NodeRef Node,
     EditorTransform2D PreviousValue,
@@ -96,11 +96,11 @@ public sealed record SetTransform2DOperation(
     public override EditorOperationKind Kind => EditorOperationKind.SetTransform2D;
 }
 
-public sealed record SetTransform3DOperation(
+public sealed record SetTransformOperation3D(
     string Label,
     NodeRef Node,
-    EditorTransform PreviousValue,
-    EditorTransform NewValue) : EditorOperation(Label)
+    EditorTransform3D PreviousValue,
+    EditorTransform3D NewValue) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.SetTransform3D;
 }

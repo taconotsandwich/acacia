@@ -2100,7 +2100,7 @@ expression: value
         {
           "name": "options",
           "required": true,
-          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
+          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform3D, dimension: \"general\" | \"2d\" | \"3d\" }"
         }
       ],
       "kind": "command+value",
@@ -2301,7 +2301,7 @@ expression: value
       "requirements": [
         "active-world"
       ],
-      "result": "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+      "result": "object EditorTransform3D { position: vec3, rotation: quat, scale: vec3 }",
       "surfaces": [
         "host"
       ]

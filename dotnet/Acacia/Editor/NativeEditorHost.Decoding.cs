@@ -122,16 +122,16 @@ internal static partial class NativeEditorHostWire
             (int)RequiredI64(fields, "importedCount"));
     }
 
-    private static EditorTransform EditorTransformValue(EditorHostWireValue value)
+    private static EditorTransform3D EditorTransformValue3D(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new EditorTransform(
+        return new EditorTransform3D(
             Vector3Value(fields["position"]),
             QuaternionValue(fields["rotation"]),
             Vector3Value(fields["scale"]));
     }
 
-    private static EditorTransform2D EditorTransform2DValue(EditorHostWireValue value)
+    private static EditorTransform2D EditorTransformValue2D(EditorHostWireValue value)
     {
         var fields = value.AsObject();
         return new EditorTransform2D(

@@ -267,12 +267,12 @@ public static class EditorApplication
 }
 
 /// <summary>Serializable transform snapshot used by hierarchy, inspector, viewport, and undo operations.</summary>
-public readonly record struct EditorTransform(
+public readonly record struct EditorTransform3D(
     Vector3 Position,
     Quaternion Rotation,
     Vector3 Scale)
 {
-    public static EditorTransform Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
+    public static EditorTransform3D Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
 }
 
 /// <summary>Serializable planar transform snapshot used by 2D hierarchy, inspector, viewport, and undo operations.</summary>
