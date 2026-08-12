@@ -1,9 +1,11 @@
-use acacia_core::{PortCapacity, PortDirection};
+use acacia_core::{PortCapacity, PortDirection, VariableScope};
 use acacia_graph::{
-    EdgeId, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSourceDocument, GraphValue,
-    NodeId, PortId, descriptor,
+    EdgeId, GraphAssetValue, GraphDocument, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort,
+    GraphSourceDocument, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
-use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
+use acacia_shader::{
+    SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, ShaderGraphReflection, shader_graph_domain,
+};
 
 use crate::support;
 
@@ -78,6 +80,67 @@ fn shader_graph_source() -> GraphSourceDocument {
     graph.nodes = vec![color, output];
     graph.edges = vec![edge];
     GraphSourceDocument::from_graph(graph).expect("valid shader graph source")
+}
+
+fn dependent_shader_graph_source(
+    graph_id: GraphId,
+    texture_id: acacia_core::AssetId,
+    color: [f64; 4],
+) -> GraphSourceDocument {
+    let mut source = shader_graph_source().graph().clone();
+    source.id = graph_id;
+    source.nodes[0]
+        .properties
+        .insert(descriptor(Keys::PROPERTY_VALUE).unwrap().key, GraphValue::Color(color));
+    source.variables.push(GraphVariable {
+        id: VariableId::new(),
+        name: "Texture".to_owned(),
+        data_type: descriptor(Keys::TYPE_TEXTURE_2D).unwrap(),
+        scope: VariableScope::Input,
+        default_value: Some(GraphValue::Asset(GraphAssetValue {
+            asset: texture_id,
+            expected: None,
+        })),
+        order: 0,
+        extensions: Default::default(),
+    });
+    source.variables.push(GraphVariable {
+        id: VariableId::new(),
+        name: "Tint".to_owned(),
+        data_type: descriptor(Keys::TYPE_COLOR).unwrap(),
+        scope: VariableScope::Input,
+        default_value: Some(GraphValue::Color(color)),
+        order: 1,
+        extensions: Default::default(),
+    });
+    GraphSourceDocument::from_graph(source).expect("valid dependent shader graph source")
+}
+
+fn graph_outputs(
+    service: &acacia_import::ProjectImportService,
+    asset_id: acacia_core::AssetId,
+) -> (
+    acacia_asset::ImportRecord,
+    std::collections::HashMap<acacia_core::AssetId, Vec<u8>>,
+) {
+    let transaction = service.begin().expect("inspect graph import");
+    let record = transaction
+        .manifest()
+        .record_for_output(asset_id)
+        .expect("graph import record")
+        .clone();
+    let bytes = record
+        .outputs
+        .iter()
+        .map(|output| {
+            let path = transaction
+                .output_path(output.asset_id)
+                .expect("resolve graph output")
+                .expect("graph output exists");
+            (output.asset_id, std::fs::read(path).expect("graph output bytes"))
+        })
+        .collect();
+    (record, bytes)
 }
 
 #[test]
@@ -255,4 +318,114 @@ fn graph_route_remains_reserved_when_domain_runtime_package_is_disabled() {
 
     assert!(error.to_string().contains("no Graph compiler is registered"));
     assert!(service.begin().unwrap().registry().all_entries().is_empty());
+}
+
+#[test]
+fn graph_reimport_replaces_all_outputs_and_failed_reimport_preserves_last_good() {
+    let project = tempfile::tempdir().unwrap();
+    let asset_dir = project.path().join("assets");
+    std::fs::create_dir_all(&asset_dir).unwrap();
+    let texture_path = asset_dir.join("texture.txt");
+    let source_path = asset_dir.join("dependent.acaciadata");
+    std::fs::write(&texture_path, b"dependency").unwrap();
+
+    let service = support::import_service(
+        project.path(),
+        acacia_asset::ImportTarget::default(),
+        &["acacia-graph", "acacia-rendering"],
+    );
+    let texture_id = service.import_file(&texture_path).expect("dependency imports").asset_id;
+    let graph_id = GraphId::new();
+    let first_source = dependent_shader_graph_source(graph_id, texture_id, [0.1, 0.2, 0.3, 1.0]);
+    std::fs::write(&source_path, first_source.source_bytes()).unwrap();
+    let shader_id = service
+        .import_file(&source_path)
+        .expect("dependent Graph imports")
+        .asset_id;
+
+    let raw_shader = || {
+        acacia_asset::ProjectImportStore::open(project.path())
+            .unwrap()
+            .read_raw_output(&acacia_asset::ImportTarget::default(), shader_id)
+            .expect("read Stage 1 shader")
+            .expect("recorded Stage 1 shader")
+    };
+    let first_shader = raw_shader();
+    let (first_record, first_bytes) = graph_outputs(&service, shader_id);
+    assert_eq!(first_record.outputs.len(), 2);
+    for output in &first_record.outputs {
+        assert_eq!(output.dependencies, [texture_id]);
+    }
+    let reflection_id = first_record
+        .outputs
+        .iter()
+        .find(|output| output.type_name == "acacia.shader.shadergraphreflection")
+        .expect("reflection output")
+        .asset_id;
+    let reflection = ShaderGraphReflection::decode(&first_bytes[&reflection_id]).unwrap();
+    assert_eq!(reflection.textures[0].default_asset, Some(texture_id));
+
+    let second_color = [0.8, 0.4, 0.2, 1.0];
+    let mut second_graph = first_source.graph().clone();
+    second_graph.nodes[0].properties.insert(
+        descriptor(Keys::PROPERTY_VALUE).unwrap().key,
+        GraphValue::Color(second_color),
+    );
+    second_graph.variables[1].default_value = Some(GraphValue::Color(second_color));
+    let second_source = GraphSourceDocument::from_graph(second_graph).unwrap();
+    std::fs::write(&source_path, second_source.source_bytes()).unwrap();
+    let reimport = service.import_file(&source_path).expect("changed Graph reimports");
+    assert!(reimport.executed);
+
+    let (last_good_record, last_good_bytes) = graph_outputs(&service, shader_id);
+    assert_eq!(
+        first_record
+            .outputs
+            .iter()
+            .map(|output| output.asset_id)
+            .collect::<Vec<_>>(),
+        last_good_record
+            .outputs
+            .iter()
+            .map(|output| output.asset_id)
+            .collect::<Vec<_>>()
+    );
+    let last_good_shader = raw_shader();
+    assert_ne!(first_shader, last_good_shader);
+    for outputs in [&first_bytes, &last_good_bytes] {
+        let shader = acacia_shader::engine::decode_shader(&outputs[&shader_id]).unwrap();
+        assert_eq!(
+            acacia_shader::engine::shader_key(&shader).shader,
+            format!("project://{shader_id}")
+        );
+    }
+    assert_ne!(first_bytes[&reflection_id], last_good_bytes[&reflection_id]);
+    let last_good_generation = service.begin().unwrap().base_generation_sha256().cloned();
+
+    let mut invalid_graph = second_source.graph().clone();
+    invalid_graph.domain_version += 1;
+    let invalid_source = GraphSourceDocument::from_graph(invalid_graph).unwrap();
+    std::fs::write(&source_path, invalid_source.source_bytes()).unwrap();
+    let error = service
+        .import_file(&source_path)
+        .expect_err("unsupported domain version must fail reimport");
+    assert!(error.to_string().contains("domain version"));
+
+    assert_eq!(raw_shader(), last_good_shader);
+    let transaction = service.begin().expect("inspect retained graph import");
+    assert_eq!(transaction.base_generation_sha256(), last_good_generation.as_ref());
+    assert_eq!(
+        transaction
+            .manifest()
+            .record_for_output(shader_id)
+            .expect("last-good graph record"),
+        &last_good_record
+    );
+    for (asset_id, expected) in last_good_bytes {
+        let path = transaction
+            .output_path(asset_id)
+            .expect("resolve retained output")
+            .expect("retained output exists");
+        assert_eq!(std::fs::read(path).unwrap(), expected);
+    }
 }
