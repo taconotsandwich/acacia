@@ -51,7 +51,7 @@ impl AssetServer {
             .loader_registration_for_type(
                 rust_type_id,
                 loader_extension.as_deref(),
-                catalog_entry.is_some_and(catalog_entry_has_fragment),
+                catalog_entry.is_some_and(catalog_entry_requires_exact_extension),
             )
             .ok_or_else(|| {
                 AssetError::NoLoader(format!(
@@ -136,7 +136,7 @@ impl AssetServer {
         self.loader_registration_for_type(
             TypeId::of::<T>(),
             extension.as_deref(),
-            entry.is_some_and(catalog_entry_has_fragment),
+            entry.is_some_and(catalog_entry_requires_exact_extension),
         )
     }
 

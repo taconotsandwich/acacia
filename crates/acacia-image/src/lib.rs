@@ -123,7 +123,6 @@ impl AssetLoader for ImageLoader {
         if bytes.starts_with(ATEX_MAGIC) {
             return load_atex(bytes);
         }
-
         let extension = ctx.extension.clone();
         match extension.as_deref() {
             Some("acaciadata") => load_atex(bytes),

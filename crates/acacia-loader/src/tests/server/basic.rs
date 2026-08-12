@@ -319,7 +319,7 @@ keys = ["project://assets/source.png"]
 }
 
 #[test]
-fn imported_fragment_requires_an_exact_registered_loader_suffix() {
+fn extensionless_imported_fragment_uses_the_only_registered_loader() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
@@ -344,6 +344,41 @@ keys = ["project://assets/source.png#sprite/idle_down"]
     let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
     let mut server = AssetServer::new();
     server.register_loader(TextLoader);
+    server.add_catalog(catalog);
+
+    let handle = server.load_from_bytes::<TextAsset>(id, b"hello");
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().content, "hello");
+}
+
+#[test]
+fn extensionless_imported_fragment_rejects_ambiguous_loaders() {
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["project://assets/source.png#sprite/idle_down"]
+"#,
+    );
+
+    let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+    let mut server = AssetServer::new();
+    server.register_loader(ExtALoader);
+    server.register_loader(ExtBLoader);
     server.add_catalog(catalog);
 
     let handle = server.load_from_bytes::<TextAsset>(id, b"hello");

@@ -12,6 +12,7 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
+const LEGACY_TILE_DATA_MAGIC: &[u8; 8] = b"ACTLDATA";
 const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
@@ -245,13 +246,62 @@ pub struct TileDataLoader;
 impl AssetLoader for TileDataLoader {
     type Asset = TileData;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
-        TileData::from_bytes(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TileData, AssetError> {
+        if ctx.extension.as_deref() == Some("acaciadata") || bytes.starts_with(b"ATYP") {
+            return TileData::from_bytes(bytes)
+                .map_err(|error| AssetError::Deserialize(error.to_string()));
+        }
+        decode_legacy_u16_tile_data(bytes)
+            .map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
         &["acaciadata"]
     }
+}
+
+fn decode_legacy_u16_tile_data(bytes: &[u8]) -> Result<TileData, TileDataDecodeError> {
+    if let Some(cells) = bytes.strip_prefix(LEGACY_TILE_DATA_MAGIC) {
+        if !cells.len().is_multiple_of(8) {
+            return Err(decode_error(format!(
+                "legacy ACTLDATA payload must contain whole u64 cells, got {} bytes",
+                cells.len()
+            )));
+        }
+        let tiles = cells
+            .chunks_exact(8)
+            .map(|chunk| {
+                let raw = u64::from_le_bytes(chunk.try_into().expect("eight-byte chunk"));
+                if raw == 0 {
+                    None
+                } else {
+                    Some(TileCellPayload {
+                        tile_id: raw as u32,
+                        flags: (raw >> 32) as u8,
+                    })
+                }
+            })
+            .collect();
+        return RawTileData { tiles }.try_into();
+    }
+    if !bytes.len().is_multiple_of(2) {
+        return Err(decode_error(format!(
+            "legacy TileData byte stream must contain whole u16 cells, got {} bytes",
+            bytes.len()
+        )));
+    }
+    let tiles = bytes
+        .chunks_exact(2)
+        .map(|chunk| {
+            let tile_id = u16::from_le_bytes([chunk[0], chunk[1]]);
+            if tile_id == u16::MAX {
+                TileCell::EMPTY
+            } else {
+                TileCell::new(u32::from(tile_id))
+            }
+        })
+        .collect();
+    Ok(TileData { tiles })
 }
 
 #[cfg(test)]

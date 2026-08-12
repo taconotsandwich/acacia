@@ -8,7 +8,14 @@ fn load(bytes: &[u8]) -> Result<TileData, AssetError> {
 #[test]
 fn empty_tile_data_round_trips() {
     let original = TileData::default();
-    assert_eq!(load(&original.to_bytes()).unwrap(), original);
+    let mut context = LoadContext::new(AssetId::new());
+    context.extension = Some("acaciadata".to_string());
+    assert_eq!(
+        TileDataLoader
+            .load(&original.to_bytes(), &mut context)
+            .unwrap(),
+        original
+    );
 }
 
 #[test]
@@ -20,7 +27,57 @@ fn all_cell_state_round_trips() {
         TileCell::transformed(42, true, false, true),
         TileCell::transformed(7, true, true, true),
     ]);
-    assert_eq!(load(&original.to_bytes()).unwrap(), original);
+    let mut context = LoadContext::new(AssetId::new());
+    context.extension = Some("acaciadata".to_string());
+    assert_eq!(
+        TileDataLoader
+            .load(&original.to_bytes(), &mut context)
+            .unwrap(),
+        original
+    );
+}
+
+#[test]
+fn loader_decodes_extensionless_legacy_u16_cells() {
+    let bytes = [0xff, 0xff, 0x00, 0x00, 0xfe, 0xff];
+    let tile_data = load(&bytes).expect("legacy tile data should load");
+
+    assert_eq!(
+        tile_data.tiles,
+        vec![TileCell::EMPTY, TileCell::new(0), TileCell::new(65534)]
+    );
+}
+
+#[test]
+fn loader_decodes_extensionless_legacy_actldata_cells() {
+    let mut bytes = LEGACY_TILE_DATA_MAGIC.to_vec();
+    bytes.extend_from_slice(&0_u64.to_le_bytes());
+    bytes.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
+    let tile_data = load(&bytes).expect("legacy ACTLDATA should load");
+
+    assert_eq!(tile_data.tiles, vec![TileCell::EMPTY, TileCell::new(42)]);
+}
+
+#[test]
+fn loader_decodes_persisted_tile_data_extension() {
+    let mut bytes = LEGACY_TILE_DATA_MAGIC.to_vec();
+    bytes.extend_from_slice(&0_u64.to_le_bytes());
+    bytes.extend_from_slice(&(u64::from(42_u32) | OCCUPIED_BIT).to_le_bytes());
+    let mut context = LoadContext::new(AssetId::new());
+    context.extension = Some("tile-data".to_string());
+    let tile_data = TileDataLoader
+        .load(&bytes, &mut context)
+        .expect("persisted .tile-data payload");
+
+    assert_eq!(tile_data.tiles, vec![TileCell::EMPTY, TileCell::new(42)]);
+}
+
+#[test]
+fn canonical_extension_rejects_legacy_u16_cells() {
+    let mut context = LoadContext::new(AssetId::new());
+    context.extension = Some("acaciadata".to_string());
+
+    assert!(TileDataLoader.load(&[0xff, 0xff], &mut context).is_err());
 }
 
 fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
@@ -70,6 +127,7 @@ fn transform_order_matches_all_tiled_flag_combinations() {
 #[test]
 fn loader_records_no_dependencies() {
     let mut ctx = LoadContext::new(AssetId::new());
+    ctx.extension = Some("acaciadata".to_string());
     let _ = TileDataLoader
         .load(&TileData::default().to_bytes(), &mut ctx)
         .expect("load");
