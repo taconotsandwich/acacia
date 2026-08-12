@@ -104,7 +104,7 @@ public abstract partial class AcaciaRendererAsset {
 
     private IReadOnlyList<PipelineSlot> GetRequiredSlots(AcaciaRenderFeatureId featureId)
     {
-        if (Is2DRenderer && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
         {
             return new[]
             {
@@ -202,7 +202,7 @@ public abstract partial class AcaciaRendererAsset {
 
     private IReadOnlyList<PipelineSlot> GetProducedSlots(AcaciaRenderFeatureId featureId)
     {
-        if (Is2DRenderer && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
+        if (IsRenderer2D && featureId.Value == AcaciaRenderFeatureIdValues.UiOverlay)
         {
             return new[]
             {

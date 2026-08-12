@@ -191,7 +191,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     internal string default_camera2d_renderer = "";
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-    public AssetRef<AcaciaRenderer3DAsset> DefaultCamera3DRenderer
+    public AssetRef<AcaciaRenderer3DAsset> DefaultCameraRenderer3D
     {
         get => string.IsNullOrWhiteSpace(default_camera3d_renderer)
             ? AssetRef<AcaciaRenderer3DAsset>.Empty
@@ -201,7 +201,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-    public AssetRef<AcaciaRenderer2DAsset> DefaultCamera2DRenderer
+    public AssetRef<AcaciaRenderer2DAsset> DefaultCameraRenderer2D
     {
         get => string.IsNullOrWhiteSpace(default_camera2d_renderer)
             ? AssetRef<AcaciaRenderer2DAsset>.Empty
@@ -238,10 +238,10 @@ public class AcaciaRenderPipelineAsset : AcaciaData
         }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        ValidateDefaultRenderer(DefaultCamera3DRenderer, "Camera3D", default_camera3d_renderer, diagnostics);
+        ValidateDefaultRenderer(DefaultCameraRenderer3D, "Camera3D", default_camera3d_renderer, diagnostics);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        ValidateDefaultRenderer(DefaultCamera2DRenderer, "Camera2D", default_camera2d_renderer, diagnostics);
+        ValidateDefaultRenderer(DefaultCameraRenderer2D, "Camera2D", default_camera2d_renderer, diagnostics);
 #endif
 
         return diagnostics;

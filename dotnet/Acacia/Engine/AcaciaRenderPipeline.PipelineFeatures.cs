@@ -81,12 +81,12 @@ public static class AcaciaRenderPipeline
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
             AcaciaRenderSourceKind.Camera3D => LoadProjectCameraRenderer(
-                settings.DefaultCamera3DRenderer,
+                settings.DefaultCameraRenderer3D,
                 sourceKind),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
             AcaciaRenderSourceKind.Camera2D => LoadProjectCameraRenderer(
-                settings.DefaultCamera2DRenderer,
+                settings.DefaultCameraRenderer2D,
                 sourceKind),
 #endif
             _ => throw new ArgumentOutOfRangeException(nameof(sourceKind), sourceKind, null),

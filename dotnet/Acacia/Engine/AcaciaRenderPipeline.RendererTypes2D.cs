@@ -5,7 +5,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
 {
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
     protected override string RequirementLabel => "2D";
-    protected override bool Is2DRenderer => true;
+    protected override bool IsRenderer2D => true;
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds => new[]
     {
         AcaciaRenderFeatureIds.Render2D,

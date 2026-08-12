@@ -159,23 +159,23 @@ public partial class ProjectSettingsTests
 
         Assert.Equal("", s.default_camera3d_renderer);
         Assert.Equal("", s.default_camera2d_renderer);
-        Assert.True(s.DefaultCamera3DRenderer.IsEmpty);
-        Assert.True(s.DefaultCamera2DRenderer.IsEmpty);
+        Assert.True(s.DefaultCameraRenderer3D.IsEmpty);
+        Assert.True(s.DefaultCameraRenderer2D.IsEmpty);
 
         var renderer3DId = AssetId.New();
-        s.DefaultCamera3DRenderer = AssetRef<AcaciaRenderer3DAsset>.From(renderer3DId);
+        s.DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.From(renderer3DId);
         Assert.Equal(renderer3DId.ToString(), s.default_camera3d_renderer);
-        Assert.Equal(renderer3DId, s.DefaultCamera3DRenderer.Id);
+        Assert.Equal(renderer3DId, s.DefaultCameraRenderer3D.Id);
         Assert.Equal(renderer3DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera3D).Id);
 
         var renderer2DId = AssetId.New();
-        s.DefaultCamera2DRenderer = AssetRef<AcaciaRenderer2DAsset>.From(renderer2DId);
+        s.DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.From(renderer2DId);
         Assert.Equal(renderer2DId.ToString(), s.default_camera2d_renderer);
-        Assert.Equal(renderer2DId, s.DefaultCamera2DRenderer.Id);
+        Assert.Equal(renderer2DId, s.DefaultCameraRenderer2D.Id);
         Assert.Equal(renderer2DId, s.DefaultRendererFor(AcaciaRenderSourceKind.Camera2D).Id);
 
-        s.DefaultCamera3DRenderer = AssetRef<AcaciaRenderer3DAsset>.Empty;
-        s.DefaultCamera2DRenderer = AssetRef<AcaciaRenderer2DAsset>.Empty;
+        s.DefaultCameraRenderer3D = AssetRef<AcaciaRenderer3DAsset>.Empty;
+        s.DefaultCameraRenderer2D = AssetRef<AcaciaRenderer2DAsset>.Empty;
         Assert.Equal("", s.default_camera3d_renderer);
         Assert.Equal("", s.default_camera2d_renderer);
     }

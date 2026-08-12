@@ -90,7 +90,7 @@ internal static class AnimationGraphBinary
 
         switch (node)
         {
-            case AnimationClip3DNodeDescriptor clip:
+            case AnimationClipNodeDescriptor3D clip:
                 RequireAsset(clip.Clip, nameof(clip));
                 WriteAsset(writer, clip.Clip.Id);
                 WriteOptionalParameter(writer, clip.SpeedParameter);

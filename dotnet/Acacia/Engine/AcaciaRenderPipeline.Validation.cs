@@ -50,7 +50,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
     protected abstract string RendererAssetTypeName { get; }
     protected abstract string RequirementLabel { get; }
     protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
-    protected virtual bool Is2DRenderer => false;
+    protected virtual bool IsRenderer2D => false;
 
     public float RenderScale
     {
@@ -417,13 +417,13 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Skybox, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.OpaqueUnlit, AcaciaRenderFeatureIds.Tonemap, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Skybox, AcaciaRenderFeatureIds.Tonemap, diagnostics);
-        if (!Is2DRenderer)
+        if (!IsRenderer2D)
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.Render2D, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Render2D, AcaciaRenderFeatureIds.Composite, diagnostics);
-        if (!Is2DRenderer)
+        if (!IsRenderer2D)
         {
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiWorldSpace, diagnostics);
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Tonemap, AcaciaRenderFeatureIds.UiScreenCamera, diagnostics);
@@ -431,7 +431,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
         }
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiWorldSpace, AcaciaRenderFeatureIds.Composite, diagnostics);
         RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiScreenCamera, AcaciaRenderFeatureIds.Composite, diagnostics);
-        if (Is2DRenderer)
+        if (IsRenderer2D)
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.Composite, AcaciaRenderFeatureIds.UiOverlay, diagnostics);
         else
             RequireFeatureBefore(enabled, AcaciaRenderFeatureIds.UiOverlay, AcaciaRenderFeatureIds.Composite, diagnostics);

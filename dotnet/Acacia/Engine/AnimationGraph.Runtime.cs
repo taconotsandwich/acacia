@@ -81,7 +81,7 @@ public sealed class AnimationGraph
         RequireAsset(clip, nameof(clip));
         if (speed.HasValue)
             RequireParameter(speed.Value.Id, nameof(speed));
-        return AddNode(new AnimationClip3DNodeDescriptor(NextNode(), clip, speed?.Id));
+        return AddNode(new AnimationClipNodeDescriptor3D(NextNode(), clip, speed?.Id));
     }
 
     public AnimationPose Blend(AnimationPose a, AnimationPose b, AnimationFloat alpha)

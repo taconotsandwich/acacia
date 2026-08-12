@@ -151,7 +151,7 @@ public sealed record AnimationParameterDescriptor(
 
 public abstract record AnimationNodeDescriptor(AnimationNodeId Id, AnimationNodeKind Kind);
 
-public sealed record AnimationClip3DNodeDescriptor(
+public sealed record AnimationClipNodeDescriptor3D(
     AnimationNodeId Id,
     AssetRef<AnimationClip3D> Clip,
     AnimationParameterId? SpeedParameter) : AnimationNodeDescriptor(Id, AnimationNodeKind.Clip);
