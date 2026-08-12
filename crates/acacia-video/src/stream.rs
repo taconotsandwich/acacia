@@ -10,9 +10,12 @@ use crate::clip::VideoClip;
 use crate::decode::ffmpeg::FfmpegDecoder;
 use crate::decode::{VideoError, VideoFrame};
 
+const REQUEST_QUEUE_CAPACITY: usize = 1;
+const DECODED_QUEUE_CAPACITY: usize = 2;
+
 /// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    requests: mpsc::Sender<f64>,
+    requests: mpsc::SyncSender<f64>,
     responses: Mutex<mpsc::Receiver<Result<DecodeUpdate, VideoError>>>,
     _worker: JoinHandle<()>,
     clip: Arc<VideoClip>,
@@ -42,8 +45,10 @@ impl StreamState {
             decoder: clip.open_decoder()?,
             current: None,
         };
-        let (request_tx, request_rx) = mpsc::channel();
-        let (response_tx, response_rx) = mpsc::channel();
+        let (request_tx, request_rx) = mpsc::sync_channel(REQUEST_QUEUE_CAPACITY);
+        // Every response owns at most one RGBA frame, so this capacity bounds
+        // both queued frame count and queued pixel bytes while the caller stalls.
+        let (response_tx, response_rx) = mpsc::sync_channel(DECODED_QUEUE_CAPACITY);
         let worker = std::thread::Builder::new()
             .name("acacia-video-decode".to_string())
             .spawn(move || decode_worker(decoder, request_rx, response_tx))
@@ -96,7 +101,7 @@ impl StreamState {
 fn decode_worker(
     mut decoder: DecoderPosition,
     requests: mpsc::Receiver<f64>,
-    responses: mpsc::Sender<Result<DecodeUpdate, VideoError>>,
+    responses: mpsc::SyncSender<Result<DecodeUpdate, VideoError>>,
 ) {
     for clock in requests {
         if responses.send(decoder.frame_at(clock)).is_err() {
