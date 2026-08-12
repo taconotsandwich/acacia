@@ -34,8 +34,8 @@ pub use components::{
 };
 pub use light_buffer::{GpuLight2D, Light2DBuffer, MAX_LIGHTS_2D};
 pub use node_descriptors::{
-    register_ambientlight2d_descriptor, register_directionallight2d_descriptor,
-    register_pointlight2d_descriptor, register_shadowcaster2d_descriptor,
+    register_ambient_light2d_descriptor, register_directional_light2d_descriptor,
+    register_point_light2d_descriptor, register_shadow_caster2d_descriptor,
 };
 pub use render_feature::Light2DRenderFeature;
 pub use shadow::ShadowPreparedFrame;
@@ -69,10 +69,10 @@ impl Plugin for Light2DPlugin {
 
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
-            register_pointlight2d_descriptor(registry);
-            register_directionallight2d_descriptor(registry);
-            register_ambientlight2d_descriptor(registry);
-            register_shadowcaster2d_descriptor(registry);
+            register_point_light2d_descriptor(registry);
+            register_directional_light2d_descriptor(registry);
+            register_ambient_light2d_descriptor(registry);
+            register_shadow_caster2d_descriptor(registry);
         }
 
         // Marker resource so the sprite render feature can detect lighting is active.

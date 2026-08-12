@@ -346,7 +346,7 @@ fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
-    r.app.world.add_component(entity, PointLight::default());
+    r.app.world.add_component(entity, PointLight3D::default());
 
     let frame = r.presentable_frame();
     assert!(
@@ -365,7 +365,7 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
     r.app.world.add_component(entity, at(Vec3::ZERO));
     r.app
         .world
-        .add_component(entity, DirectionalLight::default());
+        .add_component(entity, DirectionalLight3D::default());
 
     let frame = r.presentable_frame();
     assert!(

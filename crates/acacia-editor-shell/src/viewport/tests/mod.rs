@@ -14,7 +14,7 @@ use acacia_core::AssetId;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
-use acacia_light3d::{DirectionalLight, PointLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_loader::{AssetEvent, Handle};
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, encode_mesh, plane_mesh, sphere_mesh, LodLevel, Mesh};

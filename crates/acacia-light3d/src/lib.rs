@@ -18,7 +18,7 @@ pub mod shadow;
 pub mod units;
 
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
-pub use components::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
+pub use components::{DirectionalLight3D, PointLight3D, SpotLight3D};
 pub use ibl_brdf_lut::{IblBrdfLut, BRDF_LUT_SIZE};
 pub use ibl_irradiance::{IblDiffuseIrradiance, IRRADIANCE_FACE_SIZE};
 pub use ibl_prefilter::{IblPrefilteredEnv, PREFILTER_BASE_SIZE, PREFILTER_MIP_COUNT};
@@ -45,10 +45,11 @@ pub struct Light3DPlugin;
 impl Plugin for Light3DPlugin {
     fn build(&self, app: &mut App) {
         app.world
-            .register_component::<DirectionalLight>("DirectionalLight3D");
-        app.world.register_component::<PointLight>("PointLight3D");
-        app.world.register_component::<SpotLight>("SpotLight3D");
-        app.world.register_component::<ShadowCaster>("ShadowCaster");
+            .register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world
+            .register_component::<PointLight3D>("PointLight3D");
+        app.world
+            .register_component::<SpotLight3D>("SpotLight3D");
 
         if let Some(registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_directional_light_descriptor(registry);

@@ -8,10 +8,10 @@
 use acacia_api_desc as desc;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{DirectionalLight, PointLight, SpotLight};
+use crate::components::{DirectionalLight3D, PointLight3D, SpotLight3D};
 
 pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<DirectionalLight>(
+    registry.register_with_default_component_descriptor::<DirectionalLight3D>(
         "DirectionalLight3D",
         render_descriptor(
             "DirectionalLight3D",
@@ -26,7 +26,7 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
 }
 
 pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<PointLight>(
+    registry.register_with_default_component_descriptor::<PointLight3D>(
         "PointLight3D",
         render_descriptor(
             "PointLight3D",
@@ -42,7 +42,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_with_default_component_descriptor::<SpotLight>(
+    registry.register_with_default_component_descriptor::<SpotLight3D>(
         "SpotLight3D",
         render_descriptor(
             "SpotLight3D",

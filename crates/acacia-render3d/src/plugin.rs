@@ -214,7 +214,7 @@ mod tests {
     use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
     use acacia_ecs::transform3d::LocalTransform3D;
-    use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
     use acacia_node::{
@@ -343,7 +343,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            DirectionalLight {
+            DirectionalLight3D {
                 color: Vec3::new(1.0, 0.95, 0.9),
                 intensity: 2.0,
                 enabled: true,
@@ -351,7 +351,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            PointLight {
+            PointLight3D {
                 color: Vec3::new(0.2, 0.4, 1.0),
                 intensity: 500.0,
                 range: 12.0,
@@ -360,7 +360,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            SpotLight {
+            SpotLight3D {
                 color: Vec3::new(0.8, 0.9, 1.0),
                 intensity: 700.0,
                 range: 20.0,
@@ -416,15 +416,15 @@ mod tests {
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<DirectionalLight>(loaded)
+            .get_component::<DirectionalLight3D>(loaded)
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<PointLight>(loaded)
+            .get_component::<PointLight3D>(loaded)
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<SpotLight>(loaded)
+            .get_component::<SpotLight3D>(loaded)
             .is_some());
     }
 }

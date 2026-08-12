@@ -15,7 +15,7 @@ use acacia::{
     image::Image,
     input::InputResource,
     light2d::PointLight2D,
-    light3d::PointLight,
+    light3d::PointLight3D,
     line::LinePlugin,
     loader::AssetServer,
     material::PbrPlugin,
@@ -62,7 +62,7 @@ fn main() {
     existing_public_symbol::<Image>();
     existing_public_symbol::<InputResource>();
     existing_public_symbol::<PointLight2D>();
-    existing_public_symbol::<PointLight>();
+    existing_public_symbol::<PointLight3D>();
     existing_public_symbol::<LinePlugin>();
     existing_public_symbol::<AssetServer>();
     existing_public_symbol::<PbrPlugin>();

@@ -75,7 +75,7 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
 
 /// Try to read whichever light component the entity has into an FfiLight.
 fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<FfiLight> {
-    if let Some(dl) = world.get_component::<acacia_light3d::DirectionalLight>(entity) {
+    if let Some(dl) = world.get_component::<acacia_light3d::DirectionalLight3D>(entity) {
         return Some(FfiLight {
             light_type: FfiLightType::DIRECTIONAL,
             color_r: dl.color.x,
@@ -88,7 +88,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             enabled: if dl.enabled { 1 } else { 0 },
         });
     }
-    if let Some(pl) = world.get_component::<acacia_light3d::PointLight>(entity) {
+    if let Some(pl) = world.get_component::<acacia_light3d::PointLight3D>(entity) {
         return Some(FfiLight {
             light_type: FfiLightType::POINT,
             color_r: pl.color.x,
@@ -101,7 +101,7 @@ fn read_light(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<
             enabled: if pl.enabled { 1 } else { 0 },
         });
     }
-    if let Some(sl) = world.get_component::<acacia_light3d::SpotLight>(entity) {
+    if let Some(sl) = world.get_component::<acacia_light3d::SpotLight3D>(entity) {
         return Some(FfiLight {
             light_type: FfiLightType::SPOT,
             color_r: sl.color.x,
@@ -129,7 +129,7 @@ pub(crate) fn write_light(
     if data.light_type == FfiLightType::DIRECTIONAL {
         world.add_component(
             entity,
-            acacia_light3d::DirectionalLight {
+            acacia_light3d::DirectionalLight3D {
                 color,
                 intensity: data.intensity,
                 enabled,
@@ -138,7 +138,7 @@ pub(crate) fn write_light(
     } else if data.light_type == FfiLightType::POINT {
         world.add_component(
             entity,
-            acacia_light3d::PointLight {
+            acacia_light3d::PointLight3D {
                 color,
                 intensity: data.intensity,
                 range: data.range,
@@ -148,7 +148,7 @@ pub(crate) fn write_light(
     } else if data.light_type == FfiLightType::SPOT {
         world.add_component(
             entity,
-            acacia_light3d::SpotLight {
+            acacia_light3d::SpotLight3D {
                 color,
                 intensity: data.intensity,
                 range: data.range,

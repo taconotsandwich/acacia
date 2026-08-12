@@ -83,7 +83,7 @@ fn decode_point(component: &str, value: &Value, index: usize) -> Result<Vec2, No
     Ok(Vec2::new(x, y))
 }
 
-pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_shadow_caster2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(ShadowCaster2D::node_component_registration());
 }
 
@@ -97,7 +97,7 @@ mod tests {
 
     fn registry() -> NodeComponentRegistry {
         let mut registry = NodeComponentRegistry::new();
-        register_shadowcaster2d_descriptor(&mut registry);
+        register_shadow_caster2d_descriptor(&mut registry);
         registry
     }
 
@@ -145,7 +145,7 @@ mod tests {
         let mut world = World::new();
         world.register_component::<ShadowCaster2D>("ShadowCaster2D");
         let mut registry = NodeComponentRegistry::new();
-        register_shadowcaster2d_descriptor(&mut registry);
+        register_shadow_caster2d_descriptor(&mut registry);
 
         let e = world.spawn();
         world.add_component(e, ShadowCaster2D::default());
@@ -166,7 +166,7 @@ mod tests {
         let mut world = World::new();
         world.register_component::<ShadowCaster2D>("ShadowCaster2D");
         let mut registry = NodeComponentRegistry::new();
-        register_shadowcaster2d_descriptor(&mut registry);
+        register_shadow_caster2d_descriptor(&mut registry);
 
         let shape = vec![
             Vec2::new(-1.0, -1.0),

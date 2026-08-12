@@ -3,7 +3,7 @@ use acacia::audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSett
 use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
-use acacia::light3d::DirectionalLight;
+use acacia::light3d::DirectionalLight3D;
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia::math::Uuid;
@@ -74,7 +74,7 @@ fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());
-    app.world.add_component(camera, DirectionalLight::default());
+    app.world.add_component(camera, DirectionalLight3D::default());
     app.world.add_component(camera, AudioListener3D::default());
     camera
 }
@@ -129,7 +129,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let material_id = AssetId::new();
     let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
     app.world.add_component(entity, Camera3D::default());
-    app.world.add_component(entity, DirectionalLight::default());
+    app.world.add_component(entity, DirectionalLight3D::default());
     app.world
         .add_component(entity, AudioListener3D { volume: 0.5 });
 
@@ -157,7 +157,7 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
     assert!(loaded_app
         .world
-        .get_component::<DirectionalLight>(loaded)
+        .get_component::<DirectionalLight3D>(loaded)
         .is_some());
     let loaded_filter = loaded_app
         .world

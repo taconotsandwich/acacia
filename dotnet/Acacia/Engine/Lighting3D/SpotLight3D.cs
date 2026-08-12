@@ -1,10 +1,12 @@
 #nullable enable
-namespace Acacia.Engine;
+using Acacia.Engine;
 
-/// <summary>A point light that emits light in all directions from a single point.</summary>
-public sealed class PointLight3D : Component3D
+namespace Acacia.Engine.Lighting3D;
+
+/// <summary>A spot light that emits light in a cone from a single point.</summary>
+public sealed class SpotLight3D : Component3D
 {
-    internal PointLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal SpotLight3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     private unsafe FfiLight ReadData()
     {
@@ -53,6 +55,27 @@ public sealed class PointLight3D : Component3D
         set { value = RuntimeReferenceGuards.RequirePositive(value, nameof(value)); unsafe { FfiLight data = ReadData(); data.Range = value; WriteData(data); } }
     }
 
+    /// <summary>Inner cone angle in radians (full intensity within this cone).</summary>
+    public float InnerAngle
+    {
+        get { unsafe { return ReadData().InnerAngle; } }
+        set { value = RequireSpotAngle(value, nameof(value)); unsafe { FfiLight data = ReadData(); if (value > data.OuterAngle) throw new ArgumentOutOfRangeException(nameof(value), "Inner angle cannot exceed outer angle."); data.InnerAngle = value; WriteData(data); } }
+    }
+
+    /// <summary>Outer cone angle in radians (light fades to zero at this cone).</summary>
+    public float OuterAngle
+    {
+        get { unsafe { return ReadData().OuterAngle; } }
+        set { value = RequireSpotAngle(value, nameof(value)); unsafe { FfiLight data = ReadData(); if (value < data.InnerAngle) throw new ArgumentOutOfRangeException(nameof(value), "Outer angle cannot be smaller than inner angle."); data.OuterAngle = value; WriteData(data); } }
+    }
+
+    private static float RequireSpotAngle(float value, string paramName)
+    {
+        if (!float.IsFinite(value) || value < 0f || value > MathF.PI)
+            throw new ArgumentOutOfRangeException(paramName, value, "Spot light angles must be finite values between 0 and PI radians.");
+        return value;
+    }
+
     public override bool Enabled
     {
         get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
@@ -62,6 +85,6 @@ public sealed class PointLight3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native PointLight3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native SpotLight3D call failed", status));
     }
 }

@@ -4,7 +4,7 @@ use acacia_editor::viewport::{
     ViewportRowStride, ViewportSurfaceKind, ViewportTextureId,
 };
 use acacia_gpu::TextureStore;
-use acacia_light3d::PointLight;
+use acacia_light3d::PointLight3D;
 use glam::{Quat, Vec3};
 
 use super::*;
@@ -155,7 +155,7 @@ fn authoring_guides_are_emitted_as_a_transparent_overlay() {
     renderer
         .app
         .world
-        .add_component(light, PointLight::default());
+        .add_component(light, PointLight3D::default());
 
     let overlay = renderer.authoring_overlay_frame();
 

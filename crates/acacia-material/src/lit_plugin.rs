@@ -2,7 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_light3d::{luminous_intensity, DirectionalLight, PointLight, SpotLight};
+use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
@@ -62,9 +62,9 @@ impl Plugin for LitPlugin {
 /// Runs in PreRender. Queries all enabled lights, packs them into GpuLight
 /// array, and uploads to the light buffer resource.
 pub fn prepare_lights(
-    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D), Active>,
+    dir_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<LightBuffer>>,
@@ -163,9 +163,9 @@ mod tests {
 
         let mut world = World::new();
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<DirectionalLight>("DirectionalLight3D");
-        world.register_component::<PointLight>("PointLight3D");
-        world.register_component::<SpotLight>("SpotLight3D");
+        world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+        world.register_component::<PointLight3D>("PointLight3D");
+        world.register_component::<SpotLight3D>("SpotLight3D");
         world.insert_resource(gpu);
         world.insert_resource(buffers);
         world.insert_resource(LightBuffer {
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_directional() {
-        let light = DirectionalLight {
+        let light = DirectionalLight3D {
             color: Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.0,
             enabled: true,
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_point() {
-        let light = PointLight {
+        let light = PointLight3D {
             color: Vec3::ONE,
             intensity: 800.0,
             range: 20.0,
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_spot() {
-        let light = SpotLight {
+        let light = SpotLight3D {
             color: Vec3::ONE,
             intensity: 800.0,
             range: 20.0,
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn disabled_lights_are_skipped() {
-        let light = DirectionalLight {
+        let light = DirectionalLight3D {
             color: Vec3::ONE,
             intensity: 1.0,
             enabled: false,
@@ -298,7 +298,7 @@ mod tests {
             return;
         };
         let entity = world.spawn();
-        world.add_component(entity, PointLight::default());
+        world.add_component(entity, PointLight3D::default());
         world.add_component(entity, GlobalTransform3D::identity());
 
         let lights = read_uploaded_lights(&mut world);
@@ -316,17 +316,17 @@ mod tests {
         };
 
         let point = world.spawn();
-        world.add_component(point, PointLight::default());
+        world.add_component(point, PointLight3D::default());
         world.add_component(point, GlobalTransform3D::identity());
 
         let outer_30 = 30.0_f32.to_radians();
         let spot_30 = world.spawn();
         world.add_component(
             spot_30,
-            SpotLight {
+            SpotLight3D {
                 inner_angle: 20.0_f32.to_radians(),
                 outer_angle: outer_30,
-                ..SpotLight::default()
+                ..SpotLight3D::default()
             },
         );
         world.add_component(spot_30, GlobalTransform3D::identity());
@@ -335,10 +335,10 @@ mod tests {
         let spot_15 = world.spawn();
         world.add_component(
             spot_15,
-            SpotLight {
+            SpotLight3D {
                 inner_angle: 10.0_f32.to_radians(),
                 outer_angle: outer_15,
-                ..SpotLight::default()
+                ..SpotLight3D::default()
             },
         );
         world.add_component(spot_15, GlobalTransform3D::identity());
@@ -379,9 +379,9 @@ mod tests {
         let entity = world.spawn();
         world.add_component(
             entity,
-            DirectionalLight {
+            DirectionalLight3D {
                 intensity: authored_intensity,
-                ..DirectionalLight::default()
+                ..DirectionalLight3D::default()
             },
         );
         world.add_component(entity, GlobalTransform3D::identity());

@@ -34,9 +34,9 @@ pub(super) fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
-    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D), Active>,
+    directional_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
     shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
