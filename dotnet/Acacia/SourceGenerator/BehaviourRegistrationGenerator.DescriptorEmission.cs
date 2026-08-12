@@ -391,11 +391,11 @@ namespace Acacia.SourceGenerator
                 case "UICanvas":
                     return "acacia.ui.Canvas";
                 case "NavMeshAgent3D":
-                    return "acacia.navigation3d.NavMeshAgent";
+                    return "acacia.navigation3d.NavMeshAgent3D";
                 case "NavMeshSurface3D":
-                    return "acacia.navigation3d.NavMeshSurface";
+                    return "acacia.navigation3d.NavMeshSurface3D";
                 case "NavMeshObstacle3D":
-                    return "acacia.navigation3d.NavMeshObstacle";
+                    return "acacia.navigation3d.NavMeshObstacle3D";
                 default:
                     if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
                         return name;

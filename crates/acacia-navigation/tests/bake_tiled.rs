@@ -9,7 +9,7 @@ use acacia_navigation::bake::{
     BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
     TiledBakeOutput,
 };
-use acacia_navigation::obstacle::ObstacleShape;
+use acacia_navigation::obstacle::ObstacleShape3D;
 use acacia_navigation::off_mesh_link::OffMeshLink;
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::tiled::{
@@ -287,7 +287,7 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(2.0, 2.0, 2.0),
         },
         transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
@@ -326,7 +326,7 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(2.0, 2.0, 2.0),
         },
         transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),
@@ -406,7 +406,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // x=32, z=32. The boundary cuts through the obstacle, so any tile-aware
     // partition must agree on which polygons are carved across the seam.
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(2.0, 2.0, 2.0),
         },
         transform: (Vec3::new(32.0, 1.0, 32.0), Quat::IDENTITY),

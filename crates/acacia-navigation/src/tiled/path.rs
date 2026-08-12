@@ -274,9 +274,9 @@ fn smooth_cross_tile_corridor(
     corridor: &CrossTileCorridor,
     start: Vec3,
     goal: Vec3,
-) -> NavPath {
+) -> NavPath3D {
     if corridor.polygons.is_empty() {
-        return NavPath::empty();
+        return NavPath3D::empty();
     }
     if corridor.polygons.len() == 1 {
         let mut pts = Vec::with_capacity(2);
@@ -284,7 +284,7 @@ fn smooth_cross_tile_corridor(
         if start.distance_squared(goal) > f32::EPSILON {
             pts.push(goal);
         }
-        return NavPath::from_waypoints(pts, goal);
+        return NavPath3D::from_waypoints(pts, goal);
     }
 
     // Build the per-step portal list. For consecutive corridor entries
@@ -296,7 +296,7 @@ fn smooth_cross_tile_corridor(
         Some(p) => p,
         None => {
             // Adjacency missing: fall back to a single straight line.
-            return NavPath::new(vec![start, goal], false, start.distance(goal));
+            return NavPath3D::new(vec![start, goal], false, start.distance(goal));
         }
     };
 
@@ -396,7 +396,7 @@ fn shared_edge_in_tile(tile: &NavMeshTile, a: u32, b: u32) -> Option<(Vec3, Vec3
     None
 }
 
-fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) -> NavPath {
+fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) -> NavPath3D {
     // Append a synthetic degenerate goal portal so the loop emits the goal.
     let mut all: Vec<PortalSegment> = Vec::with_capacity(portals.len() + 1);
     all.extend_from_slice(portals);
@@ -466,7 +466,7 @@ fn cross_tile_funnel_walk(portals: &[PortalSegment], start: Vec3, goal: Vec3) ->
         path.push(goal);
     }
     let cleaned = dedupe_close(path);
-    NavPath::from_waypoints(cleaned, goal)
+    NavPath3D::from_waypoints(cleaned, goal)
 }
 
 fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {

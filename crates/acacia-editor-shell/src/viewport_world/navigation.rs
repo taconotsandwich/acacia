@@ -220,7 +220,7 @@ mod tests {
         assert!(app.world.get_resource::<NavDebugDrawBuffer>().is_some());
         assert!(app.world.get_resource::<ImmediateDrawQueue>().is_some());
         let registry = app.world.resource::<NodeComponentRegistry>();
-        assert!(registry.get_by_name("NavMeshSurface").is_some());
-        assert!(registry.get_by_name("NavMeshAgent").is_some());
+        assert!(registry.get_by_name("NavMeshSurface3D").is_some());
+        assert!(registry.get_by_name("NavMeshAgent3D").is_some());
     }
 }

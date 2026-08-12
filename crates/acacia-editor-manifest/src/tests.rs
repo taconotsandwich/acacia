@@ -57,9 +57,9 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "ParticleEmitter2D",
         "Terrain",
         "Cloth3D",
-        "NavMeshSurface",
-        "NavMeshAgent",
-        "NavMeshObstacle",
+        "NavMeshSurface3D",
+        "NavMeshAgent3D",
+        "NavMeshObstacle3D",
         "NavMeshAreaModifier",
         "OffMeshLink",
     ] {
@@ -264,7 +264,7 @@ fn builtin_manifest_carries_component_dimensions() {
         ("DirectionalLight3D", ComponentDimension::Requires3D),
         ("Rigidbody3D", ComponentDimension::Requires3D),
         ("ParticleEmitter", ComponentDimension::Requires3D),
-        ("NavMeshSurface", ComponentDimension::Requires3D),
+        ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
         // node. Layers is a bare mask; UICanvas consumes a transform only
@@ -354,14 +354,21 @@ fn package_filtered_manifest_separates_navigation_dimensions() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "NavMeshAgent2D");
-    assert!(component_opt(&manifest, "NavMeshAgent").is_none());
+    assert!(component_opt(&manifest, "NavMeshAgent3D").is_none());
 
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "NavMeshAgent");
+    component(&manifest, "NavMeshAgent3D");
     assert!(component_opt(&manifest, "NavMeshAgent2D").is_none());
+}
+
+#[test]
+fn navigation_component_package_routes_use_terminal_dimensions() {
+    for name in ["NavMeshAgent3D", "NavMeshSurface3D", "NavMeshObstacle3D"] {
+        assert_eq!(component_package_id(name), "acacia-navigation3d");
+    }
 }
 
 #[test]

@@ -1,7 +1,7 @@
 use super::*;
 
 /// Equivalence test 1: same-cluster query on a baked quad. Hierarchical A*
-/// must take the flat path; the returned NavPath equals the flat-A* path
+/// must take the flat path; the returned NavPath3D equals the flat-A* path
 /// modulo floating-point noise.
 #[test]
 fn same_cluster_query_matches_flat_a_star() {

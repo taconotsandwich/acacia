@@ -9,10 +9,10 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
-use crate::components::{NavMeshAgent, NavMeshAgent2D};
+use crate::components::{NavMeshAgent2D, NavMeshAgent3D};
 use crate::events::OffMeshLinkTraversal;
 use crate::off_mesh_link::OffMeshLink;
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 use crate::resources::NavigationWorld;
 use crate::rvo::{RvoAgentParams, RvoSimulation};
 
@@ -29,7 +29,7 @@ type AgentQuery3d<'w> = Query<
     'w,
     (
         Entity,
-        &'static mut NavMeshAgent,
+        &'static mut NavMeshAgent3D,
         &'static GlobalTransform3D,
     ),
     Active,
@@ -136,7 +136,7 @@ pub fn nav_mesh_agent_system(
         let tiled_mesh_invalidated = current_tiled_generation != 0
             && agent.last_tiled_generation != current_tiled_generation;
         if (single_mesh_invalidated || tiled_mesh_invalidated) && !agent.path.is_empty() {
-            agent.path = NavPath::empty();
+            agent.path = NavPath3D::empty();
             agent.waypoint_index = 0;
         }
         if agent.path.is_empty() {
@@ -343,7 +343,7 @@ pub fn nav_mesh_agent_system(
         let tiled_mesh_invalidated = current_tiled_generation != 0
             && agent.last_tiled_generation != current_tiled_generation;
         if (single_mesh_invalidated || tiled_mesh_invalidated) && !agent.path.is_empty() {
-            agent.path = NavPath::empty();
+            agent.path = NavPath3D::empty();
             agent.waypoint_index = 0;
         }
         if agent.path.is_empty() {

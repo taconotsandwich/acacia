@@ -98,10 +98,10 @@ public sealed class TiledNavMesh : IDisposable
     /// <summary>
     /// Synchronously compute a path from <paramref name="start"/> to
     /// <paramref name="goal"/> across the loaded tile set. Returns
-    /// <c>false</c> when no path exists (and writes <see cref="NavPath.Empty"/>
+    /// <c>false</c> when no path exists (and writes <see cref="NavPath3D.Empty"/>
     /// into <paramref name="path"/>).
     /// </summary>
-    public bool TryFindPath(Vector3 start, Vector3 goal, out NavPath path)
+    public bool TryFindPath(Vector3 start, Vector3 goal, out NavPath3D path)
     {
         ThrowIfDisposed();
         NavigationGuards.RequireFinite(start, nameof(start));
@@ -134,7 +134,7 @@ public sealed class TiledNavMesh : IDisposable
                         (IntPtr)(&isComplete),
                         (IntPtr)(&totalLength));
                 }
-                if (written == NavPath.TruncatedCode)
+                if (written == NavPath3D.TruncatedCode)
                 {
                     capacity = GrowCapacity(capacity);
                     continue;
@@ -146,7 +146,7 @@ public sealed class TiledNavMesh : IDisposable
                 }
                 if (count == 0)
                 {
-                    path = NavPath.Empty;
+                    path = NavPath3D.Empty;
                     return false;
                 }
 
@@ -154,7 +154,7 @@ public sealed class TiledNavMesh : IDisposable
                 for (int i = 0; i < written; i++)
                     waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
                 NavigationGuards.RequireNonNegative(totalLength, nameof(TryFindPath));
-                path = new NavPath(
+                path = new NavPath3D(
                     waypoints,
                     NavigationGuards.ReadBoolByte(isComplete, nameof(TryFindPath)),
                     totalLength);
@@ -169,9 +169,9 @@ public sealed class TiledNavMesh : IDisposable
     /// <paramref name="goal"/>. Throws when no path exists.
     /// </summary>
     /// <exception cref="InvalidOperationException">No path was found.</exception>
-    public NavPath FindPath(Vector3 start, Vector3 goal)
+    public NavPath3D FindPath(Vector3 start, Vector3 goal)
     {
-        if (!TryFindPath(start, goal, out NavPath path))
+        if (!TryFindPath(start, goal, out NavPath3D path))
             throw new InvalidOperationException(
                 $"No path from {start} to {goal} on the loaded tile set.");
         return path;

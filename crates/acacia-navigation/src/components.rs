@@ -1,18 +1,18 @@
-//! ECS components for navigation: `NavMeshSurface` (geometry source),
-//! `NavMeshAgent` (path follower), `NavMeshObstacle` (dynamic carver).
+//! ECS components for navigation: `NavMeshSurface3D` (geometry source),
+//! `NavMeshAgent3D` (path follower), `NavMeshObstacle3D` (dynamic carver).
 
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-use crate::obstacle::ObstacleShape;
-use crate::path::NavPath;
+use crate::obstacle::ObstacleShape3D;
+use crate::path::NavPath3D;
 
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is
 /// collected at bake time and rasterized into the heightfield.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
-pub struct NavMeshSurface {
+pub struct NavMeshSurface3D {
     /// Which agent types this surface contributes to. Empty = all.
     pub agent_type_ids: SmallVec<[u32; 2]>,
     /// Area override. `None` = use default (Walkable).
@@ -21,7 +21,7 @@ pub struct NavMeshSurface {
     pub collect_children: bool,
 }
 
-impl Default for NavMeshSurface {
+impl Default for NavMeshSurface3D {
     fn default() -> Self {
         Self {
             agent_type_ids: SmallVec::new(),
@@ -58,7 +58,7 @@ impl Default for NavMeshSurface2D {
 /// `preferred_velocity`, `has_reached`, `current_off_mesh_link`,
 /// `path_generation`) are managed by the agent system and not serialized.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
-pub struct NavMeshAgent {
+pub struct NavMeshAgent3D {
     /// Agent type this agent uses for pathfinding.
     pub agent_type_id: u32,
     /// Movement speed in world units per second.
@@ -86,7 +86,7 @@ pub struct NavMeshAgent {
     pub(crate) destination: Option<Vec3>,
     /// Current computed path.
     #[serde(skip)]
-    pub(crate) path: NavPath,
+    pub(crate) path: NavPath3D,
     /// Index of the next waypoint in the path.
     #[serde(skip)]
     pub(crate) waypoint_index: usize,
@@ -121,7 +121,7 @@ pub struct NavMeshAgent {
     pub(crate) last_tiled_generation: u64,
 }
 
-impl Default for NavMeshAgent {
+impl Default for NavMeshAgent3D {
     fn default() -> Self {
         Self {
             agent_type_id: 0,
@@ -134,7 +134,7 @@ impl Default for NavMeshAgent {
             avoidance_priority: 50,
             auto_braking: true,
             destination: None,
-            path: NavPath::empty(),
+            path: NavPath3D::empty(),
             waypoint_index: 0,
             on_off_mesh_link: false,
             velocity: Vec3::ZERO,
@@ -147,7 +147,7 @@ impl Default for NavMeshAgent {
     }
 }
 
-impl NavMeshAgent {
+impl NavMeshAgent3D {
     /// Set a new destination. Returns `true` if the destination differs from
     /// the previously requested target (and therefore will be re-pathed on the
     /// next tick) or there was no prior destination. The actual nearest-
@@ -160,7 +160,7 @@ impl NavMeshAgent {
         };
         if changed {
             self.destination = Some(target);
-            self.path = NavPath::empty();
+            self.path = NavPath3D::empty();
             self.waypoint_index = 0;
             self.has_reached = false;
         }
@@ -172,7 +172,7 @@ impl NavMeshAgent {
     /// `set_destination` starts fresh).
     pub fn reset_path(&mut self) {
         self.destination = None;
-        self.path = NavPath::empty();
+        self.path = NavPath3D::empty();
         self.waypoint_index = 0;
         self.has_reached = false;
         self.velocity = Vec3::ZERO;
@@ -183,7 +183,7 @@ impl NavMeshAgent {
     /// Authored gameplay code that moves the agent's transform directly
     /// should call this so the cached path is invalidated.
     pub fn warp(&mut self, _position: Vec3) {
-        self.path = NavPath::empty();
+        self.path = NavPath3D::empty();
         self.waypoint_index = 0;
         self.destination = None;
         self.on_off_mesh_link = false;
@@ -207,7 +207,7 @@ impl NavMeshAgent {
 
     /// Current computed path. Empty until the agent system resolves a path
     /// to the active destination.
-    pub fn path(&self) -> &NavPath {
+    pub fn path(&self) -> &NavPath3D {
         &self.path
     }
 
@@ -300,7 +300,7 @@ pub struct NavMeshAgent2D {
     #[serde(skip)]
     pub(crate) destination: Option<Vec2>,
     #[serde(skip)]
-    pub(crate) path: NavPath,
+    pub(crate) path: NavPath3D,
     #[serde(skip)]
     pub(crate) waypoint_index: usize,
     #[serde(skip)]
@@ -328,7 +328,7 @@ impl Default for NavMeshAgent2D {
             avoidance_priority: 50,
             auto_braking: true,
             destination: None,
-            path: NavPath::empty(),
+            path: NavPath3D::empty(),
             waypoint_index: 0,
             velocity: Vec2::ZERO,
             preferred_velocity: Vec2::ZERO,
@@ -347,7 +347,7 @@ impl NavMeshAgent2D {
         };
         if changed {
             self.destination = Some(target);
-            self.path = NavPath::empty();
+            self.path = NavPath3D::empty();
             self.waypoint_index = 0;
             self.has_reached = false;
         }
@@ -356,7 +356,7 @@ impl NavMeshAgent2D {
 
     pub fn reset_path(&mut self) {
         self.destination = None;
-        self.path = NavPath::empty();
+        self.path = NavPath3D::empty();
         self.waypoint_index = 0;
         self.has_reached = false;
         self.velocity = Vec2::ZERO;
@@ -364,7 +364,7 @@ impl NavMeshAgent2D {
     }
 
     pub fn warp(&mut self, _position: Vec2) {
-        self.path = NavPath::empty();
+        self.path = NavPath3D::empty();
         self.waypoint_index = 0;
         self.destination = None;
         self.velocity = Vec2::ZERO;
@@ -376,7 +376,7 @@ impl NavMeshAgent2D {
         self.destination
     }
 
-    pub fn path(&self) -> &NavPath {
+    pub fn path(&self) -> &NavPath3D {
         &self.path
     }
 
@@ -418,9 +418,9 @@ impl NavMeshAgent2D {
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is
 /// debounced by `carve_move_threshold` to avoid per-frame re-triangulation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
-pub struct NavMeshObstacle {
+pub struct NavMeshObstacle3D {
     /// Obstacle shape for carving.
-    pub shape: ObstacleShape,
+    pub shape: ObstacleShape3D,
     /// Whether carving is enabled. When `false`, the obstacle only
     /// participates in RVO.
     pub carve: bool,
@@ -428,10 +428,10 @@ pub struct NavMeshObstacle {
     pub carve_move_threshold: f32,
 }
 
-impl Default for NavMeshObstacle {
+impl Default for NavMeshObstacle3D {
     fn default() -> Self {
         Self {
-            shape: ObstacleShape::default(),
+            shape: ObstacleShape3D::default(),
             carve: true,
             carve_move_threshold: 0.1,
         }
@@ -521,7 +521,7 @@ mod tests {
 
     #[test]
     fn set_destination_writes_field() {
-        let mut agent = NavMeshAgent::default();
+        let mut agent = NavMeshAgent3D::default();
         let target = Vec3::new(1.0, 0.0, 2.0);
         assert!(agent.set_destination(target));
         assert_eq!(agent.destination(), Some(target));
@@ -531,8 +531,8 @@ mod tests {
 
     #[test]
     fn set_destination_clears_cached_path() {
-        let mut agent = NavMeshAgent {
-            path: NavPath::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0),
+        let mut agent = NavMeshAgent3D {
+            path: NavPath3D::new(vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)], true, 1.0),
             waypoint_index: 1,
             has_reached: true,
             ..Default::default()
@@ -545,7 +545,7 @@ mod tests {
 
     #[test]
     fn reset_path_clears_destination() {
-        let mut agent = NavMeshAgent::default();
+        let mut agent = NavMeshAgent3D::default();
         agent.set_destination(Vec3::new(3.0, 0.0, 4.0));
         agent.reset_path();
         assert!(agent.destination().is_none());
@@ -556,9 +556,9 @@ mod tests {
 
     #[test]
     fn warp_clears_path_and_destination() {
-        let mut agent = NavMeshAgent::default();
+        let mut agent = NavMeshAgent3D::default();
         agent.set_destination(Vec3::new(10.0, 0.0, 0.0));
-        agent.path = NavPath::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
+        agent.path = NavPath3D::new(vec![Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0)], true, 10.0);
         agent.waypoint_index = 0;
         agent.on_off_mesh_link = true;
         agent.velocity = Vec3::new(1.0, 0.0, 0.0);
@@ -575,7 +575,7 @@ mod tests {
 
     #[test]
     fn complete_off_mesh_link_clears_flag() {
-        let mut agent = NavMeshAgent {
+        let mut agent = NavMeshAgent3D {
             on_off_mesh_link: true,
             current_off_mesh_link: Some(crate::off_mesh_link::OffMeshLink::default()),
             ..Default::default()
@@ -587,20 +587,20 @@ mod tests {
 
     #[test]
     fn default_radius_is_humanoid() {
-        let agent = NavMeshAgent::default();
+        let agent = NavMeshAgent3D::default();
         assert!((agent.radius - 0.5).abs() < 1e-6);
     }
 
     #[test]
     fn desired_velocity_defaults_zero() {
-        let agent = NavMeshAgent::default();
+        let agent = NavMeshAgent3D::default();
         assert_eq!(agent.desired_velocity(), Vec3::ZERO);
     }
 
     #[test]
     fn remaining_distance_sums_remaining_segments() {
-        let mut agent = NavMeshAgent {
-            path: NavPath::new(
+        let mut agent = NavMeshAgent3D {
+            path: NavPath3D::new(
                 vec![
                     Vec3::new(0.0, 0.0, 0.0),
                     Vec3::new(3.0, 0.0, 0.0),
@@ -619,7 +619,7 @@ mod tests {
 
     #[test]
     fn remaining_distance_empty_path_is_zero() {
-        let agent = NavMeshAgent::default();
+        let agent = NavMeshAgent3D::default();
         assert_eq!(agent.remaining_distance(), 0.0);
     }
 }

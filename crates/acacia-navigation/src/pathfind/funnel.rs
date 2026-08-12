@@ -20,18 +20,18 @@ use glam::{Vec2, Vec3};
 
 use super::Corridor;
 use crate::navmesh::{NavMesh, NavMeshPolygon};
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
-/// [`NavPath::empty`] when the corridor is empty.
+/// [`NavPath3D::empty`] when the corridor is empty.
 pub(crate) fn smooth_corridor(
     navmesh: &NavMesh,
     corridor: &Corridor,
     start: Vec3,
     goal: Vec3,
-) -> NavPath {
+) -> NavPath3D {
     if corridor.polygons.is_empty() {
-        return NavPath::empty();
+        return NavPath3D::empty();
     }
 
     // Single-polygon corridor: straight line from start to goal.
@@ -41,7 +41,7 @@ pub(crate) fn smooth_corridor(
         if start.distance_squared(goal) > f32::EPSILON {
             pts.push(goal);
         }
-        return NavPath::from_waypoints(pts, goal);
+        return NavPath3D::from_waypoints(pts, goal);
     }
 
     // Build the portal list. For each consecutive pair (A, B) in the
@@ -56,7 +56,7 @@ pub(crate) fn smooth_corridor(
             // Adjacency missing between two polygons: fall back to a straight
             // line so we still return a non-empty path; but report it as not
             // complete.
-            return NavPath::new(vec![start, goal], false, start.distance(goal));
+            return NavPath3D::new(vec![start, goal], false, start.distance(goal));
         }
     };
 
@@ -171,13 +171,13 @@ fn active_vertices(poly: &NavMeshPolygon) -> Vec<u32> {
 
 /// Standard SSFA loop. `portals` ends with a degenerate (left == right) goal
 /// portal so the loop naturally emits the goal as the final waypoint.
-fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath {
+fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath3D {
     let mut path: Vec<Vec3> = Vec::with_capacity(portals.len() + 2);
     path.push(start);
 
     if portals.is_empty() {
         path.push(goal);
-        return NavPath::from_waypoints(path, goal);
+        return NavPath3D::from_waypoints(path, goal);
     }
 
     let mut apex = start;
@@ -250,7 +250,7 @@ fn funnel_walk(portals: &[Portal], start: Vec3, goal: Vec3) -> NavPath {
     // keep downstream code simple. Always preserve start and goal.
     let cleaned = dedupe_close(path);
 
-    NavPath::from_waypoints(cleaned, goal)
+    NavPath3D::from_waypoints(cleaned, goal)
 }
 
 fn dedupe_close(mut pts: Vec<Vec3>) -> Vec<Vec3> {

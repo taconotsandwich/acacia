@@ -62,9 +62,9 @@ internal enum ManagedComponentKind : uint
     Transform2D = 53,
     AudioSource2D = 54,
     AudioListener2D = 55,
-    NavMeshAgent = 56,
-    NavMeshSurface = 57,
-    NavMeshObstacle = 58,
+    NavMeshAgent3D = 56,
+    NavMeshSurface3D = 57,
+    NavMeshObstacle3D = 58,
     ParticleEmitter2D = 59,
     ParticleSystemRenderer3D = 60,
     Tilemap = 61,
@@ -276,13 +276,13 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent);
+        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface);
+        RegisterNativeKind<NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle);
+        RegisterNativeKind<NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
         RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
@@ -520,13 +520,13 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshAgent => new NavMeshAgent3D(entityRef),
+            ManagedComponentKind.NavMeshAgent3D => new NavMeshAgent3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshSurface => new NavMeshSurface3D(entityRef),
+            ManagedComponentKind.NavMeshSurface3D => new NavMeshSurface3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshObstacle => new NavMeshObstacle3D(entityRef),
+            ManagedComponentKind.NavMeshObstacle3D => new NavMeshObstacle3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
             ManagedComponentKind.ParticleEmitter2D => new ParticleSystem2D(entityRef),

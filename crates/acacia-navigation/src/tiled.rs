@@ -24,7 +24,7 @@
 //! * **Tile-aware baking.** Production tile baking is a follow-up. For
 //!   testing and tooling, [`NavMeshTile::from_navmesh`] partitions an
 //!   already-baked monolithic mesh by tile bounds.
-//! * **Agent tile-awareness.** [`crate::NavMeshAgent`] still operates on the
+//! * **Agent tile-awareness.** [`crate::NavMeshAgent3D`] still operates on the
 //!   single-mesh API. Wiring tiled queries into the agent system is a
 //!   separate piece of work.
 //!

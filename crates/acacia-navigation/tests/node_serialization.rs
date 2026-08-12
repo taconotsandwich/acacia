@@ -6,7 +6,8 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_navigation::{
-    NavMeshAgent, NavMeshObstacle, NavMeshSurface, NavigationPlugin, ObstacleShape, OffMeshLink,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin, ObstacleShape3D,
+    OffMeshLink,
 };
 use acacia_node::{
     load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
@@ -41,7 +42,7 @@ fn nav_mesh_surface_roundtrips_through_toml() {
     let entity = spawn_3d_node(&mut app);
     app.world.add_component(
         entity,
-        NavMeshSurface {
+        NavMeshSurface3D {
             agent_type_ids: SmallVec::from_vec(vec![0u32, 1]),
             area_override: Some(3),
             collect_children: false,
@@ -72,8 +73,8 @@ fn nav_mesh_surface_roundtrips_through_toml() {
 
     let surface = loaded_app
         .world
-        .get_component::<NavMeshSurface>(loaded_entity)
-        .expect("NavMeshSurface restored");
+        .get_component::<NavMeshSurface3D>(loaded_entity)
+        .expect("NavMeshSurface3D restored");
     assert_eq!(surface.agent_type_ids.as_slice(), &[0u32, 1]);
     assert_eq!(surface.area_override, Some(3));
     assert!(!surface.collect_children);
@@ -84,7 +85,7 @@ fn nav_mesh_agent_roundtrips_through_toml() {
     let mut app = make_app();
 
     let entity = spawn_3d_node(&mut app);
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.agent_type_id = 7;
     agent.speed = 2.25;
     agent.angular_speed = 60.0;
@@ -116,8 +117,8 @@ fn nav_mesh_agent_roundtrips_through_toml() {
 
     let loaded = loaded_app
         .world
-        .get_component::<NavMeshAgent>(loaded_entity)
-        .expect("NavMeshAgent restored");
+        .get_component::<NavMeshAgent3D>(loaded_entity)
+        .expect("NavMeshAgent3D restored");
     assert_eq!(loaded.agent_type_id, 7);
     assert!((loaded.speed - 2.25).abs() < 1e-6);
     assert!((loaded.angular_speed - 60.0).abs() < 1e-6);
@@ -141,8 +142,8 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
     let entity = spawn_3d_node(&mut app);
     app.world.add_component(
         entity,
-        NavMeshObstacle {
-            shape: ObstacleShape::Cylinder {
+        NavMeshObstacle3D {
+            shape: ObstacleShape3D::Cylinder {
                 radius: 1.25,
                 height: 2.5,
             },
@@ -175,11 +176,11 @@ fn nav_mesh_obstacle_roundtrips_through_toml() {
 
     let obstacle = loaded_app
         .world
-        .get_component::<NavMeshObstacle>(loaded_entity)
-        .expect("NavMeshObstacle restored");
+        .get_component::<NavMeshObstacle3D>(loaded_entity)
+        .expect("NavMeshObstacle3D restored");
     assert_eq!(
         obstacle.shape,
-        ObstacleShape::Cylinder {
+        ObstacleShape3D::Cylinder {
             radius: 1.25,
             height: 2.5
         }

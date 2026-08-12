@@ -10,7 +10,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh, NavMeshPolygon};
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 use crate::pathfind::astar::polygon_centroid;
 use crate::serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC};
 use crate::tiled_streaming::{

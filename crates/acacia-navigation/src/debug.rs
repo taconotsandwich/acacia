@@ -42,7 +42,7 @@ bitflags! {
         const AGENT_VELOCITIES     = 1 << 5;
         /// Draw each agent's radius as an XZ-plane circle.
         const AGENT_RADII          = 1 << 6;
-        /// Draw each `NavMeshObstacle`'s carved footprint.
+        /// Draw each `NavMeshObstacle3D`'s carved footprint.
         const OBSTACLE_CARVE       = 1 << 7;
         /// Draw the agent's preferred velocity (blue) alongside its actual
         /// velocity (green) for RVO debugging.

@@ -309,7 +309,7 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "DistanceJoint2D"
         | "SpringJoint2D" => Some("acacia-physics2d"),
         "UICanvas" => Some("acacia-ui"),
-        "NavMeshAgent" | "NavMeshSurface" | "NavMeshObstacle" => Some("acacia-navigation3d"),
+        "NavMeshAgent3D" | "NavMeshSurface3D" | "NavMeshObstacle3D" => Some("acacia-navigation3d"),
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
         _ => None,

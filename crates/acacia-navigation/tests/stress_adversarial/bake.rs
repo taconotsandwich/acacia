@@ -256,7 +256,7 @@ fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
     let mut builder = NavMeshBuilder::new();
     builder.add_surface(flat_quad_surface());
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(100.0, 100.0, 100.0),
         },
         transform: (Vec3::ZERO, Quat::IDENTITY),
@@ -278,7 +278,7 @@ fn bake_with_obstacle_exactly_on_boundary_does_not_panic() {
     // Surface is [-2, 2] x [-2, 2]. Place obstacle whose face exactly
     // touches the boundary at z=2.
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(0.5, 1.0, 0.5),
         },
         transform: (Vec3::new(0.0, 0.0, 2.0), Quat::IDENTITY),

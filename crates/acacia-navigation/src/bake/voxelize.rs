@@ -30,7 +30,7 @@ use glam::Vec3;
 use super::{BakeObstacle, BakeSurface, NavMeshBakeSettings};
 use crate::agent_type::AgentType;
 use crate::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
-use crate::obstacle::ObstacleShape;
+use crate::obstacle::ObstacleShape3D;
 
 /// A single solid span in a heightfield column.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -513,13 +513,13 @@ struct ObstacleFootprint {
     round: bool,
 }
 
-fn obstacle_footprint(shape: &ObstacleShape, _agent_radius: f32) -> ObstacleFootprint {
+fn obstacle_footprint(shape: &ObstacleShape3D, _agent_radius: f32) -> ObstacleFootprint {
     match shape {
-        ObstacleShape::Box { half_extents } => ObstacleFootprint {
+        ObstacleShape3D::Box { half_extents } => ObstacleFootprint {
             half_extents_xz: glam::Vec2::new(half_extents.x, half_extents.z),
             round: false,
         },
-        ObstacleShape::Cylinder { radius, .. } => ObstacleFootprint {
+        ObstacleShape3D::Cylinder { radius, .. } => ObstacleFootprint {
             half_extents_xz: glam::Vec2::new(*radius, *radius),
             round: true,
         },

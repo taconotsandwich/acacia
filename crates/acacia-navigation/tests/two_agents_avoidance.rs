@@ -5,7 +5,7 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld};
+use acacia_navigation::{NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -95,7 +95,7 @@ fn install_navmesh(app: &mut App, width: usize, depth: usize) {
     nav.load_navmesh(0, mesh);
 }
 
-fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
+fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -134,7 +134,7 @@ fn two_agents_walking_through_each_other_avoid() {
     let mut app = make_test_app();
     install_navmesh(&mut app, 20, 20);
 
-    let mut agent_a = NavMeshAgent::default();
+    let mut agent_a = NavMeshAgent3D::default();
     agent_a.speed = 3.0;
     agent_a.stopping_distance = 0.5;
     agent_a.avoidance_enabled = true;
@@ -142,7 +142,7 @@ fn two_agents_walking_through_each_other_avoid() {
     agent_a.acceleration = 100.0;
     agent_a.set_destination(Vec3::new(18.0, 0.0, 10.0));
 
-    let mut agent_b = NavMeshAgent::default();
+    let mut agent_b = NavMeshAgent3D::default();
     agent_b.speed = 3.0;
     agent_b.stopping_distance = 0.5;
     agent_b.avoidance_enabled = true;

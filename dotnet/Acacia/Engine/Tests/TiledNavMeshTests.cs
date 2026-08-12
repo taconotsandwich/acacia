@@ -58,7 +58,7 @@ public class TiledNavMeshTests
         Assert.NotNull(t.GetConstructor(new[] { typeof(float), typeof(uint) }));
         Assert.NotNull(t.GetMethod("LoadTile", new[] { typeof(ReadOnlySpan<byte>) }));
         Assert.NotNull(t.GetMethod("UnloadTile", new[] { typeof(int), typeof(int) }));
-        Assert.NotNull(t.GetMethod("TryFindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(NavPath).MakeByRefType() }));
+        Assert.NotNull(t.GetMethod("TryFindPath", new[] { typeof(Vector3), typeof(Vector3), typeof(NavPath3D).MakeByRefType() }));
         Assert.NotNull(t.GetMethod("FindPath", new[] { typeof(Vector3), typeof(Vector3) }));
         Assert.NotNull(t.GetMethod("Dispose"));
         Assert.Contains(typeof(IDisposable), t.GetInterfaces());
@@ -136,7 +136,7 @@ public class TiledNavMeshTests
 
         using var mesh = new TiledNavMesh(10f, 0u);
         // No tiles loaded -> no path; TryFindPath returns false and writes Empty.
-        bool ok = mesh.TryFindPath(Vector3.Zero, new Vector3(5f, 0f, 5f), out NavPath path);
+        bool ok = mesh.TryFindPath(Vector3.Zero, new Vector3(5f, 0f, 5f), out NavPath3D path);
         Assert.False(ok);
         Assert.True(path.IsEmpty);
     }
@@ -163,7 +163,7 @@ public class TiledNavMeshTests
         bool ok = mesh.TryFindPath(
             new Vector3(1.5f, 0f, 1.5f),
             new Vector3(8.5f, 0f, 8.5f),
-            out NavPath path);
+            out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
         Assert.NotEmpty(path.Waypoints);
@@ -184,7 +184,7 @@ public class TiledNavMeshTests
         bool ok = mesh.TryFindPath(
             new Vector3(1.5f, 0f, 5f),
             new Vector3(18.5f, 0f, 5f),
-            out NavPath path);
+            out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
         Assert.True(path.TotalLength > 10f); // must cross the tile boundary
@@ -204,7 +204,7 @@ public class TiledNavMeshTests
         bool ok = mesh.TryFindPath(
             new Vector3(1.5f, 0f, 5f),
             new Vector3(38.5f, 0f, 5f),
-            out NavPath path);
+            out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
         Assert.True(path.TotalLength > 30f);

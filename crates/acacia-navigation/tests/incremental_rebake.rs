@@ -22,7 +22,7 @@ use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation::AgentType;
 use acacia_navigation::NavMeshPolygon;
-use acacia_navigation::ObstacleShape;
+use acacia_navigation::ObstacleShape3D;
 use glam::{Quat, Vec3};
 use std::sync::Arc;
 
@@ -108,7 +108,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
     // Add an obstacle near the middle of the surface and rebake just the
     // surrounding region.
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(1.0, 1.0, 1.0),
         },
         transform: (Vec3::new(10.0, 0.5, 10.0), Quat::IDENTITY),
@@ -274,7 +274,7 @@ fn rebake_result_anav_round_trip() {
     let initial = builder.bake(&agent, &settings).expect("initial bake");
 
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(0.5, 1.0, 0.5),
         },
         transform: (Vec3::new(7.5, 0.5, 7.5), Quat::IDENTITY),

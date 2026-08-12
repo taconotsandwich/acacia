@@ -15,7 +15,7 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
 use glam::{Vec2, Vec3};
 
-/// FFI-safe navmesh hit result. Mirrors `acacia_navigation::NavMeshHit` but
+/// FFI-safe navmesh hit result. Mirrors `acacia_navigation::NavMeshHit3D` but
 /// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,7 +101,7 @@ fn write_vec2(out: *mut FfiVec2, v: Vec2) {
 /// null when capacity == 0). The other out-pointers must each be valid or
 /// null (in which case the field is skipped).
 unsafe fn write_path_into_buffer(
-    path: &acacia_navigation::NavPath,
+    path: &acacia_navigation::NavPath3D,
     out_waypoints: *mut FfiVec3,
     capacity: u32,
     out_count: *mut u32,

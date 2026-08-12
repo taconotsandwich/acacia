@@ -17,7 +17,7 @@ use acacia_navigation::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeS
 use acacia_navigation::components::{AreaModifierShape, NavMeshAreaModifier};
 use acacia_navigation::config::NavigationConfig;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::obstacle::ObstacleShape;
+use acacia_navigation::obstacle::ObstacleShape3D;
 use acacia_navigation::off_mesh_link::OffMeshLink;
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::{

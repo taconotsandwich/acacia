@@ -15,17 +15,17 @@ use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
-use crate::components::{NavMeshObstacle, NavMeshObstacle2D, ObstacleShape2D};
-use crate::obstacle::{obstacle_footprint, ObstacleShape, ObstacleVolume};
+use crate::components::{NavMeshObstacle2D, NavMeshObstacle3D, ObstacleShape2D};
+use crate::obstacle::{obstacle_footprint, ObstacleShape3D, ObstacleVolume};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
-/// Observe `NavMeshObstacle` movement: refresh the RVO static-obstacle list,
+/// Observe `NavMeshObstacle3D` movement: refresh the RVO static-obstacle list,
 /// flag the navmesh dirty when an obstacle has moved beyond its
 /// `carve_move_threshold`, and re-carve every dirty agent-type variant
 /// against the current obstacle set.
 pub fn nav_mesh_obstacle_system(
-    obstacles: Query<(Entity, &NavMeshObstacle, &GlobalTransform3D), Active>,
+    obstacles: Query<(Entity, &NavMeshObstacle3D, &GlobalTransform3D), Active>,
     obstacles_2d: Query<(Entity, &NavMeshObstacle2D, &GlobalTransform2D), Active>,
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
@@ -38,7 +38,7 @@ pub fn nav_mesh_obstacle_system(
     let mut seen: Vec<Entity> = Vec::new();
     let mut any_moved = false;
     // Collected per-entity obstacle records (carving-relevant only).
-    let mut present_carving: Vec<(NavMeshObstacle, Vec3, glam::Quat)> = Vec::new();
+    let mut present_carving: Vec<(NavMeshObstacle3D, Vec3, glam::Quat)> = Vec::new();
     let mut present_carving_2d: Vec<(NavMeshObstacle2D, Vec2)> = Vec::new();
 
     for (entity, obstacle, transform) in obstacles.iter() {
@@ -201,10 +201,10 @@ pub fn nav_mesh_obstacle_system(
 /// that RVO can use as static walls. Box obstacles become the four edges
 /// of their axis-aligned rectangle; cylinders are approximated by the same
 /// axis-aligned rectangle (radius is used as the half-extent on both axes).
-fn footprint_segments(center: Vec3, shape: &ObstacleShape) -> Vec<(Vec2, Vec2)> {
+fn footprint_segments(center: Vec3, shape: &ObstacleShape3D) -> Vec<(Vec2, Vec2)> {
     let (hx, hz) = match *shape {
-        ObstacleShape::Box { half_extents } => (half_extents.x, half_extents.z),
-        ObstacleShape::Cylinder { radius, .. } => (radius, radius),
+        ObstacleShape3D::Box { half_extents } => (half_extents.x, half_extents.z),
+        ObstacleShape3D::Cylinder { radius, .. } => (radius, radius),
     };
     let cx = center.x;
     let cz = center.z;
@@ -233,12 +233,12 @@ fn footprint_segments_2d(center: Vec2, shape: &ObstacleShape2D) -> Vec<(Vec2, Ve
     ]
 }
 
-fn obstacle_shape_2d_to_3d(shape: &ObstacleShape2D) -> ObstacleShape {
+fn obstacle_shape_2d_to_3d(shape: &ObstacleShape2D) -> ObstacleShape3D {
     match *shape {
-        ObstacleShape2D::Box { half_extents } => ObstacleShape::Box {
+        ObstacleShape2D::Box { half_extents } => ObstacleShape3D::Box {
             half_extents: Vec3::new(half_extents.x, 0.5, half_extents.y),
         },
-        ObstacleShape2D::Circle { radius } => ObstacleShape::Cylinder {
+        ObstacleShape2D::Circle { radius } => ObstacleShape3D::Cylinder {
             radius,
             height: 1.0,
         },
@@ -253,7 +253,7 @@ mod tests {
     fn box_footprint_has_four_segments() {
         let segs = footprint_segments(
             Vec3::ZERO,
-            &ObstacleShape::Box {
+            &ObstacleShape3D::Box {
                 half_extents: Vec3::splat(1.0),
             },
         );
@@ -264,7 +264,7 @@ mod tests {
     fn cylinder_footprint_uses_radius_for_both_axes() {
         let segs = footprint_segments(
             Vec3::new(2.0, 0.0, 3.0),
-            &ObstacleShape::Cylinder {
+            &ObstacleShape3D::Cylinder {
                 radius: 0.5,
                 height: 2.0,
             },

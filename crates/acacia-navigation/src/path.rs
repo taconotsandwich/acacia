@@ -14,7 +14,7 @@ const GOAL_MATCH_EPS: f32 = 1e-3;
 /// An ordered list of waypoints describing a navmesh path. Immutable after
 /// construction.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
-pub struct NavPath {
+pub struct NavPath3D {
     /// Smoothed waypoints from start to goal.
     waypoints: Vec<Vec3>,
     /// Whether the path reaches the goal (false if partial).
@@ -23,7 +23,7 @@ pub struct NavPath {
     total_length: f32,
 }
 
-impl NavPath {
+impl NavPath3D {
     /// Return an empty path. Used when no path exists or pathfinding has not
     /// run yet.
     pub fn empty() -> Self {
@@ -98,25 +98,25 @@ mod tests {
 
     #[test]
     fn empty_path_is_empty() {
-        let path = NavPath::empty();
+        let path = NavPath3D::empty();
         assert!(path.is_empty());
     }
 
     #[test]
     fn empty_path_has_no_waypoints() {
-        let path = NavPath::empty();
+        let path = NavPath3D::empty();
         assert!(path.waypoints().is_empty());
     }
 
     #[test]
     fn empty_path_total_length_zero() {
-        let path = NavPath::empty();
+        let path = NavPath3D::empty();
         assert!((path.total_length() - 0.0).abs() < f32::EPSILON);
     }
 
     #[test]
     fn empty_path_is_not_complete() {
-        let path = NavPath::empty();
+        let path = NavPath3D::empty();
         assert!(!path.is_complete());
     }
 
@@ -127,21 +127,21 @@ mod tests {
             Vec3::new(3.0, 0.0, 0.0),
             Vec3::new(3.0, 0.0, 4.0),
         ];
-        let path = NavPath::from_waypoints(pts.clone(), pts[2]);
+        let path = NavPath3D::from_waypoints(pts.clone(), pts[2]);
         assert!((path.total_length() - 7.0).abs() < 1e-5);
     }
 
     #[test]
     fn from_waypoints_is_complete_when_last_matches_goal() {
         let pts = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)];
-        let path = NavPath::from_waypoints(pts.clone(), Vec3::new(1.0, 0.0, 0.0));
+        let path = NavPath3D::from_waypoints(pts.clone(), Vec3::new(1.0, 0.0, 0.0));
         assert!(path.is_complete());
     }
 
     #[test]
     fn from_waypoints_is_incomplete_when_last_misses_goal() {
         let pts = vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0)];
-        let path = NavPath::from_waypoints(pts, Vec3::new(5.0, 0.0, 5.0));
+        let path = NavPath3D::from_waypoints(pts, Vec3::new(5.0, 0.0, 5.0));
         assert!(!path.is_complete());
     }
 }

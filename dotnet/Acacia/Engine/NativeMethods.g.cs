@@ -11361,7 +11361,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
+    /// <summary>Set a new destination on the entity's NavMeshAgent3D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_set_destination_native(Entity entity, Vec3 target);
@@ -11385,7 +11385,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Cancel the active path on the entity's NavMeshAgent.</summary>
+    /// <summary>Cancel the active path on the entity's NavMeshAgent3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_nav_agent_reset_path_native(Entity entity);
@@ -11409,7 +11409,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Teleport the entity's NavMeshAgent and invalidate its cached path.</summary>
+    /// <summary>Teleport the entity's NavMeshAgent3D and invalidate its cached path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_nav_agent_warp_native(Entity entity, Vec3 position);
@@ -11433,7 +11433,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path).</summary>
+    /// <summary>Move the entity's NavMeshAgent3D by a relative offset (does not touch the destination or cached path).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_nav_agent_move_native(Entity entity, Vec3 offset);
@@ -11457,7 +11457,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
+    /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_complete_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_nav_agent_complete_off_mesh_link_native(Entity entity);
@@ -11481,7 +11481,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
+    /// <summary>Read the current velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_get_velocity_native(Entity entity, IntPtr @out);
@@ -11505,7 +11505,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
+    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_get_desired_velocity_native(Entity entity, IntPtr @out);
@@ -11529,7 +11529,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    /// <summary>Whether the entity's NavMeshAgent3D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_has_path_native(Entity entity);
@@ -11553,7 +11553,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    /// <summary>Whether the entity's NavMeshAgent3D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_path_pending_native(Entity entity);
@@ -11577,7 +11577,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    /// <summary>Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_is_on_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_is_on_off_mesh_link_native(Entity entity);
@@ -11601,7 +11601,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
+    /// <summary>Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_get_current_off_mesh_link_native(Entity entity, IntPtr out_data);
@@ -11649,7 +11649,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    /// <summary>Whether the entity's NavMeshAgent3D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_has_reached_native(Entity entity);
@@ -11673,7 +11673,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
+    /// <summary>Read the current destination of the entity's NavMeshAgent3D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_agent_get_destination_native(Entity entity, IntPtr @out);
@@ -11697,7 +11697,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent.</summary>
+    /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_nav_agent_remaining_distance_native(Entity entity);
@@ -11721,7 +11721,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Copy the current path of the entity's NavMeshAgent into the caller buffer.</summary>
+    /// <summary>Copy the current path of the entity's NavMeshAgent3D into the caller buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial int acacia_nav_agent_get_path_native(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
@@ -12154,7 +12154,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world.</summary>
+    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned navigation agents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_world_register_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial byte acacia_nav_world_register_tiled_native(uint agent_type_id, ulong tiled_handle);

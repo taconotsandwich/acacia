@@ -11,17 +11,17 @@ use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{
-    NavMeshAgent, NavMeshAgent2D, NavMeshAreaModifier, NavMeshObstacle, NavMeshObstacle2D,
-    NavMeshSurface, NavMeshSurface2D,
+    NavMeshAgent2D, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle2D, NavMeshObstacle3D,
+    NavMeshSurface2D, NavMeshSurface3D,
 };
 use crate::config::NavigationConfig;
 use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use crate::events::OffMeshLinkTraversal;
 use crate::node_descriptors::{
-    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_descriptor,
+    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_3d_descriptor,
     register_nav_mesh_area_modifier_descriptor, register_nav_mesh_obstacle_2d_descriptor,
-    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_2d_descriptor,
-    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
+    register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_2d_descriptor,
+    register_nav_mesh_surface_3d_descriptor, register_off_mesh_link_descriptor,
 };
 use crate::off_mesh_link::OffMeshLink;
 use crate::resources::NavigationWorld;
@@ -68,11 +68,11 @@ impl NavigationPlugin {
             .world
             .get_resource_mut::<NodeComponentRegistry>()
             .ok_or(NavigationPluginError::MissingNodeComponentRegistry)?;
-        register_nav_mesh_surface_descriptor(registry);
+        register_nav_mesh_surface_3d_descriptor(registry);
         register_nav_mesh_surface_2d_descriptor(registry);
-        register_nav_mesh_agent_descriptor(registry);
+        register_nav_mesh_agent_3d_descriptor(registry);
         register_nav_mesh_agent_2d_descriptor(registry);
-        register_nav_mesh_obstacle_descriptor(registry);
+        register_nav_mesh_obstacle_3d_descriptor(registry);
         register_nav_mesh_obstacle_2d_descriptor(registry);
         register_nav_mesh_area_modifier_descriptor(registry);
         register_off_mesh_link_descriptor(registry);
@@ -94,14 +94,15 @@ impl Plugin for NavigationPlugin {
 
         // ECS components.
         app.world
-            .register_component::<NavMeshSurface>("NavMeshSurface");
+            .register_component::<NavMeshSurface3D>("NavMeshSurface3D");
         app.world
             .register_component::<NavMeshSurface2D>("NavMeshSurface2D");
-        app.world.register_component::<NavMeshAgent>("NavMeshAgent");
+        app.world
+            .register_component::<NavMeshAgent3D>("NavMeshAgent3D");
         app.world
             .register_component::<NavMeshAgent2D>("NavMeshAgent2D");
         app.world
-            .register_component::<NavMeshObstacle>("NavMeshObstacle");
+            .register_component::<NavMeshObstacle3D>("NavMeshObstacle3D");
         app.world
             .register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
         app.world

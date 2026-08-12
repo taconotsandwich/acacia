@@ -7,7 +7,7 @@ use acacia_navigation::bake::{
     rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings,
 };
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::obstacle::{ObstacleShape, ObstacleVolume};
+use acacia_navigation::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation::{
@@ -156,7 +156,7 @@ fn obstacle_bake_fixture(sample_offset: f32) -> (NavMeshBuilder, AgentType, NavM
     let offset = Vec3::new(sample_offset, 0.0, sample_offset);
     builder.add_surface(quad_surface(Vec3::new(-10.0, 0.0, -10.0) + offset, 20.0));
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::ONE,
         },
         transform: (offset, Quat::IDENTITY),

@@ -4,7 +4,7 @@
 //! for a script-side host to drive a tiled navmesh: create a container, stream
 //! tile blobs in/out, pathfind across the loaded set, and register the
 //! container with the world's [`crate::NavigationWorld`] so spawned
-//! [`crate::NavMeshAgent`]s pathfind against it.
+//! [`crate::NavMeshAgent3D`]s pathfind against it.
 //!
 //! Tiled navmesh instances are tracked in a process-global registry keyed
 //! by an opaque `u64` handle so the C# side can hold a single integer

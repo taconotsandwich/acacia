@@ -38,7 +38,7 @@ use crate::agent_type::AgentType;
 use crate::bvh::NavBvh;
 use crate::components::AreaModifierShape;
 use crate::navmesh::NavMesh;
-use crate::obstacle::ObstacleShape;
+use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
 
 /// Input surface geometry for baking. Triangles defined by `vertices` /
@@ -59,7 +59,7 @@ pub struct BakeSurface {
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakeObstacle {
     /// Obstacle shape.
-    pub shape: ObstacleShape,
+    pub shape: ObstacleShape3D,
     /// World-space transform (position, rotation).
     pub transform: (Vec3, Quat),
 }

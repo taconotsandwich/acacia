@@ -8,7 +8,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
-    NavBvh, NavMeshAgent, NavMeshObstacle, NavigationPlugin, NavigationWorld, ObstacleShape,
+    NavBvh, NavMeshAgent3D, NavMeshObstacle3D, NavigationPlugin, NavigationWorld, ObstacleShape3D,
 };
 use glam::{Quat, Vec3};
 
@@ -76,7 +76,7 @@ fn make_test_app() -> App {
     app
 }
 
-fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
+fn spawn_agent(app: &mut App, pos: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position: pos,
@@ -106,8 +106,8 @@ fn spawn_obstacle(app: &mut App, pos: Vec3) -> acacia_core::Entity {
         rotation: Quat::IDENTITY,
         scale: Vec3::ONE,
     };
-    let obstacle = NavMeshObstacle {
-        shape: ObstacleShape::Box {
+    let obstacle = NavMeshObstacle3D {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(1.0, 1.0, 1.0),
         },
         carve: true,
@@ -135,7 +135,7 @@ fn tick(app: &mut App, ticks: usize) {
 fn agent_navigates_around_dynamically_placed_obstacle() {
     let mut app = make_test_app();
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.acceleration = 100.0;
     agent.stopping_distance = 0.5;
@@ -169,7 +169,7 @@ fn agent_navigates_around_dynamically_placed_obstacle() {
     {
         let nav_agent = app
             .world
-            .get_component_mut::<NavMeshAgent>(agent_entity)
+            .get_component_mut::<NavMeshAgent3D>(agent_entity)
             .unwrap();
         nav_agent.reset_path();
         nav_agent.set_destination(Vec3::new(9.0, 0.0, 9.0));

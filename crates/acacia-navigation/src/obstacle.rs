@@ -49,7 +49,7 @@ const CYLINDER_SEGMENTS: usize = 16;
 /// only shapes supported by the carving pipeline.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
-pub enum ObstacleShape {
+pub enum ObstacleShape3D {
     /// Axis-aligned box obstacle defined by half-extents.
     Box {
         /// Half-extents along (x, y, z).
@@ -64,7 +64,7 @@ pub enum ObstacleShape {
     },
 }
 
-impl Default for ObstacleShape {
+impl Default for ObstacleShape3D {
     fn default() -> Self {
         Self::Box {
             half_extents: Vec3::splat(0.5),
@@ -88,14 +88,14 @@ impl Default for ObstacleShape {
 /// types that decompose into multiple convex pieces; today's box and
 /// cylinder both return a single volume.
 pub(crate) fn obstacle_footprint(
-    shape: &ObstacleShape,
+    shape: &ObstacleShape3D,
     transform_pos: Vec3,
     transform_rot: Quat,
     agent_radius: f32,
 ) -> Vec<ObstacleVolume> {
     let agent_radius = agent_radius.max(0.0);
     match *shape {
-        ObstacleShape::Box { half_extents } => {
+        ObstacleShape3D::Box { half_extents } => {
             let footprint_xz = box_footprint(
                 Vec2::new(transform_pos.x, transform_pos.z),
                 Vec2::new(half_extents.x.max(0.0), half_extents.z.max(0.0)),
@@ -117,7 +117,7 @@ pub(crate) fn obstacle_footprint(
                 y_max,
             }]
         }
-        ObstacleShape::Cylinder { radius, height } => {
+        ObstacleShape3D::Cylinder { radius, height } => {
             let footprint_xz = cylinder_footprint(
                 Vec2::new(transform_pos.x, transform_pos.z),
                 radius.max(0.0) + agent_radius,
@@ -265,7 +265,7 @@ mod tests {
         // 2x2 box centered at origin (half-extents (1,?,1)), agent radius 0.5
         // => expanded footprint AABB is (-1.5, -1.5) .. (1.5, 1.5).
         let volumes = obstacle_footprint(
-            &ObstacleShape::Box {
+            &ObstacleShape3D::Box {
                 half_extents: Vec3::new(1.0, 1.0, 1.0),
             },
             Vec3::ZERO,
@@ -298,7 +298,7 @@ mod tests {
         // Cylinder radius 1.0 expanded by 0.5 => 16-vertex polygon at
         // approximate world-space radius 1.5 from the center.
         let volumes = obstacle_footprint(
-            &ObstacleShape::Cylinder {
+            &ObstacleShape3D::Cylinder {
                 radius: 1.0,
                 height: 2.0,
             },
@@ -333,7 +333,7 @@ mod tests {
     #[test]
     fn box_footprint_with_zero_radius_collapses_to_rectangle_corners() {
         let volumes = obstacle_footprint(
-            &ObstacleShape::Box {
+            &ObstacleShape3D::Box {
                 half_extents: Vec3::new(2.0, 1.0, 1.0),
             },
             Vec3::new(5.0, 0.0, 7.0),
@@ -353,7 +353,7 @@ mod tests {
         // With agent_radius=0 the AABB should swap extents.
         let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
         let volumes = obstacle_footprint(
-            &ObstacleShape::Box {
+            &ObstacleShape3D::Box {
                 half_extents: Vec3::new(2.0, 1.0, 1.0),
             },
             Vec3::ZERO,

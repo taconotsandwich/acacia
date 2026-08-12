@@ -7,7 +7,9 @@ use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld, ObstacleVolume};
+use acacia_navigation::{
+    NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld, ObstacleVolume,
+};
 use glam::{Quat, Vec2, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -74,7 +76,7 @@ fn make_test_app() -> App {
     app
 }
 
-fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> Entity {
+fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -150,7 +152,7 @@ fn navmesh_generation_bumps_on_recarve_and_clear() {
 fn agent_path_auto_invalidates_when_navmesh_recarved() {
     let mut app = make_test_app();
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 3.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -168,14 +170,14 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
         .position;
     assert!(pos_at_start.x > 1.5, "agent should have moved off start");
     {
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         assert!(!agent.path().is_empty(), "agent should have a path");
     }
 
     // Capture pre-recarve path generation.
     let pre_gen = {
         let nav = app.world.resource::<NavigationWorld>();
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         (nav.navmesh_generation(0), agent.path_generation())
     };
     assert_eq!(
@@ -199,7 +201,7 @@ fn agent_path_auto_invalidates_when_navmesh_recarved() {
     tick(&mut app, 1);
     let post_gen = {
         let nav = app.world.resource::<NavigationWorld>();
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         (nav.navmesh_generation(0), agent.path_generation())
     };
     assert!(post_gen.0 > pre_gen.0, "recarve should bump generation");

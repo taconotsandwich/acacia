@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// related queries. Immutable; iterate <see cref="Waypoints"/> in order from
 /// start to goal.
 /// </summary>
-public readonly struct NavPath
+public readonly struct NavPath3D
 {
     /// <summary>Status code returned by the native layer when the caller buffer was too small.</summary>
     internal const int TruncatedCode = -1;
@@ -17,7 +17,7 @@ public readonly struct NavPath
     private readonly bool _isComplete;
     private readonly float _totalLength;
 
-    internal NavPath(Vector3[] waypoints, bool isComplete, float totalLength)
+    internal NavPath3D(Vector3[] waypoints, bool isComplete, float totalLength)
     {
         ArgumentNullException.ThrowIfNull(waypoints);
         foreach (var waypoint in waypoints)
@@ -29,7 +29,7 @@ public readonly struct NavPath
     }
 
     /// <summary>An empty path. Returned when no path could be found.</summary>
-    public static NavPath Empty => default;
+    public static NavPath3D Empty => default;
 
     /// <summary>The ordered list of waypoints from start to goal.</summary>
     public Vector3[] Waypoints => _waypoints ?? Array.Empty<Vector3>();

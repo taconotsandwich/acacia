@@ -14,7 +14,7 @@ use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
-    AgentType, NavBvh, NavMeshAgent, NavMeshBuilder, NavigationPlugin, NavigationWorld,
+    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder, NavigationPlugin, NavigationWorld,
     RvoSimulation,
 };
 use glam::{Quat, Vec3};
@@ -125,7 +125,7 @@ fn make_app_with_grid() -> App {
     app
 }
 
-fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> Entity {
+fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -299,7 +299,7 @@ fn navigation_world_load_unload_load_preserves_invariants() {
 #[test]
 fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
     let mut app = make_app_with_grid();
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 3.0;
     agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
     let entity = spawn_agent(&mut app, Vec3::new(1.0, 0.0, 1.0), agent);
@@ -347,7 +347,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
         nav.load_navmesh(0, flat_grid_navmesh(20, 20));
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 1.0;
     agent.acceleration = 1000.0; // reach full speed in one tick
     agent.avoidance_enabled = false;
@@ -392,12 +392,12 @@ fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
 
 #[test]
 fn nav_mesh_agent_without_transform_components_is_skipped_not_panicked() {
-    // Spawn an entity with NavMeshAgent but no LocalTransform3D / GlobalTransform3D.
-    // The agent system's Query<&mut NavMeshAgent, &GlobalTransform3D> requires
+    // Spawn an entity with NavMeshAgent3D but no LocalTransform3D / GlobalTransform3D.
+    // The agent system's Query<&mut NavMeshAgent3D, &GlobalTransform3D> requires
     // both components, so the entity should be filtered out without panic.
     let mut app = make_app_with_grid();
     let entity = app.world.spawn();
-    app.world.insert(entity, NavMeshAgent::default());
+    app.world.insert(entity, NavMeshAgent3D::default());
     // Deliberately omit LocalTransform3D and GlobalTransform3D.
     tick(&mut app, 3);
 }
@@ -411,7 +411,7 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_navmesh() {
         nav.load_navmesh(7, flat_grid_navmesh(5, 5));
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.agent_type_id = 0;
     agent.speed = 3.0;
     agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
@@ -422,14 +422,17 @@ fn changing_agent_type_id_at_runtime_re_plans_with_new_navmesh() {
     // Swap to agent_type 7. The destination (15, 0, 15) is outside the 5x5
     // navmesh so the new path should fail / clamp to inside that navmesh.
     {
-        let agent_component = app.world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        let agent_component = app
+            .world
+            .get_component_mut::<NavMeshAgent3D>(entity)
+            .unwrap();
         agent_component.agent_type_id = 7;
         // Force a re-plan by setting a destination inside the small mesh.
         agent_component.set_destination(Vec3::new(4.0, 0.0, 4.0));
     }
     tick(&mut app, 30);
 
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     // The agent should have a path computed against the smaller mesh.
     // Either it has a path or it stopped because the start point is off the
     // 5x5 mesh -- both are graceful outcomes; what we forbid is a panic.

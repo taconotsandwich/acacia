@@ -7,7 +7,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
-    NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavMeshAgent, NavigationPlugin,
+    NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavMeshAgent3D, NavigationPlugin,
     NavigationWorld, OffMeshLink,
 };
 use glam::{Quat, Vec3};
@@ -104,7 +104,7 @@ fn enable_debug(app: &mut App, flags: NavDebugFlags) {
     cfg.flags = flags;
 }
 
-fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
+fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -189,7 +189,7 @@ fn debug_system_with_agent_paths_pushes_lines() {
     install_nav(&mut app, flat_grid_navmesh(20, 20));
     enable_debug(&mut app, NavDebugFlags::AGENT_PATHS);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 3.0;
     agent.avoidance_enabled = false;
     agent.acceleration = 100.0;

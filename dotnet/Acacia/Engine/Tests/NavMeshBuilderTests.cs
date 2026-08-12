@@ -183,7 +183,7 @@ public class NavMeshBuilderTests
         bool ok = mesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(60f, 0f, 60f),
-            out NavPath path);
+            out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
         Assert.NotEmpty(path.Waypoints);
@@ -235,7 +235,7 @@ public class NavMeshBuilderTests
         bool controlOk = controlMesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
-            out NavPath controlPath);
+            out NavPath3D controlPath);
         Assert.True(controlOk, "control bake (no obstacle) must reach the surface center");
         if (foundPathToObstacleCenter)
         {
@@ -244,7 +244,7 @@ public class NavMeshBuilderTests
             carvedMesh.TryFindPath(
                 new Vector3(2f, 0f, 2f),
                 new Vector3(32f, 0f, 32f),
-                out NavPath carvedPath);
+                out NavPath3D carvedPath);
             Assert.True(
                 carvedPath.TotalLength >= controlPath.TotalLength,
                 $"carved path length ({carvedPath.TotalLength}) must be >= control ({controlPath.TotalLength})");

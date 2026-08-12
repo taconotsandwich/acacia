@@ -537,7 +537,7 @@ mod tests {
             .collect();
         for expected in [
             "acacia.terrain.Terrain",
-            "acacia.navigation3d.NavMeshAgent",
+            "acacia.navigation3d.NavMeshAgent3D",
             "acacia.particles3d.ParticleSystem3D",
         ] {
             assert!(

@@ -11,11 +11,11 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 use glam::Vec3;
 
-use crate::components::{NavMeshAgent, NavMeshObstacle};
+use crate::components::{NavMeshAgent3D, NavMeshObstacle3D};
 use crate::debug::{
     DebugArc, DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
 };
-use crate::obstacle::ObstacleShape;
+use crate::obstacle::ObstacleShape3D;
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
@@ -42,9 +42,16 @@ const AGENT_RADIUS_SEGMENTS: usize = 16;
 const OBSTACLE_RING_SEGMENTS: usize = 16;
 
 type AgentDebugQuery<'w> =
-    Query<'w, (Entity, &'static NavMeshAgent, &'static GlobalTransform3D), Active>;
-type ObstacleDebugQuery<'w> =
-    Query<'w, (Entity, &'static NavMeshObstacle, &'static GlobalTransform3D), Active>;
+    Query<'w, (Entity, &'static NavMeshAgent3D, &'static GlobalTransform3D), Active>;
+type ObstacleDebugQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static NavMeshObstacle3D,
+        &'static GlobalTransform3D,
+    ),
+    Active,
+>;
 
 /// Populate the [`NavDebugDrawBuffer`] from the current navigation state.
 ///
@@ -310,12 +317,12 @@ fn push_circle_xz(
 /// default agent radius) for the overlay.
 fn push_obstacle_carve(
     center: Vec3,
-    shape: &ObstacleShape,
+    shape: &ObstacleShape3D,
     agent_radius: f32,
     out: &mut Vec<DebugLine>,
 ) {
     match *shape {
-        ObstacleShape::Box { half_extents } => {
+        ObstacleShape3D::Box { half_extents } => {
             let hx = half_extents.x.max(0.0) + agent_radius;
             let hz = half_extents.z.max(0.0) + agent_radius;
             // XZ rectangle, drawn at the obstacle's Y level for clarity.
@@ -334,7 +341,7 @@ fn push_obstacle_carve(
                 });
             }
         }
-        ObstacleShape::Cylinder { radius, .. } => {
+        ObstacleShape3D::Cylinder { radius, .. } => {
             push_circle_xz(
                 center,
                 radius.max(0.0) + agent_radius,
@@ -348,7 +355,7 @@ fn push_obstacle_carve(
 
 /// Resolve the agent's next waypoint, or fall back to its destination when
 /// the path is empty.
-fn next_waypoint(agent: &NavMeshAgent, fallback: Vec3) -> Option<Vec3> {
+fn next_waypoint(agent: &NavMeshAgent3D, fallback: Vec3) -> Option<Vec3> {
     let waypoints = agent.path().waypoints();
     if waypoints.is_empty() {
         return agent.destination();
@@ -369,7 +376,7 @@ fn next_waypoint(agent: &NavMeshAgent, fallback: Vec3) -> Option<Vec3> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::components::NavMeshAgent;
+    use crate::components::NavMeshAgent3D;
     use crate::debug::NavDebugFlags;
     use crate::navmesh::NavMeshPolygon;
 
@@ -445,7 +452,7 @@ mod tests {
 
     #[test]
     fn next_waypoint_returns_destination_when_path_empty() {
-        let mut agent = NavMeshAgent::default();
+        let mut agent = NavMeshAgent3D::default();
         agent.set_destination(Vec3::new(5.0, 0.0, 0.0));
         let next = next_waypoint(&agent, Vec3::ZERO);
         assert_eq!(next, Some(Vec3::new(5.0, 0.0, 0.0)));
@@ -456,7 +463,7 @@ mod tests {
         let mut out = Vec::new();
         push_obstacle_carve(
             Vec3::ZERO,
-            &ObstacleShape::Box {
+            &ObstacleShape3D::Box {
                 half_extents: Vec3::splat(1.0),
             },
             0.5,
@@ -470,7 +477,7 @@ mod tests {
         let mut out = Vec::new();
         push_obstacle_carve(
             Vec3::ZERO,
-            &ObstacleShape::Cylinder {
+            &ObstacleShape3D::Cylinder {
                 radius: 1.0,
                 height: 2.0,
             },

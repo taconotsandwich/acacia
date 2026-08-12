@@ -94,7 +94,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain")]
     app.add_plugin(TerrainPlugin);
-    // Navigation (NavMeshSurface / Agent / Obstacle / AreaModifier / OffMeshLink).
+    // Navigation (NavMeshSurface3D / Agent3D / Obstacle3D / AreaModifier / OffMeshLink).
     #[cfg(any(
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d"
@@ -226,9 +226,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
             "acacia-light2d"
         }
 
-        "NavMeshSurface"
-        | "NavMeshAgent"
-        | "NavMeshObstacle"
+        "NavMeshSurface3D"
+        | "NavMeshAgent3D"
+        | "NavMeshObstacle3D"
         | "NavMeshAreaModifier"
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",

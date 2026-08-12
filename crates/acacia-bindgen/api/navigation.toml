@@ -139,7 +139,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "target", type = "Vec3" },
 ]
-doc = "Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state."
+doc = "Set a new destination on the entity's NavMeshAgent3D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_reset_path"
@@ -147,7 +147,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Cancel the active path on the entity's NavMeshAgent."
+doc = "Cancel the active path on the entity's NavMeshAgent3D."
 
 [[functions]]
 name = "acacia_nav_agent_warp"
@@ -156,7 +156,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "position", type = "Vec3" },
 ]
-doc = "Teleport the entity's NavMeshAgent and invalidate its cached path."
+doc = "Teleport the entity's NavMeshAgent3D and invalidate its cached path."
 
 [[functions]]
 name = "acacia_nav_agent_move"
@@ -165,7 +165,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "offset", type = "Vec3" },
 ]
-doc = "Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path)."
+doc = "Move the entity's NavMeshAgent3D by a relative offset (does not touch the destination or cached path)."
 
 [[functions]]
 name = "acacia_nav_agent_complete_off_mesh_link"
@@ -173,7 +173,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshAgent."
+doc = "Mark the active off-mesh link traversal complete on the entity's NavMeshAgent3D."
 
 [[functions]]
 name = "acacia_nav_agent_get_velocity"
@@ -182,7 +182,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state."
+doc = "Read the current velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_desired_velocity"
@@ -191,7 +191,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state."
+doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Returns 1 on success, 255 on invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_has_path"
@@ -199,7 +199,7 @@ returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+doc = "Whether the entity's NavMeshAgent3D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_path_pending"
@@ -207,7 +207,7 @@ returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+doc = "Whether the entity's NavMeshAgent3D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_is_on_off_mesh_link"
@@ -215,7 +215,7 @@ returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+doc = "Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_current_off_mesh_link"
@@ -224,7 +224,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_data", type = "*mut OffMeshLinkDataFfi" },
 ]
-doc = "Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
+doc = "Read the active off-mesh link an entity's NavMeshAgent3D is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes."
 
 [[functions]]
 name = "acacia_nav_agent_get_current_off_mesh_link_tag"
@@ -242,7 +242,7 @@ returns = "u8"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+doc = "Whether the entity's NavMeshAgent3D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_get_destination"
@@ -251,7 +251,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state."
+doc = "Read the current destination of the entity's NavMeshAgent3D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state."
 
 [[functions]]
 name = "acacia_nav_agent_remaining_distance"
@@ -259,7 +259,7 @@ returns = "f32"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent."
+doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent3D."
 
 [[functions]]
 name = "acacia_nav_agent_get_path"
@@ -272,7 +272,7 @@ params = [
     { name = "out_is_complete", type = "*mut u8" },
     { name = "out_total_length", type = "*mut f32" },
 ]
-doc = "Copy the current path of the entity's NavMeshAgent into the caller buffer."
+doc = "Copy the current path of the entity's NavMeshAgent3D into the caller buffer."
 
 [[functions]]
 name = "acacia_nav_agent2d_set_destination"
@@ -444,7 +444,7 @@ params = [
     { name = "agent_type_id", type = "u32" },
     { name = "tiled_handle", type = "u64" },
 ]
-doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world."
+doc = "Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned navigation agents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world."
 
 [[functions]]
 name = "acacia_nav_world_unregister_tiled"

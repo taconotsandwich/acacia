@@ -19,7 +19,7 @@
 //!
 //! For deadlocks (no abstract path), [`find_corridor`] returns an empty
 //! corridor, matching flat A*'s behavior. The funnel then propagates the empty
-//! result up to a [`NavPath::empty`].
+//! result up to a [`crate::path::NavPath3D::empty`].
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;

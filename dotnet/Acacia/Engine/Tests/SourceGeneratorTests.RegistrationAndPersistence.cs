@@ -107,9 +107,9 @@ public partial class SourceGeneratorTests
             result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
 
         Assert.Contains("acacia.particles3d.ParticleSystem3D", source);
-        Assert.Contains("acacia.navigation3d.NavMeshAgent", source);
-        Assert.Contains("acacia.navigation3d.NavMeshSurface", source);
-        Assert.Contains("acacia.navigation3d.NavMeshObstacle", source);
+        Assert.Contains("acacia.navigation3d.NavMeshAgent3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshSurface3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshObstacle3D", source);
         Assert.Contains("acacia.physics3d.Collider3D", source);
         Assert.Contains("acacia.physics2d.Collider2D", source);
         Assert.Contains("acacia.render3d.SkinnedMeshRenderer3D", source);

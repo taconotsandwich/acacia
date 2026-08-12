@@ -1,13 +1,13 @@
 //! Dynamic obstacle-carving tests. Drive [`nav_mesh_obstacle_system`]
 //! through the App schedule, observe how moving / removing
-//! `NavMeshObstacle` entities affects the carved variant.
+//! `NavMeshObstacle3D` entities affects the carved variant.
 
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
-    NavBvh, NavMeshObstacle, NavigationPlugin, NavigationWorld, ObstacleShape,
+    NavBvh, NavMeshObstacle3D, NavigationPlugin, NavigationWorld, ObstacleShape3D,
 };
 use glam::{Quat, Vec3};
 
@@ -75,7 +75,7 @@ fn make_test_app() -> App {
     app
 }
 
-fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle) -> acacia_core::Entity {
+fn spawn_obstacle(app: &mut App, pos: Vec3, obstacle: NavMeshObstacle3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position: pos,
@@ -114,9 +114,9 @@ fn tick(app: &mut App, ticks: usize) {
     }
 }
 
-fn box_obstacle(half: f32, threshold: f32) -> NavMeshObstacle {
-    NavMeshObstacle {
-        shape: ObstacleShape::Box {
+fn box_obstacle(half: f32, threshold: f32) -> NavMeshObstacle3D {
+    NavMeshObstacle3D {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(half, 1.0, half),
         },
         carve: true,
@@ -233,8 +233,8 @@ fn carve_false_obstacle_does_not_carve_navmesh() {
     let _obstacle_entity = spawn_obstacle(
         &mut app,
         Vec3::new(5.0, 0.0, 5.0),
-        NavMeshObstacle {
-            shape: ObstacleShape::Box {
+        NavMeshObstacle3D {
+            shape: ObstacleShape3D::Box {
                 half_extents: Vec3::new(1.0, 1.0, 1.0),
             },
             carve: false,

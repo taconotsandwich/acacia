@@ -8,7 +8,7 @@ namespace Acacia.Engine;
 /// <c>NavMesh3D.Raycast</c>). Reports the hit point on the navmesh
 /// surface and the area type at that point.
 /// </summary>
-public readonly struct NavMeshHit
+public readonly struct NavMeshHit3D
 {
     /// <summary>The world-space hit position.</summary>
     public Vector3 Position { get; }
@@ -22,7 +22,7 @@ public readonly struct NavMeshHit
     /// <summary>The navmesh area at the hit point.</summary>
     public int Area { get; }
 
-    internal NavMeshHit(Vector3 position, Vector3 normal, float distance, int area)
+    internal NavMeshHit3D(Vector3 position, Vector3 normal, float distance, int area)
     {
         NavigationGuards.RequireFinite(position, nameof(position));
         NavigationGuards.RequireFinite(normal, nameof(normal));

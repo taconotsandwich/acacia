@@ -33,9 +33,9 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavPath_Empty_Has_No_Waypoints()
+    public void NavPath3D_Empty_Has_No_Waypoints()
     {
-        var p = NavPath.Empty;
+        var p = NavPath3D.Empty;
         Assert.True(p.IsEmpty);
         Assert.Empty(p.Waypoints);
         Assert.Equal(0f, p.TotalLength);
@@ -43,9 +43,9 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshHit_Constructor_Roundtrip()
+    public void NavMeshHit3D_Constructor_Roundtrip()
     {
-        var hit = new NavMeshHit(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 7);
+        var hit = new NavMeshHit3D(new Vector3(1, 2, 3), Vector3.UnitY, 4.5f, 7);
         Assert.Equal(new Vector3(1, 2, 3), hit.Position);
         Assert.Equal(Vector3.UnitY, hit.Normal);
         Assert.Equal(4.5f, hit.Distance);
@@ -67,7 +67,7 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshSurface_Defaults()
+    public void NavMeshSurface3D_Defaults()
     {
         // We can't instantiate Component subclasses directly (the engine owns the
         // entity-ref), but we can sanity-check the inspector defaults exposed.
@@ -78,17 +78,17 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshObstacle_Defaults()
+    public void NavMeshObstacle3D_Defaults()
     {
         var obstacle = new NavMeshObstacle3D(new EntityRef());
-        Assert.Equal(ObstacleShape.Box, obstacle.Shape);
+        Assert.Equal(ObstacleShape3D.Box, obstacle.Shape);
         Assert.Equal(Vector3.One, obstacle.Size);
         Assert.True(obstacle.Carve);
         Assert.Equal(0.1f, obstacle.CarveMoveThreshold);
     }
 
     [Fact]
-    public void NavMeshAgent_Config_Defaults()
+    public void NavMeshAgent3D_Config_Defaults()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0, agent.AgentTypeId);
@@ -157,7 +157,7 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshAgent_Exposes_Public_API()
+    public void NavMeshAgent3D_Exposes_Public_API()
     {
         var t = typeof(NavMeshAgent3D);
         Assert.NotNull(t.GetMethod("SetDestination"));
@@ -179,14 +179,14 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshAgent_Radius_Default_Is_HalfMeter()
+    public void NavMeshAgent3D_Radius_Default_Is_HalfMeter()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0.5f, agent.Radius);
     }
 
     [Fact]
-    public void NavMeshAgent_Radius_Setter_Round_Trips()
+    public void NavMeshAgent3D_Radius_Setter_Round_Trips()
     {
         var agent = new NavMeshAgent3D(new EntityRef())
         {
@@ -236,7 +236,7 @@ public class NavMeshTests
         Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = 256);
 
         var obstacle = new NavMeshObstacle3D(new EntityRef());
-        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = (ObstacleShape)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = (ObstacleShape3D)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, float.NaN, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.CarveMoveThreshold = -0.1f);
@@ -250,7 +250,7 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMeshAgent_Move_Method_Is_Distinct_From_Warp()
+    public void NavMeshAgent3D_Move_Method_Is_Distinct_From_Warp()
     {
         // Reflect that Move and Warp remain independent behaviours.
         var t = typeof(NavMeshAgent3D);

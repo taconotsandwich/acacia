@@ -118,7 +118,7 @@ fn obstacle_carving_marks_spans_non_walkable() {
     // 4x4 floor quad with a 1x1 box obstacle in the center.
     let floor = quad_surface(Vec3::ZERO, Vec3::new(4.0, 0.0, 4.0), 0.0);
     let obstacle = BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(0.5, 1.0, 0.5),
         },
         transform: (Vec3::new(2.0, 0.5, 2.0), Quat::IDENTITY),

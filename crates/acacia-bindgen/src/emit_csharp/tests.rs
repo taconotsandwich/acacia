@@ -334,6 +334,13 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_type = "Tilemap"
             rust_probe = "false"
             csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 81
+            name = "NavMeshAgent3D"
+            csharp_type = "NavMeshAgent3D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
         "#,
     )
     .unwrap();
@@ -368,6 +375,9 @@ fn managed_component_kinds_are_package_guarded() {
         ));
     assert!(content.contains(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);\n#endif"
+    ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D\n        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);\n#endif"
     ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
 }

@@ -6,12 +6,12 @@ use acacia_navigation::{NavigationWorld, PathHandle};
 use super::*;
 
 /// State of an async pathfind handle. We promote the underlying `PathHandle`
-/// into an owned `NavPath` once the result is available, so that repeated
+/// into an owned `NavPath3D` once the result is available, so that repeated
 /// `try_take` calls (e.g. "probe size then copy") return the same path
 /// without re-resolving the channel.
 pub(super) enum HandleState {
     Pending(PathHandle),
-    Ready(acacia_navigation::NavPath),
+    Ready(acacia_navigation::NavPath3D),
 }
 
 /// Registry of active async pathfind handles. The `destroy` call removes the

@@ -11,12 +11,12 @@ use hashbrown::HashSet;
 
 use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh, NavMeshPolygon};
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 use crate::pathfind;
 
 /// Result of a spatial navmesh query (`SamplePosition`, `Raycast`).
 #[derive(Clone, Debug, PartialEq)]
-pub struct NavMeshHit {
+pub struct NavMeshHit3D {
     /// World-space position on the navmesh.
     pub position: Vec3,
     /// Surface normal at the hit point.
@@ -29,7 +29,7 @@ pub struct NavMeshHit {
     pub area: u8,
 }
 
-impl Default for NavMeshHit {
+impl Default for NavMeshHit3D {
     fn default() -> Self {
         Self {
             position: Vec3::ZERO,
@@ -120,16 +120,16 @@ impl NavMeshQuery {
     }
 
     /// Find the shortest path from `start` to `goal`. Returns
-    /// [`NavPath::empty`] when either endpoint is off the navmesh or the goal
+    /// [`NavPath3D::empty`] when either endpoint is off the navmesh or the goal
     /// is unreachable.
-    pub fn find_path(&self, start: Vec3, goal: Vec3) -> NavPath {
+    pub fn find_path(&self, start: Vec3, goal: Vec3) -> NavPath3D {
         let (start_poly, start_proj) = match self.find_nearest_poly(start, default_extents()) {
             Some(hit) => hit,
-            None => return NavPath::empty(),
+            None => return NavPath3D::empty(),
         };
         let (goal_poly, goal_proj) = match self.find_nearest_poly(goal, default_extents()) {
             Some(hit) => hit,
-            None => return NavPath::empty(),
+            None => return NavPath3D::empty(),
         };
         pathfind::find_path(
             &self.navmesh,
@@ -143,7 +143,7 @@ impl NavMeshQuery {
 
     /// Find the nearest point on the navmesh to `pos`. Returns `None` if no
     /// point is within `max_distance`.
-    pub fn sample_position(&self, pos: Vec3, max_distance: f32) -> Option<NavMeshHit> {
+    pub fn sample_position(&self, pos: Vec3, max_distance: f32) -> Option<NavMeshHit3D> {
         let max_distance = max_distance.max(0.0);
         let bvh = self.navmesh.bvh();
         let candidates = if !bvh.nodes.is_empty() {
@@ -154,7 +154,7 @@ impl NavMeshQuery {
         if candidates.is_empty() {
             return None;
         }
-        let mut best: Option<NavMeshHit> = None;
+        let mut best: Option<NavMeshHit3D> = None;
         for poly_index in candidates {
             if let Some(projection) = project_point_to_polygon(&self.navmesh, poly_index, pos) {
                 let distance = pos.distance(projection.position);
@@ -170,7 +170,7 @@ impl NavMeshQuery {
                             .get(poly_index as usize)
                             .map(|p| p.area)
                             .unwrap_or(0);
-                        best = Some(NavMeshHit {
+                        best = Some(NavMeshHit3D {
                             position: projection.position,
                             normal: projection.normal,
                             distance,

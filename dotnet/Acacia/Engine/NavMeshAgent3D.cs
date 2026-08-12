@@ -135,7 +135,7 @@ public sealed class NavMeshAgent3D : Component3D
                     NavigationGuards.RequireFinite(velocity, nameof(Velocity));
                     return velocity;
                 }
-                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent velocity read failed"));
+                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent3D velocity read failed"));
             }
         }
     }
@@ -160,7 +160,7 @@ public sealed class NavMeshAgent3D : Component3D
                     NavigationGuards.RequireFinite(velocity, nameof(DesiredVelocity));
                     return velocity;
                 }
-                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent desired velocity read failed"));
+                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent3D desired velocity read failed"));
             }
         }
     }
@@ -214,9 +214,9 @@ public sealed class NavMeshAgent3D : Component3D
                             (IntPtr)ptr,
                             (uint)buf.Length);
                         if (written < 0)
-                            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshAgent off-mesh link tag read failed (rc={written})"));
+                            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshAgent3D off-mesh link tag read failed (rc={written})"));
                         if (written > buf.Length)
-                            throw new InvalidOperationException("NavMeshAgent off-mesh link tag exceeded the advertised length.");
+                            throw new InvalidOperationException("NavMeshAgent3D off-mesh link tag exceeded the advertised length.");
                         if (written > 0)
                             tag = StrictUtf8.GetString(buf, 0, written);
                     }
@@ -247,7 +247,7 @@ public sealed class NavMeshAgent3D : Component3D
                 Vec3 d;
                 byte ok = NativeMethods.acacia_nav_agent_get_destination(Entity.Inner, (IntPtr)(&d));
                 if (!NavigationGuards.ReadBoolByte(ok, nameof(Destination)))
-                    throw new InvalidOperationException("NavMeshAgent destination is not set.");
+                    throw new InvalidOperationException("NavMeshAgent3D destination is not set.");
                 var destination = new Vector3(d.X, d.Y, d.Z);
                 NavigationGuards.RequireFinite(destination, nameof(Destination));
                 return destination;
@@ -269,7 +269,7 @@ public sealed class NavMeshAgent3D : Component3D
 
     /// <summary>The current computed path.</summary>
     [HideInInspector]
-    public NavPath Path
+    public NavPath3D Path
     {
         get
         {
@@ -295,29 +295,29 @@ public sealed class NavMeshAgent3D : Component3D
                             (IntPtr)(&isComplete),
                             (IntPtr)(&totalLength));
                     }
-                    if (written == NavPath.TruncatedCode)
+                    if (written == NavPath3D.TruncatedCode)
                     {
                         if (capacity > uint.MaxValue / 2)
-                            throw new InvalidOperationException("NavMeshAgent path capacity exceeded uint range.");
+                            throw new InvalidOperationException("NavMeshAgent3D path capacity exceeded uint range.");
                         capacity *= 2;
                         continue;
                     }
                     if (written < 0)
                         throw new InvalidOperationException(
-                            NativeErrors.Describe($"NavMeshAgent path read failed (rc={written})"));
+                            NativeErrors.Describe($"NavMeshAgent3D path read failed (rc={written})"));
                     if (count == 0)
-                        return NavPath.Empty;
+                        return NavPath3D.Empty;
 
                     var waypoints = new Vector3[written];
                     for (int i = 0; i < written; i++)
                         waypoints[i] = new Vector3(ffiBuf[i].X, ffiBuf[i].Y, ffiBuf[i].Z);
                     NavigationGuards.RequireNonNegative(totalLength, nameof(Path));
-                    return new NavPath(
+                    return new NavPath3D(
                         waypoints,
                         NavigationGuards.ReadBoolByte(isComplete, nameof(Path)),
                         totalLength);
                 }
-                throw new InvalidOperationException("NavMeshAgent path capacity exceeded uint range.");
+                throw new InvalidOperationException("NavMeshAgent3D path capacity exceeded uint range.");
             }
         }
     }
@@ -340,7 +340,7 @@ public sealed class NavMeshAgent3D : Component3D
     public void ResetPath() =>
         ThrowIfFailed(
             NativeMethods.acacia_nav_agent_reset_path(Entity.Inner),
-            "NavMeshAgent path reset failed");
+            "NavMeshAgent3D path reset failed");
 
     /// <summary>
     /// Teleport the agent to <paramref name="position"/>. The cached path is
@@ -353,7 +353,7 @@ public sealed class NavMeshAgent3D : Component3D
         var ffi = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
         ThrowIfFailed(
             NativeMethods.acacia_nav_agent_warp(Entity.Inner, ffi),
-            "NavMeshAgent warp failed");
+            "NavMeshAgent3D warp failed");
     }
 
     /// <summary>
@@ -363,7 +363,7 @@ public sealed class NavMeshAgent3D : Component3D
     public void CompleteOffMeshLink() =>
         ThrowIfFailed(
             NativeMethods.acacia_nav_agent_complete_off_mesh_link(Entity.Inner),
-            "NavMeshAgent off-mesh link completion failed");
+            "NavMeshAgent3D off-mesh link completion failed");
 
     /// <summary>
     /// Move the agent by a relative offset, bypassing the active path
@@ -378,7 +378,7 @@ public sealed class NavMeshAgent3D : Component3D
         var ffi = new Vec3 { X = offset.X, Y = offset.Y, Z = offset.Z };
         ThrowIfFailed(
             NativeMethods.acacia_nav_agent_move(Entity.Inner, ffi),
-            "NavMeshAgent move failed");
+            "NavMeshAgent3D move failed");
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

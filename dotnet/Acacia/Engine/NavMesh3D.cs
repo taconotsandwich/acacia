@@ -16,10 +16,10 @@ public static class NavMesh3D
 {
     /// <summary>
     /// Synchronously compute a path from <paramref name="start"/> to
-    /// <paramref name="goal"/>. Returns <see cref="NavPath.Empty"/> when no
+    /// <paramref name="goal"/>. Returns <see cref="NavPath3D.Empty"/> when no
     /// path exists.
     /// </summary>
-    public static NavPath FindPath(Vector3 start, Vector3 goal, int agentTypeId = 0)
+    public static NavPath3D FindPath(Vector3 start, Vector3 goal, int agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(goal, nameof(goal));
@@ -52,7 +52,7 @@ public static class NavMesh3D
                         (IntPtr)(&isComplete),
                         (IntPtr)(&totalLength));
                 }
-                if (written == NavPath.TruncatedCode)
+                if (written == NavPath3D.TruncatedCode)
                 {
                     capacity = GrowCapacity(capacity);
                     continue;
@@ -61,18 +61,18 @@ public static class NavMesh3D
                     throw new InvalidOperationException(
                         NativeErrors.Describe($"NavMesh3D.FindPath failed (rc={written})"));
                 if (count == 0)
-                    return NavPath.Empty;
+                    return NavPath3D.Empty;
 
                 var waypoints = new Vector3[written];
                 for (int i = 0; i < written; i++)
                     waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
                 NavigationGuards.RequireNonNegative(totalLength, nameof(FindPath));
-                return new NavPath(
+                return new NavPath3D(
                     waypoints,
                     NavigationGuards.ReadBoolByte(isComplete, nameof(FindPath)),
                     totalLength);
             }
-            return NavPath.Empty;
+            return NavPath3D.Empty;
         }
     }
 
@@ -80,7 +80,7 @@ public static class NavMesh3D
     /// Asynchronously compute a path. The returned <see cref="Task{TResult}"/>
     /// resolves on the engine main loop once the background pathfind completes.
     /// </summary>
-    public static Task<NavPath> FindPathAsync(
+    public static Task<NavPath3D> FindPathAsync(
         Vector3 start,
         Vector3 goal,
         int agentTypeId = 0,
@@ -96,7 +96,7 @@ public static class NavMesh3D
         if (handle == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Asynchronous nav path request failed"));
 
-        var tcs = new TaskCompletionSource<NavPath>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<NavPath3D>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var pending = new PendingContinuation(
             predicate: () =>
@@ -117,7 +117,7 @@ public static class NavMesh3D
         {
             if (tcs.Task.IsCompleted)
                 return;
-            NavPath path = TakePathFromHandle(handle);
+            NavPath3D path = TakePathFromHandle(handle);
             NativeMethods.acacia_nav_path_handle_destroy(handle);
             tcs.TrySetResult(path);
         });
@@ -132,7 +132,7 @@ public static class NavMesh3D
     public static bool SamplePosition(
         Vector3 worldPos,
         float maxDistance,
-        out NavMeshHit result,
+        out NavMeshHit3D result,
         int agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(worldPos, nameof(worldPos));
@@ -178,7 +178,7 @@ public static class NavMesh3D
     /// boundary edge (left the mesh) and writes the exit point into
     /// <paramref name="hit"/>.
     /// </summary>
-    public static bool Raycast(Vector3 start, Vector3 end, out NavMeshHit hit, int agentTypeId = 0)
+    public static bool Raycast(Vector3 start, Vector3 end, out NavMeshHit3D hit, int agentTypeId = 0)
     {
         NavigationGuards.RequireFinite(start, nameof(start));
         NavigationGuards.RequireFinite(end, nameof(end));
@@ -208,7 +208,7 @@ public static class NavMesh3D
         return capacity * 2;
     }
 
-    private static unsafe NavPath TakePathFromHandle(ulong handle)
+    private static unsafe NavPath3D TakePathFromHandle(ulong handle)
     {
         // The native registry keeps the result available for repeated
         // try_take calls until the handle is destroyed, so we can grow.
@@ -230,7 +230,7 @@ public static class NavMesh3D
                     (IntPtr)(&isComplete),
                     (IntPtr)(&totalLength));
             }
-            if (written == NavPath.TruncatedCode)
+            if (written == NavPath3D.TruncatedCode)
             {
                 capacity = GrowCapacity(capacity);
                 continue;
@@ -239,23 +239,23 @@ public static class NavMesh3D
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"NavMesh3D async path read failed (rc={written})"));
             if (count == 0)
-                return NavPath.Empty;
+                return NavPath3D.Empty;
 
             var waypoints = new Vector3[written];
             for (int i = 0; i < written; i++)
                 waypoints[i] = new Vector3(buffer[i].X, buffer[i].Y, buffer[i].Z);
             NavigationGuards.RequireNonNegative(totalLength, nameof(TakePathFromHandle));
-            return new NavPath(
+            return new NavPath3D(
                 waypoints,
                 NavigationGuards.ReadBoolByte(isComplete, nameof(TakePathFromHandle)),
                 totalLength);
         }
-        return NavPath.Empty;
+        return NavPath3D.Empty;
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };
 
-    private static NavMeshHit ToNavMeshHit(FfiNavMeshHit hit) =>
+    private static NavMeshHit3D ToNavMeshHit(FfiNavMeshHit hit) =>
         new(
             new Vector3(hit.Position.X, hit.Position.Y, hit.Position.Z),
             new Vector3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z),

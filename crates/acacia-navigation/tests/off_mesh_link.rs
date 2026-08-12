@@ -8,7 +8,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::{
-    NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld, OffMeshLink, OffMeshLinkTraversal,
+    NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld, OffMeshLink, OffMeshLinkTraversal,
 };
 use glam::{Quat, Vec3};
 
@@ -100,7 +100,7 @@ fn install_mesh_with_link(app: &mut App, link: OffMeshLink) {
     nav.load_navmesh(0, mesh);
 }
 
-fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent) -> Entity {
+fn spawn_agent(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -145,7 +145,7 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     };
     install_mesh_with_link(&mut app, link);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -158,7 +158,7 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
     let mut paused_link: Option<OffMeshLink> = None;
     for _ in 0..240 {
         tick(&mut app);
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         if agent.is_on_off_mesh_link() {
             paused_link = agent.current_off_mesh_link().cloned();
             break;
@@ -172,10 +172,13 @@ fn agent_current_off_mesh_link_exposes_full_link_data() {
 
     // After complete_off_mesh_link the link is cleared.
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        let agent = app
+            .world
+            .get_component_mut::<NavMeshAgent3D>(entity)
+            .unwrap();
         agent.complete_off_mesh_link();
     }
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(agent.current_off_mesh_link().is_none());
 }
 
@@ -193,7 +196,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
     };
     install_mesh_with_link(&mut app, link);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -215,7 +218,7 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
             .read_events::<OffMeshLinkTraversal>()
             .expect("event type registered");
         collected_events.extend(events.iter().cloned());
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         if agent.is_on_off_mesh_link() {
             paused = true;
             // Tick once more to pick up the event from the pause frame.
@@ -268,7 +271,10 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
         local.position = Vec3::new(12.0, 0.0, 10.0);
     }
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        let agent = app
+            .world
+            .get_component_mut::<NavMeshAgent3D>(entity)
+            .unwrap();
         agent.complete_off_mesh_link();
     }
     app.world.propagate_transforms_3d();

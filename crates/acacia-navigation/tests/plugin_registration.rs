@@ -7,7 +7,7 @@
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation::{
-    NavMeshAgent, NavMeshObstacle, NavMeshSurface, NavigationConfig, NavigationPlugin,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationConfig, NavigationPlugin,
     NavigationWorld, OffMeshLink, OffMeshLinkTraversal, RvoSimulation,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -44,9 +44,9 @@ fn plugin_registers_components() {
     // Each of the four component types must be registered with the world's
     // component registry under the canonical name expected by the spec.
     for name in [
-        "NavMeshSurface",
-        "NavMeshAgent",
-        "NavMeshObstacle",
+        "NavMeshSurface3D",
+        "NavMeshAgent3D",
+        "NavMeshObstacle3D",
         "OffMeshLink",
     ] {
         assert!(
@@ -62,17 +62,17 @@ fn plugin_registers_components_by_type_id() {
     assert!(app
         .world
         .component_registry()
-        .get(ComponentTypeId::of::<NavMeshSurface>())
+        .get(ComponentTypeId::of::<NavMeshSurface3D>())
         .is_some());
     assert!(app
         .world
         .component_registry()
-        .get(ComponentTypeId::of::<NavMeshAgent>())
+        .get(ComponentTypeId::of::<NavMeshAgent3D>())
         .is_some());
     assert!(app
         .world
         .component_registry()
-        .get(ComponentTypeId::of::<NavMeshObstacle>())
+        .get(ComponentTypeId::of::<NavMeshObstacle3D>())
         .is_some());
     assert!(app
         .world
@@ -132,9 +132,9 @@ fn plugin_registers_navigation_node_descriptors() {
     app.add_plugin(NavigationPlugin);
     let registry = app.world.resource::<NodeComponentRegistry>();
     for name in [
-        "NavMeshSurface",
-        "NavMeshAgent",
-        "NavMeshObstacle",
+        "NavMeshSurface3D",
+        "NavMeshAgent3D",
+        "NavMeshObstacle3D",
         "OffMeshLink",
     ] {
         assert!(
@@ -156,5 +156,5 @@ fn navigation_plugin_lazily_creates_node_registry() {
         .world
         .get_resource::<NodeComponentRegistry>()
         .expect("NavigationPlugin should create NodeComponentRegistry lazily");
-    assert!(registry.get_by_name("NavMeshAgent").is_some());
+    assert!(registry.get_by_name("NavMeshAgent3D").is_some());
 }

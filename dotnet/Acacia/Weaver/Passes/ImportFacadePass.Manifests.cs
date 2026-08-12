@@ -157,9 +157,9 @@ public sealed partial class ImportFacadePass
             "AudioSource2D" => "acacia.audio.AudioSource2D",
             "AudioListener2D" => "acacia.audio.AudioListener2D",
             "UICanvas" => "acacia.ui.Canvas",
-            "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent",
-            "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface",
-            "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle",
+            "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent3D",
+            "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface3D",
+            "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle3D",
             _ when name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal) =>
                 name,
             _ => "acacia.component." + name,

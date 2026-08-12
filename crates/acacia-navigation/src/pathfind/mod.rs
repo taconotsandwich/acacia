@@ -10,10 +10,10 @@ pub(crate) mod hierarchical;
 use glam::Vec3;
 
 use crate::navmesh::NavMesh;
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 
 /// An ordered corridor of polygon indices produced by A*. Funnel smoothing
-/// converts a corridor into a [`NavPath`].
+/// converts a corridor into a [`NavPath3D`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Corridor {
     /// Polygon indices in traversal order.
@@ -32,10 +32,10 @@ pub(crate) fn find_path(
     start: Vec3,
     goal_poly: u32,
     goal: Vec3,
-) -> NavPath {
+) -> NavPath3D {
     let corridor = find_corridor(navmesh, area_costs, start_poly, start, goal_poly, goal);
     if corridor.polygons.is_empty() {
-        return NavPath::empty();
+        return NavPath3D::empty();
     }
     funnel::smooth_corridor(navmesh, &corridor, start, goal)
 }

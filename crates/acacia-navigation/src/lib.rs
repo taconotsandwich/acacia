@@ -45,8 +45,8 @@ pub use bake::{
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{
-    AreaModifierShape, NavMeshAgent, NavMeshAgent2D, NavMeshAreaModifier, NavMeshObstacle,
-    NavMeshObstacle2D, NavMeshSurface, NavMeshSurface2D, ObstacleShape2D,
+    AreaModifierShape, NavMeshAgent2D, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle2D,
+    NavMeshObstacle3D, NavMeshSurface2D, NavMeshSurface3D, ObstacleShape2D,
 };
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
 pub use debug::{
@@ -56,16 +56,16 @@ pub use debug::{
 pub use events::OffMeshLinkTraversal;
 pub use navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
 pub use node_descriptors::{
-    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_descriptor,
+    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_3d_descriptor,
     register_nav_mesh_area_modifier_descriptor, register_nav_mesh_obstacle_2d_descriptor,
-    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_2d_descriptor,
-    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
+    register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_2d_descriptor,
+    register_nav_mesh_surface_3d_descriptor, register_off_mesh_link_descriptor,
 };
-pub use obstacle::{ObstacleShape, ObstacleVolume};
+pub use obstacle::{ObstacleShape3D, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
-pub use path::NavPath;
+pub use path::NavPath3D;
 pub use plugin::{NavigationPlugin, NavigationPluginError};
-pub use query::{NavMeshHit, NavMeshQuery, NavMeshRaycastResult};
+pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{

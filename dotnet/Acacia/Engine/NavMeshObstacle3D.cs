@@ -6,7 +6,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// Shape options for a <see cref="NavMeshObstacle3D"/>.
 /// </summary>
-public enum ObstacleShape
+public enum ObstacleShape3D
 {
     /// <summary>An axis-aligned box obstacle.</summary>
     Box = 0,
@@ -20,7 +20,7 @@ public enum ObstacleShape
 /// </summary>
 public sealed class NavMeshObstacle3D : Component3D
 {
-    private ObstacleShape _shape = ObstacleShape.Box;
+    private ObstacleShape3D _shape = ObstacleShape3D.Box;
     private Vector3 _size = Vector3.One;
     private float _carveMoveThreshold = 0.1f;
 
@@ -32,7 +32,7 @@ public sealed class NavMeshObstacle3D : Component3D
     }
 
     /// <summary>The obstacle shape used for carving and RVO avoidance.</summary>
-    public ObstacleShape Shape
+    public ObstacleShape3D Shape
     {
         get => _shape;
         set
@@ -43,8 +43,8 @@ public sealed class NavMeshObstacle3D : Component3D
     }
 
     /// <summary>
-    /// World-space size of the obstacle. For <see cref="ObstacleShape.Box"/>
-    /// this is full size on each axis. For <see cref="ObstacleShape.Cylinder"/>
+    /// World-space size of the obstacle. For <see cref="ObstacleShape3D.Box"/>
+    /// this is full size on each axis. For <see cref="ObstacleShape3D.Cylinder"/>
     /// the X component is the diameter and the Y component is the height.
     /// </summary>
     public Vector3 Size

@@ -13,7 +13,7 @@ use acacia_navigation::bake::{
 use acacia_navigation::query::NavMeshQuery;
 use acacia_navigation::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation::AgentType;
-use acacia_navigation::ObstacleShape;
+use acacia_navigation::ObstacleShape3D;
 use glam::{Quat, Vec3};
 
 /// Build a square XZ quad of `size` meters at world Y=0. Triangles wind so
@@ -116,7 +116,7 @@ fn bake_with_box_obstacle_carves_navmesh() {
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     // 2x2 m box obstacle centered at (5, 0.5, 5) - the middle of the quad.
     builder.add_obstacle(BakeObstacle {
-        shape: ObstacleShape::Box {
+        shape: ObstacleShape3D::Box {
             half_extents: Vec3::new(1.0, 1.0, 1.0),
         },
         transform: (Vec3::new(5.0, 0.5, 5.0), Quat::IDENTITY),

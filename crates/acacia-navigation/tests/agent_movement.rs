@@ -7,7 +7,7 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld, RvoSimulation};
+use acacia_navigation::{NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld, RvoSimulation};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -99,7 +99,7 @@ fn install_flat_navmesh(app: &mut App, width: usize, depth: usize) {
     nav.load_navmesh(0, mesh);
 }
 
-fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
+fn spawn_agent_entity(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -140,7 +140,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 20, 20);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -163,7 +163,7 @@ fn agent_reaches_destination_on_flat_navmesh() {
         goal_xz_dist < 1.5,
         "agent at {pos:?} should be within 1.5 of (15, 0, 15); xz-distance = {goal_xz_dist}"
     );
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(
         agent.has_reached_destination(),
         "agent should report destination reached"
@@ -179,7 +179,7 @@ fn agent_with_avoidance_disabled_skips_rvo() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 10, 10);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 3.0;
     agent.avoidance_enabled = false;
     agent.acceleration = 100.0;
@@ -201,7 +201,7 @@ fn agent_without_destination_does_not_move() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 5, 5);
 
-    let agent = NavMeshAgent::default();
+    let agent = NavMeshAgent3D::default();
     let entity = spawn_agent_entity(&mut app, Vec3::new(2.5, 0.0, 2.5), agent);
 
     tick(&mut app, 30);
@@ -227,7 +227,7 @@ fn agent_stops_within_stopping_distance() {
     install_flat_navmesh(&mut app, 10, 10);
 
     let stop = 0.75_f32;
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = stop;
     agent.avoidance_enabled = false;
@@ -244,7 +244,7 @@ fn agent_stops_within_stopping_distance() {
         .get_component::<LocalTransform3D>(entity)
         .unwrap()
         .position;
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     let goal_dist = ((pos.x - 8.0).powi(2) + (pos.z - 5.0).powi(2)).sqrt();
     assert!(
         agent.has_reached_destination(),
@@ -264,7 +264,7 @@ fn agent_with_unreachable_destination_stops_safely() {
     // Load a navmesh for agent type 0 but the agent uses type 99.
     install_flat_navmesh(&mut app, 10, 10);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.agent_type_id = 99; // unused type
     agent.speed = 4.0;
     agent.avoidance_enabled = false;
@@ -284,7 +284,7 @@ fn agent_with_unreachable_destination_stops_safely() {
         drift < 1e-3,
         "agent without a reachable navmesh should not move; drift = {drift}"
     );
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert_eq!(agent.velocity(), Vec3::ZERO);
 }
 
@@ -293,7 +293,7 @@ fn agent_velocity_never_exceeds_configured_speed() {
     let mut app = make_test_app();
     install_flat_navmesh(&mut app, 10, 10);
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 10.0;
     agent.acceleration = 1.0; // very slow ramp
     agent.avoidance_enabled = false;
@@ -303,7 +303,7 @@ fn agent_velocity_never_exceeds_configured_speed() {
 
     for _ in 0..30 {
         tick(&mut app, 1);
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         assert!(
             agent.velocity().length() <= agent.speed + 1e-3,
             "velocity {:?} should not exceed configured speed {}",

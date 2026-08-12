@@ -378,21 +378,21 @@ rust_probe = "world.get_component::<acacia_audio::AudioListener2D>(entity).is_so
 
 [[managed_components]]
 id = 56
-name = "NavMeshAgent"
+name = "NavMeshAgent3D"
 csharp_type = "NavMeshAgent3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent3D>(entity).is_some()"
 
 [[managed_components]]
 id = 57
-name = "NavMeshSurface"
+name = "NavMeshSurface3D"
 csharp_type = "NavMeshSurface3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface3D>(entity).is_some()"
 
 [[managed_components]]
 id = 58
-name = "NavMeshObstacle"
+name = "NavMeshObstacle3D"
 csharp_type = "NavMeshObstacle3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle3D>(entity).is_some()"
 
 [[managed_components]]
 id = 61

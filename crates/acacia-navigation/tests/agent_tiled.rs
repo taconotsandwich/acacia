@@ -1,4 +1,4 @@
-//! Tile-aware NavMeshAgent integration. Spawns agents against a tiled
+//! Tile-aware NavMeshAgent3D integration. Spawns agents against a tiled
 //! navmesh and verifies path generation matches the tiled mesh, tile
 //! load/unload invalidates cached paths mid-traversal, and the
 //! NavigationWorld dispatch picks the correct backend per agent type.
@@ -10,7 +10,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation::area::AREA_WALKABLE;
 use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation::tiled::{NavMeshTile, TileCoord, TiledNavMesh};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavigationPlugin, NavigationWorld};
+use acacia_navigation::{NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld};
 use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
@@ -105,7 +105,7 @@ fn make_test_app() -> App {
     app
 }
 
-fn spawn_agent_at(app: &mut App, position: Vec3, agent: NavMeshAgent) -> acacia_core::Entity {
+fn spawn_agent_at(app: &mut App, position: Vec3, agent: NavMeshAgent3D) -> acacia_core::Entity {
     let entity = app.world.spawn();
     let local = LocalTransform3D {
         position,
@@ -147,7 +147,7 @@ fn agent_paths_against_registered_tiled_navmesh() {
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -159,7 +159,7 @@ fn agent_paths_against_registered_tiled_navmesh() {
     // Single tick is enough to resolve the path.
     tick(&mut app, 1);
 
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(
         !agent.path().is_empty(),
         "agent should have a path after tick"
@@ -186,7 +186,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -198,7 +198,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     // First tick: agent picks up the tiled-mesh path.
     tick(&mut app, 1);
     let observed_before = {
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         assert!(
             !agent.path().is_empty(),
             "agent should have a path before any unload"
@@ -218,7 +218,7 @@ fn tile_unload_during_traversal_invalidates_cached_path() {
     // stays empty.
     tick(&mut app, 1);
 
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(
         agent.path().is_empty(),
         "agent's path must be invalidated when the only crossing tile is unloaded"
@@ -242,7 +242,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
         nav.register_tiled_navmesh(0, tiled.clone());
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -252,7 +252,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     let entity = spawn_agent_at(&mut app, Vec3::new(2.0, 0.0, 5.0), agent);
     tick(&mut app, 1);
     let observed_before = {
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         agent.last_tiled_generation()
     };
 
@@ -267,7 +267,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     assert!(new_gen > observed_before + 1);
 
     tick(&mut app, 1);
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(
         !agent.path().is_empty(),
         "agent must successfully re-plan once the middle tile is back"
@@ -288,7 +288,7 @@ fn mixed_registry_routes_per_agent_type() {
         nav.register_tiled_navmesh(1, tiled);
     }
 
-    let mut single_agent = NavMeshAgent::default();
+    let mut single_agent = NavMeshAgent3D::default();
     single_agent.agent_type_id = 0;
     single_agent.speed = 4.0;
     single_agent.stopping_distance = 0.5;
@@ -297,7 +297,7 @@ fn mixed_registry_routes_per_agent_type() {
     single_agent.set_destination(Vec3::new(18.0, 0.0, 18.0));
     let single_entity = spawn_agent_at(&mut app, Vec3::new(2.0, 0.0, 2.0), single_agent);
 
-    let mut tiled_agent = NavMeshAgent::default();
+    let mut tiled_agent = NavMeshAgent3D::default();
     tiled_agent.agent_type_id = 1;
     tiled_agent.speed = 4.0;
     tiled_agent.stopping_distance = 0.5;
@@ -310,7 +310,7 @@ fn mixed_registry_routes_per_agent_type() {
 
     let single_agent = app
         .world
-        .get_component::<NavMeshAgent>(single_entity)
+        .get_component::<NavMeshAgent3D>(single_entity)
         .unwrap();
     assert!(
         !single_agent.path().is_empty(),
@@ -324,7 +324,7 @@ fn mixed_registry_routes_per_agent_type() {
 
     let tiled_agent = app
         .world
-        .get_component::<NavMeshAgent>(tiled_entity)
+        .get_component::<NavMeshAgent3D>(tiled_entity)
         .unwrap();
     assert!(
         !tiled_agent.path().is_empty(),
@@ -349,7 +349,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
         nav.register_tiled_navmesh(0, tiled);
     }
 
-    let mut agent = NavMeshAgent::default();
+    let mut agent = NavMeshAgent3D::default();
     agent.speed = 4.0;
     agent.stopping_distance = 0.5;
     agent.avoidance_enabled = false;
@@ -359,7 +359,7 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
 
     tick(&mut app, 1);
     let observed_tiled_gen = {
-        let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
         agent.last_tiled_generation()
     };
     assert!(observed_tiled_gen > 0);
@@ -371,12 +371,15 @@ fn register_then_unregister_tiled_falls_back_to_single_mesh() {
         assert!(nav.unregister_tiled_navmesh(0).is_some());
     }
     {
-        let agent = app.world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        let agent = app
+            .world
+            .get_component_mut::<NavMeshAgent3D>(entity)
+            .unwrap();
         agent.set_destination(Vec3::new(15.0, 0.0, 15.0));
     }
 
     tick(&mut app, 1);
-    let agent = app.world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert!(
         !agent.path().is_empty(),
         "agent must re-plan against the single-mesh navmesh after tiled unregistration"

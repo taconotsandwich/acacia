@@ -110,11 +110,11 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         &mut owners,
         &["acacia-navigation2d", "acacia-navigation3d"],
         |registry| {
-            acacia_navigation::register_nav_mesh_surface_descriptor(registry);
+            acacia_navigation::register_nav_mesh_surface_3d_descriptor(registry);
             acacia_navigation::register_nav_mesh_surface_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_agent_descriptor(registry);
+            acacia_navigation::register_nav_mesh_agent_3d_descriptor(registry);
             acacia_navigation::register_nav_mesh_agent_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_obstacle_descriptor(registry);
+            acacia_navigation::register_nav_mesh_obstacle_3d_descriptor(registry);
             acacia_navigation::register_nav_mesh_obstacle_2d_descriptor(registry);
             acacia_navigation::register_nav_mesh_area_modifier_descriptor(registry);
             acacia_navigation::register_off_mesh_link_descriptor(registry);
@@ -288,7 +288,7 @@ mod tests {
             "UICanvas",
             "AudioSource2D",
             "AudioSource3D",
-            "NavMeshAgent",
+            "NavMeshAgent3D",
             "Terrain",
             "Rigidbody3D",
             "Rigidbody2D",
@@ -356,7 +356,7 @@ mod tests {
         // The 3D emitter is particles3d only.
         assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);
         assert_eq!(
-            owner_of("NavMeshAgent"),
+            owner_of("NavMeshAgent3D"),
             &["acacia-navigation2d", "acacia-navigation3d"][..]
         );
         assert_eq!(owner_of("Layers"), &["acacia-core"][..]);

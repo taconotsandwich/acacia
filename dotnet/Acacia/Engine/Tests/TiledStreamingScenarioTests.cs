@@ -88,7 +88,7 @@ public class TiledStreamingScenarioTests
             bool ok = mesh.TryFindPath(
                 CenterOfTile(3, 3),
                 CenterOfTile(4, 3),
-                out NavPath path);
+                out NavPath3D path);
             Assert.True(ok, "path inside loaded centre+cardinals must succeed");
             Assert.True(path.IsComplete);
             Assert.True(path.TotalLength > 0f);

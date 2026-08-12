@@ -13,9 +13,9 @@ use crate::area::{NavMeshArea, MAX_AREAS};
 use crate::bake::carve::carve_navmesh;
 use crate::navmesh::NavMesh;
 use crate::obstacle::ObstacleVolume;
-use crate::path::NavPath;
+use crate::path::NavPath3D;
 use crate::pathfind;
-use crate::query::{NavMeshHit, NavMeshQuery};
+use crate::query::{NavMeshHit3D, NavMeshQuery};
 use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
 
 /// Holds all loaded navmeshes, keyed by agent type ID. Acts as the central
@@ -27,7 +27,7 @@ pub struct NavigationWorld {
     pub(crate) area_definitions: Vec<NavMeshArea>,
     /// Runtime carved navmesh variants (lazily created when obstacles move).
     pub(crate) carved_meshes: HashMap<u32, Arc<NavMesh>>,
-    /// Last-observed world-space position of each `NavMeshObstacle` entity.
+    /// Last-observed world-space position of each `NavMeshObstacle3D` entity.
     /// Populated by [`crate::systems::nav_mesh_obstacle_system`] and consumed
     /// by the obstacle-carving branch.
     pub(crate) obstacle_last_positions: HashMap<Entity, Vec3>,
@@ -321,14 +321,14 @@ impl NavigationWorld {
     /// is registered for the requested agent type, the query is routed
     /// through [`TiledNavMeshQuery`]; otherwise the single-mesh
     /// [`NavMeshQuery`] is used.
-    pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath {
+    pub fn find_path(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> NavPath3D {
         if let Some(tiled) = self.tiled_navmeshes.get(&agent_type_id) {
             let query = TiledNavMeshQuery::new(tiled.clone());
             return query.find_path(start, goal);
         }
         match self.get_query(agent_type_id) {
             Some(query) => query.find_path(start, goal),
-            None => NavPath::empty(),
+            None => NavPath3D::empty(),
         }
     }
 
@@ -339,11 +339,11 @@ impl NavigationWorld {
     pub fn find_path_async(&self, start: Vec3, goal: Vec3, agent_type_id: u32) -> PathHandle {
         let query = match self.get_query(agent_type_id) {
             Some(q) => q,
-            None => return PathHandle::ready(NavPath::empty()),
+            None => return PathHandle::ready(NavPath3D::empty()),
         };
         let navmesh = query.navmesh().clone();
         let area_costs = query.area_costs_snapshot();
-        let (tx, rx) = flume::bounded::<NavPath>(1);
+        let (tx, rx) = flume::bounded::<NavPath3D>(1);
         std::thread::spawn(move || {
             let path = compute_path(&navmesh, &area_costs, start, goal);
             let _ = tx.send(path);
@@ -357,7 +357,7 @@ impl NavigationWorld {
         pos: Vec3,
         max_distance: f32,
         agent_type_id: u32,
-    ) -> Option<NavMeshHit> {
+    ) -> Option<NavMeshHit3D> {
         self.get_query(agent_type_id)
             .and_then(|q| q.sample_position(pos, max_distance))
     }
@@ -448,16 +448,16 @@ fn compute_path(
     area_costs: &[f32; MAX_AREAS],
     start: Vec3,
     goal: Vec3,
-) -> NavPath {
+) -> NavPath3D {
     let query = NavMeshQuery::new(navmesh.clone());
     let extents = crate::query::default_extents();
     let (start_poly, start_proj) = match query.find_nearest_poly(start, extents) {
         Some(hit) => hit,
-        None => return NavPath::empty(),
+        None => return NavPath3D::empty(),
     };
     let (goal_poly, goal_proj) = match query.find_nearest_poly(goal, extents) {
         Some(hit) => hit,
-        None => return NavPath::empty(),
+        None => return NavPath3D::empty(),
     };
     pathfind::find_path(
         navmesh, area_costs, start_poly, start_proj, goal_poly, goal_proj,
@@ -472,13 +472,13 @@ pub struct PathHandle {
 }
 
 enum PathHandleState {
-    Ready(Option<NavPath>),
-    Pending(flume::Receiver<NavPath>),
+    Ready(Option<NavPath3D>),
+    Pending(flume::Receiver<NavPath3D>),
 }
 
 impl PathHandle {
     /// Construct a handle whose result is already available.
-    pub fn ready(path: NavPath) -> Self {
+    pub fn ready(path: NavPath3D) -> Self {
         Self {
             state: PathHandleState::Ready(Some(path)),
         }
@@ -486,11 +486,11 @@ impl PathHandle {
 
     /// Construct an immediately-resolved handle holding an empty path.
     pub fn ready_empty() -> Self {
-        Self::ready(NavPath::empty())
+        Self::ready(NavPath3D::empty())
     }
 
     /// Construct a handle backed by a worker channel.
-    pub(crate) fn from_receiver(rx: flume::Receiver<NavPath>) -> Self {
+    pub(crate) fn from_receiver(rx: flume::Receiver<NavPath3D>) -> Self {
         Self {
             state: PathHandleState::Pending(rx),
         }
@@ -508,7 +508,7 @@ impl PathHandle {
 
     /// Take the result if it is ready. Returns `None` when the handle is
     /// still pending or has already been consumed.
-    pub fn try_take(&mut self) -> Option<NavPath> {
+    pub fn try_take(&mut self) -> Option<NavPath3D> {
         match &mut self.state {
             PathHandleState::Ready(slot) => slot.take(),
             PathHandleState::Pending(rx) => match rx.try_recv() {
@@ -521,7 +521,7 @@ impl PathHandle {
                     // Worker died without producing a result: surface an empty
                     // path so callers do not stall forever.
                     self.state = PathHandleState::Ready(None);
-                    Some(NavPath::empty())
+                    Some(NavPath3D::empty())
                 }
             },
         }
@@ -530,10 +530,10 @@ impl PathHandle {
     /// Block until the result is available, then consume it. Intended for
     /// test / fallback use; production callers should poll via
     /// [`Self::try_take`].
-    pub fn wait(mut self) -> NavPath {
+    pub fn wait(mut self) -> NavPath3D {
         match std::mem::replace(&mut self.state, PathHandleState::Ready(None)) {
-            PathHandleState::Ready(slot) => slot.unwrap_or_else(NavPath::empty),
-            PathHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| NavPath::empty()),
+            PathHandleState::Ready(slot) => slot.unwrap_or_else(NavPath3D::empty),
+            PathHandleState::Pending(rx) => rx.recv().unwrap_or_else(|_| NavPath3D::empty()),
         }
     }
 }

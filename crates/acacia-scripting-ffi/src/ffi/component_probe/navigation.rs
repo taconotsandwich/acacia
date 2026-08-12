@@ -9,19 +9,19 @@ pub(super) fn exists(
         56 => gated_component_exists!(
             feature = "acacia-navigation3d",
             world
-                .get_component::<acacia_navigation::NavMeshAgent>(entity)
+                .get_component::<acacia_navigation::NavMeshAgent3D>(entity)
                 .is_some()
         ),
         57 => gated_component_exists!(
             feature = "acacia-navigation3d",
             world
-                .get_component::<acacia_navigation::NavMeshSurface>(entity)
+                .get_component::<acacia_navigation::NavMeshSurface3D>(entity)
                 .is_some()
         ),
         58 => gated_component_exists!(
             feature = "acacia-navigation3d",
             world
-                .get_component::<acacia_navigation::NavMeshObstacle>(entity)
+                .get_component::<acacia_navigation::NavMeshObstacle3D>(entity)
                 .is_some()
         ),
         62 => gated_component_exists!(

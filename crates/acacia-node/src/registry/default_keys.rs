@@ -66,11 +66,9 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "AudioSource2D" => "acacia.audio.AudioSource2D".to_string(),
         "AudioListener2D" => "acacia.audio.AudioListener2D".to_string(),
         "UICanvas" => "acacia.ui.Canvas".to_string(),
-        "NavMeshAgent3D" | "NavMeshAgent" => "acacia.navigation3d.NavMeshAgent".to_string(),
-        "NavMeshSurface3D" | "NavMeshSurface" => "acacia.navigation3d.NavMeshSurface".to_string(),
-        "NavMeshObstacle3D" | "NavMeshObstacle" => {
-            "acacia.navigation3d.NavMeshObstacle".to_string()
-        }
+        "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent3D".to_string(),
+        "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface3D".to_string(),
+        "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle3D".to_string(),
         "NavMeshAgent2D" => "acacia.navigation2d.NavMeshAgent2D".to_string(),
         "NavMeshSurface2D" => "acacia.navigation2d.NavMeshSurface2D".to_string(),
         "NavMeshObstacle2D" => "acacia.navigation2d.NavMeshObstacle2D".to_string(),

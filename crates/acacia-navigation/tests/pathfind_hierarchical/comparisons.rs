@@ -97,7 +97,7 @@ fn funnel_output_matches_flat_a_star_chain() {
 }
 
 /// Strict equivalence test: take a baked multi-cluster mesh and compare the
-/// hierarchical-pathfinder NavPath against a hand-forced single-cluster
+/// hierarchical-pathfinder NavPath3D against a hand-forced single-cluster
 /// version of the same mesh (which is equivalent to running flat A*). The
 /// total length must be within 1e-3 world units across a grid of queries.
 #[test]

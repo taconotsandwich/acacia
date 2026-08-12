@@ -48,7 +48,7 @@ public static class NavMesh2D
                         (IntPtr)(&isComplete),
                         (IntPtr)(&totalLength));
                 }
-                if (written == NavPath.TruncatedCode)
+                if (written == NavPath3D.TruncatedCode)
                 {
                     capacity = GrowCapacity(capacity);
                     continue;
@@ -222,7 +222,7 @@ public static class NavMesh2D
                     (IntPtr)(&isComplete),
                     (IntPtr)(&totalLength));
             }
-            if (written == NavPath.TruncatedCode)
+            if (written == NavPath3D.TruncatedCode)
             {
                 capacity = GrowCapacity(capacity);
                 continue;

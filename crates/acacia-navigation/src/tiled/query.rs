@@ -90,7 +90,7 @@ impl TiledNavMeshQuery {
     }
 
     /// Find a path between two world positions across the loaded tiles.
-    /// Returns [`NavPath::empty`] when no path exists or either endpoint sits
+    /// Returns [`NavPath3D::empty`] when no path exists or either endpoint sits
     /// in unloaded territory.
     ///
     /// Every distinct tile the corridor passes through is reported as
@@ -99,15 +99,15 @@ impl TiledNavMeshQuery {
     /// tile that an agent is actively traversing -- not just the start/goal
     /// endpoints, but every middle-of-corridor tile too. The bumps run in
     /// a single batched lock acquisition.
-    pub fn find_path(&self, start: Vec3, goal: Vec3) -> NavPath {
+    pub fn find_path(&self, start: Vec3, goal: Vec3) -> NavPath3D {
         let extents = Vec3::new(2.0, 4.0, 2.0);
         let (start_tp, start_pos) = match self.find_nearest_poly(start, extents) {
             Some(v) => v,
-            None => return NavPath::empty(),
+            None => return NavPath3D::empty(),
         };
         let (goal_tp, goal_pos) = match self.find_nearest_poly(goal, extents) {
             Some(v) => v,
-            None => return NavPath::empty(),
+            None => return NavPath3D::empty(),
         };
 
         let corridor = match cross_tile_corridor(
@@ -125,13 +125,13 @@ impl TiledNavMeshQuery {
                 // do not evict them under us.
                 self.tiled
                     .touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
-                return NavPath::empty();
+                return NavPath3D::empty();
             }
         };
         if corridor.polygons.is_empty() {
             self.tiled
                 .touch_streaming_lru_batch([start_tp.tile, goal_tp.tile]);
-            return NavPath::empty();
+            return NavPath3D::empty();
         }
 
         // Bump LRU for every distinct tile in the corridor. A long
