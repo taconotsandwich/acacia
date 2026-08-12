@@ -17,33 +17,14 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, UnsafeWorldCell, World};
-use acacia_scripting_core::script_commands;
+use acacia_scripting_core::script_commands::DeferredCommandScope;
 use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
-/// RAII guard that opens a deferred-command window on construction and closes it
-/// on drop. While it is held, structural commands a callback issues through its
-/// [`ScriptCtx`] are buffered (not applied); the owning pass flushes them after
-/// the guard drops. Shared by the stage runners and the teardown observer so the
-/// deferral discipline is identical everywhere.
-pub(crate) struct DeferredScope;
-
-impl DeferredScope {
-    /// Open a deferred window.
-    pub(crate) fn enter() -> Self {
-        script_commands::enter_deferred();
-        DeferredScope
-    }
-}
-
-impl Drop for DeferredScope {
-    fn drop(&mut self) {
-        script_commands::exit_deferred();
-    }
-}
+pub(crate) type DeferredScope = DeferredCommandScope;
 
 /// The frame timing a callback observes through its [`ScriptCtx`], read once per
 /// dispatch pass and shared by every callback in it.

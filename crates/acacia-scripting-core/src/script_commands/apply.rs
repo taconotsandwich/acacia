@@ -1,16 +1,57 @@
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use glam::Vec2;
+use std::collections::VecDeque;
 
-use super::CoreCommand;
+use super::{CoreCommand, DeferredCommandScope};
 use crate::status::StatusCode;
+
+struct PendingCommands {
+    world: *mut acacia_ecs::World,
+    commands: VecDeque<CoreCommand>,
+}
+
+impl PendingCommands {
+    fn new(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) -> Self {
+        Self {
+            world,
+            commands: commands.into(),
+        }
+    }
+
+    fn pop_front(&mut self) -> Option<CoreCommand> {
+        self.commands.pop_front()
+    }
+
+    fn extend(&mut self, commands: Vec<CoreCommand>) {
+        self.commands.extend(commands);
+    }
+}
+
+impl Drop for PendingCommands {
+    fn drop(&mut self) {
+        for command in self.commands.drain(..) {
+            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+                // SAFETY: `apply_core_commands` keeps the world exclusively
+                // borrowed while this queue is live.
+                unsafe {
+                    (*self.world).release_reserved_entity(root);
+                }
+            }
+        }
+    }
+}
 
 /// Apply a vector of core commands to the world.
 pub fn apply_core_commands(
     world: &mut acacia_ecs::World,
     commands: Vec<CoreCommand>,
 ) -> StatusCode {
+    // SAFETY: `world` remains exclusively borrowed for this function, and the
+    // scope is committed before it returns.
+    let mut scope = unsafe { DeferredCommandScope::enter_raw(world as *mut acacia_ecs::World) };
+    let mut commands = PendingCommands::new(world, commands);
     let mut first_error = StatusCode::Ok;
-    for cmd in commands {
+    while let Some(cmd) = commands.pop_front() {
         match cmd {
             #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
@@ -220,6 +261,8 @@ pub fn apply_core_commands(
                 }
             }
         }
+        commands.extend(scope.take_pending());
     }
+    scope.commit();
     first_error
 }

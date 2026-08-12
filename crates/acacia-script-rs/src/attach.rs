@@ -47,12 +47,12 @@ use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 
 use acacia_ecs::{ComponentTypeId, Entity, World};
 use acacia_scripting_core::{
-    PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
+    script_commands, PendingScriptFields, ScriptTypeId, PENDING_SCRIPT_FIELDS_COMPONENT_NAME,
 };
 
 use crate::abi::DeserializeStatus;
 use crate::ctx::ScriptSeams;
-use crate::invoke::{invoke_callback, FrameTiming};
+use crate::invoke::{invoke_callback, DeferredScope, FrameTiming};
 use crate::lifecycle;
 use crate::mask::Callback;
 use crate::registry::{NativeScriptRegistry, ScriptTypeEntry};
@@ -146,6 +146,10 @@ pub fn attach_pending_native_scripts(
     // once for the whole pass.
     let timing = FrameTiming::read(world);
     let seams = registry.seams();
+    let world_ptr = world as *mut World;
+    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
+    // SAFETY: `world` remains live and exclusive through the attach pass.
+    let deferred_scope = unsafe { DeferredScope::enter_raw(world_ptr) };
 
     // Phase 2: initialize, insert, consume, and fire callbacks - mutating world.
     for item in staged {
@@ -185,6 +189,11 @@ pub fn attach_pending_native_scripts(
                 });
             }
         }
+    }
+
+    deferred_scope.commit();
+    if owns_deferred_scope {
+        script_commands::flush_core_commands(world);
     }
 
     report

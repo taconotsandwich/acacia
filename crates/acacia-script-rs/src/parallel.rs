@@ -93,15 +93,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use acacia_ecs::{
     Access, ComponentTypeId, DisabledByParent, Entity, System, UnsafeWorldCell, World,
 };
-use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
+use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::abi::CallbackThunk;
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
 use crate::lifecycle::{
-    apply_state_writes, take_declared_toggles, DeferredStateWrite, NativeScriptStates,
-    StateWriteKind,
+    apply_state_writes, DeclaredToggleScope, DeferredStateWrite, NativeScriptStates, StateWriteKind,
 };
 use crate::mask::Callback;
 use crate::registry::NativeScriptRegistry;
@@ -209,7 +208,10 @@ impl System for DeclaredScriptNode {
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
-        let scope = DeferredScope::enter();
+        // SAFETY: the scheduler keeps `world` live through this node dispatch;
+        // declared scripts cannot reserve clone roots.
+        let scope = unsafe { DeferredScope::enter_raw(world.world_ptr()) };
+        let toggles = DeclaredToggleScope::enter();
         // SAFETY: `TimeResource` is declared readable in `self.access` (see
         // `build_declared_node_access`), so no worker writes it concurrently;
         // `world` wraps the live world.
@@ -226,14 +228,14 @@ impl System for DeclaredScriptNode {
                 self.run_tick(world, &seams, timing)
             },
         }
-        drop(scope);
+        let commands = scope.commit_and_take();
         // Move this worker's buffered commands onto the node: worker thread-locals
         // are per-thread, and the flush barrier runs on the schedule thread, which
         // cannot read this worker's queue.
-        self.pending.extend(script_commands::take_commands());
+        self.pending.extend(commands);
         // Same reasoning for the lifecycle toggles a callback issued: the whole
         // pass ran on this worker, so its queue holds exactly this pass's toggles.
-        self.pending_states.extend(take_declared_toggles());
+        self.pending_states.extend(toggles.commit_and_take());
     }
 
     fn initialize(&mut self, _world: &mut World) {}

@@ -114,7 +114,10 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
 
     // One deferred window for the whole pass: structural commands the callbacks
     // issue are buffered and applied at the flush after it closes.
-    let scope = DeferredScope::enter();
+    let world_ptr = world as *mut World;
+    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
+    // SAFETY: `world` remains live and exclusive through this runner pass.
+    let scope = unsafe { DeferredScope::enter_raw(world_ptr) };
 
     // Sub-pass 0 - enable/disable transitions, for every instance whose effective
     // gate diverged from the bit its last transition recorded (type-major,
@@ -220,8 +223,10 @@ pub fn run_native_update(world: &mut World, registry: &NativeScriptRegistry) -> 
         }
     }
 
-    drop(scope);
-    script_commands::flush_core_commands(world);
+    scope.commit();
+    if owns_deferred_scope {
+        script_commands::flush_core_commands(world);
+    }
     report
 }
 
@@ -258,7 +263,10 @@ fn run_tick_stage(
     let plan = collect_tick_plan(world, registry, cb);
     report.columns_scanned = plan.len();
 
-    let scope = DeferredScope::enter();
+    let world_ptr = world as *mut World;
+    let owns_deferred_scope = !script_commands::is_deferred_for(world_ptr);
+    // SAFETY: `world` remains live and exclusive through this runner pass.
+    let scope = unsafe { DeferredScope::enter_raw(world_ptr) };
     for tp in &plan {
         for &entity in &tp.entities {
             if invoke_callback(
@@ -277,8 +285,10 @@ fn run_tick_stage(
             }
         }
     }
-    drop(scope);
-    script_commands::flush_core_commands(world);
+    scope.commit();
+    if owns_deferred_scope {
+        script_commands::flush_core_commands(world);
+    }
     report
 }
 

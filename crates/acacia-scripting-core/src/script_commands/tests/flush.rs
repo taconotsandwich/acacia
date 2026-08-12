@@ -27,6 +27,80 @@ fn nested_deferred_scopes_exit_independently() {
 }
 
 #[test]
+fn world_bound_scopes_reject_a_different_world() {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let mut first = setup();
+    let mut second = setup();
+    // SAFETY: `first` remains live until the scope drops.
+    let scope = unsafe { DeferredCommandScope::enter_raw(&mut first) };
+
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
+        DeferredCommandScope::enter_raw(&mut second)
+    }));
+
+    assert!(result.is_err());
+    scope.commit();
+    assert!(!is_deferred());
+}
+
+#[test]
+fn rollback_releases_reserved_clone_roots_without_despawn_observers() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let mut world = setup();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+    let observer_calls = Arc::new(AtomicUsize::new(0));
+    let observed = Arc::clone(&observer_calls);
+    world.register_despawn_observer(move |_, entity| {
+        if entity == root {
+            observed.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+
+    {
+        // SAFETY: `world` remains live and exclusive until `scope` drops.
+        let _scope = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+        push_command(CoreCommand::CloneRecursiveInto { source, root });
+    }
+
+    assert!(!world.is_alive(root));
+    assert_eq!(observer_calls.load(Ordering::SeqCst), 0);
+    assert!(take_commands().is_empty());
+}
+
+#[test]
+fn apply_unwind_releases_unprocessed_reserved_clone_roots() {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let mut world = setup();
+    let doomed = world.spawn();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+    world.register_despawn_observer(move |_, entity| {
+        if entity == doomed {
+            panic!("injected command application panic");
+        }
+    });
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        apply_core_commands(
+            &mut world,
+            vec![
+                CoreCommand::Despawn(doomed),
+                CoreCommand::CloneRecursiveInto { source, root },
+            ],
+        )
+    }));
+
+    assert!(result.is_err());
+    assert!(!world.is_alive(root));
+    assert!(!is_deferred());
+}
+
+#[test]
 fn push_and_take_commands() {
     let _ = take_commands();
     let entity = Entity::new(0, 1);
@@ -43,17 +117,17 @@ fn push_and_take_commands() {
 #[test]
 fn taking_commands_preserves_queue_capacity() {
     let _ = take_commands();
-    COMMANDS.with(|c| c.borrow_mut().reserve(8));
-    let capacity = COMMANDS.with(|c| c.borrow().capacity());
+    CORE_COMMANDS.with(|buffer| buffer.borrow_mut().commands.reserve(8));
+    let capacity = CORE_COMMANDS.with(|buffer| buffer.borrow().commands.capacity());
 
     push_command(CoreCommand::Despawn(Entity::new(0, 1)));
     let commands = take_commands();
 
     assert_eq!(commands.len(), 1);
-    COMMANDS.with(|c| {
-        let commands = c.borrow();
-        assert!(commands.is_empty());
-        assert_eq!(commands.capacity(), capacity);
+    CORE_COMMANDS.with(|buffer| {
+        let buffer = buffer.borrow();
+        assert!(buffer.commands.is_empty());
+        assert_eq!(buffer.commands.capacity(), capacity);
     });
 }
 
@@ -225,6 +299,30 @@ fn flush_preserves_command_order() {
             .is_none(),
         "despawning the parent must not leave a dangling hierarchy edge"
     );
+}
+
+#[test]
+fn observer_spillover_runs_after_the_existing_fifo_suffix() {
+    let mut world = setup();
+    let doomed = world.spawn();
+    let target = world.spawn();
+    world.register_despawn_observer(move |_, entity| {
+        if entity == doomed {
+            push_command(CoreCommand::SetActive {
+                entity: target,
+                active: true,
+            });
+        }
+    });
+    push_command(CoreCommand::Despawn(doomed));
+    push_command(CoreCommand::SetActive {
+        entity: target,
+        active: false,
+    });
+
+    flush_core_commands(&mut world);
+
+    assert!(world.is_active_in_hierarchy(target));
 }
 
 #[test]

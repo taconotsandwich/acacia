@@ -48,7 +48,7 @@ pub fn script_update(world: &mut World, delta_time: f32) {
             return;
         };
         command_guard = ScriptCommandCommitGuard::enter();
-        let _deferred_guard = DeferredDispatchGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         dispatch_phase(
             world,
@@ -77,7 +77,7 @@ pub fn script_active_transitions(world: &mut World) {
             return;
         };
         command_guard = ScriptCommandCommitGuard::enter();
-        let _deferred_guard = DeferredDispatchGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         dispatch_active_transitions(world);
         bail_if_managed_dispatch_failed(world);
@@ -141,7 +141,7 @@ fn dispatch_tick_phase(
             return;
         };
         command_guard = ScriptCommandCommitGuard::enter();
-        let _deferred_guard = DeferredDispatchGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         dispatch_phase(world, phase, delta_time, &scratch.phase_entries);
         bail_if_managed_dispatch_failed(world);
@@ -170,7 +170,7 @@ pub fn script_swap_events(world: &mut World) {
             return;
         };
         command_guard = ScriptCommandCommitGuard::enter();
-        let _deferred_guard = DeferredDispatchGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         dispatch_controls(
             world,
@@ -192,7 +192,7 @@ pub(crate) fn flush_script_commands(world: &mut World) {
 }
 
 pub fn discard_script_commands() {
-    script_commands::clear_commands();
+    script_commands::abort_core_commands();
     crate::domain_commands::clear_domain_commands();
     script_commands::clear_world_commands();
 }
@@ -207,7 +207,7 @@ pub(crate) fn run_script_dispatch_scope(
             return false;
         };
         command_guard = ScriptCommandCommitGuard::enter();
-        let _deferred_guard = DeferredDispatchGuard::enter();
+        let _deferred_guard = DeferredDispatchGuard::enter(world);
         bail_if_managed_dispatch_failed(world);
         callback(world);
         bail_if_managed_dispatch_failed(world);

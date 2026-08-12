@@ -10,6 +10,7 @@ use acacia_scripting_core::managed_dispatch::{
 use acacia_scripting_core::managed_lifecycle::{
     ManagedLifecycleAccessMode, ManagedLifecycleDescriptor, ManagedLifecycleRegistry,
 };
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{
     DispatchLifecycleEntry, ScriptDispatchControl, ScriptStorageEpoch,
@@ -32,6 +33,7 @@ pub(super) fn run_lifecycle_event_graph(
     world: &mut World,
     waves: &[ManagedLifecycleEventWave],
 ) -> bool {
+    let ambient_deferred = script_commands::is_deferred_for(world as *mut World);
     let Some(callback) = world
         .get_resource::<ScriptDispatcher>()
         .and_then(|dispatcher| dispatcher.dispatch_packet)
@@ -62,7 +64,9 @@ pub(super) fn run_lifecycle_event_graph(
         super::run::abort_lifecycle_dispatch(world);
         resume_unwind(payload);
     }
-    finish_lifecycle_transition(world);
+    if !ambient_deferred {
+        finish_lifecycle_transition(world);
+    }
     true
 }
 

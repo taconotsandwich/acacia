@@ -128,6 +128,31 @@ impl World {
         entity
     }
 
+    /// Release an entity that was reserved but never inserted into an archetype.
+    ///
+    /// This is rollback, not despawn: no component storage exists and despawn
+    /// observers must not see an attachment that was never committed.
+    #[doc(hidden)]
+    pub fn release_reserved_entity(&mut self, entity: Entity) -> bool {
+        if !self.is_alive(entity) {
+            return false;
+        }
+        let meta = &mut self.entities[entity.index() as usize];
+        if meta.row != u32::MAX {
+            return false;
+        }
+        meta.generation = meta
+            .generation
+            .checked_add(1)
+            .expect("entity generation exhausted");
+        meta.alive = false;
+        meta.archetype_id = ArchetypeId::EMPTY;
+        self.free_list.push(entity.index());
+        self.alive_count -= 1;
+        self.bump_structural_epoch();
+        true
+    }
+
     /// Reserve an entity handle via raw pointer, without creating `&mut World`.
     ///
     /// This accesses only the entity allocator fields (`entities`, `free_list`,
