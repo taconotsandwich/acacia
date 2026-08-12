@@ -1,10 +1,11 @@
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Tweening;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras3D;
 
 /// <summary>
 /// A pure, engine-free two-slot blend interpolator driving a single
-/// <see cref="CameraState"/> output. It is in one of two phases:
+/// <see cref="CameraState3D"/> output. It is in one of two phases:
 /// <list type="bullet">
 ///   <item><b>Idle</b> — a single target state is passed through unchanged.</item>
 ///   <item><b>Blending</b> — the output interpolates from a captured
@@ -17,11 +18,11 @@ namespace Acacia.Engine.Cinemachine;
 /// pops. This type has no dependency on the ECS, the App, or any FFI and is
 /// validated directly by unit tests.
 /// </summary>
-public sealed class CameraBlend
+public sealed class CameraBlend3D
 {
-    private CameraState _from = CameraState.Default;
-    private CameraState _target = CameraState.Default;
-    private CameraState _output = CameraState.Default;
+    private CameraState3D _from = CameraState3D.Default;
+    private CameraState3D _target = CameraState3D.Default;
+    private CameraState3D _output = CameraState3D.Default;
 
     private float _duration;
     private Ease _ease;
@@ -30,7 +31,7 @@ public sealed class CameraBlend
     private bool _initialized;
 
     /// <summary>The state the brain should currently apply to the real camera.</summary>
-    public CameraState Output => _output;
+    public CameraState3D Output => _output;
 
     /// <summary>True while an active blend is in progress (not yet complete).</summary>
     public bool IsBlending => _blending;
@@ -52,16 +53,16 @@ public sealed class CameraBlend
     }
 
     /// <summary>The state the machine is currently driving toward.</summary>
-    public CameraState Target => _target;
+    public CameraState3D Target => _target;
 
     /// <summary>
     /// Force the machine to a settled state with no active blend. Used to seed the
     /// very first frame so the first resolved VCam appears without a blend from a
     /// stale default.
     /// </summary>
-    public void Snap(in CameraState state)
+    public void Snap(in CameraState3D state)
     {
-        CinemachineGuards.RequireCameraState(state, nameof(state));
+        CinemachineGuards.RequireCameraState3D(state, nameof(state));
         _from = state;
         _target = state;
         _output = state;
@@ -85,9 +86,9 @@ public sealed class CameraBlend
     /// </para>
     /// A zero <paramref name="duration"/> resolves to an instant cut.
     /// </summary>
-    public void SetTarget(in CameraState target, float duration, Ease ease)
+    public void SetTarget(in CameraState3D target, float duration, Ease ease)
     {
-        CinemachineGuards.RequireCameraState(target, nameof(target));
+        CinemachineGuards.RequireCameraState3D(target, nameof(target));
         CinemachineGuards.RequireBlendDuration(duration, nameof(duration));
         CinemachineGuards.RequireEase(ease, nameof(ease));
 
@@ -133,9 +134,9 @@ public sealed class CameraBlend
     /// <see cref="SetTarget"/> this never resets the timer or snapshots a new origin, so
     /// a continuously-moving live VCam settles instead of restarting every frame.
     /// </summary>
-    public void Retarget(in CameraState target)
+    public void Retarget(in CameraState3D target)
     {
-        CinemachineGuards.RequireCameraState(target, nameof(target));
+        CinemachineGuards.RequireCameraState3D(target, nameof(target));
 
         if (!_initialized)
         {
@@ -156,7 +157,7 @@ public sealed class CameraBlend
     /// Advance the active blend by <paramref name="dt"/> and recompute the output.
     /// A no-op (beyond returning the settled output) when idle.
     /// </summary>
-    public CameraState Advance(float dt)
+    public CameraState3D Advance(float dt)
     {
         CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
 
@@ -179,7 +180,7 @@ public sealed class CameraBlend
         _elapsed += dt;
         float t = Math.Clamp(_elapsed / _duration, 0f, 1f);
         float eased = EaseEvaluator.Evaluate(_ease, t);
-        _output = CameraState.Lerp(_from, _target, eased);
+        _output = CameraState3D.Lerp(_from, _target, eased);
 
         if (t >= 1f)
         {
@@ -190,7 +191,7 @@ public sealed class CameraBlend
         return _output;
     }
 
-    private static bool StatesEqual(in CameraState a, in CameraState b)
+    private static bool StatesEqual(in CameraState3D a, in CameraState3D b)
     {
         return a.Position == b.Position
             && a.Rotation == b.Rotation

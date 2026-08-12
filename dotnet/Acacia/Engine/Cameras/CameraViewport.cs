@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Cameras;
 
 public readonly record struct CameraViewport(float X, float Y, float Width, float Height)
 {

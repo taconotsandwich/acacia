@@ -1,5 +1,12 @@
 using System;
 using System.Numerics;
+using Acacia.Engine.Cameras;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+using Acacia.Engine.Cameras2D;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+using Acacia.Engine.Cameras3D;
+#endif
 
 namespace Acacia.Engine;
 

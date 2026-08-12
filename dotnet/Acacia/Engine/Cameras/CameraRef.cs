@@ -1,6 +1,13 @@
 #nullable enable
 
-namespace Acacia.Engine;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+using Camera2D = Acacia.Engine.Cameras2D.Camera2D;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+using Camera3D = Acacia.Engine.Cameras3D.Camera3D;
+#endif
+
+namespace Acacia.Engine.Cameras;
 
 /// <summary>
 /// Typed reference to an entity that owns a 2D or 3D camera component.

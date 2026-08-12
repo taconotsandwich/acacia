@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Acacia.Engine.Cameras;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
 /// A lightweight 2D virtual camera that declares a target pose and lens without

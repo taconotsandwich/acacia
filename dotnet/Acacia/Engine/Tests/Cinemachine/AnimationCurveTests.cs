@@ -1,5 +1,5 @@
 using System;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;

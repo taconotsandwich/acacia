@@ -1,7 +1,9 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Cameras;
+using CameraClearMode = Acacia.Engine.CameraClearMode;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
 /// 2D camera component. Wraps the native <c>Camera2D</c> backed by

@@ -1,4 +1,4 @@
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras;
 
 /// <summary>
 /// Bitmask that pairs virtual cameras with camera brains. A virtual camera broadcasts

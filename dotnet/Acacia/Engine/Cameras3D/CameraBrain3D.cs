@@ -1,14 +1,15 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Tweening;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras3D;
 
 /// <summary>
 /// The single resolver that lives on the real camera entity. Each
 /// <see cref="ILateUpdate"/> tick it gathers the enabled virtual cameras, picks the
 /// highest-priority one (tie broken by lowest entity index), drives a
-/// <see cref="CameraBlend"/> toward that VCam's state, and writes the result to its
+/// <see cref="CameraBlend3D"/> toward that VCam's state, and writes the result to its
 /// <see cref="TargetCamera"/> (the engine main camera by default).
 /// <para>
 /// The resolve-and-blend logic is factored into the pure, App-free
@@ -18,19 +19,19 @@ namespace Acacia.Engine.Cinemachine;
 /// standard write APIs rather than by the logic tests.
 /// </para>
 /// </summary>
-public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
+public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
 {
     /// <summary>
     /// A single resolution input: the priority, the tiebreak key, and the VCam's
-    /// already-evaluated <see cref="CameraState"/>. Plain data so the core needs no
+    /// already-evaluated <see cref="CameraState3D"/>. Plain data so the core needs no
     /// engine types.
     /// </summary>
     public readonly struct Candidate
     {
-        public Candidate(int priority, ulong entityIndex, CameraState state)
+        public Candidate(int priority, ulong entityIndex, CameraState3D state)
         {
             CinemachineGuards.RequireCandidateEntityIndex(entityIndex, nameof(entityIndex));
-            CinemachineGuards.RequireCameraState(state, nameof(state));
+            CinemachineGuards.RequireCameraState3D(state, nameof(state));
             Priority = priority;
             EntityIndex = entityIndex;
             State = state;
@@ -43,7 +44,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
         public ulong EntityIndex { get; }
 
         /// <summary>The candidate VCam's evaluated camera state.</summary>
-        public CameraState State { get; }
+        public CameraState3D State { get; }
     }
 
     /// <summary>Default blend duration, in seconds, when transitioning between VCams.</summary>
@@ -64,7 +65,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// </summary>
     public Camera3D? TargetCamera;
 
-    private readonly CameraBlend _blend = new();
+    private readonly CameraBlend3D _blend = new();
     private ulong _activeEntityIndex;
     private bool _hasActive;
 
@@ -78,7 +79,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     public float BlendProgress => _blend.Progress;
 
     /// <summary>The most recently resolved output state.</summary>
-    public CameraState OutputState => _blend.Output;
+    public CameraState3D OutputState => _blend.Output;
 
     /// <summary>
     /// Pure resolution core. Selects the winning candidate (highest priority, then
@@ -86,11 +87,11 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// <paramref name="dt"/>, and returns the output state.
     /// <para>
     /// With zero candidates the brain holds its last output (or
-    /// <see cref="CameraState.Default"/> if it has never resolved one) and never
+    /// <see cref="CameraState3D.Default"/> if it has never resolved one) and never
     /// throws — this is the documented no-VCams no-op.
     /// </para>
     /// </summary>
-    public CameraState Resolve(IReadOnlyList<Candidate> candidates, float dt)
+    public CameraState3D Resolve(IReadOnlyList<Candidate> candidates, float dt)
     {
         CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
         ArgumentNullException.ThrowIfNull(candidates);
@@ -141,7 +142,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     {
         string name = $"{nameof(candidate)}[{index}]";
         CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
-        CinemachineGuards.RequireCameraState(candidate.State, $"{name}.{nameof(Candidate.State)}");
+        CinemachineGuards.RequireCameraState3D(candidate.State, $"{name}.{nameof(Candidate.State)}");
     }
 
     /// <summary>
@@ -171,7 +172,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
         if (candidates.Count == 0)
             return;
 
-        CameraState output = Resolve(candidates, dt);
+        CameraState3D output = Resolve(candidates, dt);
 
         // Drive the explicit target camera when set, otherwise the engine main camera.
         EntityRef cameraEntity = TargetCamera?.Entity ?? Camera3D.Main;
@@ -181,7 +182,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
         WriteToCamera(cameraEntity, output);
     }
 
-    private static void WriteToCamera(EntityRef cameraEntity, in CameraState state)
+    private static void WriteToCamera(EntityRef cameraEntity, in CameraState3D state)
     {
         if (cameraEntity.Node?.TryGet<Camera3D>(out var camera) == true && camera is not null)
         {
@@ -191,7 +192,7 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             var rot = ApplyDutch(state.Rotation, state.Dutch);
             camera.Transform3D.SetWorldPose(new NodePose(state.Position, rot, Vector3.One));
 
-            // CameraState.FieldOfView is in degrees; the Camera3D component's Fov is in
+            // CameraState3D.FieldOfView is in degrees; the Camera3D component's Fov is in
             // radians.
             camera.Fov = state.FieldOfView * (MathF.PI / 180f);
             camera.Near = state.NearClip;

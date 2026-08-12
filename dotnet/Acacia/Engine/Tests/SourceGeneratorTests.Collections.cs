@@ -23,6 +23,7 @@ public partial class SourceGeneratorTests
             using System.Collections.Generic;
             using System.Numerics;
             using Acacia.Engine;
+            using Acacia.Engine.Cameras3D;
 
             namespace MyGame
             {
@@ -411,6 +412,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Cameras3D;
 
             namespace MyGame
             {
@@ -478,6 +480,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Cameras3D;
 
             namespace MyGame
             {

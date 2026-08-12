@@ -164,10 +164,10 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(Tweening.TweenBindingCache.ResetForPlayExit);
 #endif
 #if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D)
-        succeeded &= RunAdministrativeReset(Cinemachine.VirtualCamera2D.ResetForPlayExit);
+        succeeded &= RunAdministrativeReset(Cameras2D.VirtualCamera2D.ResetForPlayExit);
 #endif
 #if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D)
-        succeeded &= RunAdministrativeReset(Cinemachine.VirtualCamera3D.ResetForPlayExit);
+        succeeded &= RunAdministrativeReset(Cameras3D.VirtualCamera3D.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         succeeded &= RunAdministrativeReset(Timeline.TimelineBlendCoordinator.ResetForPlayExit);

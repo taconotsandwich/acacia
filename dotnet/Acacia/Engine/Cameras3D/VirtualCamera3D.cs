@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Numerics;
+using Acacia.Engine.Cameras;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras3D;
 
 /// <summary>
 /// A lightweight camera that declares intent ("be here, look this way, with this
-/// lens") without owning any camera hardware. A single <see cref="CameraBrain"/>
+/// lens") without owning any camera hardware. A single <see cref="CameraBrain3D"/>
 /// on the real camera entity resolves which <see cref="VirtualCamera3D"/> is live and
 /// blends between them.
 /// <para>
@@ -118,7 +119,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// Compute this VCam's camera state as a passthrough of the entity's world pose
     /// and configured lens, without a Body/Aim/Noise pipeline.
     /// </summary>
-    public CameraState Evaluate()
+    public CameraState3D Evaluate()
     {
         CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
         CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));
@@ -132,7 +133,7 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
         if (Transform3D is null)
             throw new InvalidOperationException("VirtualCamera3D must be attached to a 3D transform before evaluation.");
 
-        return new CameraState
+        return new CameraState3D
         {
             Position = Transform3D.WorldPosition,
             Rotation = Transform3D.WorldRotation,

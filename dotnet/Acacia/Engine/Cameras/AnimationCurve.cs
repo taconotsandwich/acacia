@@ -1,6 +1,6 @@
 using System;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras;
 
 /// <summary>
 /// A minimal keyframed scalar curve with piecewise-linear interpolation. Keys

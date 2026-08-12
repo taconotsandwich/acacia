@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras3D;
 
 /// <summary>
 /// Spline helpers used by camera paths. Provides a uniform (centripetal weight

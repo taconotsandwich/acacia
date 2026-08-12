@@ -1,6 +1,9 @@
 using System.Numerics;
 
+using Acacia.Engine.Cameras;
+using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Lighting2D;
+using Acacia.Engine.Lighting3D;
 
 using Xunit;
 

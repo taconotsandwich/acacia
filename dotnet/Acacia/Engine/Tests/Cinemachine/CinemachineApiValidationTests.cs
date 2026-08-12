@@ -1,5 +1,7 @@
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras;
+using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Tweening;
 using Xunit;
 
@@ -7,18 +9,18 @@ namespace Acacia.Engine.Tests.Cinemachine;
 
 public class CinemachineApiValidationTests
 {
-    private static CameraState Valid3D => CameraState.Default;
+    private static CameraState3D Valid3D => CameraState3D.Default;
 
     private static CameraState2D Valid2D => CameraState2D.Default;
 
     [Fact]
-    public void CameraState_LerpRejectsInvalidStateAndT()
+    public void CameraState3D_LerpRejectsInvalidStateAndT()
     {
-        CameraState invalidRotation = Valid3D;
+        CameraState3D invalidRotation = Valid3D;
         invalidRotation.Rotation = default;
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState.Lerp(invalidRotation, Valid3D, 0.5f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState.Lerp(Valid3D, Valid3D, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(invalidRotation, Valid3D, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState3D.Lerp(Valid3D, Valid3D, float.NaN));
     }
 
     [Fact]
@@ -32,9 +34,9 @@ public class CinemachineApiValidationTests
     }
 
     [Fact]
-    public void CameraBlend_RejectsInvalidDurationEaseAndDelta()
+    public void CameraBlend3D_RejectsInvalidDurationEaseAndDelta()
     {
-        var blend = new CameraBlend();
+        var blend = new CameraBlend3D();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, -0.1f, Ease.Linear));
         Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, 0.1f, (Ease)200));
@@ -59,15 +61,15 @@ public class CinemachineApiValidationTests
     }
 
     [Fact]
-    public void CameraBrain_RejectsInvalidCandidatesAndChannels()
+    public void CameraBrain3D_RejectsInvalidCandidatesAndChannels()
     {
-        var brain = new CameraBrain();
+        var brain = new CameraBrain3D();
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain.Candidate(1, 0UL, Valid3D));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain3D.Candidate(1, 0UL, Valid3D));
         Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraBrain.Candidate>(), -0.1f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain.ChannelMatches((CameraChannel)0, CameraChannel.Default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain.ChannelMatches(CameraChannel.Default, (CameraChannel)(1u << 31)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraBrain3D.Candidate>(), -0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain3D.ChannelMatches((CameraChannel)0, CameraChannel.Default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain3D.ChannelMatches(CameraChannel.Default, (CameraChannel)(1u << 31)));
     }
 
     [Fact]

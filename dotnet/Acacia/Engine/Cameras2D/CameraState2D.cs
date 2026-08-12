@@ -1,6 +1,7 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
 /// The 2D camera state flowing through the Cinemachine2D pipeline.

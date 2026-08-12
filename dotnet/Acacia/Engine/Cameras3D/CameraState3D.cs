@@ -1,13 +1,14 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras3D;
 
 /// <summary>
 /// The fundamental data unit flowing through the Cinemachine pipeline. Every
 /// pipeline stage (Body, Aim, Noise, Extensions) reads and writes a
-/// <see cref="CameraState"/>, and the Brain blends between two of them.
+/// <see cref="CameraState3D"/>, and the Brain blends between two of them.
 /// </summary>
-public struct CameraState
+public struct CameraState3D
 {
     /// <summary>World-space camera position.</summary>
     public Vector3 Position;
@@ -31,7 +32,7 @@ public struct CameraState
     /// A sensible identity state: zero position, identity rotation, a 60 degree
     /// vertical FOV and conventional clip planes.
     /// </summary>
-    public static CameraState Default => new CameraState
+    public static CameraState3D Default => new CameraState3D
     {
         Position = Vector3.Zero,
         Rotation = Quaternion.Identity,
@@ -50,13 +51,13 @@ public struct CameraState
     /// <paramref name="a"/>; at <paramref name="t"/> = 1 it equals <paramref name="b"/>.
     /// Values outside [0, 1] are accepted so easing curves can overshoot.
     /// </summary>
-    public static CameraState Lerp(in CameraState a, in CameraState b, float t)
+    public static CameraState3D Lerp(in CameraState3D a, in CameraState3D b, float t)
     {
-        CinemachineGuards.RequireCameraState(a, nameof(a));
-        CinemachineGuards.RequireCameraState(b, nameof(b));
+        CinemachineGuards.RequireCameraState3D(a, nameof(a));
+        CinemachineGuards.RequireCameraState3D(b, nameof(b));
         CinemachineGuards.RequireInterpolationParameter(t, nameof(t));
 
-        return new CameraState
+        return new CameraState3D
         {
             Position = Vector3.Lerp(a.Position, b.Position, t),
             Rotation = Quaternion.Slerp(a.Rotation, b.Rotation, t),

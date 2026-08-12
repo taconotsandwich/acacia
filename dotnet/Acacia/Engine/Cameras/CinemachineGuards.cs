@@ -1,7 +1,7 @@
 using System.Numerics;
 using Acacia.Engine.Tweening;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras;
 
 internal static class CinemachineGuards
 {
@@ -26,31 +26,31 @@ internal static class CinemachineGuards
         CameraChannel.Channel15;
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-    internal static void RequireCameraState(in CameraState state, string name)
+    internal static void RequireCameraState3D(in global::Acacia.Engine.Cameras3D.CameraState3D state, string name)
     {
-        RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(CameraState.Position)}");
-        RuntimeReferenceGuards.RequireFinite(state.Rotation, $"{name}.{nameof(CameraState.Rotation)}");
-        RequireFieldOfViewDegrees(state.FieldOfView, $"{name}.{nameof(CameraState.FieldOfView)}");
-        RuntimeReferenceGuards.RequirePositive(state.NearClip, $"{name}.{nameof(CameraState.NearClip)}");
-        RuntimeReferenceGuards.RequirePositive(state.FarClip, $"{name}.{nameof(CameraState.FarClip)}");
+        RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Position)}");
+        RuntimeReferenceGuards.RequireFinite(state.Rotation, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Rotation)}");
+        RequireFieldOfViewDegrees(state.FieldOfView, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FieldOfView)}");
+        RuntimeReferenceGuards.RequirePositive(state.NearClip, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}");
+        RuntimeReferenceGuards.RequirePositive(state.FarClip, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)}");
         if (state.FarClip <= state.NearClip)
         {
             throw new ArgumentOutOfRangeException(
-                $"{name}.{nameof(CameraState.FarClip)}",
+                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)}",
                 state.FarClip,
-                $"{name}.{nameof(CameraState.FarClip)} must be greater than {name}.{nameof(CameraState.NearClip)}.");
+                $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.FarClip)} must be greater than {name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.NearClip)}.");
         }
-        RuntimeReferenceGuards.RequireFinite(state.Dutch, $"{name}.{nameof(CameraState.Dutch)}");
+        RuntimeReferenceGuards.RequireFinite(state.Dutch, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Dutch)}");
     }
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-    internal static void RequireCameraState2D(in CameraState2D state, string name)
+    internal static void RequireCameraState2D(in global::Acacia.Engine.Cameras2D.CameraState2D state, string name)
     {
-        RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(CameraState2D.Position)}");
-        RuntimeReferenceGuards.RequireFinite(state.Rotation, $"{name}.{nameof(CameraState2D.Rotation)}");
-        RuntimeReferenceGuards.RequirePositive(state.Zoom, $"{name}.{nameof(CameraState2D.Zoom)}");
-        RuntimeReferenceGuards.RequireFiniteUnitColor(state.Background, $"{name}.{nameof(CameraState2D.Background)}");
+        RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Position)}");
+        RuntimeReferenceGuards.RequireFinite(state.Rotation, $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Rotation)}");
+        RuntimeReferenceGuards.RequirePositive(state.Zoom, $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Zoom)}");
+        RuntimeReferenceGuards.RequireFiniteUnitColor(state.Background, $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Background)}");
     }
 #endif
 

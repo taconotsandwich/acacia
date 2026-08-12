@@ -1,6 +1,7 @@
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Tweening;
 
-namespace Acacia.Engine.Cinemachine;
+namespace Acacia.Engine.Cameras2D;
 
 /// <summary>
 /// A pure, engine-free two-slot blend interpolator driving a single

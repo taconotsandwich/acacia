@@ -82,7 +82,10 @@ namespace Acacia.Engine
 
     public abstract class AcaciaScript : Component { }
 
-    public sealed class Camera3D : Component3D { }
+    namespace Cameras3D
+    {
+        public sealed class Camera3D : Component3D { }
+    }
 
     public sealed class Node
     {
@@ -160,7 +163,10 @@ namespace Acacia.Engine
     public abstract class Component { public EntityRef Entity { get; set; } public bool IsAlive => true; public Node Node => default!; public bool TryGet<T>(out T? c) where T : Component { c = null; return false; } }
     public abstract class Component3D : Component {}
     public abstract class AcaciaScript : Component {}
-    public sealed class Camera3D : Component3D {}
+    namespace Cameras3D
+    {
+        public sealed class Camera3D : Component3D {}
+    }
     public readonly record struct NodeId(System.Guid Value);
     public sealed class Node { public NodeId Id => default; public bool IsAlive => true; }
     public readonly record struct AssetId(System.Guid Value);
@@ -236,7 +242,7 @@ namespace Acacia.Engine
 partial class RefHolder : Acacia.Engine.AcaciaScript
 {
     public Acacia.Engine.Node TargetNode;
-    public Acacia.Engine.Camera3D TargetCamera;
+    public Acacia.Engine.Cameras3D.Camera3D TargetCamera;
     public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
@@ -268,7 +274,7 @@ partial class NodeHolder : Acacia.Engine.AcaciaScript
         string src = DiagnosticStubs + @"
 partial class CameraHolder : Acacia.Engine.AcaciaScript
 {
-    public Acacia.Engine.Camera3D Cam;
+    public Acacia.Engine.Cameras3D.Camera3D Cam;
 }
 ";
         Assert.Empty(RunForAcacia002(src));
@@ -300,7 +306,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         Assert.DoesNotContain("TargetNode", generated);
         Assert.DoesNotContain("TargetCamera", generated);
         Assert.DoesNotContain("global::Acacia.Engine.World.TryGetNode", generated);
-        Assert.DoesNotContain("__node.TryGet<global::Acacia.Engine.Camera3D>", generated);
+        Assert.DoesNotContain("__node.TryGet<global::Acacia.Engine.Cameras3D.Camera3D>", generated);
         // The bare-asset reference, by contrast, remains on the managed serializer.
         Assert.Contains("NodeAsset", generated);
     }
@@ -358,7 +364,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         Type tNodeId = asm.GetType("Acacia.Engine.NodeId")!;
         Type tNode = asm.GetType("Acacia.Engine.Node")!;
         Type tAssetId = asm.GetType("Acacia.Engine.AssetId")!;
-        Type tCamera = asm.GetType("Acacia.Engine.Camera3D")!;
+        Type tCamera = asm.GetType("Acacia.Engine.Cameras3D.Camera3D")!;
         Type tAsset = asm.GetType("Acacia.Engine.NodeAsset")!;
         Type tNodeReg = asm.GetType("Acacia.Engine.NodeRegistry")!;
         Type tAssetReg = asm.GetType("Acacia.Engine.AssetRegistry")!;
@@ -472,7 +478,7 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
         Type tNodeId = asm.GetType("Acacia.Engine.NodeId")!;
         Type tNode = asm.GetType("Acacia.Engine.Node")!;
         Type tAssetId = asm.GetType("Acacia.Engine.AssetId")!;
-        Type tCamera = asm.GetType("Acacia.Engine.Camera3D")!;
+        Type tCamera = asm.GetType("Acacia.Engine.Cameras3D.Camera3D")!;
         Type tAsset = asm.GetType("Acacia.Engine.NodeAsset")!;
         Type tScript = asm.GetType("RefHolder")!;
         Type tSerializer = asm.GetType("Acacia.Engine.GeneratedScriptSerializer")!;

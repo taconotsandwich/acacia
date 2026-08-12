@@ -1,6 +1,6 @@
 using System;
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras2D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
