@@ -35,7 +35,7 @@ use std::any::TypeId;
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
-use acacia_ecs::{Event, UnsafeWorldCell, World};
+use acacia_ecs::{Event, World, WorldAccess};
 
 use super::base_type_name;
 
@@ -115,15 +115,19 @@ unsafe extern "C" fn read_event_stream<E: Event>(
     out_len: *mut usize,
 ) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
     // SAFETY: the caller guarantees no mutable reference to this stream is live;
     // the shared `&Events` projection forms no `&World`.
-    let events = unsafe { cell.events() };
-    // SAFETY: as above - this is a shared read of one queue's front buffer.
-    let slice = unsafe { events.read_unchecked::<E>() }?;
+    let (ptr, len) = unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .events()
+                .read_unchecked::<E>()
+                .map(|slice| (NonNull::from(slice).cast::<u8>(), slice.len()))
+        })
+    }?;
     // SAFETY: `out_len` addresses one writable `usize` per the contract.
-    unsafe { out_len.write(slice.len()) };
-    Some(NonNull::from(slice).cast::<u8>())
+    unsafe { out_len.write(len) };
+    Some(ptr)
 }
 
 /// The canonical script-facing name of event type `E`: the last `::` segment of

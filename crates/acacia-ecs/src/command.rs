@@ -4,7 +4,7 @@ use acacia_core::Entity;
 
 use crate::component::Component;
 use crate::world::{BundleComponent, World};
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 /// A deferred operation to apply to the World.
 pub trait Command: Send + Sync + 'static {
@@ -79,11 +79,11 @@ impl Default for CommandQueue {
 /// Handle for building deferred world mutations inside a system.
 pub struct Commands<'a> {
     queue: &'a mut CommandQueue,
-    world: UnsafeWorldCell<'a>,
+    world: WorldAccess<'a>,
 }
 
 impl<'a> Commands<'a> {
-    pub fn new(queue: &'a mut CommandQueue, world: UnsafeWorldCell<'a>) -> Self {
+    pub fn new(queue: &'a mut CommandQueue, world: WorldAccess<'a>) -> Self {
         Self { queue, world }
     }
 

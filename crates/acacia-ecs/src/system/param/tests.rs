@@ -6,7 +6,7 @@ use super::*;
 use crate::archetype::ArchetypeTable;
 use crate::component::Health;
 use crate::query::filter::{Changed, QueryFilter};
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE_SCAN_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -215,7 +215,7 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
         world.archetypes().active_ids().len() * 2 < state.query_state.matched_archetypes().len()
     );
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
-    let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let query = unsafe {
         <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell)
     };
@@ -245,7 +245,7 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     assert_eq!(state.query_state.matched_archetypes().len(), 1);
     assert!(world.archetypes().active_ids().len() > 1);
     CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
-    let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let query = unsafe {
         <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell)
     };

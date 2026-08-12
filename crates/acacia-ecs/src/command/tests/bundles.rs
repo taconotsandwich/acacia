@@ -35,7 +35,7 @@ fn deferred_bundle_skips_empty_archetype_transition() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut commands = Commands::new(&mut queue, cell);
         commands.spawn((Health { hp: 90 }, BundleMarker))
     };

@@ -5,7 +5,7 @@ fn spawn_via_commands_and_flush() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn_empty()
     };
@@ -22,7 +22,7 @@ fn despawn_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn(e);
     }
@@ -37,7 +37,7 @@ fn insert_component_via_commands() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.insert(e, Health { hp: 42 });
     }
@@ -54,7 +54,7 @@ fn remove_component_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.remove::<Health>(e);
     }
@@ -68,7 +68,7 @@ fn bundle_spawn() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn((
             Position {

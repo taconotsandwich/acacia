@@ -52,8 +52,8 @@ use core::ffi::c_void;
 use std::any::TypeId;
 
 use acacia_ecs::{
-    Access, Component, ComponentRegistry, ComponentTypeId, Entity, Name, Resource, UnsafeWorldCell,
-    World,
+    Access, Component, ComponentRegistry, ComponentTypeId, Entity, Name, Resource, World,
+    WorldAccess,
 };
 
 use crate::access::resource_name;
@@ -80,7 +80,7 @@ pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 /// - **Exclusive** - a `*mut World` the context borrows *exclusively*. Every
 ///   field of the world is reachable. This is what the attach pass, the
 ///   teardown observer, and the world-exclusive stage runners hand a script.
-/// - **Declared** - a narrowed [`UnsafeWorldCell`] plus the script's declared
+/// - **Declared** - a narrowed [`WorldAccess`] plus the script's declared
 ///   [`Access`]. Only the components, resources and event streams the script
 ///   declared (plus its own column) are reachable; the scheduler runs such a
 ///   script concurrently with any non-conflicting system, so reaching
@@ -147,14 +147,14 @@ enum CtxWorld {
     Declared(DeclaredView),
 }
 
-/// A narrowed, declared-access world view: an `UnsafeWorldCell` paired with the
+/// A narrowed, declared-access world view: a [`WorldAccess`] paired with the
 /// script's declared [`Access`], which gates every reach so nothing outside the
 /// declaration is ever touched. It also carries the identity a designed
 /// [`Violation`] diagnostic needs - the script's type name, the running callback,
 /// and the instance's entity.
 #[derive(Clone, Copy)]
 struct DeclaredView {
-    cell: UnsafeWorldCell<'static>,
+    world: *mut World,
     access: *const Access,
     /// The script instance's entity, for the diagnostic's "on Entity(..)".
     entity: Entity,
@@ -271,30 +271,31 @@ impl DeclaredView {
     ///
     /// # Safety
     ///
-    /// `self.cell` wraps the live world and `id` is the host `Name` column.
+    /// `self.world` points to the live world and `id` is the host `Name` column.
     unsafe fn find_named(&self, id: ComponentTypeId, name: &str) -> Option<Entity> {
         self.require_readable(id, "Name");
         // SAFETY: `world_structural_allocation_read` is declared (widened by the
         // runner), so the archetype set is immutable for this parallel window.
-        let archetypes = unsafe { self.cell.archetypes() };
-        let mut best: Option<Entity> = None;
-        for table in archetypes.tables_iter() {
-            if !table.has_component(id) {
-                continue;
-            }
-            for &entity in table.entities() {
-                // SAFETY: `read(Name)` is declared (checked above); the projected
-                // pointer addresses a live `Name` element for `entity` (the module
-                // seam guarantees `id` is that column), valid while no structural
-                // mutation runs (none does in this window).
-                let is_match = unsafe { self.cell.get_component_ptr_by_id(entity, id) }
-                    .is_some_and(|ptr| unsafe { (*ptr.cast::<Name>()).0.as_str() == name });
-                if is_match && best.is_none_or(|b| entity.index() < b.index()) {
-                    best = Some(entity);
+        unsafe {
+            WorldAccess::with_raw(self.world, |cell| {
+                let archetypes = cell.archetypes();
+                let mut best: Option<Entity> = None;
+                for table in archetypes.tables_iter() {
+                    if !table.has_component(id) {
+                        continue;
+                    }
+                    for &entity in table.entities() {
+                        let is_match = cell
+                            .get_component_ptr_by_id(entity, id)
+                            .is_some_and(|ptr| (*ptr.cast::<Name>()).0.as_str() == name);
+                        if is_match && best.is_none_or(|b| entity.index() < b.index()) {
+                            best = Some(entity);
+                        }
+                    }
                 }
-            }
+                best
+            })
         }
-        best
     }
 }
 
@@ -349,23 +350,19 @@ impl ScriptCtx {
         delta_time: f32,
         fixed_delta_time: f32,
         elapsed: f64,
-        cell: UnsafeWorldCell<'_>,
+        cell: WorldAccess<'_>,
         access: &Access,
         seams: &ScriptSeams,
         script_name: &str,
         callback: Callback,
     ) -> Self {
-        // The cell and access are stored with erased lifetimes behind raw
-        // pointers, exactly as `world`/`seams` are; the caller's invariant
-        // keeps them live for the context's whole reachable life.
-        let cell: UnsafeWorldCell<'static> = unsafe { UnsafeWorldCell::new_raw(cell.world_ptr()) };
         Self {
             entity,
             delta_time,
             fixed_delta_time,
             elapsed,
             world: CtxWorld::Declared(DeclaredView {
-                cell,
+                world: cell.world_ptr(),
                 access: access as *const Access,
                 entity,
                 script_name: script_name as *const str,
@@ -413,7 +410,7 @@ impl ScriptCtx {
     // These are visible to the `ctx` submodules (descendant modules see an
     // ancestor's private items) and are the *only* place the world is reached.
     // Each dispatches on the world view: the exclusive arm reaches the whole
-    // world directly; the declared arm goes through the gated `UnsafeWorldCell`
+    // world directly; the declared arm goes through the gated `WorldAccess`
     // projection, panicking on any undeclared reach.
 
     /// Reborrow the host identity seams.
@@ -437,14 +434,20 @@ impl ScriptCtx {
     fn world_addr(&self) -> *mut c_void {
         match self.world {
             CtxWorld::Exclusive(world) => world.cast::<c_void>(),
-            CtxWorld::Declared(view) => view.cell.world_ptr().cast::<c_void>(),
+            CtxWorld::Declared(view) => view.world.cast::<c_void>(),
         }
     }
 
     /// The host component registry, for name resolution, per world view.
     fn component_registry(&self) -> &ComponentRegistry {
         // SAFETY: component registration never runs during callback dispatch.
-        unsafe { self.world_cell().component_registry() }
+        let registry = unsafe {
+            WorldAccess::with_raw(self.world_ptr(), |world| {
+                world.component_registry() as *const ComponentRegistry
+            })
+        };
+        // SAFETY: the context keeps the world live while the returned borrow is used.
+        unsafe { &*registry }
     }
 
     /// Resolve `T`'s host-issued component id by name (cached per type). The one
@@ -474,13 +477,10 @@ impl ScriptCtx {
         }
     }
 
-    fn world_cell(&self) -> UnsafeWorldCell<'static> {
+    fn world_ptr(&self) -> *mut World {
         match self.world {
-            CtxWorld::Exclusive(world) => {
-                // SAFETY: the context keeps `world` live for its reachable life.
-                unsafe { UnsafeWorldCell::new_raw(world) }
-            }
-            CtxWorld::Declared(view) => view.cell,
+            CtxWorld::Exclusive(world) => world,
+            CtxWorld::Declared(view) => view.world,
         }
     }
 
@@ -492,14 +492,20 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
             CtxWorld::Exclusive(_) => unsafe {
-                self.world_cell().get_component_ptr_by_id(node, id)
+                WorldAccess::with_raw(self.world_ptr(), |world| {
+                    world.get_component_ptr_by_id(node, id)
+                })
             },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
                 // SAFETY: read is declared (checked above), the scheduler
                 // serializes any writer of `id`, and the cell wraps the live
                 // world; the projection forms no `&World`.
-                unsafe { view.cell.get_component_ptr_by_id(node, id) }
+                unsafe {
+                    WorldAccess::with_raw(view.world, |world| {
+                        world.get_component_ptr_by_id(node, id)
+                    })
+                }
             }
         }
     }
@@ -517,15 +523,20 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
             CtxWorld::Exclusive(_) => unsafe {
-                self.world_cell()
-                    .get_component_ptr_mut_by_id_unchecked(node, id)
+                WorldAccess::with_raw(self.world_ptr(), |world| {
+                    world.get_component_ptr_mut_by_id_unchecked(node, id)
+                })
             },
             CtxWorld::Declared(view) => {
                 view.require_writable(id, name);
                 // SAFETY: write is declared (checked above); the scheduler makes
                 // this the unique writer of `id`, so the projected `*mut` aliases
                 // nothing another non-conflicting worker can reach.
-                unsafe { view.cell.get_component_ptr_mut_by_id(node, id) }
+                unsafe {
+                    WorldAccess::with_raw(view.world, |world| {
+                        world.get_component_ptr_mut_by_id(node, id)
+                    })
+                }
             }
         }
     }
@@ -537,11 +548,17 @@ impl ScriptCtx {
     fn has_component(&self, node: Entity, id: ComponentTypeId, name: &str) -> bool {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
-            CtxWorld::Exclusive(_) => unsafe { self.world_cell().has_component_by_id(node, id) },
+            CtxWorld::Exclusive(_) => unsafe {
+                WorldAccess::with_raw(self.world_ptr(), |world| {
+                    world.has_component_by_id(node, id)
+                })
+            },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
                 // SAFETY: read is declared; cell wraps the live world.
-                unsafe { view.cell.has_component_by_id(node, id) }
+                unsafe {
+                    WorldAccess::with_raw(view.world, |world| world.has_component_by_id(node, id))
+                }
             }
         }
     }
@@ -589,21 +606,31 @@ impl ScriptCtx {
     }
 
     fn native_script_states_mut(&mut self) -> Option<&mut crate::lifecycle::NativeScriptStates> {
-        let cell = self.world_cell();
-        // SAFETY: this helper is used only by the exclusive callback arm; the
-        // lifecycle state resource is disjoint from the live script component.
-        unsafe { cell.resources().get_unchecked_mut() }
+        let states = unsafe {
+            WorldAccess::with_raw(self.world_ptr(), |world| {
+                world
+                    .resources()
+                    .get_unchecked_mut::<crate::lifecycle::NativeScriptStates>()
+                    .map(|states| states as *mut crate::lifecycle::NativeScriptStates)
+            })
+        }?;
+        // SAFETY: exclusive callback dispatch owns this resource projection.
+        Some(unsafe { &mut *states })
     }
 
     /// Whether `node` is a currently-live entity, per world view.
     fn node_is_alive(&self, node: Entity) -> bool {
         match self.world {
             // SAFETY: exclusive callback dispatch owns the entity allocator.
-            CtxWorld::Exclusive(_) => unsafe { self.world_cell().is_alive(node) },
+            CtxWorld::Exclusive(_) => unsafe {
+                WorldAccess::with_raw(self.world_ptr(), |world| world.is_alive(node))
+            },
             // SAFETY: the declared node declares entity-allocator read, which the
             // scheduler serializes against any allocator writer, so reading the
             // allocator field through the cell is sound.
-            CtxWorld::Declared(view) => unsafe { view.cell.is_alive(node) },
+            CtxWorld::Declared(view) => unsafe {
+                WorldAccess::with_raw(view.world, |world| world.is_alive(node))
+            },
         }
     }
 }

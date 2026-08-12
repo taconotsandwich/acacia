@@ -6,7 +6,7 @@ use crate::event::{Event, Events};
 use crate::query::access::Access;
 use crate::resource::Resource;
 use crate::world::World;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 #[cfg(test)]
 use crate::change_detection::{ChangeRead, CHANGE_CHUNK_ROWS};
@@ -30,10 +30,7 @@ pub unsafe trait SystemParam {
     ///
     /// The caller must ensure that the access reported by `update_access` is
     /// not violated -- i.e. no concurrent aliasing reads/writes exist.
-    unsafe fn get_param<'w>(
-        state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w>;
+    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w>;
 
     /// Flush any pending deferred operations (e.g. command queues) to the world.
     /// Returns true if any work was performed. Default: no-op.
@@ -84,10 +81,7 @@ unsafe impl<R: Resource> SystemParam for Res<'_, R> {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
@@ -138,10 +132,7 @@ unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource_mut::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
@@ -169,10 +160,7 @@ unsafe impl<R: Resource> SystemParam for Option<Res<'_, R>> {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         world.get_resource::<R>().map(|value| Res { value })
     }
 }
@@ -197,10 +185,7 @@ unsafe impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         world.get_resource_mut::<R>().map(|value| ResMut { value })
     }
 }
@@ -238,10 +223,7 @@ unsafe impl SystemParam for Commands<'_> {
         access.add_world_structural_allocation_write();
     }
 
-    unsafe fn get_param<'w>(
-        state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         Commands::new(&mut state.queue, world)
     }
 
@@ -289,10 +271,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
         access.add_event_write(TypeId::of::<E>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventWriter {
             events: world.events(),
             _marker: PhantomData,
@@ -337,10 +316,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
         access.add_event_read(TypeId::of::<E>());
     }
 
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventReader {
             events: world.events(),
             _marker: PhantomData,
@@ -361,7 +337,7 @@ unsafe impl SystemParam for () {
     fn update_access(_state: &Self::State, _access: &mut Access) {}
     unsafe fn get_param<'w>(
         _state: &'w mut Self::State,
-        _world: UnsafeWorldCell<'w>,
+        _world: WorldAccess<'w>,
     ) -> Self::Item<'w> {
     }
 
@@ -406,7 +382,7 @@ macro_rules! impl_system_param_tuple {
             #[allow(clippy::unused_unit)]
             unsafe fn get_param<'w>(
                 state: &'w mut Self::State,
-                world: UnsafeWorldCell<'w>,
+                world: WorldAccess<'w>,
             ) -> Self::Item<'w> {
                 let ($($name,)+) = state;
                 ($($name::get_param($name, world),)+)

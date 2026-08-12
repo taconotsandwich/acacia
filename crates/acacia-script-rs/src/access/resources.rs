@@ -8,7 +8,7 @@ use std::any::TypeId;
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
-use acacia_ecs::{Resource, UnsafeWorldCell, World};
+use acacia_ecs::{Resource, World, WorldAccess};
 
 use super::base_type_name;
 
@@ -92,11 +92,15 @@ impl ResourceAccessor {
 /// See [`ResourceReadFn`].
 unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
-    // SAFETY: the caller guarantees no mutable reference to `R` is live; the
-    // shared `&Resources` projection forms no `&World`.
-    let value = unsafe { cell.resources().get_unchecked::<R>() }?;
-    Some(NonNull::from(value).cast::<u8>())
+    unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .resources()
+                .get_unchecked::<R>()
+                .map(NonNull::from)
+                .map(NonNull::cast)
+        })
+    }
 }
 
 /// Exclusive counterpart to [`read_resource`].
@@ -106,13 +110,19 @@ unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<No
 /// See [`ResourceWriteFn`].
 unsafe extern "C" fn write_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
     // SAFETY: the caller guarantees no other reference to `R` is live. The
     // `&Resources` borrow is *shared* on purpose: `Resources` hands out per-slot
     // exclusive references through `&self`, so a concurrent worker holding a
     // different resource is not aliased.
-    let value = unsafe { cell.resources().get_unchecked_mut::<R>() }?;
-    Some(NonNull::from(value).cast::<u8>())
+    unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .resources()
+                .get_unchecked_mut::<R>()
+                .map(NonNull::from)
+                .map(NonNull::cast)
+        })
+    }
 }
 
 /// The canonical script-facing name of resource type `R` (see

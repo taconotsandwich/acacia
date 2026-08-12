@@ -93,7 +93,7 @@ pub mod transform3d;
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 pub mod world;
-pub mod world_cell;
+pub mod world_access;
 
 pub use acacia_core::Entity;
 // Re-exported so the script crates can name the real component-identity type
@@ -102,7 +102,7 @@ pub use acacia_core::Entity;
 pub use acacia_core::ComponentTypeId;
 // Re-exported alongside `ComponentTypeId` so the script crates can name the host
 // component registry through `acacia_ecs` (their only ECS dependency) - the
-// declared-access parallel runner projects it out of an `UnsafeWorldCell` to
+// declared-access parallel runner projects it out of a `WorldAccess` to
 // resolve component names to ids without forming `&World`.
 pub use acacia_core::ComponentRegistry;
 pub use acacia_derive::Component;
@@ -134,4 +134,4 @@ pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;
-pub use world_cell::UnsafeWorldCell;
+pub use world_access::WorldAccess;

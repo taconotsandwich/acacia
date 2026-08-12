@@ -2,7 +2,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc;
 
 use crate::world::World;
-use crate::world_cell::{clear_debug_access, set_debug_access, UnsafeWorldCell};
+use crate::world_access::{clear_debug_access, set_debug_access, WorldAccess};
 
 use super::*;
 
@@ -45,7 +45,7 @@ impl PhaseExecutor {
         for index in 0..self.nodes.len() {
             match self.nodes[index].access_mode {
                 AccessMode::Declared => {
-                    let cell = unsafe { UnsafeWorldCell::new(world) };
+                    let cell = WorldAccess::from_world(world);
                     run_native_node::<PROFILED>(&self.nodes[index], cell, &mut timings);
                 }
                 AccessMode::WorldExclusive => {
@@ -71,7 +71,8 @@ impl PhaseExecutor {
         let mut completed_count = 0;
         let mut active_workers = 0;
         let nodes = &self.nodes;
-        let cell = unsafe { UnsafeWorldCell::new(world) };
+        let world = world as *mut World;
+        let cell = unsafe { WorldAccess::from_raw(world) };
         let (sender, receiver) = mpsc::channel();
 
         let flush_start = rayon::in_place_scope(move |scope| {
@@ -104,9 +105,9 @@ impl PhaseExecutor {
                                 "world barrier became ready while worker systems were active"
                             );
                             scheduled[index] = true;
-                            let world = unsafe { cell.world_mut() };
-                            flush_commands_range(nodes, world, flush_start, index);
-                            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
+                            let world_ref = unsafe { &mut *world };
+                            flush_commands_range(nodes, world_ref, flush_start, index);
+                            run_world_node::<false>(&nodes[index], world_ref, &mut Vec::new());
                             flush_start = index + 1;
                             complete_node(index, graph, &mut remaining);
                             completed_count += 1;
@@ -140,7 +141,7 @@ impl PhaseExecutor {
             flush_start
         });
 
-        flush_commands_range(nodes, unsafe { cell.world_mut() }, flush_start, node_count);
+        flush_commands_range(nodes, unsafe { &mut *world }, flush_start, node_count);
     }
 }
 
@@ -154,7 +155,7 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
 
 fn run_native_node<const PROFILED: bool>(
     node: &ExecutionNode,
-    cell: UnsafeWorldCell<'_>,
+    cell: WorldAccess<'_>,
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
@@ -231,7 +232,7 @@ fn spawn_parallel_node<'scope>(
     scope: &rayon::Scope<'scope>,
     index: usize,
     nodes: &'scope [ExecutionNode],
-    cell: UnsafeWorldCell<'scope>,
+    cell: WorldAccess<'scope>,
     sender: mpsc::Sender<std::thread::Result<usize>>,
 ) {
     scope.spawn(move |_| {

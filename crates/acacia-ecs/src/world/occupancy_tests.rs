@@ -1,7 +1,7 @@
 use acacia_core::ComponentTypeId;
 
 use crate::command::{CommandQueue, Commands};
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 use super::World;
 
@@ -100,7 +100,7 @@ fn occupancy_survives_reserved_bundle_command_clone_and_snapshot_paths() {
 
     let mut queue = CommandQueue::new();
     let queued = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut commands = Commands::new(&mut queue, cell);
         commands.spawn((OccupancyA(8), OccupancyB(9)))
     };

@@ -12,7 +12,7 @@
 //! takes the lifecycle table's own write path rather than the command queue. See
 //! its docs for the per-arm timing.
 
-use acacia_ecs::Entity;
+use acacia_ecs::{Entity, WorldAccess};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
@@ -49,15 +49,19 @@ impl ScriptCtx {
         if let Some(view) = self.declared_view() {
             view.structural_violation("instantiate", INSTANTIATE_GUIDANCE);
         }
-        let cell = self.world_cell();
+        let world = self.world_ptr();
         // SAFETY: exclusive callback dispatch keeps the world structurally
         // stable until deferred commands flush after the callback.
-        let status = unsafe { script_commands::preflight_recursive_clone_cell(cell, prototype) };
+        let status = unsafe {
+            WorldAccess::with_raw(world, |world| {
+                script_commands::preflight_recursive_clone_cell(world, prototype)
+            })
+        };
         if status != StatusCode::Ok {
             return Err(status);
         }
         // SAFETY: the exclusive context owns entity-allocator access.
-        let root = unsafe { cell.reserve_entity() };
+        let root = unsafe { WorldAccess::with_raw(world, |world| world.reserve_entity()) };
         self.enqueue(CoreCommand::CloneRecursiveInto {
             source: prototype,
             root,

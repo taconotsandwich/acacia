@@ -8,7 +8,7 @@
 //! case-sensitive first match over `Name`-bearing entities. The engine has no
 //! hierarchical *path* lookup, so "path-or-name" reduces to a name.
 
-use acacia_ecs::{Children, Entity, Name, Parent};
+use acacia_ecs::{Children, Entity, Name, Parent, WorldAccess};
 
 use super::ScriptCtx;
 use crate::reference::NodeRef;
@@ -36,12 +36,18 @@ impl ScriptCtx {
         match self.declared_view() {
             None => {
                 // SAFETY: exclusive callback dispatch freezes structural maps.
-                unsafe { self.world_cell().lookup_by_id(node_ref.uuid()) }
+                unsafe {
+                    WorldAccess::with_raw(self.world_ptr(), |world| {
+                        world.lookup_by_id(node_ref.uuid())
+                    })
+                }
             }
             // SAFETY: the authored-id map is frozen for this parallel window under
             // the node's widened `world_structural_allocation_read`; the cell
             // wraps the live world and forms no `&World`.
-            Some(view) => unsafe { view.cell.lookup_by_id(node_ref.uuid()) },
+            Some(view) => unsafe {
+                WorldAccess::with_raw(view.world, |world| world.lookup_by_id(node_ref.uuid()))
+            },
         }
     }
 
@@ -79,24 +85,26 @@ impl ScriptCtx {
         let id = self.resolve::<Name>()?;
         match self.declared_view() {
             None => unsafe {
-                self.world_cell()
-                    .archetypes()
-                    .tables_iter()
-                    .filter(|table| table.has_component(id))
-                    .flat_map(|table| {
-                        table
-                            .entities()
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(row, entity)| {
-                                let ptr = table.column_raw_parts(id)?.0;
-                                let value = &*ptr.cast::<Name>().add(row);
-                                (value.0 == name).then_some(*entity)
-                            })
-                    })
-                    .min_by_key(|entity| entity.index())
+                WorldAccess::with_raw(self.world_ptr(), |world| {
+                    world
+                        .archetypes()
+                        .tables_iter()
+                        .filter(|table| table.has_component(id))
+                        .flat_map(|table| {
+                            table
+                                .entities()
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(row, entity)| {
+                                    let ptr = table.column_raw_parts(id)?.0;
+                                    let value = &*ptr.cast::<Name>().add(row);
+                                    (value.0 == name).then_some(*entity)
+                                })
+                        })
+                        .min_by_key(|entity| entity.index())
+                })
             },
-            // SAFETY: `self.cell` wraps the live world and `id` is the host `Name`
+            // SAFETY: the view points to the live world and `id` is the host `Name`
             // column; `find_named` gates `read(Name)` before touching it.
             Some(view) => unsafe { view.find_named(id, name) },
         }

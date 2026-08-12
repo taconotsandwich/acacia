@@ -11,14 +11,14 @@ use crate::query::filter::QueryFilter;
 use crate::query::iter::QueryIter;
 use crate::query::state::QueryState;
 use crate::world::World;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 // ---------------------------------------------------------------------------
 // Query<'w, Q, F> -- component query parameter
 // ---------------------------------------------------------------------------
 
 pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
-    world: UnsafeWorldCell<'w>,
+    world: WorldAccess<'w>,
     /// When running inside a system, this holds the cached list of matched
     /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
     /// outside systems set this to `None` and scan active archetypes.
@@ -218,10 +218,7 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
         access.merge(&filter_access);
     }
 
-    unsafe fn get_param<'w>(
-        state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
+    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         // SAFETY: we only read archetypes metadata, no component data.
         state
             .query_state

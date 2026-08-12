@@ -274,7 +274,7 @@ fn fixed_update_interleaved_with_other_phases() {
 #[test]
 fn delayed_destroy_ticked_during_update_phase() {
     use crate::command::{CommandQueue, Commands};
-    use crate::world_cell::UnsafeWorldCell;
+    use crate::world_access::WorldAccess;
 
     let mut world = World::new();
     let e = world.spawn();
@@ -282,7 +282,7 @@ fn delayed_destroy_ticked_during_update_phase() {
     // Queue a 0.05 s delayed destroy.
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 0.05);
     }

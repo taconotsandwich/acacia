@@ -134,7 +134,7 @@ fn assert_world_structural_allocation_write() {
     });
 }
 
-/// A raw-pointer wrapper that provides unchecked access to `World` internals.
+/// A scheduler-scoped capability for projecting declared world access.
 ///
 /// The scheduler guarantees non-aliasing by analyzing the `Access` declared by
 /// each system. Systems use this to extract their parameters without holding
@@ -143,48 +143,41 @@ fn assert_world_structural_allocation_write() {
 /// In debug builds, resource access is validated against the system's declared
 /// `Access` via a thread-local. Undeclared accesses will panic.
 ///
-/// # Safety
-///
-/// The caller must ensure that no two concurrent accesses alias. The
-/// `UnsafeWorldCell` does NOT enforce this; the scheduler must.
+/// Systems normally receive this from the scheduler through
+/// [`System::run_unsafe`](crate::System::run_unsafe). Unsafe constructors exist
+/// for exclusive hosts and FFI adapters that uphold the same scoped contract.
 #[derive(Copy, Clone)]
-pub struct UnsafeWorldCell<'w> {
+pub struct WorldAccess<'w> {
     world: *mut World,
     _marker: PhantomData<&'w World>,
 }
 
-impl<'w> UnsafeWorldCell<'w> {
-    /// Create an `UnsafeWorldCell` from a mutable reference.
+impl<'w> WorldAccess<'w> {
+    /// Mint a capability from exclusive world access.
     ///
-    /// # Safety
-    ///
-    /// The caller must ensure that the returned `UnsafeWorldCell` is not used
-    /// to create aliasing mutable references.
-    pub unsafe fn new(world: &'w mut World) -> Self {
+    /// Every projection that can create references remains unsafe and carries
+    /// its own non-aliasing contract.
+    pub fn from_world(world: &'w mut World) -> Self {
         Self {
             world: world as *mut World,
             _marker: PhantomData,
         }
     }
 
-    /// Get a shared reference to the underlying `World`.
+    /// Run `operation` with a capability scoped to this call.
     ///
     /// # Safety
     ///
-    /// The caller must not create aliasing mutable references to the `World`
-    /// or any data reachable through it.
-    pub unsafe fn world(&self) -> &'w World {
-        &*self.world
-    }
-
-    /// Get an exclusive reference to the underlying `World`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no other references (shared or mutable) to the
-    /// `World` or its contents exist.
-    pub unsafe fn world_mut(&self) -> &'w mut World {
-        &mut *self.world
+    /// `world` must point to a live `World`, and the caller must uphold the
+    /// capability's non-aliasing contract for every projection in `operation`.
+    pub unsafe fn with_raw<R>(
+        world: *mut World,
+        operation: impl for<'scope> FnOnce(WorldAccess<'scope>) -> R,
+    ) -> R {
+        operation(Self {
+            world,
+            _marker: PhantomData,
+        })
     }
 
     /// Reserve an entity handle without creating `&mut World`.
@@ -289,26 +282,15 @@ impl<'w> UnsafeWorldCell<'w> {
         unsafe { (&*self.world).next_change_cursor() }
     }
 
-    /// The raw `World` pointer this cell wraps.
+    /// The raw `World` pointer this capability wraps.
     ///
     /// Safe to obtain (it dereferences nothing); any use is `unsafe` and bound
-    /// by this cell's aliasing contract.
+    /// by this capability's aliasing contract.
     pub fn world_ptr(&self) -> *mut World {
         self.world
     }
 
-    /// Wrap a raw `World` pointer as a cell with an unconstrained lifetime.
-    ///
-    /// This is the raw counterpart to [`new`](Self::new), for callers that hold
-    /// a `*mut World` under their own aliasing discipline (e.g. the native
-    /// script context, which stores the pointer across an ABI boundary).
-    ///
-    /// # Safety
-    ///
-    /// `world` must point to a valid, live `World` for the whole `'w` the caller
-    /// chooses, and the caller must uphold the same non-aliasing contract
-    /// [`new`](Self::new) requires.
-    pub unsafe fn new_raw(world: *mut World) -> Self {
+    pub(crate) unsafe fn from_raw(world: *mut World) -> Self {
         Self {
             world,
             _marker: PhantomData,
@@ -530,11 +512,10 @@ impl<'w> UnsafeWorldCell<'w> {
     }
 }
 
-// SAFETY: UnsafeWorldCell is Send+Sync because the scheduler guarantees
-// non-aliasing. The raw pointer is never shared across threads without
-// proper synchronization.
-unsafe impl Send for UnsafeWorldCell<'_> {}
-unsafe impl Sync for UnsafeWorldCell<'_> {}
+// SAFETY: only the scheduler and exclusive ECS entry points mint capabilities;
+// their declared access graph guarantees non-aliasing across workers.
+unsafe impl Send for WorldAccess<'_> {}
+unsafe impl Sync for WorldAccess<'_> {}
 
 #[cfg(test)]
 mod tests {
@@ -558,7 +539,7 @@ mod tests {
         let access = Access::new();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let _ = unsafe { cell.reserve_entity() };
     }
 
@@ -571,7 +552,7 @@ mod tests {
         access.add_world_structural_allocation_write();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let entity = unsafe { cell.reserve_entity() };
         assert!(world.is_alive(entity));
     }
@@ -585,7 +566,7 @@ mod tests {
         access.add_entity_allocator_write();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let _ = unsafe { cell.reserve_entity() };
     }
 
@@ -612,7 +593,7 @@ mod tests {
         #[cfg(debug_assertions)]
         let _guard = DebugAccessGuard;
 
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         assert_eq!(
             unsafe { cell.get_component::<Position>(entity) },
             Some(&Position(7))
@@ -642,7 +623,7 @@ mod tests {
         #[cfg(debug_assertions)]
         let _guard = DebugAccessGuard;
 
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let ptr = unsafe {
             cell.get_component_ptr_mut_by_id(entity, ComponentTypeId::of::<Position>())
                 .expect("position must exist")

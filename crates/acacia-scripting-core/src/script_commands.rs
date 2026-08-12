@@ -303,7 +303,7 @@ pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> S
 /// `world` must wrap a live, structurally stable world for the call.
 #[doc(hidden)]
 pub unsafe fn preflight_recursive_clone_cell(
-    world: acacia_ecs::UnsafeWorldCell<'_>,
+    world: acacia_ecs::WorldAccess<'_>,
     source: Entity,
 ) -> StatusCode {
     if !unsafe { world.is_alive(source) } {

@@ -2,7 +2,7 @@ use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases_wit
 use acacia_core::Entity;
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::Component;
-use acacia_ecs::{UnsafeWorldCell, World};
+use acacia_ecs::{World, WorldAccess};
 use acacia_scripting_core::script_commands::{push_command, take_commands, CoreCommand};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::types::{FfiQuat, FfiTransform3D, FfiVec3};
@@ -164,7 +164,7 @@ fn marker_world_insert_batch(fixture: &mut StructuralFixture) {
 
 fn marker_commands_scalar(fixture: &mut StructuralFixture) {
     {
-        let world = unsafe { UnsafeWorldCell::new(&mut fixture.world) };
+        let world = WorldAccess::from_world(&mut fixture.world);
         let mut commands = Commands::new(&mut fixture.commands, world);
         for entity in fixture.entities.iter().copied() {
             commands.insert(entity, StructuralMarker);
@@ -172,7 +172,7 @@ fn marker_commands_scalar(fixture: &mut StructuralFixture) {
     }
     assert!(fixture.commands.apply(&mut fixture.world));
     {
-        let world = unsafe { UnsafeWorldCell::new(&mut fixture.world) };
+        let world = WorldAccess::from_world(&mut fixture.world);
         let mut commands = Commands::new(&mut fixture.commands, world);
         for entity in fixture.entities.iter().copied() {
             commands.remove::<StructuralMarker>(entity);
@@ -183,7 +183,7 @@ fn marker_commands_scalar(fixture: &mut StructuralFixture) {
 
 fn marker_commands_batch(fixture: &mut StructuralFixture) {
     {
-        let world = unsafe { UnsafeWorldCell::new(&mut fixture.world) };
+        let world = WorldAccess::from_world(&mut fixture.world);
         let mut commands = Commands::new(&mut fixture.commands, world);
         commands.insert_batch(
             fixture
@@ -195,7 +195,7 @@ fn marker_commands_batch(fixture: &mut StructuralFixture) {
     }
     assert!(fixture.commands.apply(&mut fixture.world));
     {
-        let world = unsafe { UnsafeWorldCell::new(&mut fixture.world) };
+        let world = WorldAccess::from_world(&mut fixture.world);
         let mut commands = Commands::new(&mut fixture.commands, world);
         commands.remove_batch::<StructuralMarker, _>(fixture.entities.iter().copied());
     }

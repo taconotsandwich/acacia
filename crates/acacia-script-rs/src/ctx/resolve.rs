@@ -95,7 +95,7 @@ impl ComponentIds {
     ///
     /// The registry is the only thing name resolution needs, so this takes it
     /// directly rather than a `&World`: the declared-access context projects the
-    /// registry out of an `UnsafeWorldCell` (no `&World`), while the exclusive
+    /// registry out of a `WorldAccess` (no `&World`), while the exclusive
     /// context passes `world.component_registry()` - both hit the same seam.
     pub(crate) fn resolve_in<T: Component>(
         &self,

@@ -69,7 +69,7 @@
 //!
 //! # Soundness
 //!
-//! A declared node reaches the world only through a gated [`UnsafeWorldCell`]
+//! A declared node reaches the world only through a gated [`WorldAccess`]
 //! projection ([`crate::ctx::ScriptCtx`]'s declared arm): it forms no `&World` /
 //! `&mut World`, borrows exactly the declared columns/resources plus the implicit
 //! `&mut self` column, and the scheduler guarantees no conflicting worker runs
@@ -90,9 +90,7 @@ mod install;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use acacia_ecs::{
-    Access, ComponentTypeId, DisabledByParent, Entity, System, UnsafeWorldCell, World,
-};
+use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::abi::CallbackThunk;
@@ -200,7 +198,7 @@ impl System for DeclaredScriptNode {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
         // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.
@@ -272,7 +270,7 @@ impl DeclaredScriptNode {
     /// declared write column); `seams` is live.
     unsafe fn run_update(
         &self,
-        cell: UnsafeWorldCell<'_>,
+        cell: WorldAccess<'_>,
         seams: &ScriptSeams,
         timing: FrameTiming,
     ) -> Vec<DeferredStateWrite> {
@@ -395,7 +393,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
-    unsafe fn run_tick(&self, cell: UnsafeWorldCell<'_>, seams: &ScriptSeams, timing: FrameTiming) {
+    unsafe fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;
         };
@@ -447,7 +445,7 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` declares
     /// `world_structural_allocation_read`, serializing this node against any
     /// structural writer, so no table moves under the scan.
-    unsafe fn column_entities(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
+    unsafe fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
         let mut entities = Vec::new();
         // SAFETY: a shared projection of the archetype set, immutable during the
         // parallel window (declared structural read; a structural writer would be
@@ -468,7 +466,7 @@ impl DeclaredScriptNode {
     ///
     /// As [`Self::column_entities`], plus `self.access` declares reads of the two
     /// hierarchy-gate columns.
-    unsafe fn active_instances(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
+    unsafe fn active_instances(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
         // SAFETY: forwarded from this method's contract.
         let mut entities = unsafe { self.column_entities(cell) };
         // SAFETY: liveness/gate reads are declared; see `is_active`.
@@ -484,7 +482,7 @@ impl DeclaredScriptNode {
     ///
     /// `cell` wraps the live world; `self.access` declares `entity_allocator_read`
     /// and reads of `self.disabled_cid` / `self.dbp_cid`.
-    unsafe fn is_active(&self, cell: UnsafeWorldCell<'_>, entity: Entity) -> bool {
+    unsafe fn is_active(&self, cell: WorldAccess<'_>, entity: Entity) -> bool {
         // SAFETY: `entity_allocator_read` is declared, serializing against any
         // allocator writer, so reading the allocator through the cell is sound.
         if !unsafe { cell.is_alive(entity) } {
@@ -525,7 +523,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// `cell` wraps the live world; `entity_allocator_read` is declared.
-    unsafe fn mark_all_started(&self, cell: UnsafeWorldCell<'_>, active: &[Entity]) {
+    unsafe fn mark_all_started(&self, cell: WorldAccess<'_>, active: &[Entity]) {
         let mut started = self.lock_started();
         // SAFETY: `entity_allocator_read` is declared (see `is_active`).
         started.retain(|&e| unsafe { cell.is_alive(e) });

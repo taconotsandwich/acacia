@@ -1,6 +1,6 @@
 use crate::query::access::Access;
 use crate::world::World;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 use super::param::SystemParam;
 
@@ -9,19 +9,19 @@ pub trait System: Send + Sync {
     fn name(&self) -> &str;
     fn access(&self) -> &Access;
 
-    /// Run the system using an UnsafeWorldCell (for the scheduler).
+    /// Run the system using a `WorldAccess` (for the scheduler).
     ///
     /// # Safety
     ///
     /// The caller must guarantee that no other system is concurrently
     /// accessing the same data.
-    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>);
+    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>);
 
     /// Run the system with exclusive world access.
     fn run(&mut self, world: &mut World) {
         // SAFETY: we hold &mut World, so exclusive access is guaranteed.
         unsafe {
-            let cell = UnsafeWorldCell::new(world);
+            let cell = WorldAccess::from_world(world);
             self.run_unsafe(cell);
         }
     }
@@ -79,7 +79,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            unsafe fn run_unsafe(&mut self, _world: UnsafeWorldCell<'_>) {
+            unsafe fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
                 (self.func)();
             }
 
@@ -125,7 +125,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+            unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
                 let state = self.state.as_mut().expect("system not initialized");
                 {
                     let ($($name,)+) = &mut *state;

@@ -220,7 +220,7 @@ fn exclusive_callback_context_rejects_its_own_script_row() {
 
 #[test]
 fn declared_callback_context_rejects_its_own_script_row() {
-    use acacia_ecs::{Access, UnsafeWorldCell};
+    use acacia_ecs::{Access, WorldAccess};
 
     let mut world = World::new();
     let health_id = register_script::<Health>(&mut world, "test_game::Health");
@@ -230,7 +230,7 @@ fn declared_callback_context_rejects_its_own_script_row() {
     access.add_component_write(health_id);
     let seams = ScriptSeams::default();
     // SAFETY: the world, access, seams, and cell remain live for the context.
-    let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let mut ctx = unsafe {
         ScriptCtx::new_declared(
             entity,
@@ -514,7 +514,7 @@ fn set_script_enabled_outside_a_dispatch_panics() {
 // logs the panic) lets us read the panic payload back and pin its exact text -
 // the single diagnostic authors see when a declared script reaches out of view.
 mod violation_diagnostics {
-    use acacia_ecs::{Access, Component, UnsafeWorldCell, World};
+    use acacia_ecs::{Access, Component, World, WorldAccess};
 
     use super::super::ScriptCtx;
     use super::ScriptSeams;
@@ -563,7 +563,7 @@ mod violation_diagnostics {
 
         // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive `ctx`,
         // and nothing else touches `world` while the cell is held.
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,
@@ -599,7 +599,7 @@ mod violation_diagnostics {
         let mut access = Access::new();
         access.add_component_read(pos);
         let seams = ScriptSeams::default();
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,
@@ -633,7 +633,7 @@ mod violation_diagnostics {
 
         let access = Access::new();
         let seams = ScriptSeams::default();
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,

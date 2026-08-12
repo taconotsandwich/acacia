@@ -4,7 +4,7 @@ use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use acacia_ecs::query::access::Access;
 use acacia_ecs::system::function_system::System;
 use acacia_ecs::world::World;
-use acacia_ecs::world_cell::UnsafeWorldCell;
+use acacia_ecs::world_access::WorldAccess;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_control_dispatch::ManagedControlPacket;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleDescriptor;
@@ -52,7 +52,7 @@ impl System for ManagedDeclaredEventSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
         let frame = unsafe {
             world
                 .get_resource::<ManagedLifecycleEventFrame>()
