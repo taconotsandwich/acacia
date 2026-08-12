@@ -429,7 +429,7 @@ public sealed partial class Camera3D : Component3D
     /// The ray origin lies on the near plane; the direction is normalized and points
     /// into the world. The screen center is (viewportWidth / 2, viewportHeight / 2).
     /// </summary>
-    public Ray ScreenPointToRay(System.Numerics.Vector2 screenPoint, float viewportWidth, float viewportHeight)
+    public Ray3D ScreenPointToRay(System.Numerics.Vector2 screenPoint, float viewportWidth, float viewportHeight)
     {
         RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
         RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
@@ -442,7 +442,7 @@ public sealed partial class Camera3D : Component3D
             ThrowIfFailed(
                 NativeMethods.acacia_camera3d_screen_point_to_ray(Entity.Inner, screenPoint.X, screenPoint.Y, viewportWidth, viewportHeight, (nint)(&_origin), (nint)(&_direction)),
                 "failed to build Camera3D picking ray");
-            return new Ray(
+            return new Ray3D(
                 new System.Numerics.Vector3(_origin.X, _origin.Y, _origin.Z),
                 new System.Numerics.Vector3(_direction.X, _direction.Y, _direction.Z));
         }

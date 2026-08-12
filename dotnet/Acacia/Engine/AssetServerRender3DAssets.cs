@@ -27,7 +27,7 @@ public sealed class MeshAsset : Asset
         "MeshAsset is not loaded.");
 
     /// <summary>Axis-aligned mesh bounds.</summary>
-    public unsafe Bounds Bounds
+    public unsafe Bounds3D Bounds
     {
         get
         {
@@ -42,7 +42,7 @@ public sealed class MeshAsset : Asset
             RuntimeReferenceGuards.RequireFinite(max, "MeshAsset.Bounds.Max");
             if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
                 throw new InvalidOperationException("MeshAsset bounds min must be less than or equal to max.");
-            return new Bounds((min + max) * 0.5f, max - min);
+            return new Bounds3D((min + max) * 0.5f, max - min);
         }
     }
 }

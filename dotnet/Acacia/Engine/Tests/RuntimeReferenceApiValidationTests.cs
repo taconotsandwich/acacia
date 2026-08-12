@@ -171,14 +171,14 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void Bounds_RejectsInvalidGeometry()
+    public void Bounds3D_RejectsInvalidGeometry()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+            new Bounds3D(new Vector3(float.NaN, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+            new Bounds3D(Vector3.Zero, new Vector3(1f, -1f, 1f)));
 
-        var bounds = new Bounds(Vector3.Zero, Vector3.One);
+        var bounds = new Bounds3D(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(new Vector3(float.NaN, 0f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(-2f));

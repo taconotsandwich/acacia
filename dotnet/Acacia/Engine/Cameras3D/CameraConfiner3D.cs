@@ -11,10 +11,10 @@ public sealed partial class CameraConfiner3D : AcaciaScript3D, ILateUpdate
     {
         Transform3D.WorldPosition = Clamp(
             Transform3D.WorldPosition,
-            new Bounds(BoundsCenter, BoundsSize));
+            new Bounds3D(BoundsCenter, BoundsSize));
     }
 
-    internal static Vector3 Clamp(Vector3 position, Bounds bounds)
+    internal static Vector3 Clamp(Vector3 position, Bounds3D bounds)
     {
         RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         RuntimeReferenceGuards.RequireFinite(bounds.Center, $"{nameof(bounds)}.{nameof(bounds.Center)}");

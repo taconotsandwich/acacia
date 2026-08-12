@@ -30,7 +30,7 @@ public static class Physics3D
     }
 
     public static bool Raycast(
-        Ray ray,
+        Ray3D ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -66,7 +66,7 @@ public static class Physics3D
     }
 
     public static PhysicsHit3D[] RaycastAll(
-        Ray ray,
+        Ray3D ray,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
         RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
@@ -120,7 +120,7 @@ public static class Physics3D
     }
 
     public static unsafe int Raycast(
-        Ray ray,
+        Ray3D ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>

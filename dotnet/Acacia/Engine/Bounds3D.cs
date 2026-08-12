@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>An axis-aligned bounding box defined by center and extents.</summary>
-public struct Bounds : IEquatable<Bounds>
+public struct Bounds3D : IEquatable<Bounds3D>
 {
     /// <summary>The center of the bounding box.</summary>
     public Vector3 Center;
@@ -11,7 +11,7 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>The half-size of the bounding box along each axis.</summary>
     public Vector3 Extents;
 
-    public Bounds(Vector3 center, Vector3 size)
+    public Bounds3D(Vector3 center, Vector3 size)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireFinite(size, nameof(size));
@@ -34,7 +34,7 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Returns true if the point is inside the bounding box.</summary>
     public bool Contains(Vector3 point)
     {
-        Validate(this, nameof(Bounds));
+        Validate(this, nameof(Bounds3D));
         RuntimeReferenceGuards.RequireFinite(point, nameof(point));
         var min = Min;
         var max = Max;
@@ -44,9 +44,9 @@ public struct Bounds : IEquatable<Bounds>
     }
 
     /// <summary>Returns true if this bounding box overlaps another.</summary>
-    public bool Intersects(Bounds other)
+    public bool Intersects(Bounds3D other)
     {
-        Validate(this, nameof(Bounds));
+        Validate(this, nameof(Bounds3D));
         Validate(other, nameof(other));
         var aMin = Min; var aMax = Max;
         var bMin = other.Min; var bMax = other.Max;
@@ -58,7 +58,7 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Grows the bounds to include the given point.</summary>
     public void Encapsulate(Vector3 point)
     {
-        Validate(this, nameof(Bounds));
+        Validate(this, nameof(Bounds3D));
         RuntimeReferenceGuards.RequireFinite(point, nameof(point));
         var min = Vector3.Min(Min, point);
         var max = Vector3.Max(Max, point);
@@ -67,7 +67,7 @@ public struct Bounds : IEquatable<Bounds>
     }
 
     /// <summary>Grows the bounds to include another bounding box.</summary>
-    public void Encapsulate(Bounds other)
+    public void Encapsulate(Bounds3D other)
     {
         Validate(other, nameof(other));
         Encapsulate(other.Min);
@@ -77,7 +77,7 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Expands the bounds by the given amount in each direction.</summary>
     public void Expand(float amount)
     {
-        Validate(this, nameof(Bounds));
+        Validate(this, nameof(Bounds3D));
         RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
         var next = Extents + new Vector3(amount * 0.5f);
         if (next.X < 0f || next.Y < 0f || next.Z < 0f)
@@ -85,15 +85,15 @@ public struct Bounds : IEquatable<Bounds>
         Extents = next;
     }
 
-    public bool Equals(Bounds other) => Center == other.Center && Extents == other.Extents;
-    public override bool Equals(object? obj) => obj is Bounds b && Equals(b);
+    public bool Equals(Bounds3D other) => Center == other.Center && Extents == other.Extents;
+    public override bool Equals(object? obj) => obj is Bounds3D b && Equals(b);
     public override int GetHashCode() => HashCode.Combine(Center, Extents);
-    public override string ToString() => $"Bounds(Center={Center}, Extents={Extents})";
+    public override string ToString() => $"Bounds3D(Center={Center}, Extents={Extents})";
 
-    public static bool operator ==(Bounds left, Bounds right) => left.Equals(right);
-    public static bool operator !=(Bounds left, Bounds right) => !left.Equals(right);
+    public static bool operator ==(Bounds3D left, Bounds3D right) => left.Equals(right);
+    public static bool operator !=(Bounds3D left, Bounds3D right) => !left.Equals(right);
 
-    private static void Validate(Bounds bounds, string name)
+    private static void Validate(Bounds3D bounds, string name)
     {
         RuntimeReferenceGuards.RequireFinite(bounds.Center, $"{name}.{nameof(Center)}");
         RuntimeReferenceGuards.RequireFinite(bounds.Extents, $"{name}.{nameof(Extents)}");

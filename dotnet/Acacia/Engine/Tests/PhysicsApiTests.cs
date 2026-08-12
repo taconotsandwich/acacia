@@ -70,7 +70,7 @@ public class PhysicsApiTests
             typeof(Physics3D),
             nameof(Physics3D.Raycast),
             typeof(bool),
-            typeof(Ray),
+            typeof(Ray3D),
             typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
             typeof(PhysicsQuery3D));
@@ -89,7 +89,7 @@ public class PhysicsApiTests
             typeof(Physics3D),
             nameof(Physics3D.Raycast),
             typeof(int),
-            typeof(Ray),
+            typeof(Ray3D),
             typeof(Span<PhysicsHit3D>),
             typeof(float),
             typeof(PhysicsQuery3D));
