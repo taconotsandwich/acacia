@@ -299,33 +299,4 @@ fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Opti
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const WEBM: &[u8] = include_bytes!("decode/fixtures/tiny_av1_opus.webm");
-
-    #[test]
-    fn streams_to_clock_and_reseeks_backward() {
-        let clip = Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"));
-        let mut stream = StreamState::for_clip(clip).expect("stream opens");
-
-        let first = stream.frame_at(0.0).expect("decode").expect("first frame");
-        let first_pts = first.pts;
-        let first_revision = stream.revision();
-
-        let mut advanced = false;
-        for step in 1..=20 {
-            if let Some(frame) = stream.frame_at(f64::from(step) * 0.02).expect("decode") {
-                advanced |= frame.pts > first_pts + 1e-6;
-            }
-        }
-        assert!(advanced, "clock advances decoded frames");
-        assert!(stream.revision() > first_revision);
-
-        let restart = stream
-            .frame_at(0.0)
-            .expect("reseek")
-            .expect("first frame again");
-        assert!((restart.pts - first_pts).abs() < 1e-6);
-    }
-}
+mod tests;
