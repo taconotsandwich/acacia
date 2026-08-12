@@ -1,4 +1,9 @@
-use std::fmt;
+use alloc::borrow::ToOwned;
+use alloc::collections::btree_map;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::{self, Vec};
+use core::fmt;
 
 use serde::de::{
     self, DeserializeSeed, Deserializer, EnumAccess, Error as _, IntoDeserializer, MapAccess,
@@ -208,7 +213,7 @@ impl<'de> Deserializer<'de> for Value {
 }
 
 struct ValueSeqAccess {
-    values: std::vec::IntoIter<Value>,
+    values: vec::IntoIter<Value>,
 }
 
 impl<'de> SeqAccess<'de> for ValueSeqAccess {
@@ -230,7 +235,7 @@ impl<'de> SeqAccess<'de> for ValueSeqAccess {
 }
 
 struct ValueMapAccess {
-    values: std::collections::btree_map::IntoIter<String, Value>,
+    values: btree_map::IntoIter<String, Value>,
     next_value: Option<Value>,
 }
 

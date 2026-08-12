@@ -1,6 +1,9 @@
-use std::collections::BTreeMap;
-use std::fmt;
-use std::ops::{Index, IndexMut};
+use alloc::borrow::ToOwned;
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt;
+use core::ops::{Index, IndexMut};
 
 use serde::de::DeserializeOwned;
 #[cfg(any(feature = "authoring", test))]
@@ -309,6 +312,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use serde::Deserialize;
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
