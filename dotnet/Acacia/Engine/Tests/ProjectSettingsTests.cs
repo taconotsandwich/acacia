@@ -185,8 +185,8 @@ public partial class ProjectSettingsTests
     {
         var s = new AcaciaRenderer3DAsset();
 
-        Assert.Equal(AcaciaRenderer3DPath.Forward, s.rendering_path);
-        Assert.Equal(AcaciaRenderer3DPath.Forward, s.RenderingPath);
+        Assert.Equal(AcaciaRendererPath3D.Forward, s.rendering_path);
+        Assert.Equal(AcaciaRendererPath3D.Forward, s.RenderingPath);
         Assert.Equal(1.0f, s.render_scale, 5);
         Assert.Equal(1.0f, s.RenderScale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
@@ -209,7 +209,7 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            RenderingPath = AcaciaRendererPath3D.Deferred,
             RenderScale = 0.5f,
             HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
             LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
@@ -221,7 +221,7 @@ public partial class ProjectSettingsTests
             AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
             AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId));
 
-        Assert.Equal(AcaciaRenderer3DPath.Deferred, s.rendering_path);
+        Assert.Equal(AcaciaRendererPath3D.Deferred, s.rendering_path);
         Assert.Equal(0.5f, s.render_scale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
         Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
@@ -257,11 +257,11 @@ public partial class ProjectSettingsTests
     }
 
     [Theory]
-    [InlineData(AcaciaRenderer3DPath.Forward, 0)]
-    [InlineData(AcaciaRenderer3DPath.ForwardPlus, 1)]
-    [InlineData(AcaciaRenderer3DPath.Deferred, 2)]
+    [InlineData(AcaciaRendererPath3D.Forward, 0)]
+    [InlineData(AcaciaRendererPath3D.ForwardPlus, 1)]
+    [InlineData(AcaciaRendererPath3D.Deferred, 2)]
     public void AcaciaRenderer3DAsset_PipelineConfigPayloadEmitsRenderingPath(
-        AcaciaRenderer3DPath path, int expected)
+        AcaciaRendererPath3D path, int expected)
     {
         var s = new AcaciaRenderer3DAsset { RenderingPath = path };
 
@@ -557,7 +557,7 @@ public partial class ProjectSettingsTests
         var compositeId = AssetId.New();
         LoadDataAsset(
             render2dId.ToString(),
-            "type = \"AcaciaRender2DFeature\"");
+            "type = \"AcaciaRenderFeature2D\"");
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 1");

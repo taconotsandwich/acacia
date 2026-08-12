@@ -53,7 +53,7 @@ enabled = [{packages}]
         asset_entry(
             RENDER2D_FEATURE_ID,
             "rendering/feature_render2d.acaciadata",
-            "AcaciaRender2DFeature"
+            "AcaciaRenderFeature2D"
         ),
         asset_entry(
             UI_OVERLAY_FEATURE_ID,
@@ -90,7 +90,7 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/feature_render2d.acaciadata",
-        "type = \"AcaciaRender2DFeature\"\norder = 10\n",
+        "type = \"AcaciaRenderFeature2D\"\norder = 10\n",
     );
     write_settings_file(
         project_dir,

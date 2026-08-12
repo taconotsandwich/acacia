@@ -287,7 +287,7 @@ feature_assets = ["render", "overlay"]
 "#,
         );
         let config = compile_authored_renderer(&renderer, |reference| match reference {
-            "render" => Ok(table("type = \"AcaciaRender2DFeature\"\norder = 10")),
+            "render" => Ok(table("type = \"AcaciaRenderFeature2D\"\norder = 10")),
             "overlay" => Ok(table("type = \"AcaciaUiOverlayFeature\"\norder = 20")),
             _ => unreachable!(),
         })

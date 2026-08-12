@@ -14,7 +14,7 @@ public partial class ProjectSettingsTests
         var compositeId = AssetId.New();
         LoadDataAsset(
             render2dId.ToString(),
-            "type = \"AcaciaRender2DFeature\"");
+            "type = \"AcaciaRenderFeature2D\"");
         LoadDataAsset(
             worldUiId.ToString(),
             "type = \"AcaciaUiWorldSpaceFeature\"\norder = 1");
@@ -36,7 +36,7 @@ public partial class ProjectSettingsTests
         var render2dId = AssetId.New();
         LoadDataAsset(
             render2dId.ToString(),
-            "type = \"AcaciaRender2DFeature\"");
+            "type = \"AcaciaRenderFeature2D\"");
         var s = new AcaciaRenderer3DAsset
         {
             feature_assets = new[] { render2dId.ToString() },
@@ -83,7 +83,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
+            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -113,12 +113,12 @@ public partial class ProjectSettingsTests
 
         var missing = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
+            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
         var wrongOrder = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.ForwardPlus,
+            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() },
         };
 
@@ -141,7 +141,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -161,7 +161,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -314,7 +314,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRenderer3DAsset
         {
-            rendering_path = AcaciaRenderer3DPath.Deferred,
+            rendering_path = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { gbufferId.ToString(), lightingId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -391,7 +391,7 @@ public partial class ProjectSettingsTests
 
         var valid = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), decalId.ToString(),
@@ -403,7 +403,7 @@ public partial class ProjectSettingsTests
 
         var invalid = new AcaciaRenderer3DAsset
         {
-            RenderingPath = AcaciaRenderer3DPath.Deferred,
+            RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), deferredId.ToString(),
@@ -500,7 +500,7 @@ public partial class ProjectSettingsTests
             new AcaciaColorGradingFeature(),
             new AcaciaAntiAliasingFeature(),
             new AcaciaTonemapFeature(),
-            new AcaciaRender2DFeature(),
+            new AcaciaRenderFeature2D(),
             new AcaciaUiOverlayFeature(),
             new AcaciaUiScreenCameraFeature(),
             new AcaciaUiWorldSpaceFeature(),
@@ -556,7 +556,7 @@ public partial class ProjectSettingsTests
         Assert.True(new AcaciaColorGradingFeature().IsNativeBacked);
         Assert.True(new AcaciaAntiAliasingFeature().IsNativeBacked);
         Assert.True(new AcaciaTonemapFeature().IsNativeBacked);
-        Assert.True(new AcaciaRender2DFeature().IsNativeBacked);
+        Assert.True(new AcaciaRenderFeature2D().IsNativeBacked);
         Assert.True(new AcaciaUiOverlayFeature().IsNativeBacked);
         Assert.True(new AcaciaUiScreenCameraFeature().IsNativeBacked);
         Assert.True(new AcaciaUiWorldSpaceFeature().IsNativeBacked);

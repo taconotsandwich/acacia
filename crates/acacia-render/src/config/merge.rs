@@ -7,7 +7,7 @@ use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
 use super::{PipelineConfig, RendererContext};
 
 /// Authored 3D rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRenderer3DPath` enum.
+/// managed `AcaciaRendererPath3D` enum.
 const RENDERING_PATH_FORWARD: i64 = 0;
 const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
 const RENDERING_PATH_DEFERRED: i64 = 2;

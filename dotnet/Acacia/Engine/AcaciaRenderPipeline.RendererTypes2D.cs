@@ -46,7 +46,7 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
     }
 }
 
-public sealed class AcaciaRender2DFeature : AcaciaRenderer2DFeatureAsset
+public sealed class AcaciaRenderFeature2D : AcaciaRenderer2DFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Render2D;
     public override string DisplayName => "2D Renderer";

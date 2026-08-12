@@ -207,7 +207,7 @@ public class RenderingApiValidationTests
         var renderer = new AcaciaRenderer3DAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (AcaciaRenderer3DPath)255);
+            () => renderer.RenderingPath = (AcaciaRendererPath3D)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(

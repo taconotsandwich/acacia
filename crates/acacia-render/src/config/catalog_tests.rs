@@ -25,7 +25,7 @@ const CANONICAL: &[(&str, &str)] = &[
     ("AcaciaColorGradingFeature", "acacia::color_grading"),
     ("AcaciaTonemapFeature", "acacia::tonemap"),
     ("AcaciaAntiAliasingFeature", "acacia::anti_aliasing"),
-    ("AcaciaRender2DFeature", "acacia::render2d"),
+    ("AcaciaRenderFeature2D", "acacia::render2d"),
     ("AcaciaUiWorldSpaceFeature", "acacia::ui_world_space"),
     ("AcaciaUiScreenCameraFeature", "acacia::ui_screen_camera"),
     ("AcaciaUiOverlayFeature", "acacia::ui_overlay"),
