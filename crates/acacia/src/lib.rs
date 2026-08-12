@@ -61,7 +61,7 @@ pub use acacia_window as window;
 /// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the
 /// rapier-backed [`Physics3DPlugin`] from `acacia-physics3d-rapier`.
 #[cfg(feature = "acacia-physics3d")]
-pub mod physics {
+pub mod physics3d {
     pub use acacia_physics3d::*;
     pub use acacia_physics3d_rapier::Physics3DPlugin;
 }

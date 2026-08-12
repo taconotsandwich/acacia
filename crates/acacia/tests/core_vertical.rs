@@ -9,7 +9,9 @@ use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia::math::Uuid;
 use acacia::mesh::Mesh;
 use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimension, NodePlugin};
-use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
+use acacia::physics3d::{
+    Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D,
+};
 use acacia::render::{RenderGraph, RenderPipeline};
 use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin};
 // Authoring-only round-trip helpers: the facade surface has no `authoring`

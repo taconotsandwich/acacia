@@ -1,7 +1,7 @@
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::math::{Quat, Vec2, Vec3};
-use acacia::physics::{Collider3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
+use acacia::physics3d::{Collider3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
 use acacia::physics2d::{
     Collider2D, Physics2DPlugin, PhysicsWorlds2D, Rigidbody2D, World2DId,
 };

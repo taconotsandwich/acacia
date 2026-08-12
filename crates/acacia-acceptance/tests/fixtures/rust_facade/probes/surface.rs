@@ -24,7 +24,7 @@ use acacia::{
     navigation::NavMesh,
     net::NetPlugin,
     node::NodePlugin,
-    physics::Rigidbody3D,
+    physics3d::Rigidbody3D,
     physics2d::Rigidbody2D,
     post::BloomConfig,
     render::RenderGraph,
