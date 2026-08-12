@@ -17,6 +17,7 @@ use super::super::pipeline_validation::{
 use super::super::{
     device::VulkanDevice,
     instance::VulkanInstance,
+    shader_interfaces::ShaderEntryInterface,
     shader_reflection::{
         NativeShaderEntry, ShaderBinding, ShaderBindingArray, ShaderBindingKey, ShaderBindingType,
     },
@@ -59,6 +60,7 @@ fn entry() -> NativeShaderEntry {
             },
         }],
         sampling_pairs: Vec::new(),
+        interface: ShaderEntryInterface::default(),
     }
 }
 
@@ -193,11 +195,28 @@ fn native_descriptor_limits_count_arrays_with_scalar_bindings() {
     };
 
     assert!(matches!(
-        validate_vulkan_descriptor_limits(&[&array_layout, &scalar_layout], &limits),
+        validate_vulkan_descriptor_limits(&[&array_layout, &scalar_layout], &limits, 0),
         Err(RhiError::LimitExceeded {
             name: "maxPerStageDescriptorUniformBuffers",
             required: 5,
             supported: 4,
+        })
+    ));
+
+    let mut fragment_layout = layout();
+    fragment_layout.entries[0].visibility = ShaderStages::FRAGMENT;
+    let limits = ash::vk::PhysicalDeviceLimits {
+        max_per_stage_descriptor_uniform_buffers: 1,
+        max_descriptor_set_uniform_buffers: 1,
+        max_per_stage_resources: 1,
+        ..Default::default()
+    };
+    assert!(matches!(
+        validate_vulkan_descriptor_limits(&[&fragment_layout], &limits, 1),
+        Err(RhiError::LimitExceeded {
+            name: "maxPerStageResources",
+            required: 2,
+            supported: 1,
         })
     ));
 }
@@ -220,7 +239,7 @@ fn standalone_samplers_do_not_count_as_native_stage_resources() {
         ..Default::default()
     };
 
-    validate_vulkan_descriptor_limits(&[&sampler_layout], &limits)
+    validate_vulkan_descriptor_limits(&[&sampler_layout], &limits, 0)
         .expect("standalone samplers are excluded from maxPerStageResources");
 }
 

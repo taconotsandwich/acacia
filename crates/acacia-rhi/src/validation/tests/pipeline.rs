@@ -1,8 +1,9 @@
 use crate::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendFactor, BufferBindingType,
-    ColorTargetState, ColorWrites, Fact, FragmentState, GraphicsCapabilities, GraphicsFeatures,
-    GraphicsLimits, IndexFormat, PrimitiveTopology, RenderPipelineDescriptor, RhiError,
-    SamplerBindingType, ShaderEntryPointId, ShaderHandle, ShaderStages, StorageTextureAccess,
+    ColorTargetState, ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Fact,
+    FragmentState, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, IndexFormat,
+    PrimitiveTopology, RenderPipelineDescriptor, RhiError, SamplerBindingType, ShaderEntryPointId,
+    ShaderHandle, ShaderStages, StencilFaceState, StencilOperation, StorageTextureAccess,
     TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
     TextureUsages, TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat,
     VertexState, VertexStepMode,
@@ -325,8 +326,10 @@ fn vertex_attribute_count_overflow_is_rejected() {
 
 #[test]
 fn strip_index_format_presence_matches_strip_topology() {
-    let capabilities = capabilities();
+    let mut capabilities = capabilities();
+    advertise_color(&mut capabilities, TextureFormat::Rgba8Unorm);
     let mut descriptor = render_descriptor();
+    descriptor.fragment = Some(color_target(TextureFormat::Rgba8Unorm));
     descriptor.primitive.topology = PrimitiveTopology::TriangleStrip;
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert_invalid(
@@ -359,6 +362,143 @@ fn depth_format_cannot_be_a_color_target() {
     descriptor.fragment = Some(color_target(TextureFormat::Depth32Float));
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert_invalid(error, "color target format is not renderable as color");
+}
+
+#[test]
+fn depth_and_stencil_state_require_matching_aspects_and_fields() {
+    let mut capabilities = capabilities();
+    advertise_color(&mut capabilities, TextureFormat::Stencil8);
+    advertise_color(&mut capabilities, TextureFormat::Depth32Float);
+
+    let mut descriptor = render_descriptor();
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Stencil8,
+        depth_write_enabled: None,
+        depth_compare: Some(CompareFunction::Never),
+        stencil: Default::default(),
+        bias: Default::default(),
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "enabled depth state requires a format with a depth aspect",
+    );
+
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(false),
+        depth_compare: None,
+        stencil: crate::StencilState {
+            front: StencilFaceState {
+                compare: CompareFunction::Never,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        bias: Default::default(),
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "enabled stencil state requires a format with a stencil aspect",
+    );
+
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Stencil8,
+        depth_write_enabled: None,
+        depth_compare: Some(CompareFunction::Always),
+        stencil: Default::default(),
+        bias: Default::default(),
+    });
+    assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
+
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: None,
+        depth_compare: Some(CompareFunction::Always),
+        stencil: Default::default(),
+        bias: Default::default(),
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "depth format requires depth_write_enabled",
+    );
+
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(true),
+        depth_compare: None,
+        stencil: Default::default(),
+        bias: Default::default(),
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "depth writes and stencil depth-fail operations require depth_compare",
+    );
+
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(false),
+        depth_compare: None,
+        stencil: crate::StencilState {
+            front: StencilFaceState {
+                depth_fail_op: StencilOperation::Replace,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        bias: Default::default(),
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "depth writes and stencil depth-fail operations require depth_compare",
+    );
+
+    descriptor.depth_stencil.as_mut().unwrap().stencil = Default::default();
+    assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
+}
+
+#[test]
+fn render_pipeline_requires_an_attachment_but_accepts_depth_only() {
+    let mut capabilities = capabilities();
+    let mut descriptor = render_descriptor();
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "render pipeline has no color or depth/stencil attachment",
+    );
+
+    advertise_color(&mut capabilities, TextureFormat::Depth32Float);
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(false),
+        depth_compare: None,
+        stencil: Default::default(),
+        bias: Default::default(),
+    });
+    assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
+}
+
+#[test]
+fn depth_bias_requires_triangle_topology() {
+    let mut capabilities = capabilities();
+    advertise_color(&mut capabilities, TextureFormat::Depth32Float);
+    let mut descriptor = render_descriptor();
+    descriptor.primitive.topology = PrimitiveTopology::LineList;
+    descriptor.depth_stencil = Some(DepthStencilState {
+        format: TextureFormat::Depth32Float,
+        depth_write_enabled: Some(false),
+        depth_compare: None,
+        stencil: Default::default(),
+        bias: DepthBiasState {
+            constant: 1,
+            ..Default::default()
+        },
+    });
+    assert_invalid(
+        validate_render_pipeline(&descriptor, &capabilities).unwrap_err(),
+        "depth bias requires a triangle topology",
+    );
+
+    descriptor.primitive.topology = PrimitiveTopology::TriangleList;
+    assert!(validate_render_pipeline(&descriptor, &capabilities).is_ok());
 }
 
 #[test]
@@ -395,8 +535,10 @@ fn color_attachment_byte_cost_overflow_is_rejected() {
 
 #[test]
 fn partial_sample_mask_regression_is_rejected() {
-    let capabilities = capabilities();
+    let mut capabilities = capabilities();
+    advertise_color(&mut capabilities, TextureFormat::Rgba8Unorm);
     let mut descriptor = render_descriptor();
+    descriptor.fragment = Some(color_target(TextureFormat::Rgba8Unorm));
     descriptor.multisample.mask = 0b0101;
     let error = validate_render_pipeline(&descriptor, &capabilities).unwrap_err();
     assert!(matches!(

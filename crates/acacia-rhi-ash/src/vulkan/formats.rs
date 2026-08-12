@@ -101,6 +101,18 @@ pub(crate) fn vulkan_format_candidates(format: TextureFormat) -> &'static [vk::F
     }
 }
 
+pub(crate) fn native_texture_format(
+    format: TextureFormat,
+    mut properties_for: impl FnMut(vk::Format) -> vk::FormatProperties,
+) -> Option<vk::Format> {
+    let probed = vulkan_format_candidates(format)
+        .iter()
+        .copied()
+        .map(|candidate| (candidate, properties_for(candidate)))
+        .collect::<Vec<_>>();
+    pick_vulkan_format(format, &probed).map(|(format, _)| format)
+}
+
 fn astc_format_candidate(block: AstcBlock, channel: AstcChannel) -> &'static [vk::Format] {
     use AstcBlock as B;
     use AstcChannel as C;

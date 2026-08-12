@@ -281,6 +281,7 @@ pub(super) fn validate_immediate_size(
 pub(super) fn validate_vulkan_descriptor_limits(
     layouts: &[&BindGroupLayoutDescriptor],
     limits: &vk::PhysicalDeviceLimits,
+    fragment_color_attachments: u64,
 ) -> RhiResult<()> {
     let mut counts = DescriptorCounts::default();
     for entry in layouts.iter().flat_map(|layout| &layout.entries) {
@@ -358,18 +359,18 @@ pub(super) fn validate_vulkan_descriptor_limits(
     ] {
         native_limit(name, actual, supported)?;
     }
-    let stage_resources = (0..3)
+    let mut stage_resources = (0..3)
         .map(|index| {
             counts.sampled_images[index]
                 .saturating_add(counts.storage_images[index])
                 .saturating_add(counts.uniform_buffers[index])
                 .saturating_add(counts.storage_buffers[index])
         })
-        .max()
-        .unwrap_or(0);
+        .collect::<Vec<_>>();
+    stage_resources[1] = stage_resources[1].saturating_add(fragment_color_attachments);
     native_limit(
         "maxPerStageResources",
-        stage_resources,
+        stage_resources.into_iter().max().unwrap_or(0),
         limits.max_per_stage_resources,
     )
 }

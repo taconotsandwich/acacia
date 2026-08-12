@@ -56,11 +56,9 @@ impl RhiDevice for VulkanDevice {
 
     fn create_render_pipeline(
         &self,
-        _descriptor: &RenderPipelineDescriptor,
+        descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan render pipeline creation",
-        })
+        self.serialized(|| self.create_render_pipeline_impl(descriptor))
     }
 
     fn create_compute_pipeline(

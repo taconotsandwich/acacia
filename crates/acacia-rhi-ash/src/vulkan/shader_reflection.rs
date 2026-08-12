@@ -5,11 +5,16 @@ use acacia_rhi::{
 
 use crate::{AshBackendAbi, VulkanEntryPointExtension};
 
+use super::shader_interfaces::{
+    reflect_entry_interface, reject_component_decorations, ShaderEntryInterface,
+};
+
 #[derive(Debug, Clone)]
 pub(super) struct NativeShaderEntry {
     pub abi: ShaderAbiEntry<VulkanEntryPointExtension>,
     pub bindings: Vec<ShaderBinding>,
     pub sampling_pairs: Vec<ShaderSamplingPair>,
+    pub interface: ShaderEntryInterface,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +77,7 @@ pub(super) fn validate_spirv_module(
     payload: &[u8],
     capabilities: naga::valid::Capabilities,
 ) -> RhiResult<Vec<NativeShaderEntry>> {
+    reject_component_decorations(payload)?;
     let options = naga::front::spv::Options {
         adjust_coordinate_space: false,
         // Naga 29 emits ShaderNonUniform but its reader does not list that declaration. The
@@ -110,6 +116,7 @@ pub(super) fn validate_spirv_module(
             })?;
         let entry = &module.entry_points[entry_index];
         let entry_info = info.get_entry_point(entry_index);
+        let interface = reflect_entry_interface(&module, entry, entry_info.dual_source_blending)?;
         let mut bindings = Vec::new();
         let mut reflected_bindings = Vec::new();
         let mut sized_bindings = Vec::new();
@@ -211,6 +218,7 @@ pub(super) fn validate_spirv_module(
             abi: abi_entry.clone(),
             bindings: reflected_bindings,
             sampling_pairs,
+            interface,
         });
     }
     Ok(native_entries)

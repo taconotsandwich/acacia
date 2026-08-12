@@ -82,10 +82,13 @@ impl ValidationResolver for VulkanDevice {
 
     fn resolve_render_pipeline(
         &self,
-        _handle: RenderPipelineHandle,
+        handle: RenderPipelineHandle,
     ) -> RhiResult<ResolvedRenderPipeline> {
-        Err(RhiError::Unsupported {
-            operation: "resolving Vulkan render pipelines before render pipeline support",
+        let pipelines = lock(&self.render_pipelines);
+        let pipeline = pipelines.get(handle)?;
+        Ok(ResolvedRenderPipeline {
+            descriptor: Arc::clone(&pipeline.descriptor),
+            binding_requirements: Arc::clone(&pipeline.layout.binding_requirements),
         })
     }
 

@@ -15,7 +15,7 @@ use ash::vk;
 use super::{
     device::{lock, DeviceOwner, VulkanDevice},
     error::resource_error,
-    formats::{pick_vulkan_format, vulkan_format_candidates},
+    formats::native_texture_format,
     image, mappings,
     memory::{select_lazy_memory_type, select_memory_type, select_non_lazy_memory_type},
 };
@@ -389,6 +389,9 @@ impl VulkanDevice {
             }
             ObjectHandle::Sampler(handle) => drop(lock(&self.samplers).remove(handle)?),
             ObjectHandle::Shader(handle) => drop(lock(&self.shaders).remove(handle)?),
+            ObjectHandle::RenderPipeline(handle) => {
+                drop(lock(&self.render_pipelines).remove(handle)?);
+            }
             ObjectHandle::ComputePipeline(handle) => {
                 drop(lock(&self.compute_pipelines).remove(handle)?);
             }
@@ -490,17 +493,12 @@ fn native_format(
     format: TextureFormat,
     object: &'static str,
 ) -> RhiResult<vk::Format> {
-    let probed: Vec<_> = vulkan_format_candidates(format)
-        .iter()
-        .copied()
-        .map(|candidate| (candidate, owner.format_properties(candidate)))
-        .collect();
-    pick_vulkan_format(format, &probed)
-        .map(|(format, _)| format)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
+    native_texture_format(format, |candidate| owner.format_properties(candidate)).ok_or_else(|| {
+        RhiError::InvalidDescriptor {
             object,
             reason: format!("format {format:?} has no Vulkan representation on this device"),
-        })
+        }
+    })
 }
 
 fn should_retry_transient(error: &RhiError) -> bool {

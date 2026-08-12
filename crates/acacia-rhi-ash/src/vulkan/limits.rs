@@ -61,7 +61,9 @@ pub(crate) fn graphics_limits(
         max_vertex_buffer_array_stride: limits.max_vertex_input_binding_stride,
         max_inter_stage_shader_components,
         max_inter_stage_shader_variables: max_inter_stage_shader_components / 4,
-        max_color_attachments: limits.max_color_attachments,
+        max_color_attachments: limits
+            .max_color_attachments
+            .min(limits.max_fragment_output_attachments),
         // Vulkan has no equivalent; 32 bytes is the portable WebGPU floor, not a device fact.
         max_color_attachment_bytes_per_sample: 32,
         max_compute_workgroup_storage_size: limits.max_compute_shared_memory_size,
@@ -120,6 +122,7 @@ mod tests {
             max_vertex_output_components: 48,
             max_fragment_input_components: 32,
             max_color_attachments: 8,
+            max_fragment_output_attachments: 6,
             max_compute_shared_memory_size: 65_536,
             max_compute_work_group_size: [1_024, 1_024, 64],
             max_compute_work_group_invocations: 1_024,
@@ -152,6 +155,7 @@ mod tests {
         assert_eq!(translated.min_storage_buffer_offset_alignment, 512);
         assert_eq!(translated.max_inter_stage_shader_components, 32);
         assert_eq!(translated.max_inter_stage_shader_variables, 8);
+        assert_eq!(translated.max_color_attachments, 6);
         assert_eq!(translated.max_compute_workgroup_size, [1_024, 1_024, 64]);
         assert_eq!(translated.max_compute_workgroups_per_dimension, 1_024);
         assert_eq!(translated.max_color_attachment_bytes_per_sample, 32);

@@ -12,10 +12,14 @@ mod instance;
 mod limits;
 mod mappings;
 mod memory;
+mod pipeline_mappings;
 mod pipeline_validation;
 mod pipelines;
+mod render_pipeline_validation;
+mod render_pipelines;
 mod resolver;
 mod resources;
+mod shader_interfaces;
 mod shader_reflection;
 mod shaders;
 

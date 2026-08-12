@@ -2,8 +2,8 @@ use std::{ffi::CString, sync::Arc};
 
 use acacia_rhi::{
     validation::{validate_compute_workgroup, validate_pipeline_layouts, ShaderBindingRequirement},
-    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle, RhiError, RhiResult,
-    ShaderStage, ShaderStages,
+    BindGroupLayoutHandle, ComputePipelineDescriptor, ComputePipelineHandle,
+    RenderPipelineDescriptor, RhiError, RhiResult, ShaderStage, ShaderStages,
 };
 use ash::vk;
 
@@ -31,6 +31,19 @@ pub(super) struct NativeComputePipeline {
     owner: Arc<DeviceOwner>,
 }
 
+pub(super) struct NativeRenderPipeline {
+    pub _value: vk::Pipeline,
+    pub descriptor: Arc<RenderPipelineDescriptor>,
+    pub layout: NativePipelineLayout,
+    pub _render_pass: NativeRenderPass,
+    pub(super) owner: Arc<DeviceOwner>,
+}
+
+pub(super) struct NativeRenderPass {
+    pub(super) value: vk::RenderPass,
+    pub(super) owner: Arc<DeviceOwner>,
+}
+
 impl Drop for NativePipelineLayout {
     fn drop(&mut self) {
         // SAFETY: this wrapper uniquely owns the layout and retains its logical device.
@@ -42,6 +55,20 @@ impl Drop for NativeComputePipeline {
     fn drop(&mut self) {
         // SAFETY: this wrapper uniquely owns the pipeline and retains its logical device.
         unsafe { self.owner.raw().destroy_pipeline(self._value, None) };
+    }
+}
+
+impl Drop for NativeRenderPipeline {
+    fn drop(&mut self) {
+        // SAFETY: this wrapper uniquely owns the pipeline and retains its logical device.
+        unsafe { self.owner.raw().destroy_pipeline(self._value, None) };
+    }
+}
+
+impl Drop for NativeRenderPass {
+    fn drop(&mut self) {
+        // SAFETY: this wrapper uniquely owns the compatible render pass and retains its device.
+        unsafe { self.owner.raw().destroy_render_pass(self.value, None) };
     }
 }
 
@@ -76,6 +103,7 @@ impl VulkanDevice {
             "compute pipeline",
             &descriptor.bind_group_layouts,
             descriptor.immediate_data_size,
+            0,
             &[(&entry, ShaderStages::COMPUTE)],
         )?;
         let entry_name = CString::new(entry.abi.emitted_symbol.as_str()).map_err(|_| {
@@ -90,8 +118,7 @@ impl VulkanDevice {
         let create_infos = [vk::ComputePipelineCreateInfo::default()
             .stage(stage)
             .layout(layout.value)];
-        // SAFETY: the shader module, pipeline layout, and entry-point name belong to this live
-        // device and remain valid for the synchronous creation call.
+        // SAFETY: the shader module, pipeline layout, and name remain valid for this call.
         let value = match unsafe {
             self.owner.raw().create_compute_pipelines(
                 vk::PipelineCache::null(),
@@ -103,7 +130,7 @@ impl VulkanDevice {
                 .pop()
                 .expect("one compute create info returns one pipeline"),
             Err((pipelines, error)) => {
-                // SAFETY: Vulkan transfers ownership of any partial pipeline handles to the caller.
+                // SAFETY: Vulkan transfers ownership of partial pipeline handles to the caller.
                 for pipeline in pipelines {
                     unsafe { self.owner.raw().destroy_pipeline(pipeline, None) };
                 }
@@ -121,11 +148,12 @@ impl VulkanDevice {
         }))
     }
 
-    fn create_pipeline_layout(
+    pub(super) fn create_pipeline_layout(
         &self,
         object: &'static str,
         handles: &[BindGroupLayoutHandle],
         immediate_data_size: u32,
+        fragment_color_attachments: u64,
         stages: &[(&NativeShaderEntry, ShaderStages)],
     ) -> RhiResult<NativePipelineLayout> {
         let layouts = lock(&self.bind_group_layouts);
@@ -143,7 +171,11 @@ impl VulkanDevice {
             .collect::<RhiResult<Vec<_>>>()?;
         let descriptor_refs = descriptors.iter().map(Arc::as_ref).collect::<Vec<_>>();
         validate_pipeline_layouts(object, &descriptor_refs, &self.adapter().capabilities)?;
-        validate_vulkan_descriptor_limits(&descriptor_refs, self.owner.physical_limits())?;
+        validate_vulkan_descriptor_limits(
+            &descriptor_refs,
+            self.owner.physical_limits(),
+            fragment_color_attachments,
+        )?;
         let binding_requirements = validate_shader_bindings(object, &descriptor_refs, stages)?;
         let immediate_stages = validate_immediate_size(
             object,
@@ -162,8 +194,7 @@ impl VulkanDevice {
         let create_info = vk::PipelineLayoutCreateInfo::default()
             .set_layouts(&native_layouts)
             .push_constant_ranges(&push_constant_ranges);
-        // SAFETY: all native descriptor layouts belong to this device, the ranges passed shared
-        // validation, and every borrowed array outlives this synchronous call.
+        // SAFETY: all descriptor layouts belong to this device and arrays outlive this call.
         let value = unsafe { self.owner.raw().create_pipeline_layout(&create_info, None) }
             .map_err(|error| resource_error("failed to create a Vulkan pipeline layout", error))?;
         Ok(NativePipelineLayout {
@@ -177,3 +208,7 @@ impl VulkanDevice {
 #[cfg(test)]
 #[path = "pipelines_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "render_pipelines_tests.rs"]
+mod render_tests;

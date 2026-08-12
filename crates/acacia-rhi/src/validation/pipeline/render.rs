@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    BlendState, GraphicsCapabilities, GraphicsFeatures, PrimitiveTopology,
-    RenderPipelineDescriptor, RhiError, RhiResult, TextureFormat, TextureFormatFeatures,
-    TextureUsages,
+    BlendState, DepthBiasState, DepthStencilState, GraphicsCapabilities, GraphicsFeatures,
+    PrimitiveTopology, RenderPipelineDescriptor, RhiError, RhiResult, StencilOperation,
+    StencilState, TextureFormat, TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::{invalid_descriptor, limit};
@@ -144,6 +144,12 @@ fn validate_targets(
             u64::from(capabilities.limits.max_color_attachments),
         ));
     }
+    if descriptor.depth_stencil.is_none() && !targets.iter().any(Option::is_some) {
+        return Err(invalid_descriptor(
+            "render pipeline",
+            "render pipeline has no color or depth/stencil attachment",
+        ));
+    }
     let mut bytes_per_sample = 0u32;
     for target in targets.iter().flatten() {
         let format = format_capabilities(target.format, capabilities)?;
@@ -175,6 +181,36 @@ fn validate_targets(
     }
     if let Some(depth) = descriptor.depth_stencil {
         let format = format_capabilities(depth.format, capabilities)?;
+        if depth_enabled(depth) && !depth.format.has_depth_aspect() {
+            return Err(invalid_descriptor(
+                "render pipeline",
+                "enabled depth state requires a format with a depth aspect",
+            ));
+        }
+        if depth.format.has_depth_aspect() && depth.depth_write_enabled.is_none() {
+            return Err(invalid_descriptor(
+                "render pipeline",
+                "depth format requires depth_write_enabled",
+            ));
+        }
+        let depth_compare_required = depth.depth_write_enabled == Some(true)
+            || depth.stencil.front.depth_fail_op != StencilOperation::Keep
+            || depth.stencil.back.depth_fail_op != StencilOperation::Keep;
+        if depth.format.has_depth_aspect()
+            && depth_compare_required
+            && depth.depth_compare.is_none()
+        {
+            return Err(invalid_descriptor(
+                "render pipeline",
+                "depth writes and stencil depth-fail operations require depth_compare",
+            ));
+        }
+        if stencil_enabled(depth.stencil) && !depth.format.has_stencil_aspect() {
+            return Err(invalid_descriptor(
+                "render pipeline",
+                "enabled stencil state requires a format with a stencil aspect",
+            ));
+        }
         if !depth.format.is_depth_stencil()
             || !format
                 .allowed_usages
@@ -187,8 +223,36 @@ fn validate_targets(
                 "depth/stencil format or depth bias is invalid",
             ));
         }
+        if depth_bias_enabled(depth.bias)
+            && !matches!(
+                descriptor.primitive.topology,
+                PrimitiveTopology::TriangleList | PrimitiveTopology::TriangleStrip
+            )
+        {
+            return Err(invalid_descriptor(
+                "render pipeline",
+                "depth bias requires a triangle topology",
+            ));
+        }
     }
     Ok(())
+}
+
+fn depth_enabled(state: DepthStencilState) -> bool {
+    state.depth_write_enabled.unwrap_or(false)
+        || state
+            .depth_compare
+            .is_some_and(|compare| compare != crate::CompareFunction::Always)
+}
+
+fn stencil_enabled(state: StencilState) -> bool {
+    (state.front != crate::StencilFaceState::default()
+        || state.back != crate::StencilFaceState::default())
+        && (state.read_mask != 0 || state.write_mask != 0)
+}
+
+fn depth_bias_enabled(state: DepthBiasState) -> bool {
+    state.constant != 0 || state.slope_scale != 0.0 || state.clamp != 0.0
 }
 
 fn validate_multisample(

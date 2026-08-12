@@ -14,13 +14,14 @@ use super::{
     bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
-    pipelines::NativeComputePipeline,
+    pipelines::{NativeComputePipeline, NativeRenderPipeline},
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
 };
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
+    pub(super) render_pipelines: Mutex<Table<NativeRenderPipeline>>,
     pub(super) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
     pub(super) bind_groups: Mutex<Table<NativeBindGroup>>,
     pub(super) shaders: Mutex<Table<NativeShader>>,
@@ -49,6 +50,8 @@ pub(super) struct DeviceOwner {
     live_memory_allocations: AtomicU32,
     max_sampler_allocation_count: u32,
     live_sampler_allocations: AtomicU32,
+    independent_blend: bool,
+    depth_bias_clamp: bool,
     sampler_anisotropy: bool,
     max_sampler_anisotropy: f32,
     instance: Arc<VulkanInstance>,
@@ -151,6 +154,8 @@ impl VulkanDevice {
             live_memory_allocations: AtomicU32::new(0),
             max_sampler_allocation_count: properties.limits.max_sampler_allocation_count,
             live_sampler_allocations: AtomicU32::new(0),
+            independent_blend: physical_features.independent_blend != vk::FALSE,
+            depth_bias_clamp: physical_features.depth_bias_clamp != vk::FALSE,
             sampler_anisotropy,
             max_sampler_anisotropy: properties.limits.max_sampler_anisotropy,
             instance,
@@ -158,6 +163,7 @@ impl VulkanDevice {
 
         Ok(Self {
             api_gate: Mutex::new(()),
+            render_pipelines: Mutex::new(Table::new(ObjectKind::RenderPipeline, 6)),
             compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
             bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),
             shaders: Mutex::new(Table::new(ObjectKind::Shader, 5)),
@@ -236,6 +242,14 @@ impl DeviceOwner {
 
     pub(super) fn physical_limits(&self) -> &vk::PhysicalDeviceLimits {
         &self.physical_limits
+    }
+
+    pub(super) fn independent_blend(&self) -> bool {
+        self.independent_blend
+    }
+
+    pub(super) fn depth_bias_clamp(&self) -> bool {
+        self.depth_bias_clamp
     }
 
     pub(super) fn reserve_memory_allocation(&self) -> RhiResult<()> {

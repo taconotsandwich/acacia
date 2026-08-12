@@ -228,6 +228,7 @@ pub(crate) fn emit_spirv(
         lang_version: (1, 3),
         flags: spv::WriterFlags::ADJUST_COORDINATE_SPACE
             | spv::WriterFlags::LABEL_VARYINGS
+            | spv::WriterFlags::FORCE_POINT_SIZE
             | spv::WriterFlags::CLAMP_FRAG_DEPTH,
         fake_missing_bindings: true,
         binding_map: spv::BindingMap::default(),
@@ -509,6 +510,37 @@ fn main(
         )
         .validate(&parsed)
         .unwrap();
+    }
+
+    #[test]
+    fn spirv_emits_point_size_for_vertex_entry_points() {
+        let source = r#"struct VertexOutput {
+    @builtin(position) position: vec4<f32>,
+}
+
+@vertex
+fn main() -> VertexOutput {
+    var output: VertexOutput;
+    output.position = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    return output;
+}
+"#;
+        let (module, info) = parse_and_validate(source).unwrap();
+        let (bytes, _) = emit_spirv(&module, &info).unwrap();
+        let options = naga::front::spv::Options {
+            adjust_coordinate_space: false,
+            strict_capabilities: false,
+            ..Default::default()
+        };
+        let parsed = naga::front::spv::parse_u8_slice(&bytes, &options).unwrap();
+        let result = parsed.entry_points[0].function.result.as_ref().unwrap();
+        let has_point_size = match &parsed.types[result.ty].inner {
+            naga::TypeInner::Struct { members, .. } => members.iter().any(|member| {
+                member.binding == Some(naga::Binding::BuiltIn(naga::BuiltIn::PointSize))
+            }),
+            _ => result.binding == Some(naga::Binding::BuiltIn(naga::BuiltIn::PointSize)),
+        };
+        assert!(has_point_size);
     }
 
     #[test]
