@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// 2D collider shape kinds.
 /// </summary>
-public enum Collider2DShapeType : byte
+public enum ColliderShapeType2D : byte
 {
     Circle = 0,
     Box = 1,
@@ -26,7 +26,7 @@ public abstract partial class Collider2D : Component2D
     internal Collider2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
     /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
-    public Collider2DShapeType ShapeType
+    public ColliderShapeType2D ShapeType
     {
         get
         {
@@ -36,7 +36,7 @@ public abstract partial class Collider2D : Component2D
                 PhysicsGuards.ThrowIfFailed(
                     NativeMethods.acacia_collider_2d_get_type(Entity.Inner, (nint)(&t)),
                     "Failed to read Collider2D.ShapeType");
-                var shape = (Collider2DShapeType)t;
+                var shape = (ColliderShapeType2D)t;
                 EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
                 return shape;
             }

@@ -303,7 +303,7 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/physics.acaciadata",
-        "type = \"Acacia.Engine.Physics2DSettings\"\n",
+        "type = \"Acacia.Engine.PhysicsSettings2D\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();

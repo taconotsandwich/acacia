@@ -1,4 +1,4 @@
-type = "Physics3DSettings"
+type = "PhysicsSettings3D"
 gravity = [0.0, -9.81, 0.0]
 fixed_timestep = 0.016666
 velocity_iterations = 4

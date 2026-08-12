@@ -8,7 +8,7 @@ public partial class ProjectSettingsTests
     public void Get_ReturnsDefaults_WhenNotLoaded()
     {
         DataBridge.ClearCache();
-        var physics = ProjectSettings.Get<Physics3DSettings>();
+        var physics = ProjectSettings.Get<PhysicsSettings3D>();
         Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
@@ -37,9 +37,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void Physics3DSettings_DefaultValues()
+    public void PhysicsSettings3D_DefaultValues()
     {
-        var s = new Physics3DSettings();
+        var s = new PhysicsSettings3D();
         Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.gravity);
         Assert.Equal(0.016666f, s.fixed_timestep, 5);
         Assert.Equal(4, s.velocity_iterations);
@@ -55,9 +55,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void Physics2DSettings_DefaultValues()
+    public void PhysicsSettings2D_DefaultValues()
     {
-        var s = new Physics2DSettings();
+        var s = new PhysicsSettings2D();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
         Assert.Equal(0.1f, s.sleep_linear_threshold);
         Assert.Equal(CombineMode.Average, s.friction_combine);
@@ -71,13 +71,13 @@ public partial class ProjectSettingsTests
 
         LoadDataAsset(
             "settings://physics",
-            "type = \"Physics3DSettings\"\nfriction_combine = 2\nrestitution_combine = 3");
+            "type = \"PhysicsSettings3D\"\nfriction_combine = 2\nrestitution_combine = 3");
         LoadDataAsset(
             "settings://physics2d",
-            "type = \"Physics2DSettings\"\nfriction_combine = 1\nrestitution_combine = 2");
+            "type = \"PhysicsSettings2D\"\nfriction_combine = 1\nrestitution_combine = 2");
 
-        var physics3d = ProjectSettings.Get<Physics3DSettings>();
-        var physics2d = ProjectSettings.Get<Physics2DSettings>();
+        var physics3d = ProjectSettings.Get<PhysicsSettings3D>();
+        var physics2d = ProjectSettings.Get<PhysicsSettings2D>();
 
         Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
         Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);

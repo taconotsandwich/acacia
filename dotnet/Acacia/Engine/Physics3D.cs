@@ -19,12 +19,12 @@ public static class Physics3D
                     return new Vector3(gravity.X, gravity.Y, gravity.Z);
             }
 
-            return ProjectSettings.Get<Physics3DSettings>().gravity;
+            return ProjectSettings.Get<PhysicsSettings3D>().gravity;
         }
         set
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
-            ProjectSettings.Get<Physics3DSettings>().gravity = value;
+            ProjectSettings.Get<PhysicsSettings3D>().gravity = value;
             NativeMethods.acacia_physics_set_gravity(ToVec3(value));
         }
     }

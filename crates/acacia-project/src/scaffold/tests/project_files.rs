@@ -366,7 +366,7 @@ fn settings_files_have_type_field() {
 
     let physics =
         std::fs::read_to_string(project_path.join("settings/project/physics.acaciadata")).unwrap();
-    assert!(physics.starts_with("type = \"Physics3DSettings\""));
+    assert!(physics.starts_with("type = \"PhysicsSettings3D\""));
 
     let layers =
         std::fs::read_to_string(project_path.join("settings/project/layers.acaciadata")).unwrap();

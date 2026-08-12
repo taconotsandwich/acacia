@@ -200,7 +200,7 @@ public sealed partial class Rigidbody3D : Component3D
 
     /// <summary>Linear velocity of the rigidbody.</summary>
     [HideInInspector]
-    public System.Numerics.Vector3 Velocity
+    public System.Numerics.Vector3 LinearVelocity
     {
         get
         {
