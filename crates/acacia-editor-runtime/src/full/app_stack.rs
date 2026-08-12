@@ -53,13 +53,14 @@ pub(super) fn build_physics_app() -> App {
 // the device backend aligned with the wgpu shader library baked into this crate.
 #[cfg(feature = "editor-package-acacia-render")]
 fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
-    acacia_gpu::GpuDevice::new_with_backend_factory(
+    let device = acacia_gpu::GpuDevice::new_with_backend_factory(
         None,
-        &acacia_gpu::GraphicsConfig::default(),
+        &acacia_gpu::test_helpers::gpu_test_graphics_config(),
         "wgpu",
         std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
     )
-    .ok()
+    .ok()?;
+    acacia_gpu::test_helpers::validate_gpu_test_adapter(device).ok()
 }
 
 #[cfg(feature = "editor-package-acacia-render")]

@@ -34,7 +34,7 @@ struct PipelineContract {
 }
 
 #[test]
-#[ignore = "requires a hardware GPU; run through required-GPU verification"]
+#[ignore = "requires a GPU adapter; run through required-GPU verification"]
 fn four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five() {
     assert_eq!(
         acacia_gpu_test_support::gpu_requirement(),
@@ -147,6 +147,8 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
 }
 
 fn downlevel_device() -> wgpu::Device {
+    let require_software = acacia_gpu_test_support::gpu_test_adapter_policy()
+        == acacia_gpu::SoftwareAdapterPolicy::Require;
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::PRIMARY,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -167,12 +169,17 @@ fn downlevel_device() -> wgpu::Device {
     let adapter = adapters
         .into_iter()
         .find(|adapter| {
-            adapter.get_info().device_type != wgpu::DeviceType::Cpu
+            (adapter.get_info().device_type == wgpu::DeviceType::Cpu) == require_software
                 && adapter.limits().max_storage_buffers_per_shader_stage >= STORAGE_BUFFER_LIMIT
         })
         .unwrap_or_else(|| {
+            let expected = if require_software {
+                "software"
+            } else {
+                "hardware"
+            };
             panic!(
-                "required hardware wgpu adapter with four storage buffers unavailable; \
+                "required {expected} wgpu adapter with four storage buffers unavailable; \
                  observed: [{}]",
                 observed.join(", ")
             )

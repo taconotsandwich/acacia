@@ -19,12 +19,13 @@ use super::{pipeline, render3d};
 
 #[cfg(feature = "editor-package-acacia-render")]
 pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
-    GpuDevice::new_with_backend_factory(
+    let device = GpuDevice::new_with_backend_factory(
         None,
-        &acacia_gpu::GraphicsConfig::default(),
+        &acacia_gpu::test_helpers::gpu_test_graphics_config(),
         "wgpu",
         Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-    )
+    )?;
+    acacia_gpu::test_helpers::validate_gpu_test_adapter(device)
 }
 
 #[cfg(test)]

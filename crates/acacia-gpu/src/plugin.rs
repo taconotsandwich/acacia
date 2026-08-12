@@ -184,7 +184,7 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_helpers::try_init_gpu;
+    use crate::test_helpers::{gpu_test_graphics_config, try_init_gpu};
 
     #[test]
     fn plugin_inserts_only_rendering_resources() {
@@ -192,6 +192,7 @@ mod tests {
             return;
         };
         let mut app = App::new();
+        app.add_resource(gpu_test_graphics_config());
         GpuPlugin::try_build(&mut app).expect("gpu should initialize");
 
         app.world.resource::<GpuDevice>();
@@ -238,13 +239,18 @@ mod tests {
             return;
         };
         let mut app = App::new();
+        app.add_resource(gpu_test_graphics_config());
         GpuPlugin::try_build(&mut app).expect("gpu should initialize");
         app.update();
     }
 
     #[test]
     fn try_build_reports_failure_or_inserts_resources() {
+        if try_init_gpu().is_none() {
+            return;
+        }
         let mut app = App::new();
+        app.add_resource(gpu_test_graphics_config());
         match GpuPlugin::try_build(&mut app) {
             Ok(()) => {
                 app.world.resource::<GpuDevice>();

@@ -2,9 +2,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use acacia_gpu::{
-    GpuDevice, GraphicsConfig, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore,
-};
+use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
@@ -22,12 +20,13 @@ fn vs_main() -> @builtin(position) vec4<f32> {
 fn wgpu_test_device() -> Option<&'static GpuDevice> {
     static GPU: GpuTestHarness = GpuTestHarness::new();
     GPU.get_or_probe(|| {
-        GpuDevice::new_with_backend_factory(
+        let device = GpuDevice::new_with_backend_factory(
             None,
-            &GraphicsConfig::default(),
+            &acacia_gpu_test_support::gpu_test_graphics_config(),
             "wgpu",
             Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
-        )
+        )?;
+        acacia_gpu_test_support::validate_gpu_test_adapter(device)
     })
 }
 
