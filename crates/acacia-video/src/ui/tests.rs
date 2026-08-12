@@ -53,6 +53,22 @@ fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     (world, entity)
 }
 
+fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        world.resource::<AssetServer>().process_dependencies();
+        ui_video_system(world);
+        if condition(world) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "video update timed out"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+}
+
 fn install_catalog_video(
     world: &mut World,
     key: &str,
@@ -97,17 +113,14 @@ fn creates_streaming_playback_and_marks_node() {
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, asset_id, WEBM);
 
-    ui_video_system(&mut world);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while world.resource::<UiVideoStreams>().is_empty() {
-        world.resource::<AssetServer>().process_dependencies();
-        ui_video_system(&mut world);
-        assert!(
-            std::time::Instant::now() < deadline,
-            "catalog video timed out"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    update_until(&mut world, |world| {
+        let streams = world.resource::<UiVideoStreams>();
+        streams
+            .map
+            .keys()
+            .next()
+            .is_some_and(|id| streams.current_for(*id).is_some())
+    });
 
     let (id, handle) = {
         let state = world.resource::<VideoState>();
@@ -145,7 +158,13 @@ fn creates_streaming_playback_and_marks_node() {
 
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
-    ui_video_system(&mut world);
+    update_until(&mut world, |world| {
+        let streams = world.resource::<UiVideoStreams>();
+        streams
+            .map
+            .get(&id)
+            .is_some_and(|stream| stream.matches_clip(&replacement) && stream.current().is_some())
+    });
     assert!(world
         .resource::<UiVideoStreams>()
         .map
@@ -222,7 +241,19 @@ fn seek_repositions_stream_and_publishes_status() {
         video.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
-    ui_video_system(&mut world);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .playbacks
+            .keys()
+            .next()
+            .is_some_and(|id| {
+                world
+                    .resource::<UiVideoStreams>()
+                    .current_for(*id)
+                    .is_some()
+            })
+    });
 
     let duration = world
         .resource::<VideoState>()
@@ -250,7 +281,16 @@ fn seek_repositions_stream_and_publishes_status() {
             .push(("data-seek".to_string(), target.to_string()));
     }
 
-    ui_video_system(&mut world);
+    update_until(&mut world, |world| {
+        let state = world.resource::<VideoState>();
+        let Some(id) = state.playbacks.keys().next() else {
+            return false;
+        };
+        world
+            .resource::<UiVideoStreams>()
+            .current_for(*id)
+            .is_some_and(|frame| frame.pts <= target + 1e-6)
+    });
 
     let state = world.resource::<VideoState>();
     let (&id, playback) = state.playbacks.iter().next().expect("playback");
@@ -360,7 +400,13 @@ fn missing_source_reports_error() {
     assert_eq!(repeated_count, 1, "unchanged failed sources stay latched");
 
     std::fs::write(&video, WEBM).expect("create previously missing source");
-    ui_video_system(&mut world);
+    update_until(&mut world, |world| {
+        world
+            .resource::<VideoState>()
+            .events
+            .iter()
+            .any(|event| matches!(event.kind, VideoEventKind::Started))
+    });
     let state = world.resource::<VideoState>();
     assert_eq!(state.playbacks.len(), 1);
     assert_eq!(

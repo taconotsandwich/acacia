@@ -65,8 +65,8 @@ impl FailedSource {
     }
 }
 
-/// Per-surface FFmpeg streams, advanced in `LateUpdate` and uploaded in
-/// `PreRender`.
+/// Per-surface FFmpeg workers, polled in `LateUpdate` and uploaded in
+/// `PreRender` without blocking either phase on decode work.
 #[derive(Default)]
 pub struct UiVideoStreams {
     map: HashMap<SurfaceId, StreamState>,
@@ -372,6 +372,7 @@ pub fn ui_video_system(world: &mut World) {
                 let Some(pb) = state.playbacks.get_mut(&id) else {
                     continue;
                 };
+                let mut stream_seek = false;
                 pb.looping = looping;
                 pb.speed = speed.max(0.0);
                 apply_play_state(pb, playing_attr.as_deref());
@@ -437,6 +438,7 @@ pub fn ui_video_system(world: &mut World) {
                         && pb.clock >= clip.duration
                     {
                         pb.seek(0.0, clip.duration);
+                        stream_seek = true;
                         #[cfg(feature = "audio")]
                         crate::audio_route::reset_audio_after_seek(pb, audio_state);
                     }
@@ -444,6 +446,7 @@ pub fn ui_video_system(world: &mut World) {
                     if let Some(seek_str) = take_node_attr(&mut canvas.dom.nodes[i], "data-seek") {
                         if let Ok(secs) = seek_str.parse::<f64>() {
                             pb.seek(secs, clip.duration);
+                            stream_seek = true;
                             #[cfg(feature = "audio")]
                             crate::audio_route::reset_audio_after_seek(pb, audio_state);
                         }
@@ -486,11 +489,19 @@ pub fn ui_video_system(world: &mut World) {
 
                     let stream_result = match streams.map.entry(id) {
                         Entry::Occupied(mut entry) => {
-                            entry.get_mut().frame_at(pb.clock).map(|_| ())
+                            let stream = entry.get_mut();
+                            let request = if stream_seek {
+                                stream.seek_frame(pb.clock)
+                            } else {
+                                stream.poll_frame(pb.clock)
+                            };
+                            request.map(|_| stream.current().is_some())
                         }
                         Entry::Vacant(entry) => match StreamState::for_clip(clip.clone()) {
                             Ok(mut stream) => {
-                                let result = stream.frame_at(pb.clock).map(|_| ());
+                                let result = stream
+                                    .poll_frame(pb.clock)
+                                    .map(|_| stream.current().is_some());
                                 if result.is_ok() {
                                     entry.insert(stream);
                                 }
@@ -499,34 +510,44 @@ pub fn ui_video_system(world: &mut World) {
                             Err(error) => Err(error),
                         },
                     };
-                    if let Err(error) = stream_result {
-                        state.events.push(VideoEvent {
-                            entity,
-                            dom_index: i as u32,
-                            kind: VideoEventKind::Error(error.to_string()),
-                        });
-                        pb.state = PlaybackState::Stopped;
-                        playback_failed = true;
-                        streams.map.remove(&id);
-                        streams
-                            .failures
-                            .insert(id, FailedSource::capture(&src, failure_attempt));
-                        set_node_attr(&mut canvas.dom.nodes[i], "data-state", "error".to_string());
-                        #[cfg(feature = "audio")]
-                        crate::audio_route::stop_audio(pb, audio_state);
-                    } else {
-                        if pb.state == PlaybackState::Playing && !pb.started_emitted {
+                    match stream_result {
+                        Err(error) => {
                             state.events.push(VideoEvent {
                                 entity,
                                 dom_index: i as u32,
-                                kind: VideoEventKind::Started,
+                                kind: VideoEventKind::Error(error.to_string()),
                             });
-                            pb.started_emitted = true;
+                            pb.state = PlaybackState::Stopped;
+                            playback_failed = true;
+                            streams.map.remove(&id);
+                            streams
+                                .failures
+                                .insert(id, FailedSource::capture(&src, failure_attempt));
+                            set_node_attr(
+                                &mut canvas.dom.nodes[i],
+                                "data-state",
+                                "error".to_string(),
+                            );
+                            #[cfg(feature = "audio")]
+                            crate::audio_route::stop_audio(pb, audio_state);
                         }
-                        let node = &mut canvas.dom.nodes[i];
-                        set_node_attr(node, "data-position", format!("{:.6}", pb.clock));
-                        set_node_attr(node, "data-duration", format!("{:.6}", clip.duration));
-                        set_node_attr(node, "data-state", state_str(pb.state).to_string());
+                        Ok(has_frame) => {
+                            if has_frame
+                                && pb.state == PlaybackState::Playing
+                                && !pb.started_emitted
+                            {
+                                state.events.push(VideoEvent {
+                                    entity,
+                                    dom_index: i as u32,
+                                    kind: VideoEventKind::Started,
+                                });
+                                pb.started_emitted = true;
+                            }
+                            let node = &mut canvas.dom.nodes[i];
+                            set_node_attr(node, "data-position", format!("{:.6}", pb.clock));
+                            set_node_attr(node, "data-duration", format!("{:.6}", clip.duration));
+                            set_node_attr(node, "data-state", state_str(pb.state).to_string());
+                        }
                     }
                 }
             }

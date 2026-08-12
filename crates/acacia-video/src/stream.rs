@@ -87,14 +87,7 @@ impl StreamState {
 
     /// Advance to the frame covering `clock`. Backward movement seeks first.
     pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
-        let target = if self
-            .requested_clock
-            .is_some_and(|requested| clock < requested)
-        {
-            self.seek_frame(clock)?
-        } else {
-            self.poll_frame(clock)?
-        };
+        let target = self.poll_frame(clock)?;
         while self.next_response()? != target {
             self.flush_pending_request()?;
         }
@@ -102,7 +95,10 @@ impl StreamState {
     }
 
     pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
-        self.request_frame(clock, false)
+        let seek = self
+            .requested_clock
+            .is_some_and(|requested| clock < requested);
+        self.request_frame(clock, seek)
     }
 
     pub(crate) fn seek_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
