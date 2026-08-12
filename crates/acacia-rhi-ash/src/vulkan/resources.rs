@@ -5,8 +5,8 @@ use acacia_rhi::{
         validate_buffer_descriptor, validate_sampler_descriptor, validate_texture_descriptor,
         validate_texture_view,
     },
-    BackendId, BufferDescriptor, BufferHandle, BufferUsages, GraphicsFeatures, MemoryIntent,
-    ObjectHandle, RhiError, RhiResult, SamplerDescriptor, SamplerHandle, SurfaceFrameHandle,
+    BufferDescriptor, BufferHandle, BufferUsages, GraphicsFeatures, MemoryIntent, ObjectHandle,
+    RhiError, RhiResult, SamplerDescriptor, SamplerHandle, SurfaceFrameHandle, TextureAspect,
     TextureDescriptor, TextureFormat, TextureHandle, TextureViewDescriptor, TextureViewDimension,
     TextureViewHandle,
 };
@@ -14,6 +14,7 @@ use ash::vk;
 
 use super::{
     device::{lock, DeviceOwner, VulkanDevice},
+    error::resource_error,
     formats::{pick_vulkan_format, vulkan_format_candidates},
     image, mappings,
     memory::{select_lazy_memory_type, select_memory_type, select_non_lazy_memory_type},
@@ -22,6 +23,7 @@ use super::{
 pub(super) struct NativeBuffer {
     pub value: vk::Buffer,
     pub memory: vk::DeviceMemory,
+    pub descriptor: Arc<BufferDescriptor>,
     owner: Arc<DeviceOwner>,
 }
 
@@ -38,11 +40,22 @@ pub(super) struct NativeTexture {
 pub(super) struct NativeTextureView {
     pub value: vk::ImageView,
     pub texture: TextureHandle,
+    pub _descriptor: Arc<TextureViewDescriptor>,
+    pub texture_descriptor: Arc<TextureDescriptor>,
+    pub format: TextureFormat,
+    pub dimension: TextureViewDimension,
+    pub aspect: TextureAspect,
+    pub _base_mip_level: u32,
+    pub mip_level_count: u32,
+    pub _base_array_layer: u32,
+    pub _array_layer_count: u32,
+    _source: Arc<NativeTexture>,
     owner: Arc<DeviceOwner>,
 }
 
 pub(super) struct NativeSampler {
     pub value: vk::Sampler,
+    pub descriptor: Arc<SamplerDescriptor>,
     owner: Arc<DeviceOwner>,
 }
 
@@ -107,6 +120,7 @@ impl VulkanDevice {
         let mut native = NativeBuffer {
             value,
             memory: vk::DeviceMemory::null(),
+            descriptor: Arc::new(descriptor.clone()),
             owner: Arc::clone(&self.owner),
         };
         // SAFETY: value was created by this logical device and remains alive in native.
@@ -125,7 +139,7 @@ impl VulkanDevice {
         unsafe { self.owner.raw().bind_buffer_memory(value, memory, 0) }
             .map_err(|error| resource_error("failed to bind Vulkan buffer memory", error))?;
 
-        Ok(lock(&self.buffers).insert(native))
+        Ok(lock(&self.buffers).insert(Arc::new(native)))
     }
 
     pub(super) fn create_texture_impl(
@@ -147,7 +161,7 @@ impl VulkanDevice {
             self.create_texture_attempt(descriptor, format, false)?
         };
 
-        Ok(lock(&self.textures).insert(native))
+        Ok(lock(&self.textures).insert(Arc::new(native)))
     }
 
     fn create_texture_attempt(
@@ -211,10 +225,15 @@ impl VulkanDevice {
         texture: TextureHandle,
         descriptor: &TextureViewDescriptor,
     ) -> RhiResult<TextureViewHandle> {
-        let (image, source_format, texture_descriptor) = {
+        let (source, image, source_format, texture_descriptor) = {
             let textures = lock(&self.textures);
             let source = textures.get(texture)?;
-            (source.value, source.format, Arc::clone(&source.descriptor))
+            (
+                Arc::clone(source),
+                source.value,
+                source.format,
+                Arc::clone(&source.descriptor),
+            )
         };
         let validated = validate_texture_view(descriptor, &texture_descriptor)?;
         if validated.dimension == TextureViewDimension::CubeArray
@@ -272,10 +291,20 @@ impl VulkanDevice {
         let native = NativeTextureView {
             value,
             texture,
+            _descriptor: Arc::new(descriptor.clone()),
+            texture_descriptor,
+            format: validated.format,
+            dimension: validated.dimension,
+            aspect: descriptor.aspect,
+            _base_mip_level: descriptor.base_mip_level,
+            mip_level_count: validated.mip_level_count,
+            _base_array_layer: descriptor.base_array_layer,
+            _array_layer_count: validated.array_layer_count,
+            _source: source,
             owner: Arc::clone(&self.owner),
         };
 
-        Ok(lock(&self.texture_views).insert(native))
+        Ok(lock(&self.texture_views).insert(Arc::new(native)))
     }
 
     pub(super) fn create_sampler_impl(
@@ -331,10 +360,11 @@ impl VulkanDevice {
         };
         let native = NativeSampler {
             value,
+            descriptor: Arc::new(descriptor.clone()),
             owner: Arc::clone(&self.owner),
         };
 
-        Ok(lock(&self.samplers).insert(native))
+        Ok(lock(&self.samplers).insert(Arc::new(native)))
     }
 
     pub(super) fn destroy_impl(&self, object: ObjectHandle) -> RhiResult<()> {
@@ -358,6 +388,11 @@ impl VulkanDevice {
                 drop(lock(&self.texture_views).remove(handle)?);
             }
             ObjectHandle::Sampler(handle) => drop(lock(&self.samplers).remove(handle)?),
+            ObjectHandle::Shader(handle) => drop(lock(&self.shaders).remove(handle)?),
+            ObjectHandle::BindGroup(handle) => drop(lock(&self.bind_groups).remove(handle)?),
+            ObjectHandle::BindGroupLayout(handle) => {
+                drop(lock(&self.bind_group_layouts).remove(handle)?);
+            }
             _ => {
                 return Err(RhiError::Unsupported {
                     operation: "destroying this Vulkan object type",
@@ -463,24 +498,6 @@ fn native_format(
             object,
             reason: format!("format {format:?} has no Vulkan representation on this device"),
         })
-}
-
-fn resource_error(operation: &'static str, error: vk::Result) -> RhiError {
-    match error {
-        vk::Result::ERROR_OUT_OF_HOST_MEMORY
-        | vk::Result::ERROR_OUT_OF_DEVICE_MEMORY
-        | vk::Result::ERROR_TOO_MANY_OBJECTS => RhiError::ResourceExhausted {
-            reason: format!("{operation}: {error}"),
-        },
-        vk::Result::ERROR_DEVICE_LOST => RhiError::DeviceLost {
-            reason: format!("{operation}: {error}"),
-        },
-        _ => RhiError::Backend {
-            backend: BackendId::VULKAN,
-            code: format!("{error:?}"),
-            message: format!("{operation}: {error}"),
-        },
-    }
 }
 
 fn should_retry_transient(error: &RhiError) -> bool {

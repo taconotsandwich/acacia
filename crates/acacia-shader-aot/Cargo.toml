@@ -23,6 +23,7 @@ acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
 # tests/runtime_graph.rs, and resolver = "2" keeps per-package feature
 # resolution from unifying them into runtime builds).
 naga = { version = "=29.0.4", features = ["wgsl-in", "msl-out", "spv-out"] }
+spirv = "=0.4.0"
 
 # The twelve registry crates, each with exactly the features required to
 # expose its shader variant registry.

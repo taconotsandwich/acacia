@@ -39,25 +39,19 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.create_sampler_impl(descriptor))
     }
 
-    fn create_shader(&self, _descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan shader creation",
-        })
+    fn create_shader(&self, descriptor: &ShaderDescriptor) -> RhiResult<ShaderHandle> {
+        self.serialized(|| self.create_shader_impl(descriptor))
     }
 
     fn create_bind_group_layout(
         &self,
-        _descriptor: &BindGroupLayoutDescriptor,
+        descriptor: &BindGroupLayoutDescriptor,
     ) -> RhiResult<BindGroupLayoutHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan bind group layout creation",
-        })
+        self.serialized(|| self.create_bind_group_layout_impl(descriptor))
     }
 
-    fn create_bind_group(&self, _descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan bind group creation",
-        })
+    fn create_bind_group(&self, descriptor: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
+        self.serialized(|| self.create_bind_group_impl(descriptor))
     }
 
     fn create_render_pipeline(

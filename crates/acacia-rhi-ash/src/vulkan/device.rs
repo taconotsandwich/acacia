@@ -11,21 +11,27 @@ use ash::vk;
 
 use super::{
     adapter::project_adapter_info,
+    bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
+    shaders::{NativeShader, ShaderEnvironment},
 };
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
+    pub(super) bind_groups: Mutex<Table<NativeBindGroup>>,
+    pub(super) shaders: Mutex<Table<NativeShader>>,
+    pub(super) bind_group_layouts: Mutex<Table<NativeBindGroupLayout>>,
     // Views precede textures so ordinary field destruction preserves Vulkan's
     // parent-child order even when the caller drops the whole device at once.
-    pub(super) texture_views: Mutex<Table<NativeTextureView>>,
-    pub(super) textures: Mutex<Table<NativeTexture>>,
-    pub(super) buffers: Mutex<Table<NativeBuffer>>,
-    pub(super) samplers: Mutex<Table<NativeSampler>>,
+    pub(super) texture_views: Mutex<Table<Arc<NativeTextureView>>>,
+    pub(super) textures: Mutex<Table<Arc<NativeTexture>>>,
+    pub(super) buffers: Mutex<Table<Arc<NativeBuffer>>>,
+    pub(super) samplers: Mutex<Table<Arc<NativeSampler>>>,
     adapter: AdapterInfo,
     enabled_features: GraphicsFeatures,
+    pub(super) shader_environment: ShaderEnvironment,
     // This field is last, and every native child also retains it. The logical
     // device therefore cannot be destroyed before any child or allocation.
     pub(super) owner: Arc<DeviceOwner>,
@@ -34,6 +40,7 @@ pub(crate) struct VulkanDevice {
 pub(super) struct DeviceOwner {
     device: ash::Device,
     physical_device: vk::PhysicalDevice,
+    api_version: u32,
     memory_properties: vk::PhysicalDeviceMemoryProperties,
     physical_limits: vk::PhysicalDeviceLimits,
     max_memory_allocation_count: u32,
@@ -96,9 +103,17 @@ impl VulkanDevice {
         let queue_create_infos = [queue_create_info];
         let EnabledFeatures {
             core,
+            mut storage16,
             mut multiview,
             mut vulkan12,
         } = enabled_features(selected_features, api_version, physical_features);
+        let shader_environment = ShaderEnvironment::new(
+            selected_features,
+            &core,
+            &storage16,
+            &multiview,
+            vulkan12.as_ref(),
+        );
         let extension_names =
             device_extensions(selected_features, api_version, &extension_properties);
         let extension_name_ptrs: Vec<*const c_char> =
@@ -108,6 +123,7 @@ impl VulkanDevice {
             .queue_create_infos(&queue_create_infos)
             .enabled_extension_names(&extension_name_ptrs)
             .enabled_features(&core)
+            .push_next(&mut storage16)
             .push_next(&mut multiview);
         if let Some(features) = vulkan12.as_mut() {
             create_info = create_info.push_next(features);
@@ -126,6 +142,7 @@ impl VulkanDevice {
         let owner = Arc::new(DeviceOwner {
             device,
             physical_device,
+            api_version,
             memory_properties,
             physical_limits: properties.limits,
             max_memory_allocation_count: properties.limits.max_memory_allocation_count,
@@ -139,12 +156,16 @@ impl VulkanDevice {
 
         Ok(Self {
             api_gate: Mutex::new(()),
+            bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),
+            shaders: Mutex::new(Table::new(ObjectKind::Shader, 5)),
+            bind_group_layouts: Mutex::new(Table::new(ObjectKind::BindGroupLayout, 9)),
             texture_views: Mutex::new(Table::new(ObjectKind::TextureView, 3)),
             textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             adapter: project_adapter_info(adapter, selected_features),
             enabled_features: selected_features,
+            shader_environment,
             owner,
         })
     }
@@ -170,6 +191,10 @@ impl DeviceOwner {
 
     pub(super) fn memory_properties(&self) -> &vk::PhysicalDeviceMemoryProperties {
         &self.memory_properties
+    }
+
+    pub(super) fn api_version(&self) -> u32 {
+        self.api_version
     }
 
     pub(super) fn format_properties(&self, format: vk::Format) -> vk::FormatProperties {

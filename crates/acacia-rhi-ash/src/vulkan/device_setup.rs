@@ -30,6 +30,7 @@ pub(super) fn select_queue_family(
 
 pub(super) struct EnabledFeatures<'a> {
     pub core: vk::PhysicalDeviceFeatures,
+    pub storage16: vk::PhysicalDevice16BitStorageFeatures<'a>,
     pub multiview: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
 }
@@ -81,12 +82,20 @@ pub(super) fn enabled_features(
         .sampler_anisotropy(supported_core.sampler_anisotropy != vk::FALSE)
         .independent_blend(supported_core.independent_blend != vk::FALSE)
         .depth_bias_clamp(supported_core.depth_bias_clamp != vk::FALSE)
+        .sample_rate_shading(supported_core.sample_rate_shading != vk::FALSE)
+        .shader_storage_image_extended_formats(
+            supported_core.shader_storage_image_extended_formats != vk::FALSE,
+        )
         .vertex_pipeline_stores_and_atomics(
             supported_core.vertex_pipeline_stores_and_atomics != vk::FALSE,
         )
         .fragment_stores_and_atomics(supported_core.fragment_stores_and_atomics != vk::FALSE);
     let multiview = vk::PhysicalDeviceMultiviewFeatures::default()
         .multiview(selected.contains(GraphicsFeatures::MULTIVIEW));
+    let storage16_enabled = selected.contains(GraphicsFeatures::SHADER_F16);
+    let storage16 = vk::PhysicalDevice16BitStorageFeatures::default()
+        .storage_buffer16_bit_access(storage16_enabled)
+        .uniform_and_storage_buffer16_bit_access(storage16_enabled);
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
         Some(
             vk::PhysicalDeviceVulkan12Features::default()
@@ -116,6 +125,7 @@ pub(super) fn enabled_features(
     // resource and pipeline descriptors can require them.
     EnabledFeatures {
         core,
+        storage16,
         multiview,
         vulkan12,
     }
@@ -177,6 +187,7 @@ mod tests {
         graphics_features(&FeatureFacts {
             api_version,
             features: enabled.core,
+            storage16_features: enabled.storage16,
             multiview_features: enabled.multiview,
             vulkan12_features: enabled.vulkan12,
             limits: vk::PhysicalDeviceLimits::default(),
@@ -247,12 +258,15 @@ mod tests {
             enabled.core.sampler_anisotropy,
             enabled.core.independent_blend,
             enabled.core.depth_bias_clamp,
+            enabled.core.sample_rate_shading,
+            enabled.core.shader_storage_image_extended_formats,
             enabled.core.vertex_pipeline_stores_and_atomics,
             enabled.core.fragment_stores_and_atomics,
         ];
 
-        assert_eq!(mapped_core, [vk::FALSE; 17]);
+        assert_eq!(mapped_core, [vk::FALSE; 19]);
         assert_eq!(enabled.multiview.multiview, vk::FALSE);
+        assert_eq!(enabled.storage16.storage_buffer16_bit_access, vk::FALSE);
         assert!(enabled.vulkan12.is_none());
     }
 
@@ -271,6 +285,7 @@ mod tests {
         );
 
         assert!(enabled.vulkan12.is_none());
+        assert_eq!(enabled.storage16.storage_buffer16_bit_access, vk::TRUE);
     }
 
     #[test]
@@ -444,6 +459,8 @@ mod tests {
             .sampler_anisotropy(true)
             .independent_blend(true)
             .depth_bias_clamp(true)
+            .sample_rate_shading(true)
+            .shader_storage_image_extended_formats(true)
             .vertex_pipeline_stores_and_atomics(true)
             .fragment_stores_and_atomics(true);
         let enabled = enabled_features(GraphicsFeatures::empty(), vk::API_VERSION_1_1, supported);
@@ -451,6 +468,8 @@ mod tests {
         assert_eq!(enabled.core.sampler_anisotropy, vk::TRUE);
         assert_eq!(enabled.core.independent_blend, vk::TRUE);
         assert_eq!(enabled.core.depth_bias_clamp, vk::TRUE);
+        assert_eq!(enabled.core.sample_rate_shading, vk::TRUE);
+        assert_eq!(enabled.core.shader_storage_image_extended_formats, vk::TRUE);
         assert_eq!(enabled.core.vertex_pipeline_stores_and_atomics, vk::TRUE);
         assert_eq!(enabled.core.fragment_stores_and_atomics, vk::TRUE);
     }

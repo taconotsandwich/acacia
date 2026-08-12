@@ -328,7 +328,44 @@ fn binding_array_shape_is_validated() {
     };
     assert_invalid_descriptor(validate_bind_group_shape(
         &wrong_count,
+        &layout(vec![array_entry.clone()]),
+        &capabilities(),
+    ));
+
+    let mut partial = capabilities();
+    partial.features |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
+    assert!(
+        validate_bind_group_shape(&wrong_count, &layout(vec![array_entry.clone()]), &partial,)
+            .is_ok()
+    );
+
+    let empty = BindGroupDescriptor {
+        entries: vec![BindGroupEntry {
+            binding: 0,
+            resource: BindingResource::SamplerArray(Vec::new()),
+        }],
+        ..wrong_count.clone()
+    };
+    assert_invalid_descriptor(validate_bind_group_shape(
+        &empty,
+        &layout(vec![array_entry.clone()]),
+        &partial,
+    ));
+
+    let too_many = BindGroupDescriptor {
+        entries: vec![BindGroupEntry {
+            binding: 0,
+            resource: BindingResource::SamplerArray(vec![
+                SamplerHandle::from_parts(1, 1).unwrap();
+                3
+            ]),
+        }],
+        ..wrong_count
+    };
+    assert_invalid_descriptor(validate_bind_group_shape(
+        &too_many,
         &layout(vec![array_entry]),
+        &partial,
     ));
 }
 
@@ -348,6 +385,17 @@ fn buffer_binding_size_limit_is_typed() {
             required: 65,
             supported: 64,
         })
+    ));
+}
+
+#[test]
+fn empty_buffer_binding_is_rejected() {
+    assert_invalid_descriptor(validate_buffer_binding(
+        &entry(0, uniform(false, None)),
+        &buffer(BufferUsages::UNIFORM),
+        0,
+        0,
+        &capabilities(),
     ));
 }
 

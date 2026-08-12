@@ -109,12 +109,14 @@ impl VulkanInstance {
             };
         }
 
+        let mut storage16_features = vk::PhysicalDevice16BitStorageFeatures::default();
         let mut multiview_features = vk::PhysicalDeviceMultiviewFeatures::default();
         let mut vulkan12_features =
             supports_vulkan12.then(vk::PhysicalDeviceVulkan12Features::default);
         let core_features = {
-            let mut query =
-                vk::PhysicalDeviceFeatures2::default().push_next(&mut multiview_features);
+            let mut query = vk::PhysicalDeviceFeatures2::default()
+                .push_next(&mut storage16_features)
+                .push_next(&mut multiview_features);
             if let Some(features) = vulkan12_features.as_mut() {
                 query = query.push_next(features);
             }
@@ -161,6 +163,7 @@ impl VulkanInstance {
         let translated_features = graphics_features(&FeatureFacts {
             api_version,
             features: core_features,
+            storage16_features,
             multiview_features,
             vulkan12_features,
             limits: properties.limits,

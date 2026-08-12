@@ -7,6 +7,7 @@ use ash::vk;
 pub(crate) struct FeatureFacts<'a> {
     pub api_version: u32,
     pub features: vk::PhysicalDeviceFeatures,
+    pub storage16_features: vk::PhysicalDevice16BitStorageFeatures<'a>,
     pub multiview_features: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12_features: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
     pub limits: vk::PhysicalDeviceLimits,
@@ -21,6 +22,7 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
     let FeatureFacts {
         api_version,
         features,
+        storage16_features,
         multiview_features,
         vulkan12_features,
         limits,
@@ -133,7 +135,10 @@ pub(crate) fn graphics_features(facts: &FeatureFacts<'_>) -> GraphicsFeatures {
             {
                 translated |= GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX;
             }
-            if features_enabled(vulkan12_features.shader_float16) {
+            if features_enabled(vulkan12_features.shader_float16)
+                && features_enabled(storage16_features.storage_buffer16_bit_access)
+                && features_enabled(storage16_features.uniform_and_storage_buffer16_bit_access)
+            {
                 translated |= GraphicsFeatures::SHADER_F16;
             }
         }
@@ -168,6 +173,7 @@ mod tests {
         FeatureFacts {
             api_version: vk::API_VERSION_1_1,
             features: vk::PhysicalDeviceFeatures::default(),
+            storage16_features: vk::PhysicalDevice16BitStorageFeatures::default(),
             multiview_features: vk::PhysicalDeviceMultiviewFeatures::default(),
             vulkan12_features: None,
             limits: vk::PhysicalDeviceLimits::default(),
@@ -245,6 +251,9 @@ mod tests {
 
         let translated = graphics_features(&FeatureFacts {
             api_version: vk::API_VERSION_1_2,
+            storage16_features: vk::PhysicalDevice16BitStorageFeatures::default()
+                .storage_buffer16_bit_access(true)
+                .uniform_and_storage_buffer16_bit_access(true),
             features: vk::PhysicalDeviceFeatures::default()
                 .multi_draw_indirect(true)
                 .shader_sampled_image_array_dynamic_indexing(true)
@@ -264,6 +273,28 @@ mod tests {
         );
         assert!(translated.contains(GraphicsFeatures::SHADER_F16));
         assert!(translated.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT));
+    }
+
+    #[test]
+    fn shader_f16_requires_arithmetic_and_buffer_storage_features() {
+        let arithmetic_only = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
+            vulkan12_features: Some(
+                vk::PhysicalDeviceVulkan12Features::default().shader_float16(true),
+            ),
+            ..baseline(&[])
+        });
+        let storage_only = graphics_features(&FeatureFacts {
+            api_version: vk::API_VERSION_1_2,
+            storage16_features: vk::PhysicalDevice16BitStorageFeatures::default()
+                .storage_buffer16_bit_access(true)
+                .uniform_and_storage_buffer16_bit_access(true),
+            vulkan12_features: Some(vk::PhysicalDeviceVulkan12Features::default()),
+            ..baseline(&[])
+        });
+
+        assert!(!arithmetic_only.contains(GraphicsFeatures::SHADER_F16));
+        assert!(!storage_only.contains(GraphicsFeatures::SHADER_F16));
     }
 
     #[test]

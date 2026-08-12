@@ -4,6 +4,8 @@
 
 use super::{EmittedEntryPoint, EntryPointStage};
 
+const SPIRV_HEADER_WORDS: usize = 5;
+
 pub(crate) fn parse_and_validate(
     wgsl: &str,
 ) -> Result<(naga::Module, naga::valid::ModuleInfo), String> {
@@ -54,16 +56,14 @@ fn msl_bounds_checks() -> naga::proc::BoundsCheckPolicies {
     }
 }
 
-/// Bounds-check policies for SPIR-V, matching wgpu's Vulkan HAL defaults:
-/// `robustBufferAccess` is a required Vulkan base feature, so generated code
-/// leaves buffer accesses to the hardware (naga also has no SPIR-V lowering
-/// for checked atomics). Non-buffer indexing and image loads keep the
-/// read-zero/skip-write policy; binding arrays are the backend's job, as on
-/// Metal.
+/// Bounds-check policies for SPIR-V, matching wgpu's Vulkan HAL defaults when
+/// robustBufferAccess2 is unavailable. Buffer accesses are restricted in the
+/// shader because baseline robustBufferAccess does not cover every access
+/// pattern. Binding arrays remain the backend's pipeline-layout responsibility.
 fn spv_bounds_checks() -> naga::proc::BoundsCheckPolicies {
     naga::proc::BoundsCheckPolicies {
         index: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
-        buffer: naga::proc::BoundsCheckPolicy::Unchecked,
+        buffer: naga::proc::BoundsCheckPolicy::Restrict,
         image_load: naga::proc::BoundsCheckPolicy::ReadZeroSkipWrite,
         binding_array: naga::proc::BoundsCheckPolicy::Unchecked,
     }
@@ -208,14 +208,22 @@ pub(crate) fn emit_spirv(
 ) -> Result<(Vec<u8>, Vec<EmittedEntryPoint>), String> {
     use naga::back::spv;
 
+    let has_dynamic_binding_array = module.global_variables.iter().any(|(_, variable)| {
+        variable.binding.is_some()
+            && matches!(
+                module.types[variable.ty].inner,
+                naga::TypeInner::BindingArray {
+                    size: naga::ArraySize::Dynamic,
+                    ..
+                }
+            )
+    });
+
     // SPIR-V 1.3 (the Vulkan 1.1 baseline). Flags match wgpu's Vulkan HAL in
     // release mode: flip into Vulkan clip space, label varyings, clamp
     // fragment depth; no debug info. Workgroup zero-init uses the polyfill
     // so the modules never require VK_KHR_zero_initialize_workgroup_memory.
-    // Descriptor set/binding decorations pass through from the WGSL
-    // @group/@binding pairs untouched: with an empty binding map, naga's
-    // missing-binding fallback IS the identity mapping (descriptor_set =
-    // group, binding = binding), which is what a 1:1 bind-group layout uses.
+    // Descriptor set/binding decorations pass through from the WGSL @group/@binding pairs.
     let options = spv::Options {
         lang_version: (1, 3),
         flags: spv::WriterFlags::ADJUST_COORDINATE_SPACE
@@ -228,14 +236,23 @@ pub(crate) fn emit_spirv(
         zero_initialize_workgroup_memory: spv::ZeroInitializeWorkgroupMemoryMode::Polyfill,
         force_loop_bounding: true,
         ray_query_initialization_tracking: true,
-        use_storage_input_output_16: true,
+        use_storage_input_output_16: false,
         debug_info: None,
         task_dispatch_limits: None,
         mesh_shader_primitive_indices_clamp: true,
     };
 
     // One module carrying all entry points under their WGSL names.
-    let words = spv::write_vec(module, info, &options, None).map_err(|e| e.to_string())?;
+    let mut words = spv::write_vec(module, info, &options, None).map_err(|e| e.to_string())?;
+    if has_dynamic_binding_array {
+        ensure_spirv_capability(&mut words, spirv::Capability::RuntimeDescriptorArray)?;
+        ensure_spirv_extension(&mut words, "SPV_EXT_descriptor_indexing")?;
+    }
+    if has_spirv_capability(&words, spirv::Capability::ShaderNonUniform)? {
+        for capability in non_uniform_binding_capabilities(module, info)? {
+            ensure_spirv_capability(&mut words, capability)?;
+        }
+    }
 
     let mut bytes = Vec::with_capacity(words.len() * 4);
     for word in &words {
@@ -254,6 +271,147 @@ pub(crate) fn emit_spirv(
     Ok((bytes, entry_points))
 }
 
+fn non_uniform_binding_capabilities(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+) -> Result<Vec<spirv::Capability>, String> {
+    let mut capabilities = Vec::new();
+    let mut inspect = |function: &naga::Function,
+                       function_info: &naga::valid::FunctionInfo|
+     -> Result<(), String> {
+        for (_, expression) in function.expressions.iter() {
+            let naga::Expression::Access { base, index } = *expression else {
+                continue;
+            };
+            if function_info[index].uniformity.non_uniform_result.is_none() {
+                continue;
+            }
+            let naga::Expression::GlobalVariable(global) = function.expressions[base] else {
+                continue;
+            };
+            let variable = &module.global_variables[global];
+            let naga::TypeInner::BindingArray { base, .. } = module.types[variable.ty].inner else {
+                continue;
+            };
+            capabilities.push(match module.types[base].inner {
+                naga::TypeInner::Sampler { .. }
+                | naga::TypeInner::Image {
+                    class: naga::ImageClass::Sampled { .. } | naga::ImageClass::Depth { .. },
+                    ..
+                } => spirv::Capability::SampledImageArrayNonUniformIndexing,
+                naga::TypeInner::Image {
+                    class: naga::ImageClass::Storage { .. },
+                    ..
+                } => spirv::Capability::StorageImageArrayNonUniformIndexing,
+                _ => match variable.space {
+                    naga::AddressSpace::Uniform => {
+                        spirv::Capability::UniformBufferArrayNonUniformIndexing
+                    }
+                    naga::AddressSpace::Storage { .. } => {
+                        spirv::Capability::StorageBufferArrayNonUniformIndexing
+                    }
+                    _ => {
+                        return Err(
+                            "SPIR-V binding array has an unsupported resource class".to_string()
+                        );
+                    }
+                },
+            });
+        }
+        Ok(())
+    };
+    for (handle, function) in module.functions.iter() {
+        inspect(function, &info[handle])?;
+    }
+    for (index, entry_point) in module.entry_points.iter().enumerate() {
+        inspect(&entry_point.function, info.get_entry_point(index))?;
+    }
+    capabilities.sort_unstable();
+    capabilities.dedup();
+    Ok(capabilities)
+}
+
+fn has_spirv_capability(words: &[u32], capability: spirv::Capability) -> Result<bool, String> {
+    let mut index = SPIRV_HEADER_WORDS;
+    while index < words.len() {
+        let end = instruction_end(words, index)?;
+        if words[index] & 0xffff != spirv::Op::Capability as u32 {
+            break;
+        }
+        if end == index + 2 && words[index + 1] == capability as u32 {
+            return Ok(true);
+        }
+        index = end;
+    }
+    Ok(false)
+}
+
+fn ensure_spirv_capability(
+    words: &mut Vec<u32>,
+    capability: spirv::Capability,
+) -> Result<(), String> {
+    let mut index = SPIRV_HEADER_WORDS;
+    while index < words.len() {
+        let end = instruction_end(words, index)?;
+        if words[index] & 0xffff != spirv::Op::Capability as u32 {
+            break;
+        }
+        if end == index + 2 && words[index + 1] == capability as u32 {
+            return Ok(());
+        }
+        index = end;
+    }
+    words.splice(index..index, [0x0002_0011, capability as u32]);
+    Ok(())
+}
+
+fn ensure_spirv_extension(words: &mut Vec<u32>, extension: &str) -> Result<(), String> {
+    let mut index = SPIRV_HEADER_WORDS;
+    while index < words.len() && words[index] & 0xffff == spirv::Op::Capability as u32 {
+        index = instruction_end(words, index)?;
+    }
+    while index < words.len() && words[index] & 0xffff == spirv::Op::Extension as u32 {
+        let end = instruction_end(words, index)?;
+        if spirv_string(&words[index + 1..end])? == extension {
+            return Ok(());
+        }
+        index = end;
+    }
+    let mut encoded = extension.as_bytes().to_vec();
+    encoded.push(0);
+    encoded.resize(encoded.len().next_multiple_of(4), 0);
+    let word_count = u32::try_from(encoded.len() / 4 + 1)
+        .map_err(|_| "SPIR-V extension declaration exceeds u32".to_string())?;
+    let mut instruction = Vec::with_capacity(word_count as usize);
+    instruction.push((word_count << 16) | spirv::Op::Extension as u32);
+    instruction.extend(
+        encoded
+            .chunks_exact(4)
+            .map(|word| u32::from_le_bytes(word.try_into().unwrap())),
+    );
+    words.splice(index..index, instruction);
+    Ok(())
+}
+
+fn instruction_end(words: &[u32], index: usize) -> Result<usize, String> {
+    let count = usize::from((words[index] >> 16) as u16);
+    let end = index.saturating_add(count);
+    if count == 0 || end > words.len() {
+        Err("SPIR-V writer produced a truncated instruction stream".to_string())
+    } else {
+        Ok(end)
+    }
+}
+
+fn spirv_string(words: &[u32]) -> Result<String, String> {
+    let bytes = words
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .take_while(|byte| *byte != 0)
+        .collect::<Vec<_>>();
+    String::from_utf8(bytes).map_err(|_| "SPIR-V extension name is not UTF-8".to_string())
+}
+
 pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointStage, String> {
     match stage {
         naga::ShaderStage::Vertex => Ok(EntryPointStage::Vertex),
@@ -267,5 +425,140 @@ pub(super) fn entry_point_stage(stage: naga::ShaderStage) -> Result<EntryPointSt
         | naga::ShaderStage::ClosestHit => Err(format!(
             "unsupported entry point stage {stage:?}: the engine corpus never authors this stage"
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(bytes: &[u8]) -> Vec<u32> {
+        bytes
+            .chunks_exact(4)
+            .map(|word| u32::from_le_bytes(word.try_into().unwrap()))
+            .collect()
+    }
+
+    fn declarations(words: &[u32]) -> Vec<spirv::Capability> {
+        let mut declarations = Vec::new();
+        let mut index = 5;
+        while index < words.len() {
+            let instruction = words[index];
+            let word_count = usize::from((instruction >> 16) as u16);
+            if instruction & 0xffff == spirv::Op::Capability as u32 {
+                declarations.push(spirv::Capability::from_u32(words[index + 1]).unwrap());
+            }
+            index += word_count;
+        }
+        declarations
+    }
+
+    fn opcodes(words: &[u32]) -> Vec<u32> {
+        let mut opcodes = Vec::new();
+        let mut index = 5;
+        while index < words.len() {
+            let instruction = words[index];
+            opcodes.push(instruction & 0xffff);
+            index += usize::from((instruction >> 16) as u16);
+        }
+        opcodes
+    }
+
+    #[test]
+    fn spirv_declares_runtime_arrays_and_polyfills_f16_io() {
+        let source = r#"enable f16;
+
+@group(0) @binding(0)
+var textures: binding_array<texture_2d<f32>>;
+@group(0) @binding(1)
+var texture_sampler: sampler;
+
+@fragment
+fn main(
+    @builtin(position) position: vec4<f32>,
+    @location(0) value: f16,
+) -> @location(0) vec4<f32> {
+    return textureSample(
+        textures[u32(position.x)],
+        texture_sampler,
+        vec2<f32>(f32(value)),
+    );
+}
+"#;
+        let (module, info) = parse_and_validate(source).unwrap();
+        let (bytes, _) = emit_spirv(&module, &info).unwrap();
+        let words = words(&bytes);
+        let declarations = declarations(&words);
+        let opcodes = opcodes(&words);
+
+        assert!(!declarations.contains(&spirv::Capability::StorageInputOutput16));
+        assert!(declarations.contains(&spirv::Capability::RuntimeDescriptorArray));
+        assert!(declarations.contains(&spirv::Capability::SampledImageArrayNonUniformIndexing));
+        assert!(opcodes.contains(&(spirv::Op::TypeRuntimeArray as u32)));
+        assert!(spirv_extensions(&words).contains(&"SPV_EXT_descriptor_indexing".to_string()));
+
+        let options = naga::front::spv::Options {
+            adjust_coordinate_space: false,
+            strict_capabilities: false,
+            ..Default::default()
+        };
+        let parsed = naga::front::spv::parse_u8_slice(&bytes, &options).unwrap();
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&parsed)
+        .unwrap();
+    }
+
+    #[test]
+    fn spirv_only_declares_used_non_uniform_capabilities() {
+        let source = r#"struct Params {
+    value: vec4<f32>,
+}
+
+@group(0) @binding(0)
+var textures: binding_array<texture_2d<f32>>;
+@group(0) @binding(1)
+var texture_sampler: sampler;
+@group(0) @binding(2)
+var<uniform> params: binding_array<Params, 4>;
+
+@fragment
+fn main(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureSample(
+        textures[u32(position.x)],
+        texture_sampler,
+        vec2<f32>(0.5),
+    ) + params[0].value;
+}
+"#;
+        let (module, info) = parse_and_validate(source).unwrap();
+        let (bytes, _) = emit_spirv(&module, &info).unwrap();
+        let declarations = declarations(&words(&bytes));
+
+        assert!(declarations.contains(&spirv::Capability::SampledImageArrayNonUniformIndexing));
+        assert!(!declarations.contains(&spirv::Capability::UniformBufferArrayNonUniformIndexing));
+    }
+
+    #[test]
+    fn spirv_restricts_buffer_accesses() {
+        assert_eq!(
+            spv_bounds_checks().buffer,
+            naga::proc::BoundsCheckPolicy::Restrict
+        );
+    }
+
+    fn spirv_extensions(words: &[u32]) -> Vec<String> {
+        let mut extensions = Vec::new();
+        let mut index = SPIRV_HEADER_WORDS;
+        while index < words.len() {
+            let end = instruction_end(words, index).unwrap();
+            if words[index] & 0xffff == spirv::Op::Extension as u32 {
+                extensions.push(spirv_string(&words[index + 1..end]).unwrap());
+            }
+            index = end;
+        }
+        extensions
     }
 }
