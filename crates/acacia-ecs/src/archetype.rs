@@ -200,14 +200,27 @@ impl ArchetypeTable {
 
     /// Return a shared erased column for raw-id APIs.
     #[inline]
-    pub fn get_column(&self, type_id: ComponentTypeId) -> Option<&dyn ComponentColumn> {
+    pub(crate) fn get_column(&self, type_id: ComponentTypeId) -> Option<&dyn ComponentColumn> {
         self.columns.get(&type_id).map(ColumnCell::get)
     }
 
     /// Return an exclusive erased column for raw-id APIs.
     #[inline]
-    pub fn get_column_mut(&mut self, type_id: ComponentTypeId) -> Option<&mut dyn ComponentColumn> {
+    pub(crate) fn get_column_mut(
+        &mut self,
+        type_id: ComponentTypeId,
+    ) -> Option<&mut dyn ComponentColumn> {
         self.columns.get_mut(&type_id).map(ColumnCell::get_mut)
+    }
+
+    /// Return the base pointer and item size for a shared erased column.
+    ///
+    /// The pointer remains valid only while this table is not structurally
+    /// mutated. Obtaining it does not grant permission to mutate the column.
+    #[inline]
+    pub fn column_raw_parts(&self, type_id: ComponentTypeId) -> Option<(*const u8, usize)> {
+        let column = self.get_column(type_id)?;
+        Some((column.data_ptr(), column.item_size()))
     }
 
     #[inline]

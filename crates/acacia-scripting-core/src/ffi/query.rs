@@ -168,10 +168,10 @@ pub unsafe extern "C" fn acacia_query_next_archetype(
         unsafe { *out_count = table.len() as u32 };
 
         for (i, cid) in requested.iter().enumerate() {
-            match table.get_column(*cid) {
-                Some(col) => unsafe {
-                    *out_ptrs.add(i) = col.data_ptr();
-                    *out_sizes.add(i) = col.item_size() as u32;
+            match table.column_raw_parts(*cid) {
+                Some((data, item_size)) => unsafe {
+                    *out_ptrs.add(i) = data;
+                    *out_sizes.add(i) = item_size as u32;
                 },
                 None => return false,
             }
@@ -243,6 +243,39 @@ mod tests {
             )
         };
         assert_eq!(has_next, FfiBool::FALSE);
+
+        acacia_query_end(handle);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn query_returns_typed_column_raw_parts() {
+        #[derive(acacia_ecs::Component)]
+        #[repr(C)]
+        struct TestPosition {
+            x: u32,
+        }
+
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, TestPosition { x: 17 });
+        set_world_ptr(&mut world as *mut World);
+
+        let type_ids = [FfiComponentTypeId(ComponentTypeId::of::<TestPosition>().0)];
+        let mut handle = u32::MAX;
+        let status = unsafe { acacia_query_begin(type_ids.as_ptr(), 1, &mut handle) };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut ptrs = [std::ptr::null(); 1];
+        let mut sizes = [0; 1];
+        let mut count = 0;
+        let has_next = unsafe {
+            acacia_query_next_archetype(handle, ptrs.as_mut_ptr(), sizes.as_mut_ptr(), &mut count)
+        };
+        assert_eq!(has_next, FfiBool::TRUE);
+        assert_eq!(count, 1);
+        assert_eq!(sizes[0] as usize, std::mem::size_of::<TestPosition>());
+        assert_eq!(unsafe { (*ptrs[0].cast::<TestPosition>()).x }, 17);
 
         acacia_query_end(handle);
         clear_world_ptr();

@@ -212,17 +212,6 @@ impl MultiInstanceMap {
             .unwrap_or(&[])
     }
 
-    /// Iterate all entities that have extras for `base_id`.
-    pub fn iter_extras_for_type(
-        &self,
-        base_id: ComponentTypeId,
-    ) -> impl Iterator<Item = (Entity, &dyn ComponentColumn)> {
-        self.storage
-            .iter()
-            .filter(move |((_, bid), _)| *bid == base_id)
-            .map(|((entity, _), column)| (*entity, &**column))
-    }
-
     pub(crate) fn iter_typed_extras_for_type<T: 'static>(
         &self,
         base_id: ComponentTypeId,

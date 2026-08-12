@@ -5,7 +5,7 @@ use std::ptr::{self, NonNull};
 ///
 /// `BlobVec` backs dynamically registered raw columns and short-lived erased
 /// staging values. Statically registered archetype and multi-instance columns
-/// use `TypedColumn<T>` instead.
+/// use crate-private typed storage instead.
 ///
 /// # Safety invariants
 ///
@@ -18,7 +18,7 @@ use std::ptr::{self, NonNull};
 ///   multiple of `item_layout.align()`.
 /// - Elements at indices `0..len` are fully initialised and may have
 ///   `drop_fn` called on them.
-pub struct BlobVec {
+pub(crate) struct BlobVec {
     item_layout: Layout,
     item_stride: usize,
     drop_fn: Option<unsafe fn(*mut u8)>,
@@ -53,7 +53,7 @@ impl BlobVec {
     /// `clone_fn`, when provided, must copy a clone of the value at `src` into
     /// the uninitialised memory at `dst`. Both pointers refer to exactly
     /// `item_layout.size()` bytes.
-    pub fn new(
+    pub(crate) fn new(
         item_layout: Layout,
         drop_fn: Option<unsafe fn(*mut u8)>,
         clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
@@ -86,19 +86,13 @@ impl BlobVec {
         }
     }
 
-    /// Return the stored `clone_fn`, if any.
-    #[inline]
-    pub fn clone_fn(&self) -> Option<unsafe fn(*const u8, *mut u8)> {
-        self.clone_fn
-    }
-
     /// Produce a deep clone of this `BlobVec` by invoking `clone_fn` on every
     /// element.
     ///
     /// # Panics
     ///
     /// Panics if `clone_fn` was not provided at construction time.
-    pub fn clone_from(&self) -> Self {
+    pub(crate) fn clone_from(&self) -> Self {
         self.clone_fn
             .expect("BlobVec::clone_from requires clone_fn to be set");
 
@@ -124,7 +118,7 @@ impl BlobVec {
     /// For a non-`Copy` representation, ownership transfers into this `BlobVec`;
     /// the source must not be accessed or dropped after success or unwind and
     /// must not alias another owned value.
-    pub unsafe fn push(&mut self, ptr: *const u8) {
+    pub(crate) unsafe fn push(&mut self, ptr: *const u8) {
         if self.item_layout.size() == 0 {
             // ZST: no data to copy, just record the presence.
             self.len += 1;
@@ -180,7 +174,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn swap_remove(&mut self, index: usize) {
+    pub(crate) fn swap_remove(&mut self, index: usize) {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -221,7 +215,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn swap_remove_forget(&mut self, index: usize) {
+    pub(crate) fn swap_remove_forget(&mut self, index: usize) {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -249,7 +243,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn get(&self, index: usize) -> *const u8 {
+    pub(crate) fn get(&self, index: usize) -> *const u8 {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -265,7 +259,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn get_mut(&mut self, index: usize) -> *mut u8 {
+    pub(crate) fn get_mut(&mut self, index: usize) -> *mut u8 {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -277,31 +271,32 @@ impl BlobVec {
 
     /// Return the number of elements currently stored.
     #[inline]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.len
     }
 
     /// Return `true` if no elements are stored.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// Return a raw pointer to the base of the contiguous data array.
     #[inline]
-    pub fn data_ptr(&self) -> *const u8 {
+    pub(crate) fn data_ptr(&self) -> *const u8 {
         self.data.as_ptr()
     }
 
     /// Return the byte size of a single element.
     #[inline]
-    pub fn item_size(&self) -> usize {
+    pub(crate) fn item_size(&self) -> usize {
         self.item_layout.size()
     }
 
     /// Return the padded byte stride between adjacent elements.
     #[inline]
-    pub fn item_stride(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn item_stride(&self) -> usize {
         self.item_stride
     }
 

@@ -15,7 +15,7 @@ mod sealed {
 ///
 /// This trait is sealed so every column is either a [`TypedColumn`] or the
 /// crate-private raw column used for dynamically registered component blobs.
-pub trait ComponentColumn: sealed::Sealed + Send + Sync {
+pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
     fn component_type_id(&self) -> ComponentTypeId;
     fn len(&self) -> usize;
     fn is_empty(&self) -> bool;
@@ -50,20 +50,20 @@ pub trait ComponentColumn: sealed::Sealed + Send + Sync {
 }
 
 /// Contiguous storage for a statically registered component type.
-pub struct TypedColumn<T> {
+pub(crate) struct TypedColumn<T> {
     values: Vec<T>,
 }
 
 impl<T> TypedColumn<T> {
-    pub fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { values: Vec::new() }
     }
 
-    pub fn as_slice(&self) -> &[T] {
+    pub(crate) fn as_slice(&self) -> &[T] {
         &self.values
     }
 
-    pub fn as_mut_slice(&mut self) -> &mut [T] {
+    pub(crate) fn as_mut_slice(&mut self) -> &mut [T] {
         &mut self.values
     }
 }
