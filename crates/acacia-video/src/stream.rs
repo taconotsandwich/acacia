@@ -11,16 +11,35 @@ use crate::decode::{VideoError, VideoFrame};
 
 /// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    decoder: Mutex<FfmpegDecoder>,
+    decoder: Mutex<DecoderPosition>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,
 }
 
+struct DecoderPosition {
+    decoder: FfmpegDecoder,
+    current: Option<FrameTiming>,
+}
+
+#[derive(Clone, Copy)]
+struct FrameTiming {
+    pts: f64,
+    duration: f64,
+}
+
+enum DecodeUpdate {
+    Unchanged,
+    Replace(Option<VideoFrame>),
+}
+
 impl StreamState {
     pub fn for_clip(clip: Arc<VideoClip>) -> Result<Self, VideoError> {
         Ok(Self {
-            decoder: Mutex::new(clip.open_decoder()?),
+            decoder: Mutex::new(DecoderPosition {
+                decoder: clip.open_decoder()?,
+                current: None,
+            }),
             clip,
             current: None,
             revision: 0,
@@ -33,36 +52,16 @@ impl StreamState {
             return Err(VideoError::Decode("playback clock must be finite".into()));
         }
         let clock = clock.max(0.0);
-        let Self {
-            decoder,
-            current,
-            revision,
-            ..
-        } = self;
-        let decoder = decoder
+        let update = self
+            .decoder
             .get_mut()
-            .expect("stream decoder mutex is never poisoned");
-        if current.is_none() {
-            if clock > 0.0 {
-                decoder.seek(clock)?;
-            }
-            set_current(current, revision, decoder.next_frame()?);
-        } else if current.as_ref().is_some_and(|frame| clock < frame.pts) {
-            decoder.seek(clock)?;
-            set_current(current, revision, decoder.next_frame()?);
+            .expect("stream decoder mutex is never poisoned")
+            .frame_at(clock)?;
+        if let DecodeUpdate::Replace(frame) = update {
+            set_current(&mut self.current, &mut self.revision, frame);
         }
 
-        while current
-            .as_ref()
-            .is_some_and(|frame| frame.pts + frame.duration <= clock)
-        {
-            let Some(frame) = decoder.next_frame()? else {
-                break;
-            };
-            set_current(current, revision, Some(frame));
-        }
-
-        Ok(current.as_ref())
+        Ok(self.current.as_ref())
     }
 
     pub fn current(&self) -> Option<&VideoFrame> {
@@ -75,6 +74,43 @@ impl StreamState {
 
     pub fn matches_clip(&self, clip: &Arc<VideoClip>) -> bool {
         Arc::ptr_eq(&self.clip, clip)
+    }
+}
+
+impl DecoderPosition {
+    fn frame_at(&mut self, clock: f64) -> Result<DecodeUpdate, VideoError> {
+        let mut replacement = None;
+        if self.current.is_none() {
+            if clock > 0.0 {
+                self.decoder.seek(clock)?;
+            }
+            let frame = self.decoder.next_frame()?;
+            replacement = Some(self.replace(frame));
+        } else if self.current.is_some_and(|frame| clock < frame.pts) {
+            self.decoder.seek(clock)?;
+            let frame = self.decoder.next_frame()?;
+            replacement = Some(self.replace(frame));
+        }
+
+        while self
+            .current
+            .is_some_and(|frame| frame.pts + frame.duration <= clock)
+        {
+            let Some(frame) = self.decoder.next_frame()? else {
+                break;
+            };
+            replacement = Some(self.replace(Some(frame)));
+        }
+
+        Ok(replacement.map_or(DecodeUpdate::Unchanged, DecodeUpdate::Replace))
+    }
+
+    fn replace(&mut self, frame: Option<VideoFrame>) -> Option<VideoFrame> {
+        self.current = frame.as_ref().map(|frame| FrameTiming {
+            pts: frame.pts,
+            duration: frame.duration,
+        });
+        frame
     }
 }
 
