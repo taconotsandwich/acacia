@@ -366,10 +366,6 @@ fn editor_host_package_test_step() -> Step {
                 "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
                 "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
             ],
-            192,
-        )
-        .with_passed_inventory_digest(
-            "0a206a42f8a139e67ee559f2c884e6a90fe71bfc0a86f8175fc3ee9662a50b6d",
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)

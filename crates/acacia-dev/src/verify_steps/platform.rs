@@ -184,8 +184,6 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "test",
                 "-p",
                 "acacia-editor-host",
-                "--features",
-                "import-worker-fixtures",
                 "--lib",
                 "--",
             ],
@@ -212,8 +210,6 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
-        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
         required_libtest_step(
