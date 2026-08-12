@@ -32,6 +32,13 @@ pub(crate) enum ShaderGraphPipelineError {
     Gpu(GpuError),
 }
 
+struct GraphPipelineState {
+    label: &'static str,
+    color_targets: Vec<Option<ColorTargetState>>,
+    cull_mode: Option<Face>,
+    depth_write_enabled: bool,
+}
+
 impl fmt::Display for ShaderGraphPipelineError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -73,27 +80,19 @@ pub(crate) fn prepare_graph_pipeline(
         .reflection()
         .ok_or(ShaderGraphPipelineError::ReflectionNotReady)?
         .master;
-    if master == ShaderGraphMaster::Pbr && material.alpha_mode == AlphaMode::Blend {
-        return Err(ShaderGraphPipelineError::BlendedPbr);
-    }
+    let state = graph_pipeline_state(master, material.alpha_mode, material.double_sided, target.hdr_format)?;
 
     let key = material.shader_key();
     let shader = variants.get_or_create(&key, gpu, shader_modules)?;
     let pipeline_layouts = [layouts.camera, layouts.empty, layouts.model, material_layout];
     let vertex_layout = SurfaceVertex::layout();
-    let color_targets = color_targets(master, material.alpha_mode, target.hdr_format);
-    let (label, depth_write_enabled) = match (master, material.alpha_mode) {
-        (ShaderGraphMaster::Pbr, _) => ("shader_graph_gbuffer", true),
-        (ShaderGraphMaster::Unlit, AlphaMode::Blend) => ("shader_graph_forward_blend", false),
-        (ShaderGraphMaster::Unlit, AlphaMode::Opaque | AlphaMode::Cutoff(_)) => ("shader_graph_forward_opaque", true),
-    };
 
     let pipeline = pipelines.get_or_create_render(
         gpu,
         shader_modules,
         bind_groups,
         &CachedRenderPipelineDesc {
-            label,
+            label: state.label,
             layout: &pipeline_layouts,
             vertex: CachedVertexState {
                 shader,
@@ -104,17 +103,17 @@ pub(crate) fn prepare_graph_pipeline(
                 shader,
                 entry_point: "fs_main",
                 compilation_options: Default::default(),
-                targets: &color_targets,
+                targets: &state.color_targets,
             }),
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,
                 front_face: FrontFace::Ccw,
-                cull_mode: (!material.double_sided).then_some(Face::Back),
+                cull_mode: state.cull_mode,
                 ..Default::default()
             },
             depth_stencil: Some(DepthStencilState {
                 format: target.depth_format,
-                depth_write_enabled: Some(depth_write_enabled),
+                depth_write_enabled: Some(state.depth_write_enabled),
                 depth_compare: Some(CompareFunction::Less),
                 stencil: StencilState::default(),
                 bias: DepthBiasState::default(),
@@ -126,6 +125,28 @@ pub(crate) fn prepare_graph_pipeline(
         },
     )?;
     Ok(pipeline)
+}
+
+fn graph_pipeline_state(
+    master: ShaderGraphMaster,
+    alpha_mode: AlphaMode,
+    double_sided: bool,
+    hdr_format: TextureFormat,
+) -> Result<GraphPipelineState, ShaderGraphPipelineError> {
+    if master == ShaderGraphMaster::Pbr && alpha_mode == AlphaMode::Blend {
+        return Err(ShaderGraphPipelineError::BlendedPbr);
+    }
+    let (label, depth_write_enabled) = match (master, alpha_mode) {
+        (ShaderGraphMaster::Pbr, _) => ("shader_graph_gbuffer", true),
+        (ShaderGraphMaster::Unlit, AlphaMode::Blend) => ("shader_graph_forward_blend", false),
+        (ShaderGraphMaster::Unlit, AlphaMode::Opaque | AlphaMode::Cutoff(_)) => ("shader_graph_forward_opaque", true),
+    };
+    Ok(GraphPipelineState {
+        label,
+        color_targets: color_targets(master, alpha_mode, hdr_format),
+        cull_mode: (!double_sided).then_some(Face::Back),
+        depth_write_enabled,
+    })
 }
 
 fn color_targets(
@@ -142,3 +163,7 @@ fn color_targets(
         })],
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/shader_graph/pipeline.rs"]
+mod tests;
