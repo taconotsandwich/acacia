@@ -383,8 +383,7 @@ impl<'w> UnsafeWorldCell<'w> {
         assert_component_read(type_id);
         let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
         let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        let column = archetypes.get(archetype_id).get_column(type_id)?;
-        Some(column.get(row))
+        archetypes.get(archetype_id).column_ptr_at(type_id, row)
     }
 
     /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
@@ -419,8 +418,9 @@ impl<'w> UnsafeWorldCell<'w> {
         // disjoint writers.
         let cursor = unsafe { self.next_change_cursor() };
         table.mark_changed(type_id, row, cursor);
-        let column = table.get_column(type_id)?;
-        Some(column.get(row) as *mut u8)
+        // SAFETY: declared write access grants this dispatch exclusive access
+        // to the column, and structural mutation is serialized against it.
+        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
     }
 
     /// Shared projection of the host component registry, for resolving component
@@ -539,5 +539,38 @@ mod tests {
             unsafe { cell.get_component::<Position>(entity) },
             Some(&Position(7))
         );
+    }
+
+    #[test]
+    fn get_component_ptr_mut_projects_mutable_storage() {
+        #[derive(Debug, PartialEq)]
+        struct Position(i32);
+        impl crate::Component for Position {
+            fn name() -> &'static str {
+                "Position"
+            }
+        }
+
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, Position(7));
+
+        #[cfg(debug_assertions)]
+        let mut access = Access::new();
+        #[cfg(debug_assertions)]
+        access.add_component_write(ComponentTypeId::of::<Position>());
+        #[cfg(debug_assertions)]
+        set_debug_access(&access);
+        #[cfg(debug_assertions)]
+        let _guard = DebugAccessGuard;
+
+        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let ptr = unsafe {
+            cell.get_component_ptr_mut_by_id(entity, ComponentTypeId::of::<Position>())
+                .expect("position must exist")
+                .cast::<Position>()
+        };
+        unsafe { (*ptr).0 = 9 };
+        assert_eq!(world.get::<Position>(entity), Some(&Position(9)));
     }
 }

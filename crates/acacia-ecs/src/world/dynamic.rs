@@ -109,8 +109,9 @@ impl World {
             return None;
         }
         let meta = self.entities[entity.index() as usize];
-        let column = self.archetypes.get(meta.archetype_id).get_column(type_id)?;
-        Some(column.get(meta.row as usize))
+        self.archetypes
+            .get(meta.archetype_id)
+            .column_ptr_at(type_id, meta.row as usize)
     }
 
     /// Copy the raw bytes of a component into the caller-supplied buffer.
@@ -139,11 +140,11 @@ impl World {
         }
         let comp_size = info.layout.size();
         let meta = self.entities[entity.index() as usize];
-        let col = self.archetypes.get(meta.archetype_id).get_column(type_id)?;
+        let table = self.archetypes.get(meta.archetype_id);
         if buf_len < comp_size {
             return None;
         }
-        let src_ptr = col.get(meta.row as usize);
+        let src_ptr = table.column_ptr_at(type_id, meta.row as usize)?;
         unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
         Some(comp_size)
     }
@@ -206,8 +207,9 @@ impl World {
             let mut old_value = drop_fn.map(|drop_fn| BlobVec::new(layout, Some(drop_fn), None));
             {
                 let table = self.archetypes.get_mut(archetype_id);
-                let col = table.get_column_mut(type_id).expect("column must exist");
-                let slot = col.get_mut(row);
+                let slot = table
+                    .column_ptr_at_mut(type_id, row)
+                    .expect("column must exist");
                 if let Some(old_value) = &mut old_value {
                     unsafe { old_value.push(slot) };
                 }
@@ -349,10 +351,9 @@ impl World {
         let change = self.change_clock.next();
         let table = self.archetypes.get_mut(meta.archetype_id);
         table.mark_changed(type_id, meta.row as usize, change);
-        let col = table
-            .get_column_mut(type_id)
-            .expect("component column was checked above");
-        Some(col.get_mut(meta.row as usize))
+        table
+            .column_ptr_at_mut(type_id, meta.row as usize)
+            .or_else(|| panic!("component column was checked above"))
     }
 
     /// Remove a component from an entity by dynamic component type id.
@@ -516,14 +517,14 @@ impl World {
         self.archetypes.active_ids().iter().flat_map(move |id| {
             let table = self.archetypes.get(*id);
             table
-                .get_column(type_id)
+                .get_owned_column(type_id)
                 .into_iter()
                 .flat_map(move |column| {
                     table
                         .entities()
                         .iter()
                         .enumerate()
-                        .map(move |(row, entity)| (*entity, column.get(row)))
+                        .map(move |(row, entity)| (*entity, column.ptr_at(row)))
                 })
         })
     }
@@ -544,17 +545,14 @@ impl World {
             let id = self.archetypes.active_ids()[active_index];
             let table = self.archetypes.get_mut(id);
             let entities: Vec<Entity> = table.entities().to_vec();
-            if !table.has_component(type_id) {
+            let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
-            }
+            };
             for row in 0..entities.len() {
-                table.mark_changed(type_id, row, change);
+                trackers.mark_changed(row, change);
             }
-            let col = table
-                .get_column_mut(type_id)
-                .expect("component column was checked above");
             for (row, &entity) in entities.iter().enumerate() {
-                result.push((entity, col.get_mut(row)));
+                result.push((entity, column.ptr_at_mut(row)));
             }
         }
         result

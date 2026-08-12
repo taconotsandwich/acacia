@@ -74,8 +74,7 @@ impl Archetypes {
                 let destination = target_table
                     .columns
                     .get_mut(&type_id)
-                    .expect("added component must exist in target archetype")
-                    .get_mut();
+                    .expect("added component must exist in target archetype");
                 // SAFETY: the caller provides the representation and ownership
                 // contract for newly added values.
                 unsafe { destination.push(*data) };

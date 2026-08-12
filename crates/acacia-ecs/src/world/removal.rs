@@ -19,9 +19,8 @@ impl World {
             let source = self
                 .archetypes
                 .get(archetype)
-                .get_column(type_id)
-                .expect("removed component must have a source column")
-                .get(row);
+                .column_ptr_at(type_id, row)
+                .expect("removed component must have a source column");
             let mut value = BlobVec::new(info.layout, Some(drop_fn), None);
             unsafe { value.push(source) };
             staged.push(value);
@@ -34,11 +33,10 @@ impl World {
         type_id: ComponentTypeId,
         data: *const u8,
     ) -> bool {
-        self.archetypes.tables_iter().any(|table| {
-            table
-                .get_column(type_id)
-                .is_some_and(|column| column.contains_element_ptr(data))
-        }) || self.multi_instance_map.contains_element_ptr(type_id, data)
+        self.archetypes
+            .tables_iter()
+            .any(|table| table.column_contains_element_ptr(type_id, data))
+            || self.multi_instance_map.contains_element_ptr(type_id, data)
     }
 
     pub(super) fn finish_component_removals(
@@ -100,7 +98,7 @@ impl World {
         &mut self,
         entity: Entity,
         type_ids: &[ComponentTypeId],
-    ) -> SmallVec<[Option<Box<dyn ComponentColumn>>; 8]> {
+    ) -> SmallVec<[Option<OwnedColumn>; 8]> {
         type_ids
             .iter()
             .map(|type_id| self.multi_instance_map.take_extras(entity, *type_id))
@@ -115,7 +113,7 @@ impl World {
     }
 }
 
-fn drop_column_without_unwinding(column: Option<Box<dyn ComponentColumn>>) {
+fn drop_column_without_unwinding(column: Option<OwnedColumn>) {
     if let Some(column) = column {
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
     }

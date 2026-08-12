@@ -290,9 +290,8 @@ impl World {
             let drop_fn = info.drop_fn;
             let table = self.archetypes.get_mut(archetype_id);
             let destination = table
-                .get_column_mut(component.type_id)
-                .expect("component column must exist")
-                .get_mut(row as usize);
+                .column_ptr_at_mut(component.type_id, row as usize)
+                .expect("component column must exist");
 
             let staged = drop_fn.map(|drop_fn| {
                 let mut old = BlobVec::new(layout, Some(drop_fn), None);

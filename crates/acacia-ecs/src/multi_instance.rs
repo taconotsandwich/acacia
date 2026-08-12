@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::column::{ColumnRegistration, ComponentColumn, TypedColumn};
+use crate::column::{ColumnRegistration, OwnedColumn, TypedColumn};
 
 /// Side-table storage for extra instances of multi-instance engine components.
 ///
@@ -13,7 +13,7 @@ use crate::column::{ColumnRegistration, ComponentColumn, TypedColumn};
 #[derive(Default)]
 pub struct MultiInstanceMap {
     /// (entity, base ComponentTypeId) -> column of extra instances.
-    storage: HashMap<(Entity, ComponentTypeId), Box<dyn ComponentColumn>>,
+    storage: HashMap<(Entity, ComponentTypeId), OwnedColumn>,
     /// Per-entity index: entity -> set of base ComponentTypeIds with extras.
     /// Avoids O(N) key scan on despawn.
     entity_index: HashMap<Entity, Vec<ComponentTypeId>>,
@@ -100,7 +100,7 @@ impl MultiInstanceMap {
         if extra_index >= column.len() {
             return None;
         }
-        Some(column.get(extra_index))
+        Some(column.ptr_at(extra_index))
     }
 
     pub(crate) fn get_typed_extras<T: 'static>(
@@ -111,6 +111,7 @@ impl MultiInstanceMap {
         let column = self.storage.get(&(entity, base_id))?;
         Some(
             column
+                .get()
                 .as_any()
                 .downcast_ref::<TypedColumn<T>>()
                 .expect("typed multi-instance access resolved to a raw component column")
@@ -158,7 +159,7 @@ impl MultiInstanceMap {
         &mut self,
         entity: Entity,
         base_id: ComponentTypeId,
-    ) -> Option<Box<dyn ComponentColumn>> {
+    ) -> Option<OwnedColumn> {
         let extras = self.storage.remove(&(entity, base_id))?;
         if let Some(bases) = self.entity_index.get_mut(&entity) {
             bases.retain(|id| *id != base_id);
@@ -221,6 +222,7 @@ impl MultiInstanceMap {
             .filter(move |((_, stored_id), _)| *stored_id == base_id)
             .map(|((entity, _), column)| {
                 let typed = column
+                    .get()
                     .as_any()
                     .downcast_ref::<TypedColumn<T>>()
                     .expect("typed multi-instance iteration resolved to a raw component column");
@@ -247,7 +249,7 @@ impl MultiInstanceMap {
                 .expect("stored multi-instance column has no registration");
             cloned
                 .storage
-                .insert(key, registration.clone_column(&**column));
+                .insert(key, registration.clone_column(column));
         }
         cloned
     }
@@ -449,6 +451,40 @@ mod tests {
     }
 
     #[test]
+    fn clone_deep_clones_raw_extras() {
+        unsafe fn clone_test_comp(source: *const u8, destination: *mut u8) {
+            unsafe {
+                destination
+                    .cast::<TestComp>()
+                    .write(*source.cast::<TestComp>());
+            }
+        }
+
+        let mut map = MultiInstanceMap::new();
+        let e = entity(6, 1);
+        let base = ComponentTypeId::next_dynamic();
+        map.register(
+            base,
+            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, Some(clone_test_comp)),
+        );
+
+        let value = TestComp { value: 42 };
+        unsafe {
+            map.push_extra(e, base, (&value as *const TestComp).cast());
+        }
+
+        let cloned = map.clone_deep();
+        assert_eq!(cloned.extra_count(e, base), 1);
+        let cloned_value = unsafe {
+            *cloned
+                .get_extra(e, base, 0)
+                .expect("cloned extra must exist")
+                .cast::<TestComp>()
+        };
+        assert_eq!(cloned_value, value);
+    }
+
+    #[test]
     fn drop_called_on_remove_entity() {
         use std::sync::atomic::{AtomicU32, Ordering};
         use std::sync::Arc;
@@ -464,7 +500,7 @@ mod tests {
 
         let counter = Arc::new(AtomicU32::new(0));
         let mut map = MultiInstanceMap::new();
-        let e = entity(6, 1);
+        let e = entity(7, 1);
         let base = ComponentTypeId::next_dynamic();
 
         let drop_fn: unsafe fn(*mut u8) =

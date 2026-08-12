@@ -81,10 +81,9 @@ impl World {
 
             let src_meta = self.entities[source.index() as usize];
             let src_table = self.archetypes.get(src_meta.archetype_id);
-            let Some(col) = src_table.get_column(type_id) else {
+            let Some(src_ptr) = src_table.column_ptr_at(type_id, src_meta.row as usize) else {
                 continue;
             };
-            let src_ptr = col.get(src_meta.row as usize);
 
             match clone_fn {
                 Some(_) => {

@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::ptr;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
@@ -18,10 +17,6 @@ fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
         .copied()
         .map(|id| (id, RowChange::default()))
         .collect()
-}
-
-unsafe fn read_val<T: Copy>(ptr: *const u8) -> T {
-    ptr::read(ptr.cast::<T>())
 }
 
 // --- empty_archetype_is_valid ---
@@ -71,11 +66,8 @@ fn push_and_read_row() {
     assert_eq!(table.len(), 1);
     assert_eq!(table.entity_at(0), entity);
 
-    let u32_col = table.get_column(u32_tid).expect("u32 column missing");
-    let f32_col = table.get_column(f32_tid).expect("f32 column missing");
-
-    let got_u32 = unsafe { read_val::<u32>(u32_col.get(0)) };
-    let got_f32 = unsafe { read_val::<f32>(f32_col.get(0)) };
+    let got_u32 = table.typed_slice::<u32>().expect("u32 column missing")[0];
+    let got_f32 = table.typed_slice::<f32>().expect("f32 column missing")[0];
 
     assert_eq!(got_u32, 42);
     assert!((got_f32 - 2.72f32).abs() < f32::EPSILON);
@@ -114,9 +106,9 @@ fn swap_remove_preserves_data() {
     assert_eq!(table.entity_at(0), e0);
     assert_eq!(table.entity_at(1), e2);
 
-    let col = table.get_column(u32_tid).expect("column missing");
-    let v0 = unsafe { read_val::<u32>(col.get(0)) };
-    let v1 = unsafe { read_val::<u32>(col.get(1)) };
+    let column = table.typed_slice::<u32>().expect("column missing");
+    let v0 = column[0];
+    let v1 = column[1];
     assert_eq!(v0, 10);
     assert_eq!(v1, 30);
 }
@@ -231,11 +223,11 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     assert_eq!(new_row, 3);
     assert!(archetypes.get(source).is_empty());
     assert_eq!(archetypes.get(target).entity_at(new_row), entity);
-    let retained_column = archetypes
+    let retained = archetypes
         .get(target)
-        .get_column(u32_tid)
+        .typed_slice::<u32>()
         .expect("retained column");
-    assert_eq!(unsafe { read_val::<u32>(retained_column.get(new_row)) }, 99);
+    assert_eq!(retained[new_row], 99);
 }
 
 #[test]

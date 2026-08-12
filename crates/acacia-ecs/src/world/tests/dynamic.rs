@@ -472,6 +472,14 @@ fn iter_component_by_id_dynamic_registration() {
         _pad: [u8; 7],
     }
 
+    unsafe fn clone_test_blob(source: *const u8, destination: *mut u8) {
+        unsafe {
+            destination
+                .cast::<TestBlob>()
+                .write(*source.cast::<TestBlob>());
+        }
+    }
+
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
     // SAFETY: `TestBlob` is Send + Sync and the registration uses its exact
@@ -481,7 +489,7 @@ fn iter_component_by_id_dynamic_registration() {
             comp_id,
             Layout::new::<TestBlob>(),
             None,
-            None,
+            Some(clone_test_blob),
             "TestBlob",
         );
     }
@@ -522,6 +530,13 @@ fn iter_component_by_id_dynamic_registration() {
     let read_blob = unsafe { &*(results[0].1 as *const TestBlob) };
     assert_eq!(read_blob.a, 42);
     assert_eq!(read_blob.flag, 1);
+
+    let snapshot = world.snapshot();
+    let snapshot_results: Vec<_> = snapshot.iter_component_by_id(comp_id).collect();
+    assert_eq!(snapshot_results.len(), 1);
+    let snapshot_blob = unsafe { &*snapshot_results[0].1.cast::<TestBlob>() };
+    assert_eq!(snapshot_blob.a, 42);
+    assert_eq!(snapshot_blob.flag, 1);
 }
 
 #[test]

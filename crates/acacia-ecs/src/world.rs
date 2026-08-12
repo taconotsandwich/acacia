@@ -17,7 +17,7 @@ use crate::blob_vec::BlobVec;
 use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };
-use crate::column::{ColumnRegistration, ComponentColumn};
+use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
 use crate::resource::{Resource, Resources};

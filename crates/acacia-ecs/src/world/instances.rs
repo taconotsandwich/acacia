@@ -277,12 +277,11 @@ impl World {
 
         if instance_index == 0 {
             // Base instance from archetype.
-            let col = self
+            let src_ptr = self
                 .archetypes
                 .get(meta.archetype_id)
-                .get_column(type_id)
+                .column_ptr_at(type_id, meta.row as usize)
                 .ok_or_else(|| "component not found".to_owned())?;
-            let src_ptr = col.get(meta.row as usize);
             unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
             Ok(())
         } else {
