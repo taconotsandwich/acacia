@@ -287,6 +287,22 @@ fn hierarchy_row_actions_use_native_context_menu() {
     );
 }
 
+#[test]
+fn hierarchy_blank_space_clears_selection_for_root_creation() {
+    let hierarchy_src = include_str!("../../../ui/panels/world_hierarchy.slint");
+    let blank_space = hierarchy_src
+        .find("blank-space-touch := TouchArea {")
+        .expect("the hierarchy list must expose its unused space as a click target");
+    let handler = &hierarchy_src[blank_space..];
+
+    assert!(
+        handler.contains("clicked => {")
+            && handler.contains("EditorBridge.set-viewport-context(\"world\");")
+            && handler.contains("EditorActions.clear-selection();"),
+        "clicking unused hierarchy space must clear the node selection so ordinary creation uses the world root"
+    );
+}
+
 /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
 /// (so a floating picker is not clobbered by the view-state mirror). Like every
 /// panel action it must be installed on every window, or opening a reference
