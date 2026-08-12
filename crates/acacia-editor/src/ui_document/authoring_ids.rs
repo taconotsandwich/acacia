@@ -67,7 +67,7 @@ fn queue_missing_authoring_id(
         let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
         let value = attr
-            .unescape_value()
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map_err(|err| UiDocumentError::Parse(err.to_string()))?
             .into_owned();
         match key.as_str() {

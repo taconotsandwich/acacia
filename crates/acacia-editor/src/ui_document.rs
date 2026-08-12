@@ -303,7 +303,7 @@ fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDoc
         let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
         let value = attr
-            .unescape_value()
+            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
             .map_err(|err| UiDocumentError::Parse(err.to_string()))?
             .into_owned();
         if key == UI_ELEMENT_ID_ATTR {
@@ -338,7 +338,7 @@ fn start_attr_value(start: &BytesStart<'_>, name: &str) -> Result<Option<String>
         let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
         if attr.key.as_ref().eq_ignore_ascii_case(name.as_bytes()) {
             return attr
-                .unescape_value()
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                 .map(|value| Some(value.into_owned()))
                 .map_err(|err| UiDocumentError::Parse(err.to_string()));
         }

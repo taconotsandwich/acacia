@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use super::{
     image_collection_error, normalize_grid, validate_v1_version, TileDef, TiledTileset,
@@ -98,7 +98,7 @@ fn parse_attributes(
     for attribute in start.attributes() {
         let attribute = attribute?;
         let value = attribute
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
             b"version" => version = Some(value.into_owned()),
@@ -171,7 +171,7 @@ fn parse_image_attributes(start: &BytesStart<'_>) -> Result<TilesetImage, TiledP
     for attribute in start.attributes() {
         let attribute = attribute?;
         let value = attribute
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
             b"source" => source = value.into_owned(),
@@ -243,7 +243,7 @@ fn parse_tile_attributes(start: &BytesStart<'_>) -> Result<(u32, Option<String>)
     for attribute in start.attributes() {
         let attribute = attribute?;
         let value = attribute
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
             b"id" => id = parse_u32("tile.id", &value)?,

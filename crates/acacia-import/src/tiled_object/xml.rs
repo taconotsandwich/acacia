@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use super::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_map::TiledParseError;
@@ -44,7 +44,7 @@ pub(crate) fn parse_object_empty(
     for attr in e.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"id" => id = Some(parse_u32("object.id", &val)?),
@@ -107,7 +107,7 @@ pub(crate) fn parse_object(
     for attr in start.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"id" => id = Some(parse_u32("object.id", &val)?),
@@ -226,7 +226,7 @@ fn parse_point_attr(
         let attr = attr?;
         if attr.key.as_ref() == b"points" {
             let val = attr
-                .unescape_value()
+                .normalized_value(XmlVersion::Implicit1_0)
                 .map_err(|e| TiledParseError::Xml(e.to_string()))?;
             return parse_points_str(&val);
         }
@@ -299,7 +299,7 @@ fn parse_property_attrs(
     for attr in e.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"name" => name = Some(val.into_owned()),

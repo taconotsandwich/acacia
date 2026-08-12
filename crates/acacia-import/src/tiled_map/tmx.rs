@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use crate::tiled_object::xml::{
     parse_object, parse_object_empty, parse_properties, read_text_content, skip_element,
@@ -57,7 +57,7 @@ fn parse_tmx_map_element(
     for attr in start.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"version" => version = Some(val.into_owned()),
@@ -139,7 +139,7 @@ fn parse_tmx_tileset_ref_empty(
     for attr in e.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &val)?),
@@ -169,7 +169,7 @@ fn parse_tmx_tileset_ref(
     for attribute in start.attributes() {
         let attribute = attribute?;
         let value = attribute
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|error| TiledParseError::Xml(error.to_string()))?;
         match attribute.key.as_ref() {
             b"firstgid" => first_gid = Some(parse_u32("tileset.firstgid", &value)?),
@@ -207,7 +207,7 @@ fn parse_tmx_tile_layer(
     for attr in start.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"id" => {
@@ -284,7 +284,7 @@ fn parse_tmx_data(
     for attr in start.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"encoding" => encoding = val.into_owned(),
@@ -345,7 +345,7 @@ fn parse_tmx_object_layer(
     for attr in start.attributes() {
         let attr = attr?;
         let val = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|e| TiledParseError::Xml(e.to_string()))?;
         match attr.key.as_ref() {
             b"id" => {
