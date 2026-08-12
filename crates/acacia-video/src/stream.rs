@@ -22,6 +22,8 @@ pub struct StreamState {
     current: Option<VideoFrame>,
     revision: u64,
     next_sequence: u64,
+    generation: u64,
+    requested_clock: Option<f64>,
     pending_request: Option<DecodeRequest>,
 }
 
@@ -44,11 +46,14 @@ enum DecodeUpdate {
 #[derive(Clone, Copy)]
 struct DecodeRequest {
     sequence: u64,
+    generation: u64,
     clock: f64,
+    seek: bool,
 }
 
 struct DecodeResponse {
     sequence: u64,
+    generation: u64,
     update: Result<DecodeUpdate, VideoError>,
 }
 
@@ -74,13 +79,22 @@ impl StreamState {
             current: None,
             revision: 0,
             next_sequence: 0,
+            generation: 0,
+            requested_clock: None,
             pending_request: None,
         })
     }
 
     /// Advance to the frame covering `clock`. Backward movement seeks first.
     pub fn frame_at(&mut self, clock: f64) -> Result<Option<&VideoFrame>, VideoError> {
-        let target = self.poll_frame(clock)?;
+        let target = if self
+            .requested_clock
+            .is_some_and(|requested| clock < requested)
+        {
+            self.seek_frame(clock)?
+        } else {
+            self.poll_frame(clock)?
+        };
         while self.next_response()? != target {
             self.flush_pending_request()?;
         }
@@ -88,15 +102,37 @@ impl StreamState {
     }
 
     pub(crate) fn poll_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
+        self.request_frame(clock, false)
+    }
+
+    pub(crate) fn seek_frame(&mut self, clock: f64) -> Result<u64, VideoError> {
+        self.request_frame(clock, true)
+    }
+
+    fn request_frame(&mut self, clock: f64, seek: bool) -> Result<u64, VideoError> {
         if !clock.is_finite() {
             return Err(VideoError::Decode("playback clock must be finite".into()));
         }
+        if seek {
+            self.generation = self.generation.wrapping_add(1);
+            self.current = None;
+        }
         self.drain_responses()?;
         self.next_sequence = self.next_sequence.wrapping_add(1).max(1);
-        self.pending_request = Some(DecodeRequest {
+        let mut request = DecodeRequest {
             sequence: self.next_sequence,
+            generation: self.generation,
             clock: clock.max(0.0),
-        });
+            seek,
+        };
+        if self
+            .pending_request
+            .is_some_and(|pending| pending.generation == request.generation && pending.seek)
+        {
+            request.seek = true;
+        }
+        self.pending_request = Some(request);
+        self.requested_clock = Some(request.clock);
         self.flush_pending_request()?;
         Ok(self.next_sequence)
     }
@@ -145,6 +181,9 @@ impl StreamState {
 
     fn apply_response(&mut self, response: DecodeResponse) -> Result<u64, VideoError> {
         let sequence = response.sequence;
+        if response.generation != self.generation {
+            return Ok(sequence);
+        }
         match response.update {
             Ok(DecodeUpdate::Unchanged) => {}
             Ok(DecodeUpdate::Replace(frame)) => {
@@ -181,7 +220,8 @@ fn decode_worker(
         if responses
             .send(DecodeResponse {
                 sequence: request.sequence,
-                update: decoder.frame_at(request.clock),
+                generation: request.generation,
+                update: decoder.frame_at(request.clock, request.seek),
             })
             .is_err()
         {
@@ -191,10 +231,14 @@ fn decode_worker(
 }
 
 impl DecoderPosition {
-    fn frame_at(&mut self, clock: f64) -> Result<DecodeUpdate, VideoError> {
+    fn frame_at(&mut self, clock: f64, seek: bool) -> Result<DecodeUpdate, VideoError> {
         let mut replacement = None;
+        if seek {
+            self.decoder.seek(clock)?;
+            self.current = None;
+        }
         if self.current.is_none() {
-            if clock > 0.0 {
+            if !seek && clock > 0.0 {
                 self.decoder.seek(clock)?;
             }
             let frame = self.decoder.next_frame()?;
