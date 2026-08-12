@@ -15,9 +15,9 @@ const DECODED_QUEUE_CAPACITY: usize = 2;
 
 /// Live FFmpeg position for one presented surface.
 pub struct StreamState {
-    requests: mpsc::SyncSender<DecodeRequest>,
-    responses: Mutex<mpsc::Receiver<DecodeResponse>>,
-    _worker: JoinHandle<()>,
+    requests: Option<mpsc::SyncSender<DecodeRequest>>,
+    responses: Option<Mutex<mpsc::Receiver<DecodeResponse>>>,
+    worker: Option<JoinHandle<()>>,
     clip: Arc<VideoClip>,
     current: Option<VideoFrame>,
     revision: u64,
@@ -72,9 +72,9 @@ impl StreamState {
             .spawn(move || decode_worker(decoder, request_rx, response_tx))
             .map_err(|error| VideoError::Decode(format!("spawn decoder worker: {error}")))?;
         Ok(Self {
-            requests: request_tx,
-            responses: Mutex::new(response_rx),
-            _worker: worker,
+            requests: Some(request_tx),
+            responses: Some(Mutex::new(response_rx)),
+            worker: Some(worker),
             clip,
             current: None,
             revision: 0,
@@ -153,6 +153,8 @@ impl StreamState {
         loop {
             let response = self
                 .responses
+                .as_mut()
+                .expect("live stream owns a response receiver")
                 .get_mut()
                 .expect("stream response mutex is never poisoned")
                 .try_recv();
@@ -172,6 +174,8 @@ impl StreamState {
         self.flush_pending_request()?;
         let response = self
             .responses
+            .as_mut()
+            .expect("live stream owns a response receiver")
             .get_mut()
             .expect("stream response mutex is never poisoned")
             .recv()
@@ -198,7 +202,11 @@ impl StreamState {
         let Some(request) = self.pending_request.take() else {
             return Ok(());
         };
-        match self.requests.try_send(request) {
+        let requests = self
+            .requests
+            .as_ref()
+            .expect("live stream owns a request sender");
+        match requests.try_send(request) {
             Ok(()) => Ok(()),
             Err(mpsc::TrySendError::Full(request)) => {
                 self.pending_request = Some(request);
@@ -207,6 +215,18 @@ impl StreamState {
             Err(mpsc::TrySendError::Disconnected(_)) => {
                 Err(VideoError::Decode("decoder worker stopped".into()))
             }
+        }
+    }
+}
+
+impl Drop for StreamState {
+    fn drop(&mut self) {
+        // Disconnect both channels before joining: the worker may be waiting
+        // for a request or blocked publishing into the bounded response queue.
+        drop(self.requests.take());
+        drop(self.responses.take());
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
     }
 }
