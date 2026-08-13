@@ -135,14 +135,15 @@ pub(super) fn device_extensions(
     selected: GraphicsFeatures,
     api_version: u32,
     available: &[vk::ExtensionProperties],
+    surface_extension_enabled: bool,
 ) -> Vec<&'static CStr> {
     let mut extensions = Vec::new();
 
     // Presentation lands in a later commit, but Vulkan cannot add a device
     // extension after vkCreateDevice, so the decision has to be taken here.
-    // Enabling it opportunistically costs nothing on a device that has it and
-    // leaves headless-only devices working.
-    if has_extension(available, ash::khr::swapchain::NAME) {
+    // Its required surface instance extension must already be enabled, while
+    // checking both sides still leaves headless-only devices working.
+    if surface_extension_enabled && has_extension(available, ash::khr::swapchain::NAME) {
         extensions.push(ash::khr::swapchain::NAME);
     }
     if selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
@@ -367,15 +368,30 @@ mod tests {
         ];
 
         assert_eq!(
-            device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &available),
+            device_extensions(
+                GraphicsFeatures::empty(),
+                vk::API_VERSION_1_1,
+                &available,
+                true,
+            ),
             vec![ash::khr::swapchain::NAME]
         );
-        assert!(device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[]).is_empty());
+        let unavailable_swapchain =
+            device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_1, &[], true);
+        assert!(unavailable_swapchain.is_empty());
+        let swapchain_without_surface = device_extensions(
+            GraphicsFeatures::empty(),
+            vk::API_VERSION_1_1,
+            &available,
+            false,
+        );
+        assert!(swapchain_without_surface.is_empty());
         assert_eq!(
             device_extensions(
                 GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
                 vk::API_VERSION_1_1,
                 &available,
+                true,
             ),
             vec![
                 ash::khr::swapchain::NAME,
@@ -387,6 +403,7 @@ mod tests {
                 GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
                 vk::API_VERSION_1_2,
                 &available,
+                true,
             ),
             vec![ash::khr::swapchain::NAME]
         );
@@ -395,6 +412,7 @@ mod tests {
                 GraphicsFeatures::DEPTH_CLIP_CONTROL,
                 vk::API_VERSION_1_1,
                 &available,
+                true,
             ),
             vec![ash::khr::swapchain::NAME]
         );

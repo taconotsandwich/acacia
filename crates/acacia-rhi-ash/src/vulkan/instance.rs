@@ -1,6 +1,8 @@
 use acacia_rhi::{BackendId, RhiError};
 use ash::{vk, Entry};
 
+use super::features::has_extension;
+
 const MINIMUM_API_VERSION: u32 = vk::API_VERSION_1_1;
 const MAXIMUM_API_VERSION: u32 = vk::API_VERSION_1_2;
 
@@ -34,6 +36,7 @@ impl VulkanError {
 pub(crate) struct VulkanInstance {
     instance: ash::Instance,
     api_version: u32,
+    surface_extension_enabled: bool,
     _entry: Entry,
 }
 
@@ -56,24 +59,38 @@ impl VulkanInstance {
             })?;
         let api_version = negotiate_instance_api_version(loader_api_version)?;
 
+        // SAFETY: entry owns the loader for the duration of the query, no layer
+        // name pointer is supplied, and ash returns the properties in owned storage.
+        let available_extensions = unsafe { entry.enumerate_instance_extension_properties(None) }
+            .map_err(|error| {
+            VulkanError::from_vk("failed to enumerate Vulkan instance extensions", error)
+        })?;
+        let surface_extension_enabled =
+            has_extension(&available_extensions, ash::khr::surface::NAME);
+
         // Shader artifacts target Vulkan 1.1 and SPIR-V 1.3. Vulkan 1.1 is the
         // minimum, not an exact instance version, so newer loaders can expose 1.2.
         let application_info = vk::ApplicationInfo::default().api_version(api_version);
-        let extension_names = [];
+        let extension_names = if surface_extension_enabled {
+            vec![ash::khr::surface::NAME.as_ptr()]
+        } else {
+            Vec::new()
+        };
         let layer_names = [];
         let create_info = vk::InstanceCreateInfo::default()
             .application_info(&application_info)
             .enabled_extension_names(&extension_names)
             .enabled_layer_names(&layer_names);
 
-        // SAFETY: create_info and its empty name arrays remain alive for the
-        // call, its pNext chain is empty, and no custom allocator is retained.
+        // SAFETY: create_info and its name arrays remain alive for the call,
+        // its pNext chain is empty, and no custom allocator is retained.
         let instance = unsafe { entry.create_instance(&create_info, None) }
             .map_err(|error| VulkanError::from_vk("failed to create a Vulkan instance", error))?;
 
         Ok(Self {
             instance,
             api_version,
+            surface_extension_enabled,
             _entry: entry,
         })
     }
@@ -84,6 +101,10 @@ impl VulkanInstance {
 
     pub(super) const fn effective_api_version(&self, physical_api_version: u32) -> u32 {
         minimum_api_version(self.api_version, physical_api_version)
+    }
+
+    pub(super) const fn surface_extension_enabled(&self) -> bool {
+        self.surface_extension_enabled
     }
 }
 

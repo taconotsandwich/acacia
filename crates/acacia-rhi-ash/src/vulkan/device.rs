@@ -119,8 +119,12 @@ impl VulkanDevice {
             &multiview,
             vulkan12.as_ref(),
         );
-        let extension_names =
-            device_extensions(selected_features, api_version, &extension_properties);
+        let extension_names = device_extensions(
+            selected_features,
+            api_version,
+            &extension_properties,
+            instance.surface_extension_enabled(),
+        );
         let extension_name_ptrs: Vec<*const c_char> =
             extension_names.iter().map(|name| name.as_ptr()).collect();
 
