@@ -77,8 +77,11 @@ impl World {
         mut f: impl FnMut(Q::Item<'_>),
     ) {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
+        // SAFETY: `query_each` holds a shared `World` borrow and restricts `Q`
+        // to `ReadOnlyWorldQuery`, so only declared shared access is used and
+        // the world cannot be structurally mutated during iteration.
         let iter: QueryIter<'_, Q, F> =
-            QueryIter::new(self.archetypes(), None, read, ChangeCursor::START);
+            unsafe { QueryIter::new(self.archetypes(), None, read, ChangeCursor::START) };
         for item in iter {
             f(item);
         }
@@ -91,7 +94,11 @@ impl World {
     ) {
         let read = ChangeRead::new(ChangeCursor::START, self.change_cursor());
         let write_cursor = self.next_change_cursor();
-        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, read, write_cursor);
+        // SAFETY: `query_each_mut` retains exclusive access to the entire
+        // `World` while the iterator runs, granting `Q` and `F` their declared
+        // access and excluding structural mutation by any other operation.
+        let iter: QueryIter<'_, Q, F> =
+            unsafe { QueryIter::new(self.archetypes(), None, read, write_cursor) };
         for item in iter {
             f(item);
         }
@@ -103,8 +110,11 @@ impl World {
         mut f: impl FnMut(Q::Item<'_>),
     ) {
         let read = self.change_read(reader);
+        // SAFETY: `query_each_tracked` keeps its shared `World` borrow while
+        // the `ReadOnlyWorldQuery` consumes this reader's range, permitting the
+        // declared reads without allowing structural mutation.
         let iter: QueryIter<'_, Q, F> =
-            QueryIter::new(self.archetypes(), None, read, ChangeCursor::START);
+            unsafe { QueryIter::new(self.archetypes(), None, read, ChangeCursor::START) };
         for item in iter {
             f(item);
         }
@@ -118,7 +128,11 @@ impl World {
     ) {
         let read = self.change_read(reader);
         let write_cursor = self.next_change_cursor();
-        let iter: QueryIter<'_, Q, F> = QueryIter::new(self.archetypes(), None, read, write_cursor);
+        // SAFETY: `query_each_mut_tracked` exclusively borrows the `World`
+        // through iteration and advances the reader only afterward, so `Q` and
+        // `F` have their declared access with no intervening structural change.
+        let iter: QueryIter<'_, Q, F> =
+            unsafe { QueryIter::new(self.archetypes(), None, read, write_cursor) };
         for item in iter {
             f(item);
         }

@@ -184,15 +184,20 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
 
     PARALLEL_ROW_CHECKS.store(0, Ordering::SeqCst);
     let visited = AtomicUsize::new(0);
-    Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
-        table,
-        read,
-        ChangeCursor::START,
-        &|entity| {
-            assert_eq!(entity, changed_entity);
-            visited.fetch_add(1, Ordering::SeqCst);
-        },
-    );
+    // SAFETY: this test selected a table matched by the custom `Changed<Health>`
+    // filter, `Entity` matches every table, and the immutable world borrow stays
+    // live without structural or component mutation during the parallel fetch.
+    unsafe {
+        Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
+            table,
+            read,
+            ChangeCursor::START,
+            &|entity| {
+                assert_eq!(entity, changed_entity);
+                visited.fetch_add(1, Ordering::SeqCst);
+            },
+        );
+    }
 
     assert_eq!(visited.load(Ordering::SeqCst), 1);
     assert_eq!(

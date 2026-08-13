@@ -28,7 +28,15 @@ enum MatchSource<'w> {
 }
 
 impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
-    pub(crate) fn new(
+    /// Create an iterator over matching archetype tables.
+    ///
+    /// # Safety
+    ///
+    /// For `'w`, the caller must grant the component access that `Q` and `F`
+    /// report through `update_access` and prevent structural mutation of
+    /// `archetypes`. Every ID in `matched_archetypes`, when provided, must refer
+    /// to a table that matches both `Q` and `F`.
+    pub(crate) unsafe fn new(
         archetypes: &'w Archetypes,
         matched_archetypes: Option<&'w [ArchetypeId]>,
         read: ChangeRead,
@@ -96,6 +104,9 @@ impl<'w, Q: WorldQuery, F: QueryFilter> QueryIter<'w, Q, F> {
                 continue;
             }
 
+            // SAFETY: cached IDs are required by `new` to match `Q` and `F`,
+            // while active tables reach here only after both checks above; the
+            // constructor's caller grants access and freezes the archetypes.
             let fetch = unsafe { Q::init_fetch(table, self.write_cursor) };
             let filter = F::init_fetch(table);
             self.current_fetch = Some(fetch);
