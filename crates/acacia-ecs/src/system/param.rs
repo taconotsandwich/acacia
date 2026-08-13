@@ -63,9 +63,6 @@ pub struct ResState<R: Resource> {
     _marker: PhantomData<R>,
 }
 
-unsafe impl<R: Resource> Send for ResState<R> {}
-unsafe impl<R: Resource> Sync for ResState<R> {}
-
 // SAFETY: Res reports a resource read.
 unsafe impl<R: Resource> SystemParam for Res<'_, R> {
     type State = ResState<R>;
@@ -113,9 +110,6 @@ impl<R: Resource> std::ops::DerefMut for ResMut<'_, R> {
 pub struct ResMutState<R: Resource> {
     _marker: PhantomData<R>,
 }
-
-unsafe impl<R: Resource> Send for ResMutState<R> {}
-unsafe impl<R: Resource> Sync for ResMutState<R> {}
 
 // SAFETY: ResMut reports a resource write.
 unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
@@ -201,10 +195,6 @@ pub struct CommandsState {
     pub(crate) queue: CommandQueue,
 }
 
-// SAFETY: CommandsState is only accessed by one system at a time.
-unsafe impl Send for CommandsState {}
-unsafe impl Sync for CommandsState {}
-
 // SAFETY: Commands declares entity allocator and structural allocation write
 // access for immediate entity reservations. Deferred structural writes are only
 // applied during flush.
@@ -255,9 +245,6 @@ pub struct EventWriterState<E: Event> {
     _marker: PhantomData<E>,
 }
 
-unsafe impl<E: Event> Send for EventWriterState<E> {}
-unsafe impl<E: Event> Sync for EventWriterState<E> {}
-
 // SAFETY: EventWriter reports an event write for conflict tracking.
 unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
     type State = EventWriterState<E>;
@@ -300,8 +287,18 @@ pub struct EventReaderState<E: Event> {
     _marker: PhantomData<E>,
 }
 
-unsafe impl<E: Event> Send for EventReaderState<E> {}
-unsafe impl<E: Event> Sync for EventReaderState<E> {}
+/// Guards field-based auto-trait inference that manual unsafe impls would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assertions<R: Resource, E: Event>() {
+        assert_send_sync::<ResState<R>>();
+        assert_send_sync::<ResMutState<R>>();
+        assert_send_sync::<CommandsState>();
+        assert_send_sync::<EventWriterState<E>>();
+        assert_send_sync::<EventReaderState<E>>();
+    }
+};
 
 // SAFETY: EventReader reports an event read for conflict tracking.
 unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {

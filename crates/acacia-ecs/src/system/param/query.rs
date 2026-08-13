@@ -192,9 +192,14 @@ pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
     pub writes_components: bool,
 }
 
-// SAFETY: QueryParamState only contains QueryState and copyable scalar state.
-unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryParamState<Q, F> {}
-unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryParamState<Q, F> {}
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assertions<Q: WorldQuery, F: QueryFilter>() {
+        assert_send_sync::<QueryParamState<Q, F>>();
+    }
+};
 
 // SAFETY: Query correctly reports component access via WorldQuery::update_access.
 unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {

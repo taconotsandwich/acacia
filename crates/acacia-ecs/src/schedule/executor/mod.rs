@@ -22,7 +22,6 @@ type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 struct SyncCell<T>(UnsafeCell<T>);
 
 unsafe impl<T> Sync for SyncCell<T> {}
-unsafe impl<T: Send> Send for SyncCell<T> {}
 
 impl<T> SyncCell<T> {
     fn new(value: T) -> Self {
@@ -98,11 +97,17 @@ pub struct PhaseExecutor {
     parallel: bool,
 }
 
-// SAFETY: Each UnsafeCell<Box<dyn System>> is accessed by exactly one thread
-// at a time, guaranteed by the dependency graph. Systems themselves are
-// Send + Sync.
-unsafe impl Send for PhaseExecutor {}
-unsafe impl Sync for PhaseExecutor {}
+/// Guards field-based auto-trait inference that manual unsafe impls would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assert_sync_cell<T: Send>() {
+        assert_send_sync::<SyncCell<T>>();
+    }
+    fn _assert_phase_executor() {
+        assert_send_sync::<PhaseExecutor>();
+    }
+};
 
 impl PhaseExecutor {
     pub fn new() -> Self {

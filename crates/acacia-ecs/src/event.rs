@@ -150,10 +150,18 @@ impl Default for Events {
     }
 }
 
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assertions() {
+        assert_send_sync::<Events>();
+    }
+};
+
 // SAFETY: All event queue values implement `Event: Send + Sync` and
 // `ErasedEventQueue: Send + Sync`. The UnsafeCell is only accessed through
 // methods that enforce aliasing rules.
-unsafe impl Send for Events {}
 unsafe impl Sync for Events {}
 
 #[cfg(test)]
