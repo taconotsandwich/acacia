@@ -145,16 +145,24 @@ impl DataAssetManifest {
 /// These are intentionally not merged into [`DataAssetManifest::type_names`], so
 /// engine internals do not appear in the project's "New Data Asset" menu.
 pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
-    let short = type_header
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(type_header);
+    let short = match type_header.strip_prefix("Acacia.Engine.") {
+        Some(qualified) => qualified.rsplit('.').next()?,
+        None if !type_header.contains('.') => type_header,
+        None => return None,
+    };
     match short {
         "AcaciaRendererAsset3D" => Some(renderer_schema(
+            type_header,
             "AcaciaRendererAsset3D",
             vec![field("rendering_path", FieldType::I32)],
         )),
-        "AcaciaRendererAsset2D" => Some(renderer_schema("AcaciaRendererAsset2D", Vec::new())),
+        "AcaciaRendererAsset2D" => Some(renderer_schema(
+            type_header,
+            "AcaciaRendererAsset2D",
+            Vec::new(),
+        )),
         "AcaciaShadowFeature" => Some(feature_schema(
+            type_header,
             "AcaciaShadowFeature",
             vec![
                 field("atlas_size", FieldType::I32),
@@ -169,6 +177,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaForwardPlusLightingFeature" => Some(feature_schema(
+            type_header,
             "AcaciaForwardPlusLightingFeature",
             vec![
                 field("tile_size", FieldType::I32),
@@ -177,6 +186,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaSsaoFeature" => Some(feature_schema(
+            type_header,
             "AcaciaSsaoFeature",
             vec![
                 field("radius", FieldType::F32),
@@ -185,6 +195,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaBloomFeature" => Some(feature_schema(
+            type_header,
             "AcaciaBloomFeature",
             vec![
                 field("threshold", FieldType::F32),
@@ -194,6 +205,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaColorGradingFeature" => Some(feature_schema(
+            type_header,
             "AcaciaColorGradingFeature",
             vec![
                 field("mode", FieldType::I32),
@@ -206,6 +218,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaAntiAliasingFeature" => Some(feature_schema(
+            type_header,
             "AcaciaAntiAliasingFeature",
             vec![
                 field("mode", FieldType::I32),
@@ -214,6 +227,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaSkyboxFeature" => Some(feature_schema(
+            type_header,
             "AcaciaSkyboxFeature",
             vec![
                 field("face_px", FieldType::String),
@@ -226,6 +240,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaTonemapFeature" => Some(feature_schema(
+            type_header,
             "AcaciaTonemapFeature",
             vec![
                 field("exposure", FieldType::F32),
@@ -233,6 +248,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             ],
         )),
         "AcaciaIndirectDrawFeature" => Some(feature_schema(
+            type_header,
             "AcaciaIndirectDrawFeature",
             vec![
                 field("max_draws", FieldType::I32),
@@ -252,30 +268,38 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaCompositeFeature"
         | "AcaciaRendererFeatureAsset"
         | "AcaciaRendererFeatureAsset3D"
-        | "AcaciaRendererFeatureAsset2D" => Some(feature_schema(short, Vec::new())),
+        | "AcaciaRendererFeatureAsset2D" => Some(feature_schema(type_header, short, Vec::new())),
         _ => None,
     }
 }
 
-fn schema(name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
     DataTypeSchema {
-        full_name: format!("Acacia.Engine.{name}"),
+        full_name: full_name.to_string(),
         name: name.to_string(),
         type_id: 0,
         fields,
     }
 }
 
-fn feature_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+fn feature_schema(
+    full_name: &str,
+    name: &str,
+    mut fields: Vec<DataFieldDescriptor>,
+) -> DataTypeSchema {
     let mut base = vec![
         field("enabled", FieldType::Bool),
         field("order", FieldType::I32),
     ];
     base.append(&mut fields);
-    schema(name, base)
+    schema(full_name, name, base)
 }
 
-fn renderer_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
+fn renderer_schema(
+    full_name: &str,
+    name: &str,
+    mut fields: Vec<DataFieldDescriptor>,
+) -> DataTypeSchema {
     fields.extend([
         field("render_scale", FieldType::F32),
         field("hdr_format", FieldType::I32),
@@ -289,7 +313,7 @@ fn renderer_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataType
             },
         ),
     ]);
-    schema(name, fields)
+    schema(full_name, name, fields)
 }
 
 fn field(key: &str, ty: FieldType) -> DataFieldDescriptor {
@@ -387,6 +411,29 @@ mod tests {
             }
         ]
     }"#;
+
+    #[test]
+    fn builtin_engine_schema_resolves_deep_header_with_bare_fields() {
+        let deep_header = "Acacia.Engine.Rendering3D.AcaciaShadowFeature";
+        let bare = builtin_engine_data_schema("AcaciaShadowFeature").unwrap();
+        let deep = builtin_engine_data_schema(deep_header).unwrap();
+
+        assert_eq!(deep.fields, bare.fields);
+        assert_eq!(deep.full_name, deep_header);
+    }
+
+    #[test]
+    fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
+        let bare_header = "AcaciaShadowFeature";
+        let schema = builtin_engine_data_schema(bare_header).unwrap();
+
+        assert_eq!(schema.full_name, bare_header);
+    }
+
+    #[test]
+    fn builtin_engine_schema_rejects_non_engine_qualified_header_collision() {
+        assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeature").is_none());
+    }
 
     #[test]
     fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
