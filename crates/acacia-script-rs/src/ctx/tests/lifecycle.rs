@@ -1,0 +1,152 @@
+use super::*;
+
+// ---- Structural commands: destroy callback deferral ------------------------
+
+#[test]
+fn destroy_requires_and_uses_callback_deferral() {
+    let mut world = World::new();
+    let self_entity = world.spawn();
+
+    // Deferred: destroy waits for the flush.
+    let victim = world.spawn();
+    let _ = script_commands::take_commands();
+    script_commands::enter_deferred();
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.destroy(victim);
+        assert!(ctx.is_alive(victim), "deferred destroy waits for flush");
+    }
+    assert!(world.is_alive(victim));
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
+    assert!(!world.is_alive(victim));
+
+    // Callback contexts require the dispatcher's deferred scope.
+    let victim2 = world.spawn();
+    assert!(!script_commands::is_deferred());
+    let seams2 = ScriptSeams::default();
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
+        ctx.destroy(victim2);
+    }));
+    assert!(result.is_err());
+    assert!(world.is_alive(victim2));
+}
+
+// ---- Structural commands: destroy_delayed ----------------------------------
+
+#[test]
+fn destroy_delayed_fires_after_delay_and_non_positive_is_immediate() {
+    let mut world = World::new();
+    let self_entity = world.spawn();
+    let delayed = world.spawn();
+    let now = world.spawn();
+
+    let seams = ScriptSeams::default();
+    script_commands::enter_deferred_for(&mut world);
+    {
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.destroy_delayed(delayed, 0.5);
+        assert!(ctx.is_alive(delayed), "alive right after scheduling");
+        ctx.destroy_delayed(now, 0.0);
+        assert!(
+            ctx.is_alive(now),
+            "non-positive delay waits for the callback flush"
+        );
+    }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
+
+    assert!(world.is_alive(delayed));
+    assert!(!world.is_alive(now));
+    world.tick_delayed_destroys(0.25);
+    assert!(world.is_alive(delayed), "timer not yet elapsed");
+    world.tick_delayed_destroys(0.30);
+    assert!(!world.is_alive(delayed), "timer elapsed -> despawned");
+}
+
+// ---- Structural commands: set_enabled --------------------------------------
+
+#[test]
+fn set_enabled_toggles_disabled_marker() {
+    let mut world = World::new();
+    let self_entity = world.spawn();
+    let node = world.spawn();
+
+    script_commands::enter_deferred_for(&mut world);
+
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.set_enabled(node, false);
+        assert!(ctx.is_alive(node));
+    }
+    script_commands::flush_core_commands(&mut world);
+    assert!(
+        world.get_component::<Disabled>(node).is_some(),
+        "disabled after set_enabled(false)"
+    );
+
+    let seams2 = ScriptSeams::default();
+    {
+        let mut ctx = ScriptCtx::new(self_entity, 0.0, 0.0, 0.0, &mut world, &seams2);
+        ctx.set_enabled(node, true);
+    }
+    script_commands::flush_core_commands(&mut world);
+    script_commands::exit_deferred();
+    assert!(
+        world.get_component::<Disabled>(node).is_none(),
+        "enabled after set_enabled(true)"
+    );
+}
+
+// ---- Structural commands: set_script_enabled (self-targeting) --------------
+
+/// Read the per-script enabled bit straight off the table, so the assertion does
+/// not lean on the same absent-reads-as-enabled default the writer relies on.
+fn script_enabled(world: &World, entity: Entity, cid: ComponentTypeId) -> bool {
+    world
+        .get_resource::<NativeScriptStates>()
+        .expect("the write created the table")
+        .is_enabled(entity, cid)
+}
+
+#[test]
+fn set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm() {
+    let mut world = World::new();
+    let health_id = register_script::<Health>(&mut world, "test_game::Health");
+    let entity = world.spawn();
+    attach_value(&mut world, entity, health_id, Health { hp: 3 });
+    world.insert_resource(NativeScriptStates::new());
+
+    let seams = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams).for_instance(health_id);
+        ctx.set_script_enabled(false);
+    }
+    assert!(
+        !script_enabled(&world, entity, health_id),
+        "the exclusive arm writes through, with no barrier to wait for"
+    );
+
+    let seams2 = ScriptSeams::default();
+    {
+        let mut ctx =
+            ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams2).for_instance(health_id);
+        ctx.set_script_enabled(true);
+    }
+    assert!(script_enabled(&world, entity, health_id));
+}
+
+#[test]
+#[should_panic(expected = "only available inside a script callback dispatch")]
+fn set_script_enabled_outside_a_dispatch_panics() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let seams = ScriptSeams::default();
+    // No `for_instance`: nothing names which of the entity's instances `self` is.
+    let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+    ctx.set_script_enabled(false);
+}
