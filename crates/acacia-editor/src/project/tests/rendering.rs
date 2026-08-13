@@ -316,18 +316,18 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/default_renderer.acaciadata",
-        "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 2\nrender_scale = 1.0\nsample_count = 1\nfeature_assets = []\n",
+        "type = \"AcaciaRendererAsset3D\"\nrendering_path = 2\nrender_scale = 1.0\nsample_count = 1\nfeature_assets = []\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 
     assert!(rows
         .iter()
-        .any(|field| field.group == "AcaciaRenderer3DAsset"
+        .any(|field| field.group == "AcaciaRendererAsset3D"
             && field.name == "rendering_path"
             && field.editable));
     assert!(rows
         .iter()
-        .any(|field| field.group == "AcaciaRenderer3DAsset"
+        .any(|field| field.group == "AcaciaRendererAsset3D"
             && field.name == "feature_assets"
             && !field.editable));
     assert!(!rows

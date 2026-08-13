@@ -19,17 +19,17 @@ where
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
-        "AcaciaRenderer3DAsset" => RendererContext::Standard,
-        "AcaciaRenderer2DAsset" => RendererContext::Renderer2D,
+        "AcaciaRendererAsset3D" => RendererContext::Standard,
+        "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
         "AcaciaRendererAsset" => {
             return Err(
-                "AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+                "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
                     .to_string(),
             )
         }
         other => {
             return Err(format!(
-                "unsupported renderer asset type \"{other}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+                "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
             ))
         }
     };
@@ -129,8 +129,8 @@ fn validate_feature_domain(
         return Ok(());
     }
     let renderer = match context {
-        RendererContext::Standard => "AcaciaRenderer3DAsset",
-        RendererContext::Renderer2D => "AcaciaRenderer2DAsset",
+        RendererContext::Standard => "AcaciaRendererAsset3D",
+        RendererContext::Renderer2D => "AcaciaRendererAsset2D",
     };
     Err(format!(
         "renderer feature asset \"{feature_ref}\" of type \"{authored_type}\" cannot be used by {renderer}"
@@ -282,7 +282,7 @@ mod tests {
     fn compiles_resolved_2d_features_in_authored_order() {
         let renderer = table(
             r#"
-type = "AcaciaRenderer2DAsset"
+type = "AcaciaRendererAsset2D"
 feature_assets = ["render", "overlay"]
 "#,
         );
@@ -293,7 +293,7 @@ feature_assets = ["render", "overlay"]
         })
         .unwrap();
 
-        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
+        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
         assert_eq!(config.features[0].id, "acacia::render2d");
         assert_eq!(config.features[1].id, "acacia::ui_overlay");
         assert_eq!(
@@ -306,14 +306,14 @@ feature_assets = ["render", "overlay"]
     fn rejects_unknown_and_cross_dimension_features() {
         let renderer = table(
             r#"
-type = "AcaciaRenderer2DAsset"
+type = "AcaciaRendererAsset2D"
 feature_assets = ["feature"]
 "#,
         );
         let error =
             compile_authored_renderer(&renderer, |_| Ok(table("type = \"AcaciaGBufferFeature\"")))
                 .unwrap_err();
-        assert!(error.contains("cannot be used by AcaciaRenderer2DAsset"));
+        assert!(error.contains("cannot be used by AcaciaRendererAsset2D"));
 
         let error =
             compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\"")))
@@ -325,7 +325,7 @@ feature_assets = ["feature"]
     fn applies_catalog_defaults_and_rejects_invalid_settings() {
         let renderer = table(
             r#"
-type = "AcaciaRenderer3DAsset"
+type = "AcaciaRendererAsset3D"
 feature_assets = ["bloom"]
 "#,
         );

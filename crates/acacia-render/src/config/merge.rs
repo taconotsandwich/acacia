@@ -180,7 +180,7 @@ fn validate_rendering_path(
             Ok(())
         } else {
             Err(
-                "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
+                "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
                  the live pipeline does not host acacia::render2d"
                     .to_string(),
             )

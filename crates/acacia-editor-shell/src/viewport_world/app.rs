@@ -541,7 +541,7 @@ mod tests {
 
         let mut app = build_editor_viewport_app();
         let config = PipelineConfig {
-            asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+            asset_type: Some("AcaciaRendererAsset3D".to_string()),
             rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![FeatureConfig {

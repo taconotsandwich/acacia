@@ -175,7 +175,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
                     "default_renderer",
                     "Default Renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
                     },
                 ),
             ],
@@ -250,7 +250,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
     );
     assert_eq!(
         key_of("physics/default_renderer").asset_type.as_str(),
-        "AcaciaRenderer3DAsset"
+        "AcaciaRendererAsset3D"
     );
 }
 

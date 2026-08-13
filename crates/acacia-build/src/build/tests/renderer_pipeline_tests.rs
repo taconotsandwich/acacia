@@ -48,7 +48,7 @@ enabled = [{packages}]
         asset_entry(
             RENDERER_ASSET_ID,
             "rendering/default_renderer.acaciadata",
-            "AcaciaRenderer2DAsset"
+            "AcaciaRendererAsset2D"
         ),
         asset_entry(
             RENDER2D_FEATURE_ID,
@@ -126,7 +126,7 @@ enabled = [{packages}]
     write_settings_file(
         project_dir,
         "assets/rendering/default_renderer.acaciadata",
-        &format!("type = \"AcaciaRenderer2DAsset\"\nfeature_assets = [{refs}]\n"),
+        &format!("type = \"AcaciaRendererAsset2D\"\nfeature_assets = [{refs}]\n"),
     );
 
     write_settings_file(

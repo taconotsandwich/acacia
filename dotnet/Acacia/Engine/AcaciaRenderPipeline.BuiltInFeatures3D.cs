@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine;
 
-public sealed class AcaciaShadowFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Shadow Cascades")]
@@ -107,19 +107,19 @@ public sealed class AcaciaShadowFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-public sealed class AcaciaOpaqueFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaOpaqueFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.OpaqueUnlit;
     public override string DisplayName => "Opaque";
 }
 
-public sealed class AcaciaTransparentFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaTransparentFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Transparent;
     public override string DisplayName => "Transparent";
 }
 
-public sealed class AcaciaForwardPlusLightingFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaForwardPlusLightingFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Clustering")]
@@ -164,31 +164,31 @@ public sealed class AcaciaForwardPlusLightingFeature : AcaciaRenderer3DFeatureAs
     }
 }
 
-public sealed class AcaciaGBufferFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaGBufferFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.GBuffer;
     public override string DisplayName => "GBuffer";
 }
 
-public sealed class AcaciaDepthCopyFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaDepthCopyFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DepthCopy;
     public override string DisplayName => "Depth Copy";
 }
 
-public sealed class AcaciaDeferredLightingFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaDeferredLightingFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.DeferredLighting;
     public override string DisplayName => "Deferred Lighting";
 }
 
-public sealed class AcaciaDecalFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaDecalFeature : AcaciaRendererFeatureAsset3D
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Decals;
     public override string DisplayName => "Decals";
 }
 
-public sealed class AcaciaSsaoFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaSsaoFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("SSAO")]
@@ -233,7 +233,7 @@ public sealed class AcaciaSsaoFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-internal sealed class AcaciaSsrFeature : AcaciaRenderer3DFeatureAsset
+internal sealed class AcaciaSsrFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("SSR")]
@@ -278,7 +278,7 @@ internal sealed class AcaciaSsrFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-public sealed class AcaciaSkyboxFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaSkyboxFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Cubemap Faces")]
@@ -368,7 +368,7 @@ public sealed class AcaciaSkyboxFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-internal sealed class AcaciaHizFeature : AcaciaRenderer3DFeatureAsset
+internal sealed class AcaciaHizFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Hi-Z")]
@@ -397,7 +397,7 @@ internal sealed class AcaciaHizFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-internal sealed class AcaciaGpuCullFeature : AcaciaRenderer3DFeatureAsset
+internal sealed class AcaciaGpuCullFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("GPU Culling")]
@@ -432,7 +432,7 @@ internal sealed class AcaciaGpuCullFeature : AcaciaRenderer3DFeatureAsset
     }
 }
 
-public sealed class AcaciaIndirectDrawFeature : AcaciaRenderer3DFeatureAsset
+public sealed class AcaciaIndirectDrawFeature : AcaciaRendererFeatureAsset3D
 {
     [SerializeField]
     [Group("Indirect Draw")]
@@ -468,7 +468,7 @@ public sealed class AcaciaIndirectDrawFeature : AcaciaRenderer3DFeatureAsset
 }
 
 /// <summary>Skinned mesh draw path control. Disabled by default because skinned meshes render through the normal mesh passes.</summary>
-internal sealed class AcaciaSkinnedMeshFeature : AcaciaRenderer3DFeatureAsset
+internal sealed class AcaciaSkinnedMeshFeature : AcaciaRendererFeatureAsset3D
 {
     public AcaciaSkinnedMeshFeature()
     {

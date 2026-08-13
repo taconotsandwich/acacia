@@ -406,7 +406,7 @@ fn set_project_setting_creates_typed_settings_file() {
                 fields: vec![field(
                     "default_camera3d_renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
                     },
                     None,
                 )],

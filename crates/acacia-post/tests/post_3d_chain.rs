@@ -79,7 +79,7 @@ fn baseline_3d_world() -> World {
 /// anti-aliasing, none of which the baseline pre-registers.
 fn authored_3d_ui_chain() -> PipelineConfig {
     PipelineConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        asset_type: Some("AcaciaRendererAsset3D".to_string()),
         rendering_path: None,
         render_target: RenderTargetConfig::default(),
         features: [

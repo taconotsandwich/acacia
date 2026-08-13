@@ -102,7 +102,7 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                         key: "default_camera3d_renderer".to_string(),
                         label: "Default Camera3D Renderer".to_string(),
                         field_type: SettingsFieldType::AssetRef {
-                            asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                            asset_type: Some("AcaciaRendererAsset3D".to_string()),
                         },
                         tooltip: Some(
                             "Renderer asset used by Camera3D sources at project startup."
@@ -115,7 +115,7 @@ impl AuthoringSettingsProvider for RenderPipelineSettings {
                         key: "default_camera2d_renderer".to_string(),
                         label: "Default Camera2D Renderer".to_string(),
                         field_type: SettingsFieldType::AssetRef {
-                            asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+                            asset_type: Some("AcaciaRendererAsset2D".to_string()),
                         },
                         tooltip: Some(
                             "Renderer asset used by Camera2D sources when the 2D compositor is active."
@@ -191,7 +191,7 @@ mod tests {
         assert_eq!(
             field.field_type,
             SettingsFieldType::AssetRef {
-                asset_type: Some("AcaciaRenderer3DAsset".to_string())
+                asset_type: Some("AcaciaRendererAsset3D".to_string())
             }
         );
         let field = &schema.sections[0].fields[1];
@@ -199,7 +199,7 @@ mod tests {
         assert_eq!(
             field.field_type,
             SettingsFieldType::AssetRef {
-                asset_type: Some("AcaciaRenderer2DAsset".to_string())
+                asset_type: Some("AcaciaRendererAsset2D".to_string())
             }
         );
     }

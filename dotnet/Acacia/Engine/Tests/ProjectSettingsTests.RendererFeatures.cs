@@ -6,7 +6,7 @@ public partial class ProjectSettingsTests
 {
 
     [Fact]
-    public void AcaciaRenderer2DAsset_ValidateRejectsWorldUiWithoutDepth()
+    public void AcaciaRendererAsset2D_ValidateRejectsWorldUiWithoutDepth()
     {
         DataBridge.ClearCache();
         var render2dId = AssetId.New();
@@ -21,7 +21,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
-        var s = new AcaciaRenderer2DAsset
+        var s = new AcaciaRendererAsset2D
         {
             feature_assets = new[] { render2dId.ToString(), worldUiId.ToString(), compositeId.ToString() },
         };
@@ -30,14 +30,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejects2DOnlyFeature()
+    public void AcaciaRendererAsset3D_ValidateRejects2DOnlyFeature()
     {
         DataBridge.ClearCache();
         var render2dId = AssetId.New();
         LoadDataAsset(
             render2dId.ToString(),
             "type = \"AcaciaRenderFeature2D\"");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { render2dId.ToString() },
         };
@@ -46,14 +46,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer2DAsset_ValidateRejects3DOnlyFeature()
+    public void AcaciaRendererAsset2D_ValidateRejects3DOnlyFeature()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
         LoadDataAsset(
             opaqueId.ToString(),
             "type = \"AcaciaOpaqueFeature\"");
-        var s = new AcaciaRenderer2DAsset
+        var s = new AcaciaRendererAsset2D
         {
             feature_assets = new[] { opaqueId.ToString() },
         };
@@ -62,7 +62,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateAcceptsForwardPlusFeatureSet()
+    public void AcaciaRendererAsset3D_ValidateAcceptsForwardPlusFeatureSet()
     {
         DataBridge.ClearCache();
         var forwardPlusId = AssetId.New();
@@ -81,7 +81,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
@@ -91,7 +91,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsForwardPlusMissingOrWrongOrder()
+    public void AcaciaRendererAsset3D_ValidateRejectsForwardPlusMissingOrWrongOrder()
     {
         DataBridge.ClearCache();
         var forwardPlusId = AssetId.New();
@@ -111,12 +111,12 @@ public partial class ProjectSettingsTests
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 2");
 
-        var missing = new AcaciaRenderer3DAsset
+        var missing = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
-        var wrongOrder = new AcaciaRenderer3DAsset
+        var wrongOrder = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() },
@@ -127,7 +127,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateForAdditiveMergeAcceptsPartialDeferredAsset()
+    public void AcaciaRendererAsset3D_ValidateForAdditiveMergeAcceptsPartialDeferredAsset()
     {
         // A deferred renderer that only layers a post-process (bloom) onto the
         // plugin baseline: it intentionally omits gbuffer/deferred_lighting (the
@@ -139,7 +139,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { bloomId.ToString() },
@@ -150,7 +150,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateForAdditiveMergeStillRejectsInvalidFeatureSettings()
+    public void AcaciaRendererAsset3D_ValidateForAdditiveMergeStillRejectsInvalidFeatureSettings()
     {
         // Intrinsic per-feature validity is still enforced in additive mode --
         // only the self-completeness/whole-pipeline-ordering checks are dropped.
@@ -159,7 +159,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { bloomId.ToString() },
@@ -169,7 +169,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateAcceptsNativePostFeatureSet()
+    public void AcaciaRendererAsset3D_ValidateAcceptsNativePostFeatureSet()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -196,7 +196,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 5");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[]
             {
@@ -215,7 +215,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidAdvancedPostSettings()
+    public void AcaciaRendererAsset3D_ValidateRejectsInvalidAdvancedPostSettings()
     {
         DataBridge.ClearCache();
         var colorGradingId = AssetId.New();
@@ -231,15 +231,15 @@ public partial class ProjectSettingsTests
             taaId.ToString(),
             "type = \"AcaciaAntiAliasingFeature\"\nmode = 3");
 
-        var colorDiagnostics = new AcaciaRenderer3DAsset
+        var colorDiagnostics = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { colorGradingId.ToString() },
         }.Validate();
-        var smaaDiagnostics = new AcaciaRenderer3DAsset
+        var smaaDiagnostics = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { smaaId.ToString() },
         }.Validate();
-        var taaDiagnostics = new AcaciaRenderer3DAsset
+        var taaDiagnostics = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { taaId.ToString() },
         }.Validate();
@@ -251,7 +251,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_PipelineConfigPayloadSerializesDisabledNativePostFeatures()
+    public void AcaciaRendererAsset3D_PipelineConfigPayloadSerializesDisabledNativePostFeatures()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -262,7 +262,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             bloomId.ToString(),
             "type = \"AcaciaBloomFeature\"\nenabled = false\norder = 1");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { opaqueId.ToString(), bloomId.ToString() },
         };
@@ -273,14 +273,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_PipelineConfigPayloadRejectsEnabledUnsupportedFeature()
+    public void AcaciaRendererAsset3D_PipelineConfigPayloadRejectsEnabledUnsupportedFeature()
     {
         DataBridge.ClearCache();
         var skinnedId = AssetId.New();
         LoadDataAsset(
             skinnedId.ToString(),
             "type = \"AcaciaSkinnedMeshFeature\"\nenabled = true");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { skinnedId.ToString() },
         };
@@ -293,7 +293,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateAcceptsDeferredFeatureSet()
+    public void AcaciaRendererAsset3D_ValidateAcceptsDeferredFeatureSet()
     {
         DataBridge.ClearCache();
         var gbufferId = AssetId.New();
@@ -312,7 +312,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             rendering_path = AcaciaRendererPath3D.Deferred,
             feature_assets = new[] { gbufferId.ToString(), lightingId.ToString(), tonemapId.ToString(), compositeId.ToString() },
@@ -327,14 +327,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsMissingPathFeature()
+    public void AcaciaRendererAsset3D_ValidateRejectsMissingPathFeature()
     {
         DataBridge.ClearCache();
         var tonemapId = AssetId.New();
         LoadDataAsset(
             tonemapId.ToString(),
             "type = \"AcaciaTonemapFeature\"");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { tonemapId.ToString() },
         };
@@ -345,7 +345,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsBrokenFeatureOrder()
+    public void AcaciaRendererAsset3D_ValidateRejectsBrokenFeatureOrder()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
@@ -360,7 +360,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(
             compositeId.ToString(),
             "type = \"AcaciaCompositeFeature\"\norder = 3");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
@@ -371,7 +371,7 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateEnforcesAdvancedDeferredOrder()
+    public void AcaciaRendererAsset3D_ValidateEnforcesAdvancedDeferredOrder()
     {
         DataBridge.ClearCache();
         var gbufferId = AssetId.New();
@@ -389,7 +389,7 @@ public partial class ProjectSettingsTests
         LoadDataAsset(tonemapId.ToString(), "type = \"AcaciaTonemapFeature\"");
         LoadDataAsset(compositeId.ToString(), "type = \"AcaciaCompositeFeature\"");
 
-        var valid = new AcaciaRenderer3DAsset
+        var valid = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[]
@@ -401,7 +401,7 @@ public partial class ProjectSettingsTests
         };
         Assert.DoesNotContain(valid.Validate(), diagnostic => diagnostic.Code == "ACRP109");
 
-        var invalid = new AcaciaRenderer3DAsset
+        var invalid = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath3D.Deferred,
             feature_assets = new[]
@@ -424,14 +424,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsDuplicateAndInvalidEntries()
+    public void AcaciaRendererAsset3D_ValidateRejectsDuplicateAndInvalidEntries()
     {
         DataBridge.ClearCache();
         var opaqueId = AssetId.New();
         LoadDataAsset(
             opaqueId.ToString(),
             "type = \"AcaciaOpaqueFeature\"\norder = -1");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             render_scale = 0.0f,
             sample_count = 4,
@@ -448,9 +448,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidMsaaSampleCount()
+    public void AcaciaRendererAsset3D_ValidateRejectsInvalidMsaaSampleCount()
     {
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             sample_count = 3,
         };
@@ -461,14 +461,14 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderer3DAsset_ValidateRejectsInvalidFeatureSettings()
+    public void AcaciaRendererAsset3D_ValidateRejectsInvalidFeatureSettings()
     {
         DataBridge.ClearCache();
         var shadowId = AssetId.New();
         LoadDataAsset(
             shadowId.ToString(),
             "type = \"AcaciaShadowFeature\"\ncascade_count = 9\nmax_distance = -1");
-        var s = new AcaciaRenderer3DAsset
+        var s = new AcaciaRendererAsset3D
         {
             feature_assets = new[] { shadowId.ToString() },
         };

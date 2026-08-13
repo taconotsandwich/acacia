@@ -45,18 +45,18 @@ public static class AcaciaRenderPipeline
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     public static void ApplyDefaultForward(bool includeUi = true) =>
-        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardDefaultConfigPayload(includeUi));
+        ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload(includeUi));
 
     public static void ApplyDefaultForwardPlus(bool includeUi = true) =>
-        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateForwardPlusDefaultConfigPayload(includeUi));
+        ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardPlusDefaultConfigPayload(includeUi));
 
     public static void ApplyDefaultDeferred(bool includeUi = true) =>
-        ApplyConfigPayload(AcaciaRenderer3DAsset.CreateDeferredDefaultConfigPayload(includeUi));
+        ApplyConfigPayload(AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload(includeUi));
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     public static void ApplyDefault2D(bool includeUi = true) =>
-        ApplyConfigPayload(AcaciaRenderer2DAsset.CreateDefaultConfigPayload(includeUi));
+        ApplyConfigPayload(AcaciaRendererAsset2D.CreateDefaultConfigPayload(includeUi));
 #endif
 
     public static AcaciaRendererAsset LoadProjectCameraRenderer(AcaciaRenderSourceKind sourceKind)

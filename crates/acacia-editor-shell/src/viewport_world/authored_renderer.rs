@@ -135,7 +135,7 @@ enabled = ["acacia-render3d"]
             asset_entry(
                 RENDERER_ASSET_ID,
                 "assets/rendering/default_renderer.acaciadata",
-                "AcaciaRenderer3DAsset"
+                "AcaciaRendererAsset3D"
             ),
             asset_entry(
                 BLOOM_FEATURE_ID,
@@ -157,7 +157,7 @@ enabled = ["acacia-render3d"]
             project_dir,
             "assets/rendering/default_renderer.acaciadata",
             &format!(
-                "type = \"AcaciaRenderer3DAsset\"\nfeature_assets = [\"{BLOOM_FEATURE_ID}\"]\n"
+                "type = \"AcaciaRendererAsset3D\"\nfeature_assets = [\"{BLOOM_FEATURE_ID}\"]\n"
             ),
         );
         write_file(
@@ -178,7 +178,7 @@ enabled = ["acacia-render3d"]
             .expect("authored renderer compiles")
             .expect("authored renderer is present");
 
-        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
+        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset3D"));
         assert_eq!(config.features.len(), 1);
         assert_eq!(config.features[0].id, "acacia::bloom");
     }

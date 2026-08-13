@@ -149,11 +149,11 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         .strip_prefix("Acacia.Engine.")
         .unwrap_or(type_header);
     match short {
-        "AcaciaRenderer3DAsset" => Some(renderer_schema(
-            "AcaciaRenderer3DAsset",
+        "AcaciaRendererAsset3D" => Some(renderer_schema(
+            "AcaciaRendererAsset3D",
             vec![field("rendering_path", FieldType::I32)],
         )),
-        "AcaciaRenderer2DAsset" => Some(renderer_schema("AcaciaRenderer2DAsset", Vec::new())),
+        "AcaciaRendererAsset2D" => Some(renderer_schema("AcaciaRendererAsset2D", Vec::new())),
         "AcaciaShadowFeature" => Some(feature_schema(
             "AcaciaShadowFeature",
             vec![
@@ -251,8 +251,8 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaUiWorldSpaceFeature"
         | "AcaciaCompositeFeature"
         | "AcaciaRendererFeatureAsset"
-        | "AcaciaRenderer3DFeatureAsset"
-        | "AcaciaRenderer2DFeatureAsset" => Some(feature_schema(short, Vec::new())),
+        | "AcaciaRendererFeatureAsset3D"
+        | "AcaciaRendererFeatureAsset2D" => Some(feature_schema(short, Vec::new())),
         _ => None,
     }
 }

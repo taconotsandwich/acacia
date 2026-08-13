@@ -54,7 +54,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![("acacia::ui_overlay", true, Table::new())],
     );
 
@@ -97,7 +97,7 @@ fn non_empty_settings_reconstruct_present_feature() {
     let mut settings = Table::new();
     settings.insert("exposure".to_string(), Value::Integer(1));
     let config = config(
-        "AcaciaRenderer3DAsset",
+        "AcaciaRendererAsset3D",
         vec![("acacia::tonemap", true, settings)],
     );
 
@@ -134,7 +134,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![
             ("acacia::render2d", true, Table::new()),
             ("acacia::ui_overlay", true, Table::new()),
@@ -260,7 +260,7 @@ fn standard_insert_places_anti_aliasing_after_the_ui_passes() {
     }
 
     let config = config(
-        "AcaciaRenderer3DAsset",
+        "AcaciaRendererAsset3D",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -344,7 +344,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -386,7 +386,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![
             ("acacia::render2d", true, Table::new()),
             ("acacia::bloom", true, Table::new()),

@@ -31,7 +31,7 @@ fn two_d_app_with_post_chain() -> App {
 /// settings, the shape the editor bakes from ordered feature assets.
 fn authored_2d_post_chain() -> PipelineConfig {
     PipelineConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+        asset_type: Some("AcaciaRendererAsset2D".to_string()),
         rendering_path: None,
         render_target: RenderTargetConfig::default(),
         features: [

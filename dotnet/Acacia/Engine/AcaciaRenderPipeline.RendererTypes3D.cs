@@ -1,7 +1,7 @@
 #nullable enable
 namespace Acacia.Engine;
 
-/// <summary>Rendering path used by an <see cref="AcaciaRenderer3DAsset"/>.</summary>
+/// <summary>Rendering path used by an <see cref="AcaciaRendererAsset3D"/>.</summary>
 public enum AcaciaRendererPath3D
 {
     Forward = 0,
@@ -9,7 +9,7 @@ public enum AcaciaRendererPath3D
     Deferred = 2,
 }
 
-public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
+public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
 {
     [SerializeField]
     [Group("Renderer")]
@@ -27,7 +27,7 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         }
     }
 
-    protected override string RendererAssetTypeName => nameof(AcaciaRenderer3DAsset);
+    protected override string RendererAssetTypeName => nameof(AcaciaRendererAsset3D);
     protected override string RequirementLabel => rendering_path.ToString();
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         rendering_path switch
@@ -81,13 +81,13 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
     {
         foreach (var item in features)
         {
-            if (item.Feature is not AcaciaRenderer2DFeatureAsset)
+            if (item.Feature is not AcaciaRendererFeatureAsset2D)
                 continue;
 
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP113",
-                $"Renderer feature asset '{item.AssetId}' is 2D-only and cannot be used by AcaciaRenderer3DAsset."));
+                $"Renderer feature asset '{item.AssetId}' is 2D-only and cannot be used by AcaciaRendererAsset3D."));
         }
     }
 
@@ -100,10 +100,10 @@ public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
         AcaciaRendererPath3D renderingPath,
         bool includeUi)
     {
-        var renderer = new AcaciaRenderer3DAsset { rendering_path = renderingPath };
+        var renderer = new AcaciaRendererAsset3D { rendering_path = renderingPath };
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
-            ["type"] = nameof(AcaciaRenderer3DAsset),
+            ["type"] = nameof(AcaciaRendererAsset3D),
             ["rendering_path"] = (int)renderingPath,
             ["render_target"] = renderer.RenderTargetSettings(),
         };
