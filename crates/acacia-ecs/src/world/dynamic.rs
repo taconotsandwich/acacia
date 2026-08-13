@@ -505,11 +505,9 @@ impl World {
     /// Iterate all `(Entity, *const u8)` pairs across every archetype that
     /// contains a column for the given `ComponentTypeId`.
     ///
-    /// # Safety
-    ///
     /// The returned pointers are valid for reads of `component_info.layout.size()`
-    /// bytes for the lifetime of the shared borrow on `self`. The caller must
-    /// not mutate the world while iterating.
+    /// bytes for the lifetime of the shared borrow on `self`. The iterator retains
+    /// this borrow, so the compiler prevents mutation of the world while iterating.
     pub fn iter_component_by_id(
         &self,
         type_id: ComponentTypeId,
@@ -532,11 +530,17 @@ impl World {
     /// Iterate all `(Entity, *mut u8)` pairs across every archetype that
     /// contains a column for the given `ComponentTypeId`.
     ///
-    /// # Safety
-    ///
     /// The returned pointers are valid for writes of `component_info.layout.size()`
-    /// bytes for the lifetime of the exclusive borrow on `self`. The caller
-    /// must not hold multiple mutable pointers to the same slot simultaneously.
+    /// bytes until the next structural change to the world. The returned vector is
+    /// not tied to any borrow of `self`; the exclusive borrow ends when this function
+    /// returns, and the compiler does not enforce the pointers' lifetime. Adding or
+    /// removing a component, spawning or despawning an entity, or any other structural
+    /// operation that can move or reallocate a component column invalidates the
+    /// pointers. The caller must finish using the vector before such a change and must
+    /// not hold multiple mutable pointers to the same slot simultaneously.
+    ///
+    /// Calling this function marks every row of every matching column as changed
+    /// before returning, even if the caller never writes through any pointer.
     pub fn iter_component_by_id_mut(&mut self, type_id: ComponentTypeId) -> Vec<(Entity, *mut u8)> {
         let mut result = Vec::new();
         let change = self.change_clock.next();
