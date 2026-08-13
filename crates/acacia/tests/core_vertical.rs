@@ -76,7 +76,8 @@ fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());
-    app.world.add_component(camera, DirectionalLight3D::default());
+    app.world
+        .add_component(camera, DirectionalLight3D::default());
     app.world.add_component(camera, AudioListener3D::default());
     camera
 }
@@ -131,7 +132,8 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let material_id = AssetId::new();
     let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
     app.world.add_component(entity, Camera3D::default());
-    app.world.add_component(entity, DirectionalLight3D::default());
+    app.world
+        .add_component(entity, DirectionalLight3D::default());
     app.world
         .add_component(entity, AudioListener3D { volume: 0.5 });
 
