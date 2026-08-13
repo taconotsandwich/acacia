@@ -8,7 +8,7 @@ namespace Acacia.Weaver.Passes;
 
 internal static class LifecycleDescriptorEmitter
 {
-    private const string RuntimeTypeName = "Acacia.Engine.ScriptRuntime";
+    private const string RuntimeTypeName = ManagedTypeNames.ScriptRuntime;
     private const string RegistrationMethodName = "SetScriptLifecycleDescriptor";
 
     internal static bool Emit(
@@ -34,7 +34,7 @@ internal static class LifecycleDescriptorEmitter
     private static IReadOnlyList<MethodDefinition> FindRegistrationTargets(
         ModuleDefinition module)
     {
-        TypeDefinition? generated = module.GetType("Acacia.Engine.ScriptRegistration");
+        TypeDefinition? generated = module.GetType(ManagedTypeNames.ScriptRegistration);
         MethodDefinition? registerAll = generated?.Methods.SingleOrDefault(method =>
             method.Name == "RegisterAll" &&
             method.IsStatic &&

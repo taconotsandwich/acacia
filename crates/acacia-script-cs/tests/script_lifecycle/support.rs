@@ -234,6 +234,45 @@ fn shared_host() -> &'static CoreClrHost {
 }
 
 #[test]
+fn string_resolved_managed_types_resolve_through_the_production_host() {
+    let (project_dll, _) = build_and_get_paths();
+    let _serial = serial();
+    let runtime = shared_host().runtime();
+    let engine_dll = engine_dll_path();
+    let bootstrap_type = format!(
+        "{}, ScriptTestAssembly",
+        managed_types::GENERATED_RUNTIME_BOOTSTRAP
+    );
+    let pins = [
+        (&engine_dll, managed_types::NATIVE_ENTRY, "GetVersion"),
+        (
+            &engine_dll,
+            managed_types::SCRIPT_BRIDGE,
+            "DispatchPacket",
+        ),
+        (&engine_dll, managed_types::DATA_BRIDGE, "LoadDataAsset"),
+        (
+            &engine_dll,
+            managed_types::RELOAD_BRIDGE,
+            "GetReloadMode",
+        ),
+        (&engine_dll, managed_types::PLAY_MODE_RUNTIME, "Enter"),
+        (&project_dll, bootstrap_type.as_str(), "NativeVersion"),
+    ];
+
+    for (assembly, type_name, method_name) in pins {
+        runtime
+            .get_function_pointer(assembly, type_name, method_name)
+            .unwrap_or_else(|error| {
+                panic!(
+                    "managed type pin {type_name} did not resolve from {}: {error}",
+                    assembly.display()
+                )
+            });
+    }
+}
+
+#[test]
 fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
     let _serial = serial();
     let host = shared_host();
@@ -247,7 +286,7 @@ fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
         .runtime()
         .get_function_pointer(
             &engine_dll,
-            "Acacia.Engine.NativeEntry, Acacia.Engine",
+            managed_types::NATIVE_ENTRY,
             "GetVersion",
         )
         .expect("Acacia.Engine.NativeEntry.GetVersion must resolve from the built engine");

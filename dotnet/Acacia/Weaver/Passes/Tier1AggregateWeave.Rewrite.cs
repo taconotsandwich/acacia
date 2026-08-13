@@ -251,14 +251,14 @@ public sealed partial class Tier1FieldWeavePass
         {
             TypeDefinition writerDefinition = WeaveApi.ResolveEngineType(
                 module,
-                "Acacia.Engine.AcaciaReferenceValueWriter",
+                ManagedTypeNames.AcaciaReferenceValueWriter,
                 out bool writerLocal);
             TypeReference writerType = writerLocal
                 ? writerDefinition
                 : module.ImportReference(writerDefinition);
             TypeDefinition resolverDefinition = WeaveApi.ResolveEngineType(
                 module,
-                "Acacia.Engine.AcaciaReferenceValueResolver",
+                ManagedTypeNames.AcaciaReferenceValueResolver,
                 out bool resolverLocal);
             TypeReference resolverType = resolverLocal
                 ? resolverDefinition

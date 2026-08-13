@@ -259,7 +259,7 @@ public sealed partial class Tier1FieldWeavePass
     {
         TypeDefinition delegateDefinition = WeaveApi.ResolveEngineType(
             module,
-            "Acacia.Engine.AcaciaReferenceValueEncoder`1",
+            ManagedTypeNames.AcaciaReferenceValueEncoder,
             out bool delegateLocal);
         TypeReference delegateOpen = delegateLocal
             ? delegateDefinition

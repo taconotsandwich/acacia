@@ -262,7 +262,7 @@ public sealed partial class Tier1FieldWeavePass
         return field.IsPublic || field.CustomAttributes.Any(attribute =>
             IsExactEngineType(
                 attribute.AttributeType,
-                "Acacia.Engine.SerializeFieldAttribute"));
+                ManagedTypeNames.SerializeFieldAttribute));
     }
 
     private static void ValidateAggregateDynamicReferenceLeafPlan(

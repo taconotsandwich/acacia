@@ -20,7 +20,7 @@ namespace Acacia.Weaver.Passes;
 public sealed class MarkerPass : IWeaverPass
 {
     /// <summary>Full name of the marker attribute type.</summary>
-    public const string MarkerFullName = "Acacia.Engine.AcaciaWeavedAttribute";
+    public const string MarkerFullName = ManagedTypeNames.AcaciaWeavedAttribute;
 
     private const string EngineAssemblyName = "Acacia.Engine";
 

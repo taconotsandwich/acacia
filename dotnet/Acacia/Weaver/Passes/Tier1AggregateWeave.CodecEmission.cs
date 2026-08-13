@@ -223,13 +223,13 @@ public sealed partial class Tier1FieldWeavePass
         EmitEngineGenericDelegate(
             module,
             il,
-            "Acacia.Engine.AcaciaReferenceValueEncoder`1",
+            ManagedTypeNames.AcaciaReferenceValueEncoder,
             valueType,
             codec.Encode);
         EmitEngineGenericDelegate(
             module,
             il,
-            "Acacia.Engine.AcaciaReferenceAggregateDecoder`1",
+            ManagedTypeNames.AcaciaReferenceAggregateDecoder,
             valueType,
             codec.Decode);
     }

@@ -30,13 +30,13 @@ internal static class LifecycleDescriptorModel
     internal static IReadOnlyList<LifecycleCallback> Callbacks { get; } =
         new LifecycleCallback[]
         {
-            new("Acacia.Engine.IAwake", "Awake", 1 << 0),
-            new("Acacia.Engine.IStart", "Start", 1 << 1),
-            new("Acacia.Engine.IUpdate", "Update", 1 << 2),
-            new("Acacia.Engine.IFixedUpdate", "FixedUpdate", 1 << 3),
-            new("Acacia.Engine.ILateUpdate", "LateUpdate", 1 << 4),
-            new("Acacia.Engine.IOnEnable", "OnEnable", 1 << 5),
-            new("Acacia.Engine.IOnDisable", "OnDisable", 1 << 6, true),
-            new("Acacia.Engine.IOnDestroy", "OnDestroy", 1 << 7, true),
+            new(ManagedTypeNames.IAwake, "Awake", 1 << 0),
+            new(ManagedTypeNames.IStart, "Start", 1 << 1),
+            new(ManagedTypeNames.IUpdate, "Update", 1 << 2),
+            new(ManagedTypeNames.IFixedUpdate, "FixedUpdate", 1 << 3),
+            new(ManagedTypeNames.ILateUpdate, "LateUpdate", 1 << 4),
+            new(ManagedTypeNames.IOnEnable, "OnEnable", 1 << 5),
+            new(ManagedTypeNames.IOnDisable, "OnDisable", 1 << 6, true),
+            new(ManagedTypeNames.IOnDestroy, "OnDestroy", 1 << 7, true),
         };
 }

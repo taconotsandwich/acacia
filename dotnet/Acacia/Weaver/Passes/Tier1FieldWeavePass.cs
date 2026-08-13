@@ -51,13 +51,13 @@ namespace Acacia.Weaver.Passes;
 public sealed partial class Tier1FieldWeavePass : IWeaverPass
 {
     private const string EngineAssemblyName = "Acacia.Engine";
-    private const string AcaciaScriptFullName = "Acacia.Engine.AcaciaScript";
+    private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
     private const string AcaciaReferenceObjectFullName =
-        "Acacia.Engine.IAcaciaReferenceObject";
+        ManagedTypeNames.AcaciaReferenceObject;
     private const string ManifestTypeFullName = "Acacia.Generated.EcsFieldManifest";
     private const string ManifestConstName = "Json";
     private const string ReservedScriptMetadataPath = "__acacia";
-    private const string WovenFieldsAttributeFullName = "Acacia.Engine.AcaciaWovenFieldsAttribute";
+    private const string WovenFieldsAttributeFullName = ManagedTypeNames.AcaciaWovenFieldsAttribute;
 
     /// <summary>
     /// ECS value type tags occupy 0..12 and 14..16; reference tags sit above: asset
@@ -147,14 +147,14 @@ public sealed partial class Tier1FieldWeavePass : IWeaverPass
     /// <summary>The woven-fields attribute tag for a dynamic set field.</summary>
     private const byte WovenSetTableTag = 243;
 
-    private const string NodeFullName = "Acacia.Engine.Node";
-    private const string ComponentFullName = "Acacia.Engine.Component";
-    private const string AssetRefOpenTypeName = "Acacia.Engine.AssetRef`1";
+    private const string NodeFullName = ManagedTypeNames.Node;
+    private const string ComponentFullName = ManagedTypeNames.Component;
+    private const string AssetRefOpenTypeName = ManagedTypeNames.AssetRef;
     private const string StringFullName = "System.String";
-    private const string ScriptStringFieldCacheFullName = "Acacia.Engine.ScriptStringFieldCache";
-    private const string AcaciaScriptListOpenTypeName = "Acacia.Engine.AcaciaScriptList`1";
-    private const string AcaciaScriptDictionaryOpenTypeName = "Acacia.Engine.AcaciaScriptDictionary`2";
-    private const string AcaciaScriptHashSetOpenTypeName = "Acacia.Engine.AcaciaScriptHashSet`1";
+    private const string ScriptStringFieldCacheFullName = ManagedTypeNames.ScriptStringFieldCache;
+    private const string AcaciaScriptListOpenTypeName = ManagedTypeNames.AcaciaScriptList;
+    private const string AcaciaScriptDictionaryOpenTypeName = ManagedTypeNames.AcaciaScriptDictionary;
+    private const string AcaciaScriptHashSetOpenTypeName = ManagedTypeNames.AcaciaScriptHashSet;
     private const string ListOpenTypeFullName = "System.Collections.Generic.List`1";
     private const string ListEnumeratorFullName = "System.Collections.Generic.List`1/Enumerator";
     private const string DictionaryOpenTypeFullName = "System.Collections.Generic.Dictionary`2";

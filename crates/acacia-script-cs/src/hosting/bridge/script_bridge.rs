@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::callback::{require_managed_abi, resolve_callback};
+use super::managed_types;
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{ManagedScriptDispatchPacketFn, ScriptDispatcher};
@@ -25,11 +26,11 @@ fn resolve_dispatchers(
         runtime,
         host_kind,
         engine_dll,
-        "Acacia.Engine.NativeEntry, Acacia.Engine",
+        managed_types::NATIVE_ENTRY,
         "GetVersion",
     )?;
 
-    let bridge_type = "Acacia.Engine.ScriptBridge, Acacia.Engine";
+    let bridge_type = managed_types::SCRIPT_BRIDGE;
 
     let dispatch_packet = resolve_callback::<ManagedScriptDispatchPacketFn>(
         runtime,
@@ -38,7 +39,7 @@ fn resolve_dispatchers(
         "DispatchPacket",
     )?;
 
-    let data_bridge_type = "Acacia.Engine.DataBridge, Acacia.Engine";
+    let data_bridge_type = managed_types::DATA_BRIDGE;
 
     let load_data_asset =
         resolve_callback::<DataLoadFn>(runtime, engine_dll, data_bridge_type, "LoadDataAsset")?;

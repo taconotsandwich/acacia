@@ -229,7 +229,7 @@ public sealed partial class ImportFacadePass
     {
         TypeDefinition scriptRuntime = ResolveScriptRuntime(module);
         TypeDefinition attribute = scriptRuntime.Module.GetType(
-            "Acacia.Engine.AcaciaWovenFieldsAttribute")
+            ManagedTypeNames.AcaciaWovenFieldsAttribute)
             ?? throw new WeaverException(
                 "the referenced engine does not define AcaciaWovenFieldsAttribute.");
         MethodDefinition constructor = attribute.Methods.SingleOrDefault(method =>
@@ -245,7 +245,7 @@ public sealed partial class ImportFacadePass
     private static MethodReference ResolveWovenScriptLayoutGetter(ModuleDefinition module)
     {
         TypeDefinition scriptRuntime = ResolveScriptRuntime(module);
-        TypeDefinition script = scriptRuntime.Module.GetType("Acacia.Engine.AcaciaScript")
+        TypeDefinition script = scriptRuntime.Module.GetType(ManagedTypeNames.AcaciaScript)
             ?? throw new WeaverException("the referenced engine does not define AcaciaScript.");
         MethodDefinition getter = script.Methods.SingleOrDefault(method =>
             method.Name == "get_WovenScriptLayoutId" &&

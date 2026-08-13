@@ -223,7 +223,7 @@ public sealed partial class Tier1FieldWeavePass
                 method.Parameters.Count == 4));
         TypeDefinition valueWriterDefinition = WeaveApi.ResolveEngineType(
             module,
-            "Acacia.Engine.AcaciaReferenceValueWriter",
+            ManagedTypeNames.AcaciaReferenceValueWriter,
             out bool valueWriterLocal);
         TypeReference valueWriterType = valueWriterLocal
             ? valueWriterDefinition

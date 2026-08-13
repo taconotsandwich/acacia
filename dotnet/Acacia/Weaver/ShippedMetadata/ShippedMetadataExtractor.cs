@@ -11,10 +11,10 @@ public static partial class ShippedMetadataCompiler
     private const string BehaviorManifestTypeFullName = "Acacia.Generated.BehaviorManifest";
     private const string DataManifestTypeFullName = "Acacia.Generated.DataAssetManifest";
     private const string DescriptorManifestTypeFullName =
-        "Acacia.Engine.GeneratedDescriptorManifest";
+        ManagedTypeNames.GeneratedDescriptorManifest;
     private const string DescriptorManifestFieldName = "DescriptorManifestJsonLiteral";
     private const string WovenFieldsAttributeFullName =
-        "Acacia.Engine.AcaciaWovenFieldsAttribute";
+        ManagedTypeNames.AcaciaWovenFieldsAttribute;
 
     public static ShippedAssemblyMetadata Extract(string assemblyPath)
     {
