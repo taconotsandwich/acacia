@@ -43,6 +43,12 @@ fn cache_input_step(shader_path: &Path) -> Step {
     )
     .with_evidence(EvidencePolicy::CompileOnly)
     .with_env("ACACIA_SHADER_LIBRARY_PATH", shader_path)
+    // An ambient CARGO_TARGET_DIR (the build box exports one) would send this
+    // fixture build into the real shared target directory, where it queues on
+    // cargo's artifact-directory lock behind concurrent verifier steps and
+    // times out instead of exercising the input check. Build in the fixture's
+    // own target directory.
+    .without_env("CARGO_TARGET_DIR")
 }
 
 fn cache_input_config(root: &Path) -> StepRunConfig<'_> {
@@ -50,7 +56,9 @@ fn cache_input_config(root: &Path) -> StepRunConfig<'_> {
     std::fs::create_dir_all(&log_dir).unwrap();
     StepRunConfig {
         index: 0,
-        timeout: Duration::from_secs(30),
+        // Generous for one empty-crate check: the fixture compiles while
+        // concurrent verifier steps saturate the machine.
+        timeout: Duration::from_secs(120),
         log_dir: Some(Box::leak(log_dir.into_boxed_path())),
     }
 }

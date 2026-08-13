@@ -507,7 +507,9 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 ]
             )
             .unix_only(),
-            600,
+            // 476s observed on the software adapter while sharing the host
+            // with the rest of the tier; leave headroom for scheduling jitter.
+            1_200,
         )
         .requiring_host(HostPlatform::UnixDesktop),
         required_gpu_step(

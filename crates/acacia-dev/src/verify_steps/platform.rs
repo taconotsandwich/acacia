@@ -1,3 +1,16 @@
+// The verify fleet has exactly two host shapes: macOS workstations with a
+// hardware GPU, and the linux build box whose only adapter is llvmpipe. Steps
+// outside the gpu tiers whose tests read the adapter env pin the class their
+// host can actually satisfy; a linux host with a hardware GPU would change
+// this resolver, not the steps.
+pub(crate) fn host_gpu_adapter_class() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "hardware"
+    } else {
+        "software"
+    }
+}
+
 pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
@@ -16,6 +29,13 @@ pub(crate) fn gpu_software_steps() -> Vec<Step> {
             .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
             .expect("required GPU steps pin their adapter class");
         adapter.1 = "software";
+        // llvmpipe spawns a rasterizer thread pool per process and leaves it
+        // parked inside JIT-compiled code; with many software steps running
+        // concurrently that oversubscribes the host, and Mesa's exit-time
+        // teardown can free the JIT code while a pool thread still sits in it
+        // (observed as a post-success SIGSEGV). Zero disables the pool so
+        // rasterization stays on the calling thread.
+        step.env.push(("LP_NUM_THREADS", "0"));
     }
     steps
 }
@@ -166,7 +186,9 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .with_timeout(Duration::from_secs(1_200))
+    // 966s observed on the software adapter while sharing the host with the
+    // rest of the tier; leave headroom for scheduling jitter.
+    .with_timeout(Duration::from_secs(1_800))
     .no_cache()]
 }
 

@@ -60,7 +60,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(120)),
+        // Queues on cargo's artifact-directory lock behind concurrent steps;
+        // the check itself is seconds.
+        .with_timeout(Duration::from_secs(900)),
         Step::command(
             "fast.game-cli-clippy",
             "game CLI baseline clippy",
@@ -74,7 +76,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ],
         )
         .no_cache()
-        .with_timeout(Duration::from_secs(600)),
+        // Clippy builds under the shared artifact-directory lock alongside
+        // concurrent steps; the budget covers compile plus queue.
+        .with_timeout(Duration::from_secs(1_200)),
         Step::command(
             "fast.dev-cli-clippy",
             "dev tooling baseline clippy",
@@ -89,7 +93,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(600)),
+        .with_timeout(Duration::from_secs(1_200)),
         Step::command(
             "fast.editor-clippy",
             "editor baseline clippy",
@@ -108,7 +112,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         )
         .no_cache()
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(600)),
+        .with_timeout(Duration::from_secs(1_200)),
         dev_test_step(),
         import_fixture_worker_step(),
         import_format_contract_step(),
@@ -139,7 +143,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 ]
             )],
         )
-        .with_timeout(Duration::from_secs(180)),
+        // Queues on cargo's artifact-directory lock behind concurrent steps.
+        .with_timeout(Duration::from_secs(900)),
         editor_package_test_step(),
         editor_runtime_package_test_step(),
         libtest_step(
@@ -165,7 +170,10 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 ]
             )],
         )
-        .with_timeout(Duration::from_secs(180)),
+        // Concurrent steps share one target directory and serialize on
+        // cargo's artifact-directory lock; the budget covers the wait, the
+        // test itself runs in seconds.
+        .with_timeout(Duration::from_secs(900)),
         libtest_step(
             "fast.runtime-pending-script-diagnostics",
             "runtime pending-script diagnostic contract",
@@ -199,7 +207,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 ]
             )],
         )
-        .with_timeout(Duration::from_secs(240)),
+        // Queues on cargo's artifact-directory lock behind concurrent steps.
+        .with_timeout(Duration::from_secs(900)),
         libtest_step(
             "fast.editor-shell-tests",
             "editor shell unit tests",
@@ -240,7 +249,14 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_env("RUST_TEST_THREADS", "1")
-        .with_timeout(Duration::from_secs(600)),
+        // Viewport tests build their graphics from the adapter env, so the
+        // step names the class this host can satisfy instead of inheriting
+        // the hardware-only default a software-only host cannot meet.
+        .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
+        // Serial tests plus queueing on cargo's artifact-directory lock while
+        // concurrent steps hold it; the largest budget in the tier because
+        // both costs land on this one step.
+        .with_timeout(Duration::from_secs(1_800)),
         editor_cli_test_step(),
         libtest_step(
             "fast.editor-mcp-tests",
@@ -257,7 +273,9 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_host(HostPlatform::UnixDesktop)
         .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
-        .with_timeout(Duration::from_secs(180)),
+        // Covers queueing on cargo's artifact-directory lock while
+        // concurrent steps hold it; the protocol tests finish in seconds.
+        .with_timeout(Duration::from_secs(900)),
         managed_native_ffi_step(),
         dotnet_engine_test_step(),
         dotnet_browser_network_test_step(),
@@ -357,7 +375,10 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
         )
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(300)),
+        // Run-shaped steps build the unpinned dev binary and queue on cargo's
+        // artifact-directory lock behind whichever concurrent steps hold it,
+        // so the budget covers the queue, not the check.
+        .with_timeout(Duration::from_secs(1_200)),
         Step::command(
             "fast.engine-package-sync",
             "engine package catalog consistency",
@@ -372,7 +393,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
             ],
         )
         .requiring_host(HostPlatform::UnixDesktop)
-        .with_timeout(Duration::from_secs(300)),
+        // Same artifact-lock queueing as the bindgen step above.
+        .with_timeout(Duration::from_secs(1_200)),
     ]
 }
 

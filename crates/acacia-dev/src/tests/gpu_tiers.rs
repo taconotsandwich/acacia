@@ -343,6 +343,7 @@ fn software_tier_reuses_the_gpu_catalog_with_a_strict_adapter_policy() {
             .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
             .unwrap()
             .1 = "software";
+        expected.env.push(("LP_NUM_THREADS", "0"));
         assert_eq!(&expected, software, "{}", hardware.id.as_str());
     }
     assert_eq!(VerifyTier::GpuSoftware.steps(), software);
