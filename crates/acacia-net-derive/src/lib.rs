@@ -11,6 +11,11 @@
 //! stable across builds, but the wire format requires bit-identical IDs across
 //! builds, optimization levels, and host platforms (the design notes, Stable
 //! tier).
+//!
+//! The `NetMessage` and `Replicated` expansions do not emit unsafe code into
+//! downstream crates.
+
+#![forbid(unsafe_code)]
 
 use proc_macro::TokenStream;
 use quote::{format_ident, quote};
