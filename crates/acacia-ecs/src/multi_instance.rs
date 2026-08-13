@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::mem::ManuallyDrop;
 
 use acacia_core::{ComponentTypeId, Entity};
 
@@ -41,6 +42,28 @@ impl MultiInstanceMap {
             return;
         }
         self.registered.insert(base_id, registration);
+    }
+
+    pub fn push_extra_typed<T: Send + Sync + 'static>(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        value: T,
+    ) -> usize {
+        let registration = self
+            .registered
+            .get(&base_id)
+            .expect("multi-instance type not registered");
+        assert!(
+            registration.matches(&ColumnRegistration::typed::<T>()),
+            "multi-instance component registration does not match value type"
+        );
+
+        let value = ManuallyDrop::new(value);
+        let value_ptr = (&*value as *const T).cast::<u8>();
+        // SAFETY: the registration was verified for T above, and value's drop
+        // responsibility was released before ownership transfers into the map.
+        unsafe { self.push_extra(entity, base_id, value_ptr) }
     }
 
     /// Push an extra instance for `entity`/`base_id`. Returns the extra index

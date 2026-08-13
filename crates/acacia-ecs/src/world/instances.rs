@@ -43,14 +43,9 @@ impl World {
         let registration = self.archetypes.column_registration(base_id).clone();
         self.multi_instance_map.register(base_id, registration);
 
-        let value_ptr = &value as *const T as *const u8;
-        // SAFETY: value_ptr points to a valid, initialised T whose layout
-        // matches what we registered.
-        let extra_index = unsafe {
-            self.multi_instance_map
-                .push_extra(entity, base_id, value_ptr)
-        };
-        std::mem::forget(value);
+        let extra_index = self
+            .multi_instance_map
+            .push_extra_typed(entity, base_id, value);
 
         // Fire on_add hooks for the base type so hooks see all instances.
         self.fire_on_add_hooks(entity, &[base_id]);
@@ -209,11 +204,12 @@ impl World {
         let registration = self.archetypes.column_registration(type_id).clone();
         self.multi_instance_map.register(type_id, registration);
 
+        let staged_data_ptr = staged_data.data_ptr();
+        staged_data.swap_remove_forget(0);
         let extra_index = unsafe {
             self.multi_instance_map
-                .push_extra(entity, type_id, staged_data.data_ptr())
+                .push_extra(entity, type_id, staged_data_ptr)
         };
-        staged_data.swap_remove_forget(0);
 
         self.fire_on_add_hooks(entity, &[type_id]);
 
