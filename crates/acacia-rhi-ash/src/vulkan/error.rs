@@ -1,4 +1,4 @@
-use acacia_rhi::{BackendId, RhiError};
+use acacia_rhi::{BackendId, RhiError, SurfaceIssue};
 use ash::vk;
 
 pub(super) fn resource_error(operation: &'static str, error: vk::Result) -> RhiError {
@@ -39,6 +39,18 @@ pub(super) fn backend_error(operation: &'static str, error: vk::Result) -> RhiEr
             code: format!("{error:?}"),
             message: format!("{operation}: {error}"),
         },
+    }
+}
+
+pub(super) fn surface_error(operation: &'static str, error: vk::Result) -> RhiError {
+    match error {
+        vk::Result::ERROR_OUT_OF_DATE_KHR => RhiError::Surface(SurfaceIssue::Outdated),
+        vk::Result::ERROR_SURFACE_LOST_KHR => RhiError::Surface(SurfaceIssue::Lost),
+        vk::Result::TIMEOUT | vk::Result::NOT_READY => RhiError::Surface(SurfaceIssue::Timeout),
+        vk::Result::ERROR_OUT_OF_HOST_MEMORY | vk::Result::ERROR_OUT_OF_DEVICE_MEMORY => {
+            RhiError::Surface(SurfaceIssue::OutOfMemory)
+        }
+        _ => backend_error(operation, error),
     }
 }
 

@@ -139,12 +139,15 @@ pub(super) fn device_extensions(
 ) -> Vec<&'static CStr> {
     let mut extensions = Vec::new();
 
-    // Presentation lands in a later commit, but Vulkan cannot add a device
-    // extension after vkCreateDevice, so the decision has to be taken here.
-    // Its required surface instance extension must already be enabled, while
-    // checking both sides still leaves headless-only devices working.
+    // Its required surface instance extension must already be enabled, while checking both sides
+    // still leaves headless-only devices working.
     if surface_extension_enabled && has_extension(available, ash::khr::swapchain::NAME) {
         extensions.push(ash::khr::swapchain::NAME);
+        if api_version >= vk::API_VERSION_1_2
+            && has_extension(available, ash::khr::swapchain_mutable_format::NAME)
+        {
+            extensions.push(ash::khr::swapchain_mutable_format::NAME);
+        }
     }
     if selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT)
         && api_version < vk::API_VERSION_1_2
@@ -410,6 +413,35 @@ mod tests {
         assert_eq!(
             device_extensions(
                 GraphicsFeatures::DEPTH_CLIP_CONTROL,
+                vk::API_VERSION_1_1,
+                &available,
+                true,
+            ),
+            vec![ash::khr::swapchain::NAME]
+        );
+    }
+
+    #[test]
+    fn mutable_swapchain_formats_require_vulkan12_and_extension_availability() {
+        let available = [
+            extension(ash::khr::swapchain::NAME),
+            extension(ash::khr::swapchain_mutable_format::NAME),
+        ];
+        assert_eq!(
+            device_extensions(
+                GraphicsFeatures::empty(),
+                vk::API_VERSION_1_2,
+                &available,
+                true,
+            ),
+            vec![
+                ash::khr::swapchain::NAME,
+                ash::khr::swapchain_mutable_format::NAME,
+            ]
+        );
+        assert_eq!(
+            device_extensions(
+                GraphicsFeatures::empty(),
                 vk::API_VERSION_1_1,
                 &available,
                 true,

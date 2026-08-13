@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
     validation::{
@@ -32,9 +32,12 @@ pub(super) struct NativeTexture {
     pub memory: vk::DeviceMemory,
     pub format: vk::Format,
     pub descriptor: Arc<TextureDescriptor>,
-    pub surface_frame: Option<SurfaceFrameHandle>,
+    pub surface_frame: Mutex<Option<SurfaceFrameHandle>>,
+    // Swapchain images must end recording in PRESENT_SRC_KHR. The future recording path reads
+    // this tracked requirement and owns the transition; presentation must not inject it.
+    pub required_final_layout: Option<vk::ImageLayout>,
     pub destroy_image: bool,
-    owner: Arc<DeviceOwner>,
+    pub(super) owner: Arc<DeviceOwner>,
 }
 
 pub(super) struct NativeTextureView {
@@ -197,7 +200,8 @@ impl VulkanDevice {
             memory: vk::DeviceMemory::null(),
             format,
             descriptor: Arc::new(descriptor.clone()),
-            surface_frame: None,
+            surface_frame: Mutex::new(None),
+            required_final_layout: None,
             destroy_image: true,
             owner: Arc::clone(&self.owner),
         };
@@ -377,7 +381,7 @@ impl VulkanDevice {
                 {
                     let textures = lock(&self.textures);
                     let texture = textures.get(handle)?;
-                    if texture.surface_frame.is_some() {
+                    if lock(&texture.surface_frame).is_some() {
                         return Err(RhiError::Unsupported {
                             operation: "destroying an acquired Vulkan surface texture directly",
                         });
@@ -392,6 +396,7 @@ impl VulkanDevice {
                 drop(lock(&self.texture_views).remove(handle)?);
             }
             ObjectHandle::Sampler(handle) => drop(lock(&self.samplers).remove(handle)?),
+            ObjectHandle::Surface(handle) => return self.destroy_surface_impl(handle),
             ObjectHandle::Shader(handle) => drop(lock(&self.shaders).remove(handle)?),
             ObjectHandle::RenderPipeline(handle) => {
                 drop(lock(&self.render_pipelines).remove(handle)?);

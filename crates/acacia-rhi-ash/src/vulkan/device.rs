@@ -18,6 +18,7 @@ use super::{
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
+    surface_types::{NativeSurface, SurfaceFrameTable},
 };
 
 pub(crate) struct VulkanDevice {
@@ -32,6 +33,8 @@ pub(crate) struct VulkanDevice {
     // parent-child order even when the caller drops the whole device at once.
     pub(super) texture_views: Mutex<Table<Arc<NativeTextureView>>>,
     pub(super) textures: Mutex<Table<Arc<NativeTexture>>>,
+    pub(super) surface_frames: SurfaceFrameTable,
+    pub(super) surfaces: Mutex<Table<NativeSurface>>,
     pub(super) buffers: Mutex<Table<Arc<NativeBuffer>>>,
     pub(super) samplers: Mutex<Table<Arc<NativeSampler>>>,
     adapter: AdapterInfo,
@@ -56,6 +59,10 @@ pub(super) struct DeviceOwner {
     depth_bias_clamp: bool,
     sampler_anisotropy: bool,
     max_sampler_anisotropy: f32,
+    queue: vk::Queue,
+    queue_family_index: u32,
+    swapchain_extension_enabled: bool,
+    swapchain_mutable_format_enabled: bool,
     instance: Arc<VulkanInstance>,
 }
 
@@ -129,6 +136,9 @@ impl VulkanDevice {
         );
         let extension_name_ptrs: Vec<*const c_char> =
             extension_names.iter().map(|name| name.as_ptr()).collect();
+        let swapchain_extension_enabled = extension_names.contains(&ash::khr::swapchain::NAME);
+        let swapchain_mutable_format_enabled =
+            extension_names.contains(&ash::khr::swapchain_mutable_format::NAME);
 
         let mut create_info = vk::DeviceCreateInfo::default()
             .queue_create_infos(&queue_create_infos)
@@ -149,6 +159,9 @@ impl VulkanDevice {
                 .create_device(physical_device, &create_info, None)
         }
         .map_err(|error| VulkanError::from_vk("failed to create a Vulkan device", error))?;
+        // SAFETY: queue index zero was requested from this family during device creation, and the
+        // returned queue remains owned by the logical device.
+        let queue = unsafe { device.get_device_queue(queue_family_index, 0) };
 
         let owner = Arc::new(DeviceOwner {
             device,
@@ -164,6 +177,10 @@ impl VulkanDevice {
             depth_bias_clamp: physical_features.depth_bias_clamp != vk::FALSE,
             sampler_anisotropy,
             max_sampler_anisotropy: properties.limits.max_sampler_anisotropy,
+            queue,
+            queue_family_index,
+            swapchain_extension_enabled,
+            swapchain_mutable_format_enabled,
             instance,
         });
 
@@ -177,6 +194,8 @@ impl VulkanDevice {
             bind_group_layouts: Mutex::new(Table::new(ObjectKind::BindGroupLayout, 9)),
             texture_views: Mutex::new(Table::new(ObjectKind::TextureView, 3)),
             textures: Mutex::new(Table::new(ObjectKind::Texture, 2)),
+            surface_frames: SurfaceFrameTable::new(),
+            surfaces: Mutex::new(Table::new(ObjectKind::Surface, 11)),
             buffers: Mutex::new(Table::new(ObjectKind::Buffer, 1)),
             samplers: Mutex::new(Table::new(ObjectKind::Sampler, 4)),
             adapter: project_adapter_info(adapter, selected_features),
@@ -249,6 +268,30 @@ impl DeviceOwner {
 
     pub(super) fn physical_limits(&self) -> &vk::PhysicalDeviceLimits {
         &self.physical_limits
+    }
+
+    pub(super) fn physical_device(&self) -> vk::PhysicalDevice {
+        self.physical_device
+    }
+
+    pub(super) fn instance(&self) -> &VulkanInstance {
+        &self.instance
+    }
+
+    pub(super) fn queue(&self) -> vk::Queue {
+        self.queue
+    }
+
+    pub(super) fn queue_family_index(&self) -> u32 {
+        self.queue_family_index
+    }
+
+    pub(super) fn swapchain_extension_enabled(&self) -> bool {
+        self.swapchain_extension_enabled
+    }
+
+    pub(super) fn swapchain_mutable_format_enabled(&self) -> bool {
+        self.swapchain_mutable_format_enabled
     }
 
     pub(super) fn independent_blend(&self) -> bool {

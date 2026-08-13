@@ -98,43 +98,31 @@ impl RhiDevice for VulkanDevice {
         })
     }
 
-    fn create_surface(&self, _descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface creation",
-        })
+    fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {
+        self.serialized(|| self.create_surface_impl(descriptor))
     }
 
-    fn surface_capabilities(&self, _surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface capability queries",
-        })
+    fn surface_capabilities(&self, surface: SurfaceHandle) -> RhiResult<SurfaceCapabilities> {
+        self.serialized(|| self.surface_capabilities_impl(surface))
     }
 
     fn configure_surface(
         &self,
-        _surface: SurfaceHandle,
-        _configuration: &SurfaceConfiguration,
+        surface: SurfaceHandle,
+        configuration: &SurfaceConfiguration,
     ) -> RhiResult<()> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface configuration",
-        })
+        self.serialized(|| self.configure_surface_impl(surface, configuration))
     }
 
-    fn acquire_surface_frame(&self, _surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface frame acquisition",
-        })
+    fn acquire_surface_frame(&self, surface: SurfaceHandle) -> RhiResult<SurfaceFrame> {
+        self.serialized(|| self.acquire_surface_frame_impl(surface))
     }
 
-    fn present_surface_frame(&self, _frame: SurfaceFrame) -> RhiResult<()> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface frame presentation",
-        })
+    fn present_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
+        self.serialized(|| self.finish_surface_frame_impl(frame, true))
     }
 
-    fn discard_surface_frame(&self, _frame: SurfaceFrame) -> RhiResult<()> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan surface frame discard",
-        })
+    fn discard_surface_frame(&self, frame: SurfaceFrame) -> RhiResult<()> {
+        self.serialized(|| self.finish_surface_frame_impl(frame, false))
     }
 }

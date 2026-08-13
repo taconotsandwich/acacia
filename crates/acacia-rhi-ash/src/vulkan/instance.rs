@@ -1,3 +1,5 @@
+use std::ffi::CStr;
+
 use acacia_rhi::{BackendId, RhiError};
 use ash::{vk, Entry};
 
@@ -37,7 +39,17 @@ pub(crate) struct VulkanInstance {
     instance: ash::Instance,
     api_version: u32,
     surface_extension_enabled: bool,
-    _entry: Entry,
+    platform_surface_extensions: PlatformSurfaceExtensions,
+    entry: Entry,
+}
+
+#[derive(Clone, Copy, Default)]
+struct PlatformSurfaceExtensions {
+    xlib: bool,
+    xcb: bool,
+    wayland: bool,
+    win32: bool,
+    android: bool,
 }
 
 impl VulkanInstance {
@@ -67,19 +79,24 @@ impl VulkanInstance {
         })?;
         let surface_extension_enabled =
             has_extension(&available_extensions, ash::khr::surface::NAME);
+        let platform_surface_extensions = PlatformSurfaceExtensions::from_available(
+            &available_extensions,
+            surface_extension_enabled,
+        );
 
         // Shader artifacts target Vulkan 1.1 and SPIR-V 1.3. Vulkan 1.1 is the
         // minimum, not an exact instance version, so newer loaders can expose 1.2.
         let application_info = vk::ApplicationInfo::default().api_version(api_version);
-        let extension_names = if surface_extension_enabled {
-            vec![ash::khr::surface::NAME.as_ptr()]
-        } else {
-            Vec::new()
-        };
+        let extension_names =
+            enabled_surface_extensions(surface_extension_enabled, platform_surface_extensions);
+        let extension_name_ptrs: Vec<_> = extension_names
+            .iter()
+            .map(|extension| extension.as_ptr())
+            .collect();
         let layer_names = [];
         let create_info = vk::InstanceCreateInfo::default()
             .application_info(&application_info)
-            .enabled_extension_names(&extension_names)
+            .enabled_extension_names(&extension_name_ptrs)
             .enabled_layer_names(&layer_names);
 
         // SAFETY: create_info and its name arrays remain alive for the call,
@@ -91,12 +108,17 @@ impl VulkanInstance {
             instance,
             api_version,
             surface_extension_enabled,
-            _entry: entry,
+            platform_surface_extensions,
+            entry,
         })
     }
 
     pub(super) fn raw(&self) -> &ash::Instance {
         &self.instance
+    }
+
+    pub(super) fn entry(&self) -> &Entry {
+        &self.entry
     }
 
     pub(super) const fn effective_api_version(&self, physical_api_version: u32) -> u32 {
@@ -106,6 +128,63 @@ impl VulkanInstance {
     pub(super) const fn surface_extension_enabled(&self) -> bool {
         self.surface_extension_enabled
     }
+
+    pub(super) const fn xlib_surface_extension_enabled(&self) -> bool {
+        self.platform_surface_extensions.xlib
+    }
+
+    pub(super) const fn xcb_surface_extension_enabled(&self) -> bool {
+        self.platform_surface_extensions.xcb
+    }
+
+    pub(super) const fn wayland_surface_extension_enabled(&self) -> bool {
+        self.platform_surface_extensions.wayland
+    }
+
+    pub(super) const fn win32_surface_extension_enabled(&self) -> bool {
+        self.platform_surface_extensions.win32
+    }
+
+    pub(super) const fn android_surface_extension_enabled(&self) -> bool {
+        self.platform_surface_extensions.android
+    }
+}
+
+impl PlatformSurfaceExtensions {
+    fn from_available(available: &[vk::ExtensionProperties], surface: bool) -> Self {
+        if !surface {
+            return Self::default();
+        }
+        Self {
+            xlib: has_extension(available, ash::khr::xlib_surface::NAME),
+            xcb: has_extension(available, ash::khr::xcb_surface::NAME),
+            wayland: has_extension(available, ash::khr::wayland_surface::NAME),
+            win32: has_extension(available, ash::khr::win32_surface::NAME),
+            android: has_extension(available, ash::khr::android_surface::NAME),
+        }
+    }
+}
+
+fn enabled_surface_extensions(
+    surface: bool,
+    platform: PlatformSurfaceExtensions,
+) -> Vec<&'static CStr> {
+    if !surface {
+        return Vec::new();
+    }
+    let mut enabled = vec![ash::khr::surface::NAME];
+    for (available, name) in [
+        (platform.xlib, ash::khr::xlib_surface::NAME),
+        (platform.xcb, ash::khr::xcb_surface::NAME),
+        (platform.wayland, ash::khr::wayland_surface::NAME),
+        (platform.win32, ash::khr::win32_surface::NAME),
+        (platform.android, ash::khr::android_surface::NAME),
+    ] {
+        if available {
+            enabled.push(name);
+        }
+    }
+    enabled
 }
 
 fn negotiate_instance_api_version(loader_api_version: Option<u32>) -> Result<u32, VulkanError> {
@@ -143,9 +222,20 @@ impl Drop for VulkanInstance {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::CStr;
+
     use ash::vk;
 
-    use super::{minimum_api_version, negotiate_instance_api_version, VulkanInstance};
+    use super::{
+        enabled_surface_extensions, minimum_api_version, negotiate_instance_api_version,
+        PlatformSurfaceExtensions, VulkanInstance,
+    };
+
+    fn extension(name: &CStr) -> vk::ExtensionProperties {
+        vk::ExtensionProperties::default()
+            .extension_name(name)
+            .expect("the Vulkan extension name fits")
+    }
 
     #[test]
     fn instance_wrapper_is_send_and_sync() {
@@ -178,5 +268,25 @@ mod tests {
             minimum_api_version(vk::API_VERSION_1_2, vk::API_VERSION_1_1),
             vk::API_VERSION_1_1
         );
+    }
+
+    #[test]
+    fn platform_surface_extensions_are_availability_checked_and_need_khr_surface() {
+        let available = [
+            extension(ash::khr::surface::NAME),
+            extension(ash::khr::xcb_surface::NAME),
+            extension(ash::khr::wayland_surface::NAME),
+        ];
+        let platform = PlatformSurfaceExtensions::from_available(&available, true);
+        assert_eq!(
+            enabled_surface_extensions(true, platform),
+            vec![
+                ash::khr::surface::NAME,
+                ash::khr::xcb_surface::NAME,
+                ash::khr::wayland_surface::NAME,
+            ]
+        );
+        assert!(enabled_surface_extensions(false, platform).is_empty());
+        assert!(!PlatformSurfaceExtensions::from_available(&available, false).xcb);
     }
 }

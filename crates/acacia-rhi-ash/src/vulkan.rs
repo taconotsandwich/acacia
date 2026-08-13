@@ -23,5 +23,10 @@ mod resources;
 mod shader_interfaces;
 mod shader_reflection;
 mod shaders;
+mod surface;
+mod surface_config;
+mod surface_mappings;
+mod surface_platform;
+mod surface_types;
 
 pub use factory::AshBackendFactory;
