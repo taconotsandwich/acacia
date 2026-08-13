@@ -1,23 +1,35 @@
 use std::{cmp::Ordering, sync::Arc};
 
 use acacia_rhi::{
-    CommandPosition, CommandSite, FrameOperation, OrderedSubmission, RhiError, RhiResult,
-    TransferCommand,
+    CommandPosition, CommandSite, ComputeCommand, FrameOperation, OrderedSubmission,
+    RenderPassPacket, RhiResult, TransferCommand,
 };
 use ash::vk;
 
 use super::{
     barriers::{BarrierBatch, BarrierSchedule},
+    compute::ComputeRecorder,
     device::VulkanDevice,
     error::backend_error,
     queries::reset_written_queries,
+    render::RenderRecorder,
     submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
     transfer::TransferRecorder,
 };
 
-struct PositionedTransfer<'a> {
+struct PositionedCommand<'a> {
     position: CommandPosition,
-    command: &'a TransferCommand,
+    command: SubmissionCommand<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum SubmissionCommand<'a> {
+    Transfer(&'a TransferCommand),
+    Compute {
+        operation: usize,
+        command: &'a ComputeCommand,
+    },
+    Render(&'a RenderPassPacket),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,11 +95,14 @@ pub(super) fn record_submission(
     submission: &OrderedSubmission,
     schedule: &BarrierSchedule,
 ) -> RhiResult<RecordedSubmission> {
-    let commands = positioned_commands(submission)?;
+    let commands = positioned_commands(submission);
+    let render_operations = render_operation_flags(submission);
     let barrier_positions: Vec<_> = schedule
         .batches
         .iter()
-        .map(|batch| batch.position)
+        .map(|batch| {
+            barrier_recording_position(batch.position, render_operations[batch.position.operation])
+        })
         .collect();
     let command_positions: Vec<_> = commands.iter().map(|command| command.position).collect();
     let command_pool =
@@ -109,18 +124,30 @@ pub(super) fn record_submission(
     reset_written_queries(
         device,
         command_buffer,
-        commands.iter().map(|command| command.command),
+        commands.iter().filter_map(|command| match command.command {
+            SubmissionCommand::Transfer(command) => Some(command),
+            SubmissionCommand::Compute { .. } | SubmissionCommand::Render(_) => None,
+        }),
         &mut resources,
     )?;
-    {
-        let mut transfer = TransferRecorder::new(device, command_buffer, &mut resources);
-        for event in PositionStream::new(&barrier_positions, &command_positions) {
-            match event {
-                StreamEvent::Barrier(index) => {
-                    record_barrier(device, command_buffer, &schedule.batches[index]);
-                }
-                StreamEvent::Command(index) => transfer.record(commands[index].command)?,
+    let mut compute = ComputeRecorder::new(device, command_buffer);
+    for event in PositionStream::new(&barrier_positions, &command_positions) {
+        match event {
+            StreamEvent::Barrier(index) => {
+                record_barrier(device, command_buffer, &schedule.batches[index]);
             }
+            StreamEvent::Command(index) => match commands[index].command {
+                SubmissionCommand::Transfer(command) => {
+                    TransferRecorder::new(device, command_buffer, &mut resources)
+                        .record(command)?;
+                }
+                SubmissionCommand::Compute { operation, command } => {
+                    compute.record(&mut resources, operation, command)?;
+                }
+                SubmissionCommand::Render(packet) => {
+                    RenderRecorder::new(device, command_buffer, &mut resources).record(packet)?;
+                }
+            },
         }
     }
     // SAFETY: recording began successfully, every referenced resource is retained, and no call
@@ -134,37 +161,71 @@ pub(super) fn record_submission(
     ))
 }
 
-fn positioned_commands(submission: &OrderedSubmission) -> RhiResult<Vec<PositionedTransfer<'_>>> {
+fn positioned_commands(submission: &OrderedSubmission) -> Vec<PositionedCommand<'_>> {
     let mut commands = Vec::new();
     let mut operation = 0;
     for packet in &submission.packets {
         for frame_operation in &packet.operations {
-            let transfer = match frame_operation {
-                FrameOperation::Transfer(transfer) => transfer,
-                FrameOperation::Compute(_) => {
-                    return Err(RhiError::Unsupported {
-                        operation: "Vulkan compute submission",
-                    });
+            match frame_operation {
+                FrameOperation::Transfer(transfer) => {
+                    commands.extend(transfer.commands.iter().enumerate().map(
+                        |(command_index, command)| PositionedCommand {
+                            position: CommandPosition {
+                                operation,
+                                site: CommandSite::Command(command_index),
+                            },
+                            command: SubmissionCommand::Transfer(command),
+                        },
+                    ));
                 }
-                FrameOperation::Render(_) => {
-                    return Err(RhiError::Unsupported {
-                        operation: "Vulkan render submission",
-                    });
+                FrameOperation::Compute(compute) => {
+                    commands.extend(compute.commands.iter().enumerate().map(
+                        |(command_index, command)| PositionedCommand {
+                            position: CommandPosition {
+                                operation,
+                                site: CommandSite::Command(command_index),
+                            },
+                            command: SubmissionCommand::Compute { operation, command },
+                        },
+                    ));
                 }
-            };
-            commands.extend(transfer.commands.iter().enumerate().map(
-                |(command_index, command)| PositionedTransfer {
+                FrameOperation::Render(render) => commands.push(PositionedCommand {
                     position: CommandPosition {
                         operation,
-                        site: CommandSite::Command(command_index),
+                        site: CommandSite::PassBegin,
                     },
-                    command,
-                },
-            ));
+                    command: SubmissionCommand::Render(render),
+                }),
+            }
             operation += 1;
         }
     }
-    Ok(commands)
+    commands
+}
+
+fn render_operation_flags(submission: &OrderedSubmission) -> Vec<bool> {
+    submission
+        .packets
+        .iter()
+        .flat_map(|packet| &packet.operations)
+        .map(|operation| matches!(operation, FrameOperation::Render(_)))
+        .collect()
+}
+
+pub(super) fn barrier_recording_position(
+    position: CommandPosition,
+    render_operation: bool,
+) -> CommandPosition {
+    if !render_operation {
+        return position;
+    }
+    // A dynamic-rendering scope cannot contain these pipeline barriers. Hoisting every batch to
+    // the pass boundary makes the whole pass wait sooner than its later consumers require, so the
+    // choice over-synchronizes instead of leaving a batch after the access it protects.
+    CommandPosition {
+        operation: position.operation,
+        site: CommandSite::PassBegin,
+    }
 }
 
 fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batch: &BarrierBatch) {

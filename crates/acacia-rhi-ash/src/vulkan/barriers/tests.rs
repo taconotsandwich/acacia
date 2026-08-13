@@ -6,6 +6,7 @@ use ash::vk::{self, Handle as _};
 
 use super::{
     mapping::{buffer_mapping, texture_mapping},
+    state::ImageAspect,
     BarrierImage, BarrierResourceCatalog, BarrierSchedule, BarrierStateStore,
 };
 
@@ -478,19 +479,30 @@ fn every_semantic_use_has_a_complete_vulkan_mapping() {
     }
 
     let texture_uses = [
-        TextureUse::TransferSource,
-        TextureUse::TransferDestination,
-        TextureUse::SampledRead,
-        TextureUse::StorageRead,
-        TextureUse::StorageReadWrite,
-        TextureUse::ColorAttachmentWrite,
-        TextureUse::ColorAttachmentReadWrite,
-        TextureUse::ResolveDestination,
-        TextureUse::DepthStencilAttachmentReadOnly,
-        TextureUse::DepthStencilAttachmentWrite,
+        (TextureUse::TransferSource, ImageAspect::Color),
+        (TextureUse::TransferDestination, ImageAspect::Color),
+        (TextureUse::SampledRead, ImageAspect::Color),
+        (TextureUse::StorageRead, ImageAspect::Color),
+        (TextureUse::StorageReadWrite, ImageAspect::Color),
+        (TextureUse::ColorAttachmentWrite, ImageAspect::Color),
+        (TextureUse::ColorAttachmentReadWrite, ImageAspect::Color),
+        (TextureUse::ResolveDestination, ImageAspect::Color),
+        (
+            TextureUse::DepthStencilAttachmentReadOnly,
+            ImageAspect::Depth,
+        ),
+        (TextureUse::DepthStencilAttachmentWrite, ImageAspect::Depth),
+        (
+            TextureUse::DepthStencilAttachmentReadOnly,
+            ImageAspect::Stencil,
+        ),
+        (
+            TextureUse::DepthStencilAttachmentWrite,
+            ImageAspect::Stencil,
+        ),
     ];
-    for usage in texture_uses {
-        let mapping = texture_mapping(usage);
+    for (usage, aspect) in texture_uses {
+        let mapping = texture_mapping(usage, aspect);
         assert!(!mapping.access.stages.is_empty());
         assert!(!mapping.access.access.is_empty());
         assert_ne!(mapping.layout, vk::ImageLayout::UNDEFINED);
@@ -503,11 +515,13 @@ fn every_semantic_use_has_a_complete_vulkan_mapping() {
 /// which only stays correct while a layout identifies its reading use uniquely: the replacement
 /// then carries the same stages the read it replaced did, so a later writer still waits for both.
 /// Two read-only uses sharing one layout would silently drop the earlier reader's stages.
-fn distinct_reading_uses_never_share_a_layout(uses: &[TextureUse]) {
+fn distinct_reading_uses_never_share_a_layout(uses: &[(TextureUse, ImageAspect)]) {
     for (index, first) in uses.iter().enumerate() {
         for second in &uses[index + 1..] {
-            let (first_mapping, second_mapping) =
-                (texture_mapping(*first), texture_mapping(*second));
+            let (first_mapping, second_mapping) = (
+                texture_mapping(first.0, first.1),
+                texture_mapping(second.0, second.1),
+            );
             let both_read_only = !first_mapping.access.writes && !second_mapping.access.writes;
             assert!(
                 !(both_read_only && first_mapping.layout == second_mapping.layout),

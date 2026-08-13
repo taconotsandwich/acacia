@@ -14,6 +14,7 @@ use super::{
     barriers::BarrierStateStore,
     bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
+    features::{dynamic_rendering_available, separate_depth_stencil_layouts_available},
     instance::{VulkanError, VulkanInstance},
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,
@@ -27,9 +28,9 @@ pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
     pub(super) submissions: Mutex<SubmissionState>,
     pub(super) barrier_state: BarrierStateStore,
-    pub(super) render_pipelines: Mutex<Table<NativeRenderPipeline>>,
-    pub(super) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
-    pub(super) bind_groups: Mutex<Table<NativeBindGroup>>,
+    pub(super) render_pipelines: Mutex<Table<Arc<NativeRenderPipeline>>>,
+    pub(super) compute_pipelines: Mutex<Table<Arc<NativeComputePipeline>>>,
+    pub(super) bind_groups: Mutex<Table<Arc<NativeBindGroup>>>,
     pub(super) shaders: Mutex<Table<NativeShader>>,
     pub(super) bind_group_layouts: Mutex<Table<NativeBindGroupLayout>>,
     // Views precede textures so ordinary field destruction preserves Vulkan's
@@ -67,6 +68,10 @@ pub(super) struct DeviceOwner {
     queue_family_index: u32,
     swapchain_extension_enabled: bool,
     swapchain_mutable_format_enabled: bool,
+    // Present only below the core version that promoted the entry points, so recording picks the
+    // loader without paying a proc-address lookup per command.
+    dynamic_rendering: Option<ash::khr::dynamic_rendering::Device>,
+    draw_indirect_count: Option<ash::khr::draw_indirect_count::Device>,
     instance: Arc<VulkanInstance>,
 }
 
@@ -105,6 +110,43 @@ impl VulkanDevice {
         .map_err(|error| {
             VulkanError::from_vk("failed to enumerate Vulkan device extensions", error)
         })?;
+        if !dynamic_rendering_available(api_version, &extension_properties) {
+            return Err(VulkanError::new(
+                "DYNAMIC_RENDERING_UNAVAILABLE",
+                "Vulkan dynamic rendering is unavailable on this device",
+            ));
+        }
+        if !separate_depth_stencil_layouts_available(api_version, &extension_properties) {
+            return Err(VulkanError::new(
+                "SEPARATE_DEPTH_STENCIL_LAYOUTS_UNAVAILABLE",
+                "Vulkan separate depth/stencil layouts are unavailable on this device",
+            ));
+        }
+        let mut supported_dynamic_rendering = vk::PhysicalDeviceDynamicRenderingFeatures::default();
+        let mut supported_separate_depth_stencil_layouts =
+            vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures::default();
+        let mut feature_query = vk::PhysicalDeviceFeatures2::default()
+            .push_next(&mut supported_dynamic_rendering)
+            .push_next(&mut supported_separate_depth_stencil_layouts);
+        // SAFETY: both promoted feature structures are available through their effective core
+        // versions or checked extensions and remain borrowed for this synchronous query.
+        unsafe {
+            instance
+                .raw()
+                .get_physical_device_features2(physical_device, &mut feature_query)
+        };
+        if supported_dynamic_rendering.dynamic_rendering == vk::FALSE {
+            return Err(VulkanError::new(
+                "DYNAMIC_RENDERING_UNSUPPORTED",
+                "Vulkan device does not support the dynamicRendering feature",
+            ));
+        }
+        if supported_separate_depth_stencil_layouts.separate_depth_stencil_layouts == vk::FALSE {
+            return Err(VulkanError::new(
+                "SEPARATE_DEPTH_STENCIL_LAYOUTS_UNSUPPORTED",
+                "Vulkan device does not support the separateDepthStencilLayouts feature",
+            ));
+        }
         // SAFETY: physical_device belongs to this live instance and ash copies
         // the queue-family properties into owned Rust storage.
         let queue_properties = unsafe {
@@ -121,6 +163,8 @@ impl VulkanDevice {
         let queue_create_infos = [queue_create_info];
         let EnabledFeatures {
             core,
+            mut dynamic_rendering,
+            mut separate_depth_stencil_layouts,
             mut storage16,
             mut multiview,
             mut vulkan12,
@@ -148,8 +192,12 @@ impl VulkanDevice {
             .queue_create_infos(&queue_create_infos)
             .enabled_extension_names(&extension_name_ptrs)
             .enabled_features(&core)
+            .push_next(&mut dynamic_rendering)
             .push_next(&mut storage16)
             .push_next(&mut multiview);
+        if let Some(features) = separate_depth_stencil_layouts.as_mut() {
+            create_info = create_info.push_next(features);
+        }
         if let Some(features) = vulkan12.as_mut() {
             create_info = create_info.push_next(features);
         }
@@ -166,6 +214,12 @@ impl VulkanDevice {
         // SAFETY: queue index zero was requested from this family during device creation, and the
         // returned queue remains owned by the logical device.
         let queue = unsafe { device.get_device_queue(queue_family_index, 0) };
+        let dynamic_rendering = extension_names
+            .contains(&ash::khr::dynamic_rendering::NAME)
+            .then(|| ash::khr::dynamic_rendering::Device::new(instance.raw(), &device));
+        let draw_indirect_count = extension_names
+            .contains(&ash::khr::draw_indirect_count::NAME)
+            .then(|| ash::khr::draw_indirect_count::Device::new(instance.raw(), &device));
 
         let owner = Arc::new(DeviceOwner {
             device,
@@ -185,6 +239,8 @@ impl VulkanDevice {
             queue_family_index,
             swapchain_extension_enabled,
             swapchain_mutable_format_enabled,
+            dynamic_rendering,
+            draw_indirect_count,
             instance,
         });
 
@@ -298,6 +354,14 @@ impl DeviceOwner {
 
     pub(super) fn swapchain_mutable_format_enabled(&self) -> bool {
         self.swapchain_mutable_format_enabled
+    }
+
+    pub(super) fn dynamic_rendering(&self) -> Option<&ash::khr::dynamic_rendering::Device> {
+        self.dynamic_rendering.as_ref()
+    }
+
+    pub(super) fn draw_indirect_count(&self) -> Option<&ash::khr::draw_indirect_count::Device> {
+        self.draw_indirect_count.as_ref()
     }
 
     pub(super) fn independent_blend(&self) -> bool {

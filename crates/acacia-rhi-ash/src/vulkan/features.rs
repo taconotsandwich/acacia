@@ -157,6 +157,26 @@ pub(super) fn has_extension(properties: &[vk::ExtensionProperties], name: &CStr)
     )
 }
 
+pub(super) fn dynamic_rendering_available(
+    api_version: u32,
+    properties: &[vk::ExtensionProperties],
+) -> bool {
+    api_version >= vk::API_VERSION_1_3
+        || (has_extension(properties, ash::khr::dynamic_rendering::NAME)
+            && (api_version >= vk::API_VERSION_1_2
+                || (has_extension(properties, ash::khr::create_renderpass2::NAME)
+                    && has_extension(properties, ash::khr::depth_stencil_resolve::NAME))))
+}
+
+pub(super) fn separate_depth_stencil_layouts_available(
+    api_version: u32,
+    properties: &[vk::ExtensionProperties],
+) -> bool {
+    api_version >= vk::API_VERSION_1_2
+        || (has_extension(properties, ash::khr::separate_depth_stencil_layouts::NAME)
+            && has_extension(properties, ash::khr::create_renderpass2::NAME))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,6 +185,49 @@ mod tests {
         vk::ExtensionProperties::default()
             .extension_name(name)
             .expect("the Vulkan extension name fits the fixed-size field")
+    }
+
+    #[test]
+    fn dynamic_rendering_requires_its_pre_vulkan12_dependencies() {
+        let complete = [
+            extension(ash::khr::create_renderpass2::NAME),
+            extension(ash::khr::depth_stencil_resolve::NAME),
+            extension(ash::khr::dynamic_rendering::NAME),
+        ];
+        let dynamic_only = [extension(ash::khr::dynamic_rendering::NAME)];
+
+        assert!(dynamic_rendering_available(vk::API_VERSION_1_1, &complete));
+        assert!(!dynamic_rendering_available(
+            vk::API_VERSION_1_1,
+            &dynamic_only
+        ));
+        assert!(dynamic_rendering_available(
+            vk::API_VERSION_1_2,
+            &dynamic_only
+        ));
+        assert!(dynamic_rendering_available(vk::API_VERSION_1_3, &[]));
+    }
+
+    #[test]
+    fn separate_depth_stencil_layouts_use_the_extension_before_vulkan12() {
+        let complete = [
+            extension(ash::khr::create_renderpass2::NAME),
+            extension(ash::khr::separate_depth_stencil_layouts::NAME),
+        ];
+        let separate_only = [extension(ash::khr::separate_depth_stencil_layouts::NAME)];
+
+        assert!(separate_depth_stencil_layouts_available(
+            vk::API_VERSION_1_1,
+            &complete
+        ));
+        assert!(!separate_depth_stencil_layouts_available(
+            vk::API_VERSION_1_1,
+            &separate_only
+        ));
+        assert!(separate_depth_stencil_layouts_available(
+            vk::API_VERSION_1_2,
+            &[]
+        ));
     }
 
     /// A Vulkan 1.1 device that supports nothing optional; tests override only

@@ -1,14 +1,19 @@
 use std::{ptr, sync::Arc};
 
-use acacia_rhi::{BufferHandle, MemoryIntent, QuerySetHandle, RhiError, RhiResult, TextureHandle};
+use acacia_rhi::{
+    BindGroupHandle, BufferHandle, ComputePipelineHandle, MemoryIntent, QuerySetHandle,
+    RenderPipelineHandle, RhiError, RhiResult, TextureHandle, TextureViewHandle,
+};
 use ash::vk;
 
 use super::{
+    bindings::NativeBindGroup,
     device::{lock, DeviceOwner, VulkanDevice},
     error::{backend_error, resource_error},
     memory::select_memory_type,
+    pipelines::{NativeComputePipeline, NativeRenderPipeline},
     queries::NativeQuerySet,
-    resources::{NativeBuffer, NativeTexture},
+    resources::{NativeBuffer, NativeTexture, NativeTextureView},
 };
 
 pub(super) struct OwnedCommandPool {
@@ -207,7 +212,11 @@ pub(super) struct RecordingResources {
     staging: Vec<StagingBuffer>,
     buffers: Vec<Arc<NativeBuffer>>,
     query_sets: Vec<Arc<NativeQuerySet>>,
+    compute_pipelines: Vec<Arc<NativeComputePipeline>>,
+    bind_groups: Vec<Arc<NativeBindGroup>>,
+    render_pipelines: Vec<Arc<NativeRenderPipeline>>,
     textures: Vec<Arc<NativeTexture>>,
+    texture_views: Vec<Arc<NativeTextureView>>,
 }
 
 impl RecordingResources {
@@ -241,6 +250,46 @@ impl RecordingResources {
         Ok(query_set)
     }
 
+    pub fn retain_compute_pipeline(
+        &mut self,
+        device: &VulkanDevice,
+        handle: ComputePipelineHandle,
+    ) -> RhiResult<Arc<NativeComputePipeline>> {
+        let pipeline = Arc::clone(lock(&device.compute_pipelines).get(handle)?);
+        self.compute_pipelines.push(Arc::clone(&pipeline));
+        Ok(pipeline)
+    }
+
+    pub fn retain_bind_group(
+        &mut self,
+        device: &VulkanDevice,
+        handle: BindGroupHandle,
+    ) -> RhiResult<Arc<NativeBindGroup>> {
+        let group = Arc::clone(lock(&device.bind_groups).get(handle)?);
+        self.bind_groups.push(Arc::clone(&group));
+        Ok(group)
+    }
+
+    pub fn retain_render_pipeline(
+        &mut self,
+        device: &VulkanDevice,
+        handle: RenderPipelineHandle,
+    ) -> RhiResult<Arc<NativeRenderPipeline>> {
+        let pipeline = Arc::clone(lock(&device.render_pipelines).get(handle)?);
+        self.render_pipelines.push(Arc::clone(&pipeline));
+        Ok(pipeline)
+    }
+
+    pub fn retain_texture_view(
+        &mut self,
+        device: &VulkanDevice,
+        handle: TextureViewHandle,
+    ) -> RhiResult<Arc<NativeTextureView>> {
+        let view = Arc::clone(lock(&device.texture_views).get(handle)?);
+        self.texture_views.push(Arc::clone(&view));
+        Ok(view)
+    }
+
     pub fn stage(&mut self, buffer: StagingBuffer) {
         self.staging.push(buffer);
     }
@@ -250,12 +299,20 @@ impl RecordingResources {
             staging,
             buffers,
             query_sets,
+            compute_pipelines,
+            bind_groups,
+            render_pipelines,
             textures,
+            texture_views,
         } = self;
         drop(staging);
         drop(buffers);
         drop(query_sets);
+        drop(compute_pipelines);
+        drop(bind_groups);
+        drop(render_pipelines);
         drop(textures);
+        drop(texture_views);
     }
 }
 

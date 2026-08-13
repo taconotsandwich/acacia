@@ -20,27 +20,22 @@ use super::{
 
 pub(super) struct NativePipelineLayout {
     pub value: vk::PipelineLayout,
+    pub immediate_stages: vk::ShaderStageFlags,
     pub binding_requirements: Arc<[ShaderBindingRequirement]>,
     owner: Arc<DeviceOwner>,
 }
 
 pub(super) struct NativeComputePipeline {
-    pub _value: vk::Pipeline,
+    pub value: vk::Pipeline,
     pub descriptor: Arc<ComputePipelineDescriptor>,
     pub layout: NativePipelineLayout,
     owner: Arc<DeviceOwner>,
 }
 
 pub(super) struct NativeRenderPipeline {
-    pub _value: vk::Pipeline,
+    pub value: vk::Pipeline,
     pub descriptor: Arc<RenderPipelineDescriptor>,
     pub layout: NativePipelineLayout,
-    pub _render_pass: NativeRenderPass,
-    pub(super) owner: Arc<DeviceOwner>,
-}
-
-pub(super) struct NativeRenderPass {
-    pub(super) value: vk::RenderPass,
     pub(super) owner: Arc<DeviceOwner>,
 }
 
@@ -54,21 +49,14 @@ impl Drop for NativePipelineLayout {
 impl Drop for NativeComputePipeline {
     fn drop(&mut self) {
         // SAFETY: this wrapper uniquely owns the pipeline and retains its logical device.
-        unsafe { self.owner.raw().destroy_pipeline(self._value, None) };
+        unsafe { self.owner.raw().destroy_pipeline(self.value, None) };
     }
 }
 
 impl Drop for NativeRenderPipeline {
     fn drop(&mut self) {
         // SAFETY: this wrapper uniquely owns the pipeline and retains its logical device.
-        unsafe { self.owner.raw().destroy_pipeline(self._value, None) };
-    }
-}
-
-impl Drop for NativeRenderPass {
-    fn drop(&mut self) {
-        // SAFETY: this wrapper uniquely owns the compatible render pass and retains its device.
-        unsafe { self.owner.raw().destroy_render_pass(self.value, None) };
+        unsafe { self.owner.raw().destroy_pipeline(self.value, None) };
     }
 }
 
@@ -140,12 +128,14 @@ impl VulkanDevice {
                 ));
             }
         };
-        Ok(lock(&self.compute_pipelines).insert(NativeComputePipeline {
-            _value: value,
-            descriptor: Arc::new(descriptor.clone()),
-            layout,
-            owner: Arc::clone(&self.owner),
-        }))
+        Ok(
+            lock(&self.compute_pipelines).insert(Arc::new(NativeComputePipeline {
+                value,
+                descriptor: Arc::new(descriptor.clone()),
+                layout,
+                owner: Arc::clone(&self.owner),
+            })),
+        )
     }
 
     pub(super) fn create_pipeline_layout(
@@ -183,9 +173,10 @@ impl VulkanDevice {
             &self.adapter().capabilities,
             stages,
         )?;
+        let immediate_stages = shader_stages(immediate_stages);
         let push_constant_ranges = (!immediate_stages.is_empty())
-            .then(|| vk::PushConstantRange {
-                stage_flags: shader_stages(immediate_stages),
+            .then_some(vk::PushConstantRange {
+                stage_flags: immediate_stages,
                 offset: 0,
                 size: immediate_data_size,
             })
@@ -199,6 +190,7 @@ impl VulkanDevice {
             .map_err(|error| resource_error("failed to create a Vulkan pipeline layout", error))?;
         Ok(NativePipelineLayout {
             value,
+            immediate_stages,
             binding_requirements: Arc::from(binding_requirements),
             owner: Arc::clone(&self.owner),
         })

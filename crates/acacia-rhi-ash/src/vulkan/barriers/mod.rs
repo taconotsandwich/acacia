@@ -296,7 +296,7 @@ fn collect_image_requests(
                                 array_layer,
                             },
                             value: image.value,
-                            mapping: texture_mapping(access.usage),
+                            mapping: texture_mapping(access.usage, aspect),
                         },
                     )?;
                 }

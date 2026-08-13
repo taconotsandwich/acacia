@@ -1,6 +1,8 @@
 use acacia_rhi::{BufferUse, TextureUse};
 use ash::vk;
 
+use super::state::ImageAspect;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct AccessMapping {
     pub stages: vk::PipelineStageFlags,
@@ -100,7 +102,7 @@ pub(super) fn buffer_mapping(usage: BufferUse) -> AccessMapping {
     }
 }
 
-pub(super) fn texture_mapping(usage: TextureUse) -> TextureMapping {
+pub(super) fn texture_mapping(usage: TextureUse, aspect: ImageAspect) -> TextureMapping {
     let (access, layout) = match usage {
         TextureUse::TransferSource => (
             AccessMapping::read(
@@ -151,7 +153,13 @@ pub(super) fn texture_mapping(usage: TextureUse) -> TextureMapping {
                     | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
                 vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ,
             ),
-            vk::ImageLayout::DEPTH_STENCIL_READ_ONLY_OPTIMAL,
+            match aspect {
+                ImageAspect::Depth => vk::ImageLayout::DEPTH_READ_ONLY_OPTIMAL,
+                ImageAspect::Stencil => vk::ImageLayout::STENCIL_READ_ONLY_OPTIMAL,
+                ImageAspect::Color => {
+                    unreachable!("access planning assigns depth/stencil uses to matching aspects")
+                }
+            },
         ),
         TextureUse::DepthStencilAttachmentWrite => (
             AccessMapping::read_write(
@@ -160,7 +168,13 @@ pub(super) fn texture_mapping(usage: TextureUse) -> TextureMapping {
                 vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ
                     | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
             ),
-            vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+            match aspect {
+                ImageAspect::Depth => vk::ImageLayout::DEPTH_ATTACHMENT_OPTIMAL,
+                ImageAspect::Stencil => vk::ImageLayout::STENCIL_ATTACHMENT_OPTIMAL,
+                ImageAspect::Color => {
+                    unreachable!("access planning assigns depth/stencil uses to matching aspects")
+                }
+            },
         ),
     };
     TextureMapping { access, layout }

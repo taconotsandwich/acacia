@@ -1,8 +1,8 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
-    collect_access_plan, FrameOperation, OrderedSubmission, PollMode, RhiError, RhiResult,
-    SubmissionId, SubmissionProgress,
+    collect_access_plan, FrameOperation, OrderedSubmission, PollMode, RenderCommand, RhiError,
+    RhiResult, SubmissionId, SubmissionProgress,
 };
 use ash::vk;
 
@@ -139,15 +139,38 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
     for packet in &submission.packets {
         for operation in &packet.operations {
             match operation {
-                FrameOperation::Compute(_) => {
-                    return Err(RhiError::Unsupported {
-                        operation: "Vulkan compute submission",
-                    });
+                FrameOperation::Compute(compute) => {
+                    if compute.timestamp_writes.is_some() {
+                        return Err(RhiError::Unsupported {
+                            operation: "Vulkan compute pass timestamp writes",
+                        });
+                    }
                 }
-                FrameOperation::Render(_) => {
-                    return Err(RhiError::Unsupported {
-                        operation: "Vulkan render submission",
-                    });
+                FrameOperation::Render(render) => {
+                    if render.descriptor.timestamp_writes.is_some() {
+                        return Err(RhiError::Unsupported {
+                            operation: "Vulkan render pass timestamp writes",
+                        });
+                    }
+                    if render.descriptor.occlusion_query_set.is_some() {
+                        return Err(RhiError::Unsupported {
+                            operation: "Vulkan render pass occlusion query set",
+                        });
+                    }
+                    for command in &render.commands {
+                        let operation = match command {
+                            RenderCommand::BeginOcclusionQuery(_) => {
+                                Some("Vulkan render BeginOcclusionQuery")
+                            }
+                            RenderCommand::EndOcclusionQuery => {
+                                Some("Vulkan render EndOcclusionQuery")
+                            }
+                            _ => None,
+                        };
+                        if let Some(operation) = operation {
+                            return Err(RhiError::Unsupported { operation });
+                        }
+                    }
                 }
                 FrameOperation::Transfer(_) => {}
             }

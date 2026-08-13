@@ -8,7 +8,7 @@ use ash::vk;
 
 use super::{
     device::{lock, VulkanDevice},
-    error::{resource_error, shader_error},
+    error::shader_error,
     formats::native_texture_format,
     mappings::{compare_op, sample_count},
     pipeline_mappings::{
@@ -16,7 +16,7 @@ use super::{
         stencil_face, vertex_format, vertex_step_mode,
     },
     pipeline_validation::prepare_shader_stage,
-    pipelines::{NativeRenderPass, NativeRenderPipeline},
+    pipelines::NativeRenderPipeline,
     render_pipeline_validation::{
         validate_render_shader_interfaces, validate_vertex_format_features,
     },
@@ -84,8 +84,6 @@ impl VulkanDevice {
             fragment_color_attachments,
             &selected_stages,
         )?;
-        let render_pass = self.create_compatible_render_pass(descriptor)?;
-
         let vertex_name = shader_name(&vertex)?;
         let fragment_name = fragment
             .as_ref()
@@ -130,6 +128,37 @@ impl VulkanDevice {
             vk::DynamicState::STENCIL_REFERENCE,
         ];
         let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
+        let color_formats = descriptor
+            .fragment
+            .as_ref()
+            .map_or(Ok(Vec::new()), |fragment| {
+                fragment
+                    .targets
+                    .iter()
+                    .map(|target| {
+                        target.map_or(Ok(vk::Format::UNDEFINED), |target| {
+                            self.pipeline_format(target.format)
+                        })
+                    })
+                    .collect::<RhiResult<Vec<_>>>()
+            })?;
+        let depth_format = descriptor
+            .depth_stencil
+            .filter(|state| state.format.has_depth_aspect())
+            .map(|state| self.pipeline_format(state.format))
+            .transpose()?
+            .unwrap_or(vk::Format::UNDEFINED);
+        let stencil_format = descriptor
+            .depth_stencil
+            .filter(|state| state.format.has_stencil_aspect())
+            .map(|state| self.pipeline_format(state.format))
+            .transpose()?
+            .unwrap_or(vk::Format::UNDEFINED);
+        let mut rendering = vk::PipelineRenderingCreateInfo::default()
+            .view_mask(descriptor.multiview_mask.unwrap_or(0))
+            .color_attachment_formats(&color_formats)
+            .depth_attachment_format(depth_format)
+            .stencil_attachment_format(stencil_format);
         let create_infos = [vk::GraphicsPipelineCreateInfo::default()
             .stages(&stages)
             .vertex_input_state(&vertex_input)
@@ -141,9 +170,9 @@ impl VulkanDevice {
             .color_blend_state(&color_blend)
             .dynamic_state(&dynamic)
             .layout(layout.value)
-            .render_pass(render_pass.value)
-            .subpass(0)];
-        // SAFETY: all referenced state, modules, the layout, and render pass remain live for this call.
+            .render_pass(vk::RenderPass::null())
+            .push_next(&mut rendering)];
+        // SAFETY: all referenced state, modules, formats, and the layout remain live for this call.
         let value = match unsafe {
             self.owner.raw().create_graphics_pipelines(
                 vk::PipelineCache::null(),
@@ -165,84 +194,14 @@ impl VulkanDevice {
                 ));
             }
         };
-        Ok(lock(&self.render_pipelines).insert(NativeRenderPipeline {
-            _value: value,
-            descriptor: Arc::new(descriptor.clone()),
-            layout,
-            _render_pass: render_pass,
-            owner: Arc::clone(&self.owner),
-        }))
-    }
-
-    fn create_compatible_render_pass(
-        &self,
-        descriptor: &RenderPipelineDescriptor,
-    ) -> RhiResult<NativeRenderPass> {
-        let mut attachments = Vec::new();
-        let mut color_references = Vec::new();
-        for target in descriptor
-            .fragment
-            .iter()
-            .flat_map(|fragment| &fragment.targets)
-        {
-            let Some(target) = target else {
-                color_references.push(vk::AttachmentReference {
-                    attachment: vk::ATTACHMENT_UNUSED,
-                    layout: vk::ImageLayout::UNDEFINED,
-                });
-                continue;
-            };
-            color_references.push(vk::AttachmentReference {
-                attachment: attachments.len() as u32,
-                layout: vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
-            });
-            attachments.push(attachment(
-                self.pipeline_format(target.format)?,
-                descriptor.multisample.count,
-                vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
-            ));
-        }
-        let depth_reference = descriptor
-            .depth_stencil
-            .map(|depth| {
-                let reference = vk::AttachmentReference {
-                    attachment: attachments.len() as u32,
-                    layout: vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-                };
-                attachments.push(attachment(
-                    self.pipeline_format(depth.format)?,
-                    descriptor.multisample.count,
-                    vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-                ));
-                Ok::<_, RhiError>(reference)
-            })
-            .transpose()?;
-        let mut subpass = vk::SubpassDescription::default()
-            .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
-            .color_attachments(&color_references);
-        if let Some(reference) = depth_reference.as_ref() {
-            subpass = subpass.depth_stencil_attachment(reference);
-        }
-        let subpasses = [subpass];
-        let mut create_info = vk::RenderPassCreateInfo::default()
-            .attachments(&attachments)
-            .subpasses(&subpasses);
-        let masks = descriptor.multiview_mask.map(|mask| [mask]);
-        let mut multiview = masks.as_ref().map(|masks| {
-            vk::RenderPassMultiviewCreateInfo::default()
-                .view_masks(masks)
-                .correlation_masks(masks)
-        });
-        if let Some(multiview) = multiview.as_mut() {
-            create_info = create_info.push_next(multiview);
-        }
-        // SAFETY: every borrowed render-pass array outlives this synchronous call.
-        let value = unsafe { self.owner.raw().create_render_pass(&create_info, None) }
-            .map_err(|error| resource_error("failed to create a Vulkan render pass", error))?;
-        Ok(NativeRenderPass {
-            value,
-            owner: Arc::clone(&self.owner),
-        })
+        Ok(
+            lock(&self.render_pipelines).insert(Arc::new(NativeRenderPipeline {
+                value,
+                descriptor: Arc::new(descriptor.clone()),
+                layout,
+                owner: Arc::clone(&self.owner),
+            })),
+        )
     }
 
     fn pipeline_format(&self, format: acacia_rhi::TextureFormat) -> RhiResult<vk::Format> {
@@ -375,22 +334,6 @@ fn color_blend_attachment(
             .alpha_blend_op(blend_operation(blend.alpha.operation));
     }
     native
-}
-
-fn attachment(
-    format: vk::Format,
-    samples: u32,
-    layout: vk::ImageLayout,
-) -> vk::AttachmentDescription {
-    vk::AttachmentDescription::default()
-        .format(format)
-        .samples(sample_count(samples))
-        .load_op(vk::AttachmentLoadOp::DONT_CARE)
-        .store_op(vk::AttachmentStoreOp::DONT_CARE)
-        .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
-        .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
-        .initial_layout(layout)
-        .final_layout(layout)
 }
 
 fn shader_name(entry: &NativeShaderEntry) -> RhiResult<CString> {

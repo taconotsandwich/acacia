@@ -3,7 +3,12 @@ use std::ffi::CStr;
 use acacia_rhi::GraphicsFeatures;
 use ash::vk;
 
-use super::{features::has_extension, instance::VulkanError};
+use super::{
+    features::{
+        dynamic_rendering_available, has_extension, separate_depth_stencil_layouts_available,
+    },
+    instance::VulkanError,
+};
 
 pub(super) fn select_queue_family(
     properties: &[vk::QueueFamilyProperties],
@@ -30,6 +35,9 @@ pub(super) fn select_queue_family(
 
 pub(super) struct EnabledFeatures<'a> {
     pub core: vk::PhysicalDeviceFeatures,
+    pub dynamic_rendering: vk::PhysicalDeviceDynamicRenderingFeatures<'a>,
+    pub separate_depth_stencil_layouts:
+        Option<vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures<'a>>,
     pub storage16: vk::PhysicalDevice16BitStorageFeatures<'a>,
     pub multiview: vk::PhysicalDeviceMultiviewFeatures<'a>,
     pub vulkan12: Option<vk::PhysicalDeviceVulkan12Features<'a>>,
@@ -96,6 +104,12 @@ pub(super) fn enabled_features(
     let storage16 = vk::PhysicalDevice16BitStorageFeatures::default()
         .storage_buffer16_bit_access(storage16_enabled)
         .uniform_and_storage_buffer16_bit_access(storage16_enabled);
+    let dynamic_rendering =
+        vk::PhysicalDeviceDynamicRenderingFeatures::default().dynamic_rendering(true);
+    let separate_depth_stencil_layouts = (api_version < vk::API_VERSION_1_2).then(|| {
+        vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures::default()
+            .separate_depth_stencil_layouts(true)
+    });
     let vulkan12 = if api_version >= vk::API_VERSION_1_2 {
         Some(
             vk::PhysicalDeviceVulkan12Features::default()
@@ -108,6 +122,7 @@ pub(super) fn enabled_features(
                 .shader_uniform_buffer_array_non_uniform_indexing(uniform_storage_non_uniform)
                 .shader_storage_image_array_non_uniform_indexing(uniform_storage_non_uniform)
                 .shader_float16(selected.contains(GraphicsFeatures::SHADER_F16))
+                .separate_depth_stencil_layouts(true)
                 .draw_indirect_count(
                     selected.contains(GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT),
                 ),
@@ -125,6 +140,8 @@ pub(super) fn enabled_features(
     // resource and pipeline descriptors can require them.
     EnabledFeatures {
         core,
+        dynamic_rendering,
+        separate_depth_stencil_layouts,
         storage16,
         multiview,
         vulkan12,
@@ -155,6 +172,18 @@ pub(super) fn device_extensions(
         // The advertised 1.1 feature requires this extension, so a validated
         // selection is sufficient proof that it is available.
         extensions.push(ash::khr::draw_indirect_count::NAME);
+    }
+    if api_version < vk::API_VERSION_1_3 && dynamic_rendering_available(api_version, available) {
+        if api_version < vk::API_VERSION_1_2 {
+            extensions.push(ash::khr::create_renderpass2::NAME);
+            extensions.push(ash::khr::depth_stencil_resolve::NAME);
+        }
+        extensions.push(ash::khr::dynamic_rendering::NAME);
+    }
+    if api_version < vk::API_VERSION_1_2
+        && separate_depth_stencil_layouts_available(api_version, available)
+    {
+        extensions.push(ash::khr::separate_depth_stencil_layouts::NAME);
     }
 
     extensions
@@ -271,6 +300,15 @@ mod tests {
         assert_eq!(mapped_core, [vk::FALSE; 19]);
         assert_eq!(enabled.multiview.multiview, vk::FALSE);
         assert_eq!(enabled.storage16.storage_buffer16_bit_access, vk::FALSE);
+        assert_eq!(enabled.dynamic_rendering.dynamic_rendering, vk::TRUE);
+        assert_eq!(
+            enabled
+                .separate_depth_stencil_layouts
+                .as_ref()
+                .expect("Vulkan 1.1 uses the promoted extension feature structure")
+                .separate_depth_stencil_layouts,
+            vk::TRUE
+        );
         assert!(enabled.vulkan12.is_none());
     }
 
@@ -451,6 +489,45 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_rendering_extensions_follow_the_effective_api_version() {
+        let vulkan11 = [
+            extension(ash::khr::create_renderpass2::NAME),
+            extension(ash::khr::depth_stencil_resolve::NAME),
+            extension(ash::khr::dynamic_rendering::NAME),
+            extension(ash::khr::separate_depth_stencil_layouts::NAME),
+        ];
+        let vulkan12 = [extension(ash::khr::dynamic_rendering::NAME)];
+
+        assert_eq!(
+            device_extensions(
+                GraphicsFeatures::empty(),
+                vk::API_VERSION_1_1,
+                &vulkan11,
+                false,
+            ),
+            vec![
+                ash::khr::create_renderpass2::NAME,
+                ash::khr::depth_stencil_resolve::NAME,
+                ash::khr::dynamic_rendering::NAME,
+                ash::khr::separate_depth_stencil_layouts::NAME,
+            ]
+        );
+        assert_eq!(
+            device_extensions(
+                GraphicsFeatures::empty(),
+                vk::API_VERSION_1_2,
+                &vulkan12,
+                false,
+            ),
+            vec![ash::khr::dynamic_rendering::NAME]
+        );
+        assert!(
+            device_extensions(GraphicsFeatures::empty(), vk::API_VERSION_1_3, &[], false,)
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn enabled_features_round_trip_through_advertised_feature_translation() {
         let deliberately_absent = GraphicsFeatures::TIMESTAMP_QUERY
             | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS
@@ -472,6 +549,7 @@ mod tests {
         .expect("Vulkan 1.2 uses the Vulkan 1.2 feature structure");
 
         assert_eq!(draw_count.draw_indirect_count, vk::TRUE);
+        assert_eq!(draw_count.separate_depth_stencil_layouts, vk::TRUE);
 
         for (selected, _) in GRAPHICS_FEATURE_NAMES {
             if deliberately_absent.contains(selected) {

@@ -301,7 +301,10 @@ fn rejected(reason: impl Into<String>) -> RhiError {
 mod test_fixtures;
 
 #[cfg(test)]
-pub(super) use test_fixtures::{test_compute_shader_descriptor, test_render_shader_descriptor};
+pub(super) use test_fixtures::{
+    test_compute_shader_descriptor, test_render_shader_descriptor,
+    test_storage_compute_shader_descriptor,
+};
 
 #[cfg(test)]
 mod tests {

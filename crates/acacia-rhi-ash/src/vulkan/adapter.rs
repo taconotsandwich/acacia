@@ -7,7 +7,10 @@ use ash::vk;
 
 use super::{
     device_setup::select_queue_family,
-    features::{graphics_features, has_extension, FeatureFacts},
+    features::{
+        dynamic_rendering_available, graphics_features, has_extension,
+        separate_depth_stencil_layouts_available, FeatureFacts,
+    },
     formats::{probe_format_capabilities, required_compression_feature, FormatProbeOptions},
     instance::{VulkanError, VulkanInstance},
     limits::{graphics_limits, timestamp_period_picoseconds},
@@ -56,16 +59,48 @@ impl VulkanInstance {
                 VulkanError::from_vk("failed to enumerate Vulkan physical devices", error)
             })?;
 
-        Ok(physical_devices
-            .into_iter()
-            .filter(|physical_device| {
-                // SAFETY: each handle came from this live instance and the
-                // output is returned by value without retaining pointers.
-                let properties =
-                    unsafe { self.raw().get_physical_device_properties(*physical_device) };
-                self.effective_api_version(properties.api_version) >= vk::API_VERSION_1_1
-            })
-            .collect())
+        let mut advertised = Vec::new();
+        for physical_device in physical_devices {
+            // SAFETY: each handle came from this live instance and the output is returned by value
+            // without retaining pointers.
+            let properties = unsafe { self.raw().get_physical_device_properties(physical_device) };
+            let api_version = self.effective_api_version(properties.api_version);
+            if api_version < vk::API_VERSION_1_1 {
+                continue;
+            }
+            // SAFETY: physical_device belongs to this instance and ash owns the temporary output
+            // allocation used by the enumeration call.
+            let extensions = unsafe {
+                self.raw()
+                    .enumerate_device_extension_properties(physical_device)
+            }
+            .map_err(|error| {
+                VulkanError::from_vk("failed to enumerate Vulkan device extensions", error)
+            })?;
+            if !dynamic_rendering_available(api_version, &extensions)
+                || !separate_depth_stencil_layouts_available(api_version, &extensions)
+            {
+                continue;
+            }
+            let mut dynamic_rendering = vk::PhysicalDeviceDynamicRenderingFeatures::default();
+            let mut separate_depth_stencil_layouts =
+                vk::PhysicalDeviceSeparateDepthStencilLayoutsFeatures::default();
+            let mut query = vk::PhysicalDeviceFeatures2::default()
+                .push_next(&mut dynamic_rendering)
+                .push_next(&mut separate_depth_stencil_layouts);
+            // SAFETY: the feature node is available through the effective core version or the
+            // extension checked above and remains borrowed for this synchronous query.
+            unsafe {
+                self.raw()
+                    .get_physical_device_features2(physical_device, &mut query)
+            };
+            if dynamic_rendering.dynamic_rendering != vk::FALSE
+                && separate_depth_stencil_layouts.separate_depth_stencil_layouts != vk::FALSE
+            {
+                advertised.push(physical_device);
+            }
+        }
+        Ok(advertised)
     }
 
     fn adapter_info(

@@ -25,7 +25,7 @@ pub(super) struct NativeBindGroupLayout {
 }
 
 pub(super) struct NativeBindGroup {
-    pub _value: vk::DescriptorSet,
+    pub value: vk::DescriptorSet,
     pub layout: BindGroupLayoutHandle,
     pub entries: Arc<[BindGroupEntry]>,
     pub buffers: Vec<BufferHandle>,
@@ -199,8 +199,8 @@ impl VulkanDevice {
             .into_iter()
             .flat_map(|entry| entry.resources)
             .collect();
-        Ok(lock(&self.bind_groups).insert(NativeBindGroup {
-            _value: value,
+        Ok(lock(&self.bind_groups).insert(Arc::new(NativeBindGroup {
+            value,
             layout: descriptor.layout,
             entries: Arc::from(descriptor.entries.as_slice()),
             buffers,
@@ -209,7 +209,7 @@ impl VulkanDevice {
             pool,
             _resources: resources,
             owner: Arc::clone(&self.owner),
-        }))
+        })))
     }
 
     fn prepare_binding(
