@@ -134,7 +134,27 @@ macro_rules! start_quic_authority_from_ffi {
 ///
 /// # Safety
 ///
-/// Address, certificate, and key pointers must remain readable for this call.
+/// `addr_ptr` must be non-null and aligned for `u8`, even when `addr_len` is
+/// zero; `addr_len` is a non-negative count of initialized address bytes.
+/// `certificates` must be non-null, aligned for [`FfiByteSlice`], and point to
+/// `certificate_count`
+/// initialized slice records, where `certificate_count` is a positive element
+/// count. Every certificate record must contain a non-null, `u8`-aligned
+/// pointer to its positive `len` byte count of initialized certificate data.
+/// `private_key_ptr` must be non-null and aligned for `u8`, and
+/// `private_key_len` must be a positive byte count of initialized key data.
+/// These input records and byte ranges must remain available for shared read
+/// access without mutation until copied during this call; they are not
+/// retained.
+///
+/// `out_validator_lease` must be non-null, aligned for `u64`, and exclusively
+/// writable for one `u64` for this call. It is out-only and may be
+/// uninitialized; the pointer is not retained.
+///
+/// `validator` must be a non-null callable function and `validator_context`
+/// must be non-zero and designate its live context. Both are retained and must
+/// remain live for every native invocation until the returned validator lease
+/// is revoked after network stop.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
@@ -181,7 +201,27 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
 ///
 /// # Safety
 ///
-/// Address, certificate, and key pointers must remain readable for this call.
+/// `addr_ptr` must be non-null and aligned for `u8`, even when `addr_len` is
+/// zero; `addr_len` is a non-negative count of initialized address bytes.
+/// `certificates` must be non-null, aligned for [`FfiByteSlice`], and point to
+/// `certificate_count`
+/// initialized slice records, where `certificate_count` is a positive element
+/// count. Every certificate record must contain a non-null, `u8`-aligned
+/// pointer to its positive `len` byte count of initialized certificate data.
+/// `private_key_ptr` must be non-null and aligned for `u8`, and
+/// `private_key_len` must be a positive byte count of initialized key data.
+/// These input records and byte ranges must remain available for shared read
+/// access without mutation until copied during this call; they are not
+/// retained.
+///
+/// `out_validator_lease` must be non-null, aligned for `u64`, and exclusively
+/// writable for one `u64` for this call. It is out-only and may be
+/// uninitialized; the pointer is not retained.
+///
+/// `validator` must be a non-null callable function and `validator_context`
+/// must be non-zero and designate its live context. Both are retained and must
+/// remain live for every native invocation until the returned validator lease
+/// is revoked after network stop.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
@@ -227,8 +267,17 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
 ///
 /// # Safety
 ///
-/// String pointers must be readable for their declared lengths and
-/// `out_conn` must be writable.
+/// `addr_ptr` must be non-null and aligned for `u8`, even when `addr_len` is
+/// zero; `addr_len` is a non-negative count of initialized address bytes.
+/// `server_name_ptr` and `credentials_ptr` must each be non-null and aligned
+/// for `u8`, and their corresponding lengths must be positive byte counts of
+/// initialized data.
+/// All three byte ranges must remain available for shared read access without
+/// mutation until copied during this call; the input pointers are not retained.
+///
+/// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
+/// one `u64` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
@@ -289,8 +338,22 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
 ///
 /// # Safety
 ///
-/// All input pointers must remain readable for this call and `out_conn` must
-/// be writable.
+/// `addr_ptr` must be non-null and aligned for `u8`, even when `addr_len` is
+/// zero; `addr_len` is a non-negative count of initialized address bytes.
+/// `server_name_ptr` and `credentials_ptr` must each be non-null and aligned
+/// for `u8`, and their corresponding lengths must be positive byte counts of
+/// initialized data.
+/// `roots` must be non-null, aligned for [`FfiByteSlice`], and point to
+/// `root_count` initialized slice records, where `root_count` is a positive
+/// element count. Every root record must contain a non-null, `u8`-aligned
+/// pointer to its positive `len` byte count of initialized certificate data.
+/// All input records and byte ranges must remain available for shared read
+/// access without mutation until copied during this call; they are not
+/// retained.
+///
+/// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
+/// one `u64` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
@@ -356,8 +419,17 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
 ///
 /// # Safety
 ///
-/// Input pointers must remain readable for this call and `out_conn` must be
-/// writable.
+/// `addr_ptr` must be non-null and aligned for `u8`, even when `addr_len` is
+/// zero; `addr_len` is a non-negative count of initialized address bytes.
+/// `server_name_ptr`, `certificate_ptr`, and `credentials_ptr` must each be
+/// non-null and aligned for `u8`, and their corresponding lengths must be
+/// positive byte counts of initialized data. All four byte ranges must remain
+/// available for shared read access without mutation until copied during this
+/// call; the input pointers are not retained.
+///
+/// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
+/// one `u64` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticated_v1(
@@ -452,8 +524,22 @@ fn connect_with_quic_trust(
 ///
 /// # Safety
 ///
-/// All pointers must be valid for their declared capacities. Length outputs
-/// must be writable.
+/// `server_name_ptr` must be non-null and aligned for `u8`, and
+/// `server_name_len` must be a positive byte count of initialized data. The
+/// range must remain available for shared read access without mutation until
+/// copied during this call and is not retained.
+///
+/// `out_certificate_len` and `out_private_key_len` must each be non-null,
+/// aligned for `i32`, and exclusively writable for one `i32` for this call.
+/// They are out-only and may be uninitialized.
+///
+/// `certificate_capacity` and `private_key_capacity` are non-negative byte
+/// counts. Each byte-output pointer may be null only when its corresponding
+/// capacity is zero. If either is null, neither byte buffer is accessed and the
+/// call reports insufficient output space after writing the required lengths.
+/// Each non-null output pointer must be aligned for `u8` and exclusively
+/// writable for its declared capacity for this call. The byte buffers are
+/// out-only and may be uninitialized. No output pointer is retained.
 #[cfg(feature = "quic")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(

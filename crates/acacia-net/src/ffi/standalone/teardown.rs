@@ -122,9 +122,18 @@ pub fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Result<(),
 ///
 /// # Safety
 ///
-/// `inout_handle` must point to a writable `u64`. Teardown succeeds only on
-/// the creator thread. Foreign-thread calls cannot find the ID in their
-/// registry and therefore cannot free the owning App.
+/// `inout_handle` must be non-null, aligned for `u64`, initialized as one
+/// `u64`, and exclusively available for reads and writes for this call. It is
+/// an in/out pointer: the value is read before any write, so uninitialized
+/// storage is not acceptable. The value must be zero or a live session ID
+/// returned by `acacia_net_standalone_create` or
+/// `acacia_net_standalone_create_quic_server_authenticated_v1` on the current
+/// thread. When native ownership is consumed, the callee writes zero.
+/// The pointer is not retained.
+///
+/// Teardown succeeds only on the creator thread. Unknown, stale, random, and
+/// foreign-thread IDs are rejected; a foreign-thread call cannot free the
+/// owning App.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -> u32 {
     if inout_handle.is_null() {

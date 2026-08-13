@@ -56,8 +56,11 @@ pub extern "C" fn acacia_net_ecs_ir_peer_disconnected(peer: u64) -> u32 {
 ///
 /// # Safety
 ///
-/// `out_lease` must point to one writable lease record. A zero request id means
-/// no request is currently queued.
+/// `out_lease` must be non-null, aligned for
+/// [`FfiReplicationBridgeDisconnectLease`], and exclusively writable for one
+/// lease record for this call. It is out-only: its prior contents are not read
+/// or dropped, so the storage may be uninitialized. The pointer is not
+/// retained. A zero request id means no request is currently queued.
 pub unsafe extern "C" fn acacia_net_ecs_ir_disconnect_lease(
     out_lease: *mut FfiReplicationBridgeDisconnectLease,
 ) -> u32 {
@@ -110,8 +113,11 @@ pub extern "C" fn acacia_net_ecs_ir_disconnect_complete(request_id: u64, accepte
 ///
 /// # Safety
 ///
-/// `payload_ptr` must reference `payload_len` readable bytes, or be null when
-/// `payload_len` is zero.
+/// `payload_len` is a non-negative byte count. When it is positive,
+/// `payload_ptr` must be non-null, aligned for `u8`, and address that many
+/// initialized bytes available for shared read access without mutation for
+/// this call. When it is zero, `payload_ptr` is ignored and may be null. The
+/// pointer is not retained.
 pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
     peer: u64,
     payload_ptr: *const u8,
@@ -145,7 +151,9 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
 ///
 /// # Safety
 ///
-/// `out_len` must point to one writable `i32`.
+/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
+/// one `i32` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) -> u32 {
     if out_len.is_null() {
         return status_invalid("out_len is null");
@@ -175,9 +183,16 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) 
 ///
 /// # Safety
 ///
-/// `out_lease` must point to one writable lease record. `payload_ptr` must
-/// reference `payload_capacity` writable bytes, or be null when capacity is
-/// zero.
+/// `out_lease` must be non-null, aligned for [`FfiReplicationBridgeLease`], and
+/// exclusively writable for one lease record for this call. It is out-only and
+/// may be uninitialized.
+///
+/// `payload_capacity` is a non-negative byte count. `payload_ptr` may be null
+/// only when that count is zero. For a positive capacity, it must be aligned
+/// for `u8`, must not overlap `out_lease`, and must provide exclusive access to
+/// `payload_capacity` initialized `u8` elements for this call. The callee does
+/// not use their prior contents, but initialization is required because it
+/// forms a mutable slice over the entire buffer. Neither pointer is retained.
 pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     out_lease: *mut FfiReplicationBridgeLease,
     payload_ptr: *mut u8,

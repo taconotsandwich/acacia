@@ -59,8 +59,10 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 ///
 /// # Safety
 ///
-/// `bytes_ptr` must point to a readable buffer of length `bytes_len`
-/// (or be null if `bytes_len == 0`).
+/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
+/// must be non-null, aligned for `u8`, and address that many initialized bytes
+/// available for shared read access without mutation for this call. When it is
+/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_send_bytes(
     conn: u64,
@@ -160,9 +162,18 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
 ///
 /// # Safety
 ///
-/// `out_records`/`payload_buf` must each point to a writable buffer of
-/// the corresponding capacity, or be null (capacity must be 0 in that
-/// case). `out_count` and `out_payload_used` must be writable.
+/// `capacity` is a non-negative count of [`FfiRawIncoming`] elements, and
+/// `payload_capacity` is a non-negative byte count. `out_records` may be null
+/// only when `capacity` is zero; otherwise it must be aligned for
+/// [`FfiRawIncoming`] and exclusively writable for `capacity` records for this
+/// call. `payload_buf` may be null only when `payload_capacity` is zero;
+/// otherwise it must be aligned for `u8` and exclusively writable for
+/// `payload_capacity` bytes for this call. Both buffers are out-only and may be
+/// uninitialized.
+///
+/// `out_count` and `out_payload_used` must each be non-null, aligned for `i32`,
+/// and exclusively writable for one `i32` for this call. They are out-only and
+/// may be uninitialized. No pointer is retained after the call.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_drain(
     type_id: u64,
@@ -257,7 +268,9 @@ fn payph_capacity_invalid(payload_buf: *mut u8, payload_capacity: i32) -> bool {
 ///
 /// # Safety
 ///
-/// `out_len` must point to writable memory for one `i32`.
+/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
+/// one `i32` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
@@ -293,7 +306,9 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
 ///
 /// # Safety
 ///
-/// `out_len` must point to writable memory for one `i32`.
+/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
+/// one `i32` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
@@ -355,8 +370,10 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
 ///
 /// # Safety
 ///
-/// `bytes_ptr` must point to a readable buffer of length `bytes_len`
-/// (or be null if `bytes_len == 0`).
+/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
+/// must be non-null, aligned for `u8`, and address that many initialized bytes
+/// available for shared read access without mutation for this call. When it is
+/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_rpc_send(
     type_id: u64,

@@ -11,9 +11,15 @@ use super::{FfiDisconnectReason, FfiNetEvent, FfiNetEventKind, FFI_NET_EVENT_DET
 ///
 /// # Safety
 ///
-/// `out_count` must point to writable storage for one `i32`. When `capacity`
-/// is greater than zero, `out_events` must point to writable storage for at
-/// least `capacity` [`FfiNetEvent`] records.
+/// `out_count` must be non-null, aligned for `i32`, and exclusively writable
+/// for one `i32` for this call. It is out-only, so its storage may be
+/// uninitialized.
+///
+/// `capacity` is a non-negative element count. `out_events` may be null only
+/// when `capacity` is zero. For a positive capacity, it must be aligned for
+/// [`FfiNetEvent`] and exclusively writable for `capacity` records for this
+/// call. The records are out-only and may be uninitialized. No pointer is
+/// retained after the call.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_drain_events(
     out_events: *mut FfiNetEvent,

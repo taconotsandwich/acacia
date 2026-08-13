@@ -308,7 +308,14 @@ pub(super) fn push_replication_bridge_inbound(
 ///
 /// # Safety
 ///
-/// `path_ptr` must point to valid UTF-8 bytes of length `path_len`.
+/// `path_ptr` must be non-null and aligned for `u8`, even when `path_len` is
+/// zero. `path_len` must be in `0..=4096` and counts initialized bytes, which
+/// must contain valid UTF-8 and remain available for shared read access without
+/// mutation for this call. The input is not retained.
+///
+/// `out_id` must be non-null, aligned for `u64`, and exclusively writable for
+/// one `u64` for this call. It is an out-only pointer: its prior contents are
+/// not read or dropped, so the storage may be uninitialized. It is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     path_ptr: *const u8,

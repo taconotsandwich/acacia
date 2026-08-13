@@ -27,7 +27,10 @@ pub extern "C" fn acacia_net_stop() -> u32 {
 ///
 /// # Safety
 ///
-/// `out_status` must point to writable storage for one [`FfiSessionStatus`].
+/// `out_status` must be non-null, aligned for [`FfiSessionStatus`], and
+/// exclusively writable for one status record for this call. It is out-only:
+/// its prior contents are not read or dropped, so the storage may be
+/// uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionStatus) -> u32 {
     if out_status.is_null() {
@@ -64,8 +67,10 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
 ///
 /// # Safety
 ///
-/// `out_identity` must point to writable storage for one
-/// [`FfiAuthenticatedIdentity`].
+/// `out_identity` must be non-null, aligned for [`FfiAuthenticatedIdentity`],
+/// and exclusively writable for one identity record for this call. It is
+/// out-only: its prior contents are not read or dropped, so the storage may be
+/// uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
     conn: u64,
@@ -121,8 +126,15 @@ pub extern "C" fn acacia_net_disconnect(conn: u64) -> u32 {
 ///
 /// # Safety
 ///
-/// `buf` must point to a writable `[u64; buf_capacity]` (or be null);
-/// `out_count` must be a writable `i32`.
+/// `out_count` must be non-null, aligned for `i32`, and exclusively writable
+/// for one `i32` for this call. It is out-only and may be uninitialized.
+///
+/// `buf_capacity` must be a non-negative count of `u64` elements. `buf` may be
+/// null. When it is non-null, it must be aligned for `u64` and exclusively
+/// writable for `buf_capacity` elements for this call; the elements are
+/// out-only and may be uninitialized. A null buffer, or a non-null buffer whose
+/// capacity is smaller than the returned connection count, is not accessed.
+/// Neither pointer is retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_connections(
     buf: *mut u64,
@@ -181,7 +193,9 @@ pub unsafe extern "C" fn acacia_net_connections(
 ///
 /// # Safety
 ///
-/// `out_conn` must be a writable `u64`.
+/// `out_conn` must be non-null, aligned for `u64`, and exclusively writable for
+/// one `u64` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
     if out_conn.is_null() {
