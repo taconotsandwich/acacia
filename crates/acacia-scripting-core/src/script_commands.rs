@@ -10,9 +10,12 @@ use crate::types::FfiTransform3D;
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;
 
-use crate::error_buffer::set_last_error;
 use crate::status::StatusCode;
 
+#[path = "script_commands/command_status.rs"]
+mod command_status;
+use command_status::record_command_failure;
+pub use command_status::CommandStatusScope;
 #[cfg(feature = "managed")]
 #[path = "script_commands/overlays.rs"]
 mod overlays;
@@ -149,7 +152,6 @@ pub enum CoreCommand {
 
 thread_local! {
     static CORE_COMMANDS: RefCell<CoreCommandBuffer> = const { RefCell::new(CoreCommandBuffer::new()) };
-    static COMMAND_STATUS_SCOPES: RefCell<Vec<CapturedCommandStatus>> = const { RefCell::new(Vec::new()) };
     #[cfg(feature = "managed")]
     static WORLD_COMMANDS: RefCell<Vec<WorldCommand>> = const { RefCell::new(Vec::new()) };
 }
@@ -201,80 +203,6 @@ impl CoreCommandBuffer {
 
 #[cfg(feature = "managed")]
 pub type WorldCommand = Box<dyn FnOnce(&mut acacia_ecs::World)>;
-
-struct CapturedCommandStatus {
-    status: StatusCode,
-    error: Option<String>,
-}
-
-/// Collect deferred command failures for an enclosing status-returning call.
-#[doc(hidden)]
-pub struct CommandStatusScope {
-    active: bool,
-    _not_send: PhantomData<Rc<()>>,
-}
-
-impl CommandStatusScope {
-    pub fn enter() -> Self {
-        COMMAND_STATUS_SCOPES.with(|scopes| {
-            scopes.borrow_mut().push(CapturedCommandStatus {
-                status: StatusCode::Ok,
-                error: None,
-            });
-        });
-        Self {
-            active: true,
-            _not_send: PhantomData,
-        }
-    }
-
-    pub fn capture(operation: impl FnOnce() -> StatusCode) -> StatusCode {
-        let scope = Self::enter();
-        scope.finish(operation())
-    }
-
-    pub fn finish(mut self, status: StatusCode) -> StatusCode {
-        self.active = false;
-        let captured = COMMAND_STATUS_SCOPES.with(|scopes| {
-            scopes
-                .borrow_mut()
-                .pop()
-                .expect("command status scope stack underflow")
-        });
-        if status == StatusCode::Ok {
-            if let Some(error) = captured.error {
-                set_last_error(&error);
-            }
-            captured.status
-        } else {
-            status
-        }
-    }
-}
-
-impl Drop for CommandStatusScope {
-    fn drop(&mut self) {
-        if self.active {
-            let popped = COMMAND_STATUS_SCOPES.with(|scopes| scopes.borrow_mut().pop());
-            debug_assert!(popped.is_some(), "command status scope stack underflow");
-        }
-    }
-}
-
-fn record_command_failure(status: StatusCode, error: String) {
-    COMMAND_STATUS_SCOPES.with(|scopes| {
-        let mut scopes = scopes.borrow_mut();
-        match scopes.last_mut() {
-            None => set_last_error(&error),
-            Some(captured) if captured.status == StatusCode::Ok => {
-                set_last_error(&error);
-                captured.status = status;
-                captured.error = Some(error);
-            }
-            Some(_) => {}
-        }
-    });
-}
 
 /// Validate that a recursive clone can run without missing component clone glue.
 pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> StatusCode {
