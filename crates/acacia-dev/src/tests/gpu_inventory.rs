@@ -39,7 +39,6 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs",
     "crates/acacia-shader/src/tests/variant_cache/mod.rs",
     "crates/acacia-tilemap/src/tests/gpu_frame/mod.rs",
-    "crates/acacia-tilemap/src/tests/render_resources/mod.rs",
     "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
 ];
 
@@ -83,7 +82,6 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", "gpu.scripting-ffi-readback"),
     ("crates/acacia-shader/src/tests/variant_cache/mod.rs", "gpu.shader-variant-cache"),
     ("crates/acacia-tilemap/src/tests/gpu_frame/mod.rs", "gpu.tilemap-frame-upload"),
-    ("crates/acacia-tilemap/src/tests/render_resources/mod.rs", "gpu.tilemap-frame-upload"),
     ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", "gpu.vfx-buffer-pool"),
 ];
 

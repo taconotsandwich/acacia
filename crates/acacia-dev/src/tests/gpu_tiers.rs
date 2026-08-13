@@ -101,6 +101,7 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         id: "gpu.tilemap-frame-upload",
         target: CargoTestTarget::Lib,
         required_tests: &[
+            "gpu_frame::tests::shared_view_layout_clone_preserves_pipeline_identity",
             "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
         ],
     },

@@ -11134,6 +11134,7 @@ read_texture_rgba8_strips_row_padding
 runtime_srgb_texture_allocates_srgb_and_roundtrips
 # gpu.tilemap-frame-upload	acacia-tilemap	lib
 gpu_frame::tests::buffer_capacity_is_power_of_two_with_a_small_allocation_floor
+gpu_frame::tests::shared_view_layout_clone_preserves_pipeline_identity
 gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads
 # gpu.vfx-buffer-pool	acacia-vfx	lib
 gpu::buffers::tests::buffer_set_byte_size_matches_components
