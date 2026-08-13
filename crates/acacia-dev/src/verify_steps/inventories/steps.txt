@@ -4385,6 +4385,7 @@ render_texture::tests::create_with_gpu_allocates_and_destroy_releases_texture
 render_texture::tests::create_zero_size_fails
 render_texture::tests::destroy_invalidates_handle
 render_texture::tests::handle_bits_roundtrip
+render_texture::tests::multisampled_render_texture_omits_the_copy_usages
 render_texture::tests::render_texture_formats_map_to_color_attachment_formats
 render_texture::tests::stale_handle_after_reuse
 runtime_info::tests::snapshot_preserves_backend_adapter_capabilities_and_selection_attempts
