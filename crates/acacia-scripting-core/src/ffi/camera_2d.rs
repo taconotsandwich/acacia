@@ -17,14 +17,14 @@ use crate::types::{FfiCamera2D, FfiEntity};
 mod layout;
 use layout::{
     camera2d_type_id, ffi_from_layout, ffi_from_pending, layout_from_ffi, pending_from_ffi,
-    validate_camera_2d, Camera2DLayout,
+    validate_camera_2d, CameraLayout2D,
 };
 
 #[path = "camera_2d/projection.rs"]
 mod projection;
 pub use projection::{
     acacia_camera2d_screen_to_world, acacia_camera2d_world_to_screen,
-    install_camera2d_projection_adapters, Camera2DProjectionError, Camera2DProjectionFn,
+    install_camera2d_projection_adapters, CameraProjectionError2D, CameraProjectionFn2D,
 };
 
 /// Overwrite the entity's registered `Camera2D` component in place.
@@ -43,14 +43,14 @@ pub(crate) fn write_camera_2d(
     let Some(tid) = camera2d_type_id(world) else {
         return;
     };
-    // Find and overwrite the existing component in place. `Camera2DLayout`
+    // Find and overwrite the existing component in place. `CameraLayout2D`
     // matches the registered `Camera2D` component (verified by
     // `bindings/output/layout_assertions.rs`).
     let entries = world.iter_component_by_id(tid);
     for (ent, ptr) in entries {
         if ent == entity {
             unsafe {
-                *(ptr as *const Camera2DLayout as *mut Camera2DLayout) = layout;
+                *(ptr as *const CameraLayout2D as *mut CameraLayout2D) = layout;
             }
             return;
         }
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_camera2d_get(
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;
         }
-        // Safety: Camera2DLayout's layout matches the registered Camera2D
+        // Safety: CameraLayout2D's layout matches the registered Camera2D
         // component (verified by `bindings/output/layout_assertions.rs`).
         let ptr = world
             .iter_component_by_id(tid)
@@ -96,7 +96,7 @@ pub unsafe extern "C" fn acacia_camera2d_get(
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;
         };
-        let layout = unsafe { *(ptr as *const Camera2DLayout) };
+        let layout = unsafe { *(ptr as *const CameraLayout2D) };
         // Read-through overlay: during deferred dispatch, return this script's
         // own pending whole-camera write so it observes its own writes within
         // the same callback. The setter records a whole-component write, so the
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn acacia_camera2d_set(
         for (ent, ptr) in entries {
             if ent == e {
                 unsafe {
-                    *(ptr as *const Camera2DLayout as *mut Camera2DLayout) = layout;
+                    *(ptr as *const CameraLayout2D as *mut CameraLayout2D) = layout;
                 }
                 return StatusCode::Ok;
             }

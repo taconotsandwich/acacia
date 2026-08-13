@@ -24,9 +24,9 @@ fn parse_sprite_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Sprite> {
 }
 
 /// Loads baked binary `.acaciadata` records into [`AnimationClip2D`].
-pub struct AnimationClip2DLoader;
+pub struct AnimationClipLoader2D;
 
-impl AssetLoader for AnimationClip2DLoader {
+impl AssetLoader for AnimationClipLoader2D {
     type Asset = AnimationClip2D;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip2D, AssetError> {
@@ -120,7 +120,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = AnimationClip2DLoader
+        let anim = AnimationClipLoader2D
             .load(&bytes, &mut ctx)
             .expect("load sprite animation");
         assert_eq!(anim.frames.len(), 2);
@@ -146,7 +146,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let anim = AnimationClip2DLoader
+        let anim = AnimationClipLoader2D
             .load(&bytes, &mut ctx)
             .expect("load sprite animation");
 
@@ -180,7 +180,7 @@ mod tests {
         let bytes = load_stored(&stored);
 
         let mut ctx = LoadContext::new(AssetId::new());
-        let err = AnimationClip2DLoader
+        let err = AnimationClipLoader2D
             .load(&bytes, &mut ctx)
             .expect_err("mismatched timing must fail");
         assert!(err.to_string().contains("2 frames but 3 frame durations"));
@@ -198,7 +198,7 @@ mod tests {
         );
 
         let mut ctx = LoadContext::new(AssetId::new());
-        AnimationClip2DLoader
+        AnimationClipLoader2D
             .load(schema_less_toml.as_bytes(), &mut ctx)
             .expect_err("text payload must be rejected");
     }
@@ -214,7 +214,7 @@ mod tests {
         };
         let payload = load_stored(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
-        let animation = AnimationClip2DLoader
+        let animation = AnimationClipLoader2D
             .load(&payload, &mut ctx)
             .expect("canonical animation payload");
         assert_eq!(animation.repeat_count, 7);
@@ -232,7 +232,7 @@ mod tests {
         };
         let payload = load_stored(&stored);
         let mut ctx = LoadContext::new(AssetId::new());
-        let error = AnimationClip2DLoader
+        let error = AnimationClipLoader2D
             .load(&payload, &mut ctx)
             .expect_err("nonfinite authored repeat duration must fail");
         assert!(error
@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn asset_server_accepts_animation_loader_registration() {
         let mut server = AssetServer::new();
-        server.register_loader(AnimationClip2DLoader);
+        server.register_loader(AnimationClipLoader2D);
         let _ = server;
     }
 }

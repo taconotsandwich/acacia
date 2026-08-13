@@ -6,8 +6,8 @@
 //! - Playback helpers: [`playback_frame_at`], [`playback_cycle_duration`],
 //!   [`playback_repeat_duration`]
 //! - Component: [`Animator2D`] + [`animator2d_tick_system`]
-//! - [`AnimationClip2DLoader`] for baked `.acaciadata` records
-//! - [`Animation2DPlugin`] — data-only registration (no GPU dependency)
+//! - [`AnimationClipLoader2D`] for baked `.acaciadata` records
+//! - [`AnimationPlugin2D`] — data-only registration (no GPU dependency)
 //!
 //! Clip frames are `Handle<acacia_render2d::sprite_asset::Sprite>` values, so
 //! this crate sits *above* `acacia-render2d` rather than beside it. The 2D
@@ -32,11 +32,11 @@ pub use clip::{
     PlaybackDirection, StoredAnimationClip2D,
 };
 #[cfg(feature = "render")]
-pub use loader::AnimationClip2DLoader;
+pub use loader::AnimationClipLoader2D;
 #[cfg(feature = "render")]
 pub use node_descriptors::register_animator2d_descriptor;
 #[cfg(feature = "render")]
 pub use plugin::{
-    animator2d_effective_sprite, register_animator2d_effective_sprite, Animation2DPlugin,
+    animator2d_effective_sprite, register_animator2d_effective_sprite, AnimationPlugin2D,
     ANIMATOR2D_OVERRIDE_ID,
 };

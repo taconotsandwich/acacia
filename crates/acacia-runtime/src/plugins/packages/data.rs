@@ -10,7 +10,7 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
         tracing::info!("registering acacia-render2d package data plugins");
         install_render2d_sorting_config(app, config);
         app.add_plugin(acacia_render2d::SpritePlugin);
-        app.add_plugin(acacia_animation2d::Animation2DPlugin);
+        app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     }
     #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]
     if config.has_package("acacia-tilemap") {

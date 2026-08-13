@@ -2,7 +2,7 @@
 //! transforms, Camera2D, sort markers, SpriteRenderer2D, ParallaxOffset, the
 //! parallax system, the importer-emitted asset loaders, and all `.node`
 //! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
-//! is `acacia-animation2d`'s `Animation2DPlugin`.
+//! is `acacia-animation2d`'s `AnimationPlugin2D`.
 //!
 //! Data-only. GPU rendering is the responsibility of `RenderPlugin2D`
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.

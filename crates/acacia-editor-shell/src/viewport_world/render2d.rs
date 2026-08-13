@@ -5,7 +5,7 @@ use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(acacia_render2d::SpritePlugin);
-    app.add_plugin(acacia_animation2d::Animation2DPlugin);
+    app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);
     // The editor composes SpriteRenderPrepPlugin rather than RenderPlugin2D, so
     // the 2D authored-feature constructor arrives with no plugin. Register it

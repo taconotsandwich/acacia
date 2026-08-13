@@ -16,7 +16,7 @@
 //! register their descriptors when the registry already exists.
 
 #[cfg(feature = "editor-package-acacia-render2d")]
-use acacia_animation2d::Animation2DPlugin;
+use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
@@ -117,7 +117,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     #[cfg(feature = "editor-package-acacia-render2d")]
     app.add_plugin(SpritePlugin);
     #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(Animation2DPlugin);
+    app.add_plugin(AnimationPlugin2D);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]

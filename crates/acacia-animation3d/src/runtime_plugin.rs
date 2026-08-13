@@ -3,7 +3,7 @@ use acacia_ecs::transform3d::GlobalTransform3D;
 use acacia_loader::AssetServer;
 use acacia_reflect::RemovalPolicy;
 
-use crate::clip::AnimationClip3DLoader;
+use crate::clip::AnimationClipLoader3D;
 use crate::components::{
     Animator3D, PoseOutput, RagdollMapping, SkeletonRef, SkinRef, SocketAttachment,
     TransformAnimationTarget3D,
@@ -75,7 +75,7 @@ impl Plugin for AnimationRuntimePlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(AnimationClip3DLoader);
+            server.register_loader(AnimationClipLoader3D);
             server.register_loader(AnimationGraphLoader);
             server.register_loader(SkeletonLoader);
             server.register_loader(SkinLoader);

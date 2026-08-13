@@ -548,7 +548,7 @@ fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
     // `(≈0.7071, ≈0.7071)`, which is the unit-length version of the
     // legacy `(1, 1)` axis. The difference in scale is intentional: the
     // user is switching to a "real" iso projection with unit magnitude.
-    let cfg = Rendering2DConfig {
+    let cfg = RenderingConfig2D {
         isometric_angle: Some(45.0),
         y_sort_scale: None,
     };

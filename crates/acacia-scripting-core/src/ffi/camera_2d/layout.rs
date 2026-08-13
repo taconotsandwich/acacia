@@ -9,7 +9,7 @@ use crate::types::FfiCamera2D;
 /// workspace-wide layout assertions emitted by bindgen.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Camera2DLayout {
+pub(super) struct CameraLayout2D {
     pub(super) zoom: f32,
     pub(super) background_color: [f32; 4],
     pub(super) viewport: [f32; 4],
@@ -20,7 +20,7 @@ pub(super) struct Camera2DLayout {
     pub(super) clear_mode: u8,
 }
 
-pub(super) fn ffi_from_layout(l: Camera2DLayout) -> FfiCamera2D {
+pub(super) fn ffi_from_layout(l: CameraLayout2D) -> FfiCamera2D {
     FfiCamera2D {
         zoom: l.zoom,
         background_color_r: l.background_color[0],
@@ -96,8 +96,8 @@ pub(super) fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
     Ok(())
 }
 
-pub(super) fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
-    Camera2DLayout {
+pub(super) fn layout_from_ffi(f: FfiCamera2D) -> CameraLayout2D {
+    CameraLayout2D {
         zoom: f.zoom,
         background_color: [
             f.background_color_r,
@@ -121,7 +121,7 @@ pub(super) fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
 
 /// Lower an `FfiCamera2D` into the core read-through overlay representation.
 ///
-/// `Camera2DLayout`/`acacia_render2d::Camera2D` cannot be named in the command/
+/// `CameraLayout2D`/`acacia_render2d::Camera2D` cannot be named in the command/
 /// overlay layer of `acacia-scripting-core`, so the overlay carries the fields
 /// as primitives. Mirrors the 3D camera's `pending_camera_from_ffi`.
 pub(super) fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {

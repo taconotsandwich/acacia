@@ -31,7 +31,7 @@ pub const DEFAULT_ZOOM: f32 = 1.0;
 /// - `enabled = true`
 ///
 /// `#[repr(C)]` is required because `acacia-scripting-core::ffi::camera_2d`
-/// reinterprets pointers to this struct as `Camera2DLayout` for the FFI
+/// reinterprets pointers to this struct as `CameraLayout2D` for the FFI
 /// get/set bridge. Without a stable layout, Rust would be free to reorder
 /// fields and the cast would scramble RGBA channels.
 #[repr(C)]
@@ -69,7 +69,7 @@ pub struct Camera2D {
     pub clear_mode: u8,
 }
 
-// Layout contract for `acacia-scripting-core`'s `Camera2DLayout` mirror. Both
+// Layout contract for `acacia-scripting-core`'s `CameraLayout2D` mirror. Both
 // crates rely on this exact ordering; if anyone reorders or adds a field
 // here, the FFI cast in `ffi/camera_2d.rs` silently scrambles RGBA channels
 // (we hit that bug already — the win-state recolor read garbage values).

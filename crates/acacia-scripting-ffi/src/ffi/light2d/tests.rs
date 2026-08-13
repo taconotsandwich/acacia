@@ -2,7 +2,7 @@ use acacia_ecs::world::World;
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D, ShadowCaster2D};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
-use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLight2DType, FfiVec2, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, FfiVec2, StatusCode};
 use glam::Vec2;
 
 use super::*;
@@ -26,7 +26,7 @@ fn point_light2d_round_trip() {
     let entity = acacia_entity_create();
 
     let light = FfiLight2D {
-        light_type: FfiLight2DType::POINT,
+        light_type: FfiLightType2D::POINT,
         color_r: 1.0,
         color_g: 0.5,
         color_b: 0.0,
@@ -41,7 +41,7 @@ fn point_light2d_round_trip() {
     assert_eq!(status, StatusCode::Ok);
 
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,
@@ -54,7 +54,7 @@ fn point_light2d_round_trip() {
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(out.light_type, FfiLight2DType::POINT);
+    assert_eq!(out.light_type, FfiLightType2D::POINT);
     assert_eq!(out.color_r, 1.0);
     assert_eq!(out.intensity, 4.0);
     assert_eq!(out.radius, 10.0);
@@ -74,7 +74,7 @@ fn directional_light2d_round_trip() {
     let entity = acacia_entity_create();
 
     let light = FfiLight2D {
-        light_type: FfiLight2DType::DIRECTIONAL,
+        light_type: FfiLightType2D::DIRECTIONAL,
         color_r: 0.9,
         color_g: 0.9,
         color_b: 1.0,
@@ -89,7 +89,7 @@ fn directional_light2d_round_trip() {
     assert_eq!(status, StatusCode::Ok);
 
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,
@@ -102,7 +102,7 @@ fn directional_light2d_round_trip() {
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(out.light_type, FfiLight2DType::DIRECTIONAL);
+    assert_eq!(out.light_type, FfiLightType2D::DIRECTIONAL);
     assert_eq!(out.direction_x, 0.0);
     assert_eq!(out.direction_y, -1.0);
     assert_eq!(out.intensity, 2.0);
@@ -121,7 +121,7 @@ fn ambient_light2d_round_trip() {
     let entity = acacia_entity_create();
 
     let light = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.1,
         color_g: 0.1,
         color_b: 0.15,
@@ -136,7 +136,7 @@ fn ambient_light2d_round_trip() {
     assert_eq!(status, StatusCode::Ok);
 
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::POINT,
+        light_type: FfiLightType2D::POINT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,
@@ -149,7 +149,7 @@ fn ambient_light2d_round_trip() {
     };
     let status = unsafe { acacia_light2d_get(entity, &mut out as *mut FfiLight2D) };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(out.light_type, FfiLight2DType::AMBIENT);
+    assert_eq!(out.light_type, FfiLightType2D::AMBIENT);
     assert_eq!(out.color_b, 0.15);
     assert_eq!(out.intensity, 0.3);
     assert_eq!(out.enabled, 0);
@@ -164,7 +164,7 @@ fn light2d_set_rejects_invalid_ffi_values() {
 
     let entity = acacia_entity_create();
     let mut light = FfiLight2D {
-        light_type: FfiLight2DType::POINT,
+        light_type: FfiLightType2D::POINT,
         color_r: 1.0,
         color_g: 0.5,
         color_b: 0.0,
@@ -176,13 +176,13 @@ fn light2d_set_rejects_invalid_ffi_values() {
         enabled: 1,
     };
 
-    light.light_type = FfiLight2DType(255);
+    light.light_type = FfiLightType2D(255);
     assert_eq!(
         unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },
         StatusCode::InvalidArgument
     );
 
-    light.light_type = FfiLight2DType::POINT;
+    light.light_type = FfiLightType2D::POINT;
     light.enabled = 2;
     assert_eq!(
         unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },
@@ -217,7 +217,7 @@ fn light2d_set_rejects_invalid_ffi_values() {
         StatusCode::InvalidArgument
     );
 
-    light.light_type = FfiLight2DType::DIRECTIONAL;
+    light.light_type = FfiLightType2D::DIRECTIONAL;
     light.falloff = 2.0;
     light.direction_x = 0.0;
     light.direction_y = 0.0;
@@ -258,7 +258,7 @@ fn light2d_get_dead_entity() {
     acacia_scripting_core::ffi::entity::acacia_entity_destroy(entity);
 
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,
@@ -282,7 +282,7 @@ fn light2d_get_no_component() {
 
     let entity = acacia_entity_create();
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,
@@ -303,7 +303,7 @@ fn light2d_get_no_component() {
 fn light2d_get_no_world() {
     clear_world_ptr();
     let mut out = FfiLight2D {
-        light_type: FfiLight2DType::AMBIENT,
+        light_type: FfiLightType2D::AMBIENT,
         color_r: 0.0,
         color_g: 0.0,
         color_b: 0.0,

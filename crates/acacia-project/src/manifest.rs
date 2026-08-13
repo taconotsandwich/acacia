@@ -99,7 +99,7 @@ impl SortLayersConfig {
 /// `settings/project/rendering_2d.acaciadata`. Project-wide 2D rendering knobs.
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Rendering2DConfig {
+pub struct RenderingConfig2D {
     /// When set, the projection axis used by `IsometricSort` becomes
     /// `(cos(angle), sin(angle))` with `angle` in degrees. When unset, the
     /// renderer falls back to the default `x + y` formula
@@ -113,7 +113,7 @@ pub struct Rendering2DConfig {
     pub y_sort_scale: Option<f32>,
 }
 
-impl Rendering2DConfig {
+impl RenderingConfig2D {
     /// Compute the projection axis. Returns `None` when no override is
     /// configured, signalling "use the default `x + y` formula".
     pub fn isometric_axis(&self) -> Option<[f32; 2]> {
@@ -362,7 +362,7 @@ pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSectio
     load_settings_file(project_dir, "settings/player/persistence.acaciadata")
 }
 
-pub fn load_rendering_2d_settings(project_dir: &Path) -> Result<Rendering2DConfig, ManifestError> {
+pub fn load_rendering_2d_settings(project_dir: &Path) -> Result<RenderingConfig2D, ManifestError> {
     load_settings_file(project_dir, "settings/project/rendering_2d.acaciadata")
 }
 

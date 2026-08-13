@@ -121,7 +121,7 @@ keys = ["project://assets/clips/walk.acaciadata"]
     let mut provider = MemoryProvider::new();
     provider.insert(clip_id, crate::asset_codec::encode(&clip).expect("serialize clip"));
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     server.add_catalog(catalog);
     server.add_provider(provider);
 

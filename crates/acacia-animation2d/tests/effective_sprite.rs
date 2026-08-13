@@ -1,11 +1,11 @@
-//! End-to-end: `Animation2DPlugin`'s effective-sprite override drives what
+//! End-to-end: `AnimationPlugin2D`'s effective-sprite override drives what
 //! `acacia-render2d`'s collect step actually draws.
 //!
 //! These live here rather than in `acacia-render2d` because the animator is
 //! the *consumer* of the sprite asset layer — render2d pins the contributor
 //! seam itself with a stub in `render_feature::tests`.
 
-use acacia_animation2d::{Animation2DPlugin, AnimationClip2D, Animator2D, PlaybackDirection};
+use acacia_animation2d::{AnimationClip2D, AnimationPlugin2D, Animator2D, PlaybackDirection};
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::GlobalTransform2D;
@@ -80,7 +80,7 @@ fn one_frame_clip(frame: Handle<Sprite>) -> Handle<AnimationClip2D> {
 fn app_with_camera() -> App {
     let mut app = App::new();
     app.add_plugin(SpritePlugin);
-    app.add_plugin(Animation2DPlugin);
+    app.add_plugin(AnimationPlugin2D);
     app.world.insert_resource(ScreenSize {
         width: 800,
         height: 600,

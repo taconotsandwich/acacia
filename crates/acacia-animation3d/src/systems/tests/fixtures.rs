@@ -1,5 +1,5 @@
 use super::*;
-use crate::clip::{AnimationClip3D, AnimationClip3DLoader, BoneTrack, LoopMode, RootMotionTrack};
+use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
 use crate::graph::node::{CompiledAnimationGraph, GraphNode, MotionMatchConfig};
 use crate::graph::parameter::ParameterLayout;
@@ -178,7 +178,7 @@ fn make_root_motion_clip(clip_id: AssetId, x_at_one_second: f32) -> AnimationCli
 
 fn server_with_clips(clips: &[AnimationClip3D]) -> AssetServer {
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     for clip in clips {
         let bytes = crate::asset_codec::encode(clip).expect("serialize clip");
         let handle = server.load_from_bytes::<AnimationClip3D>(clip.skeleton_id, &bytes);
