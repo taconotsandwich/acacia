@@ -489,7 +489,7 @@ mod tests {
     #[test]
     fn missing_case_errors_name_the_case_and_recovery() {
         let missing = "ecs.change-readers.0".to_string();
-        let error = select_medians(&[missing.clone()], &BTreeMap::new()).unwrap_err();
+        let error = select_medians(std::slice::from_ref(&missing), &BTreeMap::new()).unwrap_err();
         assert_eq!(
             error,
             "benchmark case 'ecs.change-readers.0' has no Criterion result; the benchmark did not run"
