@@ -157,7 +157,13 @@ impl<'w> WorldAccess<'w> {
     ///
     /// Every projection that can create references remains unsafe and carries
     /// its own non-aliasing contract.
-    pub fn from_world(world: &'w mut World) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// The returned capability, and every copy of it, must be used only within
+    /// a region where no other reference to the same `World` exists. Copies
+    /// must not be used concurrently from multiple threads.
+    pub unsafe fn from_world(world: &'w mut World) -> Self {
         Self {
             world: world as *mut World,
             _marker: PhantomData,
@@ -512,8 +518,9 @@ impl<'w> WorldAccess<'w> {
     }
 }
 
-// SAFETY: only the scheduler and exclusive ECS entry points mint capabilities;
-// their declared access graph guarantees non-aliasing across workers.
+// SAFETY: `from_world` makes its caller responsible for preventing concurrent
+// use of copies across threads and for excluding other world references. The
+// other unsafe constructors likewise require caller-provided synchronization.
 unsafe impl Send for WorldAccess<'_> {}
 unsafe impl Sync for WorldAccess<'_> {}
 
@@ -539,7 +546,9 @@ mod tests {
         let access = Access::new();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let _ = unsafe { cell.reserve_entity() };
     }
 
@@ -552,7 +561,9 @@ mod tests {
         access.add_world_structural_allocation_write();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let entity = unsafe { cell.reserve_entity() };
         assert!(world.is_alive(entity));
     }
@@ -566,7 +577,9 @@ mod tests {
         access.add_entity_allocator_write();
         set_debug_access(&access);
         let _guard = DebugAccessGuard;
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let _ = unsafe { cell.reserve_entity() };
     }
 
@@ -593,7 +606,9 @@ mod tests {
         #[cfg(debug_assertions)]
         let _guard = DebugAccessGuard;
 
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         assert_eq!(
             unsafe { cell.get_component::<Position>(entity) },
             Some(&Position(7))
@@ -623,7 +638,9 @@ mod tests {
         #[cfg(debug_assertions)]
         let _guard = DebugAccessGuard;
 
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let ptr = unsafe {
             cell.get_component_ptr_mut_by_id(entity, ComponentTypeId::of::<Position>())
                 .expect("position must exist")

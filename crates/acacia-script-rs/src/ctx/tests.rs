@@ -229,8 +229,10 @@ fn declared_callback_context_rejects_its_own_script_row() {
     let mut access = Access::new();
     access.add_component_write(health_id);
     let seams = ScriptSeams::default();
+    // SAFETY: the declared context is the only user of `world`, remains on this
+    // thread, and is dropped before `world` is accessed again.
+    let cell = unsafe { WorldAccess::from_world(&mut world) };
     // SAFETY: the world, access, seams, and cell remain live for the context.
-    let cell = WorldAccess::from_world(&mut world);
     let mut ctx = unsafe {
         ScriptCtx::new_declared(
             entity,
@@ -561,9 +563,11 @@ mod violation_diagnostics {
         access.add_component_read(pos);
         let seams = ScriptSeams::default();
 
-        // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive `ctx`,
-        // and nothing else touches `world` while the cell is held.
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: the declared context is the only user of `world`, remains on
+        // this thread, and is dropped before `world` is accessed again.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
+        // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive
+        // `ctx`, and nothing else touches `world` while the cell is held.
         let ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,
@@ -599,7 +603,9 @@ mod violation_diagnostics {
         let mut access = Access::new();
         access.add_component_read(pos);
         let seams = ScriptSeams::default();
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: the declared context is the only user of `world`, remains on
+        // this thread, and is dropped before `world` is accessed again.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,
@@ -633,7 +639,9 @@ mod violation_diagnostics {
 
         let access = Access::new();
         let seams = ScriptSeams::default();
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: the declared context is the only user of `world`, remains on
+        // this thread, and is dropped before `world` is accessed again.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut ctx = unsafe {
             ScriptCtx::new_declared(
                 entity,

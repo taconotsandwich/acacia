@@ -45,7 +45,9 @@ impl PhaseExecutor {
         for index in 0..self.nodes.len() {
             match self.nodes[index].access_mode {
                 AccessMode::Declared => {
-                    let cell = WorldAccess::from_world(world);
+                    // SAFETY: the sequential executor runs only this node while
+                    // the capability is live and never sends a copy to a worker.
+                    let cell = unsafe { WorldAccess::from_world(world) };
                     run_native_node::<PROFILED>(&self.nodes[index], cell, &mut timings);
                 }
                 AccessMode::WorldExclusive => {

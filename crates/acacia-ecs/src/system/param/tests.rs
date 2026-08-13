@@ -215,7 +215,9 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
         world.archetypes().active_ids().len() * 2 < state.query_state.matched_archetypes().len()
     );
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
-    let cell = WorldAccess::from_world(&mut world);
+    // SAFETY: the capability is projected on this thread into a read-only query;
+    // `world` is not otherwise accessed and no capability copy enters Rayon.
+    let cell = unsafe { WorldAccess::from_world(&mut world) };
     let query = unsafe {
         <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell)
     };
@@ -245,7 +247,9 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     assert_eq!(state.query_state.matched_archetypes().len(), 1);
     assert!(world.archetypes().active_ids().len() > 1);
     CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
-    let cell = WorldAccess::from_world(&mut world);
+    // SAFETY: the capability is projected on this thread into a read-only query;
+    // `world` is not otherwise accessed and no capability copy enters Rayon.
+    let cell = unsafe { WorldAccess::from_world(&mut world) };
     let query = unsafe {
         <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell)
     };

@@ -187,7 +187,9 @@ fn spawn_invisible_until_flush() {
     let mut queue = CommandQueue::new();
 
     let entity = {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this command scope is the only user of `world` and remains on
+        // the current thread until the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.insert(

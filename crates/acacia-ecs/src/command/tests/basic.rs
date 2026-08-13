@@ -5,7 +5,8 @@ fn spawn_via_commands_and_flush() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this single-threaded spawn scope is the only user of `world`.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn_empty()
     };
@@ -22,7 +23,8 @@ fn despawn_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this single-threaded despawn scope is the only user of `world`.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn(e);
     }
@@ -37,7 +39,8 @@ fn insert_component_via_commands() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this single-threaded insert scope is the only user of `world`.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.insert(e, Health { hp: 42 });
     }
@@ -54,7 +57,8 @@ fn remove_component_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this single-threaded remove scope is the only user of `world`.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.remove::<Health>(e);
     }
@@ -68,7 +72,8 @@ fn bundle_spawn() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = WorldAccess::from_world(&mut world);
+        // SAFETY: this single-threaded bundle scope is the only user of `world`.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn((
             Position {
