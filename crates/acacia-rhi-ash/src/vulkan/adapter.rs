@@ -6,6 +6,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
+    device_setup::select_queue_family,
     features::{graphics_features, has_extension, FeatureFacts},
     formats::{probe_format_capabilities, required_compression_feature, FormatProbeOptions},
     instance::{VulkanError, VulkanInstance},
@@ -160,7 +161,7 @@ impl VulkanInstance {
                         .get_physical_device_format_properties(physical_device, format)
                 }
             });
-        let translated_features = graphics_features(&FeatureFacts {
+        let mut translated_features = graphics_features(&FeatureFacts {
             api_version,
             features: core_features,
             storage16_features,
@@ -182,6 +183,24 @@ impl VulkanInstance {
         let queue_properties = unsafe {
             self.raw()
                 .get_physical_device_queue_family_properties(physical_device)
+        };
+        let timestamp_period = timestamp_period_picoseconds(properties.limits);
+        let timestamp_available = translated_features.contains(GraphicsFeatures::TIMESTAMP_QUERY)
+            && timestamp_period.value().is_some_and(|period| *period > 0)
+            && select_queue_family(&queue_properties)
+                .ok()
+                .and_then(|index| queue_properties.get(index as usize))
+                .is_some_and(|queue| queue.timestamp_valid_bits > 0);
+        if !timestamp_available {
+            translated_features.remove(
+                GraphicsFeatures::TIMESTAMP_QUERY
+                    | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+            );
+        }
+        let timestamp_period = if timestamp_available {
+            timestamp_period
+        } else {
+            Fact::unavailable()
         };
 
         Ok(AdapterInfo {
@@ -209,7 +228,7 @@ impl VulkanInstance {
                 features: translated_features,
                 limits: translated_limits,
                 formats: format_probe.capabilities,
-                timestamp_period_picoseconds: timestamp_period_picoseconds(properties.limits),
+                timestamp_period_picoseconds: timestamp_period,
             },
         })
     }

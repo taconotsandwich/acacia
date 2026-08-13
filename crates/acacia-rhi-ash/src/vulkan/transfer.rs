@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
-use acacia_rhi::{BufferHandle, RhiError, RhiResult, TransferCommand};
+use acacia_rhi::{BufferHandle, QuerySetHandle, RhiResult, TransferCommand};
 use ash::vk;
 
 use super::{
     device::VulkanDevice,
+    queries::query_result_flags,
     submission_lifetime::{RecordingResources, StagingBuffer},
     transfer_layout::{buffer_image_copy, image_copy},
 };
@@ -174,12 +175,23 @@ impl<'a> TransferRecorder<'a> {
                 }
                 Ok(())
             }
-            TransferCommand::ResolveQuerySet { .. } => Err(RhiError::Unsupported {
-                operation: "Vulkan transfer ResolveQuerySet",
-            }),
-            TransferCommand::WriteTimestamp { .. } => Err(RhiError::Unsupported {
-                operation: "Vulkan transfer WriteTimestamp",
-            }),
+            TransferCommand::ResolveQuerySet {
+                query_set,
+                first_query,
+                query_count,
+                destination,
+                destination_offset,
+            } => self.resolve_query_set(
+                *query_set,
+                *first_query,
+                *query_count,
+                *destination,
+                *destination_offset,
+            ),
+            TransferCommand::WriteTimestamp {
+                query_set,
+                query_index,
+            } => self.write_timestamp(*query_set, *query_index),
         }
     }
 
@@ -237,6 +249,48 @@ impl<'a> TransferRecorder<'a> {
                 source.value,
                 destination.value,
                 &[region],
+            );
+        }
+        Ok(())
+    }
+
+    fn resolve_query_set(
+        &mut self,
+        query_set: QuerySetHandle,
+        first_query: u32,
+        query_count: u32,
+        destination: BufferHandle,
+        destination_offset: u64,
+    ) -> RhiResult<()> {
+        let query_set = self.resources.retain_query_set(self.device, query_set)?;
+        let destination = self.resources.retain_buffer(self.device, destination)?;
+        // SAFETY: shared validation proved the query and destination ranges and usage; the
+        // barrier stream orders the transfer write, and both objects remain retained.
+        unsafe {
+            self.device.owner.raw().cmd_copy_query_pool_results(
+                self.command_buffer,
+                query_set.value,
+                first_query,
+                query_count,
+                destination.value,
+                destination_offset,
+                8,
+                query_result_flags(),
+            );
+        }
+        Ok(())
+    }
+
+    fn write_timestamp(&mut self, query_set: QuerySetHandle, query_index: u32) -> RhiResult<()> {
+        let query_set = self.resources.retain_query_set(self.device, query_set)?;
+        // SAFETY: shared validation proved timestamp support, the pool type, and query index;
+        // query_set remains retained until this command buffer completes.
+        unsafe {
+            self.device.owner.raw().cmd_write_timestamp(
+                self.command_buffer,
+                vk::PipelineStageFlags::BOTTOM_OF_PIPE,
+                query_set.value,
+                query_index,
             );
         }
         Ok(())

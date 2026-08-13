@@ -7,8 +7,8 @@ use acacia_rhi::{
         ResolvedTextureView, TextureSubresourceRange, ValidationResolver,
     },
     BindGroupEntry, BindGroupHandle, BindGroupLayoutHandle, BufferHandle, ComputePipelineHandle,
-    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiError, RhiResult, SamplerHandle,
-    SubmissionCatalog, TextureDimension, TextureHandle, TextureViewHandle,
+    Extent3d, QuerySetHandle, RenderPipelineHandle, RhiResult, SamplerHandle, SubmissionCatalog,
+    TextureDimension, TextureHandle, TextureViewHandle,
 };
 
 use super::device::{lock, VulkanDevice};
@@ -104,10 +104,9 @@ impl ValidationResolver for VulkanDevice {
         })
     }
 
-    fn resolve_query_set(&self, _handle: QuerySetHandle) -> RhiResult<ResolvedQuerySet> {
-        Err(RhiError::Unsupported {
-            operation: "resolving Vulkan query sets before query set support",
-        })
+    fn resolve_query_set(&self, handle: QuerySetHandle) -> RhiResult<ResolvedQuerySet> {
+        let descriptor = Arc::clone(&lock(&self.query_sets).get(handle)?.descriptor);
+        Ok(ResolvedQuerySet { descriptor })
     }
 }
 

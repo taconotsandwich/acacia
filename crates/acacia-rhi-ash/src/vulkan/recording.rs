@@ -10,6 +10,7 @@ use super::{
     barriers::{BarrierBatch, BarrierSchedule},
     device::VulkanDevice,
     error::backend_error,
+    queries::reset_written_queries,
     submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
     transfer::TransferRecorder,
 };
@@ -105,6 +106,12 @@ pub(super) fn record_submission(
     .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
 
     let mut resources = RecordingResources::default();
+    reset_written_queries(
+        device,
+        command_buffer,
+        commands.iter().map(|command| command.command),
+        &mut resources,
+    )?;
     {
         let mut transfer = TransferRecorder::new(device, command_buffer, &mut resources);
         for event in PositionStream::new(&barrier_positions, &command_positions) {

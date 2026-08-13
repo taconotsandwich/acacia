@@ -408,11 +408,7 @@ impl VulkanDevice {
             ObjectHandle::BindGroupLayout(handle) => {
                 drop(lock(&self.bind_group_layouts).remove(handle)?);
             }
-            _ => {
-                return Err(RhiError::Unsupported {
-                    operation: "destroying this Vulkan object type",
-                });
-            }
+            ObjectHandle::QuerySet(handle) => drop(lock(&self.query_sets).remove(handle)?),
         }
         Ok(())
     }

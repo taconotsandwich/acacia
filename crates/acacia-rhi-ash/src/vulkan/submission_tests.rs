@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
-    BufferDescriptor, BufferHandle, BufferUsages, CommandPacket, CommandPosition, CommandSite,
-    ComputePassPacket, FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle,
-    OrderedSubmission, PollMode, QuerySetHandle, RenderPassDescriptor, RenderPassPacket, RhiDevice,
-    RhiError, TransferCommand, TransferPacket,
+    BufferDescriptor, BufferUsages, CommandPacket, CommandPosition, CommandSite, ComputePassPacket,
+    FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode,
+    RenderPassDescriptor, RenderPassPacket, RhiDevice, RhiError, TransferCommand, TransferPacket,
 };
 
 use super::{
@@ -100,41 +99,6 @@ fn render_submission_is_refused_by_name() {
     assert_eq!(
         unsupported_operation(validate_supported(&submission(operation)).unwrap_err()),
         "Vulkan render submission"
-    );
-}
-
-#[test]
-fn resolve_query_set_is_refused_by_name() {
-    let operation = FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands: vec![TransferCommand::ResolveQuerySet {
-            query_set: QuerySetHandle::PLACEHOLDER,
-            first_query: 0,
-            query_count: 1,
-            destination: BufferHandle::PLACEHOLDER,
-            destination_offset: 0,
-        }],
-    });
-
-    assert_eq!(
-        unsupported_operation(validate_supported(&submission(operation)).unwrap_err()),
-        "Vulkan transfer ResolveQuerySet"
-    );
-}
-
-#[test]
-fn write_timestamp_is_refused_by_name() {
-    let operation = FrameOperation::Transfer(TransferPacket {
-        label: None,
-        commands: vec![TransferCommand::WriteTimestamp {
-            query_set: QuerySetHandle::PLACEHOLDER,
-            query_index: 0,
-        }],
-    });
-
-    assert_eq!(
-        unsupported_operation(validate_supported(&submission(operation)).unwrap_err()),
-        "Vulkan transfer WriteTimestamp"
     );
 }
 

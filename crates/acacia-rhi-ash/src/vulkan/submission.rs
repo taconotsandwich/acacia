@@ -2,7 +2,7 @@ use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
     collect_access_plan, FrameOperation, OrderedSubmission, PollMode, RhiError, RhiResult,
-    SubmissionId, SubmissionProgress, TransferCommand,
+    SubmissionId, SubmissionProgress,
 };
 use ash::vk;
 
@@ -138,7 +138,7 @@ impl VulkanDevice {
 pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()> {
     for packet in &submission.packets {
         for operation in &packet.operations {
-            let transfer = match operation {
+            match operation {
                 FrameOperation::Compute(_) => {
                     return Err(RhiError::Unsupported {
                         operation: "Vulkan compute submission",
@@ -149,22 +149,7 @@ pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()
                         operation: "Vulkan render submission",
                     });
                 }
-                FrameOperation::Transfer(transfer) => transfer,
-            };
-            for command in &transfer.commands {
-                match command {
-                    TransferCommand::ResolveQuerySet { .. } => {
-                        return Err(RhiError::Unsupported {
-                            operation: "Vulkan transfer ResolveQuerySet",
-                        });
-                    }
-                    TransferCommand::WriteTimestamp { .. } => {
-                        return Err(RhiError::Unsupported {
-                            operation: "Vulkan transfer WriteTimestamp",
-                        });
-                    }
-                    _ => {}
-                }
+                FrameOperation::Transfer(_) => {}
             }
         }
     }

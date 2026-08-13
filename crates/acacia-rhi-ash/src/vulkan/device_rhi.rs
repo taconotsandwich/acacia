@@ -3,16 +3,15 @@ use acacia_rhi::{
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
     ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, OrderedSubmission, PollMode,
     QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle, RhiDevice,
-    RhiError, RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor,
-    ShaderHandle, SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration,
-    SurfaceDescriptor, SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle,
-    TextureViewDescriptor, TextureViewHandle,
+    RhiFuture, RhiResult, SamplerDescriptor, SamplerHandle, ShaderDescriptor, ShaderHandle,
+    SubmissionId, SubmissionProgress, SurfaceCapabilities, SurfaceConfiguration, SurfaceDescriptor,
+    SurfaceFrame, SurfaceHandle, TextureDescriptor, TextureHandle, TextureViewDescriptor,
+    TextureViewHandle,
 };
 
 use super::device::VulkanDevice;
 
 // Trait dispatch stays thin; implementation details live in responsibility-specific modules.
-// Remaining unsupported bodies belong to query, readback, and surface changes.
 impl RhiDevice for VulkanDevice {
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
@@ -67,10 +66,8 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.create_compute_pipeline_impl(descriptor))
     }
 
-    fn create_query_set(&self, _descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan query set creation",
-        })
+    fn create_query_set(&self, descriptor: &QuerySetDescriptor) -> RhiResult<QuerySetHandle> {
+        self.serialized(|| self.create_query_set_impl(descriptor))
     }
 
     fn destroy(&self, object: ObjectHandle) -> RhiResult<()> {
@@ -85,12 +82,8 @@ impl RhiDevice for VulkanDevice {
         self.poll_impl(mode)
     }
 
-    fn read_buffer(&self, _request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        Box::pin(async move {
-            Err(RhiError::Unsupported {
-                operation: "Vulkan buffer readback",
-            })
-        })
+    fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
+        self.read_buffer_impl(request)
     }
 
     fn create_surface(&self, descriptor: SurfaceDescriptor) -> RhiResult<SurfaceHandle> {

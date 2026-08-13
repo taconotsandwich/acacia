@@ -1,12 +1,13 @@
 use std::{ptr, sync::Arc};
 
-use acacia_rhi::{BufferHandle, MemoryIntent, RhiError, RhiResult, TextureHandle};
+use acacia_rhi::{BufferHandle, MemoryIntent, QuerySetHandle, RhiError, RhiResult, TextureHandle};
 use ash::vk;
 
 use super::{
     device::{lock, DeviceOwner, VulkanDevice},
     error::{backend_error, resource_error},
     memory::select_memory_type,
+    queries::NativeQuerySet,
     resources::{NativeBuffer, NativeTexture},
 };
 
@@ -205,6 +206,7 @@ impl Drop for StagingBuffer {
 pub(super) struct RecordingResources {
     staging: Vec<StagingBuffer>,
     buffers: Vec<Arc<NativeBuffer>>,
+    query_sets: Vec<Arc<NativeQuerySet>>,
     textures: Vec<Arc<NativeTexture>>,
 }
 
@@ -229,6 +231,16 @@ impl RecordingResources {
         Ok(texture)
     }
 
+    pub fn retain_query_set(
+        &mut self,
+        device: &VulkanDevice,
+        handle: QuerySetHandle,
+    ) -> RhiResult<Arc<NativeQuerySet>> {
+        let query_set = Arc::clone(lock(&device.query_sets).get(handle)?);
+        self.query_sets.push(Arc::clone(&query_set));
+        Ok(query_set)
+    }
+
     pub fn stage(&mut self, buffer: StagingBuffer) {
         self.staging.push(buffer);
     }
@@ -237,10 +249,12 @@ impl RecordingResources {
         let Self {
             staging,
             buffers,
+            query_sets,
             textures,
         } = self;
         drop(staging);
         drop(buffers);
+        drop(query_sets);
         drop(textures);
     }
 }

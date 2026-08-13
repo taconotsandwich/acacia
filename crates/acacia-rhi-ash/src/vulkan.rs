@@ -16,6 +16,8 @@ mod memory;
 mod pipeline_mappings;
 mod pipeline_validation;
 mod pipelines;
+mod queries;
+mod readback;
 mod recording;
 mod render_pipeline_validation;
 mod render_pipelines;
