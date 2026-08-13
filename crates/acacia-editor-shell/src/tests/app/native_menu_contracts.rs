@@ -343,21 +343,23 @@ fn hierarchy_blank_space_clears_selection_for_root_creation() {
                 return;
             };
             let result = callback_session.borrow_mut().clear_selection();
-            assert!(result.is_success(), "blank click must clear session selection");
+            assert!(
+                result.is_success(),
+                "blank click must clear session selection"
+            );
             let snapshot = callback_session.borrow().snapshot();
             crate::dock::sinks::sync_all(&window, &snapshot, &callback_thumbnails);
         });
-    ui.global::<crate::EditorBridge>()
-        .on_set_viewport_context({
-            let weak = ui.as_weak();
-            move |context| {
-                if let Some(window) = weak.upgrade() {
-                    window
-                        .global::<crate::EditorBridge>()
-                        .set_viewport_context_kind(context);
-                }
+    ui.global::<crate::EditorBridge>().on_set_viewport_context({
+        let weak = ui.as_weak();
+        move |context| {
+            if let Some(window) = weak.upgrade() {
+                window
+                    .global::<crate::EditorBridge>()
+                    .set_viewport_context_kind(context);
             }
-        });
+        }
+    });
 
     let initial_snapshot = session.borrow().snapshot();
     crate::dock::sinks::sync_all(&ui, &initial_snapshot, &thumbnails);
