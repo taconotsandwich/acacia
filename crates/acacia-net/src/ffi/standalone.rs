@@ -457,19 +457,16 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     }
 }
 
-/// Drive one schedule tick on a standalone session. The session must have
-/// been created with `acacia_net_standalone_create` on the same thread.
+/// Drive one schedule tick on a standalone session.
 ///
-/// # Safety
-///
-/// `handle` must be a non-zero session ID returned by
+/// This function accepts a non-zero session ID returned by
 /// [`acacia_net_standalone_create`] or
 /// `acacia_net_standalone_create_quic_server_authenticated_v1` on the current
-/// thread, and must not have been destroyed. No raw pointer is dereferenced.
+/// thread, provided it has not been destroyed. No raw pointer is dereferenced.
 /// Unknown, stale, random, and foreign-thread registry IDs are rejected with
 /// `InvalidArgument`.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
+pub extern "C" fn acacia_net_standalone_tick(handle: u64) -> u32 {
     let mut session = match take_standalone_session(handle) {
         Ok(session) => session,
         Err(code) => return code,

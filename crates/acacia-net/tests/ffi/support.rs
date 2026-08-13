@@ -150,9 +150,7 @@ pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
 }
 
 pub(super) fn call_standalone_tick(handle: u64) -> u32 {
-    // SAFETY: standalone handles are opaque registry IDs; the entry point validates every
-    // value before use and never interprets it as an address.
-    unsafe { ffi::acacia_net_standalone_tick(handle) }
+    ffi::acacia_net_standalone_tick(handle)
 }
 
 pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {

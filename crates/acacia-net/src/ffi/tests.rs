@@ -24,8 +24,7 @@ pub(super) fn call_standalone_create(handle: &mut u64) -> u32 {
 }
 
 fn call_standalone_tick(handle: u64) -> u32 {
-    // SAFETY: the handle is passed by value, and the callee validates it before accessing a session.
-    unsafe { acacia_net_standalone_tick(handle) }
+    acacia_net_standalone_tick(handle)
 }
 
 pub(super) fn call_standalone_destroy(handle: &mut u64) -> u32 {
@@ -64,11 +63,7 @@ unsafe extern "C" fn blocking_validator(
 }
 
 #[cfg(feature = "quic")]
-unsafe extern "C" fn accept_validator(
-    _context: usize,
-    _ticket_ptr: *const u8,
-    _ticket_len: i32,
-) -> u8 {
+extern "C" fn accept_validator(_context: usize, _ticket_ptr: *const u8, _ticket_len: i32) -> u8 {
     1
 }
 
