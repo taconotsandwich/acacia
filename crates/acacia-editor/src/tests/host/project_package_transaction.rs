@@ -1,6 +1,24 @@
 use super::package_test_support::{import_store_tree, package_aware_manifest};
 use super::*;
 use crate::session::{EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus};
+use std::fs::File;
+
+fn assert_writer_lease_is_held(project: &Path) -> File {
+    let lock_path = project.join(".acacia/imports/.writer.lock");
+    let probe = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .expect("open writer lock probe");
+    match probe.try_lock() {
+        Err(std::fs::TryLockError::WouldBlock) => {}
+        Err(std::fs::TryLockError::Error(error)) => {
+            panic!("writer lock probe failed: {error}")
+        }
+        Ok(()) => panic!("writer lock probe unexpectedly acquired the retained lease"),
+    }
+    probe
+}
 
 fn edit_manifest_and_reject(project_root: &Path) -> Result<DescriptorManifest, String> {
     std::fs::write(
@@ -212,10 +230,7 @@ fn pending_recovery_allows_job_listing_but_blocks_mutating_job_routes() {
     );
     let manifest_before =
         std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
-    assert!(matches!(
-        acacia_asset::ProjectImportStore::open(&project_dir),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join(".acacia/imports/assets.registry");
     let head_before = std::fs::read(&head_path).expect("committed raw HEAD");
     let snapshot_before = host.session.snapshot();
@@ -366,10 +381,7 @@ fn live_committed_recovery_reinstalls_the_stale_session_package_state() {
         "committed refresh failed: {refresh:?}"
     );
     assert!(writer_host.session.package_refresh_recovery_pending());
-    assert!(matches!(
-        acacia_asset::ProjectImportStore::open(&project_dir),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join(".acacia/imports/assets.registry");
     let committed_head = std::fs::read(&head_path).expect("committed raw HEAD");
     assert!(writer_host

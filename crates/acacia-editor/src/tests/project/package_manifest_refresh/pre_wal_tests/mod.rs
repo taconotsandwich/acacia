@@ -1,3 +1,4 @@
+use super::tests::assert_writer_lease_is_held;
 use super::*;
 
 fn seed_project(project: &Path) -> Sha256Digest {
@@ -69,10 +70,7 @@ fn live_refresh_fence_rejects_external_import_writers() {
     .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(project.path()));
     assert_eq!(
         refresh.rollback_manifest_only("writer rejected"),
         Ok("writer rejected".to_string())
@@ -113,10 +111,7 @@ fn live_refresh_fence_rejects_external_store_reads_during_the_candidate_manifest
             .generation_sha256(),
         Some(&original_head)
     );
-    assert!(matches!(
-        ProjectImportStore::open(project.path()),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(project.path()));
     assert_eq!(
         refresh.rollback_manifest_only("reader rejected"),
         Ok("reader rejected".to_string())
