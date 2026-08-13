@@ -1,5 +1,5 @@
 use crate::session::EditorSession;
-use acacia_node::Transform2DData;
+use acacia_node::TransformData2D;
 
 use crate::{
     host::{
@@ -166,7 +166,7 @@ fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> E
     ])
 }
 
-fn transform_2d_value(transform: &Transform2DData) -> EditorHostValue {
+fn transform_2d_value(transform: &TransformData2D) -> EditorHostValue {
     object([
         ("position", f32_list(transform.position)),
         (

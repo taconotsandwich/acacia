@@ -57,7 +57,7 @@ fn node_2d(id: Uuid, position: [f32; 2]) -> NodeData {
         parent: None,
         dimension: Some("2d".to_string()),
         transform_3d: None,
-        transform_2d: Some(Transform2DData {
+        transform_2d: Some(TransformData2D {
             position,
             rotation: 0.0,
             scale: [1.0, 1.0],
@@ -77,7 +77,7 @@ fn node_3d(id: Uuid, position: [f32; 3]) -> NodeData {
         order: 0,
         parent: None,
         dimension: Some("3d".to_string()),
-        transform_3d: Some(Transform3DData {
+        transform_3d: Some(TransformData3D {
             position,
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],

@@ -1,5 +1,5 @@
 use acacia_api_manifest::DescriptorManifest;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D};
 use uuid::Uuid;
 
 use super::node_instances::canonicalized_authored_nodes;
@@ -104,11 +104,11 @@ impl EditorState {
             parent: None,
             dimension: Some(root_dimension.as_serialized_key().to_string()),
             transform_3d: match root_dimension {
-                NodeDimension::D3 => Some(Transform3DData::default()),
+                NodeDimension::D3 => Some(TransformData3D::default()),
                 NodeDimension::D2 | NodeDimension::General => None,
             },
             transform_2d: match root_dimension {
-                NodeDimension::D2 => Some(Transform2DData::default()),
+                NodeDimension::D2 => Some(TransformData2D::default()),
                 NodeDimension::D3 | NodeDimension::General => None,
             },
             components: acacia_binary::Table::new(),

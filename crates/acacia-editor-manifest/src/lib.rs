@@ -44,7 +44,7 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 #[cfg(feature = "editor-package-acacia-render2d")]
 use acacia_render2d::SpritePlugin;
 #[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render3d::Render3DPlugin;
+use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
 #[cfg(feature = "editor-package-acacia-tilemap")]
@@ -69,7 +69,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-render3d")]
-    app.add_plugin(Render3DPlugin);
+    app.add_plugin(RenderPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-cloth")]
@@ -103,7 +103,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
-    // (`Render2DPlugin`, `TilemapRenderPlugin`; `LightPlugin2D::try_init_gpu`
+    // (`RenderPlugin2D`, `TilemapRenderPlugin`; `LightPlugin2D::try_init_gpu`
     // no-ops without a `GpuDevice`). Without these, the editor's Add Component
     // picker and node presets could attach ZERO 2D components.
     //

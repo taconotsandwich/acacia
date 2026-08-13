@@ -13,7 +13,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{
     FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, FRAME_TARGET_GRAPH_OUTPUT,
 };
-use acacia_render2d::Render2DPlugin;
+use acacia_render2d::RenderPlugin2D;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package
 /// plugins; see `add_2d_post_chain` in acacia-runtime.
@@ -23,7 +23,7 @@ fn two_d_app_with_post_chain() -> App {
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(CompositeFeature));
     app.add_resource(pipeline);
-    app.add_plugin(Render2DPlugin);
+    app.add_plugin(RenderPlugin2D);
     app
 }
 

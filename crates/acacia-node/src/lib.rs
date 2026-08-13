@@ -32,9 +32,9 @@ pub use error::NodeError;
 #[cfg(any(feature = "authoring", test))]
 pub use file::set_script_table_enabled;
 #[cfg(feature = "dimension-2d")]
-pub use file::Transform2DData;
+pub use file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub use file::Transform3DData;
+pub use file::TransformData3D;
 pub use file::{
     script_fields_without_metadata, script_table_enabled, NodeData, NodeFile, NodeHeader,
     NodeSettings, SerializedReferenceEntry, SerializedReferenceTable, MAX_SERIALIZED_REFERENCE_ID,

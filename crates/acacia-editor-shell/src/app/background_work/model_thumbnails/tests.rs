@@ -129,7 +129,7 @@ mod gpu_tests {
     };
     use acacia_core::AssetId;
     use acacia_mesh::{cube_mesh, encode_mesh};
-    use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+    use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
     use std::time::Duration;
     use uuid::Uuid;
 
@@ -290,7 +290,7 @@ mod gpu_tests {
             order: 1,
             parent: Some(root_id),
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
             scripts: acacia_binary::Table::new(),
@@ -351,7 +351,7 @@ mod gpu_tests {
                     order: 0,
                     parent: None,
                     dimension: Some("3d".to_string()),
-                    transform_3d: Some(Transform3DData::default()),
+                    transform_3d: Some(TransformData3D::default()),
                     transform_2d: None,
                     components: acacia_binary::Table::new(),
                     scripts: acacia_binary::Table::new(),
@@ -423,7 +423,7 @@ mod gpu_tests {
                 order: 0,
                 parent: None,
                 dimension: Some("3d".to_string()),
-                transform_3d: Some(Transform3DData::default()),
+                transform_3d: Some(TransformData3D::default()),
                 transform_2d: None,
                 components,
                 scripts: acacia_binary::Table::new(),

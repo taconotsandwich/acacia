@@ -7,9 +7,9 @@ use crate::file::{
     MAX_SERIALIZED_REFERENCE_ID,
 };
 #[cfg(feature = "dimension-2d")]
-use crate::file::Transform2DData;
+use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-use crate::file::Transform3DData;
+use crate::file::TransformData3D;
 
 // ===========================================================================
 // Primary binary format: archetype-aligned zero-copy layout
@@ -89,7 +89,7 @@ struct BinaryNodeRecord {
     refs_offset: u32,
     /// Byte length of this node's encoded reference table; zero means absent.
     refs_len: u32,
-    /// Transform payload kind: 3 = Transform3DData, 2 = Transform2DData,
+    /// Transform payload kind: 3 = TransformData3D, 2 = TransformData2D,
     /// 0 = no transform table. Selects which transform table to decode; it does
     /// not determine the node's dimension.
     transform_kind: u8,

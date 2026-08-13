@@ -50,9 +50,9 @@ impl Default for MeshGpuEvictionTick {
 }
 
 /// Plugin that installs the 3D render domain on top of the shared render core.
-pub struct Render3DPlugin;
+pub struct RenderPlugin3D;
 
-impl Plugin for Render3DPlugin {
+impl Plugin for RenderPlugin3D {
     fn build(&self, app: &mut App) {
         app.add_plugin(RenderCorePlugin);
         install_render3d_domain(app);
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn plugin_registers_render_graph() {
         let mut app = App::new();
-        app.add_plugin(Render3DPlugin);
+        app.add_plugin(RenderPlugin3D);
         let graph = app.world.resource::<RenderGraph>();
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
@@ -304,7 +304,7 @@ mod tests {
     fn plugin_node_components_save_and_load_with_stable_fields() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(Render3DPlugin);
+        app.add_plugin(RenderPlugin3D);
 
         let mesh = AssetId::new();
         let material = AssetId::new();
@@ -386,7 +386,7 @@ mod tests {
 
         let mut loaded_app = App::new();
         loaded_app.add_plugin(NodePlugin);
-        loaded_app.add_plugin(Render3DPlugin);
+        loaded_app.add_plugin(RenderPlugin3D);
         let loaded_registry = loaded_app
             .world
             .remove_resource::<NodeComponentRegistry>()

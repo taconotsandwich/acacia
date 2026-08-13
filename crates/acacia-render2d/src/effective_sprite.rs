@@ -6,7 +6,7 @@
 //! (`Animator2D`) lives in `acacia-animation2d`, which depends on this crate
 //! for [`crate::sprite_asset::Sprite`] — so the resolution is registered
 //! downward as a static callback instead of `acacia-render2d` naming the
-//! component. Same shape as [`crate::render_feature::Render2DDrawRegistry`].
+//! component. Same shape as [`crate::render_feature::RenderDrawRegistry2D`].
 //!
 //! The authored `SpriteRenderer2D::sprite` is never mutated: a contributor
 //! returning `None` (or no contributor at all) leaves the authored handle in

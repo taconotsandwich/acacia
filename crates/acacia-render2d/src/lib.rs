@@ -11,7 +11,7 @@
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
-//! - [`Render2DPlugin`] — owns the single painter-ordered 2D render feature
+//! - [`RenderPlugin2D`] — owns the single painter-ordered 2D render feature
 
 pub mod atlas_loader;
 #[cfg(feature = "render")]
@@ -116,12 +116,12 @@ pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, Render2DDraw, Render2DDrawContributor,
-    Render2DDrawRegistry, Render2DFeature, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
+    collect_sprites, CollectedFrame, CollectedSprite, RenderDraw2D, RenderDrawContributor2D,
+    RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    register_authored_feature_constructors, Render2DPlugin, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors, RenderPlugin2D, SpriteRenderPrepPlugin,
 };
 #[cfg(feature = "render")]
 pub use render_resources::SpriteRenderResources;

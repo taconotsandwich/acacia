@@ -131,7 +131,7 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(CompositeFeature));
         pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 
-        // Register PreRender systems (ordered after FrustumCull from Render3DPlugin)
+        // Register PreRender systems (ordered after FrustumCull from RenderPlugin3D)
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "PrepareCameraUniforms",
@@ -153,7 +153,7 @@ impl Plugin for UnlitPlugin {
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
         // GPU upload of the InstanceBuffer happens here. The CPU buffer is
         // populated by `extract_instance_buffer_system` (registered by
-        // Render3DPlugin) earlier in PreRender; this system mirrors it to
+        // RenderPlugin3D) earlier in PreRender; this system mirrors it to
         // the GPU `InstanceGpuBuffer` so render passes can bind it at group 4.
         app.schedule.add_system_to_set(
             Phase::PreRender,
@@ -201,7 +201,7 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
-        // ExtractInstanceBuffer runs in Render3DPlugin's PreRender wave;
+        // ExtractInstanceBuffer runs in RenderPlugin3D's PreRender wave;
         // PrepareInstanceBuffer must observe its CPU-side output before any
         // render pass executes.
         app.schedule.configure_set_order(

@@ -54,7 +54,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
-fn scene_node(name: &str, transform_3d: Option<acacia_node::Transform3DData>) -> NodeData {
+fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) -> NodeData {
     NodeData {
         id: Uuid::new_v4(),
         name: name.to_string(),
@@ -91,7 +91,7 @@ fn apply_timeline_sample_patches_only_named_components() {
         nodes: vec![
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -134,7 +134,7 @@ fn apply_timeline_sample_skips_ambiguous_names() {
         nodes: vec![
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -142,7 +142,7 @@ fn apply_timeline_sample_skips_ambiguous_names() {
             ),
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [5.0, 5.0, 5.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],

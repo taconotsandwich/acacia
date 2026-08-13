@@ -9,7 +9,7 @@ use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
 use acacia_node::file::{SerializedReferenceEntry, SerializedReferenceTable};
 use acacia_node::{
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeError, NodeFile,
-    NodeHeader, NodeSettings, SerializeFn, Transform2DData, Transform3DData,
+    NodeHeader, NodeSettings, SerializeFn, TransformData2D, TransformData3D,
 };
 use acacia_script_cs::field_map::FieldMapResource;
 use acacia_scripting_core::field_map::{
@@ -169,7 +169,7 @@ fn single_root_node_file(name: &str) -> NodeFile {
             order: 0,
             parent: None,
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: Table::new(),
             scripts: Table::new(),

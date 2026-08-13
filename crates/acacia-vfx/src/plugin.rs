@@ -139,7 +139,7 @@ impl Plugin for VfxPlugin {
 
 /// Plugin that wires the CPU particle *rendering* path into the engine.
 ///
-/// Mirrors `acacia_render2d::Render2DPlugin`: it adds
+/// Mirrors `acacia_render2d::RenderPlugin2D`: it adds
 /// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
 /// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and

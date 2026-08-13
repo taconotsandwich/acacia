@@ -1,5 +1,5 @@
 use super::*;
-use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
 use crate::state::test_project_import::publish_node_artifact;
@@ -18,7 +18,7 @@ fn test_node_file(root_name: &str) -> NodeFile {
             order: 0,
             parent: None,
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),

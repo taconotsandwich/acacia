@@ -47,7 +47,7 @@ impl ViewportRenderer {
         // profiler panel reads `ProfilerStateRes` back each tick, the same way
         // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.
         app.add_plugin(ProfilerPlugin);
-        // Camera3D is registered by Render3DPlugin and GlobalTransform3D by the
+        // Camera3D is registered by RenderPlugin3D and GlobalTransform3D by the
         // preview app; both registrations are idempotent.
         app.world.register_component::<Camera3D>("Camera3D");
         app.world

@@ -12,7 +12,7 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use acacia_light3d::luminous_power;
-use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
@@ -57,7 +57,7 @@ pub(crate) fn build_node_file(
         // The canonical node format requires `dimension` on every node;
         // imported model content is always 3D.
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),
         scripts: acacia_binary::Table::new(),
@@ -487,8 +487,8 @@ fn stable_component_payload(
     ))
 }
 
-fn transform_data(transform: ModelTransform) -> Transform3DData {
-    Transform3DData {
+fn transform_data(transform: ModelTransform) -> TransformData3D {
+    TransformData3D {
         position: transform.position,
         rotation: transform.rotation,
         scale: transform.scale,

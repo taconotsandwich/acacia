@@ -1,6 +1,6 @@
 use acacia_node::{
     node_instance::OverrideDelta, script_table_enabled, NodeData, NodeDimension,
-    SerializedReferenceTable, Transform2DData, Transform3DData,
+    SerializedReferenceTable, TransformData2D, TransformData3D,
 };
 use uuid::Uuid;
 
@@ -40,7 +40,7 @@ pub struct Node {
     pub position: [f32; 3],
     pub rotation: [f32; 4],
     pub scale: [f32; 3],
-    pub transform_2d: Option<Transform2DData>,
+    pub transform_2d: Option<TransformData2D>,
     pub components: acacia_binary::Table,
     pub scripts: acacia_binary::Table,
     pub refs: SerializedReferenceTable,
@@ -152,7 +152,7 @@ impl Node {
     /// `transform_3d` fields are left at identity; the in-memory viewport reload
     /// keys dimension on `transform_2d` and never reads them for a 2D node.
     /// Marks the node [`NodeDimension::D2`].
-    pub fn with_transform_2d(mut self, transform_2d: Transform2DData) -> Self {
+    pub fn with_transform_2d(mut self, transform_2d: TransformData2D) -> Self {
         self.transform_2d = Some(transform_2d);
         self.dimension = NodeDimension::D2;
         self.refresh_inspector_fields();
@@ -213,7 +213,7 @@ impl Node {
         // the serialized file is `format_version = 1` authoritative.
         let dimension = self.dimension;
         let transform_3d = match dimension {
-            NodeDimension::D3 => Some(Transform3DData {
+            NodeDimension::D3 => Some(TransformData3D {
                 position: self.position,
                 rotation: self.rotation,
                 scale: self.scale,

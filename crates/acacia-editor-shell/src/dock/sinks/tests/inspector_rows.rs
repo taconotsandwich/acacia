@@ -313,11 +313,11 @@ fn selected_plain_node_flattens_visible_transform_rows() {
 /// upgrade keys on the channel count, so it never clobbers the 2D rows.
 #[test]
 fn selected_2d_node_keeps_native_2d_transform_widgets() {
-    use acacia_node::Transform2DData;
+    use acacia_node::TransformData2D;
 
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Sprite", None, 0).with_transform_2d(
-        Transform2DData {
+        TransformData2D {
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],

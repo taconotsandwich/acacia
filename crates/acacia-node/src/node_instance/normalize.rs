@@ -47,9 +47,9 @@ pub(super) use acacia_scripting_core::field_map::{
 
 pub(super) use crate::error::NodeError;
 #[cfg(feature = "dimension-2d")]
-pub(super) use crate::file::Transform2DData;
+pub(super) use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub(super) use crate::file::Transform3DData;
+pub(super) use crate::file::TransformData3D;
 pub(super) use crate::file::{NodeData, NodeFile};
 pub(super) use crate::load::{resolve_added_node_dimension, topological_sort};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

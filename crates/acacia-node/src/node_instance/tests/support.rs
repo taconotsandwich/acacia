@@ -25,7 +25,7 @@ pub(super) fn node(id: u128, name: &str, parent: Option<u128>) -> NodeData {
         #[cfg(not(feature = "dimension-3d"))]
         dimension: Some("general".to_string()),
         #[cfg(feature = "dimension-3d")]
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         #[cfg(feature = "dimension-2d")]
         transform_2d: None,
         components: acacia_binary::Table::new(),

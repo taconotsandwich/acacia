@@ -195,7 +195,7 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     world.insert_resource(upload_state);
 }
 
-/// Helper to register the prepare system. Called from `Render2DPlugin`.
+/// Helper to register the prepare system. Called from `RenderPlugin2D`.
 /// Must be registered *after* `register_lazy_init_system` so the resource
 /// dependency order is right.
 pub(crate) fn register_view_uniform_system(app: &mut acacia_app::App) {

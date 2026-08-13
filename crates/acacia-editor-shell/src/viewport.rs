@@ -101,7 +101,7 @@ use acacia_gizmos::GizmoTool;
 #[cfg(test)]
 use acacia_gpu_test_support::{gpu_action_or_skip, GpuProbeFailure, GpuProbeFailureClass};
 #[cfg(test)]
-use acacia_node::{Transform2DData, Transform3DData};
+use acacia_node::{TransformData2D, TransformData3D};
 use acacia_render::config::{apply_authored_pipeline, PipelineConfig};
 use acacia_render::frame_target::FrameTarget;
 #[cfg(test)]

@@ -4,7 +4,7 @@
 //! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
 //! is `acacia-animation2d`'s `Animation2DPlugin`.
 //!
-//! Data-only. GPU rendering is the responsibility of `Render2DPlugin`
+//! Data-only. GPU rendering is the responsibility of `RenderPlugin2D`
 //! (in `crate::render_plugin`); headless / server builds skip that plugin.
 
 use acacia_app::{App, Plugin};

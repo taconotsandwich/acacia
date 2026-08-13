@@ -4,7 +4,7 @@
 //! Bootstrapped lazily by `prepare_sprite_render_resources_system` during
 //! `Phase::PreRender`. When the system runs without `GpuDevice` present
 //! (e.g. headless tests that don't init the GPU) it's a silent no-op, so
-//! `Render2DPlugin` is safe to bundle into every render2d build.
+//! `RenderPlugin2D` is safe to bundle into every render2d build.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -323,7 +323,7 @@ impl SpriteRenderResources {
 /// the cache is fresh — a single `matches()` check after the initial probe.
 ///
 /// Format selection: prefers the active `FrameTarget` format (the swapchain
-/// on a windowed runtime) so a 2D-only pipeline whose `Render2DFeature`
+/// on a windowed runtime) so a 2D-only pipeline whose `RenderFeature2D`
 /// writes to `"swapchain"` ends up with a pipeline matching the actual color
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
@@ -459,7 +459,7 @@ fn create_default_normal_texture(
     Ok(handle)
 }
 
-/// Helper to register the lazy-init system. Called from `Render2DPlugin`.
+/// Helper to register the lazy-init system. Called from `RenderPlugin2D`.
 ///
 /// Runs in `Phase::EarlyUpdate` (before `PreRender` where the render-graph
 /// compile happens) so the resource is in place before any sprite feature
@@ -475,7 +475,7 @@ pub(crate) fn register_lazy_init_system(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render_feature::Render2DFeature;
+    use crate::render_feature::RenderFeature2D;
     use acacia_ecs::World;
 
     #[test]
@@ -494,7 +494,7 @@ mod tests {
             ..RenderTargetSettings::default()
         };
         let mut pipeline = RenderPipeline::new();
-        pipeline.add_feature(Box::new(Render2DFeature::with_target(SPRITE_COLOR_TARGET)));
+        pipeline.add_feature(Box::new(RenderFeature2D::with_target(SPRITE_COLOR_TARGET)));
         world.insert_resource(pipeline);
 
         assert_eq!(

@@ -9,7 +9,7 @@ pub(super) fn add_renderer_plugin(app: &mut App, config: &RuntimeConfig) {
     if config.has_rendering() {
         #[cfg(feature = "acacia-render3d")]
         if config.has_package("acacia-render3d") {
-            app.add_plugin(acacia_render3d::Render3DPlugin);
+            app.add_plugin(acacia_render3d::RenderPlugin3D);
             return;
         }
         app.add_plugin(acacia_render::RenderCorePlugin);

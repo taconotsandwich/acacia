@@ -106,7 +106,7 @@ impl Plugin for LightPlugin2D {
         try_init_gpu(app);
 
         // Render feature registration (no-op when RenderPipeline is absent, e.g.
-        // headless builds). Mirrors Render2DPlugin at
+        // headless builds). Mirrors RenderPlugin2D at
         // `crates/acacia-render2d/src/render_plugin.rs:24-31`. The shadow pass
         // must register before the light pass so the graph topology orders
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.

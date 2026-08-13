@@ -83,7 +83,7 @@ fn transform_preview_commits_2d_node_as_transform2d() {
         "Player",
         NodeDimension::D2,
     )
-    .with_transform_2d(Transform2DData::default())]);
+    .with_transform_2d(TransformData2D::default())]);
     state.select_node(&node_id);
     let pre_drag_undo_label = state.snapshot().undo_label;
 
@@ -119,7 +119,7 @@ fn transform_preview_commits_2d_node_as_transform2d() {
     state.undo();
 
     let reverted = state.nodes[0].transform_2d.clone().expect("2D transform");
-    assert_eq!(reverted, Transform2DData::default());
+    assert_eq!(reverted, TransformData2D::default());
     assert_eq!(state.snapshot().undo_label, pre_drag_undo_label);
 }
 

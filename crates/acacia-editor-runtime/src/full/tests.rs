@@ -65,11 +65,11 @@ fn two_root_world() -> NodeFile {
 /// Inspector writes.
 #[cfg(feature = "editor-package-acacia-render3d")]
 fn render3d_authoring_world() -> NodeFile {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
 
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_render3d::Render3DPlugin);
+    app.add_plugin(acacia_render3d::RenderPlugin3D);
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world
         .add_component(entity, acacia_render3d::Camera3D::default());
@@ -114,7 +114,7 @@ fn render3d_authoring_world() -> NodeFile {
             order: 0,
             parent: None,
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
             scripts: acacia_binary::Table::new(),
@@ -126,7 +126,7 @@ fn render3d_authoring_world() -> NodeFile {
 }
 
 fn authored_script_world() -> NodeFile {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
 
     let mut scripts = acacia_binary::Table::new();
     scripts.insert(
@@ -146,7 +146,7 @@ fn authored_script_world() -> NodeFile {
             order: 0,
             parent: None,
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts,

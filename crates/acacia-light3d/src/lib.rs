@@ -37,7 +37,7 @@ use acacia_node::NodeComponentRegistry;
 
 /// Registers 3D light components and their node serialization descriptors.
 ///
-/// `Render3DPlugin` installs this plugin as part of the full render stack. Add
+/// `RenderPlugin3D` installs this plugin as part of the full render stack. Add
 /// it directly when a headless/tooling world wants light authoring components
 /// without the render graph.
 pub struct LightPlugin3D;

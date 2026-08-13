@@ -384,10 +384,10 @@ pub struct NodeData {
     /// rejects a table that disagrees with it.
     #[cfg(feature = "dimension-3d")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub transform_3d: Option<Transform3DData>,
+    pub transform_3d: Option<TransformData3D>,
     #[cfg(feature = "dimension-2d")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub transform_2d: Option<Transform2DData>,
+    pub transform_2d: Option<TransformData2D>,
     #[serde(default, skip_serializing_if = "acacia_binary::Table::is_empty")]
     pub components: acacia_binary::Table,
     /// Per-script field values (e.g., `[node.scripts.MyGame.EnemyAI]` with named fields).
@@ -407,7 +407,7 @@ pub struct NodeData {
 #[derive(Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
-pub struct Transform3DData {
+pub struct TransformData3D {
     #[serde(default = "default_position")]
     pub position: [f32; 3],
     #[serde(default = "default_rotation")]
@@ -417,7 +417,7 @@ pub struct Transform3DData {
 }
 
 #[cfg(feature = "dimension-3d")]
-impl Default for Transform3DData {
+impl Default for TransformData3D {
     fn default() -> Self {
         Self {
             position: default_position(),
@@ -445,7 +445,7 @@ fn default_scale() -> [f32; 3] {
 #[derive(Deserialize, Debug, Clone, PartialEq)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(deny_unknown_fields)]
-pub struct Transform2DData {
+pub struct TransformData2D {
     #[serde(default = "default_position_2d")]
     pub position: [f32; 2],
     /// Rotation in radians (on the wire; Rust uses radians, C# wrappers convert to degrees).
@@ -456,7 +456,7 @@ pub struct Transform2DData {
 }
 
 #[cfg(feature = "dimension-2d")]
-impl Default for Transform2DData {
+impl Default for TransformData2D {
     fn default() -> Self {
         Self {
             position: default_position_2d(),

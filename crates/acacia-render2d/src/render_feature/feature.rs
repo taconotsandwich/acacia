@@ -2,14 +2,14 @@
 pub const RENDER2D_FEATURE_ID: &str = "acacia::render2d";
 
 /// The shared 2D render feature. Sprites are native to this crate; optional
-/// packages contribute additional draws through [`Render2DDrawRegistry`].
-pub struct Render2DFeature {
+/// packages contribute additional draws through [`RenderDrawRegistry2D`].
+pub struct RenderFeature2D {
     /// Graph resource the pass writes its color attachment into. Defaults to
     /// the swapchain. Use [`Self::with_target`] for an HDR/LDR intermediate.
     pub target: std::borrow::Cow<'static, str>,
 }
 
-impl Default for Render2DFeature {
+impl Default for RenderFeature2D {
     fn default() -> Self {
         Self {
             target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
@@ -17,7 +17,7 @@ impl Default for Render2DFeature {
     }
 }
 
-impl Render2DFeature {
+impl RenderFeature2D {
     pub fn new() -> Self {
         Self::default()
     }
@@ -56,13 +56,13 @@ fn sprite_matches_batch(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct OrderedRender2DDraw {
+struct OrderedRenderDraw2D {
     sort_key: u64,
-    kind: OrderedRender2DDrawKind,
+    kind: OrderedRenderDrawKind2D,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum OrderedRender2DDrawKind {
+enum OrderedRenderDrawKind2D {
     Contributor {
         contributor_index: usize,
         item_index: usize,
@@ -76,7 +76,7 @@ enum OrderedRender2DDrawKind {
 fn collect_sprite_batches(
     sprites: &[CollectedSprite],
     lit: bool,
-    output: &mut Vec<OrderedRender2DDraw>,
+    output: &mut Vec<OrderedRenderDraw2D>,
 ) {
     let mut batch_start = 0usize;
     while batch_start < sprites.len() {
@@ -95,9 +95,9 @@ fn collect_sprite_batches(
         {
             batch_end += 1;
         }
-        output.push(OrderedRender2DDraw {
+        output.push(OrderedRenderDraw2D {
             sort_key: current_sort_key,
-            kind: OrderedRender2DDrawKind::SpriteBatch {
+            kind: OrderedRenderDrawKind2D::SpriteBatch {
                 start: batch_start,
                 end: batch_end,
             },
@@ -123,7 +123,7 @@ fn render2d_target_format(
     settings.hdr_format
 }
 
-impl RenderFeature for Render2DFeature {
+impl RenderFeature for RenderFeature2D {
     fn id(&self) -> &'static str {
         RENDER2D_FEATURE_ID
     }
@@ -179,7 +179,7 @@ impl RenderFeature for Render2DFeature {
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::frame_prep::SpritePreparedFrame;
 
-                let registry = world.get_resource::<Render2DDrawRegistry>();
+                let registry = world.get_resource::<RenderDrawRegistry2D>();
                 let prepared = world.get_resource::<SpritePreparedFrame>();
                 let mut ordered = Vec::new();
                 let mut contributed = Vec::new();
@@ -188,9 +188,9 @@ impl RenderFeature for Render2DFeature {
                     for (contributor_index, contributor) in registry.iter().enumerate() {
                         contributed.clear();
                         contributor.collect(world, &mut contributed);
-                        ordered.extend(contributed.iter().map(|draw| OrderedRender2DDraw {
+                        ordered.extend(contributed.iter().map(|draw| OrderedRenderDraw2D {
                             sort_key: draw.sort_key,
-                            kind: OrderedRender2DDrawKind::Contributor {
+                            kind: OrderedRenderDrawKind2D::Contributor {
                                 contributor_index,
                                 item_index: draw.item_index,
                             },
@@ -212,7 +212,7 @@ impl RenderFeature for Render2DFeature {
                 let pass = context.pass();
                 for draw in ordered {
                     match draw.kind {
-                        OrderedRender2DDrawKind::Contributor {
+                        OrderedRenderDrawKind2D::Contributor {
                             contributor_index,
                             item_index,
                         } => {
@@ -230,7 +230,7 @@ impl RenderFeature for Render2DFeature {
                                 lit,
                             );
                         }
-                        OrderedRender2DDrawKind::SpriteBatch { start, end } => {
+                        OrderedRenderDrawKind2D::SpriteBatch { start, end } => {
                             submit_sprite_batch(
                                 world,
                                 pass,

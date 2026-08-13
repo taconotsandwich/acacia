@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_node::Transform2DData;
+use acacia_node::TransformData2D;
 
 use super::{EditorStateError, Node, MAX_NODE_NAME_LEN};
 
@@ -124,9 +124,9 @@ pub(super) fn transform_2d_from_transform_3d(
     position: [f32; 3],
     rotation: [f32; 4],
     scale: [f32; 3],
-) -> Transform2DData {
+) -> TransformData2D {
     let [_qx, _qy, qz, qw] = rotation;
-    Transform2DData {
+    TransformData2D {
         position: [position[0], position[1]],
         rotation: 2.0 * qz.atan2(qw),
         scale: [scale[0], scale[1]],
@@ -135,7 +135,7 @@ pub(super) fn transform_2d_from_transform_3d(
 
 /// Lift a 2D transform back into the 3D wire shape the protocol speaks.
 pub(super) fn transform_3d_from_transform_2d(
-    transform: &Transform2DData,
+    transform: &TransformData2D,
 ) -> ([f32; 3], [f32; 4], [f32; 3]) {
     let half = transform.rotation * 0.5;
     (
@@ -165,7 +165,7 @@ pub(super) fn validate_node_transform(node: &Node) -> Result<(), EditorStateErro
 
 pub(super) fn validate_node_transform_2d(
     node_id: &str,
-    transform: &Transform2DData,
+    transform: &TransformData2D,
 ) -> Result<(), EditorStateError> {
     validate_finite_vec(node_id, "position", &transform.position)?;
     validate_finite_vec(node_id, "scale", &transform.scale)?;

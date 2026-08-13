@@ -50,7 +50,7 @@ pub use node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor,
     register_skinned_mesh_renderer_descriptor,
 };
-pub use plugin::Render3DPlugin;
+pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer};
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;

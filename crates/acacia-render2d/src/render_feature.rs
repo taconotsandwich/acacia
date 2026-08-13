@@ -52,8 +52,8 @@ use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
 
 mod contributor;
 pub use contributor::{
-    CollectRender2DDraws, Render2DDraw, Render2DDrawContributor, Render2DDrawRegistry,
-    SubmitRender2DDraw,
+    CollectRenderDraws2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D,
+    SubmitRenderDraw2D,
 };
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
@@ -289,7 +289,7 @@ pub(crate) fn collect_sprites_into(
             let order_override = if has_ysort && has_iso {
                 // Mutually exclusive: log once, prefer YSort.
                 tracing::error!(
-                    "Render2DFeature: entity has both YSort and IsometricSort; preferring YSort"
+                    "RenderFeature2D: entity has both YSort and IsometricSort; preferring YSort"
                 );
                 Some(clamp_to_i16(-transform.position.y * y_sort_scale))
             } else if has_ysort {

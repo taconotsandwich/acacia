@@ -1,4 +1,4 @@
-use acacia_node::Transform2DData;
+use acacia_node::TransformData2D;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
@@ -343,7 +343,7 @@ impl EditorState {
             NodeDimension::D2 => {}
         }
 
-        let transform_2d = Transform2DData {
+        let transform_2d = TransformData2D {
             position,
             rotation,
             scale,

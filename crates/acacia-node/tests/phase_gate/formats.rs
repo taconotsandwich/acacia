@@ -150,7 +150,7 @@ fn reference_tree_toml_snapshot() {
                 order: 0,
                 parent: None,
                 dimension: Some("3d".to_string()),
-                transform_3d: Some(Transform3DData {
+                transform_3d: Some(TransformData3D {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -168,7 +168,7 @@ fn reference_tree_toml_snapshot() {
                 order: 0,
                 parent: Some(root_uuid),
                 dimension: Some("3d".to_string()),
-                transform_3d: Some(Transform3DData {
+                transform_3d: Some(TransformData3D {
                     position: [0.0, 1.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],

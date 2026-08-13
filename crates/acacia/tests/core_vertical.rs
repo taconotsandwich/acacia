@@ -13,7 +13,7 @@ use acacia::physics3d::{
     Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
 };
 use acacia::render::{RenderGraph, RenderPipeline};
-use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin};
+use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 // Authoring-only round-trip helpers: the facade surface has no `authoring`
 // feature, so the save/load symbols come from the dev-dep built with it.
 use acacia_node::{load_node_into_world, save_world_node, to_toml_string};
@@ -22,7 +22,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
-    app.add_plugin(Render3DPlugin);
+    app.add_plugin(RenderPlugin3D);
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);

@@ -440,7 +440,7 @@ fn upload_sprite_normal_map(
     }
 }
 
-/// Plugin registration helper used by `Render2DPlugin`.
+/// Plugin registration helper used by `RenderPlugin2D`.
 pub(crate) fn register_atlas_upload_system(app: &mut App) {
     if app.world.get_resource::<SpriteAtlasTextures>().is_none() {
         app.add_resource(SpriteAtlasTextures::new());

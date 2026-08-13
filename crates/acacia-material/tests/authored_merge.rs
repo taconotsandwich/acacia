@@ -94,7 +94,7 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
@@ -373,7 +373,7 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -426,7 +426,7 @@ enabled = true
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -470,7 +470,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
     // light2d) whose authored 2D renderer lists render2d and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (Render2DFeature::default), matching the real 2D runtime's overlay flavor
+    // (RenderFeature2D::default), matching the real 2D runtime's overlay flavor
     // (UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
     // exists in a 2D-only player, so a render2d reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
@@ -478,7 +478,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::default()));
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));

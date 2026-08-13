@@ -7,7 +7,7 @@ use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNode
 use acacia_node::file::{decode_component_fields, try_decode_component_payload};
 use acacia_node::{
     expand_instance, normalize_node_data_script_fields, normalize_node_file_script_fields,
-    NodeDimension, NodeError, NodeFile, NodeInstanceResolver, Transform2DData,
+    NodeDimension, NodeError, NodeFile, NodeInstanceResolver, TransformData2D,
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 
@@ -44,7 +44,7 @@ pub(super) struct ExpansionMeta {
     pub(super) source_baseline_position: [f32; 3],
     pub(super) source_baseline_rotation: [f32; 4],
     pub(super) source_baseline_scale: [f32; 3],
-    pub(super) source_baseline_transform_2d: Option<Transform2DData>,
+    pub(super) source_baseline_transform_2d: Option<TransformData2D>,
     /// The node_asset source path the instance references.
     pub(super) source_path: String,
 }

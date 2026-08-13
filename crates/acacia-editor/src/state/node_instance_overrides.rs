@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_node::file::COMPONENT_FIELDS_FIELD;
 use acacia_node::node_instance::{OverrideDelta, OVERRIDE_SCHEMA};
-use acacia_node::{NodeFile, Transform2DData, Transform3DData};
+use acacia_node::{NodeFile, TransformData2D, TransformData3D};
 use uuid::Uuid;
 
 use super::EditorStateError;
@@ -234,7 +234,7 @@ pub(super) fn transform_3d_override_table(
     table
 }
 
-pub(super) fn transform_2d_override_table(transform: &Transform2DData) -> acacia_binary::Table {
+pub(super) fn transform_2d_override_table(transform: &TransformData2D) -> acacia_binary::Table {
     let mut table = acacia_binary::Table::new();
     table.insert(
         "position".to_string(),
@@ -636,7 +636,7 @@ fn apply_removed_nodes(node_asset: &mut NodeFile, structural: &acacia_binary::Ta
 }
 
 fn apply_transform_3d_table(
-    transform: &mut Option<Transform3DData>,
+    transform: &mut Option<TransformData3D>,
     delta: &acacia_binary::Table,
 ) -> Result<(), String> {
     let mut next = transform.clone().unwrap_or_default();
@@ -654,7 +654,7 @@ fn apply_transform_3d_table(
 }
 
 fn apply_transform_2d_table(
-    transform: &mut Option<Transform2DData>,
+    transform: &mut Option<TransformData2D>,
     delta: &acacia_binary::Table,
 ) -> Result<(), String> {
     let mut next = transform.clone().unwrap_or_default();

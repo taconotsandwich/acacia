@@ -73,11 +73,11 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     // The 3D counterpart of the `acacia-render2d` branch below: register the 3D
     // components and their `.node` descriptors so an authored Camera3D or
     // DirectionalLight3D survives canonicalization instead of being dropped.
-    // `Render3DPlugin` is data-only -- its PreRender systems early-return
+    // `RenderPlugin3D` is data-only -- its PreRender systems early-return
     // without a GPU device, so the physics and scripting backends can install it.
     #[cfg(feature = "editor-package-acacia-render3d")]
     if packages.contains("acacia-render3d") {
-        _app.add_plugin(acacia_render3d::Render3DPlugin);
+        _app.add_plugin(acacia_render3d::RenderPlugin3D);
     }
     #[cfg(feature = "editor-package-acacia-compute")]
     if packages.contains("acacia-compute") {

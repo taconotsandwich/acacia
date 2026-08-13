@@ -4,9 +4,9 @@ use super::types::*;
 #[derive(Clone, Default)]
 struct RootTransforms {
     #[cfg(feature = "dimension-3d")]
-    transform_3d: Transform3DData,
+    transform_3d: TransformData3D,
     #[cfg(feature = "dimension-2d")]
-    transform_2d: Option<Transform2DData>,
+    transform_2d: Option<TransformData2D>,
 }
 
 /// Provenance for one top-level instance after expansion: which expanded
@@ -522,7 +522,7 @@ fn merge_scripts_section(base: &mut acacia_binary::Table, overlay: &acacia_binar
 }
 
 #[cfg(feature = "dimension-3d")]
-fn apply_transform_3d_delta(base: &mut Transform3DData, delta: &acacia_binary::Table) {
+fn apply_transform_3d_delta(base: &mut TransformData3D, delta: &acacia_binary::Table) {
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<3>) {
         base.position = p;
     }
@@ -535,7 +535,7 @@ fn apply_transform_3d_delta(base: &mut Transform3DData, delta: &acacia_binary::T
 }
 
 #[cfg(feature = "dimension-2d")]
-fn apply_transform_2d_delta(base: &mut Transform2DData, delta: &acacia_binary::Table) {
+fn apply_transform_2d_delta(base: &mut TransformData2D, delta: &acacia_binary::Table) {
     if let Some(p) = delta.get("position").and_then(toml_f32_array::<2>) {
         base.position = p;
     }

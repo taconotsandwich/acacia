@@ -10,7 +10,7 @@ use acacia_core::AssetId;
 use acacia_material::MaterialStore;
 use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
 use acacia_node::{
-    remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData,
+    remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D,
 };
 use acacia_render3d::components::{MeshFilter, MeshRenderer};
 use uuid::Uuid;
@@ -182,7 +182,7 @@ fn node_3d(
         order: 0,
         parent: parent.map(Uuid::from_u128),
         dimension: Some("3d".to_string()),
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components,
         scripts: acacia_binary::Table::new(),
@@ -206,9 +206,9 @@ fn canonical_crate_fragment(
         Some(CRATE_SOURCE_ID),
         canonical_mesh_components(knob_mesh, knob_material),
     );
-    knob.transform_3d = Some(Transform3DData {
+    knob.transform_3d = Some(TransformData3D {
         position: [0.0, 1.0, 0.0],
-        ..Transform3DData::default()
+        ..TransformData3D::default()
     });
     NodeFile {
         header: NodeHeader {

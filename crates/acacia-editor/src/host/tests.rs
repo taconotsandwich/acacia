@@ -177,7 +177,7 @@ fn test_node_2d(id: uuid::Uuid, name: &str, position: [f32; 2]) -> acacia_node::
         parent: None,
         dimension: Some("2d".to_string()),
         transform_3d: None,
-        transform_2d: Some(acacia_node::Transform2DData {
+        transform_2d: Some(acacia_node::TransformData2D {
             position,
             rotation: 0.0,
             scale: [1.0, 1.0],
@@ -197,7 +197,7 @@ fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::
         order: 0,
         parent: None,
         dimension: Some("3d".to_string()),
-        transform_3d: Some(acacia_node::Transform3DData {
+        transform_3d: Some(acacia_node::TransformData3D {
             position,
             rotation: [0.0, 0.0, 0.0, 1.0],
             scale: [1.0, 1.0, 1.0],

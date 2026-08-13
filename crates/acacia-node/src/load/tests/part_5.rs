@@ -38,7 +38,7 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
             parent: None,
             dimension: Some("3d".into()),
             #[cfg(feature = "dimension-3d")]
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),

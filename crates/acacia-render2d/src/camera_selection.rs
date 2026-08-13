@@ -21,11 +21,11 @@ pub(crate) fn compare_camera2d_candidates(
         .then_with(|| right_entity.index().cmp(&left_entity.index()))
 }
 
-struct Camera2DSelector<T> {
+struct CameraSelector2D<T> {
     selected: Option<(Entity, Camera2D, T)>,
 }
 
-impl<T> Camera2DSelector<T> {
+impl<T> CameraSelector2D<T> {
     fn consider(&mut self, entity: Entity, camera: Camera2D, value: T) {
         if !camera.enabled {
             return;
@@ -53,7 +53,7 @@ impl<T> Camera2DSelector<T> {
 pub fn select_active_camera2d<T>(
     candidates: impl IntoIterator<Item = (Entity, Camera2D, T)>,
 ) -> Option<(Entity, Camera2D, T)> {
-    let mut selector = Camera2DSelector { selected: None };
+    let mut selector = CameraSelector2D { selected: None };
     for (entity, camera, value) in candidates {
         selector.consider(entity, camera, value);
     }
@@ -62,7 +62,7 @@ pub fn select_active_camera2d<T>(
 
 /// Select the active enabled `Camera2D`, without requiring a transform.
 pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
-    let mut selector = Camera2DSelector { selected: None };
+    let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D), ()>(|(entity, camera)| {
         selector.consider(entity, *camera, ());
     });
@@ -75,7 +75,7 @@ pub fn active_camera2d(world: &World) -> Option<(Entity, Camera2D)> {
 pub fn active_camera2d_with_transform(
     world: &World,
 ) -> Option<(Entity, Camera2D, GlobalTransform2D)> {
-    let mut selector = Camera2DSelector { selected: None };
+    let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &GlobalTransform2D), ()>(
         |(entity, camera, transform)| selector.consider(entity, *camera, *transform),
     );

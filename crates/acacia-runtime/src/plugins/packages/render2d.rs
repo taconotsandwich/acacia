@@ -11,7 +11,7 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
         if config.has_package("acacia-light2d") {
             app.add_plugin(acacia_light2d::LightPlugin2D);
         }
-        app.add_plugin(acacia_render2d::Render2DPlugin);
+        app.add_plugin(acacia_render2d::RenderPlugin2D);
         #[cfg(feature = "acacia-tilemap")]
         if config.has_package("acacia-tilemap") {
             app.add_plugin(acacia_tilemap::TilemapRenderPlugin);

@@ -4,7 +4,7 @@ use acacia_asset::{hash_bytes, ImportRecord, ImportTarget, ManifestOutput, Proje
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_mesh::{cube_mesh, encode_mesh};
-use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -199,7 +199,7 @@ fn node_3d(
     name: &str,
     order: i32,
     parent: Option<Uuid>,
-    transform: Transform3DData,
+    transform: TransformData3D,
     components: Table,
 ) -> NodeData {
     NodeData {
@@ -266,7 +266,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "Root",
                 0,
                 None,
-                Transform3DData::default(),
+                TransformData3D::default(),
                 Table::new(),
             ),
             node_3d(
@@ -274,10 +274,10 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "Camera",
                 0,
                 Some(root_id),
-                Transform3DData {
+                TransformData3D {
                     position: [0.0, 0.0, 4.0],
                     rotation: [0.0, 1.0, 0.0, 0.0],
-                    ..Transform3DData::default()
+                    ..TransformData3D::default()
                 },
                 camera,
             ),
@@ -286,9 +286,9 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "LitCube",
                 1,
                 Some(root_id),
-                Transform3DData {
+                TransformData3D {
                     position: [-1.2, 0.0, 0.0],
-                    ..Transform3DData::default()
+                    ..TransformData3D::default()
                 },
                 mesh_components(PBR_MATERIAL_ASSET_ID),
             ),
@@ -297,9 +297,9 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "UnlitCube",
                 2,
                 Some(root_id),
-                Transform3DData {
+                TransformData3D {
                     position: [1.2, 0.0, 0.0],
-                    ..Transform3DData::default()
+                    ..TransformData3D::default()
                 },
                 mesh_components(UNLIT_MATERIAL_ASSET_ID),
             ),
@@ -308,9 +308,9 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "Sun",
                 3,
                 Some(root_id),
-                Transform3DData {
+                TransformData3D {
                     rotation: [0.0, 1.0, 0.0, 0.0],
-                    ..Transform3DData::default()
+                    ..TransformData3D::default()
                 },
                 directional_light,
             ),
@@ -319,9 +319,9 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
                 "Bulb",
                 4,
                 Some(root_id),
-                Transform3DData {
+                TransformData3D {
                     position: [-1.2, 0.0, 2.0],
-                    ..Transform3DData::default()
+                    ..TransformData3D::default()
                 },
                 point_light,
             ),
