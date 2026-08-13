@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn readback_ffi_gpu_path_roundtrips_unaligned_buffer() {
-        let Some(gpu) = acacia_gpu_test_support::linked_gpu().cloned() else {
+        let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
             return;
         };
         let mut world = setup_world();

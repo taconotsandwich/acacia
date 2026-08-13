@@ -145,17 +145,17 @@ mod tests {
         let samplers = SamplerCache::new();
         let mut store = BindGroupStore::new();
         let buffer = buffers.create(
-            gpu,
+            &gpu,
             &BufferDescriptor {
                 label: "uniform",
                 size: 64,
                 usage: BufferUsages::UNIFORM,
             },
         );
-        let layout = store.create_layout(gpu, &layout_descriptor());
+        let layout = store.create_layout(&gpu, &layout_descriptor());
         assert!(store
             .create_group(
-                gpu,
+                &gpu,
                 layout,
                 &[BindGroupEntry::Buffer {
                     binding: 0,
@@ -176,7 +176,7 @@ mod tests {
         let samplers = SamplerCache::new();
         let mut store = BindGroupStore::new();
         let buffer = buffers.create(
-            gpu,
+            &gpu,
             &BufferDescriptor {
                 label: "temp",
                 size: 64,
@@ -184,10 +184,10 @@ mod tests {
             },
         );
         buffers.destroy(buffer).unwrap();
-        let layout = store.create_layout(gpu, &layout_descriptor());
+        let layout = store.create_layout(&gpu, &layout_descriptor());
         assert!(store
             .create_group(
-                gpu,
+                &gpu,
                 layout,
                 &[BindGroupEntry::Buffer {
                     binding: 0,

@@ -24,7 +24,7 @@ fn load_package_creates_gpu_shader_module() {
     let mut modules = ShaderModuleStore::new();
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry
-        .load_package(empty_package("main", [1, 1, 1]), gpu, &mut modules)
+        .load_package(empty_package("main", [1, 1, 1]), &gpu, &mut modules)
         .expect("baked compute shader module should load");
 
     let module = registry.get(handle).unwrap().module.expect("module handle");
@@ -48,7 +48,9 @@ fn load_package_rejects_corrupted_backend_artifact() {
         0,
     );
 
-    assert!(registry.load_package(package, gpu, &mut modules).is_err());
+    assert!(registry
+        .load_package(package, &gpu, &mut modules)
+        .is_err());
 }
 
 #[test]
@@ -60,7 +62,7 @@ fn destroy_with_modules_removes_gpu_shader_module() {
     let mut modules = ShaderModuleStore::new();
     let mut registry = ComputeShaderRegistry::new();
     let handle = registry
-        .load_package(empty_package("main", [1, 1, 1]), gpu, &mut modules)
+        .load_package(empty_package("main", [1, 1, 1]), &gpu, &mut modules)
         .unwrap();
     let module = registry.get(handle).unwrap().module.unwrap();
 

@@ -38,7 +38,7 @@ pub fn build_editor_viewport_app() -> App {
 pub(crate) fn shared_test_gpu() -> Option<GpuDevice> {
     static GPU: acacia_gpu_test_support::GpuTestHarness =
         acacia_gpu_test_support::GpuTestHarness::new();
-    GPU.get_or_probe(create_editor_gpu).cloned()
+    GPU.get_or_probe(create_editor_gpu)
 }
 
 pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {

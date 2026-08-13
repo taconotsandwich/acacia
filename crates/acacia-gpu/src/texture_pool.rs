@@ -147,7 +147,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut textures = TextureStore::new();
         let mut pool = TexturePool::new();
-        let handle = pool.acquire(&mut textures, gpu, &test_desc());
+        let handle = pool.acquire(&mut textures, &gpu, &test_desc());
         assert!(textures.view(handle).is_ok());
         assert_eq!(pool.in_use_count(), 1);
     }
@@ -157,7 +157,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut textures = TextureStore::new();
         let mut pool = TexturePool::new();
-        let handle = pool.acquire(&mut textures, gpu, &test_desc());
+        let handle = pool.acquire(&mut textures, &gpu, &test_desc());
         pool.release(handle);
         assert_eq!(pool.available_count(), 1);
         assert_eq!(pool.in_use_count(), 0);
@@ -168,9 +168,9 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut textures = TextureStore::new();
         let mut pool = TexturePool::new();
-        let h1 = pool.acquire(&mut textures, gpu, &test_desc());
+        let h1 = pool.acquire(&mut textures, &gpu, &test_desc());
         pool.release(h1);
-        let h2 = pool.acquire(&mut textures, gpu, &test_desc());
+        let h2 = pool.acquire(&mut textures, &gpu, &test_desc());
         assert_eq!(h1, h2);
     }
 
@@ -179,7 +179,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut textures = TextureStore::new();
         let mut pool = TexturePool::new();
-        let handle = pool.acquire(&mut textures, gpu, &test_desc());
+        let handle = pool.acquire(&mut textures, &gpu, &test_desc());
         pool.release(handle);
         assert_eq!(pool.available_count(), 1);
 
@@ -195,7 +195,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut textures = TextureStore::new();
         let mut pool = TexturePool::new();
-        let handle = pool.acquire(&mut textures, gpu, &test_desc());
+        let handle = pool.acquire(&mut textures, &gpu, &test_desc());
 
         for _ in 0..10 {
             pool.evict_stale(&mut textures, 3);
@@ -213,12 +213,12 @@ mod tests {
 
         let mut desc1 = test_desc();
         desc1.format = TextureFormat::Rgba8UnormSrgb;
-        let h1 = pool.acquire(&mut textures, gpu, &desc1);
+        let h1 = pool.acquire(&mut textures, &gpu, &desc1);
         pool.release(h1);
 
         let mut desc2 = test_desc();
         desc2.format = TextureFormat::Rgba16Float;
-        let h2 = pool.acquire(&mut textures, gpu, &desc2);
+        let h2 = pool.acquire(&mut textures, &gpu, &desc2);
 
         assert_ne!(h1, h2);
     }
@@ -232,13 +232,13 @@ mod tests {
         let mut desc1 = test_desc();
         desc1.format = TextureFormat::Rgba8Unorm;
         desc1.usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
-        let h1 = pool.acquire(&mut textures, gpu, &desc1);
+        let h1 = pool.acquire(&mut textures, &gpu, &desc1);
         pool.release(h1);
 
         let mut desc2 = test_desc();
         desc2.format = TextureFormat::Rgba8Unorm;
         desc2.usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC;
-        let h2 = pool.acquire(&mut textures, gpu, &desc2);
+        let h2 = pool.acquire(&mut textures, &gpu, &desc2);
 
         assert_ne!(h1, h2);
     }

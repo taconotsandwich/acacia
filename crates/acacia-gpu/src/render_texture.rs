@@ -263,9 +263,9 @@ mod tests {
         let mut reg = RenderTextureRegistry::new();
         let mut textures = TextureStore::new();
         let h = reg
-            .create_with_gpu(64, 32, RenderTextureFormat::Default, gpu, &mut textures)
+            .create_with_gpu(64, 32, RenderTextureFormat::Default, &gpu, &mut textures)
             .unwrap();
-        let target = reg.ensure_gpu_target(h, gpu, &mut textures).unwrap();
+        let target = reg.ensure_gpu_target(h, &gpu, &mut textures).unwrap();
         assert_eq!(target.width, 64);
         assert_eq!(target.height, 32);
         assert_eq!(target.format, TextureFormat::Rgba8UnormSrgb);

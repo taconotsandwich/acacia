@@ -283,7 +283,7 @@ mod tests {
         let store = BufferStore::new();
         let h = reg.create(2, 4, ComputeBufferType::Default).unwrap();
 
-        assert!(!reg.sync_gpu_to_cpu(h, gpu, &store).unwrap());
+        assert!(!reg.sync_gpu_to_cpu(h, &gpu, &store).unwrap());
     }
 
     #[test]
@@ -294,7 +294,7 @@ mod tests {
         let mut reg = ComputeBufferRegistry::new();
         let mut store = BufferStore::new();
         let h = reg.create(2, 4, ComputeBufferType::Default).unwrap();
-        assert!(reg.ensure_gpu_buffer(h, gpu, &mut store).is_some());
+        assert!(reg.ensure_gpu_buffer(h, &gpu, &mut store).is_some());
 
         let data = 7u32
             .to_le_bytes()
@@ -302,7 +302,7 @@ mod tests {
             .chain(8u32.to_le_bytes())
             .collect::<Vec<_>>();
         assert!(reg.set_data(h, &data));
-        assert!(!reg.sync_gpu_to_cpu(h, gpu, &store).unwrap());
+        assert!(!reg.sync_gpu_to_cpu(h, &gpu, &store).unwrap());
 
         assert_eq!(reg.get_data(h).unwrap(), &data[..]);
         assert!(reg.get(h).unwrap().dirty);
@@ -317,9 +317,9 @@ mod tests {
         let mut store = BufferStore::new();
         let h = reg.create(3, 1, ComputeBufferType::Raw).unwrap();
         assert!(reg.set_data(h, &[1, 2, 3]));
-        assert!(reg.ensure_gpu_buffer(h, gpu, &mut store).is_some());
+        assert!(reg.ensure_gpu_buffer(h, &gpu, &mut store).is_some());
 
-        assert!(reg.sync_gpu_to_cpu(h, gpu, &store).unwrap());
+        assert!(reg.sync_gpu_to_cpu(h, &gpu, &store).unwrap());
         assert_eq!(reg.get_data(h).unwrap(), &[1, 2, 3]);
     }
 
@@ -331,12 +331,12 @@ mod tests {
         let mut reg = ComputeBufferRegistry::new();
         let mut store = BufferStore::new();
         let h = reg.create(3, 1, ComputeBufferType::Raw).unwrap();
-        assert!(reg.ensure_gpu_buffer(h, gpu, &mut store).is_some());
+        assert!(reg.ensure_gpu_buffer(h, &gpu, &mut store).is_some());
         assert!(reg.set_data(h, &[4, 5, 6]));
 
-        assert!(reg.ensure_gpu_buffer(h, gpu, &mut store).is_some());
+        assert!(reg.ensure_gpu_buffer(h, &gpu, &mut store).is_some());
         assert!(!reg.get(h).unwrap().dirty);
-        assert!(reg.sync_gpu_to_cpu(h, gpu, &store).unwrap());
+        assert!(reg.sync_gpu_to_cpu(h, &gpu, &store).unwrap());
         assert_eq!(reg.get_data(h).unwrap(), &[4, 5, 6]);
     }
 

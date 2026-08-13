@@ -74,7 +74,7 @@ fn gpu_minimal_clear_pass() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -102,7 +102,7 @@ fn gpu_minimal_clear_pass() {
 
     assert!(graph
         .execute(
-            gpu,
+            &gpu,
             &mut pool,
             &mut buffer_pool,
             &mut textures,
@@ -128,7 +128,7 @@ fn gpu_two_pass_pipeline() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -181,7 +181,7 @@ fn gpu_two_pass_pipeline() {
 
     graph
         .execute(
-            gpu,
+            &gpu,
             &mut pool,
             &mut buffer_pool,
             &mut textures,
@@ -213,7 +213,7 @@ fn gpu_pixel_readback_proves_clear() {
     let total_bytes = (bytes_per_row * height) as u64;
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "readback_target",
             size: acacia_gpu::Extent3d {
@@ -236,7 +236,7 @@ fn gpu_pixel_readback_proves_clear() {
     let white_data = vec![0xFFu8; total_bytes as usize];
     textures
         .write(
-            gpu,
+            &gpu,
             output,
             &white_data,
             acacia_gpu::TexelCopyBufferLayout {
@@ -262,7 +262,7 @@ fn gpu_pixel_readback_proves_clear() {
     graph.set_output("output");
     graph
         .execute(
-            gpu,
+            &gpu,
             &mut pool,
             &mut buffer_pool,
             &mut textures,
@@ -274,7 +274,7 @@ fn gpu_pixel_readback_proves_clear() {
         .unwrap();
 
     let texture = textures.texture(output).unwrap();
-    let data = acacia_gpu::read_texture_rgba8(gpu, texture, width, height);
+    let data = acacia_gpu::read_texture_rgba8(&gpu, texture, width, height);
     // Color::BLACK = (r=0, g=0, b=0, a=1.0) -> RGBA8 = (0, 0, 0, 255)
     for (i, chunk) in data.chunks(4).enumerate() {
         assert_eq!(
@@ -300,7 +300,7 @@ fn gpu_orphan_pass_callback_dropped_not_invoked() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -357,7 +357,7 @@ fn gpu_orphan_pass_callback_dropped_not_invoked() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,

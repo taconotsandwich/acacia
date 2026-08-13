@@ -5,7 +5,7 @@ use acacia_gpu::{test_helpers::try_init_gpu, BufferUsages, GpuDevice};
 
 #[test]
 fn linked_backend_preserves_concurrently_recorded_packet_order() {
-    let Some(gpu) = try_init_gpu().cloned() else {
+    let Some(gpu) = try_init_gpu() else {
         return;
     };
     let backend_name = gpu.backend().name.clone();
@@ -58,7 +58,7 @@ fn linked_backend_preserves_concurrently_recorded_packet_order() {
 
 #[test]
 fn shared_device_keeps_parallel_submission_dependencies_monotonic() {
-    let Some(gpu) = try_init_gpu().cloned() else {
+    let Some(gpu) = try_init_gpu() else {
         return;
     };
     let gpu = Arc::new(gpu);

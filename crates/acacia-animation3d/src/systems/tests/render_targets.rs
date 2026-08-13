@@ -104,7 +104,7 @@ fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
-    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
     acacia_gpu_test_support::report_gpu_facts(app.world.resource::<acacia_gpu::GpuDevice>());
     app.world
         .register_component::<MorphTargetRef>("MorphTargetRef");

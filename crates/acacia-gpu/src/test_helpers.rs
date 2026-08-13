@@ -1,6 +1,5 @@
 use std::ffi::OsStr;
-use std::mem::ManuallyDrop;
-use std::sync::{Once, OnceLock};
+use std::sync::{Mutex, Once, OnceLock};
 
 use crate::{
     adapter::{self, GpuAdapterPolicyParseError},
@@ -251,7 +250,8 @@ pub fn classify_probe<T>(
 }
 
 struct AvailableGpu {
-    device: ManuallyDrop<GpuDevice>,
+    // The mutex synchronizes clones with exit teardown; Option lets the hook take the master once.
+    device: Mutex<Option<GpuDevice>>,
     facts: GpuFacts,
 }
 
@@ -263,22 +263,77 @@ pub enum GpuProbeEvidence<'a> {
 
 static GPU: OnceLock<Result<AvailableGpu, GpuProbeFailure>> = OnceLock::new();
 static REPORTED: Once = Once::new();
+static EXIT_TEARDOWNS: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
+static EXIT_HOOK: Once = Once::new();
+
+extern "C" {
+    fn atexit(callback: extern "C" fn()) -> std::os::raw::c_int;
+}
+
+pub fn register_exit_teardown(teardown: fn()) {
+    EXIT_TEARDOWNS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .push(teardown);
+    EXIT_HOOK.call_once(|| {
+        // The driver has already loaded, so libc's LIFO order runs this before its atexit teardown.
+        unsafe {
+            let _ = atexit(run_exit_teardowns);
+        }
+    });
+}
+
+extern "C" fn run_exit_teardowns() {
+    // Exit teardown must continue even when a test panic poisoned the registry mutex.
+    let teardowns: Vec<_> = EXIT_TEARDOWNS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .drain(..)
+        .collect();
+    for teardown in teardowns {
+        let _ = std::panic::catch_unwind(teardown);
+    }
+}
+
+fn drop_gpu_device() {
+    let Some(Ok(available)) = GPU.get() else {
+        return;
+    };
+    // A poisoned lock must not strand the backend device during process exit.
+    let device = available
+        .device
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .take();
+    drop(device);
+}
 
 #[must_use]
-pub fn try_init_gpu() -> Option<&'static GpuDevice> {
+pub fn try_init_gpu() -> Option<GpuDevice> {
     let requirement = gpu_requirement();
     let result = GPU.get_or_init(|| {
         GpuDevice::new_with_config(&gpu_test_graphics_config())
             .and_then(validate_gpu_test_adapter)
-            .map(|device| AvailableGpu {
-                facts: GpuFacts::from_device(&device),
-                device: ManuallyDrop::new(device),
+            .map(|device| {
+                let available = AvailableGpu {
+                    facts: GpuFacts::from_device(&device),
+                    device: Mutex::new(Some(device)),
+                };
+                register_exit_teardown(drop_gpu_device);
+                available
             })
             .map_err(|error| GpuProbeFailure::from_gpu_error(&error))
     });
     REPORTED.call_once(|| report_probe(result));
     match classify_probe(requirement, result) {
-        GpuProbeDisposition::Run => result.as_ref().ok().map(|available| &*available.device),
+        GpuProbeDisposition::Run => result.as_ref().ok().and_then(|available| {
+            // A test panic must not prevent later callers or exit teardown from reaching the master.
+            available
+                .device
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .clone()
+        }),
         GpuProbeDisposition::Skip => None,
         GpuProbeDisposition::Fail => {
             let Err(failure) = result else {

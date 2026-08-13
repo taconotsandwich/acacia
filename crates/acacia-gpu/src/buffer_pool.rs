@@ -114,7 +114,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut buffers = BufferStore::new();
         let mut pool = BufferPool::new();
-        let handle = pool.acquire(&mut buffers, gpu, &test_desc());
+        let handle = pool.acquire(&mut buffers, &gpu, &test_desc());
         assert!(buffers.get(handle).is_ok());
         assert_eq!(pool.in_use_count(), 1);
     }
@@ -124,7 +124,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut buffers = BufferStore::new();
         let mut pool = BufferPool::new();
-        let handle = pool.acquire(&mut buffers, gpu, &test_desc());
+        let handle = pool.acquire(&mut buffers, &gpu, &test_desc());
         pool.release(handle);
         assert_eq!(pool.available_count(), 1);
         assert_eq!(pool.in_use_count(), 0);
@@ -135,9 +135,9 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut buffers = BufferStore::new();
         let mut pool = BufferPool::new();
-        let h1 = pool.acquire(&mut buffers, gpu, &test_desc());
+        let h1 = pool.acquire(&mut buffers, &gpu, &test_desc());
         pool.release(h1);
-        let h2 = pool.acquire(&mut buffers, gpu, &test_desc());
+        let h2 = pool.acquire(&mut buffers, &gpu, &test_desc());
         assert_eq!(h1, h2);
     }
 
@@ -146,7 +146,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut buffers = BufferStore::new();
         let mut pool = BufferPool::new();
-        let handle = pool.acquire(&mut buffers, gpu, &test_desc());
+        let handle = pool.acquire(&mut buffers, &gpu, &test_desc());
         pool.release(handle);
         assert_eq!(pool.available_count(), 1);
 
@@ -162,7 +162,7 @@ mod tests {
         let Some(gpu) = try_init_gpu() else { return };
         let mut buffers = BufferStore::new();
         let mut pool = BufferPool::new();
-        let handle = pool.acquire(&mut buffers, gpu, &test_desc());
+        let handle = pool.acquire(&mut buffers, &gpu, &test_desc());
 
         for _ in 0..10 {
             pool.evict_stale(&mut buffers, 3);
@@ -183,7 +183,7 @@ mod tests {
             size: 256,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         };
-        let h1 = pool.acquire(&mut buffers, gpu, &desc1);
+        let h1 = pool.acquire(&mut buffers, &gpu, &desc1);
         pool.release(h1);
 
         let desc2 = BufferDescriptor {
@@ -191,7 +191,7 @@ mod tests {
             size: 256,
             usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         };
-        let h2 = pool.acquire(&mut buffers, gpu, &desc2);
+        let h2 = pool.acquire(&mut buffers, &gpu, &desc2);
 
         assert_ne!(h1, h2);
     }
@@ -207,7 +207,7 @@ mod tests {
             size: 64,
             usage: BufferUsages::STORAGE,
         };
-        let h1 = pool.acquire(&mut buffers, gpu, &desc1);
+        let h1 = pool.acquire(&mut buffers, &gpu, &desc1);
         pool.release(h1);
 
         let desc2 = BufferDescriptor {
@@ -215,7 +215,7 @@ mod tests {
             size: 4096,
             usage: BufferUsages::STORAGE,
         };
-        let h2 = pool.acquire(&mut buffers, gpu, &desc2);
+        let h2 = pool.acquire(&mut buffers, &gpu, &desc2);
 
         assert_ne!(h1, h2);
     }

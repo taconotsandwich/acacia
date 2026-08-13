@@ -14,7 +14,7 @@ fn minimal_clear_pass_executes() {
     let samplers = SamplerCache::new();
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -41,7 +41,7 @@ fn minimal_clear_pass_executes() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
@@ -67,7 +67,7 @@ fn compute_pass_executes() {
     let samplers = SamplerCache::new();
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -102,7 +102,7 @@ fn compute_pass_executes() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
@@ -128,7 +128,7 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
     let samplers = SamplerCache::new();
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -162,7 +162,7 @@ fn msaa_color_pass_resolves_for_later_single_sample_pass() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
@@ -188,7 +188,7 @@ fn two_pass_chain_executes_in_order() {
     let samplers = SamplerCache::new();
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -242,7 +242,7 @@ fn two_pass_chain_executes_in_order() {
 
     graph
         .execute(
-            gpu,
+            &gpu,
             &mut pool,
             &mut buffer_pool,
             &mut textures,
@@ -272,7 +272,7 @@ fn overdraw_uses_load_not_clear() {
     let height = 64u32;
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -321,7 +321,7 @@ fn overdraw_uses_load_not_clear() {
 
     graph
         .execute(
-            gpu,
+            &gpu,
             &mut pool,
             &mut buffer_pool,
             &mut textures,
@@ -333,7 +333,7 @@ fn overdraw_uses_load_not_clear() {
         .unwrap();
 
     let texture = textures.texture(output_handle).unwrap();
-    let data = acacia_gpu::read_texture_rgba8(gpu, texture, width, height);
+    let data = acacia_gpu::read_texture_rgba8(&gpu, texture, width, height);
     for (i, chunk) in data.chunks(4).enumerate() {
         assert_eq!(
             chunk,
@@ -358,7 +358,7 @@ fn orphan_pass_callback_never_invoked() {
     let samplers = SamplerCache::new();
 
     let output_handle = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -399,7 +399,7 @@ fn orphan_pass_callback_never_invoked() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
