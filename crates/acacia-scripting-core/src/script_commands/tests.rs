@@ -22,6 +22,8 @@ fn setup() -> World {
     world
 }
 
+#[path = "tests/deferred_value_drop.rs"]
+mod deferred_value_drop;
 #[path = "tests/flush.rs"]
 mod flush;
 #[cfg(feature = "dimension-2d")]

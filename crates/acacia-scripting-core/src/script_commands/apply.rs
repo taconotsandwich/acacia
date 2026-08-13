@@ -41,6 +41,71 @@ impl Drop for PendingCommands {
     }
 }
 
+#[cfg(feature = "managed")]
+fn apply_deferred_component_value(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    value: super::DeferredComponentValue,
+    apply: impl FnOnce(
+        &mut acacia_ecs::World,
+        acacia_core::Entity,
+        acacia_core::ComponentTypeId,
+        *const u8,
+        usize,
+    ) -> bool,
+) {
+    let component_id = value.component_id();
+    let taken = if world.is_alive(entity) {
+        let data = value.data();
+        apply(world, entity, component_id, data.as_ptr(), data.len())
+    } else {
+        false
+    };
+
+    if !taken {
+        let Some(info) = world.component_registry().get(component_id) else {
+            return;
+        };
+        let Some(drop_fn) = info.drop_fn else {
+            return;
+        };
+        if value.data().len() != info.layout.size() {
+            // A differently-sized buffer is not a value of this registered
+            // type, so its destructor cannot be run soundly.
+            return;
+        }
+        let layout = info.layout;
+        let allocation_layout =
+            std::alloc::Layout::from_size_align(layout.size().max(1), layout.align())
+                .expect("registered component layout must remain valid");
+        // SAFETY: `allocation_layout` is derived from the valid registered
+        // component layout and has nonzero size.
+        let drop_data = unsafe { std::alloc::alloc(allocation_layout) };
+        if drop_data.is_null() {
+            std::alloc::handle_alloc_error(allocation_layout);
+        }
+        // SAFETY: registration gives the representation `layout`, and
+        // `DeferredComponentValue` contains one complete, valid value for that
+        // registration. `drop_data` is aligned for and large enough to hold it.
+        unsafe {
+            std::ptr::copy_nonoverlapping(value.data().as_ptr(), drop_data, layout.size());
+        }
+        let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // SAFETY: `drop_data` now contains the complete, aligned, owned
+            // representation described by the registration. The world did not
+            // take it, and the registered drop function drops exactly one value
+            // in place without deallocating its storage.
+            unsafe { drop_fn(drop_data) };
+        }));
+        // SAFETY: `drop_data` was allocated above with `allocation_layout`, and
+        // the registered drop function does not deallocate component storage.
+        unsafe { std::alloc::dealloc(drop_data, allocation_layout) };
+        if let Err(payload) = drop_result {
+            std::panic::resume_unwind(payload);
+        }
+    }
+}
+
 /// Apply a vector of core commands to the world.
 pub fn apply_core_commands(
     world: &mut acacia_ecs::World,
@@ -94,17 +159,18 @@ pub fn apply_core_commands(
             }
             #[cfg(feature = "managed")]
             CoreCommand::InsertComponentById { entity, value } => {
-                if world.is_alive(entity) {
-                    let data = value.data();
-                    unsafe {
-                        let _ = world.add_component_by_id(
-                            entity,
-                            value.component_id(),
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
+                apply_deferred_component_value(
+                    world,
+                    entity,
+                    value,
+                    |world, entity, component_id, data, data_len| {
+                        // SAFETY: the deferred value is the complete, valid,
+                        // independently owned representation registered for
+                        // `component_id`.
+                        unsafe { world.add_component_by_id(entity, component_id, data, data_len) }
+                            .is_ok()
+                    },
+                );
             }
             #[cfg(feature = "managed")]
             CoreCommand::RemoveComponentById {
@@ -238,17 +304,18 @@ pub fn apply_core_commands(
             }
             #[cfg(feature = "managed")]
             CoreCommand::AddInstanceById { entity, value } => {
-                if world.is_alive(entity) {
-                    let data = value.data();
-                    unsafe {
-                        let _ = world.add_instance_by_id(
-                            entity,
-                            value.component_id(),
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
+                apply_deferred_component_value(
+                    world,
+                    entity,
+                    value,
+                    |world, entity, component_id, data, data_len| {
+                        // SAFETY: the deferred value is the complete, valid,
+                        // independently owned representation registered for
+                        // `component_id`.
+                        unsafe { world.add_instance_by_id(entity, component_id, data, data_len) }
+                            .is_ok()
+                    },
+                );
             }
             #[cfg(feature = "managed")]
             CoreCommand::RemoveInstanceById {
