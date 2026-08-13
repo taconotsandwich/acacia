@@ -34,6 +34,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Numerics;");
             sb.AppendLine("using System.Text;");
             sb.AppendLine("using Acacia.Engine;");
+            sb.AppendLine("using Acacia.Engine.Mathematics;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");

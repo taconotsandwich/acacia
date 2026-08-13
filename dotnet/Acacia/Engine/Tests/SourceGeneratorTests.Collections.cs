@@ -338,6 +338,7 @@ public partial class SourceGeneratorTests
             using System.Collections.Generic;
             using System.Numerics;
             using Acacia.Engine;
+            using Acacia.Engine.Mathematics;
 
             namespace MyGame
             {

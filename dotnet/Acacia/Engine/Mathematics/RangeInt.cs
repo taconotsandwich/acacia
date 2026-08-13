@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>Represents a contiguous integer range defined by a start index and length.</summary>
 public readonly struct RangeInt : IEquatable<RangeInt>

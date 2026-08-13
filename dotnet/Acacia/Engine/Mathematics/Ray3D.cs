@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>A ray defined by an origin point and a direction.</summary>
 public readonly struct Ray3D : IEquatable<Ray3D>

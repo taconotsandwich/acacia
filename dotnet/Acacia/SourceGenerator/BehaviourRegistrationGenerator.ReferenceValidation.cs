@@ -190,10 +190,10 @@ namespace Acacia.SourceGenerator
 
         private static readonly Dictionary<string, string> SerializableEngineCategories = new Dictionary<string, string>
         {
-            { "Acacia.Engine.Color", "Color" },
-            { "Acacia.Engine.Color32", "Color32" },
-            { "Acacia.Engine.Rect", "Rect" },
-            { "Acacia.Engine.RangeInt", "RangeInt" },
+            { "Acacia.Engine.Mathematics.Color", "Color" },
+            { "Acacia.Engine.Mathematics.Color32", "Color32" },
+            { "Acacia.Engine.Mathematics.Rect", "Rect" },
+            { "Acacia.Engine.Mathematics.RangeInt", "RangeInt" },
         };
 
         /// <summary>

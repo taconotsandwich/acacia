@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>An axis-aligned bounding box defined by center and extents.</summary>
 public struct Bounds3D : IEquatable<Bounds3D>

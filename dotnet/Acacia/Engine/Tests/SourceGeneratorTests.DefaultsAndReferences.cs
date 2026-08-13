@@ -17,6 +17,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void BehaviourRegistrationGenerator_EmitsCanonicalDeclarationDefaultsAcrossManifests()
     {
+        AssertEngineTypeKeysResolveAgainstEngineMetadata();
+
         const string userCode = """
             #nullable enable
             using System;

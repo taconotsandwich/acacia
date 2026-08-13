@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>Represents an RGBA color with byte components in the 0-255 range.</summary>
 public readonly struct Color32 : IEquatable<Color32>

@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>Represents a 2D axis-aligned rectangle defined by position and size.</summary>
 public readonly struct Rect : IEquatable<Rect>

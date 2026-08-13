@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>An integer 2D vector for grid coordinates and tile addressing.</summary>
 public readonly struct Vector2Int : IEquatable<Vector2Int>

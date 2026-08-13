@@ -4,6 +4,7 @@
 #nullable enable
 using System.Numerics;
 using Acacia.Engine.Cameras;
+using Acacia.Engine.Mathematics;
 using CameraClearMode = Acacia.Engine.CameraClearMode;
 using CameraRenderType = Acacia.Engine.CameraRenderType;
 using ProjectionType = Acacia.Engine.ProjectionType;

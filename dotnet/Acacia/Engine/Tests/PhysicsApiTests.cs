@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Reflection;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

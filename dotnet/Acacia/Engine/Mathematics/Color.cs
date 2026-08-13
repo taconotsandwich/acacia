@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>Represents an RGBA color with floating-point components in the 0-1 range.</summary>
 public readonly struct Color : IEquatable<Color>

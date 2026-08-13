@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Mathematics;
 
 /// <summary>Game-specific math helpers that complement System.MathF.</summary>
 public static class AcaciaMath
