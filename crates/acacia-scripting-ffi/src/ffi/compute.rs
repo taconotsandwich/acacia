@@ -166,8 +166,13 @@ mod tests {
             assert!(world.get_resource::<GpuDevice>().is_some());
             assert!(world.get_resource::<BufferStore>().is_some());
 
+            // Completion is signalled by the registry's readback worker thread,
+            // so a fixed spin count can exhaust before that thread is scheduled
+            // when the host is saturated. Wait on a generous wall-clock deadline
+            // instead; the polls below still drive device progress each pass.
             let mut readback_status = ReadbackStatus::Pending as u8;
-            for _ in 0..64 {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            loop {
                 world
                     .resource::<GpuDevice>()
                     .poll_wait()
@@ -176,10 +181,12 @@ mod tests {
                 assert_eq!(status, StatusCode::Ok);
                 assert!(world.get_resource::<GpuDevice>().is_some());
                 assert!(world.get_resource::<BufferStore>().is_some());
-                if readback_status != ReadbackStatus::Pending as u8 {
+                if readback_status != ReadbackStatus::Pending as u8
+                    || std::time::Instant::now() >= deadline
+                {
                     break;
                 }
-                std::thread::yield_now();
+                std::thread::sleep(std::time::Duration::from_millis(5));
             }
             assert_eq!(readback_status, ReadbackStatus::Done as u8);
 
