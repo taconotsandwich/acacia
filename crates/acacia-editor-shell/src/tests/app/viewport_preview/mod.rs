@@ -4,6 +4,19 @@ use super::super::viewport_preview_key::{
 use super::*;
 
 #[test]
+fn missing_world_document_leaves_authoring_preview_idle() {
+    let session = Rc::new(RefCell::new(EditorSession::new()));
+    let mut renderer = ViewportRenderer::new(64, 64);
+    let mut active_key = None;
+
+    assert_eq!(
+        sync_authoring_viewport_preview(&session, &mut renderer, &mut active_key),
+        Ok(false)
+    );
+    assert_eq!(active_key, None);
+}
+
+#[test]
 fn ui_document_selection_change_keeps_preview_content_current() {
     let source_path = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let source_stamp: ViewportSourceStamp =

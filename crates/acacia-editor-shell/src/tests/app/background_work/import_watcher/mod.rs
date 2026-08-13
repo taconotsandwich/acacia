@@ -14,6 +14,16 @@ fn exts(list: &[&str]) -> HashSet<String> {
 }
 
 #[test]
+fn missing_project_leaves_import_watcher_disabled() {
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    std::fs::write(project_dir.path().join("acacia.toml"), b"")
+        .expect("write package manifest placeholder");
+    let session = Rc::new(RefCell::new(EditorSession::new()));
+
+    assert!(build_import_watcher(&session, project_dir.path()).is_none());
+}
+
+#[test]
 fn worker_reaping_joins_only_finished_threads() {
     let finished = std::thread::spawn(|| {});
     let (release_tx, release_rx) = std::sync::mpsc::channel();

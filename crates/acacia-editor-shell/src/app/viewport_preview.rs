@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
-use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
+use acacia_editor::state::{AssetEntry, EditorPanelSnapshot, EditorStateError};
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_node::TransformData2D;
 use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
@@ -78,10 +78,11 @@ pub(super) fn sync_authoring_viewport_preview(
     active_key: &mut Option<ViewportPreviewKey>,
 ) -> Result<bool, String> {
     let snapshot = session.borrow().snapshot();
-    let world = session
-        .borrow()
-        .to_node_file()
-        .map_err(|err| format!("viewport world serialize failed: {err}"))?;
+    let world = match session.borrow().to_node_file() {
+        Ok(world) => world,
+        Err(EditorStateError::NoWorldDocument) => return Ok(false),
+        Err(err) => return Err(format!("viewport world serialize failed: {err}")),
+    };
     let preview = ViewportPreviewWorld {
         key: ViewportPreviewKey::World,
         world,
