@@ -61,9 +61,7 @@ pub fn prepare_shadows(
     let atlas_size = config.atlas_size.max(1);
 
     let cascade_count = if active_camera.is_some() && csm_light.is_some() {
-        config
-            .cascade_count
-            .clamp(1, MAX_CASCADES as u32)
+        config.cascade_count.clamp(1, MAX_CASCADES as u32)
     } else {
         0
     };
@@ -110,7 +108,11 @@ pub fn prepare_shadows(
     // In the multiview path the cascades leave the atlas entirely, so the atlas
     // packs only the locals and they tile from index 0 (no cascade offset). In
     // the fallback path the atlas packs cascades followed by locals.
-    let atlas_tile_offset = if use_cascade_array { 0 } else { atlas_cascade_count };
+    let atlas_tile_offset = if use_cascade_array {
+        0
+    } else {
+        atlas_cascade_count
+    };
     let layout = compute_shadow_atlas_layout(atlas_size, atlas_tile_offset + planned_local_slots);
     let cascade_resolution = cascade_array_resolution(&config, shadow_cascade_count.max(1));
 
@@ -121,12 +123,8 @@ pub fn prepare_shadows(
 
         let near = camera.near();
         let far = camera.far().min(config.max_distance).max(near + 0.001);
-        let splits = compute_cascade_splits(
-            near,
-            far,
-            shadow_cascade_count,
-            config.cascade_split_lambda,
-        );
+        let splits =
+            compute_cascade_splits(near, far, shadow_cascade_count, config.cascade_split_lambda);
 
         let view = camera.view_matrix(cam_transform);
         let proj = camera.projection_matrix();

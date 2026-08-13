@@ -35,15 +35,15 @@ pub fn gpu_adapter_policy() -> Result<SoftwareAdapterPolicy, GpuAdapterPolicyPar
 
 pub fn graphics_config_from_adapter_env() -> Result<GraphicsConfig, GpuError> {
     let mut config = GraphicsConfig::default();
-    let policy = gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
+    let policy =
+        gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
     config.adapter.software = policy;
     Ok(config)
 }
 
-pub fn validate_gpu_adapter_with_env(
-    device: GpuDevice,
-) -> Result<GpuDevice, GpuError> {
-    let policy = gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
+pub fn validate_gpu_adapter_with_env(device: GpuDevice) -> Result<GpuDevice, GpuError> {
+    let policy =
+        gpu_adapter_policy().map_err(|error| GpuError::AdapterPolicy(error.to_string()))?;
     validate_gpu_adapter(device, policy)
 }
 

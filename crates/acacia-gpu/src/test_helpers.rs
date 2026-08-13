@@ -4,8 +4,7 @@ use std::sync::{Once, OnceLock};
 
 use crate::{
     adapter::{self, GpuAdapterPolicyParseError},
-    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome,
-    SoftwareAdapterPolicy,
+    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome, SoftwareAdapterPolicy,
 };
 
 pub const REQUIRE_GPU_ENV: &str = "ACACIA_REQUIRE_GPU";
