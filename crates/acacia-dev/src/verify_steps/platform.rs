@@ -7,6 +7,19 @@ pub(crate) fn gpu_steps() -> Vec<Step> {
     steps
 }
 
+pub(crate) fn gpu_software_steps() -> Vec<Step> {
+    let mut steps = gpu_steps();
+    for step in &mut steps {
+        let adapter = step
+            .env
+            .iter_mut()
+            .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
+            .expect("required GPU steps pin their adapter class");
+        adapter.1 = "software";
+    }
+    steps
+}
+
 pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
     vec![required_libtest_step(
         "gpu.runtime-offscreen-render",

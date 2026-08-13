@@ -330,6 +330,25 @@ fn every_gpu_step_is_required_parallel_uncached_and_target_bound() {
 }
 
 #[test]
+fn software_tier_reuses_the_gpu_catalog_with_a_strict_adapter_policy() {
+    let hardware = gpu_steps();
+    let software = gpu_software_steps();
+    assert_eq!(hardware.len(), software.len());
+
+    for (hardware, software) in hardware.iter().zip(&software) {
+        let mut expected = hardware.clone();
+        expected
+            .env
+            .iter_mut()
+            .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
+            .unwrap()
+            .1 = "software";
+        assert_eq!(&expected, software, "{}", hardware.id.as_str());
+    }
+    assert_eq!(VerifyTier::GpuSoftware.steps(), software);
+}
+
+#[test]
 fn new_gpu_gates_pin_exact_targets_and_test_identities() {
     let steps = new_gpu_gate_steps();
     assert_eq!(steps.len(), NEW_GPU_GATE_EXPECTATIONS.len());

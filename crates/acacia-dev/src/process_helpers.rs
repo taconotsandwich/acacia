@@ -20,7 +20,8 @@ pub(super) fn step_inventory_path(log_dir: &Path, index: usize, name: &str) -> P
 }
 
 pub(super) fn prewarm_log_paths(log_dir: &Path, index: usize, label: &str) -> (PathBuf, PathBuf) {
-    let slug = step_slug(label);
+    let mut slug = step_slug(label);
+    slug.truncate(180);
     (
         log_dir.join(format!("prewarm-{:02}-{slug}.stdout.log", index + 1)),
         log_dir.join(format!("prewarm-{:02}-{slug}.stderr.log", index + 1)),
@@ -48,4 +49,18 @@ pub(super) fn exit_status_label(status: std::process::ExitStatus) -> String {
         return format!("terminated by signal {signal}");
     }
     "process failed without an exit code".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prewarm_log_names_fit_filesystem_component_limits() {
+        let (stdout, stderr) = prewarm_log_paths(Path::new("logs"), 0, &"feature ".repeat(100));
+
+        for path in [stdout, stderr] {
+            assert!(path.file_name().unwrap().len() <= 255);
+        }
+    }
 }

@@ -11,9 +11,9 @@ use super::{
     verify_steps::{
         acceptance_steps, all_steps, coreclr_steps, dogfood_runtime_steps, dogfood_steps,
         editor_steps, fast_steps, feature_isolation_steps, gpu_readback_steps, gpu_runtime_steps,
-        gpu_shell_steps, gpu_steps, input_steps, linux_steps, mac_steps, physics_steps,
-        quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps, ui_linux_steps,
-        ui_mac_steps, viewport_steps,
+        gpu_shell_steps, gpu_software_steps, gpu_steps, input_steps, linux_steps, mac_steps,
+        physics_steps, quality_steps, release_steps, replay_steps, tilemap_steps, ui_doc_steps,
+        ui_linux_steps, ui_mac_steps, viewport_steps,
     },
 };
 
@@ -30,6 +30,7 @@ pub(crate) enum VerifyTier {
     Acceptance,
     CoreClr,
     Gpu,
+    GpuSoftware,
     GpuRuntime,
     GpuReadback,
     GpuShell,
@@ -58,6 +59,7 @@ impl VerifyTier {
         Self::Acceptance,
         Self::CoreClr,
         Self::Gpu,
+        Self::GpuSoftware,
         Self::GpuRuntime,
         Self::GpuReadback,
         Self::GpuShell,
@@ -86,6 +88,7 @@ impl VerifyTier {
             "acceptance" => Ok(Self::Acceptance),
             "coreclr" => Ok(Self::CoreClr),
             "gpu" => Ok(Self::Gpu),
+            "gpu-software" => Ok(Self::GpuSoftware),
             "gpu-runtime" => Ok(Self::GpuRuntime),
             "gpu-readback" => Ok(Self::GpuReadback),
             "gpu-shell" => Ok(Self::GpuShell),
@@ -100,7 +103,7 @@ impl VerifyTier {
             "linux" => Ok(Self::Linux),
             "all" => Ok(Self::AllAvailable),
             other => Err(format!(
-                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, or all)"
+                "unknown check tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, physics, acceptance, coreclr, gpu, gpu-software, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, feature-isolation, release, quality, mac, linux, or all)"
             )),
         }
     }
@@ -118,6 +121,7 @@ impl VerifyTier {
             Self::Acceptance => "acceptance",
             Self::CoreClr => "coreclr",
             Self::Gpu => "gpu",
+            Self::GpuSoftware => "gpu-software",
             Self::GpuRuntime => "gpu-runtime",
             Self::GpuReadback => "gpu-readback",
             Self::GpuShell => "gpu-shell",
@@ -151,6 +155,7 @@ impl VerifyTier {
             Self::Acceptance => "Deterministic acceptance scenario checks",
             Self::CoreClr => "Managed runtime loading and injection checks",
             Self::Gpu => "All focused GPU checks",
+            Self::GpuSoftware => "All focused GPU checks on a software adapter",
             Self::GpuRuntime => "GPU runtime initialization checks",
             Self::GpuReadback => "GPU render readback checks",
             Self::GpuShell => "GPU editor shell checks",
@@ -180,6 +185,7 @@ impl VerifyTier {
             Self::Acceptance => acceptance_steps(),
             Self::CoreClr => coreclr_steps(),
             Self::Gpu => gpu_steps(),
+            Self::GpuSoftware => gpu_software_steps(),
             Self::GpuRuntime => gpu_runtime_steps(),
             Self::GpuReadback => gpu_readback_steps(),
             Self::GpuShell => gpu_shell_steps(),

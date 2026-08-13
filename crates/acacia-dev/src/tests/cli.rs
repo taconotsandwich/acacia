@@ -11,6 +11,7 @@ fn parses_verify_tiers() {
         ("physics", VerifyTier::Physics),
         ("coreclr", VerifyTier::CoreClr),
         ("gpu", VerifyTier::Gpu),
+        ("gpu-software", VerifyTier::GpuSoftware),
         ("gpu-runtime", VerifyTier::GpuRuntime),
         ("gpu-readback", VerifyTier::GpuReadback),
         ("gpu-shell", VerifyTier::GpuShell),
