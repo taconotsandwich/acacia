@@ -1,3 +1,10 @@
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use crate::project_import_store::layout::StoreLayout;
+use crate::project_import_store::process_gate::{wait_for_waiter, WaiterKind};
+
 use super::*;
 
 #[test]
@@ -13,16 +20,25 @@ fn predicted_candidate_generation_matches_the_committed_generation() {
         .candidate_generation_sha256()
         .expect("predict candidate generation");
     assert!(candidate.base_generation_sha256().is_none());
-    assert!(
-        matches!(
-            ProjectImportStore::open(project.path()),
-            Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-        ),
-        "ordinary readers must not observe a writer's unpublished candidate"
-    );
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (reader_tx, reader_rx) = mpsc::channel();
+    let reader = thread::spawn(move || {
+        reader_tx
+            .send(ProjectImportStore::open(project_root))
+            .expect("send reader result");
+    });
+    wait_for_waiter(&layout.root, WaiterKind::Reader);
+
     let committed = candidate.commit().expect("commit predicted generation");
+    let observed = reader_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("reader result")
+        .expect("reader after commit");
+    reader.join().expect("reader thread");
 
     assert_eq!(committed.generation_sha256(), Some(&predicted));
+    assert_eq!(observed.generation_sha256(), Some(&predicted));
 }
 
 #[test]
@@ -182,14 +198,15 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
     assert!(error
         .to_string()
         .contains("injected failure after project import HEAD replacement"));
-    assert!(matches!(
-        ProjectImportStore::open(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (writer_tx, writer_rx) = mpsc::channel();
+    let contender = thread::spawn(move || {
+        writer_tx
+            .send(ProjectImportStore::begin_write(project_root))
+            .expect("send writer result");
+    });
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
 
     let missing_generation =
         Sha256Digest::parse(&"0".repeat(64)).expect("canonical missing generation");
@@ -199,10 +216,6 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
             Err(failure) => failure,
         };
     let (_recovery_error, lease) = failed_recovery.into_error_and_lease();
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
 
     let (recovered, lease) = lease
         .restore_head_for_recovery_retaining_lease(Some(&initial_generation))
@@ -216,13 +229,12 @@ fn indeterminate_commit_retains_writer_lease_until_head_recovery() {
         .registry()
         .lookup_by_path("assets/indeterminate.bin")
         .is_none());
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
     drop(lease);
-    let second = ProjectImportStore::begin_write(project.path())
+    let second = writer_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("second writer result")
         .expect("second writer after recovery lease release");
+    contender.join().expect("second writer thread");
     assert_eq!(second.base_generation_sha256(), Some(&initial_generation));
     drop(second);
     assert_eq!(
@@ -392,10 +404,15 @@ fn failed_generation_cleanup_retains_the_writer_lease_for_retry() {
             .generation_sha256(),
         Some(&initial_generation)
     );
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (writer_tx, writer_rx) = mpsc::channel();
+    let contender = thread::spawn(move || {
+        writer_tx
+            .send(ProjectImportStore::begin_write(project_root))
+            .expect("send writer result");
+    });
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
 
     let (restored, lease) = lease
         .rollback_published_generation_retaining_lease(Some(&initial_generation))
@@ -407,8 +424,11 @@ fn failed_generation_cleanup_retains_the_writer_lease_for_retry() {
         .generation(&candidate_generation)
         .exists());
     drop(lease);
-    let next_write =
-        ProjectImportStore::begin_write(project.path()).expect("writer after cleanup retry");
+    let next_write = writer_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("next writer result")
+        .expect("writer after cleanup retry");
+    contender.join().expect("next writer thread");
     assert_eq!(
         next_write.base_generation_sha256(),
         Some(&initial_generation)

@@ -1,7 +1,12 @@
 use std::path::Path;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use acacia_core::AssetId;
 
+use super::layout::StoreLayout;
+use super::process_gate::{wait_for_waiter, WaiterKind};
 use super::*;
 use crate::{
     hash_bytes, AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportRole,
@@ -318,19 +323,28 @@ fn symlinked_digest_prefix_prevents_deletion_and_preserves_outside_bytes() {
 }
 
 #[test]
-fn second_collector_fails_closed_until_the_writer_lease_is_released() {
+fn second_collector_waits_until_the_writer_lease_is_released() {
     let project = tempfile::tempdir().expect("project");
     let mut orphans = publish_orphans(project.path(), &[("orphan.bin", b"orphan")]);
     let (_, orphan_path) = orphans.pop().expect("orphan");
     let first = ProjectImportStore::begin_write(project.path()).expect("first collector");
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (result_tx, result_rx) = mpsc::channel();
+    let contender = thread::spawn(move || {
+        result_tx
+            .send(ProjectImportStore::begin_write(project_root))
+            .expect("send second collector");
+    });
+
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
     assert!(orphan_path.is_file());
     drop(first);
-    let mut second =
-        ProjectImportStore::begin_write(project.path()).expect("second collector after release");
+    let mut second = result_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("second collector result")
+        .expect("second collector after release");
+    contender.join().expect("second collector thread");
     assert_eq!(
         second
             .collect_unreferenced_objects()

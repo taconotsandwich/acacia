@@ -10,6 +10,7 @@ use crate::{
 mod fence;
 mod garbage_collection;
 mod layout;
+mod process_gate;
 mod read;
 mod schema;
 mod secure_fs;

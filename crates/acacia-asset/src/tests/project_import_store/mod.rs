@@ -1,7 +1,12 @@
 use std::path::PathBuf;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use acacia_core::AssetId;
 
+use super::layout::StoreLayout;
+use super::process_gate::{wait_for_waiter, WaiterKind};
 use super::schema::{GenerationFile, HeadFile};
 use super::transaction::ProjectImportCommitFault;
 use super::*;
@@ -294,15 +299,26 @@ fn target_update_preserves_other_manifest_and_registry_only_changes() {
 }
 
 #[test]
-fn a_second_writer_fails_closed_until_the_current_writer_drops() {
+fn a_second_writer_waits_until_the_current_writer_drops() {
     let project = tempfile::tempdir().expect("project");
     let first = ProjectImportStore::begin_write(project.path()).expect("first writer");
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (result_tx, result_rx) = mpsc::channel();
+    let contender = thread::spawn(move || {
+        let result = ProjectImportStore::begin_write(project_root)
+            .map(drop)
+            .map_err(|error| error.to_string());
+        result_tx.send(result).expect("send writer result");
+    });
+
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
     drop(first);
-    ProjectImportStore::begin_write(project.path()).expect("writer after commit");
+    result_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("writer result")
+        .expect("writer after release");
+    contender.join().expect("writer thread");
 }
 
 #[test]
