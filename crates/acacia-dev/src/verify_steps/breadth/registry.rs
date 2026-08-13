@@ -451,10 +451,13 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
         .with_evidence(evidence)
         .requiring_host(HostPlatform::MacOsAarch64)
         .with_env("CARGO_BUILD_JOBS", "4")
-        .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(first.timeout));
         if first.capability == Capability::GpuAdapter {
-            step = step.with_env("ACACIA_REQUIRE_GPU", "1");
+            step = step
+                .with_env("ACACIA_REQUIRE_GPU", "1")
+                .with_env("ACACIA_GPU_TEST_ADAPTER", "hardware");
+        } else {
+            step = step.with_env("RUST_TEST_THREADS", "1");
         }
         step = match first.fixture {
             Fixture::None => step,

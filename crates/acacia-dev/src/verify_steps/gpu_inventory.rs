@@ -17,7 +17,6 @@ fn required_gpu_step(
         selection,
         vec![suite],
     )
-        .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(timeout_secs))
         .no_cache()
 }
@@ -34,7 +33,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--test",
                 "gpu_phase_gate",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
@@ -63,7 +61,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--test",
                 "gpu_stress",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
@@ -88,7 +85,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "allocator::tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("allocator::tests::"), false, false),
             LibtestSuite::new(
@@ -120,7 +116,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "execute::tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("execute::tests::"), false, false),
             LibtestSuite::new(
@@ -147,7 +142,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--test",
                 "render_graph_phase_gate",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
@@ -176,7 +170,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "gpu::buffers::tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("gpu::buffers::tests::"), false, false),
             LibtestSuite::new(
@@ -205,7 +198,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "mesh_output::tests::gpu_",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("mesh_output::tests::gpu_"), false, false),
             LibtestSuite::new(
@@ -228,7 +220,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "variant_cache::tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("variant_cache::tests::"), false, false),
             LibtestSuite::new(
@@ -252,7 +243,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--lib",
                 "gpu_frame::tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(Some("gpu_frame::tests::"), false, false),
             LibtestSuite::new(
@@ -278,7 +268,6 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "--",
                 "--ignored",
                 "--exact",
-                "--test-threads=1",
                 "--nocapture",
             ],
             LibtestSelection::new(
@@ -312,7 +301,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "linked_backend_preserves_concurrently_recorded_packet_order",
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some("linked_backend_preserves_concurrently_recorded_packet_order"),
@@ -328,7 +316,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
         ),
         required_gpu_step(
             "gpu.acacia-gpu-library",
-            "acacia-gpu library hardware contracts",
+            "acacia-gpu library adapter contracts",
             vec![
                 "test",
                 "-p",
@@ -337,7 +325,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "compute",
                 "--lib",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(None, false, false),
             LibtestSuite::new(
@@ -365,6 +352,7 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                     "plugin::tests::evict_system_runs_without_panic",
                     "plugin::tests::plugin_inserts_only_rendering_resources",
                     "plugin::tests::plugin_preserves_an_injected_device_and_stores",
+                    "plugin::tests::try_build_reports_failure_or_inserts_resources",
                     "render_texture::tests::create_with_gpu_allocates_and_destroy_releases_texture",
                     "runtime_texture::tests::cpu_destroy_rejects_gpu_backed_texture",
                     "sampler_cache::tests::different_desc_different_handle",
@@ -398,7 +386,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer",
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some(
@@ -427,7 +414,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks",
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some("systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks"),
@@ -454,7 +440,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 UNLIT_VERTEX_OVERRIDE_PROBE,
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some(UNLIT_VERTEX_OVERRIDE_PROBE),
@@ -480,7 +465,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "light2d_plugin_bootstraps_gpu_resources_when_device_present",
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some("light2d_plugin_bootstraps_gpu_resources_when_device_present"),
@@ -505,10 +489,9 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--no-default-features",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui",
+                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video",
                 "app::background_work::model_thumbnails::tests::gpu_tests::",
                 "--",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some("app::background_work::model_thumbnails::tests::gpu_tests::"),
@@ -540,7 +523,6 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
                 "ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer",
                 "--",
                 "--exact",
-                "--test-threads=1",
             ],
             LibtestSelection::new(
                 Some("ffi::compute::tests::readback_ffi_gpu_path_roundtrips_unaligned_buffer"),

@@ -212,8 +212,8 @@ mod tests {
     #[test]
     fn a_completed_step_releases_its_resource_without_waiting_for_siblings() {
         let schedules = [
-            schedule(&[], &[StepResource::GpuAdapter]),
-            schedule(&[], &[StepResource::GpuAdapter]),
+            schedule(&[], &[StepResource::CoreClr]),
+            schedule(&[], &[StepResource::CoreClr]),
             schedule(&[], &[]),
         ];
         let mut scheduler = CompletionScheduler::new(&schedules, 2).unwrap();

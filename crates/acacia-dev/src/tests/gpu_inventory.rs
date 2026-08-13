@@ -553,6 +553,7 @@ impl<'ast> syn::visit::Visit<'ast> for GpuProbeCallVisitor {
                     called.as_str(),
                     "try_init_gpu"
                         | "linked_gpu"
+                        | "shared_test_gpu"
                         | "gpu_or_skip"
                         | "gpu_action_or_skip"
                         | "gpu_probe_or_skip"

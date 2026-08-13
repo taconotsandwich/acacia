@@ -621,7 +621,7 @@ fn gpu_subtiers_match_combined_gpu_tier() {
         .expect("GPU readback tier must exercise the ordered data path");
     assert!(data_path.args.contains(&"--ignored"));
     assert!(data_path.args.contains(&"--exact"));
-    assert!(data_path.args.contains(&"--test-threads=1"));
+    assert!(!data_path.args.contains(&"--test-threads=1"));
     assert!(data_path.no_cache);
     assert_eq!(VerifyTier::GpuRuntime.steps(), gpu_runtime_steps());
     assert_eq!(VerifyTier::GpuReadback.steps(), gpu_readback_steps());

@@ -84,6 +84,7 @@ fn required_libtest_step(
     );
     if capability == RequiredCapabilityKind::GpuAdapter {
         step.with_env("ACACIA_REQUIRE_GPU", "1")
+            .with_env("ACACIA_GPU_TEST_ADAPTER", "hardware")
     } else {
         step
     }

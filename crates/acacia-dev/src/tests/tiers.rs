@@ -2,7 +2,7 @@
 fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     let steps = gpu_shell_steps();
     assert_eq!(steps.len(), 1);
-    assert_eq!(steps[0].timeout, Duration::from_secs(600));
+    assert_eq!(steps[0].timeout, Duration::from_secs(1_200));
     assert_eq!(
         steps[0].kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)

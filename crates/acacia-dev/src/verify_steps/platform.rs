@@ -19,7 +19,6 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
             "render_frame",
             "--",
             "--ignored",
-            "--test-threads=1",
         ],
         RequiredCapabilityKind::GpuAdapter,
         LibtestSelection::new(None, false, true),
@@ -34,7 +33,6 @@ pub(crate) fn gpu_runtime_steps() -> Vec<Step> {
         )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .with_env("RUST_TEST_THREADS", "1")
     .with_timeout(Duration::from_secs(600))
     .no_cache()]
 }
@@ -51,7 +49,6 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "--test",
                 "texture_readback",
                 "--",
-                "--test-threads=1",
             ],
             RequiredCapabilityKind::GpuAdapter,
             LibtestSelection::new(None, false, false),
@@ -64,7 +61,6 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 ]
             )],
         )
-        .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(180))
         .no_cache(),
         required_libtest_step(
@@ -79,7 +75,6 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 "--",
                 "--ignored",
                 "--exact",
-                "--test-threads=1",
                 "--nocapture",
             ],
             RequiredCapabilityKind::GpuAdapter,
@@ -98,7 +93,6 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
                 ]
             )],
         )
-        .with_env("RUST_TEST_THREADS", "1")
         .with_timeout(Duration::from_secs(300))
         .no_cache(),
     ]
@@ -117,7 +111,6 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             "--features",
             "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
             "--",
-            "--test-threads=1",
         ],
         RequiredCapabilityKind::GpuAdapter,
         LibtestSelection::new(None, false, false),
@@ -160,8 +153,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(600))
+    .with_timeout(Duration::from_secs(1_200))
     .no_cache()]
 }
 

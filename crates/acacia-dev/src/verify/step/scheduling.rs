@@ -1,13 +1,11 @@
 use std::collections::BTreeSet;
 
 use super::{Step, StepKind};
-use crate::verify::RequiredCapabilityKind;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum StepResource {
     CoreClr,
     DotnetOutput,
-    GpuAdapter,
     RuntimeWasm,
     TargetDevice,
     UiSession,
@@ -18,7 +16,6 @@ impl StepResource {
         match self {
             Self::CoreClr => "coreclr",
             Self::DotnetOutput => "dotnet-output",
-            Self::GpuAdapter => "gpu-adapter",
             Self::RuntimeWasm => "runtime-wasm",
             Self::TargetDevice => "target-device",
             Self::UiSession => "ui-session",
@@ -48,14 +45,6 @@ impl Step {
         }
         if matches!(self.kind, StepKind::UiSessionRequired(_)) {
             resources.insert(StepResource::UiSession);
-        }
-        if self.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
-            || self
-                .env
-                .iter()
-                .any(|(key, value)| *key == "ACACIA_REQUIRE_GPU" && *value == "1")
-        {
-            resources.insert(StepResource::GpuAdapter);
         }
         if self
             .env
