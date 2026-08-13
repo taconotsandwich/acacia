@@ -71,7 +71,7 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     #[cfg(feature = "editor-package-acacia-render2d")]
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
+    app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-navigation3d")]
     super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-tilemap")]

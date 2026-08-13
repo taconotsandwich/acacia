@@ -18,7 +18,7 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "acacia-physics2d")]
     if config.has_package("acacia-physics2d") {
-        app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
+        app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
     }
 }
 

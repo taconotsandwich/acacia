@@ -1,6 +1,6 @@
 #![cfg(feature = "lighting-2d")]
 
-//! Phase 3 contract: when `Light2DActive` is in the world the sprite render
+//! Phase 3 contract: when `LightActive2D` is in the world the sprite render
 //! feature declares the `sprite_normal` MRT attachment; when it's absent the
 //! sprite pass behaves byte-identical to pre-Phase-3 (single color target).
 //!
@@ -12,7 +12,7 @@ use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use acacia_image::Image;
-use acacia_light2d::{Light2DActive, Light2DPlugin};
+use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::feature::RenderFeature;
@@ -21,7 +21,7 @@ use acacia_render2d::{AlphaMode, Render2DFeature, SpritePlugin, SPRITE_NORMAL_TA
 
 #[test]
 fn sprite_normal_absent_without_light2d_active() {
-    // Plain sprite pipeline, no Light2DActive in world — the graph must
+    // Plain sprite pipeline, no LightActive2D in world — the graph must
     // not declare `sprite_normal`.
     let world = World::new();
     let mut graph = RenderGraph::new(128, 128);
@@ -31,7 +31,7 @@ fn sprite_normal_absent_without_light2d_active() {
 
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
-        "without Light2DActive, the sprite pass must not declare {SPRITE_NORMAL_TARGET}"
+        "without LightActive2D, the sprite pass must not declare {SPRITE_NORMAL_TARGET}"
     );
     assert!(
         graph.has_resource("hdr"),
@@ -42,7 +42,7 @@ fn sprite_normal_absent_without_light2d_active() {
 #[test]
 fn sprite_normal_declared_when_light2d_active_present() {
     let mut world = World::new();
-    world.insert_resource(Light2DActive);
+    world.insert_resource(LightActive2D);
     let mut graph = RenderGraph::new(128, 128);
 
     let feature = Render2DFeature::with_target("hdr");
@@ -50,7 +50,7 @@ fn sprite_normal_declared_when_light2d_active_present() {
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),
-        "with Light2DActive, the sprite pass must declare {SPRITE_NORMAL_TARGET}"
+        "with LightActive2D, the sprite pass must declare {SPRITE_NORMAL_TARGET}"
     );
     // The color target must also still exist — opt-in lighting doesn't
     // displace the color attachment.
@@ -62,8 +62,8 @@ fn sprite_normal_declared_when_light2d_active_present() {
 
 #[test]
 fn full_plugin_path_no_light2d_omits_sprite_normal() {
-    // Build an App with only SpritePlugin — no Light2DPlugin → no
-    // Light2DActive resource → sprite pass writes single color target.
+    // Build an App with only SpritePlugin — no LightPlugin2D → no
+    // LightActive2D resource → sprite pass writes single color target.
     let mut app = App::new();
     app.add_plugin(SpritePlugin);
 
@@ -74,23 +74,23 @@ fn full_plugin_path_no_light2d_omits_sprite_normal() {
     assert!(
         !graph.has_resource(SPRITE_NORMAL_TARGET),
         "SpritePlugin alone must not declare {SPRITE_NORMAL_TARGET} — \
-         Light2DPlugin is opt-in"
+         LightPlugin2D is opt-in"
     );
 }
 
 #[test]
 fn full_plugin_path_with_light2d_declares_sprite_normal() {
-    // Build an App with SpritePlugin + Light2DPlugin (the canonical
-    // user-facing opt-in path). The plugin inserts Light2DActive at build
+    // Build an App with SpritePlugin + LightPlugin2D (the canonical
+    // user-facing opt-in path). The plugin inserts LightActive2D at build
     // time; the sprite pass picks it up at graph-build time.
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     app.add_plugin(SpritePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     assert!(
-        app.world.get_resource::<Light2DActive>().is_some(),
-        "Light2DPlugin should insert Light2DActive"
+        app.world.get_resource::<LightActive2D>().is_some(),
+        "LightPlugin2D should insert LightActive2D"
     );
 
     let mut graph = RenderGraph::new(128, 128);
@@ -99,7 +99,7 @@ fn full_plugin_path_with_light2d_declares_sprite_normal() {
 
     assert!(
         graph.has_resource(SPRITE_NORMAL_TARGET),
-        "With Light2DPlugin installed, sprite pass must declare {SPRITE_NORMAL_TARGET}"
+        "With LightPlugin2D installed, sprite pass must declare {SPRITE_NORMAL_TARGET}"
     );
 }
 

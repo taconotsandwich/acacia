@@ -119,7 +119,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             // `settings/project/*.acaciadata` picks the edits up at play start. This
             // publishes layer names and the per-dimension collision matrices (via
             // `LayerSettings`), input action maps (via `InputSettings` in scripted
-            // PlayMode), plus `Physics3DConfig`; the physics plugins consume the
+            // PlayMode), plus `PhysicsConfig3D`; the physics plugins consume the
             // matrices on the next fixed tick.
             acacia_app::load_all_authored_settings(&mut app.world, project_root);
             #[cfg(feature = "editor-package-acacia-audio")]
@@ -444,14 +444,14 @@ fn install_controlled_timestep(app: &mut acacia_app::App, timestep_secs: f32) {
     #[cfg(feature = "editor-package-acacia-physics3d")]
     if let Some(config) = app
         .world
-        .get_resource_mut::<acacia_physics3d::Physics3DConfig>()
+        .get_resource_mut::<acacia_physics3d::PhysicsConfig3D>()
     {
         config.fixed_timestep = timestep_secs;
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if let Some(config) = app
         .world
-        .get_resource_mut::<acacia_physics2d::Physics2DConfig>()
+        .get_resource_mut::<acacia_physics2d::PhysicsConfig2D>()
     {
         config.fixed_timestep = timestep_secs;
     }

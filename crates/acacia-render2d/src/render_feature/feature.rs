@@ -33,7 +33,7 @@ fn light2d_active(world: &World) -> bool {
     #[cfg(feature = "lighting-2d")]
     {
         world
-            .get_resource::<acacia_light2d::Light2DActive>()
+            .get_resource::<acacia_light2d::LightActive2D>()
             .is_some()
     }
     #[cfg(not(feature = "lighting-2d"))]

@@ -15,7 +15,7 @@ fn force_buffer_impulse_produces_analytical_delta_v() {
     // drifts x ≈ (j/m) · N · dt along the impulse axis.
     let mass: f32 = 4.0;
     let impulse_x: f32 = 8.0;
-    let dt: f32 = 1.0 / 60.0; // matches Physics2DConfig::default().fixed_timestep
+    let dt: f32 = 1.0 / 60.0; // matches PhysicsConfig2D::default().fixed_timestep
     let ticks: u32 = 10;
     // v = j/m = 2.0; expected x = 2.0 * 10 * (1/60) ≈ 0.3333.
     let expected_x = (impulse_x / mass) * (ticks as f32) * dt;
@@ -73,7 +73,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
     // the closed-form continuous integral).
     let mass: f32 = 2.0;
     let force_x: f32 = 12.0;
-    let dt: f32 = 1.0 / 60.0; // matches Physics2DConfig::default().fixed_timestep
+    let dt: f32 = 1.0 / 60.0; // matches PhysicsConfig2D::default().fixed_timestep
     let ticks: u32 = 10;
     // a = f/m = 6.0; t = N*dt ≈ 0.1667; expected x ≈ 0.5 · 6 · 0.1667² ≈ 0.0833.
     let accel = force_x / mass;
@@ -128,7 +128,7 @@ fn force_buffer_force_produces_analytical_delta_v() {
 }
 
 // -------------------------------------------------------------------------
-// 5. Multi-world isolation — two bodies in World2DId(0) and World2DId(1) at
+// 5. Multi-world isolation — two bodies in WorldId2D(0) and WorldId2D(1) at
 //    the same position with conflicting velocities. Assert they don't affect
 //    each other. Per-world gravity override: zero gravity in world 1 ⇒ its
 //    body does not fall.
@@ -142,7 +142,7 @@ fn multi_world_bodies_are_isolated() {
     // from default gravity.
     app.world
         .resource_mut::<PhysicsWorlds2D>()
-        .get_or_default(World2DId(1))
+        .get_or_default(WorldId2D(1))
         .gravity = Vec2::ZERO;
 
     // Body 0: in world 0, dynamic, default gravity, at (0, 5).
@@ -150,7 +150,7 @@ fn multi_world_bodies_are_isolated() {
     app.world.insert(
         e0,
         Rigidbody2D {
-            world: World2DId(0),
+            world: WorldId2D(0),
             ..Rigidbody2D::default()
         },
     );
@@ -163,7 +163,7 @@ fn multi_world_bodies_are_isolated() {
     app.world.insert(
         e1,
         Rigidbody2D {
-            world: World2DId(1),
+            world: WorldId2D(1),
             ..Rigidbody2D::default()
         },
     );
@@ -195,8 +195,8 @@ fn multi_world_bodies_are_isolated() {
 
     // Sanity: each world tracks only its own body.
     let pw = app.world.resource::<PhysicsWorlds2D>();
-    let w0 = pw.get(World2DId(0)).unwrap();
-    let w1 = pw.get(World2DId(1)).unwrap();
+    let w0 = pw.get(WorldId2D(0)).unwrap();
+    let w1 = pw.get(WorldId2D(1)).unwrap();
     assert!(w0.has_body(e0));
     assert!(!w0.has_body(e1));
     assert!(w1.has_body(e1));
@@ -359,7 +359,7 @@ fn interpolation_publish_writes_previous_global_each_tick() {
 // 8. 3D/2D coexistence — promoted from `crates/acacia/tests/physics_2d_3d_parallel.rs`.
 //    The 2D crate doesn't depend on `acacia-physics`, so the test lives in
 //    the umbrella `acacia` integration tests directory. Here we cover only
-//    the slice of coexistence we CAN cover from this crate: two `Physics2DPlugin`
+//    the slice of coexistence we CAN cover from this crate: two `PhysicsPlugin2D`
 //    bodies in different World2DIds coexist without cross-talk (effectively
 //    a multi-world rerun, but framed as the analogue of the 3D-vs-2D parallel
 //    scenario). See `crates/acacia/tests/physics_2d_3d_parallel.rs` for the
@@ -374,7 +374,7 @@ fn two_worlds_step_independently_in_one_app() {
     app.world.insert(
         e_w0,
         Rigidbody2D {
-            world: World2DId(0),
+            world: WorldId2D(0),
             ..Rigidbody2D::default()
         },
     );
@@ -385,7 +385,7 @@ fn two_worlds_step_independently_in_one_app() {
     app.world.insert(
         e_w7,
         Rigidbody2D {
-            world: World2DId(7),
+            world: WorldId2D(7),
             ..Rigidbody2D::default()
         },
     );

@@ -2,7 +2,7 @@
 fn plugin_registers_resources() {
     let app = make_app();
     assert!(app.world.get_resource::<PhysicsWorlds2D>().is_some());
-    assert!(app.world.get_resource::<Physics2DConfig>().is_some());
+    assert!(app.world.get_resource::<PhysicsConfig2D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer2D>().is_some());
     assert!(app.world.get_resource::<PhysicsSyncScratch2D>().is_some());
     assert!(app
@@ -10,13 +10,13 @@ fn plugin_registers_resources() {
         .get_resource::<PhysicsWritebackScratch2D>()
         .is_some());
     let worlds = app.world.resource::<PhysicsWorlds2D>();
-    assert!(worlds.contains(World2DId(0)));
+    assert!(worlds.contains(WorldId2D(0)));
 }
 
 #[test]
 fn plugin_without_node_preserves_registration_for_later_node_plugin() {
     let mut app = App::new();
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     app.add_plugin(NodePlugin);
     assert!(app.world.get_resource::<PhysicsWorlds2D>().is_some());
 }
@@ -43,7 +43,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             freeze_position: BVec2::new(false, true),
             ccd_enabled: true,
             mass_override: Some(12.0),
-            world: World2DId(7),
+            world: WorldId2D(7),
             interpolation: Interpolation2D::Interpolate,
         },
     );
@@ -93,7 +93,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(body.freeze_position, BVec2::new(false, true));
     assert!(body.ccd_enabled);
     assert_eq!(body.mass_override, Some(12.0));
-    assert_eq!(body.world, World2DId(7));
+    assert_eq!(body.world, WorldId2D(7));
     assert_eq!(body.interpolation, Interpolation2D::Interpolate);
 
     let col = loaded_app

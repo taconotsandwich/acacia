@@ -7,9 +7,9 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 
-use crate::components::World2DId;
+use crate::components::WorldId2D;
 use crate::layers::{CollisionMatrix2D, Layers2D};
-use crate::resources::{Physics2DConfig, PhysicsWorlds2D};
+use crate::resources::{PhysicsConfig2D, PhysicsWorlds2D};
 
 use super::types::{vec2_from_ffi_checked, vec2_to_ffi, FfiLayers2D, LAYERS_2D_KEY};
 
@@ -213,17 +213,17 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
         return StatusCode::InvalidArgument;
     }
     match with_world(|world| {
-        let id = World2DId(world_id);
+        let id = WorldId2D(world_id);
         if let Some(worlds) = world.get_resource::<PhysicsWorlds2D>() {
             if let Some(pw) = worlds.get(id) {
                 unsafe { *out_gravity = vec2_to_ffi(pw.gravity) };
                 return StatusCode::Ok;
             }
         }
-        // Fall back to `Physics2DConfig.gravity` for world 0 if no world
+        // Fall back to `PhysicsConfig2D.gravity` for world 0 if no world
         // exists yet.
         if world_id == 0 {
-            if let Some(cfg) = world.get_resource::<Physics2DConfig>() {
+            if let Some(cfg) = world.get_resource::<PhysicsConfig2D>() {
                 unsafe { *out_gravity = vec2_to_ffi(cfg.gravity) };
                 return StatusCode::Ok;
             }
@@ -240,7 +240,7 @@ pub unsafe extern "C" fn acacia_physics_2d_get_gravity(
 }
 
 /// Set the gravity vector for `world_id`. When `world_id == 0`, also updates
-/// `Physics2DConfig.gravity` so future worlds inherit the new value.
+/// `PhysicsConfig2D.gravity` so future worlds inherit the new value.
 ///
 /// # Safety
 ///
@@ -261,11 +261,11 @@ pub unsafe extern "C" fn acacia_physics_2d_set_gravity(
     };
     match with_world_mut(|world| {
         if world_id == 0 {
-            if let Some(cfg) = world.get_resource_mut::<Physics2DConfig>() {
+            if let Some(cfg) = world.get_resource_mut::<PhysicsConfig2D>() {
                 cfg.gravity = new_gravity;
             }
         }
-        let id = World2DId(world_id);
+        let id = WorldId2D(world_id);
         let Some(worlds) = world.get_resource_mut::<PhysicsWorlds2D>() else {
             set_last_error("PhysicsWorlds2D resource not found");
             return StatusCode::InternalError;

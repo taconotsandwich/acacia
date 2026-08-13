@@ -244,7 +244,7 @@ pub fn particle_simulate_2d(
         return;
     };
     #[cfg(feature = "physics-2d")]
-    let collision_world = physics.as_ref().and_then(|worlds| worlds.get(World2DId(0)));
+    let collision_world = physics.as_ref().and_then(|worlds| worlds.get(WorldId2D(0)));
     #[cfg(feature = "physics-2d")]
     let collision_provider = collision_world.map(|world| PhysicsCollisionProvider2D { world });
     #[cfg(feature = "physics-2d")]

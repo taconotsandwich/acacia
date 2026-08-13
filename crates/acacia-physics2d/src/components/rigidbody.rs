@@ -14,11 +14,11 @@ pub enum BodyType {
     Static,
 }
 
-/// Multi-world physics registry key. Default `World2DId(0)` is the engine's
+/// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
 /// implicit world. See spec deviation §5 in the plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct World2DId(pub u32);
+pub struct WorldId2D(pub u32);
 
 /// Per-body render-rate interpolation toggle. Default `None` matches spec
 /// behavior; `Interpolate` causes writeback to additionally publish the
@@ -57,9 +57,9 @@ pub struct Rigidbody2D {
     /// tunneling at high speed.
     pub ccd_enabled: bool,
     pub mass_override: Option<f32>,
-    /// Which physics world this body lives in. Default `World2DId(0)`.
+    /// Which physics world this body lives in. Default `WorldId2D(0)`.
     #[serde(default)]
-    pub world: World2DId,
+    pub world: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
     pub interpolation: Interpolation2D,
@@ -76,7 +76,7 @@ impl Default for Rigidbody2D {
             freeze_position: BVec2::FALSE,
             ccd_enabled: false,
             mass_override: None,
-            world: World2DId(0),
+            world: WorldId2D(0),
             interpolation: Interpolation2D::None,
         }
     }
@@ -107,7 +107,7 @@ mod tests {
         assert_eq!(rb.freeze_position, BVec2::FALSE);
         assert!(!rb.ccd_enabled);
         assert!(rb.mass_override.is_none());
-        assert_eq!(rb.world, World2DId(0));
+        assert_eq!(rb.world, WorldId2D(0));
         assert_eq!(rb.interpolation, Interpolation2D::None);
     }
 
@@ -127,7 +127,7 @@ mod tests {
             freeze_position: BVec2::new(false, true),
             ccd_enabled: true,
             mass_override: Some(10.0),
-            world: World2DId(7),
+            world: WorldId2D(7),
             interpolation: Interpolation2D::Interpolate,
         };
         let json = serde_json::to_string(&rb).unwrap();
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn world2d_id_serializes_as_transparent_int() {
-        let s = serde_json::to_string(&World2DId(42)).unwrap();
+        let s = serde_json::to_string(&WorldId2D(42)).unwrap();
         assert_eq!(s, "42");
     }
 }

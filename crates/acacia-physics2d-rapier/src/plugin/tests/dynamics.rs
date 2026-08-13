@@ -514,7 +514,7 @@ fn collider_shape_change_detected_at_runtime() {
         let pw = app
             .world
             .resource::<PhysicsWorlds2D>()
-            .get(World2DId(0))
+            .get(WorldId2D(0))
             .unwrap()
             .backend_as_any()
             .downcast_ref::<RapierBackend2D>()
@@ -533,7 +533,7 @@ fn collider_shape_change_detected_at_runtime() {
     let pw = app
         .world
         .resource::<PhysicsWorlds2D>()
-        .get(World2DId(0))
+        .get(WorldId2D(0))
         .unwrap()
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()

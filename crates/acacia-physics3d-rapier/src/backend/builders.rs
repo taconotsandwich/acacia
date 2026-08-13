@@ -42,7 +42,7 @@ pub fn body_type_to_rapier(bt: BodyType) -> RigidBodyType {
 pub fn build_rapier_body(
     rb: &Rigidbody3D,
     transform: &GlobalTransform3D,
-    config: &Physics3DConfig,
+    config: &PhysicsConfig3D,
 ) -> RigidBody {
     let builder = match rb.body_type {
         BodyType::Dynamic => RigidBodyBuilder::dynamic(),

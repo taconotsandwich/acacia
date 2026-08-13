@@ -1,15 +1,15 @@
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
 use acacia::math::{Quat, Vec2, Vec3};
-use acacia::physics3d::{Collider3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
+use acacia::physics3d::{Collider3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D};
 use acacia::physics2d::{
-    Collider2D, Physics2DPlugin, PhysicsWorlds2D, Rigidbody2D, World2DId,
+    Collider2D, PhysicsPlugin2D, PhysicsWorlds2D, Rigidbody2D, WorldId2D,
 };
 
 fn main() {
     let mut app = App::new();
-    app.add_plugin(Physics3DPlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
+    app.add_plugin(PhysicsPlugin2D);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
     app.world
@@ -74,7 +74,7 @@ fn main() {
     let cross_2d_has_3d = app
         .world
         .resource::<PhysicsWorlds2D>()
-        .get(World2DId::default())
+        .get(WorldId2D::default())
         .expect("the default 2D physics world exists")
         .has_body(body_3d);
     let cross_3d_has_2d = app.world.resource::<PhysicsWorld3D>().has_body(body_2d);

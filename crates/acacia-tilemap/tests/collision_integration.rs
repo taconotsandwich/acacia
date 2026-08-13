@@ -19,7 +19,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
-use acacia_physics2d_rapier::Physics2DPlugin;
+use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap,
@@ -252,7 +252,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 }
 
 /// End-to-end: drop a dynamic body onto a tilemap configured as a static
-/// compound collider, run the combined `TilemapPlugin` + `Physics2DPlugin`
+/// compound collider, run the combined `TilemapPlugin` + `PhysicsPlugin2D`
 /// schedule for enough ticks for gravity to pull the body down, and assert
 /// the body comes to rest above the tilemap's surface rather than tunneling
 /// through.
@@ -266,7 +266,7 @@ fn runtime_tile_edit_triggers_regeneration() {
 fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let mut app = App::new();
     app.add_plugin(TilemapPlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
 
     // 4×1 tilemap of fully-solid tiles. tile_size = 16 px, ppu = 100 →
     // tile_world_size = 0.16. Cells occupy world rect [0, 0] – [0.64, 0.16].

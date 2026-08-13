@@ -76,7 +76,7 @@ fn editor_play_stack_steps_physics_once_per_fixed_tick() {
 
     // Subject: a project that selects the 3D physics package, exercising the
     // `build_app` + `apply_project_engine_packages` double path. With the guard
-    // in place the second `Physics3DPlugin::build` is a no-op, so the body must
+    // in place the second `PhysicsPlugin3D::build` is a no-op, so the body must
     // follow the identical single-step trajectory.
     let subject_y = {
         let project = tempfile::tempdir().unwrap();

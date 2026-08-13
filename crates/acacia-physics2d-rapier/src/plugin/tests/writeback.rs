@@ -13,7 +13,7 @@ fn writeback_updates_global_transform() {
     let pw = app
         .world
         .resource::<PhysicsWorlds2D>()
-        .get(World2DId(0))
+        .get(WorldId2D(0))
         .unwrap();
     let (pose_pos, _pose_angle) = pw.body_pose(e).unwrap();
     assert!(
@@ -125,7 +125,7 @@ fn writeback_with_no_physics_parent() {
         .unwrap();
     let body_pos = {
         let worlds = app.world.resource::<PhysicsWorlds2D>();
-        let w = worlds.get(World2DId(0)).unwrap();
+        let w = worlds.get(WorldId2D(0)).unwrap();
         w.body_pose(child).unwrap().0
     };
     assert!(
@@ -154,7 +154,7 @@ fn despawn_cleans_up_rapier_handles() {
     assert_eq!(
         app.world
             .resource::<PhysicsWorlds2D>()
-            .get(World2DId(0))
+            .get(WorldId2D(0))
             .unwrap()
             .body_count(),
         3
@@ -163,7 +163,7 @@ fn despawn_cleans_up_rapier_handles() {
     app.world.despawn(e3);
     app.update();
     let w = app.world.resource::<PhysicsWorlds2D>();
-    let w0 = w.get(World2DId(0)).unwrap();
+    let w0 = w.get(WorldId2D(0)).unwrap();
     assert_eq!(w0.body_count(), 1);
     assert!(!w0.has_body(e1));
     assert!(!w0.has_body(e3));

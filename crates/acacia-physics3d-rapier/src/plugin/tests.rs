@@ -5,12 +5,12 @@ use acacia_node::{
 use glam::{BVec3, Quat, Vec3};
 use uuid::Uuid;
 
-use super::Physics3DPlugin;
+use super::PhysicsPlugin3D;
 use crate::backend::RapierBackend3D;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D, DEFAULT_FIXED_DELTA_SECS};
 use acacia_physics3d::{
     BodyType, CharacterController3D, Collider3D, ColliderProps3D, CollisionEvent3D,
-    CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D, Physics3DConfig, PhysicsDebugConfig3D,
+    CollisionMatrix3D, DebugDrawBuffer3D, ForceBuffer3D, PhysicsConfig3D, PhysicsDebugConfig3D,
     PhysicsWorld3D, Rigidbody3D,
 };
 
@@ -19,7 +19,7 @@ mod publish_events;
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app
 }
 
@@ -44,7 +44,7 @@ fn plugin_registers_resources() {
     let app = make_app();
 
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
-    assert!(app.world.get_resource::<Physics3DConfig>().is_some());
+    assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
     assert!(app.world.get_resource::<ForceBuffer3D>().is_some());
     assert!(app.world.get_resource::<CollisionMatrix3D>().is_some());
     assert!(app.world.get_resource::<DebugDrawBuffer3D>().is_some());
@@ -54,11 +54,11 @@ fn plugin_registers_resources() {
 #[test]
 fn plugin_without_node_preserves_registration_for_later_node_plugin() {
     let mut app = App::new();
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(NodePlugin);
 
     assert!(app.world.get_resource::<PhysicsWorld3D>().is_some());
-    assert!(app.world.get_resource::<Physics3DConfig>().is_some());
+    assert!(app.world.get_resource::<PhysicsConfig3D>().is_some());
     assert!(app
         .world
         .resource::<NodeComponentRegistry>()
@@ -69,7 +69,7 @@ fn plugin_without_node_preserves_registration_for_later_node_plugin() {
 #[test]
 fn node_component_registration_creates_missing_registry() {
     let mut app = App::new();
-    Physics3DPlugin::try_register_node_components(&mut app)
+    PhysicsPlugin3D::try_register_node_components(&mut app)
         .expect("missing node registry should be created");
     assert!(app
         .world
@@ -415,7 +415,7 @@ fn fixed_update_uses_the_authoritative_clock_for_one_second() {
         max_iterations: 1,
         ..FixedTimestep::new()
     });
-    app.world.resource_mut::<Physics3DConfig>().fixed_timestep = 1.0 / 120.0;
+    app.world.resource_mut::<PhysicsConfig3D>().fixed_timestep = 1.0 / 120.0;
 
     let entity = app.world.spawn();
     app.world.insert(

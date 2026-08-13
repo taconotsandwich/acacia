@@ -173,7 +173,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
 #[test]
 fn equal_priority_light2d_viewport_agrees_across_archetypes() {
     use acacia_ecs::{IntoSystem, System};
-    use acacia_light2d::{Light2DActive, Light2DViewport};
+    use acacia_light2d::{LightActive2D, LightViewport2D};
 
     let CameraFixture {
         mut world,
@@ -183,14 +183,14 @@ fn equal_priority_light2d_viewport_agrees_across_archetypes() {
         ..
     } = equal_priority_camera_fixture();
     assert_eq!(camera_iteration_order(&world), vec![higher, lower]);
-    world.insert_resource(Light2DActive);
-    world.insert_resource(Light2DViewport::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(LightViewport2D::default());
 
     let mut system = crate::light2d_viewport::prepare_light2d_viewport_system.into_system();
     system.initialize(&mut world);
     system.run(&mut world);
 
-    let viewport = world.resource::<Light2DViewport>();
+    let viewport = world.resource::<LightViewport2D>();
     assert_eq!(viewport.cam_uniform[0], lower_position.x);
     assert_eq!(viewport.cam_uniform[1], lower_position.y);
 }

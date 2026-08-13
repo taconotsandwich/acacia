@@ -114,11 +114,11 @@ impl Plugin for SpritePlugin {
         #[cfg(feature = "lighting-2d")]
         {
             // Light2D viewport prep: computes the active camera's world-space AABB
-            // each frame and writes it to `acacia-light2d`'s `Light2DViewport`.
-            // The system lives here because `Camera2D` does; `Light2DPlugin`
+            // each frame and writes it to `acacia-light2d`'s `LightViewport2D`.
+            // The system lives here because `Camera2D` does; `LightPlugin2D`
             // owns the resource itself. Ordered before `"PrepareLights2D"` in
             // `PreRender` so the light-culling step sees this frame's viewport.
-            // No-ops when `Light2DActive` is absent.
+            // No-ops when `LightActive2D` is absent.
             register_light2d_viewport_system(app);
         }
     }

@@ -46,7 +46,7 @@ impl Plugin for TilemapPlugin {
         // the physics components, and the transform + hierarchy components the
         // collision-generation system spawns onto child entities.
         // `register_component` is idempotent, so this plays nicely when
-        // `Physics2DPlugin` is also installed (which is the normal case).
+        // `PhysicsPlugin2D` is also installed (which is the normal case).
         #[cfg(feature = "physics-2d")]
         {
             app.world

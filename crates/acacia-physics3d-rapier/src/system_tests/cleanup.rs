@@ -1,7 +1,7 @@
 use acacia_app::App;
 use glam::{Quat, Vec3};
 
-use crate::Physics3DPlugin;
+use crate::PhysicsPlugin3D;
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_physics3d::{Collider3D, PhysicsWorld3D, Rigidbody3D};
 
@@ -25,7 +25,7 @@ fn make_global_transform(pos: Vec3) -> GlobalTransform3D {
 fn physics_cleanup_removes_dead_bodies() {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
 
     let entity = app.world.spawn();
     app.world.insert(entity, Rigidbody3D::default());

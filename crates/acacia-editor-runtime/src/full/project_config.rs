@@ -8,7 +8,7 @@ use acacia_gpu::GpuComputePlugin;
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::Physics3DPlugin;
+use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_project::manifest::{
     load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
 };
@@ -84,13 +84,13 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         _app.add_plugin(GpuComputePlugin);
     }
     // Per-dimension registration: a project that selects only the 3D physics
-    // package gets `Physics3DPlugin`, and a 2D-only selection gets only
-    // `Physics2DPlugin` (added below). The plugins themselves guard against a
+    // package gets `PhysicsPlugin3D`, and a 2D-only selection gets only
+    // `PhysicsPlugin2D` (added below). The plugins themselves guard against a
     // duplicate `build` when `build_physics_app` already added the base stack,
     // so a repeat add here is a no-op rather than a double physics step.
     #[cfg(feature = "editor-package-acacia-physics3d")]
     if packages.contains("acacia-physics3d") {
-        _app.add_plugin(Physics3DPlugin);
+        _app.add_plugin(PhysicsPlugin3D);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
@@ -139,7 +139,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if packages.contains("acacia-physics2d") {
-        _app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
+        _app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     if packages.contains("acacia-tilemap") {

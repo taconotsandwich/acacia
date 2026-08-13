@@ -223,7 +223,7 @@ fn drain_collision_events_returns_pending_then_empties() {
     let drained = {
         let worlds = app.world.resource_mut::<PhysicsWorlds2D>();
         worlds
-            .get_mut(World2DId(0))
+            .get_mut(WorldId2D(0))
             .unwrap()
             .drain_collision_events()
     };
@@ -238,9 +238,9 @@ fn events_isolated_per_world() {
     let mut app = make_app();
     app.world
         .resource_mut::<PhysicsWorlds2D>()
-        .get_or_default(World2DId(1));
+        .get_or_default(WorldId2D(1));
 
-    fn spawn_pair(app: &mut App, world: World2DId) -> (Entity, Entity) {
+    fn spawn_pair(app: &mut App, world: WorldId2D) -> (Entity, Entity) {
         let floor = app.world.spawn();
         app.world.insert(
             floor,
@@ -267,8 +267,8 @@ fn events_isolated_per_world() {
         app.world.insert(ball, global(Vec2::new(0.0, 1.5)));
         (ball, floor)
     }
-    let (ball0, _floor0) = spawn_pair(&mut app, World2DId(0));
-    let (ball1, _floor1) = spawn_pair(&mut app, World2DId(1));
+    let (ball0, _floor0) = spawn_pair(&mut app, WorldId2D(0));
+    let (ball1, _floor1) = spawn_pair(&mut app, WorldId2D(1));
 
     // Accumulate Enter events across ticks — the EventReader queue swaps
     // every frame, so a one-shot read at the end would miss earlier Enters.

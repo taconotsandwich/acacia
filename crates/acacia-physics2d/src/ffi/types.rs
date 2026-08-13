@@ -13,7 +13,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
 
-use crate::components::{BodyType, ColliderProps2D, Interpolation2D, Rigidbody2D, World2DId};
+use crate::components::{BodyType, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types for this domain
@@ -283,7 +283,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody2D) -> Result<Rigidbody2D, StatusCode
         } else {
             None
         },
-        world: World2DId(ffi.world_id),
+        world: WorldId2D(ffi.world_id),
         interpolation: interpolation_from_u8(ffi.interpolation)?,
     })
 }

@@ -40,9 +40,9 @@ use acacia_node::NodeComponentRegistry;
 /// `Render3DPlugin` installs this plugin as part of the full render stack. Add
 /// it directly when a headless/tooling world wants light authoring components
 /// without the render graph.
-pub struct Light3DPlugin;
+pub struct LightPlugin3D;
 
-impl Plugin for Light3DPlugin {
+impl Plugin for LightPlugin3D {
     fn build(&self, app: &mut App) {
         app.world
             .register_component::<DirectionalLight3D>("DirectionalLight3D");
@@ -69,7 +69,7 @@ mod tests {
     fn light3d_plugin_registers_components_and_node_descriptors() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(Light3DPlugin);
+        app.add_plugin(LightPlugin3D);
 
         assert!(app
             .world

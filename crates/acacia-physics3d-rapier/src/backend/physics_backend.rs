@@ -9,7 +9,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         props: Option<&ColliderProps3D>,
         layers: Option<&Layers3D>,
         matrix: &CollisionMatrix3D,
-        config: &Physics3DConfig,
+        config: &PhysicsConfig3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
@@ -400,7 +400,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
 
-    fn step(&mut self, config: &Physics3DConfig) {
+    fn step(&mut self, config: &PhysicsConfig3D) {
         let gravity = vec3_to_rapier(config.gravity);
 
         self.integration_parameters.dt = config.fixed_timestep;

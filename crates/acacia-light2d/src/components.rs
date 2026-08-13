@@ -167,28 +167,28 @@ pub struct ShadowCaster2D {
     pub shape: Vec<Vec2>,
 }
 
-/// Marker resource inserted by `Light2DPlugin`.
+/// Marker resource inserted by `LightPlugin2D`.
 ///
 /// The sprite render feature reads for this resource in its own `build()` to
 /// decide whether to enable the normal-map MRT second attachment (Phase 3).
 /// If the resource is absent the sprite pass writes a single color target as
 /// normal and the `light2d` render pass is never added to the graph.
 #[derive(Debug, Default)]
-pub struct Light2DActive;
+pub struct LightActive2D;
 
-impl Resource for Light2DActive {}
+impl Resource for LightActive2D {}
 
 /// Per-frame camera viewport data written by the sprite frame-prep system and
 /// read by `prepare_lights_2d` for point-light CPU culling and by the light2d
 /// render feature for GPU world-position reconstruction.
 ///
 /// `acacia-render2d` depends on `acacia-light2d`, so this resource lives here
-/// (upstream) and is written there (downstream). When `Light2DActive` is not
+/// (upstream) and is written there (downstream). When `LightActive2D` is not
 /// in the world the sprite prep system skips writing it. When no `Camera2D`
 /// exists `prepare_lights_2d` falls back to "include all point lights" rather
 /// than reading this resource.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Light2DViewport {
+pub struct LightViewport2D {
     /// World-space viewport bounds: [min.x, min.y, max.x, max.y].
     ///
     /// Used by `prepare_lights_2d` to cull point lights whose bounding circles
@@ -205,4 +205,4 @@ pub struct Light2DViewport {
     pub cam_uniform: [f32; 4],
 }
 
-impl Resource for Light2DViewport {}
+impl Resource for LightViewport2D {}

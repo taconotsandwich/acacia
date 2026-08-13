@@ -70,8 +70,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
     }
 }
 
-/// The 2D family (`SpritePlugin` / `Physics2DPlugin` / `TilemapPlugin` /
-/// `Light2DPlugin`) must surface in the manifest with the right categories.
+/// The 2D family (`SpritePlugin` / `PhysicsPlugin2D` / `TilemapPlugin` /
+/// `LightPlugin2D`) must surface in the manifest with the right categories.
 /// Before these plugins were harvested the editor's Add Component picker and
 /// node presets could attach ZERO 2D components. Drop a plugin here and the
 /// whole sub-family vanishes from the inspector.

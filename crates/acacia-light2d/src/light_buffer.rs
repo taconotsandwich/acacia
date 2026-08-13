@@ -34,16 +34,16 @@ pub const LIGHT_2D_TYPE_POINT: f32 = 2.0;
 /// Bind group layout is group 1, binding 0, FRAGMENT-visible storage buffer,
 /// mirroring `LightBuffer` at `crates/acacia-material/src/light_buffer.rs:44-107`.
 #[derive(Debug)]
-pub struct Light2DBuffer {
+pub struct LightBuffer2D {
     pub buffer: BufferHandle,
     pub bind_group: BindGroupHandle,
     pub bind_group_layout: BindGroupLayoutHandle,
     pub count: u32,
 }
 
-impl Resource for Light2DBuffer {}
+impl Resource for LightBuffer2D {}
 
-impl Light2DBuffer {
+impl LightBuffer2D {
     pub fn new(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,

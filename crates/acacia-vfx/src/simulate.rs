@@ -42,7 +42,7 @@ use acacia_ecs::{Active, EventWriter, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
-    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
+    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};

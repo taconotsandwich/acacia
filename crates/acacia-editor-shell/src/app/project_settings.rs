@@ -47,15 +47,15 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(SettingsCategory::new(
-        acacia_physics3d::Physics3DConfig::KEY,
-        acacia_physics3d::Physics3DConfig::DISPLAY_NAME,
-        acacia_physics3d::Physics3DConfig::schema(),
+        acacia_physics3d::PhysicsConfig3D::KEY,
+        acacia_physics3d::PhysicsConfig3D::DISPLAY_NAME,
+        acacia_physics3d::PhysicsConfig3D::schema(),
     ));
     #[cfg(feature = "editor-package-acacia-physics2d")]
     categories.push(SettingsCategory::new(
-        acacia_physics2d::Physics2DConfig::KEY,
-        acacia_physics2d::Physics2DConfig::DISPLAY_NAME,
-        acacia_physics2d::Physics2DConfig::schema(),
+        acacia_physics2d::PhysicsConfig2D::KEY,
+        acacia_physics2d::PhysicsConfig2D::DISPLAY_NAME,
+        acacia_physics2d::PhysicsConfig2D::schema(),
     ));
     #[cfg(feature = "editor-package-acacia-audio")]
     categories.push(SettingsCategory::new(

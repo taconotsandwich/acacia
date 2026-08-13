@@ -59,18 +59,18 @@ pub use acacia_video as video;
 #[cfg(feature = "acacia-window")]
 pub use acacia_window as window;
 /// 3D physics: the backend-agnostic API from `acacia-physics3d`, plus the
-/// rapier-backed [`Physics3DPlugin`] from `acacia-physics3d-rapier`.
+/// rapier-backed [`PhysicsPlugin3D`] from `acacia-physics3d-rapier`.
 #[cfg(feature = "acacia-physics3d")]
 pub mod physics3d {
     pub use acacia_physics3d::*;
-    pub use acacia_physics3d_rapier::Physics3DPlugin;
+    pub use acacia_physics3d_rapier::PhysicsPlugin3D;
 }
 /// 2D physics: the backend-agnostic API from `acacia-physics2d`, plus the
-/// rapier-backed [`Physics2DPlugin`] from `acacia-physics2d-rapier`.
+/// rapier-backed [`PhysicsPlugin2D`] from `acacia-physics2d-rapier`.
 #[cfg(feature = "acacia-physics2d")]
 pub mod physics2d {
     pub use acacia_physics2d::*;
-    pub use acacia_physics2d_rapier::Physics2DPlugin;
+    pub use acacia_physics2d_rapier::PhysicsPlugin2D;
 }
 #[cfg(feature = "acacia-animation3d")]
 pub use acacia_animation3d as animation3d;

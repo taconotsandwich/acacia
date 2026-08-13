@@ -3,12 +3,12 @@ use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_physics3d::{BodyType, Collider3D, PhysicsWorld3D, Rigidbody3D};
 use glam::{Quat, Vec3};
 
-use crate::{Physics3DPlugin, RapierBackend3D};
+use crate::{PhysicsPlugin3D, RapierBackend3D};
 
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app
 }
 

@@ -13,7 +13,7 @@ use acacia_physics2d::ffi::layers_and_gravity::{
     acacia_physics_2d_get_gravity, acacia_physics_2d_set_gravity,
 };
 use acacia_physics2d::resources::PhysicsWorlds2D;
-use acacia_physics2d::{Physics2DConfig, PhysicsBackend2D};
+use acacia_physics2d::{PhysicsBackend2D, PhysicsConfig2D};
 use acacia_physics2d_rapier::RapierBackend2D;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiVec2, StatusCode};
@@ -27,7 +27,7 @@ fn setup_world() -> World {
         }),
         Vec2::new(0.0, -9.81),
     ));
-    world.insert_resource(Physics2DConfig::default());
+    world.insert_resource(PhysicsConfig2D::default());
     world
 }
 

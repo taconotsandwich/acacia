@@ -14747,7 +14747,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `Physics2DConfig.gravity` when world_id is 0.</summary>
+    /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `PhysicsConfig2D.gravity` when world_id is 0.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_physics_2d_set_gravity_native(uint world_id, IntPtr gravity);

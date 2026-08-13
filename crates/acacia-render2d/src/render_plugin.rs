@@ -66,7 +66,7 @@ fn register_sprite_render_prep(app: &mut App) {
 #[cfg(feature = "lighting-2d")]
 fn light2d_active(world: &acacia_ecs::World) -> bool {
     world
-        .get_resource::<acacia_light2d::Light2DActive>()
+        .get_resource::<acacia_light2d::LightActive2D>()
         .is_some()
 }
 

@@ -2,11 +2,11 @@ use acacia_core::Entity;
 use acacia_ecs::Resource;
 use hashbrown::HashMap;
 
-use crate::components::World2DId;
+use crate::components::WorldId2D;
 
 #[derive(Default)]
-pub struct Physics2DRoutingCache {
-    pub body_world: HashMap<Entity, World2DId>,
+pub struct PhysicsRoutingCache2D {
+    pub body_world: HashMap<Entity, WorldId2D>,
 }
 
-impl Resource for Physics2DRoutingCache {}
+impl Resource for PhysicsRoutingCache2D {}

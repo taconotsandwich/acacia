@@ -1,5 +1,5 @@
 //! Drain force buffer, route per-world, step every world at the validated dt.
-//! Skipped when `Physics2DConfig.simulation_mode == Script`.
+//! Skipped when `PhysicsConfig2D.simulation_mode == Script`.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -7,14 +7,14 @@ use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Rigidbody2D;
 use crate::resources::{
-    ForceBuffer2D, Physics2DConfig, Physics2DRoutingCache, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode,
 };
 
 pub fn physics_step_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
-    config: Res<Physics2DConfig>,
+    config: Res<PhysicsConfig2D>,
     mut forces: ResMut<ForceBuffer2D>,
-    mut routing: ResMut<Physics2DRoutingCache>,
+    mut routing: ResMut<PhysicsRoutingCache2D>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {

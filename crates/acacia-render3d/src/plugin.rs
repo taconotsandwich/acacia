@@ -3,7 +3,7 @@ use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
 use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
-use acacia_light3d::Light3DPlugin;
+use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
 use acacia_render::camera_source::CameraSourceProviders;
@@ -102,7 +102,7 @@ impl Plugin for Render3DPlugin {
 fn install_render3d_domain(app: &mut App) {
     // Lights are their own dimension crate; the 3D render stack installs the
     // lighting domain rather than restating its registrations.
-    app.add_plugin(Light3DPlugin);
+    app.add_plugin(LightPlugin3D);
 
     if app.world.get_resource::<CameraOverlayStack>().is_none() {
         app.add_resource(CameraOverlayStack::default());

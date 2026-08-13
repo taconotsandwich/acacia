@@ -8,8 +8,8 @@ use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
 use acacia_navigation::NavigationConfig;
-use acacia_physics2d::Physics2DConfig;
-use acacia_physics3d::Physics3DConfig;
+use acacia_physics2d::PhysicsConfig2D;
+use acacia_physics3d::PhysicsConfig3D;
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
 use acacia_render::camera_source::CameraSourceKind;
 use acacia_render::config::{
@@ -308,19 +308,19 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-render"],
         server_packages: &[],
     },
-    // Physics3DPlugin registers Physics3DConfig with no server gate, and the
+    // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/base/domain.rs).
     ProviderOwnedSettings {
-        key: <Physics3DConfig as SettingsProvider>::KEY,
+        key: <PhysicsConfig3D as SettingsProvider>::KEY,
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },
-    // Physics2DPlugin registers Physics2DConfig with no server gate, and the
+    // PhysicsPlugin2D registers PhysicsConfig2D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/packages/data.rs).
     ProviderOwnedSettings {
-        key: <Physics2DConfig as SettingsProvider>::KEY,
+        key: <PhysicsConfig2D as SettingsProvider>::KEY,
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },

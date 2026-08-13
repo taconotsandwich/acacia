@@ -319,7 +319,7 @@ fn ccd_prevents_tunneling_through_thin_static_collider() {
         app.update();
         app.world
             .resource_mut::<PhysicsWorlds2D>()
-            .get_mut(World2DId(0))
+            .get_mut(WorldId2D(0))
             .expect("default world 0 exists")
             .set_linear_velocity(ball, Vec2::new(200.0, 0.0));
         app.update();
@@ -464,7 +464,7 @@ fn compound_collider_two_children_form_one_body() {
     // Sanity: the world should track three colliders (floor + 2 children) and
     // one dynamic body for the compound parent (floor body is static-fixed).
     let pw = app.world.resource::<PhysicsWorlds2D>();
-    let w = pw.get(World2DId(0)).unwrap();
+    let w = pw.get(WorldId2D(0)).unwrap();
     assert!(w.has_collider(child_a), "child_a needs a rapier collider");
     assert!(w.has_collider(child_b), "child_b needs a rapier collider");
     assert!(w.has_body(parent), "parent must have a rapier body");
@@ -486,7 +486,7 @@ fn compound_collider_rotates_with_parent_body() {
     // linear acceleration / contacts (no floor).
     app.world
         .resource_mut::<PhysicsWorlds2D>()
-        .get_or_default(World2DId(0))
+        .get_or_default(WorldId2D(0))
         .gravity = Vec2::ZERO;
 
     // Parent body. No own Collider2D — only the child collider counts.
@@ -527,7 +527,7 @@ fn compound_collider_rotates_with_parent_body() {
 
     {
         let pw = app.world.resource::<PhysicsWorlds2D>();
-        let w = pw.get(World2DId(0)).unwrap();
+        let w = pw.get(WorldId2D(0)).unwrap();
         assert!(
             w.has_collider(child),
             "child must have a rapier collider after first sync"
@@ -540,7 +540,7 @@ fn compound_collider_rotates_with_parent_body() {
     let omega = std::f32::consts::FRAC_PI_2; // pi/2 rad/s
     app.world
         .resource_mut::<PhysicsWorlds2D>()
-        .get_mut(World2DId(0))
+        .get_mut(WorldId2D(0))
         .unwrap()
         .set_angular_velocity(parent, omega);
 
@@ -550,7 +550,7 @@ fn compound_collider_rotates_with_parent_body() {
     }
 
     let pw = app.world.resource::<PhysicsWorlds2D>();
-    let w = pw.get(World2DId(0)).unwrap();
+    let w = pw.get(WorldId2D(0)).unwrap();
     let backend = w
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()

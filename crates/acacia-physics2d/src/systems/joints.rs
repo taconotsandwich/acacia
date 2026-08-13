@@ -2,7 +2,7 @@
 //! breaks after each physics step. Mirrors
 //! `crates/acacia-physics/src/systems/joints.rs` for the 2D world.
 //!
-//! Routing: a joint lives in the same `World2DId` as its `body_a` /
+//! Routing: a joint lives in the same `WorldId2D` as its `body_a` /
 //! `body_b`. If the two bodies live in different worlds we drop the joint
 //! with a warning — joints between worlds are not supported.
 
@@ -12,7 +12,7 @@ use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::{Joint2D, Rigidbody2D};
 use crate::events::JointBreakEvent2D;
-use crate::resources::{Physics2DConfig, Physics2DRoutingCache, PhysicsWorlds2D};
+use crate::resources::{PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D};
 
 /// Insert a backend joint for every `Joint2D` entity that doesn't yet have one.
 /// Skips when either body has not been synced yet (the next tick retries) and
@@ -20,7 +20,7 @@ use crate::resources::{Physics2DConfig, Physics2DRoutingCache, PhysicsWorlds2D};
 pub fn joint_sync_2d(
     joints: Query<(Entity, &Joint2D), Active>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
-    mut routing: ResMut<Physics2DRoutingCache>,
+    mut routing: ResMut<PhysicsRoutingCache2D>,
     mut worlds: ResMut<PhysicsWorlds2D>,
 ) {
     routing.body_world.clear();
@@ -63,9 +63,9 @@ pub fn joint_sync_2d(
 pub fn joint_break_check_2d(
     mut joints: Query<(Entity, &mut Joint2D), Active>,
     bodies: Query<(Entity, &Rigidbody2D), Active>,
-    mut routing: ResMut<Physics2DRoutingCache>,
+    mut routing: ResMut<PhysicsRoutingCache2D>,
     mut worlds: ResMut<PhysicsWorlds2D>,
-    config: Res<Physics2DConfig>,
+    config: Res<PhysicsConfig2D>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
     let dt = config.fixed_update_delta(fixed_timestep.as_deref());

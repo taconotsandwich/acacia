@@ -274,7 +274,7 @@ impl SpriteRenderResources {
     }
 
     /// Pick the render pipeline matching the atlas's alpha mode (unlit
-    /// single-target variant). Used when `Light2DPlugin` is absent.
+    /// single-target variant). Used when `LightPlugin2D` is absent.
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> &acacia_gpu::api::RenderPipeline {
         match alpha_mode {
             AlphaMode::Premultiplied => &self.pipeline_premul,

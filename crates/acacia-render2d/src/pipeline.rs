@@ -32,7 +32,7 @@ use crate::sprite_asset::AlphaMode;
 pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite.wgsl"));
 
 /// Source for [`sprite_lit.wgsl`] — the MRT variant emitting color + normal.
-/// Selected at pipeline build time when `Light2DPlugin` is installed.
+/// Selected at pipeline build time when `LightPlugin2D` is installed.
 ///
 /// This remains a separate static module rather than a preprocessor variant of
 /// the base sprite shader, so each module has an independent baked package.
@@ -157,7 +157,7 @@ pub fn compile_sprite_shader(
 /// Resolve the baked lit (MRT) sprite package. It emits `@location(0)`
 /// color and `@location(1)` float normal (`Rgba16Float`; see
 /// [`SPRITE_NORMAL_FORMAT`]). Used by sprite pipelines built with
-/// `lit: true` when `Light2DPlugin` is installed.
+/// `lit: true` when `LightPlugin2D` is installed.
 pub fn compile_sprite_lit_shader(
     gpu: &GpuDevice,
     shaders: &ShaderLibrary,
@@ -216,7 +216,7 @@ pub fn atlas_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuEr
 
 /// Bind group layout for group 2 (per-atlas normal-map texture + sampler).
 /// Same shape as [`atlas_bind_group_layout`] but used by the lit pipeline
-/// variant. Only created when `Light2DPlugin` is installed; the unlit
+/// variant. Only created when `LightPlugin2D` is installed; the unlit
 /// pipeline does not include this layout.
 pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor {
@@ -300,7 +300,7 @@ pub struct SpritePipelineDescriptor {
     /// Lit variant flag. When `true` the pipeline binds a normal-map
     /// `BindGroupLayout` at group 2 and writes a second `Rgba16Float` color
     /// target ([`SPRITE_NORMAL_FORMAT`]) at `@location(1)`. Selected when
-    /// `Light2DPlugin` is installed.
+    /// `LightPlugin2D` is installed.
     pub lit: bool,
 }
 

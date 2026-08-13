@@ -16,9 +16,9 @@ use acacia_line::LinePlugin;
 use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
-use acacia_physics2d_rapier::Physics2DPlugin;
+use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::Physics3DPlugin;
+use acacia_physics3d_rapier::PhysicsPlugin3D;
 #[cfg(all(
     feature = "editor-package-acacia-render",
     not(feature = "editor-package-acacia-render3d")
@@ -37,9 +37,9 @@ pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
     // Register the layers provider so a later `load_all_settings` applies the

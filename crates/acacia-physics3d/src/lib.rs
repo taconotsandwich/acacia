@@ -26,7 +26,7 @@ pub use node_descriptors::{
 };
 pub use queries::{OverlapHit3D, PhysicsHit3D, QueryShape3D};
 pub use resources::{
-    DebugDrawBuffer3D, DebugDrawCommand3D, ForceBuffer3D, ForceEntry3D, Physics3DConfig,
+    DebugDrawBuffer3D, DebugDrawCommand3D, ForceBuffer3D, ForceEntry3D, PhysicsConfig3D,
     PhysicsDebugConfig3D, PhysicsDebugFlags3D, PhysicsWorld3D,
 };
 pub use systems::{

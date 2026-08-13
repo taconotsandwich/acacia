@@ -17,9 +17,9 @@ use acacia_physics2d::{
     ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, CollisionMatrix2D, CombineMode2D,
     ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, Layers2D,
     PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D,
-    TriggerEventKind2D, World2DId,
+    TriggerEventKind2D, WorldId2D,
 };
-use acacia_physics2d_rapier::{Physics2DPlugin, RapierBackend2D};
+use acacia_physics2d_rapier::{PhysicsPlugin2D, RapierBackend2D};
 use glam::Vec2;
 
 // -------------------------------------------------------------------------
@@ -30,7 +30,7 @@ use glam::Vec2;
 fn new_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
     app.world

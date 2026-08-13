@@ -1,4 +1,4 @@
-//! `Physics2DPlugin` — registers components, resources, systems, and the
+//! `PhysicsPlugin2D` — registers components, resources, systems, and the
 //! settings provider. Mirrors `crates/acacia-physics/src/plugin.rs`.
 
 use std::sync::Arc;
@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use acacia_physics2d::components::{
     CharacterController2D, Collider2D, ColliderProps2D, Joint2D, PrevGlobalTransform2D,
-    Rigidbody2D, World2DId,
+    Rigidbody2D, WorldId2D,
 };
 use acacia_physics2d::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
@@ -20,7 +20,7 @@ use acacia_physics2d::node_descriptors::{
     register_rigidbody_descriptor_2d,
 };
 use acacia_physics2d::resources::{
-    ForceBuffer2D, Physics2DConfig, Physics2DRoutingCache, PhysicsParentTransformCache2D,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsParentTransformCache2D, PhysicsRoutingCache2D,
     PhysicsWorlds2D,
 };
 use acacia_physics2d::systems::writeback::PhysicsWritebackScratch2D;
@@ -33,34 +33,34 @@ use acacia_physics2d::PhysicsBackend2D;
 
 use crate::backend::RapierBackend2D;
 
-pub struct Physics2DPlugin;
+pub struct PhysicsPlugin2D;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Physics2DPluginError {
+pub enum PhysicsPluginError2D {
     MissingNodeComponentRegistry,
 }
 
-impl std::fmt::Display for Physics2DPluginError {
+impl std::fmt::Display for PhysicsPluginError2D {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::MissingNodeComponentRegistry => f.write_str(
-                "NodeComponentRegistry is missing; add NodePlugin before Physics2DPlugin to enable physics2d component serialization",
+                "NodeComponentRegistry is missing; add NodePlugin before PhysicsPlugin2D to enable physics2d component serialization",
             ),
         }
     }
 }
 
-impl std::error::Error for Physics2DPluginError {}
+impl std::error::Error for PhysicsPluginError2D {}
 
-impl Physics2DPlugin {
-    pub fn try_register_node_components(app: &mut App) -> Result<(), Physics2DPluginError> {
+impl PhysicsPlugin2D {
+    pub fn try_register_node_components(app: &mut App) -> Result<(), PhysicsPluginError2D> {
         if app.world.get_resource::<NodeComponentRegistry>().is_none() {
             app.world.insert_resource(NodeComponentRegistry::new());
         }
         let registry = app
             .world
             .get_resource_mut::<NodeComponentRegistry>()
-            .ok_or(Physics2DPluginError::MissingNodeComponentRegistry)?;
+            .ok_or(PhysicsPluginError2D::MissingNodeComponentRegistry)?;
         register_rigidbody_descriptor_2d(registry);
         register_collider_descriptor_2d(registry);
         register_collider_props_descriptor_2d(registry);
@@ -70,9 +70,9 @@ impl Physics2DPlugin {
     }
 }
 
-impl Plugin for Physics2DPlugin {
+impl Plugin for PhysicsPlugin2D {
     fn build(&self, app: &mut App) {
-        // Idempotency guard, mirroring `Physics3DPlugin::build`. `App::add_plugin`
+        // Idempotency guard, mirroring `PhysicsPlugin3D::build`. `App::add_plugin`
         // does not deduplicate, so a second add would register every physics
         // system again and step the simulation twice per FixedUpdate tick. If
         // `PhysicsWorlds2D` is already present the plugin has already run, so
@@ -96,9 +96,9 @@ impl Plugin for Physics2DPlugin {
             tracing::warn!("{err}");
         }
 
-        app.register_settings::<Physics2DConfig>();
+        app.register_settings::<PhysicsConfig2D>();
 
-        let cfg_gravity = app.world.resource::<Physics2DConfig>().gravity;
+        let cfg_gravity = app.world.resource::<PhysicsConfig2D>().gravity;
         let mut worlds = PhysicsWorlds2D::from_backend_factory(
             Arc::new(|_gravity: Vec2| -> Box<dyn PhysicsBackend2D> {
                 Box::new(RapierBackend2D::new())
@@ -107,11 +107,11 @@ impl Plugin for Physics2DPlugin {
         );
         // Ensure World 0 (the implicit default world) always exists so
         // gravity_pulls_dynamic_body_down etc. work without explicit setup.
-        worlds.get_or_default(World2DId(0));
+        worlds.get_or_default(WorldId2D(0));
         app.add_resource(worlds);
         app.add_resource(ForceBuffer2D::default());
         app.add_resource(PhysicsParentTransformCache2D::default());
-        app.add_resource(Physics2DRoutingCache::default());
+        app.add_resource(PhysicsRoutingCache2D::default());
         app.add_resource(PhysicsSyncScratch2D::default());
         app.add_resource(PhysicsWritebackScratch2D::default());
         app.add_resource(CollisionMatrix2D::default());

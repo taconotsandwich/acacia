@@ -5,10 +5,10 @@ use acacia_ecs::{FixedTimestep, GlobalTransform2D, LocalTransform2D, DEFAULT_FIX
 use acacia_node::{NodeDimension, NodePlugin};
 use glam::{BVec2, Vec2};
 
-use acacia_physics2d::app_ext::{App2DPhysicsExt, App2DQueriesExt};
+use acacia_physics2d::app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 use acacia_physics2d::components::{
     BodyType, Collider2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
-    World2DId,
+    WorldId2D,
 };
 use acacia_physics2d::events::{
     CollisionEvent2D, CollisionEventKind2D, TriggerEvent2D, TriggerEventKind2D,
@@ -16,7 +16,7 @@ use acacia_physics2d::events::{
 use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
 use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use acacia_physics2d::resources::{
-    ForceBuffer2D, Physics2DConfig, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode,
 };
 
 use crate::backend::RapierBackend2D;
@@ -24,7 +24,7 @@ use crate::backend::RapierBackend2D;
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
     app.world

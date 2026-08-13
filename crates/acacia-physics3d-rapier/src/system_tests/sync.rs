@@ -8,7 +8,7 @@ use crate::backend::{
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics3d::{
     BodyType, Collider3D as EcsCollider, ColliderProps3D, CollisionMatrix3D, Layers3D,
-    Physics3DConfig, PhysicsBackend3D, Rigidbody3D,
+    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
 };
 
 fn make_transform(pos: Vec3) -> GlobalTransform3D {
@@ -30,8 +30,8 @@ fn default_matrix() -> CollisionMatrix3D {
     CollisionMatrix3D::all()
 }
 
-fn default_config() -> Physics3DConfig {
-    Physics3DConfig::default()
+fn default_config() -> PhysicsConfig3D {
+    PhysicsConfig3D::default()
 }
 
 #[test]
@@ -223,10 +223,10 @@ fn ccd_enabled_propagates_to_rapier_body() {
 
 #[test]
 fn sleep_thresholds_applied_to_body() {
-    let config = Physics3DConfig {
+    let config = PhysicsConfig3D {
         linear_sleep_threshold: 0.2,
         angular_sleep_threshold: 0.3,
-        ..Physics3DConfig::default()
+        ..PhysicsConfig3D::default()
     };
     let rb = make_dynamic_rb();
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &config);

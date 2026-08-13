@@ -10,7 +10,7 @@ use acacia_ecs::{Active, GlobalTransform3D};
 use crate::components::Collider3D as EcsCollider;
 use crate::components::{BodyType, ColliderProps3D, Rigidbody3D};
 use crate::layers::{CollisionMatrix3D, Layers3D};
-use crate::resources::{Physics3DConfig, PhysicsWorld3D};
+use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 
 /// Apply the authored 3D collision matrix (published by project settings as
 /// the dimension-agnostic [`CollisionMatrices`] bridge resource) into the
@@ -98,7 +98,7 @@ pub fn physics_sync(
     changed_props_query: ChangedPropsQuery<'_>,
     mut physics_world: ResMut<PhysicsWorld3D>,
     collision_matrix: Res<CollisionMatrix3D>,
-    config: Res<Physics3DConfig>,
+    config: Res<PhysicsConfig3D>,
 ) {
     let body_transforms: HashMap<_, _> = query
         .iter()

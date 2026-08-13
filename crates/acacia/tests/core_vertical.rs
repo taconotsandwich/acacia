@@ -10,7 +10,7 @@ use acacia::math::Uuid;
 use acacia::mesh::Mesh;
 use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimension, NodePlugin};
 use acacia::physics3d::{
-    Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D,
+    Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
 };
 use acacia::render::{RenderGraph, RenderPipeline};
 use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin};
@@ -26,7 +26,7 @@ fn install_core_plugins(app: &mut App) {
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(InputPlugin);
     app.add_plugin(AudioPlugin::without_output());
 }
