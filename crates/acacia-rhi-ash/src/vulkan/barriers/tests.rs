@@ -92,9 +92,10 @@ fn texture_access(
 }
 
 fn lower(store: &BarrierStateStore, plan: &AccessPlan) -> BarrierSchedule {
-    store
+    let lowering = store
         .lower(plan, &FakeResources)
-        .expect("the fake access plan lowers")
+        .expect("the fake access plan lowers");
+    store.commit(lowering)
 }
 
 #[test]

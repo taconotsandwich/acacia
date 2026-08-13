@@ -25,7 +25,6 @@ pub(super) struct BarrierSchedule {
 
 #[derive(Debug)]
 pub(super) struct BarrierBatch {
-    #[allow(dead_code)]
     pub position: CommandPosition,
     pub source_stages: vk::PipelineStageFlags,
     pub destination_stages: vk::PipelineStageFlags,
@@ -38,17 +37,31 @@ pub(super) struct BarrierStateStore {
     state: Mutex<BarrierState>,
 }
 
+pub(super) struct BarrierLowering {
+    pub schedule: BarrierSchedule,
+    next_state: BarrierState,
+}
+
 impl BarrierStateStore {
-    // The submission recorder will call this while holding VulkanDevice::api_gate and keep that
-    // gate through queue submission. This mutex prevents state tearing, while api_gate makes the
-    // state-update order the same total order observed by the single Vulkan queue.
-    #[allow(dead_code)]
+    // The submission recorder calls this while holding VulkanDevice::api_gate and keeps that gate
+    // through queue submission. The returned state is committed only after vkQueueSubmit succeeds,
+    // so api_gate makes the state-update order the same total order observed by the single queue.
     pub fn lower(
         &self,
         plan: &AccessPlan,
         resources: &dyn BarrierResourceCatalog,
-    ) -> RhiResult<BarrierSchedule> {
-        lower_access_plan(plan, resources, &mut lock(&self.state))
+    ) -> RhiResult<BarrierLowering> {
+        let mut next_state = lock(&self.state).clone();
+        let schedule = lower_access_plan(plan, resources, &mut next_state)?;
+        Ok(BarrierLowering {
+            schedule,
+            next_state,
+        })
+    }
+
+    pub fn commit(&self, lowering: BarrierLowering) -> BarrierSchedule {
+        *lock(&self.state) = lowering.next_state;
+        lowering.schedule
     }
 
     pub fn remove_buffer(&self, buffer: BufferHandle) {

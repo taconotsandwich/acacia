@@ -43,7 +43,7 @@ struct BufferRegion {
     access: AccessMapping,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct BarrierState {
     buffers: HashMap<BufferHandle, Vec<BufferRegion>>,
     images: HashMap<ImageSubresource, ImageState>,

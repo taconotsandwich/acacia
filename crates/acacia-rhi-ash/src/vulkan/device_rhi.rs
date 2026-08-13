@@ -11,9 +11,8 @@ use acacia_rhi::{
 
 use super::device::VulkanDevice;
 
-// Resource creation is implemented here; the remaining unsupported bodies are
-// placeholders for the pipeline, submission, and surface commits, not permanent
-// limitations of the Vulkan backend.
+// Trait dispatch stays thin; implementation details live in responsibility-specific modules.
+// Remaining unsupported bodies belong to query, readback, and surface changes.
 impl RhiDevice for VulkanDevice {
     fn adapter_info(&self) -> &AdapterInfo {
         self.adapter()
@@ -78,16 +77,12 @@ impl RhiDevice for VulkanDevice {
         self.serialized(|| self.destroy_impl(object))
     }
 
-    fn submit(&self, _submission: OrderedSubmission) -> RhiResult<SubmissionId> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan submission",
-        })
+    fn submit(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
+        self.serialized(|| self.submit_impl(submission))
     }
 
-    fn poll(&self, _mode: PollMode) -> RhiResult<SubmissionProgress> {
-        Err(RhiError::Unsupported {
-            operation: "Vulkan submission polling",
-        })
+    fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
+        self.poll_impl(mode)
     }
 
     fn read_buffer(&self, _request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {

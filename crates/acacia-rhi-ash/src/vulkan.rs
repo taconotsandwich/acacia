@@ -16,6 +16,7 @@ mod memory;
 mod pipeline_mappings;
 mod pipeline_validation;
 mod pipelines;
+mod recording;
 mod render_pipeline_validation;
 mod render_pipelines;
 mod resolver;
@@ -23,10 +24,16 @@ mod resources;
 mod shader_interfaces;
 mod shader_reflection;
 mod shaders;
+mod submission;
+mod submission_lifetime;
+#[cfg(test)]
+mod submission_tests;
 mod surface;
 mod surface_config;
 mod surface_mappings;
 mod surface_platform;
 mod surface_types;
+mod transfer;
+mod transfer_layout;
 
 pub use factory::AshBackendFactory;

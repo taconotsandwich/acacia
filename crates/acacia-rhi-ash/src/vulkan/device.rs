@@ -18,11 +18,13 @@ use super::{
     pipelines::{NativeComputePipeline, NativeRenderPipeline},
     resources::{NativeBuffer, NativeSampler, NativeTexture, NativeTextureView},
     shaders::{NativeShader, ShaderEnvironment},
+    submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
 };
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
+    pub(super) submissions: Mutex<SubmissionState>,
     pub(super) barrier_state: BarrierStateStore,
     pub(super) render_pipelines: Mutex<Table<NativeRenderPipeline>>,
     pub(super) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
@@ -186,6 +188,7 @@ impl VulkanDevice {
 
         Ok(Self {
             api_gate: Mutex::new(()),
+            submissions: Mutex::new(SubmissionState::default()),
             barrier_state: BarrierStateStore::default(),
             render_pipelines: Mutex::new(Table::new(ObjectKind::RenderPipeline, 6)),
             compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
@@ -374,12 +377,14 @@ fn try_release_memory_allocation(live: &AtomicU32) -> bool {
 
 impl Drop for VulkanDevice {
     fn drop(&mut self) {
-        // No submissions can exist while submit remains Unsupported. Waiting before Rust drops
-        // the table fields still establishes the required idle-before-child-destruction order.
-        // SAFETY: owner retains the live logical device for this call.
+        // Waiting precedes retirement of every fence, command pool, command buffer, staging
+        // allocation, and retained resource. Table fields are dropped only after this body.
+        // SAFETY: owner retains the live logical device and no other thread can use &self while
+        // VulkanDevice is being dropped.
         unsafe {
             let _ = self.owner.raw().device_wait_idle();
         }
+        self.retire_all_submissions();
     }
 }
 
