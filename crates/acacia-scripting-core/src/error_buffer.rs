@@ -35,6 +35,7 @@ pub fn peek_last_error() -> String {
 ///
 /// `buf` must point to a writable buffer of at least `buf_len` bytes, or be
 /// null (in which case only the required size is returned).
+#[cfg(feature = "managed")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i32 {
     LAST_ERROR.with(|e| {
@@ -55,6 +56,7 @@ pub unsafe extern "C" fn acacia_get_last_error(buf: *mut u8, buf_len: i32) -> i3
 }
 
 /// Clear the thread-local error message.
+#[cfg(feature = "managed")]
 #[no_mangle]
 pub extern "C" fn acacia_clear_error() {
     LAST_ERROR.with(|e| {
@@ -66,6 +68,7 @@ pub extern "C" fn acacia_clear_error() {
 mod tests {
     use super::*;
 
+    #[cfg(feature = "managed")]
     fn read_error() -> String {
         let mut buf = vec![0u8; 256];
         let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
@@ -74,12 +77,14 @@ mod tests {
         s.to_owned()
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn set_and_read_error() {
         set_last_error("something broke");
         assert_eq!(read_error(), "something broke");
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn clear_error() {
         set_last_error("error");
@@ -87,6 +92,7 @@ mod tests {
         assert_eq!(read_error(), "");
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn empty_error_returns_one() {
         acacia_clear_error();
@@ -96,6 +102,7 @@ mod tests {
         assert_eq!(buf[0], 0);
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn null_buffer_returns_required_size() {
         set_last_error("hello");
@@ -103,6 +110,7 @@ mod tests {
         assert_eq!(len, 6);
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn buffer_too_small_returns_required_size() {
         set_last_error("hello world");
@@ -111,6 +119,7 @@ mod tests {
         assert_eq!(len, 12);
     }
 
+    #[cfg(feature = "managed")]
     #[test]
     fn overwrite_previous_error() {
         set_last_error("first");
@@ -124,12 +133,11 @@ mod tests {
         assert_eq!(peek_last_error(), "detail");
         // Peeking does not clear, so a subsequent read still sees it.
         assert_eq!(peek_last_error(), "detail");
-        assert_eq!(read_error(), "detail");
     }
 
     #[test]
     fn peek_empty_returns_empty_string() {
-        acacia_clear_error();
+        set_last_error("");
         assert_eq!(peek_last_error(), "");
     }
 }
