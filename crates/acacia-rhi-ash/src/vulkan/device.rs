@@ -11,6 +11,7 @@ use ash::vk;
 
 use super::{
     adapter::project_adapter_info,
+    barriers::BarrierStateStore,
     bindings::{NativeBindGroup, NativeBindGroupLayout},
     device_setup::{device_extensions, enabled_features, select_queue_family, EnabledFeatures},
     instance::{VulkanError, VulkanInstance},
@@ -21,6 +22,7 @@ use super::{
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
+    pub(super) barrier_state: BarrierStateStore,
     pub(super) render_pipelines: Mutex<Table<NativeRenderPipeline>>,
     pub(super) compute_pipelines: Mutex<Table<NativeComputePipeline>>,
     pub(super) bind_groups: Mutex<Table<NativeBindGroup>>,
@@ -167,6 +169,7 @@ impl VulkanDevice {
 
         Ok(Self {
             api_gate: Mutex::new(()),
+            barrier_state: BarrierStateStore::default(),
             render_pipelines: Mutex::new(Table::new(ObjectKind::RenderPipeline, 6)),
             compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
             bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),

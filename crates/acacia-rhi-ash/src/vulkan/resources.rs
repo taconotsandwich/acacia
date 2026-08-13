@@ -369,7 +369,10 @@ impl VulkanDevice {
 
     pub(super) fn destroy_impl(&self, object: ObjectHandle) -> RhiResult<()> {
         match object {
-            ObjectHandle::Buffer(handle) => drop(lock(&self.buffers).remove(handle)?),
+            ObjectHandle::Buffer(handle) => {
+                drop(lock(&self.buffers).remove(handle)?);
+                self.barrier_state.remove_buffer(handle);
+            }
             ObjectHandle::Texture(handle) => {
                 {
                     let textures = lock(&self.textures);
@@ -383,6 +386,7 @@ impl VulkanDevice {
                 let views = lock(&self.texture_views).remove_where(|view| view.texture == handle);
                 drop(views);
                 drop(lock(&self.textures).remove(handle)?);
+                self.barrier_state.remove_texture(handle);
             }
             ObjectHandle::TextureView(handle) => {
                 drop(lock(&self.texture_views).remove(handle)?);

@@ -1,4 +1,5 @@
 mod adapter;
+mod barriers;
 mod bindings;
 mod device;
 mod device_rhi;
