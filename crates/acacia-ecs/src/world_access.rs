@@ -163,6 +163,26 @@ impl<'w> WorldAccess<'w> {
     /// The returned capability, and every copy of it, must be used only within
     /// a region where no other reference to the same `World` exists. Copies
     /// must not be used concurrently from multiple threads.
+    ///
+    /// The compiling example keeps the `compile_fail` assertion honest: API
+    /// drift must break the pair instead of making the negative case pass.
+    ///
+    /// ```compile_fail
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// WorldAccess::from_world(&mut world);
+    /// ```
+    ///
+    /// ```
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// // SAFETY: no other reference to `world` exists, and the capability is not used or copied.
+    /// unsafe { WorldAccess::from_world(&mut world) };
+    /// ```
     pub unsafe fn from_world(world: &'w mut World) -> Self {
         Self {
             world: world as *mut World,

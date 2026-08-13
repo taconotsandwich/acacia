@@ -89,6 +89,35 @@ impl<'a> Commands<'a> {
     ///
     /// The caller must guarantee that no other handle or reference mutates the
     /// same `World`'s entity allocator for the lifetime of this handle.
+    ///
+    /// The compiling example keeps the `compile_fail` assertion honest: API
+    /// drift must break the pair instead of making the negative case pass.
+    ///
+    /// ```compile_fail
+    /// use acacia_ecs::command::{CommandQueue, Commands};
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// let mut queue = CommandQueue::new();
+    /// // SAFETY: no other reference to `world` exists, and the capability remains local.
+    /// let access = unsafe { WorldAccess::from_world(&mut world) };
+    /// Commands::new(&mut queue, access);
+    /// ```
+    ///
+    /// ```
+    /// use acacia_ecs::command::{CommandQueue, Commands};
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// let mut queue = CommandQueue::new();
+    /// // SAFETY: this scope alone uses `world` and its entity allocator.
+    /// unsafe {
+    ///     let access = WorldAccess::from_world(&mut world);
+    ///     Commands::new(&mut queue, access);
+    /// }
+    /// ```
     pub unsafe fn new(queue: &'a mut CommandQueue, world: WorldAccess<'a>) -> Self {
         Self { queue, world }
     }
