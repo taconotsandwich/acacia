@@ -1,4 +1,6 @@
-namespace Acacia.Engine;
+using Acacia.Engine.Particles;
+
+namespace Acacia.Engine.Particles3D;
 
 /// <summary>
 /// Renderer-facing wrapper for a 3D particle system.

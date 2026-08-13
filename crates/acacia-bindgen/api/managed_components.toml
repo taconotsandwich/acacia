@@ -132,19 +132,19 @@ rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).i
 [[managed_components]]
 id = 31
 name = "ParticleEmitter"
-csharp_type = "ParticleSystem3D"
+csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystem3D"
 rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
 
 [[managed_components]]
 id = 59
 name = "ParticleEmitter2D"
-csharp_type = "ParticleSystem2D"
+csharp_type = "global::Acacia.Engine.Particles2D.ParticleSystem2D"
 rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()"
 
 [[managed_components]]
 id = 60
 name = "ParticleSystemRenderer3D"
-csharp_type = "ParticleSystemRenderer3D"
+csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
 

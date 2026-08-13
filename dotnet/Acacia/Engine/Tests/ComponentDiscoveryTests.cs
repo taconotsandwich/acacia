@@ -1,5 +1,8 @@
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Cameras3D;
+using Acacia.Engine.Particles;
+using Acacia.Engine.Particles2D;
+using Acacia.Engine.Particles3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -147,6 +150,27 @@ public class ComponentDiscoveryTests
         var info = FindType(nameof(ParticleSystemRenderer3D));
         Assert.NotNull(info);
         Assert.Equal(nameof(Renderer3D), info.BaseClass);
+
+        (Type Type, string Namespace)[] particleTypes =
+        {
+            (typeof(ParticleBackend), "Acacia.Engine.Particles"),
+            (typeof(ParticleRenderMode), "Acacia.Engine.Particles"),
+            (typeof(ParticleSortMode), "Acacia.Engine.Particles"),
+            (typeof(ParticleEffect), "Acacia.Engine.Particles"),
+            (typeof(ParticleDeathEvent), "Acacia.Engine.Particles"),
+            (typeof(ParticleCollisionEvent), "Acacia.Engine.Particles"),
+            (typeof(ParticleEventDispatcher), "Acacia.Engine.Particles"),
+            (typeof(ParticleSystem2D), "Acacia.Engine.Particles2D"),
+            (typeof(ParticleSystem3D), "Acacia.Engine.Particles3D"),
+            (typeof(ParticleSystemRenderer3D), "Acacia.Engine.Particles3D"),
+        };
+        var engineAssembly = typeof(ParticleSystemRenderer3D).Assembly;
+
+        foreach ((Type type, string expectedNamespace) in particleTypes)
+        {
+            Assert.Equal(expectedNamespace, type.Namespace);
+            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
+        }
     }
 
     [Fact]

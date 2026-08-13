@@ -4,6 +4,9 @@ using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Lighting2D;
 using Acacia.Engine.Lighting3D;
+using Acacia.Engine.Particles;
+using Acacia.Engine.Particles2D;
+using Acacia.Engine.Particles3D;
 
 using Xunit;
 

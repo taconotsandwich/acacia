@@ -67,6 +67,8 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Particles2D;
+            using Acacia.Engine.Particles3D;
 
             namespace MyGame
             {

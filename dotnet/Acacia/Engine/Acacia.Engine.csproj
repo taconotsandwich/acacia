@@ -243,16 +243,16 @@
     <Compile Remove="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
-    <Compile Remove="Particles.cs" />
-    <Compile Remove="ParticleEventDispatcher.cs" />
+    <Compile Remove="Particles/Particles.cs" />
+    <Compile Remove="Particles/ParticleEventDispatcher.cs" />
     <Compile Remove="ParticleEventNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D'))">
-    <Compile Remove="ParticleSystem2D.cs" />
+    <Compile Remove="Particles2D/ParticleSystem2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
-    <Compile Remove="ParticleSystem3D.cs" />
-    <Compile Remove="ParticleSystemRenderer3D.cs" />
+    <Compile Remove="Particles3D/ParticleSystem3D.cs" />
+    <Compile Remove="Particles3D/ParticleSystemRenderer3D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))">
     <Compile Remove="VideoEvents.cs" />

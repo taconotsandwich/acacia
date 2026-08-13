@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Particles;
 
 /// <summary>Which simulation backend a particle emitter uses.</summary>
 public enum ParticleBackend : byte
