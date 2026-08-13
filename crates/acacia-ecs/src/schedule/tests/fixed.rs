@@ -282,10 +282,11 @@ fn delayed_destroy_ticked_during_update_phase() {
     // Queue a 0.05 s delayed destroy.
     let mut queue = CommandQueue::new();
     {
-        // SAFETY: this delayed-despawn scope is the only user of `world` and
-        // remains on the current thread.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this timer scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.despawn_delayed(e, 0.05);
     }
     queue.apply(&mut world);

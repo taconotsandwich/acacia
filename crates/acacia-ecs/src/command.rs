@@ -83,7 +83,13 @@ pub struct Commands<'a> {
 }
 
 impl<'a> Commands<'a> {
-    pub fn new(queue: &'a mut CommandQueue, world: WorldAccess<'a>) -> Self {
+    /// Create a deferred command handle.
+    ///
+    /// # Safety
+    ///
+    /// The caller must guarantee that no other handle or reference mutates the
+    /// same `World`'s entity allocator for the lifetime of this handle.
+    pub unsafe fn new(queue: &'a mut CommandQueue, world: WorldAccess<'a>) -> Self {
         Self { queue, world }
     }
 
@@ -95,9 +101,8 @@ impl<'a> Commands<'a> {
     /// Reserve an entity handle immediately (allocates index+generation from
     /// freelist), but defer archetype insertion to flush.
     pub fn spawn_empty(&mut self) -> Entity {
-        // SAFETY: reserve_entity_raw accesses only the entity allocator fields
-        // through raw pointer field projection, never creating `&mut World`.
-        // No other system param touches the entity allocator concurrently.
+        // SAFETY: `Commands::new`'s caller guarantees that no other handle or
+        // reference mutates this world's entity allocator for this handle's lifetime.
         let entity = unsafe { self.world.reserve_entity() };
         self.queue.push(SpawnCommand { entity });
         entity
@@ -107,6 +112,8 @@ impl<'a> Commands<'a> {
     pub fn spawn<B: Bundle + Send + Sync>(&mut self, bundle: B) -> Entity {
         // The bundle insertion can place a reserved entity directly into its
         // final archetype, so it does not need a preceding SpawnCommand.
+        // SAFETY: `Commands::new`'s caller guarantees that no other handle or
+        // reference mutates this world's entity allocator for this handle's lifetime.
         let entity = unsafe { self.world.reserve_entity() };
         self.queue.push(InsertBundleCommand { entity, bundle });
         entity
@@ -123,6 +130,8 @@ impl<'a> Commands<'a> {
         let mut entries = Vec::with_capacity(bundles.len());
         let mut entities = Vec::with_capacity(bundles.len());
         for bundle in bundles {
+            // SAFETY: `Commands::new`'s caller guarantees that no other handle or
+            // reference mutates this world's entity allocator for this handle's lifetime.
             let entity = unsafe { self.world.reserve_entity() };
             entries.push((entity, bundle));
             entities.push(entity);

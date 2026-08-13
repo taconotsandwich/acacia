@@ -224,7 +224,9 @@ unsafe impl SystemParam for Commands<'_> {
     }
 
     unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        Commands::new(&mut state.queue, world)
+        // SAFETY: `update_access` declares an entity allocator write, and this
+        // function's caller guarantees that declared access is unaliased for `'w`.
+        unsafe { Commands::new(&mut state.queue, world) }
     }
 
     fn flush(state: &mut Self::State, world: &mut World) -> bool {

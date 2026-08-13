@@ -5,9 +5,11 @@ fn spawn_via_commands_and_flush() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        // SAFETY: this single-threaded spawn scope is the only user of `world`.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this spawn scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.spawn_empty()
     };
     assert!(world.is_alive(entity));
@@ -23,9 +25,11 @@ fn despawn_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        // SAFETY: this single-threaded despawn scope is the only user of `world`.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this despawn scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.despawn(e);
     }
     assert!(world.is_alive(e));
@@ -39,9 +43,11 @@ fn insert_component_via_commands() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        // SAFETY: this single-threaded insert scope is the only user of `world`.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this insert scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.insert(e, Health { hp: 42 });
     }
     assert!(world.get::<Health>(e).is_none());
@@ -57,9 +63,11 @@ fn remove_component_via_commands() {
 
     let mut queue = CommandQueue::new();
     {
-        // SAFETY: this single-threaded remove scope is the only user of `world`.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this remove scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.remove::<Health>(e);
     }
     assert!(world.get::<Health>(e).is_some());
@@ -72,9 +80,11 @@ fn bundle_spawn() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        // SAFETY: this single-threaded bundle scope is the only user of `world`.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
-        let mut cmds = Commands::new(&mut queue, cell);
+        // SAFETY: this bundle scope alone uses `world` and its allocator until `cmds` drops.
+        let mut cmds = unsafe {
+            let cell = WorldAccess::from_world(&mut world);
+            Commands::new(&mut queue, cell)
+        };
         cmds.spawn((
             Position {
                 x: 1.0,

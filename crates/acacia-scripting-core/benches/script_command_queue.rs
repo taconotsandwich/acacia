@@ -164,20 +164,22 @@ fn marker_world_insert_batch(fixture: &mut StructuralFixture) {
 
 fn marker_commands_scalar(fixture: &mut StructuralFixture) {
     {
-        // SAFETY: this insert-command scope exclusively uses the fixture world
-        // on the current thread until `commands` is dropped.
-        let world = unsafe { WorldAccess::from_world(&mut fixture.world) };
-        let mut commands = Commands::new(&mut fixture.commands, world);
+        // SAFETY: insert alone uses `fixture.world` and its allocator until `commands` drops.
+        let mut commands = unsafe {
+            let world = WorldAccess::from_world(&mut fixture.world);
+            Commands::new(&mut fixture.commands, world)
+        };
         for entity in fixture.entities.iter().copied() {
             commands.insert(entity, StructuralMarker);
         }
     }
     assert!(fixture.commands.apply(&mut fixture.world));
     {
-        // SAFETY: this remove-command scope exclusively uses the fixture world
-        // on the current thread until `commands` is dropped.
-        let world = unsafe { WorldAccess::from_world(&mut fixture.world) };
-        let mut commands = Commands::new(&mut fixture.commands, world);
+        // SAFETY: remove alone uses `fixture.world` and its allocator until `commands` drops.
+        let mut commands = unsafe {
+            let world = WorldAccess::from_world(&mut fixture.world);
+            Commands::new(&mut fixture.commands, world)
+        };
         for entity in fixture.entities.iter().copied() {
             commands.remove::<StructuralMarker>(entity);
         }
@@ -187,10 +189,11 @@ fn marker_commands_scalar(fixture: &mut StructuralFixture) {
 
 fn marker_commands_batch(fixture: &mut StructuralFixture) {
     {
-        // SAFETY: this insert-batch scope exclusively uses the fixture world on
-        // the current thread until `commands` is dropped.
-        let world = unsafe { WorldAccess::from_world(&mut fixture.world) };
-        let mut commands = Commands::new(&mut fixture.commands, world);
+        // SAFETY: batch insert alone uses `fixture.world` and its allocator until `commands` drops.
+        let mut commands = unsafe {
+            let world = WorldAccess::from_world(&mut fixture.world);
+            Commands::new(&mut fixture.commands, world)
+        };
         commands.insert_batch(
             fixture
                 .entities
@@ -201,10 +204,11 @@ fn marker_commands_batch(fixture: &mut StructuralFixture) {
     }
     assert!(fixture.commands.apply(&mut fixture.world));
     {
-        // SAFETY: this remove-batch scope exclusively uses the fixture world on
-        // the current thread until `commands` is dropped.
-        let world = unsafe { WorldAccess::from_world(&mut fixture.world) };
-        let mut commands = Commands::new(&mut fixture.commands, world);
+        // SAFETY: batch remove alone uses `fixture.world` and its allocator until `commands` drops.
+        let mut commands = unsafe {
+            let world = WorldAccess::from_world(&mut fixture.world);
+            Commands::new(&mut fixture.commands, world)
+        };
         commands.remove_batch::<StructuralMarker, _>(fixture.entities.iter().copied());
     }
     assert!(fixture.commands.apply(&mut fixture.world));
