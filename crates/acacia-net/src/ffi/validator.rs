@@ -43,8 +43,8 @@ impl crate::AuthHandler for ManagedValidatorLease {
                     "join-ticket validator is no longer active",
                 ));
             };
-            // SAFETY: `FFI_CONTRACT.md` keeps the managed callback and context
-            // alive while this lease lock is held, and `token` spans the call.
+            // SAFETY: The managed callback and context remain alive while this
+            // lease lock is held, and `token` spans the call.
             unsafe { call_join_ticket_validator(callback, context, token) }
         };
         if accepted == 1 {

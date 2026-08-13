@@ -76,8 +76,11 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_disconnect_lease(
                     peer: lease.peer.0,
                 }
             });
-            // SAFETY: The validated output pointer satisfies
-            // `crates/acacia-net/FFI_CONTRACT.md`.
+            // SAFETY: The null check above enforces that `out_lease` is
+            // non-null. The managed caller guarantees it is aligned and
+            // writable for one `FfiReplicationBridgeDisconnectLease` without
+            // concurrent access for this call. The storage need not be
+            // initialized because `write_out` does not read or drop it.
             unsafe { write_out(out_lease, record) };
             status_ok()
         }
@@ -122,8 +125,11 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_push_inbound(
     } else if payload_ptr.is_null() {
         return status_invalid("payload_ptr is null but payload_len is positive");
     } else {
-        // SAFETY: The validated byte range satisfies
-        // `crates/acacia-net/FFI_CONTRACT.md`.
+        // SAFETY: The checks above enforce a non-negative byte length and a
+        // non-null pointer when that length is positive. The managed caller
+        // guarantees `payload_ptr` is aligned for `u8` and addresses
+        // `payload_len` initialized bytes that remain readable without mutation
+        // for this call. A zero length does not inspect `payload_ptr`.
         unsafe { slice_arg(payload_ptr, payload_len as usize) }
     };
     match with_replication_bridge(|bridge| {
@@ -153,8 +159,10 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_next_len(out_len: *mut i32) 
             let length = length.map_or(-1, |value| {
                 i32::try_from(value).expect("bridge payload length exceeds i32")
             });
-            // SAFETY: The validated output pointer satisfies
-            // `crates/acacia-net/FFI_CONTRACT.md`.
+            // SAFETY: The null check above enforces that `out_len` is non-null.
+            // The managed caller guarantees it is aligned and writable for one
+            // `i32` without concurrent access for this call. The storage need
+            // not be initialized because `write_out` does not read or drop it.
             unsafe { write_out(out_len, length) };
             status_ok()
         }
@@ -184,7 +192,14 @@ pub unsafe extern "C" fn acacia_net_ecs_ir_outbound_lease(
     if payload_capacity > 0 && payload_ptr.is_null() {
         return status_invalid("payload_ptr is null but payload_capacity is positive");
     }
-    // SAFETY: The validated buffers satisfy `crates/acacia-net/FFI_CONTRACT.md`.
+    // SAFETY: The checks above enforce a non-null `out_lease`, a non-negative
+    // byte capacity, and a non-null `payload_ptr` when that capacity is positive.
+    // The managed caller guarantees `out_lease` is aligned and writable for one
+    // `FfiReplicationBridgeLease` without concurrent access for this call; it
+    // need not be initialized because `write_out` does not read or drop it. For
+    // a positive capacity, `payload_ptr` must address that many initialized
+    // bytes, aligned for `u8` and exclusively writable for the call without
+    // overlapping `out_lease`. A zero capacity does not inspect `payload_ptr`.
     unsafe {
         let payload = slice_arg_mut(payload_ptr, payload_capacity as usize);
         match with_replication_bridge(|bridge| {

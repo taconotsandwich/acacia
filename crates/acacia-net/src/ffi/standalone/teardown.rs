@@ -130,8 +130,9 @@ pub unsafe extern "C" fn acacia_net_standalone_destroy(inout_handle: *mut u64) -
     if inout_handle.is_null() {
         return status_invalid("standalone in/out handle is null");
     }
-    // SAFETY: The managed caller satisfies the in/out-pointer contract in
-    // FFI_CONTRACT.md.
+    // SAFETY: The null check above enforces that `inout_handle` is non-null. The
+    // managed caller guarantees it is aligned, initialized as one `u64`, and
+    // exclusively available for reads and writes until this call returns.
     unsafe {
         let handle = read_inout(inout_handle);
         if handle == 0 {

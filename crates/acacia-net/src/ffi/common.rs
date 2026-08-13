@@ -48,9 +48,9 @@ pub(super) fn status_invalid(msg: &str) -> u32 {
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, for a non-zero `len` the managed
-/// caller must provide a non-null, aligned pointer to `len` initialized `T`
-/// values that remain readable for the returned borrow.
+/// For a non-zero `len`, the managed caller must provide a non-null, aligned
+/// pointer to `len` initialized `T` values that remain readable for the
+/// returned borrow.
 pub(super) unsafe fn slice_arg<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
     if len == 0 {
         &[]
@@ -65,9 +65,9 @@ pub(super) unsafe fn slice_arg<'a, T>(ptr: *const T, len: usize) -> &'a [T] {
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, for a non-zero `len` the managed
-/// caller must provide a non-null, aligned pointer to `len` initialized `T`
-/// values that remain exclusively writable for the returned borrow.
+/// For a non-zero `len`, the managed caller must provide a non-null, aligned
+/// pointer to `len` initialized `T` values that remain exclusively writable
+/// for the returned borrow.
 pub(super) unsafe fn slice_arg_mut<'a, T>(ptr: *mut T, len: usize) -> &'a mut [T] {
     if len == 0 {
         &mut []
@@ -82,8 +82,8 @@ pub(super) unsafe fn slice_arg_mut<'a, T>(ptr: *mut T, len: usize) -> &'a mut [T
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must provide a
-/// non-null, aligned pointer writable for one `T`.
+/// The managed caller must provide a non-null, aligned pointer writable for one
+/// `T`.
 pub(super) unsafe fn write_out<T>(out: *mut T, value: T) {
     // SAFETY: The caller upholds the managed FFI scalar-output contract above.
     unsafe { out.write(value) }
@@ -94,9 +94,9 @@ pub(super) unsafe fn write_out<T>(out: *mut T, value: T) {
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, when `capacity` is non-zero the
-/// managed caller must provide a non-null, aligned pointer writable for
-/// `capacity` `T` values. The written range must not overlap `values`.
+/// When `capacity` is non-zero, the managed caller must provide a non-null,
+/// aligned pointer writable for `capacity` `T` values. The written range must
+/// not overlap `values`.
 pub(super) unsafe fn write_out_slice<T: Copy>(
     out: *mut T,
     capacity: usize,
@@ -118,8 +118,8 @@ pub(super) unsafe fn write_out_slice<T: Copy>(
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must provide a
-/// non-null, aligned pointer readable for one initialized `T`.
+/// The managed caller must provide a non-null, aligned pointer readable for one
+/// initialized `T`.
 pub(super) unsafe fn read_inout<T: Copy>(ptr: *const T) -> T {
     // SAFETY: The caller upholds the managed FFI in/out contract above.
     unsafe { ptr.read() }
@@ -129,8 +129,8 @@ pub(super) unsafe fn read_inout<T: Copy>(ptr: *const T) -> T {
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, the managed caller must uphold the
-/// input-array contract of [`slice_arg`] for `len` bytes.
+/// The managed caller must uphold the input-array contract of [`slice_arg`] for
+/// `len` bytes.
 pub(super) unsafe fn str_arg<'a>(
     ptr: *const u8,
     len: usize,
@@ -145,9 +145,9 @@ pub(super) unsafe fn str_arg<'a>(
 pub(super) fn claim_standalone_session(
     mut app: Box<acacia_app::App>,
 ) -> Result<super::standalone::StandaloneSession, Box<acacia_app::App>> {
-    // SAFETY: Per `crates/acacia-net/FFI_CONTRACT.md`, the boxed app keeps its
-    // world stable and exclusively owned until the returned session clears the
-    // claim, destroys the world, and finally drops the claim guard.
+    // SAFETY: The boxed app keeps its world stable and exclusively owned until
+    // the returned session clears the claim, destroys the world, and finally
+    // drops the claim guard.
     let Some(world_claim) = (unsafe { claim_world_ptr(&mut app.world as *mut acacia_ecs::World) })
     else {
         return Err(app);
@@ -161,9 +161,8 @@ pub(super) fn claim_standalone_session(
 ///
 /// # Safety
 ///
-/// Per `crates/acacia-net/FFI_CONTRACT.md`, `callback` and `context` must name
-/// a live managed callback for this invocation. `token` is exposed read-only
-/// only until the callback returns.
+/// `callback` and `context` must name a live managed callback for this
+/// invocation. `token` is exposed read-only only until the callback returns.
 pub(super) unsafe fn call_join_ticket_validator(
     callback: FfiJoinTicketValidator,
     context: usize,
@@ -327,8 +326,12 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
     if path_len > MAX_PATH_LEN {
         return status_invalid("path_len exceeds 4096-byte cap");
     }
-    // SAFETY: The managed caller satisfies the pointer contracts documented in
-    // `FFI_CONTRACT.md`; the null, length, and capacity checks above preserve them.
+    // SAFETY: The checks above enforce non-null pointers and bound `path_len` to
+    // 0..=4096 bytes. The managed caller guarantees that `path_ptr` is aligned
+    // for `u8` and addresses `path_len` initialized bytes that remain readable
+    // without mutation for this call, and that `out_id` is aligned and writable
+    // for one `u64` without concurrent access for the call. `out_id` need not be
+    // initialized because `write_out` does not read or drop its prior contents.
     unsafe {
         let s = match str_arg(path_ptr, path_len as usize) {
             Ok(s) => s,
@@ -339,10 +342,9 @@ pub unsafe extern "C" fn acacia_net_message_type_id_from_path(
         // the type_name and an empty module_path. The hash function
         // ultimately operates over "{module_path}::{type_name}", so C#
         // can either choose to pass the whole thing as type_name with
-        // empty module_path, or split at the last `::`. We document this
-        // in FFI_CONTRACT.md and recommend the C# generator pass the full
-        // path as one string with `path_ptr` containing exactly what
-        // Rust's `module_path!() + "::" + type_name` would produce.
+        // empty module_path, or split at the last `::`. The C# generator
+        // should pass the full path as one string with `path_ptr` containing
+        // exactly what Rust's `module_path!() + "::" + type_name` would produce.
         let id = MessageTypeId(xxhash_rust::xxh3::xxh3_64(s.as_bytes()));
         write_out(out_id, id.raw());
         status_ok()

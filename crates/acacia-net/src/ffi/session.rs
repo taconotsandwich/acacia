@@ -46,8 +46,11 @@ pub unsafe extern "C" fn acacia_net_session_status(out_status: *mut FfiSessionSt
         })
     }) {
         Ok(status) => {
-            // SAFETY: The managed caller satisfies the output-pointer contract
-            // in FFI_CONTRACT.md.
+            // SAFETY: The null check above enforces that `out_status` is
+            // non-null. The managed caller guarantees it is aligned and
+            // writable for one `FfiSessionStatus` without concurrent access for
+            // this call. The storage need not be initialized because `write_out`
+            // does not read or drop it.
             unsafe { write_out(out_status, status) };
             status_ok()
         }
@@ -93,8 +96,11 @@ pub unsafe extern "C" fn acacia_net_authenticated_identity_v1(
         ..FfiAuthenticatedIdentity::default()
     };
     snapshot.claims[..identity.claims.len()].copy_from_slice(&identity.claims);
-    // SAFETY: The managed caller satisfies the output-pointer contract in
-    // FFI_CONTRACT.md.
+    // SAFETY: The null check above enforces that `out_identity` is non-null. The
+    // managed caller guarantees it is aligned and writable for one
+    // `FfiAuthenticatedIdentity` without concurrent access for this call. The
+    // storage need not be initialized because `write_out` does not read or drop
+    // it.
     unsafe { write_out(out_identity, snapshot) };
     status_ok()
 }
@@ -131,8 +137,14 @@ pub unsafe extern "C" fn acacia_net_connections(
         Ok(conns)
     }) {
         Ok(conns) => {
-            // SAFETY: The managed caller satisfies the scalar and buffer
-            // contracts in FFI_CONTRACT.md.
+            // SAFETY: The null check above enforces that `out_count` is non-null.
+            // The managed caller guarantees it is aligned and writable for one
+            // `i32` without concurrent access for this call; it need not be
+            // initialized. When `buf` is non-null and `buf_capacity` is at least
+            // the returned connection count, the caller also guarantees `buf`
+            // is aligned and exclusively writable for `buf_capacity` `u64`
+            // elements for the call. A null or insufficient buffer is not
+            // accessed.
             unsafe {
                 write_out(out_count, conns.len() as i32);
                 if buf.is_null() || buf_capacity < conns.len() as i32 {
@@ -184,8 +196,10 @@ pub unsafe extern "C" fn acacia_net_local_client_id(out_conn: *mut u64) -> u32 {
         Ok(net.authoritative_client_id().map(|id| id.0).unwrap_or(0))
     }) {
         Ok(raw) => {
-            // SAFETY: The managed caller satisfies the output-pointer contract
-            // in FFI_CONTRACT.md.
+            // SAFETY: The null check above enforces that `out_conn` is non-null.
+            // The managed caller guarantees it is aligned and writable for one
+            // `u64` without concurrent access for this call. The storage need
+            // not be initialized because `write_out` does not read or drop it.
             unsafe { write_out(out_conn, raw) };
             status_ok()
         }

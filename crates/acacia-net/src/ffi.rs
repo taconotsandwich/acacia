@@ -1,9 +1,8 @@
 //! C ABI for `acacia-net` (W4b).
 //!
-//! This module is the Rust side of the contract documented in
-//! `crates/acacia-net/FFI_CONTRACT.md`. The C# bridge agents (W4c) are
-//! the consumer. Every choice here is constrained by the existing engine
-//! FFI conventions in `crates/acacia-scripting-ffi/`:
+//! This module defines the C ABI contract consumed by the C# bridge agents
+//! (W4c). Every choice here is constrained by the existing engine FFI
+//! conventions in `crates/acacia-scripting-ffi/`:
 //!
 //! - Function naming: `acacia_net_<area>_<verb>`.
 //! - Return values: `u32` status codes (`acacia_scripting_core::StatusCode`),
@@ -481,8 +480,8 @@ pub mod net_status {
 pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
 
 #[cfg(feature = "quic")]
-// SAFETY: FFI_CONTRACT.md requires the managed owner to keep the callback and
-// context alive through every native invocation.
+// SAFETY: The managed owner must keep the callback and context alive through
+// every native invocation.
 pub type FfiJoinTicketValidator =
     unsafe extern "C" fn(context: usize, ticket_ptr: *const u8, ticket_len: i32) -> u8;
 

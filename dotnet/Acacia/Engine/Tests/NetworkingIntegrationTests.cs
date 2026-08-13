@@ -12,7 +12,7 @@
 //
 // References:
 //   crates/acacia-net/examples/smoke.rs            -- the Rust-side pattern
-//   crates/acacia-net/FFI_CONTRACT.md              -- the C ABI we bind
+//   crates/acacia-net/src/ffi.rs                   -- the C ABI we bind
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
@@ -374,7 +374,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
 
     // The xxh3-64 hash of the canonical Rust-style namespace-qualified path,
     // matching what the C# source generator would emit. See
-    // crates/acacia-net/FFI_CONTRACT.md "Convention for C# types".
+    // crates/acacia-net/src/ffi.rs "Convention for C# types".
     public static readonly ulong PingTypeId =
         XxHash3.HashUtf8("Acacia.Engine.Tests::Ping");
     public static readonly ulong PongTypeId =
@@ -486,7 +486,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     public void WireCompat_MessageTypeId_IsStableAcrossRuns()
     {
         // The C# convention is xxh3_64("{Namespace}::{TypeName}") per
-        // FFI_CONTRACT.md. The Rust side uses module_path!() + "::" + type_name.
+        // crates/acacia-net/src/ffi.rs. The Rust side uses module_path!() + "::" + type_name.
         // For the C# Ping declared at namespace Acacia.Engine.Tests, the canonical
         // path is "Acacia.Engine.Tests::Ping". Locking the resulting C# id here
         // ensures the value does not drift across builds; matching it from the
@@ -592,7 +592,7 @@ public sealed partial class NetworkingIntegrationTests : IDisposable
     [Fact]
     public void StateMachine_NetErrorDiscriminantsMatchFfiContract()
     {
-        // From crates/acacia-net/FFI_CONTRACT.md status code table.
+        // From crates/acacia-net/src/ffi.rs status code table.
         Assert.Equal(0u, (uint)NetError.None);
         Assert.Equal(100u, (uint)NetError.Io);
         Assert.Equal(101u, (uint)NetError.Codec);

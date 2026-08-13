@@ -8,8 +8,8 @@ publish = false
 # (or `acacia_net.dll`, `libacacia_net.dylib`) by name via
 # `[DllImport("acacia_net")]`. The cdylib only carries FFI symbols when
 # the `ffi` feature is enabled; default rlib-only consumers (the rest of
-# the workspace) are unaffected. See `crates/acacia-net/FFI_CONTRACT.md`
-# for the C ABI contract the cdylib serves.
+# the workspace) are unaffected. The `ffi` module's rustdoc defines the C ABI
+# contract the cdylib serves.
 [lib]
 name = "acacia_net"
 crate-type = ["rlib", "cdylib"]
@@ -55,8 +55,8 @@ server = []
 # W9 S-C1: opt-in "trust any TLS cert" verifier. OFF by default. The
 # default QUIC client trust uses Mozilla's WebPKI root set; only tests and
 # harnesses that explicitly need to dial a self-signed peer should enable
-# this. Production builds must never set it. See `FFI_CONTRACT.md` for the
-# contract.
+# this. Production builds must never set it; only explicitly opted-in tests and
+# harnesses may bypass TLS certificate verification.
 insecure-skip-verify = ["quic"]
 
 [dependencies]

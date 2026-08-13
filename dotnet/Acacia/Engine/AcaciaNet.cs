@@ -2,7 +2,7 @@
 // (see NetSession.cs); each call routes through the world-owned session.
 //
 // Authoritative spec for the C ABI this binds against:
-//   crates/acacia-net/FFI_CONTRACT.md
+//   crates/acacia-net/src/ffi.rs
 //
 // NativeAOT compliance: no reflection, no MakeGenericType, no DynamicMethod.
 // Generic methods like `Send<T>` are allowed because the C# source generator
@@ -298,7 +298,7 @@ public sealed class NetworkServerOptions
 
 /// <summary>
 /// Why a peer was disconnected. Mirrors Rust's <c>FfiDisconnectReason</c>;
-/// see <c>crates/acacia-net/FFI_CONTRACT.md</c>.
+/// see <c>crates/acacia-net/src/ffi.rs</c>.
 /// </summary>
 public enum DisconnectReason : byte
 {

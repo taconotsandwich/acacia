@@ -83,8 +83,9 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
-        // to remain readable for this call.
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
         unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
@@ -129,8 +130,9 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
-        // to remain readable for this call.
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
         unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
@@ -184,8 +186,9 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
         return status_invalid("payload_buf null with non-zero capacity");
     }
 
-    // SAFETY: `FFI_CONTRACT.md` requires the checked managed output ranges
-    // and scalar outputs to remain writable for this call.
+    // SAFETY: The managed output ranges and scalar outputs remain writable for
+    // this call; the checks above enforce non-negative capacities and the
+    // required non-null pointers.
     unsafe {
         match with_net(|net| {
             let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
@@ -274,8 +277,8 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
         Ok(len as i32)
     }) {
         Ok(n) => {
-            // SAFETY: `FFI_CONTRACT.md` requires the checked scalar output to
-            // remain writable for this call.
+            // SAFETY: The managed scalar output remains writable for this call;
+            // the check above enforces that it is non-null.
             unsafe { write_out(out_len, n) };
             status_ok()
         }
@@ -311,8 +314,8 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
         Ok(len as i32)
     }) {
         Ok(n) => {
-            // SAFETY: `FFI_CONTRACT.md` requires the checked scalar output to
-            // remain writable for this call.
+            // SAFETY: The managed scalar output remains writable for this call;
+            // the check above enforces that it is non-null.
             unsafe { write_out(out_len, n) };
             status_ok()
         }
@@ -373,8 +376,9 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        // SAFETY: `FFI_CONTRACT.md` requires the checked managed input range
-        // to remain readable for this call.
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
         unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     // RPCs always use ReliableOrdered. The C# generator that calls this

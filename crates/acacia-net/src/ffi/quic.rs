@@ -148,8 +148,18 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
     validator_context: usize,
     out_validator_lease: *mut u64,
 ) -> u32 {
-    // SAFETY: `FFI_CONTRACT.md` requires the managed outputs and input ranges
-    // to remain valid for this ABI call.
+    // SAFETY: The macro checks that `out_validator_lease`, the address pointer,
+    // the certificate-array pointer, every certificate byte pointer, and the
+    // private-key pointer are non-null, and bounds their signed lengths. The
+    // managed caller guarantees the output is aligned and writable for one
+    // `u64` without concurrent access for this call; it need not be initialized.
+    // `addr_len`, every `FfiByteSlice::len`, and `private_key_len` are byte
+    // lengths, while `certificate_count` counts initialized, aligned
+    // `FfiByteSlice` elements that remain readable without mutation until
+    // copied. Every positive input byte range must likewise remain readable
+    // without mutation until copied during this call. The callback and its
+    // non-zero context must remain live for every native invocation until the
+    // returned validator lease is revoked after network stop.
     unsafe {
         start_quic_authority_from_ffi!(
             false,
@@ -185,8 +195,18 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
     validator_context: usize,
     out_validator_lease: *mut u64,
 ) -> u32 {
-    // SAFETY: `FFI_CONTRACT.md` requires the managed outputs and input ranges
-    // to remain valid for this ABI call.
+    // SAFETY: The macro checks that `out_validator_lease`, the address pointer,
+    // the certificate-array pointer, every certificate byte pointer, and the
+    // private-key pointer are non-null, and bounds their signed lengths. The
+    // managed caller guarantees the output is aligned and writable for one
+    // `u64` without concurrent access for this call; it need not be initialized.
+    // `addr_len`, every `FfiByteSlice::len`, and `private_key_len` are byte
+    // lengths, while `certificate_count` counts initialized, aligned
+    // `FfiByteSlice` elements that remain readable without mutation until
+    // copied. Every positive input byte range must likewise remain readable
+    // without mutation until copied during this call. The callback and its
+    // non-zero context must remain live for every native invocation until the
+    // returned validator lease is revoked after network stop.
     unsafe {
         start_quic_authority_from_ffi!(
             true,
@@ -223,8 +243,14 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
     if out_conn.is_null() {
         return status_invalid("out_conn is null");
     }
-    // SAFETY: `FFI_CONTRACT.md` requires the checked output and managed input
-    // ranges to remain valid for this ABI call.
+    // SAFETY: The check above enforces a non-null `out_conn`; the input helpers
+    // enforce a non-null address pointer, non-null positive-length server-name
+    // and credentials pointers, and bounds on all signed byte lengths. The
+    // managed caller guarantees `out_conn` is aligned and writable for one
+    // `u64` without concurrent access for this call; it need not be initialized.
+    // Each positive input range contains its declared number of initialized
+    // bytes, is aligned for `u8`, and remains readable without mutation until
+    // copied during this call.
     unsafe {
         let addr = socket_addr_from_ffi!(addr_ptr, addr_len);
         let server_name = match server_name_from_bytes(bounded_bytes_from_ffi!(
@@ -281,8 +307,15 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
     if out_conn.is_null() {
         return status_invalid("out_conn is null");
     }
-    // SAFETY: `FFI_CONTRACT.md` requires the checked output and managed input
-    // ranges to remain valid for this ABI call.
+    // SAFETY: The check above enforces a non-null `out_conn`; the input helpers
+    // enforce non-null pointers and bounds on all signed lengths. The managed
+    // caller guarantees `out_conn` is aligned and writable for one `u64` without
+    // concurrent access for this call; it need not be initialized. Address,
+    // server-name, root, and credentials lengths are bytes, while `root_count`
+    // counts initialized, aligned `FfiByteSlice` elements that remain readable
+    // without mutation until copied. Every positive input byte range, including
+    // each root range, likewise remains readable without mutation until copied
+    // during this call.
     unsafe {
         let addr = socket_addr_from_ffi!(addr_ptr, addr_len);
         let server_name = match server_name_from_bytes(bounded_bytes_from_ffi!(
@@ -341,8 +374,13 @@ pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticate
     if out_conn.is_null() {
         return status_invalid("out_conn is null");
     }
-    // SAFETY: `FFI_CONTRACT.md` requires the checked output and managed input
-    // ranges to remain valid for this ABI call.
+    // SAFETY: The check above enforces a non-null `out_conn`; the input helpers
+    // enforce non-null pointers and bounds on all signed byte lengths. The
+    // managed caller guarantees `out_conn` is aligned and writable for one
+    // `u64` without concurrent access for this call; it need not be initialized.
+    // Each positive address, server-name, certificate, and credentials range
+    // contains its declared number of initialized bytes, is aligned for `u8`,
+    // and remains readable without mutation until copied during this call.
     unsafe {
         let addr = socket_addr_from_ffi!(addr_ptr, addr_len);
         let server_name = match server_name_from_bytes(bounded_bytes_from_ffi!(
@@ -434,8 +472,16 @@ pub unsafe extern "C" fn acacia_net_quic_generate_local_development_identity(
     if certificate_capacity < 0 || private_key_capacity < 0 {
         return status_invalid("identity output capacity is negative");
     }
-    // SAFETY: `FFI_CONTRACT.md` requires the checked scalar outputs and
-    // managed input/output ranges to remain valid for this ABI call.
+    // SAFETY: The checks above enforce non-null length outputs and non-negative
+    // byte capacities; the input helper enforces a non-null, positive-length
+    // server-name pointer and bounds its signed byte length. The managed caller
+    // guarantees the server-name range contains initialized bytes, is aligned
+    // for `u8`, and remains readable without mutation until copied. Each length
+    // output is aligned and writable for one `i32` without concurrent access for
+    // this call and need not be initialized. Each non-null byte-output pointer
+    // addresses its declared capacity of bytes and is exclusively writable for
+    // the call; those bytes need not be initialized. Null or insufficient output
+    // buffers are rejected before either byte range is written.
     unsafe {
         let server_name = match server_name_from_bytes(bounded_bytes_from_ffi!(
             server_name_ptr,

@@ -288,8 +288,8 @@ pub unsafe extern "C" fn acacia_net_standalone_create(out_handle: *mut u64) -> u
     if out_handle.is_null() {
         return status_invalid("out_handle is null");
     }
-    // SAFETY: `FFI_CONTRACT.md` requires the checked managed scalar output to
-    // remain writable for this call.
+    // SAFETY: The managed scalar output remains writable for this call; the
+    // check above enforces that it is non-null.
     unsafe {
         write_out(out_handle, 0);
         let _lifecycle = match STANDALONE_LIFECYCLE_GATE.lock() {
@@ -390,8 +390,18 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     {
         return status_invalid("standalone output pointers are null or alias");
     }
-    // SAFETY: `FFI_CONTRACT.md` covers the checked distinct outputs and all
-    // managed input ranges forwarded unchanged to the component endpoints.
+    // SAFETY: The checks above enforce non-null, distinct output pointers. The
+    // managed caller guarantees each is aligned and writable for one `u64`
+    // without concurrent access for this call; neither needs initialization
+    // because both are written before any read. The forwarded address and
+    // private-key lengths are bytes, while `certificate_count` counts initialized,
+    // aligned `FfiByteSlice` elements that remain readable without mutation until
+    // copied. Every positive input byte range, including each certificate range,
+    // must likewise remain readable without mutation until copied. The component
+    // endpoint checks all signed lengths, bounds, and required non-null pointers.
+    // On success, the managed validator callback and its non-zero context must
+    // remain live for every native invocation until the returned validator lease
+    // is revoked after network stop.
     unsafe {
         write_out(out_handle, 0);
         write_out(out_validator_lease, 0);

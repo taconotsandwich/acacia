@@ -71,8 +71,8 @@ pub mod core;
 #[forbid(unsafe_code)]
 pub mod plugins;
 
-// C ABI for the C# bridge. Off by default; see
-// `crates/acacia-net/FFI_CONTRACT.md` for the contract C# agents consume.
+// C ABI for the C# bridge. Off by default; the module rustdoc is the contract
+// C# agents consume.
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(test)]

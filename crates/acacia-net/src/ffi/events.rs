@@ -32,8 +32,14 @@ pub unsafe extern "C" fn acacia_net_drain_events(
     match with_net(|net| Ok(net.runtime().drain_ffi_events(capacity as usize))) {
         Ok(events) => {
             let n = events.len() as i32;
-            // SAFETY: The validated output buffers satisfy
-            // `crates/acacia-net/FFI_CONTRACT.md`.
+            // SAFETY: The checks above enforce a non-null `out_count`, a
+            // non-negative element capacity, and a non-null `out_events` when
+            // that capacity is positive. The managed caller guarantees
+            // `out_count` is aligned and writable for one `i32` without
+            // concurrent access for this call. For a positive capacity,
+            // `out_events` is aligned and exclusively writable for `capacity`
+            // `FfiNetEvent` elements for the call. Neither output needs to be
+            // initialized because the write helpers do not read or drop them.
             unsafe {
                 for (i, ev) in events.iter().enumerate() {
                     let record = encode_event(ev);
