@@ -15,7 +15,6 @@ use crate::world::World;
 #[cfg(debug_assertions)]
 use std::any::TypeId;
 
-#[cfg(debug_assertions)]
 use crate::query::access::Access;
 
 #[cfg(debug_assertions)]
@@ -26,34 +25,48 @@ thread_local! {
     static CURRENT_ACCESS: RefCell<Option<*const Access>> = const { RefCell::new(None) };
 }
 
-/// Set the allowed access for the current thread (debug builds only).
-/// Called by the executor before running each system.
-#[cfg(debug_assertions)]
-pub fn set_debug_access(access: &Access) {
-    CURRENT_ACCESS.with(|cell| {
-        *cell.borrow_mut() = Some(access as *const Access);
-    });
+/// A scope that keeps debug access validation tied to its declared access.
+pub struct DebugAccessScope<'a> {
+    #[cfg(debug_assertions)]
+    previous: Option<*const Access>,
+    _borrow: PhantomData<&'a Access>,
 }
 
-/// Clear the allowed access for the current thread (debug builds only).
-/// Called by the executor after running each system.
+/// Enable debug access validation until the returned scope is dropped.
 #[cfg(debug_assertions)]
-pub fn clear_debug_access() {
-    CURRENT_ACCESS.with(|cell| {
-        *cell.borrow_mut() = None;
-    });
+#[must_use = "debug access validation ends when the returned scope is dropped"]
+pub fn debug_access_scope(access: &Access) -> DebugAccessScope<'_> {
+    let previous = CURRENT_ACCESS.with(|cell| cell.borrow_mut().replace(access as *const Access));
+    DebugAccessScope {
+        previous,
+        _borrow: PhantomData,
+    }
 }
 
-#[cfg(not(debug_assertions))]
-pub fn set_debug_access(_access: &crate::query::access::Access) {}
+#[cfg(debug_assertions)]
+impl Drop for DebugAccessScope<'_> {
+    fn drop(&mut self) {
+        CURRENT_ACCESS.with(|cell| {
+            *cell.borrow_mut() = self.previous;
+        });
+    }
+}
 
+/// Preserve the debug-build scope API without enabling validation in release builds.
 #[cfg(not(debug_assertions))]
-pub fn clear_debug_access() {}
+#[must_use = "debug access validation ends when the returned scope is dropped"]
+pub fn debug_access_scope(_access: &Access) -> DebugAccessScope<'_> {
+    DebugAccessScope {
+        _borrow: PhantomData,
+    }
+}
 
 #[cfg(debug_assertions)]
 fn assert_resource_read<R: Resource>() {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             let type_id = TypeId::of::<R>();
             assert!(
@@ -70,6 +83,8 @@ fn assert_resource_read<R: Resource>() {
 fn assert_resource_write<R: Resource>() {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             let type_id = TypeId::of::<R>();
             assert!(
@@ -85,6 +100,8 @@ fn assert_resource_write<R: Resource>() {
 fn assert_component_read(type_id: ComponentTypeId) {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             assert!(
                 access.component_reads().contains(&type_id)
@@ -99,6 +116,8 @@ fn assert_component_read(type_id: ComponentTypeId) {
 fn assert_component_write(type_id: ComponentTypeId) {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             assert!(
                 access.component_writes().contains(&type_id),
@@ -112,6 +131,8 @@ fn assert_component_write(type_id: ComponentTypeId) {
 fn assert_entity_allocator_write() {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             assert!(
                 access.writes_entity_allocator(),
@@ -125,6 +146,8 @@ fn assert_entity_allocator_write() {
 fn assert_world_structural_allocation_write() {
     CURRENT_ACCESS.with(|cell| {
         if let Some(ptr) = *cell.borrow() {
+            // SAFETY: the active debug access scope borrows the installed
+            // `Access`, keeping the pointee alive until the slot is restored.
             let access = unsafe { &*ptr };
             assert!(
                 access.writes_world_structural_allocation(),

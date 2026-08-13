@@ -2,7 +2,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc;
 
 use crate::world::World;
-use crate::world_access::{clear_debug_access, set_debug_access, WorldAccess};
+use crate::world_access::{debug_access_scope, WorldAccess};
 
 use super::*;
 
@@ -177,22 +177,13 @@ fn run_native_node<const PROFILED: bool>(
     };
     let system = &mut entry.system;
     let name = PROFILED.then(|| system.name().to_string());
-    set_debug_access(system.access());
-    let _debug_access = DebugAccessGuard;
+    let _debug_scope = debug_access_scope(&node.access);
     let start = PROFILED.then(std::time::Instant::now);
     // SAFETY: the dependency graph runs this node only alongside systems whose
     // declared access does not conflict with `system.access()`.
     unsafe { system.run_unsafe(cell) };
     if let (Some(name), Some(start)) = (name, start) {
         timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
-    }
-}
-
-struct DebugAccessGuard;
-
-impl Drop for DebugAccessGuard {
-    fn drop(&mut self) {
-        clear_debug_access();
     }
 }
 
