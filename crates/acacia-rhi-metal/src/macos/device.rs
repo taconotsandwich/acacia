@@ -59,9 +59,10 @@ pub(crate) struct MetalDevice {
 }
 
 // Metal objects are designed to be retained and submitted across threads. The
-// backend never exposes them, and public operations are serialized by the API
-// gate before touching the finer-grained tables. AppKit access is limited to
-// surface creation.
+// backend never exposes them, and the API gate serializes cross-table API
+// sequences (for example, submit/poll ordering and surface-frame lifecycle) while
+// each object table is protected by its own mutex. The API gate is never held
+// across blocking GPU waits such as `poll(WaitFor)` or readback `waitUntilCompleted`.
 unsafe impl Send for MetalDevice {}
 unsafe impl Sync for MetalDevice {}
 
@@ -172,7 +173,16 @@ impl RhiDevice for MetalDevice {
     }
 
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
-        self.serialized(|| self.poll_impl(mode))
+        match mode {
+            PollMode::WaitFor(target) => {
+                let command_buffer = self.serialized(|| self.poll_wait_command_buffer(target))?;
+                if let Some(command_buffer) = command_buffer {
+                    command_buffer.waitUntilCompleted();
+                }
+                self.serialized(|| self.poll_impl(PollMode::Poll))
+            }
+            PollMode::Poll => self.serialized(|| self.poll_impl(mode)),
+        }
     }
 
     fn read_buffer(&self, request: BufferReadback) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
