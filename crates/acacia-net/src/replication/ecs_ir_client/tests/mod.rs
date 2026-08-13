@@ -64,8 +64,8 @@ thread_local! {
 }
 
 fn teardown_dispatch() -> ManagedScriptDispatchPacketFn {
-    crate::ffi::test_dispatch::install(handle_teardown_dispatch);
-    crate::ffi::test_dispatch::dispatch_packet_adapter
+    crate::test_dispatch::install(handle_teardown_dispatch);
+    crate::test_dispatch::dispatch_packet_adapter
 }
 
 fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {

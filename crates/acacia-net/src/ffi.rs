@@ -55,8 +55,6 @@ mod messaging;
 mod quic;
 mod session;
 mod standalone;
-#[cfg(test)]
-pub(crate) mod test_dispatch;
 #[cfg(feature = "quic")]
 mod validator;
 

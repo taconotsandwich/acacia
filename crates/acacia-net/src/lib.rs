@@ -73,6 +73,8 @@ pub mod core;
 // `crates/acacia-net/FFI_CONTRACT.md` for the contract C# agents consume.
 #[cfg(feature = "ffi")]
 pub mod ffi;
+#[cfg(test)]
+mod test_dispatch;
 
 // Game-layer modules.
 #[cfg(feature = "authority")]
