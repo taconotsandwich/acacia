@@ -134,6 +134,8 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+        // SAFETY: this Query was created only after its declared access was
+        // granted, and `&mut self` prevents overlapping mutable iterations.
         let archetypes = unsafe { self.world.archetypes() };
         Self::par_iterate_matches(
             archetypes,
@@ -173,6 +175,8 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
+        // SAFETY: this Query was created only after its declared read access
+        // was granted, and `Q: ReadOnlyWorldQuery` yields no mutable references.
         let archetypes = unsafe { self.world.archetypes() };
         Self::par_iterate_matches(
             archetypes,

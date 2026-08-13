@@ -133,10 +133,11 @@ impl Default for Resources {
     }
 }
 
-// SAFETY: All values stored in Resources implement `Resource: Send + Sync`.
-// The UnsafeCell is only accessed through methods that enforce the aliasing
-// rules (either via `&mut self` or via unsafe methods whose callers must
-// guarantee non-aliasing).
+// SAFETY: `ResourceEntry.value` erases its `Send + Sync` bounds as
+// `Box<dyn Any>`, so the compiler cannot infer these traits. Every stored value
+// originates from an insertion requiring `Resource: Send + Sync`, and the
+// UnsafeCell is accessed only through `&mut self` or unsafe methods whose
+// callers guarantee non-aliasing.
 unsafe impl Send for Resources {}
 unsafe impl Sync for Resources {}
 

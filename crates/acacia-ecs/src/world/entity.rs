@@ -201,6 +201,8 @@ impl World {
             return;
         }
         let row = unsafe {
+            // SAFETY: no component data pointers are supplied because the
+            // reserved entity is entering the zero-column empty archetype.
             self.archetypes
                 .push_row(ArchetypeId::EMPTY, entity, &[], &[])
         };

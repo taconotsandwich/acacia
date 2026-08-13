@@ -98,6 +98,9 @@ impl World {
                     // transfer or unwind. The allocation itself remains live
                     // until the call returns.
                     staged.swap_remove_forget(0);
+                    // SAFETY: `staged_ptr` addresses the independently owned
+                    // clone produced with this registration's layout and glue;
+                    // staging has relinquished ownership before insertion.
                     let result = unsafe {
                         self.add_component_by_id(cloned, type_id, staged_ptr, size)
                     };

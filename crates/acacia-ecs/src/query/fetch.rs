@@ -29,7 +29,9 @@ pub unsafe trait WorldQuery {
     ///
     /// # Safety
     ///
-    /// The table must match (i.e., `matches_archetype` returned true).
+    /// The table must match (i.e., `matches_archetype` returned true). For the
+    /// lifetime of the returned fetch, the caller must grant the component
+    /// access reported by `update_access` and prevent structural table mutation.
     unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
 
     /// Split an unconsumed fetch into adjacent, disjoint row ranges.
@@ -114,12 +116,9 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 // &mut T -- exclusive component reference
 // ---------------------------------------------------------------------------
 
-/// Fetch state for `&mut T` queries. Owns one disjoint mutable slice.
-///
-/// # Safety
-///
-/// The scheduler must guarantee that no other system or query concurrently
-/// reads or writes the same component column.
+/// Fetch state for `&mut T` queries. It is created only after exclusive access
+/// to the component column has been established and owns one disjoint mutable
+/// slice; splitting it preserves that disjointness.
 pub struct WriteFetch<'w, T> {
     values: &'w mut [T],
     next_row: usize,
@@ -144,8 +143,8 @@ unsafe impl<T: Component> WorldQuery for &mut T {
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
         WriteFetch {
-            // SAFETY: WorldQuery access validation gives this fetch exclusive
-            // access to T for the lifetime of the table visit.
+            // SAFETY: `init_fetch`'s caller grants this fetch exclusive access
+            // to T and prevents structural mutation for the fetch lifetime.
             values: unsafe {
                 &mut *table
                     .typed_slice_mut_ptr::<T>()

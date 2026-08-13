@@ -189,6 +189,8 @@ impl World {
 
         // If the entity does NOT have the base component yet, use normal add.
         if !self.archetypes.get(archetype_id).has_component(type_id) {
+            // SAFETY: this function carries the same representation and
+            // ownership contract through to the base-component insertion.
             unsafe { self.add_component_by_id(entity, type_id, data, data_len)? };
             return Ok(0);
         }
@@ -200,12 +202,18 @@ impl World {
             return Err("component data aliases world storage");
         }
         let mut staged_data = BlobVec::new(layout, drop_fn, None);
+        // SAFETY: the caller supplies the registered representation and
+        // relinquished ownership; the checks above validate its size and
+        // reject same-type world aliases for values with drop glue.
         unsafe { staged_data.push(data) };
         let registration = self.archetypes.column_registration(type_id).clone();
         self.multi_instance_map.register(type_id, registration);
 
         let staged_data_ptr = staged_data.data_ptr();
         staged_data.swap_remove_forget(0);
+        // SAFETY: the staging allocation remains live, its registration is the
+        // destination registration, and staging relinquished ownership before
+        // the map takes it.
         let extra_index = unsafe {
             self.multi_instance_map
                 .push_extra(entity, type_id, staged_data_ptr)
@@ -238,7 +246,9 @@ impl World {
     ///
     /// # Safety
     ///
-    /// `out_buf` must point to at least `buf_len` writable bytes.
+    /// `out_buf` must be non-null and valid for at least `buf_len` writable
+    /// bytes, including when the registered component is zero-sized. It must
+    /// not overlap the selected component value.
     pub unsafe fn get_instance_by_id(
         &self,
         entity: Entity,

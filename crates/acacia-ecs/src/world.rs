@@ -38,6 +38,8 @@ struct DespawnScopeGuard {
 
 impl Drop for DespawnScopeGuard {
     fn drop(&mut self) {
+        // SAFETY: the guard is created from the active `World::despawn`
+        // borrow and cannot outlive that call.
         unsafe {
             (*self.world).despawn_in_progress.remove(&self.entity);
         }

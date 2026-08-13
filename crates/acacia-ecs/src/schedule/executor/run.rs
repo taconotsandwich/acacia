@@ -74,6 +74,9 @@ impl PhaseExecutor {
         let mut active_workers = 0;
         let nodes = &self.nodes;
         let world = world as *mut World;
+        // SAFETY: `world` comes from the live exclusive borrow passed to this
+        // run. The dependency graph serializes conflicting projections, and
+        // world-exclusive nodes run only after all workers have completed.
         let cell = unsafe { WorldAccess::from_raw(world) };
         let (sender, receiver) = mpsc::channel();
 
@@ -107,6 +110,9 @@ impl PhaseExecutor {
                                 "world barrier became ready while worker systems were active"
                             );
                             scheduled[index] = true;
+                            // SAFETY: the raw pointer comes from the live `run`
+                            // borrow, and `active_workers == 0` leaves this
+                            // barrier as the only world accessor.
                             let world_ref = unsafe { &mut *world };
                             flush_commands_range(nodes, world_ref, flush_start, index);
                             run_world_node::<false>(&nodes[index], world_ref, &mut Vec::new());
@@ -143,6 +149,8 @@ impl PhaseExecutor {
             flush_start
         });
 
+        // SAFETY: returning from the Rayon scope joins every worker, so the
+        // live `run` borrow is again the sole world access.
         flush_commands_range(nodes, unsafe { &mut *world }, flush_start, node_count);
     }
 }
@@ -161,6 +169,8 @@ fn run_native_node<const PROFILED: bool>(
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
+    // SAFETY: the executor schedules a node at most once at a time; concurrent
+    // invocations operate on distinct nodes and therefore distinct runners.
     let runner = unsafe { &mut *node.runner.get() };
     let NodeRunner::Native(entry) = runner else {
         unreachable!("native execution kind must contain a native system");
@@ -170,6 +180,8 @@ fn run_native_node<const PROFILED: bool>(
     set_debug_access(system.access());
     let _debug_access = DebugAccessGuard;
     let start = PROFILED.then(std::time::Instant::now);
+    // SAFETY: the dependency graph runs this node only alongside systems whose
+    // declared access does not conflict with `system.access()`.
     unsafe { system.run_unsafe(cell) };
     if let (Some(name), Some(start)) = (name, start) {
         timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
@@ -190,6 +202,8 @@ fn run_world_node<const PROFILED: bool>(
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
+    // SAFETY: world-exclusive nodes run synchronously on the schedule thread
+    // after every worker has completed, so this runner is not aliased.
     let runner = unsafe { &mut *node.runner.get() };
     let NodeRunner::World(system) = runner else {
         unreachable!("world execution kind must contain a world callback");
@@ -212,6 +226,8 @@ fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize
     for iteration in 0..8 {
         let mut next_flush_indices = Vec::new();
         for index in flush_indices {
+            // SAFETY: flushing occurs only at a world barrier or after the
+            // sequential run; no node runner is executing concurrently.
             let runner = unsafe { &mut *nodes[index].runner.get() };
             let NodeRunner::Native(entry) = runner else {
                 continue;

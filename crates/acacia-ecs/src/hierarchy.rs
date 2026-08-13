@@ -26,6 +26,8 @@ impl RecursiveCloneScopeGuard {
 
 impl Drop for RecursiveCloneScopeGuard {
     fn drop(&mut self) {
+        // SAFETY: the guard is created from the active exclusive world borrow
+        // and cannot outlive the recursive-clone operation.
         unsafe {
             (*self.world).end_recursive_clone_scope();
         }

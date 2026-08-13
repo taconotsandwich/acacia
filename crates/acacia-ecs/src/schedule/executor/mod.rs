@@ -13,15 +13,13 @@ mod run;
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
-/// A wrapper around `UnsafeCell` that implements `Sync`.
-///
-/// # Safety
-///
-/// The dependency graph guarantees that each cell is accessed by exactly one
-/// thread at a time, so no data races can occur.
+/// An executor-owned value whose interior is projected as a raw pointer.
 struct SyncCell<T>(UnsafeCell<T>);
 
-unsafe impl<T> Sync for SyncCell<T> {}
+// SAFETY: `UnsafeCell` is the sole interior-mutation path and exposes only a
+// raw pointer, whose dereference requires exclusive access. `T: Send` permits
+// that exclusive access to occur on a different thread.
+unsafe impl<T: Send> Sync for SyncCell<T> {}
 
 impl<T> SyncCell<T> {
     fn new(value: T) -> Self {
@@ -187,6 +185,8 @@ impl PhaseExecutor {
         self.apply_ordering();
 
         for node in &mut self.nodes {
+            // SAFETY: iterating through `&mut self.nodes` gives exclusive access
+            // to this node and therefore to its runner.
             let runner = unsafe { &mut *node.runner.get() };
             if let NodeRunner::Native(entry) = runner {
                 if !entry.initialized {

@@ -316,6 +316,13 @@ impl<'w> WorldAccess<'w> {
         self.world
     }
 
+    /// Mint a capability from a raw world pointer.
+    ///
+    /// # Safety
+    ///
+    /// `world` must remain valid for `'w`, and every projection made through
+    /// the returned capability or its copies must uphold that projection's
+    /// aliasing contract.
     pub(crate) unsafe fn from_raw(world: *mut World) -> Self {
         Self {
             world,
