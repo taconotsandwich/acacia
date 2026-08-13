@@ -3,12 +3,14 @@ use std::mem::ManuallyDrop;
 use std::sync::{Once, OnceLock};
 
 use crate::{
-    DeviceClass, GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome,
+    adapter::{self, GpuAdapterPolicyParseError},
+    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome,
     SoftwareAdapterPolicy,
 };
 
 pub const REQUIRE_GPU_ENV: &str = "ACACIA_REQUIRE_GPU";
-pub const GPU_TEST_ADAPTER_ENV: &str = "ACACIA_GPU_TEST_ADAPTER";
+pub const GPU_TEST_ADAPTER_ENV: &str = adapter::GPU_TEST_ADAPTER_ENV;
+pub type GpuTestAdapterParseError = GpuAdapterPolicyParseError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GpuRequirement {
@@ -45,27 +47,10 @@ pub fn gpu_requirement() -> GpuRequirement {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error(
-    "{} must be unset, 'hardware', or 'software', but was {:?}",
-    GPU_TEST_ADAPTER_ENV,
-    .value
-)]
-pub struct GpuTestAdapterParseError {
-    value: String,
-}
-
 pub fn parse_gpu_test_adapter(
     value: Option<&OsStr>,
 ) -> Result<SoftwareAdapterPolicy, GpuTestAdapterParseError> {
-    match value {
-        None => Ok(SoftwareAdapterPolicy::Forbid),
-        Some(value) if value == OsStr::new("hardware") => Ok(SoftwareAdapterPolicy::Forbid),
-        Some(value) if value == OsStr::new("software") => Ok(SoftwareAdapterPolicy::Require),
-        Some(value) => Err(GpuTestAdapterParseError {
-            value: value.to_string_lossy().into_owned(),
-        }),
-    }
+    adapter::parse_gpu_adapter_policy(value)
 }
 
 #[must_use]
@@ -76,30 +61,11 @@ pub fn gpu_test_adapter_policy() -> SoftwareAdapterPolicy {
 
 #[must_use]
 pub fn gpu_test_graphics_config() -> GraphicsConfig {
-    let mut config = GraphicsConfig::default();
-    config.adapter.software = gpu_test_adapter_policy();
-    config
+    adapter::graphics_config_from_adapter_env().unwrap_or_else(|error| panic!("{error}"))
 }
 
 pub fn validate_gpu_test_adapter(device: GpuDevice) -> Result<GpuDevice, GpuError> {
-    let expected = gpu_test_adapter_policy();
-    let selected = device.adapter_info().device_class;
-    let valid = match expected {
-        SoftwareAdapterPolicy::Forbid => selected != DeviceClass::Software,
-        SoftwareAdapterPolicy::Require => selected == DeviceClass::Software,
-    };
-    if valid {
-        return Ok(device);
-    }
-    let expected = match expected {
-        SoftwareAdapterPolicy::Forbid => "hardware",
-        SoftwareAdapterPolicy::Require => "software",
-    };
-    Err(GpuError::Command(format!(
-        "{GPU_TEST_ADAPTER_ENV}={} selected adapter '{}' with class {selected:?}",
-        expected,
-        device.adapter_info().name
-    )))
+    adapter::validate_gpu_adapter_with_env(device)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

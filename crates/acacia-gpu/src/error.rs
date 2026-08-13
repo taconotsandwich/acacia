@@ -29,6 +29,9 @@ pub enum GpuError {
 
     #[error("graphics command recording failed: {0}")]
     Command(String),
+
+    #[error("gpu adapter policy error: {0}")]
+    AdapterPolicy(String),
 }
 
 #[cfg(test)]

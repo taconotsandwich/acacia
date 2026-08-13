@@ -380,7 +380,7 @@ fn run_with_output(
             .iter()
             .any(|(reported_index, _)| *reported_index == index)
         {
-            unreachable!("completed verifier report was not collected")
+            return Err("completed verifier report was not collected".to_string());
         }
     }
     if let Some(reason) = infrastructure_error {
