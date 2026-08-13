@@ -10309,6 +10309,7 @@ app::tests::live_routes_and_surfaces::visible_project_window_routes_are_intercep
 app::tests::native_menu_contracts::all_panel_insets_use_content_inset
 app::tests::native_menu_contracts::asset_structure_ui_templates_live_on_native_context_menu
 app::tests::native_menu_contracts::floating_window_has_root_focus_recovery
+app::tests::native_menu_contracts::hierarchy_blank_space_clears_selection_for_root_creation
 app::tests::native_menu_contracts::hierarchy_row_actions_use_native_context_menu
 app::tests::native_menu_contracts::reference_picker_opened_is_forwarded
 app::tests::owner_contract::constructor_context_audit_rejects_free_and_const_wrappers
