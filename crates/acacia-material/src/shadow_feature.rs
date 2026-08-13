@@ -89,3 +89,7 @@ fn spot_vp_stride(gpu: &GpuDevice) -> u64 {
     let align = gpu.min_uniform_buffer_offset_alignment().max(1) as u64;
     block.div_ceil(align) * align
 }
+
+fn supports_multiview_views(gpu: &GpuDevice, view_count: u32) -> bool {
+    gpu.supports_multiview() && gpu.max_multiview_view_count() >= view_count
+}
