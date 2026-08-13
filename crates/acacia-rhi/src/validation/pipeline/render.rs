@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use crate::{
-    BlendState, DepthBiasState, DepthStencilState, GraphicsCapabilities, GraphicsFeatures,
-    PrimitiveTopology, RenderPipelineDescriptor, RhiError, RhiResult, StencilOperation,
-    StencilState, TextureFormat, TextureFormatFeatures, TextureUsages,
+    BlendState, DepthBiasState, GraphicsCapabilities, GraphicsFeatures, PrimitiveTopology,
+    RenderPipelineDescriptor, RhiError, RhiResult, StencilOperation, TextureFormat,
+    TextureFormatFeatures, TextureUsages,
 };
 
 use super::super::common::{invalid_descriptor, limit};
@@ -181,7 +181,7 @@ fn validate_targets(
     }
     if let Some(depth) = descriptor.depth_stencil {
         let format = format_capabilities(depth.format, capabilities)?;
-        if depth_enabled(depth) && !depth.format.has_depth_aspect() {
+        if depth.is_depth_test_enabled() && !depth.format.has_depth_aspect() {
             return Err(invalid_descriptor(
                 "render pipeline",
                 "enabled depth state requires a format with a depth aspect",
@@ -205,7 +205,7 @@ fn validate_targets(
                 "depth writes and stencil depth-fail operations require depth_compare",
             ));
         }
-        if stencil_enabled(depth.stencil) && !depth.format.has_stencil_aspect() {
+        if depth.stencil.is_enabled() && !depth.format.has_stencil_aspect() {
             return Err(invalid_descriptor(
                 "render pipeline",
                 "enabled stencil state requires a format with a stencil aspect",
@@ -236,19 +236,6 @@ fn validate_targets(
         }
     }
     Ok(())
-}
-
-fn depth_enabled(state: DepthStencilState) -> bool {
-    state.depth_write_enabled.unwrap_or(false)
-        || state
-            .depth_compare
-            .is_some_and(|compare| compare != crate::CompareFunction::Always)
-}
-
-fn stencil_enabled(state: StencilState) -> bool {
-    (state.front != crate::StencilFaceState::default()
-        || state.back != crate::StencilFaceState::default())
-        && (state.read_mask != 0 || state.write_mask != 0)
 }
 
 fn depth_bias_enabled(state: DepthBiasState) -> bool {

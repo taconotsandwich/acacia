@@ -324,16 +324,18 @@ impl MetalDevice {
                 .map_or(MTLCompareFunction::Always, compare_function),
         );
         descriptor.setDepthWriteEnabled(state.depth_write_enabled.unwrap_or(false));
-        descriptor.setFrontFaceStencil(Some(&stencil_descriptor(
-            state.stencil.front,
-            state.stencil.read_mask,
-            state.stencil.write_mask,
-        )));
-        descriptor.setBackFaceStencil(Some(&stencil_descriptor(
-            state.stencil.back,
-            state.stencil.read_mask,
-            state.stencil.write_mask,
-        )));
+        if state.stencil.is_enabled() {
+            descriptor.setFrontFaceStencil(Some(&stencil_descriptor(
+                state.stencil.front,
+                state.stencil.read_mask,
+                state.stencil.write_mask,
+            )));
+            descriptor.setBackFaceStencil(Some(&stencil_descriptor(
+                state.stencil.back,
+                state.stencil.read_mask,
+                state.stencil.write_mask,
+            )));
+        }
         if let Some(label) = label {
             descriptor.setLabel(Some(&NSString::from_str(label)));
         }

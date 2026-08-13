@@ -315,22 +315,15 @@ fn pipeline_depth_stencil(
     let Some(depth) = descriptor.depth_stencil else {
         return vk::PipelineDepthStencilStateCreateInfo::default();
     };
-    let depth_test = depth.depth_write_enabled.unwrap_or(false)
-        || depth
-            .depth_compare
-            .is_some_and(|compare| compare != acacia_rhi::CompareFunction::Always);
-    let stencil_test = (depth.stencil.front != acacia_rhi::StencilFaceState::default()
-        || depth.stencil.back != acacia_rhi::StencilFaceState::default())
-        && (depth.stencil.read_mask != 0 || depth.stencil.write_mask != 0);
     vk::PipelineDepthStencilStateCreateInfo::default()
-        .depth_test_enable(depth_test)
+        .depth_test_enable(depth.is_depth_test_enabled())
         .depth_write_enable(depth.depth_write_enabled.unwrap_or(false))
         .depth_compare_op(
             depth
                 .depth_compare
                 .map_or(vk::CompareOp::ALWAYS, compare_op),
         )
-        .stencil_test_enable(stencil_test)
+        .stencil_test_enable(depth.stencil.is_enabled())
         .front(stencil_face(
             depth.stencil.front,
             depth.stencil.read_mask,

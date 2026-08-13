@@ -320,6 +320,18 @@ pub struct StencilState {
     pub write_mask: u32,
 }
 
+impl StencilState {
+    /// Returns whether an RHI pipeline enables stencil testing.
+    ///
+    /// Testing is enabled when a face differs from the no-op default and at least one mask is
+    /// nonzero. The mask clause keeps zero-mask states disabled so backends do not run comparisons
+    /// that the contract considers inert.
+    pub fn is_enabled(self) -> bool {
+        (self.front != StencilFaceState::default() || self.back != StencilFaceState::default())
+            && (self.read_mask != 0 || self.write_mask != 0)
+    }
+}
+
 impl Default for StencilState {
     fn default() -> Self {
         Self {
@@ -345,6 +357,19 @@ pub struct DepthStencilState {
     pub depth_compare: Option<CompareFunction>,
     pub stencil: StencilState,
     pub bias: DepthBiasState,
+}
+
+impl DepthStencilState {
+    /// Returns whether an RHI pipeline enables depth testing.
+    ///
+    /// Testing is enabled when depth writes are requested or when the comparison differs from the
+    /// pass-through `Always` operation.
+    pub fn is_depth_test_enabled(self) -> bool {
+        self.depth_write_enabled.unwrap_or(false)
+            || self
+                .depth_compare
+                .is_some_and(|compare| compare != CompareFunction::Always)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -405,7 +430,10 @@ pub struct ComputePipelineDescriptor {
 
 #[cfg(test)]
 mod tests {
-    use super::{ColorWrites, MultisampleState, PrimitiveState, VertexFormat};
+    use super::{
+        ColorWrites, CompareFunction, MultisampleState, PrimitiveState, StencilFaceState,
+        StencilState, VertexFormat,
+    };
 
     fn expected_vertex_size(format: VertexFormat) -> u64 {
         match format {
@@ -443,6 +471,27 @@ mod tests {
         assert_eq!(MultisampleState::default().count, 1);
         assert!(PrimitiveState::default().cull_mode.is_none());
         assert!(ColorWrites::ALL.contains(ColorWrites::ALPHA));
+    }
+
+    #[test]
+    fn zero_masks_disable_non_default_stencil_comparison() {
+        let disabled = StencilState {
+            front: StencilFaceState {
+                compare: CompareFunction::Never,
+                ..Default::default()
+            },
+            read_mask: 0,
+            write_mask: 0,
+            ..Default::default()
+        };
+
+        // ash and wgpu passed every fragment, Metal discarded every fragment.
+        assert!(!disabled.is_enabled());
+        assert!(StencilState {
+            read_mask: 1,
+            ..disabled
+        }
+        .is_enabled());
     }
 
     #[test]
