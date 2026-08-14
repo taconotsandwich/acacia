@@ -1,7 +1,11 @@
 use std::collections::HashMap;
 
+use acacia_api_desc as desc;
+use acacia_binary::Table;
 use acacia_core::Entity;
 use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
+use acacia_node::node_component::group_key;
+use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
 use glam::{Mat4, Vec3, Vec4};
 
 use acacia_render::camera::{
@@ -27,9 +31,75 @@ pub enum Projection {
     },
 }
 
+/// EV100 at which `exposure_multiplier` returns 1.0, so introducing exposure
+/// changes no rendered image. Replaced by a real outdoor value once light
+/// intensity is photometric.
+const NEUTRAL_EV100: f32 = -0.263_034_4; // -log2(1.2)
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ExposureSettings {
+    /// Photometric exposure value at ISO 100.
+    pub ev100: f32,
+    /// Artistic exposure compensation, in stops.
+    pub compensation: f32,
+}
+
+impl ExposureSettings {
+    pub fn ev100_from_aperture_shutter_iso(aperture: f32, shutter_time: f32, iso: f32) -> f32 {
+        (aperture * aperture / shutter_time * 100.0 / iso).log2()
+    }
+
+    pub fn exposure_multiplier(&self) -> f32 {
+        2.0_f32.powf(self.compensation) / (1.2 * 2.0_f32.powf(self.ev100))
+    }
+}
+
+impl Default for ExposureSettings {
+    fn default() -> Self {
+        Self {
+            ev100: NEUTRAL_EV100,
+            compensation: 0.0,
+        }
+    }
+}
+
+impl DescriptorFieldGroup for ExposureSettings {
+    type Value = Self;
+
+    fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        vec![
+            desc::field_descriptor!(
+                format!("{field}Ev100"),
+                format!("{_display} EV100"),
+                desc::FieldType::F32,
+            ),
+            desc::field_descriptor!(
+                format!("{field}Compensation"),
+                format!("{_display} Compensation"),
+                desc::FieldType::F32,
+            ),
+        ]
+    }
+
+    fn encode_group(value: &Self, field: &str, table: &mut Table) {
+        table.insert(format!("{field}Ev100"), value.ev100.encode_field());
+        table.insert(
+            format!("{field}Compensation"),
+            value.compensation.encode_field(),
+        );
+    }
+
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
+        Ok(Self {
+            ev100: group_key(component, &format!("{field}Ev100"), table, NEUTRAL_EV100)?,
+            compensation: group_key(component, &format!("{field}Compensation"), table, 0.0)?,
+        })
+    }
+}
+
 /// The field order is the descriptor's field order, which is the order the
-/// inspector lays a camera out: framing, then whether it draws and when, then
-/// what it clears to, then where it draws and what it sees.
+/// inspector lays a camera out: framing, exposure, then whether it draws and
+/// when, then what it clears to, then where it draws and what it sees.
 #[derive(
     Debug, Clone, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent,
 )]
@@ -42,6 +112,9 @@ pub enum Projection {
 pub struct Camera3D {
     #[node_component(rename = "Projection", group = Projection)]
     pub projection: Projection,
+    #[serde(default)]
+    #[node_component(rename = "Exposure", group = ExposureSettings)]
+    pub exposure: ExposureSettings,
     #[node_component(rename = "Enabled", default = true)]
     pub enabled: bool,
     #[node_component(rename = "Priority")]
@@ -139,6 +212,7 @@ impl Default for Camera3D {
                 near: 0.1,
                 far: 1000.0,
             },
+            exposure: ExposureSettings::default(),
             enabled: true,
             priority: 0,
             clear_mode: CameraClearMode::Skybox,
@@ -244,6 +318,35 @@ impl Frustum {
         self.planes.iter().all(|plane| {
             plane.x * center.x + plane.y * center.y + plane.z * center.z + plane.w >= -radius
         })
+    }
+}
+
+#[cfg(test)]
+mod exposure_tests {
+    use super::*;
+
+    #[test]
+    fn sunny_16_has_expected_ev100() {
+        let ev100 = ExposureSettings::ev100_from_aperture_shutter_iso(16.0, 1.0 / 100.0, 100.0);
+        assert!((ev100 - 14.643856).abs() < 1e-3);
+    }
+
+    #[test]
+    fn default_exposure_guarantees_no_visual_change() {
+        let multiplier = ExposureSettings::default().exposure_multiplier();
+        assert!((multiplier - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn positive_one_stop_compensation_doubles_exposure() {
+        let baseline = ExposureSettings::default();
+        let compensated = ExposureSettings {
+            compensation: 1.0,
+            ..baseline
+        };
+        assert!(
+            (compensated.exposure_multiplier() - baseline.exposure_multiplier() * 2.0).abs() < 1e-6
+        );
     }
 }
 

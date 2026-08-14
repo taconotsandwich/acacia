@@ -272,6 +272,7 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
     Ok(acacia_render3d::Camera3D {
         projection,
+        exposure: acacia_render3d::ExposureSettings::default(),
         priority: ffi.priority,
         enabled,
         clear_mode,

@@ -2,7 +2,11 @@
 
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
+#[cfg(feature = "post3d")]
+use acacia_render::CurrentRenderCamera;
 use acacia_render::{RenderGraph, RenderTargetSettings};
+#[cfg(feature = "post3d")]
+use acacia_render3d::Camera3D;
 
 use crate::fullscreen::FullscreenPipelineRes;
 
@@ -28,6 +32,21 @@ struct TonemapParamsGpu {
     exposure: f32,
     contrast: f32,
     _padding: [f32; 2],
+}
+
+#[cfg(feature = "post3d")]
+fn camera_exposure_multiplier(world: &World) -> f32 {
+    world
+        .get_resource::<CurrentRenderCamera>()
+        .and_then(|current| current.entity)
+        .and_then(|entity| world.get_component::<Camera3D>(entity))
+        .map(|camera| camera.exposure.exposure_multiplier())
+        .unwrap_or(1.0)
+}
+
+#[cfg(not(feature = "post3d"))]
+fn camera_exposure_multiplier(_world: &World) -> f32 {
+    1.0
 }
 
 /// Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion.
@@ -113,7 +132,7 @@ impl RenderFeature for TonemapFeature {
                 };
 
                 let params = TonemapParamsGpu {
-                    exposure,
+                    exposure: exposure * camera_exposure_multiplier(world),
                     contrast,
                     _padding: [0.0; 2],
                 };
