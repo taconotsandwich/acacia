@@ -1,6 +1,6 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 72);
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 80);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, fov), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -14,13 +14,18 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_y), 40);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_width), 44);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, viewport_height), 48);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 52);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 56);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 64);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, enabled), 68);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 69);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 70);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 71);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_ev100), 52);
+        assert_eq!(
+            std::mem::offset_of!(FfiCamera3D, exposure_compensation),
+            56
+        );
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 60);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 64);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 72);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, enabled), 76);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 77);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 78);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 79);
     }
 
     #[test]
@@ -49,6 +54,8 @@
             viewport_y: 0.0,
             viewport_width: 0.5,
             viewport_height: 1.0,
+            exposure_ev100: 7.25,
+            exposure_compensation: -1.5,
             target_texture: 99,
             culling_mask: 0b101,
         };
@@ -77,8 +84,47 @@
         assert_eq!(out.viewport_y, 0.0);
         assert_eq!(out.viewport_width, 0.5);
         assert_eq!(out.viewport_height, 1.0);
+        assert_eq!(out.exposure_ev100, 7.25);
+        assert_eq!(out.exposure_compensation, -1.5);
         assert_eq!(out.target_texture, 99);
         assert_eq!(out.culling_mask, 0b101);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_unrelated_ffi_write_preserves_authored_exposure() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        let authored = acacia_render3d::Camera3D {
+            exposure: acacia_render3d::ExposureSettings {
+                ev100: 9.5,
+                compensation: 1.25,
+            },
+            ..acacia_render3d::Camera3D::default()
+        };
+        world.add_component(e, authored);
+
+        let mut ffi = FfiCamera3D::default();
+        assert_eq!(
+            unsafe { acacia_camera3d_get(entity, &mut ffi as *mut FfiCamera3D) },
+            StatusCode::Ok
+        );
+        ffi.priority = 12;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &ffi as *const FfiCamera3D) },
+            StatusCode::Ok
+        );
+
+        let camera = world
+            .get_component::<acacia_render3d::Camera3D>(e)
+            .unwrap();
+        assert_eq!(camera.priority, 12);
+        assert_eq!(camera.exposure.ev100, 9.5);
+        assert_eq!(camera.exposure.compensation, 1.25);
 
         clear_world_ptr();
     }
@@ -145,6 +191,24 @@
         );
 
         let cam = FfiCamera3D {
+            exposure_ev100: f32::NAN,
+            ..FfiCamera3D::default()
+        };
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        let cam = FfiCamera3D {
+            exposure_compensation: f32::INFINITY,
+            ..FfiCamera3D::default()
+        };
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        let cam = FfiCamera3D {
             viewport_x: 0.75,
             viewport_width: 0.5,
             ..FfiCamera3D::default()
@@ -162,6 +226,29 @@
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument
         );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn camera_set_accepts_negative_exposure_ev100() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let cam = FfiCamera3D {
+            exposure_ev100: -3.0,
+            ..FfiCamera3D::default()
+        };
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::Ok
+        );
+
+        let camera = world
+            .get_component::<acacia_render3d::Camera3D>(acacia_core::Entity::from(entity))
+            .unwrap();
+        assert_eq!(camera.exposure.ev100, -3.0);
 
         clear_world_ptr();
     }

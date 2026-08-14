@@ -73,6 +73,8 @@ pub struct PendingCamera3D {
     pub viewport_y: f32,
     pub viewport_width: f32,
     pub viewport_height: f32,
+    pub exposure_ev100: f32,
+    pub exposure_compensation: f32,
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,

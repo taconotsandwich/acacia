@@ -25,6 +25,8 @@ public sealed partial class Camera3D : Component3D
         ViewportY = 0.0f,
         ViewportWidth = 1.0f,
         ViewportHeight = 1.0f,
+        ExposureEv100 = -0.263_034_4f,
+        ExposureCompensation = 0.0f,
         Priority = 0,
         TargetTexture = 0,
         CullingMask = uint.MaxValue,
@@ -110,6 +112,18 @@ public sealed partial class Camera3D : Component3D
                 WriteNativeCamera(data);
             }
         }
+    }
+
+    public float ExposureEv100
+    {
+        get { unsafe { return ReadNativeCamera().ExposureEv100; } }
+        set { unsafe { var data = ReadNativeCamera(); data.ExposureEv100 = value; WriteNativeCamera(data); } }
+    }
+
+    public float ExposureCompensation
+    {
+        get { unsafe { return ReadNativeCamera().ExposureCompensation; } }
+        set { unsafe { var data = ReadNativeCamera(); data.ExposureCompensation = value; WriteNativeCamera(data); } }
     }
 
     public int Priority

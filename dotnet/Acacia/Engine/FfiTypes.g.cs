@@ -111,6 +111,8 @@ internal struct FfiCamera3D
     public float ViewportY;
     public float ViewportWidth;
     public float ViewportHeight;
+    public float ExposureEv100;
+    public float ExposureCompensation;
     public int Priority;
     public ulong TargetTexture;
     public uint CullingMask;

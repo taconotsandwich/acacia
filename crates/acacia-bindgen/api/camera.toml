@@ -41,6 +41,8 @@ fields = [
     { name = "viewport_y", type = "f32" },
     { name = "viewport_width", type = "f32" },
     { name = "viewport_height", type = "f32" },
+    { name = "exposure_ev100", type = "f32" },
+    { name = "exposure_compensation", type = "f32" },
     { name = "priority", type = "i32" },
     { name = "target_texture", type = "u64" },
     { name = "culling_mask", type = "u32" },
