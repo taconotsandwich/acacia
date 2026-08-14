@@ -1318,7 +1318,7 @@ viewport_world::assets::animation::tests::direct_cache_does_not_seize_a_failed_e
 viewport_world::assets::animation::tests::failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned
 viewport_world::assets::animation::tests::hydrates_and_reloads_imported_animation_assets_without_a_catalog
 viewport_world::assets::material::tests::direct_hydration_cleanup_preserves_programmatic_materials
-viewport_world::assets::material::tests::hydrates_albedo_texture_from_the_tex_cache
+viewport_world::assets::material::tests::hydrates_albedo_texture_from_baked_cache
 viewport_world::assets::material::tests::hydrates_an_extension_texture_handle
 viewport_world::assets::material::tests::missing_texture_leaves_the_handle_unloaded
 viewport_world::assets::material::tests::raw_png_texture_artifact_is_rejected
@@ -1471,7 +1471,7 @@ viewport_world::assets::animation::tests::direct_cache_does_not_seize_a_failed_e
 viewport_world::assets::animation::tests::failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned
 viewport_world::assets::animation::tests::hydrates_and_reloads_imported_animation_assets_without_a_catalog
 viewport_world::assets::material::tests::direct_hydration_cleanup_preserves_programmatic_materials
-viewport_world::assets::material::tests::hydrates_albedo_texture_from_the_tex_cache
+viewport_world::assets::material::tests::hydrates_albedo_texture_from_baked_cache
 viewport_world::assets::material::tests::hydrates_an_extension_texture_handle
 viewport_world::assets::material::tests::missing_texture_leaves_the_handle_unloaded
 viewport_world::assets::material::tests::raw_png_texture_artifact_is_rejected
