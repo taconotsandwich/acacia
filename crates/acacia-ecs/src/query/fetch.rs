@@ -7,16 +7,7 @@ use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
 use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
-///
-/// # Safety
-///
-/// Implementors must correctly report their access in `update_access`,
-/// and `fetch` must only access data consistent with that access report.
-/// `split_fetch` must divide the remaining rows into adjacent ranges at
-/// `left_len`; any references held by the returned fetches must be disjoint so
-/// the two fetches may be consumed concurrently, and their row bases must stay
-/// consistent with the row indices passed to `fetch`.
-pub unsafe trait WorldQuery {
+pub trait WorldQuery {
     type Fetch<'w>: Send;
     type Item<'w>;
 
@@ -27,13 +18,7 @@ pub unsafe trait WorldQuery {
     fn matches_archetype(table: &ArchetypeTable) -> bool;
 
     /// Initialize the fetch state for a specific archetype table.
-    ///
-    /// # Safety
-    ///
-    /// The table must match (i.e., `matches_archetype` returned true). For the
-    /// lifetime of the returned fetch, the caller must grant the component
-    /// access reported by `update_access` and prevent structural table mutation.
-    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
+    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
 
     /// Split an unconsumed fetch into adjacent, disjoint row ranges.
     fn split_fetch<'w>(
@@ -64,7 +49,7 @@ pub struct ReadFetch<'w, T> {
     base_row: usize,
 }
 
-unsafe impl<T: Component> WorldQuery for &T {
+impl<T: Component> WorldQuery for &T {
     type Fetch<'w> = ReadFetch<'w, T>;
     type Item<'w> = &'w T;
 
@@ -76,7 +61,7 @@ unsafe impl<T: Component> WorldQuery for &T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         ReadFetch {
             values: table
                 .borrow_typed_slice::<T>()
@@ -128,7 +113,7 @@ pub struct WriteFetch<'w, T> {
     write_cursor: ChangeCursor,
 }
 
-unsafe impl<T: Component> WorldQuery for &mut T {
+impl<T: Component> WorldQuery for &mut T {
     type Fetch<'w> = WriteFetch<'w, T>;
     type Item<'w> = &'w mut T;
 
@@ -140,7 +125,7 @@ unsafe impl<T: Component> WorldQuery for &mut T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         let change_trackers = table
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
@@ -194,7 +179,7 @@ unsafe impl<T: Component> WorldQuery for &mut T {
 // Option<&T> -- optional shared component reference
 // ---------------------------------------------------------------------------
 
-unsafe impl<T: Component> WorldQuery for Option<&T> {
+impl<T: Component> WorldQuery for Option<&T> {
     type Fetch<'w> = Option<ReadFetch<'w, T>>;
     type Item<'w> = Option<&'w T>;
 
@@ -206,7 +191,7 @@ unsafe impl<T: Component> WorldQuery for Option<&T> {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         if !table.has_component(ComponentTypeId::of::<T>()) {
             return None;
         }
@@ -245,7 +230,7 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for Option<&T> {}
 // Option<&mut T> -- optional exclusive component reference
 // ---------------------------------------------------------------------------
 
-unsafe impl<T: Component> WorldQuery for Option<&mut T> {
+impl<T: Component> WorldQuery for Option<&mut T> {
     type Fetch<'w> = Option<WriteFetch<'w, T>>;
     type Item<'w> = Option<&'w mut T>;
 
@@ -257,11 +242,11 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         if !table.has_component(ComponentTypeId::of::<T>()) {
             return None;
         }
-        Some(unsafe { <&mut T as WorldQuery>::init_fetch(table, write_cursor) })
+        Some(<&mut T as WorldQuery>::init_fetch(table, write_cursor))
     }
 
     fn split_fetch<'w>(
@@ -293,7 +278,7 @@ pub struct EntityFetch<'w> {
     base_row: usize,
 }
 
-unsafe impl WorldQuery for acacia_core::Entity {
+impl WorldQuery for acacia_core::Entity {
     type Fetch<'w> = EntityFetch<'w>;
     type Item<'w> = acacia_core::Entity;
 
@@ -303,7 +288,7 @@ unsafe impl WorldQuery for acacia_core::Entity {
         true
     }
 
-    unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         EntityFetch {
             values: table.entities(),
             base_row: 0,
@@ -344,7 +329,7 @@ unsafe impl ReadOnlyWorldQuery for acacia_core::Entity {}
 
 macro_rules! impl_world_query_tuple {
     () => {
-        unsafe impl WorldQuery for () {
+        impl WorldQuery for () {
             type Fetch<'w> = ();
             type Item<'w> = ();
 
@@ -354,7 +339,7 @@ macro_rules! impl_world_query_tuple {
                 true
             }
 
-            unsafe fn init_fetch(
+            fn init_fetch(
                 _table: &ArchetypeTable,
                 _write_cursor: ChangeCursor,
             ) -> Self::Fetch<'_> {
@@ -376,7 +361,7 @@ macro_rules! impl_world_query_tuple {
     };
     ($($name:ident),+) => {
         #[allow(non_snake_case)]
-        unsafe impl<$($name: WorldQuery),+> WorldQuery for ($($name,)+) {
+        impl<$($name: WorldQuery),+> WorldQuery for ($($name,)+) {
             type Fetch<'w> = ($($name::Fetch<'w>,)+);
             type Item<'w> = ($($name::Item<'w>,)+);
 
@@ -388,7 +373,7 @@ macro_rules! impl_world_query_tuple {
                 $($name::matches_archetype(table))&&+
             }
 
-            unsafe fn init_fetch(
+            fn init_fetch(
                 table: &ArchetypeTable,
                 write_cursor: ChangeCursor,
             ) -> Self::Fetch<'_> {

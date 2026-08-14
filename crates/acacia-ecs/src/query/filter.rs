@@ -8,15 +8,7 @@ use crate::change_detection::ChangeRead;
 use crate::component::Component;
 
 /// Trait for compile-time archetype filters applied during query iteration.
-///
-/// # Safety
-///
-/// Implementors must correctly implement `matches_archetype`. If they override
-/// `matches_chunk` or `matches_row`, those implementations must not exclude a
-/// row that satisfies the filter. A filter whose fetch borrows component values
-/// must reject conflicting query writes in `validate_query_access` before its
-/// fetch is initialized.
-pub unsafe trait QueryFilter {
+pub trait QueryFilter {
     type Fetch<'w>: Send + Sync;
 
     /// Record component change-state access performed by this filter.
@@ -55,8 +47,7 @@ pub unsafe trait QueryFilter {
 /// Filter: archetype must contain component T.
 pub struct With<T: Component>(PhantomData<T>);
 
-/// SAFETY: `With` correctly checks for the presence of T in the archetype.
-unsafe impl<T: Component> QueryFilter for With<T> {
+impl<T: Component> QueryFilter for With<T> {
     type Fetch<'w> = ();
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -69,8 +60,7 @@ unsafe impl<T: Component> QueryFilter for With<T> {
 /// Filter: archetype must NOT contain component T.
 pub struct Without<T: Component>(PhantomData<T>);
 
-/// SAFETY: `Without` correctly checks for the absence of T in the archetype.
-unsafe impl<T: Component> QueryFilter for Without<T> {
+impl<T: Component> QueryFilter for Without<T> {
     type Fetch<'w> = ();
 
     fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -81,9 +71,7 @@ unsafe impl<T: Component> QueryFilter for Without<T> {
 }
 
 /// Unit type: no filter (matches everything).
-///
-/// SAFETY: `()` matches all archetypes.
-unsafe impl QueryFilter for () {
+impl QueryFilter for () {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -96,9 +84,8 @@ unsafe impl QueryFilter for () {
 /// Tuple filter: all filters must match (logical AND).
 macro_rules! impl_query_filter_tuple {
     ($($name:ident),+) => {
-        /// SAFETY: All sub-filters are checked; the overall match is their conjunction.
         #[allow(non_snake_case)]
-        unsafe impl<$($name: QueryFilter),+> QueryFilter for ($($name,)+) {
+        impl<$($name: QueryFilter),+> QueryFilter for ($($name,)+) {
             type Fetch<'w> = ($($name::Fetch<'w>,)+);
 
             fn matches_archetype(table: &ArchetypeTable) -> bool {
@@ -158,8 +145,7 @@ pub struct ChangeFilterFetch<'w> {
     trackers: &'w crate::change_detection::ComponentChangeTrackers,
 }
 
-/// SAFETY: `Changed` correctly reports archetype-level and row-level filter behaviour.
-unsafe impl<T: Component + 'static> QueryFilter for Changed<T> {
+impl<T: Component + 'static> QueryFilter for Changed<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -205,8 +191,7 @@ pub struct Added<T: Component> {
     _marker: PhantomData<T>,
 }
 
-/// SAFETY: `Added` correctly reports archetype-level and row-level filter behaviour.
-unsafe impl<T: Component + 'static> QueryFilter for Added<T> {
+impl<T: Component + 'static> QueryFilter for Added<T> {
     type Fetch<'w> = ChangeFilterFetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -248,7 +233,7 @@ mod tests {
     struct Eligible;
     struct Ineligible;
 
-    unsafe impl QueryFilter for Eligible {
+    impl QueryFilter for Eligible {
         type Fetch<'w> = ();
 
         fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -262,7 +247,7 @@ mod tests {
         }
     }
 
-    unsafe impl QueryFilter for Ineligible {
+    impl QueryFilter for Ineligible {
         type Fetch<'w> = ();
 
         fn matches_archetype(_table: &ArchetypeTable) -> bool {

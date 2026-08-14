@@ -17,7 +17,7 @@ static ADDED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 
 struct CountingArchetypes;
 
-unsafe impl QueryFilter for CountingArchetypes {
+impl QueryFilter for CountingArchetypes {
     type Fetch<'w> = ();
 
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
@@ -30,7 +30,7 @@ unsafe impl QueryFilter for CountingArchetypes {
 
 struct CountingChangedHealth;
 
-unsafe impl QueryFilter for CountingChangedHealth {
+impl QueryFilter for CountingChangedHealth {
     type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -61,7 +61,7 @@ unsafe impl QueryFilter for CountingChangedHealth {
 
 struct CountingAddedHealth;
 
-unsafe impl QueryFilter for CountingAddedHealth {
+impl QueryFilter for CountingAddedHealth {
     type Fetch<'w> = <Added<Health> as QueryFilter>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {

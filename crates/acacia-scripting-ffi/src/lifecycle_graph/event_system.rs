@@ -52,12 +52,10 @@ impl System for ManagedDeclaredEventSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
-        let frame = unsafe {
-            world
-                .get_resource::<ManagedLifecycleEventFrame>()
-                .expect("managed lifecycle event frame resource")
-        };
+    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+        let frame = world
+            .get_resource::<ManagedLifecycleEventFrame>()
+            .expect("managed lifecycle event frame resource");
         if frame.is_cancelled() {
             return;
         }

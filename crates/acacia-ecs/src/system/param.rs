@@ -13,12 +13,7 @@ use crate::world_access::WorldAccess;
 use crate::change_detection::{ChangeRead, CHANGE_CHUNK_ROWS};
 
 /// Trait for types that can be extracted from a `World` as system parameters.
-///
-/// # Safety
-///
-/// Implementors must correctly report their access via `update_access`. The
-/// scheduler relies on this to prevent aliasing.
-pub unsafe trait SystemParam {
+pub trait SystemParam {
     type State: Send + Sync + 'static;
     type Item<'w>: SystemParam<State = Self::State>;
 
@@ -26,12 +21,7 @@ pub unsafe trait SystemParam {
     fn update_access(state: &Self::State, access: &mut Access);
 
     /// Extract the parameter from the world.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure that the access reported by `update_access` is
-    /// not violated -- i.e. no concurrent aliasing reads/writes exist.
-    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w>;
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w>;
 
     /// Flush any pending deferred operations (e.g. command queues) to the world.
     /// Returns true if any work was performed. Default: no-op.
@@ -64,8 +54,7 @@ pub struct ResState<R: Resource> {
     _marker: PhantomData<R>,
 }
 
-// SAFETY: Res reports a resource read.
-unsafe impl<R: Resource> SystemParam for Res<'_, R> {
+impl<R: Resource> SystemParam for Res<'_, R> {
     type State = ResState<R>;
     type Item<'w> = Res<'w, R>;
 
@@ -79,7 +68,7 @@ unsafe impl<R: Resource> SystemParam for Res<'_, R> {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
@@ -112,8 +101,7 @@ pub struct ResMutState<R: Resource> {
     _marker: PhantomData<R>,
 }
 
-// SAFETY: ResMut reports a resource write.
-unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
+impl<R: Resource> SystemParam for ResMut<'_, R> {
     type State = ResMutState<R>;
     type Item<'w> = ResMut<'w, R>;
 
@@ -127,7 +115,7 @@ unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource_mut::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
@@ -139,9 +127,7 @@ unsafe impl<R: Resource> SystemParam for ResMut<'_, R> {
 // Option<Res<'w, R>> -- optional shared resource reference
 // ---------------------------------------------------------------------------
 
-// SAFETY: reports the same resource read as Res<R> so the scheduler prevents
-// aliasing. Returns None instead of panicking when the resource is absent.
-unsafe impl<R: Resource> SystemParam for Option<Res<'_, R>> {
+impl<R: Resource> SystemParam for Option<Res<'_, R>> {
     type State = ResState<R>;
     type Item<'w> = Option<Res<'w, R>>;
 
@@ -155,7 +141,7 @@ unsafe impl<R: Resource> SystemParam for Option<Res<'_, R>> {
         access.add_resource_read(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         world.get_resource::<R>().map(|value| Res { value })
     }
 }
@@ -164,9 +150,7 @@ unsafe impl<R: Resource> SystemParam for Option<Res<'_, R>> {
 // Option<ResMut<'w, R>> -- optional exclusive resource reference
 // ---------------------------------------------------------------------------
 
-// SAFETY: reports the same resource write as ResMut<R> so the scheduler
-// prevents aliasing. Returns None instead of panicking when absent.
-unsafe impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
+impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
     type State = ResMutState<R>;
     type Item<'w> = Option<ResMut<'w, R>>;
 
@@ -180,7 +164,7 @@ unsafe impl<R: Resource> SystemParam for Option<ResMut<'_, R>> {
         access.add_resource_write(TypeId::of::<R>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         world.get_resource_mut::<R>().map(|value| ResMut { value })
     }
 }
@@ -196,10 +180,7 @@ pub struct CommandsState {
     pub(crate) queue: CommandQueue,
 }
 
-// SAFETY: Commands declares entity allocator and structural allocation write
-// access for immediate entity reservations. Deferred structural writes are only
-// applied during flush.
-unsafe impl SystemParam for Commands<'_> {
+impl SystemParam for Commands<'_> {
     type State = CommandsState;
     type Item<'w> = Commands<'w>;
 
@@ -214,7 +195,7 @@ unsafe impl SystemParam for Commands<'_> {
         access.add_world_structural_allocation_write();
     }
 
-    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         // SAFETY: `update_access` declares an entity allocator write, and this
         // function's caller guarantees that declared access is unaliased for `'w`.
         unsafe { Commands::new(&mut state.queue, world) }
@@ -243,8 +224,7 @@ pub struct EventWriterState<E: Event> {
     _marker: PhantomData<E>,
 }
 
-// SAFETY: EventWriter reports an event write for conflict tracking.
-unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
+impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
     type State = EventWriterState<E>;
     type Item<'w> = EventWriter<'w, E>;
 
@@ -258,7 +238,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
         access.add_event_write(TypeId::of::<E>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventWriter {
             queue: world.events().send_queue::<E>(),
         }
@@ -283,7 +263,7 @@ pub struct EventReaderState<E: Event> {
     _marker: PhantomData<E>,
 }
 
-/// Guards field-based auto-trait inference that manual unsafe impls would suppress.
+/// Guards field-based auto-trait inference that manual auto-trait impls would suppress.
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
@@ -296,8 +276,7 @@ const _: () = {
     }
 };
 
-// SAFETY: EventReader reports an event read for conflict tracking.
-unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
+impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
     type State = EventReaderState<E>;
     type Item<'w> = EventReader<'w, E>;
 
@@ -311,7 +290,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
         access.add_event_read(TypeId::of::<E>());
     }
 
-    unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventReader {
             events: world.events().read_queue::<E>(),
         }
@@ -322,18 +301,13 @@ unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
 // Tuple impls for SystemParam (0..=12 elements)
 // ---------------------------------------------------------------------------
 
-// SAFETY: no access.
-unsafe impl SystemParam for () {
+impl SystemParam for () {
     type State = ();
     type Item<'w> = ();
 
     fn init_state(_world: &mut World) -> Self::State {}
     fn update_access(_state: &Self::State, _access: &mut Access) {}
-    unsafe fn get_param<'w>(
-        _state: &'w mut Self::State,
-        _world: WorldAccess<'w>,
-    ) -> Self::Item<'w> {
-    }
+    fn get_param<'w>(_state: &'w mut Self::State, _world: WorldAccess<'w>) -> Self::Item<'w> {}
 
     fn flush(_state: &mut Self::State, _world: &mut World) -> bool {
         false
@@ -343,9 +317,7 @@ unsafe impl SystemParam for () {
 macro_rules! impl_system_param_tuple {
     ($($name:ident),+) => {
         #[allow(non_snake_case)]
-        // SAFETY: each sub-param reports its access; the tuple aggregates all of them.
-        // init_state validates that no two params conflict.
-        unsafe impl<$($name: SystemParam),+> SystemParam for ($($name,)+) {
+        impl<$($name: SystemParam),+> SystemParam for ($($name,)+) {
             type State = ($($name::State,)+);
             type Item<'w> = ($($name::Item<'w>,)+);
 
@@ -374,7 +346,7 @@ macro_rules! impl_system_param_tuple {
             }
 
             #[allow(clippy::unused_unit)]
-            unsafe fn get_param<'w>(
+            fn get_param<'w>(
                 state: &'w mut Self::State,
                 world: WorldAccess<'w>,
             ) -> Self::Item<'w> {

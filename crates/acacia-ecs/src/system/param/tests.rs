@@ -19,7 +19,7 @@ struct Historical<const N: usize>;
 
 struct ActiveScanCountingFilter;
 
-unsafe impl QueryFilter for ActiveScanCountingFilter {
+impl QueryFilter for ActiveScanCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -34,7 +34,7 @@ unsafe impl QueryFilter for ActiveScanCountingFilter {
 
 struct CachedSourceCountingFilter;
 
-unsafe impl QueryFilter for CachedSourceCountingFilter {
+impl QueryFilter for CachedSourceCountingFilter {
     type Fetch<'w> = ();
 
     fn update_access(_access: &mut Access) {}
@@ -84,7 +84,7 @@ macro_rules! for_historical_types {
 
 struct ParallelCountingChangedHealth;
 
-unsafe impl QueryFilter for ParallelCountingChangedHealth {
+impl QueryFilter for ParallelCountingChangedHealth {
     type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
 
     fn update_access(access: &mut Access) {
@@ -184,20 +184,15 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
 
     PARALLEL_ROW_CHECKS.store(0, Ordering::SeqCst);
     let visited = AtomicUsize::new(0);
-    // SAFETY: this test selected a table matched by the custom `Changed<Health>`
-    // filter, `Entity` matches every table, and the immutable world borrow stays
-    // live without structural or component mutation during the parallel fetch.
-    unsafe {
-        Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
-            table,
-            read,
-            ChangeCursor::START,
-            &|entity| {
-                assert_eq!(entity, changed_entity);
-                visited.fetch_add(1, Ordering::SeqCst);
-            },
-        );
-    }
+    Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
+        table,
+        read,
+        ChangeCursor::START,
+        &|entity| {
+            assert_eq!(entity, changed_entity);
+            visited.fetch_add(1, Ordering::SeqCst);
+        },
+    );
 
     assert_eq!(visited.load(Ordering::SeqCst), 1);
     assert_eq!(
@@ -221,9 +216,8 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
     );
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let cell = WorldAccess::from_world(&mut world);
-    let query = unsafe {
-        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell)
-    };
+    let query =
+        <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell);
 
     assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 77);
     assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
@@ -251,9 +245,8 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     assert!(world.archetypes().active_ids().len() > 1);
     CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let cell = WorldAccess::from_world(&mut world);
-    let query = unsafe {
-        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell)
-    };
+    let query =
+        <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell);
 
     assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 91);
     assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);

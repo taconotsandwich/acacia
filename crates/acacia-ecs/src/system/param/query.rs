@@ -30,13 +30,7 @@ pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
 
 impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Iterate over one matching table in parallel.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure `table` matches both `Q` and `F`. For the duration
-    /// of this call, it must grant the component access that `Q` and `F` report
-    /// through `update_access` and prevent structural mutation of `table`.
-    pub(super) unsafe fn par_iterate_table(
+    pub(super) fn par_iterate_table(
         table: &crate::archetype::ArchetypeTable,
         read: ChangeRead,
         write_cursor: ChangeCursor,
@@ -47,10 +41,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         if len == 0 {
             return;
         }
-        // SAFETY: this function's contract requires this specific table to
-        // match `Q` and grants its fetch the declared access without structural
-        // mutation for the duration of the parallel scope.
-        let fetch = unsafe { Q::init_fetch(table, write_cursor) };
+        let fetch = Q::init_fetch(table, write_cursor);
         let filter_fetch = F::init_fetch(table);
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
 
@@ -97,13 +88,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         });
     }
 
-    /// # Safety
-    ///
-    /// For the duration of this call, the caller must grant the component
-    /// access that `Q` and `F` report through `update_access` and prevent
-    /// structural mutation of `archetypes`. Every ID in `cached`, when
-    /// provided, must refer to a table that matches both `Q` and `F`.
-    unsafe fn par_iterate_matches(
+    fn par_iterate_matches(
         archetypes: &Archetypes,
         cached: Option<&[ArchetypeId]>,
         read: ChangeRead,
@@ -112,12 +97,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     ) {
         if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
             for &id in cached {
-                // SAFETY: the cached-ID contract guarantees this table matches;
-                // the access and structural-exclusion guarantees are inherited
-                // from the caller of `par_iterate_matches`.
-                unsafe {
-                    Self::par_iterate_table(archetypes.get(id), read, write_cursor, f);
-                }
+                Self::par_iterate_table(archetypes.get(id), read, write_cursor, f);
             }
             return;
         }
@@ -125,10 +105,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         for &id in archetypes.active_ids() {
             let table = archetypes.get(id);
             if Q::matches_archetype(table) && F::matches_archetype(table) {
-                // SAFETY: both match predicates accepted this active table;
-                // the caller of `par_iterate_matches` supplies the declared
-                // access and prevents structural mutation.
-                unsafe { Self::par_iterate_table(table, read, write_cursor, f) };
+                Self::par_iterate_table(table, read, write_cursor, f);
             }
         }
     }
@@ -139,10 +116,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     {
         let archetypes = self.world.archetypes();
         let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
-        // SAFETY: this `Query` holds the scheduler-minted `WorldAccess` for
-        // `Q` and `F`, `&mut self` excludes a second mutable iterator, and its
-        // cached IDs were populated by `QueryState` match checks.
-        unsafe { QueryIter::new(archetypes, matched_archetypes, self.read, self.write_cursor) }
+        QueryIter::new(archetypes, matched_archetypes, self.read, self.write_cursor)
     }
 
     /// Iterate over all matching entities with exclusive query access.
@@ -159,35 +133,25 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         let archetypes = self.world.archetypes();
-        // SAFETY: this `Query`'s `WorldAccess` capability grants the declared
-        // `Q` and `F` access and excludes structural changes; `&mut self`
-        // prevents overlapping mutable runs of its `QueryState` matches.
-        unsafe {
-            Self::par_iterate_matches(
-                archetypes,
-                self.matched_archetypes,
-                self.read,
-                self.write_cursor,
-                &f,
-            );
-        }
+        Self::par_iterate_matches(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+            &f,
+        );
     }
 }
 
 impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     pub fn iter(&self) -> QueryIter<'w, Q, F> {
         let archetypes = self.world.archetypes();
-        // SAFETY: this `Query`'s scheduler-minted `WorldAccess` grants `Q` and
-        // `F` their declared reads, `Q: ReadOnlyWorldQuery` prevents mutable
-        // fetches, and `QueryState` checked every cached archetype ID.
-        unsafe {
-            QueryIter::new(
-                archetypes,
-                self.matched_archetypes,
-                self.read,
-                self.write_cursor,
-            )
-        }
+        QueryIter::new(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+        )
     }
 
     /// Iterate over all matching entities, calling `f` for each.
@@ -207,18 +171,13 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         let archetypes = self.world.archetypes();
-        // SAFETY: this read-only `Query` retains its scheduler-issued
-        // `WorldAccess` capability throughout the parallel scope, and its
-        // cached tables came from `QueryState`'s `Q` and `F` match checks.
-        unsafe {
-            Self::par_iterate_matches(
-                archetypes,
-                self.matched_archetypes,
-                self.read,
-                self.write_cursor,
-                &f,
-            );
-        }
+        Self::par_iterate_matches(
+            archetypes,
+            self.matched_archetypes,
+            self.read,
+            self.write_cursor,
+            &f,
+        );
     }
 }
 
@@ -230,7 +189,7 @@ pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
     pub writes_components: bool,
 }
 
-/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+/// Guards field-based auto-trait inference that a manual auto-trait impl would suppress.
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
@@ -239,8 +198,7 @@ const _: () = {
     }
 };
 
-// SAFETY: Query correctly reports component access via WorldQuery::update_access.
-unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
+impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
     type State = QueryParamState<Q, F>;
     type Item<'w> = Query<'w, Q, F>;
 
@@ -261,7 +219,7 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
         access.merge(&filter_access);
     }
 
-    unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         state.query_state.update_archetypes(world.archetypes());
         let through = world.change_cursor();
         let read = ChangeRead::new(state.change_cursor.unwrap_or(ChangeCursor::START), through);

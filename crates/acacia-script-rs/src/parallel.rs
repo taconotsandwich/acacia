@@ -198,7 +198,7 @@ impl System for DeclaredScriptNode {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
         // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.

@@ -53,12 +53,10 @@ impl System for ManagedDeclaredSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
-        let frame = unsafe {
-            world
-                .get_resource::<ManagedLifecycleFrame>()
-                .expect("managed lifecycle frame resource")
-        };
+    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+        let frame = world
+            .get_resource::<ManagedLifecycleFrame>()
+            .expect("managed lifecycle frame resource");
         if frame.is_cancelled() {
             return;
         }

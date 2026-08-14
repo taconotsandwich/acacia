@@ -10,19 +10,12 @@ pub trait System: Send + Sync {
     fn access(&self) -> &Access;
 
     /// Run the system using a `WorldAccess` (for the scheduler).
-    ///
-    /// # Safety
-    ///
-    /// The caller must guarantee that no other system is concurrently
-    /// accessing the same data.
-    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>);
+    fn run_unsafe(&mut self, world: WorldAccess<'_>);
 
     /// Run the system with exclusive world access.
     fn run(&mut self, world: &mut World) {
         let cell = WorldAccess::from_world(world);
-        // SAFETY: exclusive world access guarantees no other system can access
-        // the same data while this invocation runs.
-        unsafe { self.run_unsafe(cell) };
+        self.run_unsafe(cell);
     }
 
     fn initialize(&mut self, world: &mut World);
@@ -78,7 +71,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            unsafe fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
+            fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
                 (self.func)();
             }
 
@@ -124,7 +117,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+            fn run_unsafe(&mut self, world: WorldAccess<'_>) {
                 let state = self.state.as_mut().expect("system not initialized");
                 {
                     let ($($name,)+) = &mut *state;

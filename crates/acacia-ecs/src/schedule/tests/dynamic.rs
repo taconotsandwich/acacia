@@ -27,13 +27,11 @@ impl System for DynamicCounterSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: WorldAccess<'_>) {
-        unsafe {
-            world
-                .get_resource_mut::<Counter>()
-                .expect("counter resource")
-                .value += 1;
-        }
+    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+        world
+            .get_resource_mut::<Counter>()
+            .expect("counter resource")
+            .value += 1;
     }
 
     fn initialize(&mut self, _world: &mut World) {}

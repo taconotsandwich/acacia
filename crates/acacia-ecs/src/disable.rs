@@ -32,10 +32,7 @@ pub struct ActiveFetch<'w> {
     disabled_by_parent: Option<Borrow<'w, [DisabledByParent]>>,
 }
 
-/// SAFETY: `Active` excludes authored-disabled archetypes and reads the
-/// row-local derived state when it is present, matching
-/// [`World::is_active_in_hierarchy`].
-unsafe impl QueryFilter for Active {
+impl QueryFilter for Active {
     type Fetch<'w> = ActiveFetch<'w>;
 
     fn update_access(access: &mut Access) {
