@@ -5,7 +5,7 @@ use super::{CoverageBatch, DeferredTargetClass};
 use crate::verify::{HostPlatform, Step, StepKind};
 
 const EXPECTED_INCOMPLETE_COUNTS: &[(CoverageBatch, usize)] = &[
-    (CoverageBatch::E9, 3),
+    (CoverageBatch::E9, 4),
     (CoverageBatch::E10, 4),
     (CoverageBatch::E11, 4),
     (CoverageBatch::E12, 2),
@@ -90,7 +90,7 @@ fn validate_incomplete_registry(
         });
     let expected_classes = BTreeMap::from([
         (DeferredTargetClass::IntegrationTest, 1),
-        (DeferredTargetClass::Bench, 10),
+        (DeferredTargetClass::Bench, 11),
         (DeferredTargetClass::Example, 2),
     ]);
     if actual_classes != expected_classes {
