@@ -72,86 +72,94 @@ impl PhaseExecutor {
         let mut scheduled = vec![false; node_count];
         let mut completed_count = 0;
         let mut active_workers = 0;
+        let mut flush_start = 0;
         let nodes = &self.nodes;
-        let world = world as *mut World;
-        // SAFETY: `world` comes from the live exclusive borrow passed to this
-        // run. The dependency graph serializes conflicting projections, and
-        // world-exclusive nodes run only after all workers have completed.
-        let cell = unsafe { WorldAccess::from_raw(world) };
-        let (sender, receiver) = mpsc::channel();
 
-        let flush_start = rayon::in_place_scope(move |scope| {
-            let mut flush_start = 0;
-            while completed_count < node_count {
-                let mut schedule_thread_progress = false;
+        while completed_count < node_count {
+            let barrier = {
+                // SAFETY: the capability is derived from the live exclusive borrow
+                // held by this call. The dependency graph serializes conflicting
+                // projections among nodes in this segment, and the capability and
+                // every copy handed to a worker are dead before the segment scope
+                // returns and this borrow is reused.
+                let cell = unsafe { WorldAccess::from_world(&mut *world) };
+                let (sender, receiver) = mpsc::channel();
 
-                for index in 0..node_count {
-                    if scheduled[index] || remaining[index] != 0 {
-                        continue;
+                rayon::in_place_scope(|scope| {
+                    while completed_count < node_count {
+                        let mut schedule_thread_progress = false;
+
+                        for index in 0..node_count {
+                            if scheduled[index] || remaining[index] != 0 {
+                                continue;
+                            }
+
+                            match (nodes[index].access_mode, nodes[index].placement) {
+                                (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
+                                    scheduled[index] = true;
+                                    active_workers += 1;
+                                    spawn_parallel_node(scope, index, nodes, cell, sender.clone());
+                                }
+                                (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
+                                    scheduled[index] = true;
+                                    run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
+                                    complete_node(index, graph, &mut remaining);
+                                    completed_count += 1;
+                                    schedule_thread_progress = true;
+                                    break;
+                                }
+                                (
+                                    AccessMode::WorldExclusive,
+                                    ExecutionPlacement::ScheduleThread,
+                                ) => {
+                                    assert_eq!(
+                                        active_workers, 0,
+                                        "world barrier became ready while worker systems were active"
+                                    );
+                                    scheduled[index] = true;
+                                    return Some(index);
+                                }
+                                (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
+                                    unreachable!(
+                                        "world-exclusive nodes must run on the schedule thread"
+                                    )
+                                }
+                            }
+                        }
+
+                        if schedule_thread_progress {
+                            continue;
+                        }
+                        if active_workers == 0 {
+                            panic!("cycle detected in system dependency graph");
+                        }
+
+                        let completed = receiver
+                            .recv()
+                            .expect("worker completion channel disconnected");
+                        active_workers -= 1;
+                        let completed = match completed {
+                            Ok(index) => index,
+                            Err(payload) => std::panic::resume_unwind(payload),
+                        };
+                        complete_node(completed, graph, &mut remaining);
+                        completed_count += 1;
                     }
+                    None
+                })
+            };
 
-                    match (nodes[index].access_mode, nodes[index].placement) {
-                        (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
-                            scheduled[index] = true;
-                            active_workers += 1;
-                            spawn_parallel_node(scope, index, nodes, cell, sender.clone());
-                        }
-                        (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
-                            scheduled[index] = true;
-                            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-                            complete_node(index, graph, &mut remaining);
-                            completed_count += 1;
-                            schedule_thread_progress = true;
-                            break;
-                        }
-                        (AccessMode::WorldExclusive, ExecutionPlacement::ScheduleThread) => {
-                            assert_eq!(
-                                active_workers, 0,
-                                "world barrier became ready while worker systems were active"
-                            );
-                            scheduled[index] = true;
-                            // SAFETY: the raw pointer comes from the live `run`
-                            // borrow, and `active_workers == 0` leaves this
-                            // barrier as the only world accessor.
-                            let world_ref = unsafe { &mut *world };
-                            flush_commands_range(nodes, world_ref, flush_start, index);
-                            run_world_node::<false>(&nodes[index], world_ref, &mut Vec::new());
-                            flush_start = index + 1;
-                            complete_node(index, graph, &mut remaining);
-                            completed_count += 1;
-                            schedule_thread_progress = true;
-                            break;
-                        }
-                        (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
-                            unreachable!("world-exclusive nodes must run on the schedule thread")
-                        }
-                    }
-                }
+            let Some(index) = barrier else {
+                break;
+            };
+            flush_commands_range(nodes, world, flush_start, index);
+            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
+            flush_start = index + 1;
+            complete_node(index, graph, &mut remaining);
+            completed_count += 1;
+        }
 
-                if schedule_thread_progress {
-                    continue;
-                }
-                if active_workers == 0 {
-                    panic!("cycle detected in system dependency graph");
-                }
-
-                let completed = receiver
-                    .recv()
-                    .expect("worker completion channel disconnected");
-                active_workers -= 1;
-                let completed = match completed {
-                    Ok(index) => index,
-                    Err(payload) => std::panic::resume_unwind(payload),
-                };
-                complete_node(completed, graph, &mut remaining);
-                completed_count += 1;
-            }
-            flush_start
-        });
-
-        // SAFETY: returning from the Rayon scope joins every worker, so the
-        // live `run` borrow is again the sole world access.
-        flush_commands_range(nodes, unsafe { &mut *world }, flush_start, node_count);
+        flush_commands_range(nodes, world, flush_start, node_count);
     }
 }
 
