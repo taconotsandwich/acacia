@@ -213,6 +213,7 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
     assert_eq!(
         step_ids,
         [
+            "formal.reachability.ecs-schedule",
             "formal.reachability.ecs-transform-scale",
             "formal.reachability.net-replication-sparse",
             "formal.reachability.net-smoke-example",

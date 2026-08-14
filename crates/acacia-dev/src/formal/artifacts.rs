@@ -7,6 +7,11 @@ pub(crate) const FORMAL_INVENTORY_ARTIFACT: &str =
 pub(crate) fn formal_reachability_steps() -> Vec<Step> {
     [
         (
+            "formal.reachability.ecs-schedule",
+            "compile the reviewed ECS phase executor benchmark configuration",
+            vec!["check", "-p", "acacia-ecs", "--bench", "schedule_bench"],
+        ),
+        (
             "formal.reachability.ecs-transform-scale",
             "compile the reviewed ECS transform benchmark configuration",
             vec![

@@ -481,6 +481,7 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             .map(|step| step.id.as_str())
             .collect::<Vec<_>>(),
         [
+            "formal.reachability.ecs-schedule",
             "formal.reachability.ecs-transform-scale",
             "formal.reachability.net-replication-sparse",
             "formal.reachability.net-smoke-example",
