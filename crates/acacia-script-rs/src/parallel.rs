@@ -206,9 +206,7 @@ impl System for DeclaredScriptNode {
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
-        // SAFETY: the scheduler keeps `world` live through this node dispatch;
-        // declared scripts cannot reserve clone roots.
-        let scope = unsafe { DeferredScope::enter_raw(world.world_ptr()) };
+        let scope = DeferredScope::enter_without_write_access(world.world_ptr());
         let toggles = DeclaredToggleScope::enter();
         // SAFETY: `TimeResource` is declared readable in `self.access` (see
         // `build_declared_node_access`), so no worker writes it concurrently;

@@ -406,7 +406,7 @@ fn rollback_core_commands(checkpoint: &CoreCommandCheckpoint) -> Vec<CoreCommand
 /// prefix and releases entity roots reserved by discarded recursive clones.
 #[doc(hidden)]
 pub struct DeferredCommandScope {
-    world: *mut acacia_ecs::World,
+    world: Option<*mut acacia_ecs::World>,
     checkpoint: CoreCommandCheckpoint,
     committed: bool,
     _not_send: PhantomData<Rc<()>>,
@@ -422,7 +422,18 @@ impl DeferredCommandScope {
         assert!(!world.is_null(), "deferred command scope requires a World");
         enter_deferred_for(world);
         Self {
-            world,
+            world: Some(world),
+            checkpoint: core_command_checkpoint(),
+            committed: false,
+            _not_send: PhantomData,
+        }
+    }
+
+    pub fn enter_without_write_access(world: *const acacia_ecs::World) -> Self {
+        assert!(!world.is_null(), "deferred command scope requires a World");
+        enter_deferred_inner(Some(world as usize));
+        Self {
+            world: None,
             checkpoint: core_command_checkpoint(),
             committed: false,
             _not_send: PhantomData,
@@ -451,10 +462,17 @@ impl Drop for DeferredCommandScope {
         if !self.committed {
             for command in rollback_core_commands(&self.checkpoint) {
                 if let CoreCommand::CloneRecursiveInto { root, .. } = command {
-                    // SAFETY: the scope is bound to the world that reserved the
-                    // root, and the command has not materialized it yet.
-                    unsafe {
-                        (*self.world).release_reserved_entity(root);
+                    match self.world {
+                        Some(world) => {
+                            // SAFETY: the scope is bound to the world that reserved the
+                            // root, and the command has not materialized it yet.
+                            unsafe {
+                                (*world).release_reserved_entity(root);
+                            }
+                        }
+                        None => panic!(
+                            "deferred scope entered without write access rolled back a reserved clone root"
+                        ),
                     }
                 }
             }
