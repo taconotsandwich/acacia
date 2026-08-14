@@ -1765,6 +1765,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "linkme",
  "rayon",
  "toml 0.8.23",
