@@ -15,6 +15,7 @@ pub mod node_descriptors;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod shadow;
+pub mod units;
 
 pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
 pub use components::{DirectionalLight, PointLight, ShadowCaster, SpotLight};
@@ -29,6 +30,7 @@ pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, ShadowAtlas, ShadowBuffer,
     ShadowConfig, ShadowState, MAX_CASCADES,
 };
+pub use units::luminous_intensity;
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
