@@ -4441,6 +4441,10 @@ mesh_output::tests::gpu_upload_creates_vertex_buffer_and_clears_dirty
 four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five
 # gpu.light2d-plugin	acacia-light2d	test:plugin
 light2d_plugin_bootstraps_gpu_resources_when_device_present
+# gpu.material-light-upload	acacia-material	lib
+lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows
+lit_plugin::tests::prepare_lights_preserves_directional_illuminance
+lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela
 # gpu.material-lod-mesh	acacia-material	lib
 systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks
 # gpu.material-unlit-vertex-override	acacia-material	lib

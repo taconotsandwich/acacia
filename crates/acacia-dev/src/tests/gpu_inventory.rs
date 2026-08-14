@@ -28,6 +28,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-gpu/tests/texture_readback.rs",
     "crates/acacia-light2d/tests/plugin.rs",
     "crates/acacia-material/src/gpu_driven_unlit/live/tests.rs",
+    "crates/acacia-material/src/lit_plugin.rs",
     "crates/acacia-material/src/systems/tests.rs",
     "crates/acacia-render/src/allocator/tests.rs",
     "crates/acacia-render/src/execute/tests.rs",
@@ -146,6 +147,10 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     (
         "crates/acacia-material/src/gpu_driven_unlit/live/tests.rs",
         "gpu.material-unlit-vertex-override",
+    ),
+    (
+        "crates/acacia-material/src/lit_plugin.rs",
+        "gpu.material-light-upload",
     ),
     (
         "crates/acacia-material/src/systems/tests.rs",

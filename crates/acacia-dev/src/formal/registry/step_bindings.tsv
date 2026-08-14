@@ -69,6 +69,7 @@ gpu.downlevel-storage-buffer-contract	formal.gpu.downlevel-storage-buffer-contra
 gpu.ordered-backend-recording	formal.gpu.ordered-backend-recording
 gpu.acacia-gpu-library	formal.gpu.acacia-gpu-library
 gpu.animation-morph-target	formal.gpu.animation-morph-target
+gpu.material-light-upload	formal.gpu.material-light-upload
 gpu.material-lod-mesh	formal.gpu.material-lod-mesh
 gpu.material-unlit-vertex-override	formal.gpu.material-unlit-vertex-override
 gpu.light2d-plugin	formal.gpu.light2d-plugin
