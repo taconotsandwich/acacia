@@ -1412,7 +1412,13 @@ set_names_are_unique
 # breadth.e10.acacia-light3d	acacia-light3d	lib
 bake::tests::bakes_one_sample_per_probe
 bake::tests::directional_and_ambient_are_distance_independent
+bake::tests::directional_light_preserves_authored_illuminance
+bake::tests::distance_attenuation_is_monotonically_decreasing
+bake::tests::distance_attenuation_matches_shader_formula
+bake::tests::point_light_converts_luminous_power_before_baking
 bake::tests::point_light_irradiance_falls_off_with_distance
+bake::tests::zero_point_light_power_contributes_nothing
+bake::tests::zero_range_has_no_distance_attenuation
 components::tests::directional_light_clone_eq
 components::tests::directional_light_component_name
 components::tests::directional_light_custom_values
@@ -1451,6 +1457,15 @@ shadow::tests::shadow_buffer_size
 shadow::tests::shadow_config_defaults
 shadow::tests::shadow_state_default
 tests::light3d_plugin_registers_components_and_node_descriptors
+units::tests::point_light_converts_lumens_to_candela
+units::tests::point_light_power_and_intensity_round_trip
+units::tests::point_light_power_uses_full_sphere_solid_angle
+units::tests::point_light_uses_full_sphere_solid_angle
+units::tests::spot_light_concentrates_power_within_its_cone
+units::tests::spot_light_power_and_intensity_round_trip
+units::tests::zero_intensity_has_zero_power
+units::tests::zero_power_has_zero_intensity
+units::tests::zero_width_cone_is_finite
 # breadth.e10.acacia-light3d.shader	acacia-light3d	test:shader_registry
 content_keys_are_unique_across_variants
 every_registered_variant_validates
@@ -1634,6 +1649,9 @@ lit_plugin::tests::gpu_light_from_directional
 lit_plugin::tests::gpu_light_from_point
 lit_plugin::tests::gpu_light_from_spot
 lit_plugin::tests::plugin_registers_prepare_lights_system
+lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows
+lit_plugin::tests::prepare_lights_preserves_directional_illuminance
+lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela
 loader::tests::core::double_sided_defaults_false_and_round_trips
 loader::tests::core::load_basic_material
 loader::tests::core::load_invalid_binary_fails
@@ -1852,6 +1870,9 @@ vertex::tests::surface_vertex_layout_is_canonical
 # breadth.e10.acacia-model-import	acacia-model-import	doc-tests:acacia_model_import
 # breadth.e10.acacia-model-import	acacia-model-import	lib
 material::tests::writes_extensions_only_when_set_and_samplers_inline
+node_build::tests::directional_light_import_preserves_intensity
+node_build::tests::point_light_imports_candela_as_lumens
+node_build::tests::spot_light_imports_less_power_than_point_light_at_same_intensity
 settings::tests::asset_references_include_texture_and_material_slots_without_empty_defaults
 settings_schema::tests::decoder_consumes_selected_catalog_settings
 settings_schema::tests::decoder_rejects_texture_keys_with_the_same_canonical_form
@@ -2377,6 +2398,7 @@ ssr_temporal::tests::build_state_defaults_to_no_history
 ssr_temporal::tests::record_history_sets_flag_and_matrix
 tonemap::tests::tonemap_feature_requires_hdr_produces_ldr
 tonemap::tests::tonemap_params_gpu_layout
+tonemap::tests::tonemap_params_use_current_camera_output_exposure
 volumetric::tests::froxel_grid_buffer_size_default_config
 volumetric::tests::froxel_linear_index_computation
 volumetric::tests::gpu_uniform_layouts_match_wgsl
@@ -2782,6 +2804,10 @@ every_registered_variant_composes_and_validates
 registry_covers_every_sprite_module
 # breadth.e10.acacia-render3d	acacia-render3d	doc-tests:acacia_render3d
 # breadth.e10.acacia-render3d	acacia-render3d	lib
+camera3d::exposure_tests::default_exposure_matches_shipped_photometric_value
+camera3d::exposure_tests::default_exposure_renders_daylight_near_middle_grey
+camera3d::exposure_tests::positive_one_stop_compensation_doubles_exposure
+camera3d::exposure_tests::sunny_16_has_expected_ev100
 camera3d::tests::current_camera_output_state_tracks_skybox_clear
 camera3d::tests::default_camera_output_metadata_is_full_target
 camera3d::tests::frustum_contains_sphere_inside
