@@ -32,6 +32,7 @@ pub trait SystemParam {
     fn advance_change_cursors(_state: &mut Self::State, _cursor: ChangeCursor) {}
 }
 
+#[forbid(unsafe_code)]
 mod query;
 pub use query::{Query, QueryParamState};
 

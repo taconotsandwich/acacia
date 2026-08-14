@@ -366,12 +366,15 @@ pub struct World {
     structural_epoch: u64,
 }
 
+#[forbid(unsafe_code)]
 mod clone;
 mod component;
 mod dynamic;
 mod entity;
 mod instances;
+#[forbid(unsafe_code)]
 mod removal;
+#[forbid(unsafe_code)]
 mod resources;
 mod structural;
 

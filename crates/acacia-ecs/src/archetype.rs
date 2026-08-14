@@ -259,6 +259,7 @@ impl Default for Archetypes {
 // Tests
 // ---------------------------------------------------------------------------
 
+#[forbid(unsafe_code)]
 mod clone;
 mod occupancy;
 mod table;

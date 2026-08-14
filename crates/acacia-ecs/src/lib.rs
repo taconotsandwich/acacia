@@ -72,11 +72,15 @@ mod formal_safety_tests;
 
 pub mod archetype;
 mod borrow;
+#[forbid(unsafe_code)]
 pub mod change_detection;
 pub mod column;
 pub mod command;
+#[forbid(unsafe_code)]
 pub mod component;
+#[forbid(unsafe_code)]
 pub mod disable;
+#[forbid(unsafe_code)]
 pub mod dynamic;
 pub mod event;
 pub mod hierarchy;
@@ -86,11 +90,15 @@ pub mod query;
 pub mod resource;
 pub mod schedule;
 pub mod system;
+#[forbid(unsafe_code)]
 pub mod tags;
+#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-2d")]
 pub mod transform2d;
+#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-3d")]
 pub mod transform3d;
+#[forbid(unsafe_code)]
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 pub mod world;

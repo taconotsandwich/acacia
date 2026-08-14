@@ -8,6 +8,7 @@ use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
+#[forbid(unsafe_code)]
 mod registry;
 mod run;
 

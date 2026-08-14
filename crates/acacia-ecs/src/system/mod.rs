@@ -1,3 +1,4 @@
+#[forbid(unsafe_code)]
 pub mod function_system;
 pub mod param;
 
