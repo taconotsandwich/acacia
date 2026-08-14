@@ -30,9 +30,10 @@ pub mod target_settings;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    collect_camera_viewports, is_camera_target, CameraClearMode, CameraRenderType,
-    CameraTargetValidator, CameraViewport, CameraViewportPixels, CameraViewportProvider,
-    CameraViewportProviders, CurrentRenderCamera, CurrentRenderView, RenderViewSpace,
+    collect_camera_viewports, is_camera_target, scene_referred_scale, CameraClearMode,
+    CameraRenderType, CameraTargetValidator, CameraViewport, CameraViewportPixels,
+    CameraViewportProvider, CameraViewportProviders, CurrentRenderCamera, CurrentRenderView,
+    RenderViewSpace,
 };
 pub use camera_source::{
     collect_camera_sources, CameraRenderSource, CameraSourceKind, CameraSourceProvider,
