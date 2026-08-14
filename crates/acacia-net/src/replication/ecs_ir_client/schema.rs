@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use acacia_core::ComponentTypeId;
+use acacia_core::{ComponentTypeId, DependencyGraph, DependencyGraphError};
 use acacia_ecs::World;
 use acacia_scripting_core::field_map::{FieldBlobEntry, FieldMapResource};
 use acacia_scripting_core::{
@@ -53,13 +53,15 @@ pub(super) struct CompiledRequirementPlan {
 
 impl CompiledRequirementPlan {
     pub(super) fn compile(metadata: &MetadataSnapshot) -> Result<Self, EcsIrClientApplyError> {
+        let script_type_ids = metadata.scripts.keys().copied().collect::<Vec<_>>();
+        let indices = script_type_ids
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(index, script_type_id)| (script_type_id, index))
+            .collect::<BTreeMap<_, _>>();
         let mut requirements = BTreeMap::new();
-        let mut dependents = BTreeMap::<u64, Vec<u64>>::new();
-        let mut indegree = BTreeMap::<u64, usize>::new();
-        for script_type_id in metadata.scripts.keys() {
-            dependents.insert(*script_type_id, Vec::new());
-            indegree.insert(*script_type_id, 0);
-        }
+        let mut edges = Vec::new();
         for (script_type_id, script) in &metadata.scripts {
             let required = script
                 .required
@@ -75,42 +77,38 @@ impl CompiledRequirementPlan {
                         required_type_id: *required_type_id,
                     });
                 }
-                dependents
-                    .get_mut(required_type_id)
-                    .expect("validated required script exists")
-                    .push(*script_type_id);
+                edges.push((
+                    *indices
+                        .get(required_type_id)
+                        .expect("validated required script exists"),
+                    *indices
+                        .get(script_type_id)
+                        .expect("dependent script came from metadata"),
+                ));
             }
-            indegree.insert(*script_type_id, required.len());
             requirements.insert(*script_type_id, required);
         }
-        for values in dependents.values_mut() {
-            values.sort_unstable();
-        }
-        let mut ready = indegree
-            .iter()
-            .filter_map(|(script_type_id, degree)| (*degree == 0).then_some(*script_type_id))
-            .collect::<BTreeSet<_>>();
-        let mut topological_rank = BTreeMap::new();
-        while let Some(script_type_id) = ready.pop_first() {
-            let rank = topological_rank.len();
-            topological_rank.insert(script_type_id, rank);
-            for dependent in &dependents[&script_type_id] {
-                let degree = indegree
-                    .get_mut(dependent)
-                    .expect("compiled dependent exists");
-                *degree -= 1;
-                if *degree == 0 {
-                    ready.insert(*dependent);
-                }
+
+        let graph = DependencyGraph::new(script_type_ids.len(), edges)
+            .expect("every dependency endpoint index came from metadata scripts");
+        let order = match graph.topological_order() {
+            Ok(order) => order,
+            Err(DependencyGraphError::Cycle { unresolved_nodes }) => {
+                let index = unresolved_nodes
+                    .first()
+                    .expect("a cyclic graph has an unresolved node");
+                let script_type_id = script_type_ids[*index];
+                return Err(EcsIrClientApplyError::RequiredScriptCycle { script_type_id });
             }
-        }
-        if topological_rank.len() != metadata.scripts.len() {
-            let script_type_id = indegree
-                .into_iter()
-                .find_map(|(script_type_id, degree)| (degree != 0).then_some(script_type_id))
-                .expect("a short topological order has a cyclic node");
-            return Err(EcsIrClientApplyError::RequiredScriptCycle { script_type_id });
-        }
+            Err(DependencyGraphError::NodeOutOfBounds { .. }) => {
+                unreachable!("topological ordering does not validate node bounds");
+            }
+        };
+        let topological_rank = order
+            .into_iter()
+            .enumerate()
+            .map(|(rank, index)| (script_type_ids[index], rank))
+            .collect();
         Ok(Self {
             requirements,
             topological_rank,
