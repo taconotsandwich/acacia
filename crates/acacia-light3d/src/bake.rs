@@ -11,6 +11,7 @@
 pub struct BakePointLight {
     pub position: [f32; 3],
     pub color: [f32; 3],
+    /// Luminous power in lumens.
     pub intensity: f32,
     /// Distance at which the light's contribution reaches zero (`0` = no cutoff).
     pub range: f32,
@@ -20,6 +21,7 @@ pub struct BakePointLight {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BakeDirectionalLight {
     pub color: [f32; 3],
+    /// Illuminance in lux.
     pub intensity: f32,
 }
 
@@ -61,6 +63,11 @@ pub fn bake_light_probes(
     points: &[BakePointLight],
     probes: &[[f32; 3]],
 ) -> Vec<ProbeSample> {
+    let point_intensities = points
+        .iter()
+        .map(|light| crate::units::luminous_intensity(light.intensity, -1.0))
+        .collect::<Vec<_>>();
+
     probes
         .iter()
         .map(|&position| {
@@ -70,12 +77,12 @@ pub fn bake_light_probes(
                     *irradiance_channel += color_channel * light.intensity;
                 }
             }
-            for light in points {
+            for (light, intensity) in points.iter().zip(point_intensities.iter().copied()) {
                 let dist_sq = distance_squared(position, light.position);
                 let dist = dist_sq.sqrt();
                 let attenuation = distance_attenuation(dist, light.range);
                 for (irradiance_channel, color_channel) in irradiance.iter_mut().zip(light.color) {
-                    *irradiance_channel += color_channel * light.intensity * attenuation;
+                    *irradiance_channel += color_channel * intensity * attenuation;
                 }
             }
             ProbeSample {
@@ -156,6 +163,29 @@ mod tests {
     }
 
     #[test]
+    fn point_light_converts_luminous_power_before_baking() {
+        let power_lm = 800.0_f32;
+        let distance = 2.0_f32;
+        let range = 10.0_f32;
+        let light = BakePointLight {
+            position: [0.0; 3],
+            color: [1.0; 3],
+            intensity: power_lm,
+            range,
+        };
+
+        let sample = bake_light_probes([0.0; 3], &[], &[light], &[[distance, 0.0, 0.0]])[0];
+        let expected_intensity = power_lm / (4.0 * std::f32::consts::PI);
+        let distance_ratio = distance / range;
+        let expected_falloff = (1.0 - distance_ratio.powi(4)).clamp(0.0, 1.0);
+        let expected_attenuation =
+            expected_falloff.powi(2) / (distance * distance).max(DISTANCE_ATTENUATION_EPSILON);
+        let expected_irradiance = expected_intensity * expected_attenuation;
+
+        assert!((sample.irradiance[0] - expected_irradiance).abs() < 1e-5);
+    }
+
+    #[test]
     fn directional_and_ambient_are_distance_independent() {
         let dir = BakeDirectionalLight {
             color: [0.2, 0.4, 0.6],
@@ -166,6 +196,34 @@ mod tests {
         assert_eq!(near.irradiance, far.irradiance);
         // ambient.b (0.05) + directional.b (0.6 * 1.0).
         assert!((near.irradiance[2] - 0.65).abs() < 1e-6);
+    }
+
+    #[test]
+    fn directional_light_preserves_authored_illuminance() {
+        let illuminance_lux = 750.0;
+        let light = BakeDirectionalLight {
+            color: [1.0; 3],
+            intensity: illuminance_lux,
+        };
+
+        let sample = bake_light_probes([0.0; 3], &[light], &[], &[[3.0, 4.0, 5.0]])[0];
+
+        assert_eq!(sample.irradiance, [illuminance_lux; 3]);
+    }
+
+    #[test]
+    fn zero_point_light_power_contributes_nothing() {
+        let ambient = [0.1, 0.2, 0.3];
+        let light = BakePointLight {
+            position: [0.0; 3],
+            color: [1.0, 0.5, 0.25],
+            intensity: 0.0,
+            range: 10.0,
+        };
+
+        let sample = bake_light_probes(ambient, &[], &[light], &[[2.0, 0.0, 0.0]])[0];
+
+        assert_eq!(sample.irradiance, ambient);
     }
 
     #[test]
