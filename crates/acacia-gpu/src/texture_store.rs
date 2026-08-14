@@ -240,7 +240,7 @@ mod tests {
     fn create_texture_and_view() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(gpu, &descriptor("test"));
+        let handle = store.create(&gpu, &descriptor("test"));
         assert!(store.view(handle).is_ok());
     }
 
@@ -248,7 +248,7 @@ mod tests {
     fn destroy_texture_stale_handle() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(gpu, &descriptor("temp"));
+        let handle = store.create(&gpu, &descriptor("temp"));
         store.destroy(handle).unwrap();
         assert!(store.view(handle).is_err());
     }
@@ -257,7 +257,7 @@ mod tests {
     fn release_keeps_external_texture_clones_alive() {
         let Some(gpu) = try_init_gpu() else { return };
         let mut store = TextureStore::new();
-        let handle = store.create(gpu, &descriptor("shared"));
+        let handle = store.create(&gpu, &descriptor("shared"));
         let external = store.texture(handle).unwrap().clone();
         store.release(handle).unwrap();
         assert!(store.texture(handle).is_err());
@@ -272,10 +272,10 @@ mod tests {
         let mut store = TextureStore::new();
         let mut desc = descriptor("mips");
         desc.mip_level_count = 2;
-        let handle = store.create(gpu, &desc);
+        let handle = store.create(&gpu, &desc);
         let error = store
             .write_mip(
-                gpu,
+                &gpu,
                 handle,
                 2,
                 &[255, 255, 255, 255],

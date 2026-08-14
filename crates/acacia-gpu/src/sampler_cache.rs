@@ -86,8 +86,8 @@ mod tests {
             min_filter: FilterMode::Linear,
             ..Default::default()
         };
-        let h1 = cache.get_or_create(gpu, &desc);
-        let h2 = cache.get_or_create(gpu, &desc);
+        let h1 = cache.get_or_create(&gpu, &desc);
+        let h2 = cache.get_or_create(&gpu, &desc);
         assert_eq!(h1, h2);
     }
 
@@ -107,8 +107,8 @@ mod tests {
             min_filter: FilterMode::Nearest,
             ..Default::default()
         };
-        let h1 = cache.get_or_create(gpu, &linear);
-        let h2 = cache.get_or_create(gpu, &nearest);
+        let h1 = cache.get_or_create(&gpu, &linear);
+        let h2 = cache.get_or_create(&gpu, &nearest);
         assert_ne!(h1, h2);
     }
 }

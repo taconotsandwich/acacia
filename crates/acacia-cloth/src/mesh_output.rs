@@ -400,7 +400,7 @@ mod tests {
             dirty: true,
         };
 
-        store.upload(entity, &mut output, gpu, &mut buffers);
+        store.upload(entity, &mut output, &gpu, &mut buffers);
 
         let handle = store.get(entity).expect("GPU buffer should exist");
         assert!(buffers.get(handle).is_ok());
@@ -421,7 +421,7 @@ mod tests {
             vertex_bytes: build_cloth_vertex_bytes(&[[1.0, 2.0, 3.0]], &test_mesh()).unwrap(),
             dirty: true,
         };
-        store.upload(entity, &mut output, gpu, &mut buffers);
+        store.upload(entity, &mut output, &gpu, &mut buffers);
         let handle = store.get(entity).unwrap();
 
         let removed = store.cleanup_stale(&HashSet::new(), &mut buffers);

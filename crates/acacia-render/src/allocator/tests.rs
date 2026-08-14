@@ -31,7 +31,7 @@ fn viewport_relative_allocation() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -69,7 +69,7 @@ fn half_scale_allocation() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -112,7 +112,7 @@ fn fixed_size_allocation() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -147,7 +147,7 @@ fn camera_resources_allocate_msaa_attachments_and_single_sampled_resolves() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -190,7 +190,7 @@ fn post_resources_stay_single_sampled_when_graph_uses_msaa() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -238,7 +238,7 @@ fn buffer_allocation() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -284,7 +284,7 @@ fn buffer_allocation_reuses_buffer_pool() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
     let first = allocs.buffer_handle(cluster_id).unwrap();
@@ -300,7 +300,7 @@ fn buffer_allocation_reuses_buffer_pool() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
     let second = allocs.buffer_handle(cluster_id).unwrap();
@@ -320,7 +320,7 @@ fn imported_passthrough() {
 
     // Create a real texture to import
     let imported_handle = textures.create(
-        gpu,
+        &gpu,
         &TextureDescriptor {
             label: "imported",
             size: acacia_gpu::Extent3d {
@@ -352,7 +352,7 @@ fn imported_passthrough() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -393,7 +393,7 @@ fn release_returns_to_pool() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 
@@ -444,7 +444,7 @@ fn usage_flag_accumulation() {
         &mut buffer_pool,
         &mut textures,
         &mut buffers,
-        gpu,
+        &gpu,
     )
     .unwrap();
 }

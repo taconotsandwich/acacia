@@ -820,6 +820,7 @@ slot_map::tests::len_tracks_live_entries
 slot_map::tests::out_of_bounds_index
 slot_map::tests::remove_returns_value
 slot_map::tests::stale_handle_returns_error
+test_helpers::tests::adapter_parser_defaults_to_hardware_and_accepts_only_named_policies
 test_helpers::tests::every_failure_class_skips_only_when_gpu_is_optional
 test_helpers::tests::gpu_error_categories_preserve_failure_meaning
 test_helpers::tests::requirement_parser_accepts_only_explicit_boolean_values
@@ -851,6 +852,7 @@ ordered_packet_burst_keeps_explicit_submission_order
 texture_pool_thrash_reuses_one_allocation_set
 # breadth.e10.acacia-gpu	acacia-gpu	test:ordered_backend_recording
 linked_backend_preserves_concurrently_recorded_packet_order
+shared_device_keeps_parallel_submission_dependencies_monotonic
 # breadth.e10.acacia-gpu	acacia-gpu	test:texture_readback
 read_texture_rgba8_strips_row_padding
 runtime_srgb_texture_allocates_srgb_and_roundtrips
@@ -858,6 +860,7 @@ runtime_srgb_texture_allocates_srgb_and_roundtrips
 # breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib
 tests::every_failure_class_skips_only_when_gpu_is_optional
 tests::evidence_lines_include_outcome_and_identity
+tests::strict_adapter_parser_is_shared_from_the_owning_crate
 tests::strict_requirement_parser_is_shared_from_the_owning_crate
 tests::successful_probe_runs_in_optional_and_required_modes
 # breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	test:downlevel_storage_buffers

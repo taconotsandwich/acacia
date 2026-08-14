@@ -16,7 +16,7 @@ fn missing_mesh_no_crash() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -46,7 +46,7 @@ fn missing_mesh_no_crash() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
@@ -80,7 +80,7 @@ fn invalid_shader_no_crash() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -113,7 +113,7 @@ fn invalid_shader_no_crash() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,
@@ -147,7 +147,7 @@ fn zero_index_mesh_skip() {
     let samplers = acacia_gpu::SamplerCache::new();
 
     let output = textures.create(
-        gpu,
+        &gpu,
         &acacia_gpu::TextureDescriptor {
             label: "output",
             size: acacia_gpu::Extent3d {
@@ -180,7 +180,7 @@ fn zero_index_mesh_skip() {
     graph.set_output("output");
 
     let result = graph.execute(
-        gpu,
+        &gpu,
         &mut pool,
         &mut buffer_pool,
         &mut textures,

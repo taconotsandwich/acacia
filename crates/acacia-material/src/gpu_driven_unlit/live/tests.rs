@@ -64,7 +64,7 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     let mut buffers = BufferStore::new();
     let mut mesh_gpu_store = MeshGpuStore::new();
     mesh_gpu_store
-        .get_or_upload(&mesh_handle, gpu, &mut buffers)
+        .get_or_upload(&mesh_handle, &gpu, &mut buffers)
         .expect("plane mesh uploads");
 
     let mut world = World::new();

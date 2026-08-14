@@ -402,20 +402,20 @@ mod tests {
             acacia_gpu::api::BufferUsages::STORAGE | acacia_gpu::api::BufferUsages::COPY_DST;
         let mut buffer = GpuUploadBuffer::new(usage);
 
-        buffer.write(gpu, "tilemap-test", &[1; 16], true).unwrap();
+        buffer.write(&gpu, "tilemap-test", &[1; 16], true).unwrap();
         assert_eq!(buffer.capacity, 64);
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 1);
 
-        buffer.write(gpu, "tilemap-test", &[1; 16], false).unwrap();
+        buffer.write(&gpu, "tilemap-test", &[1; 16], false).unwrap();
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 1);
 
-        buffer.write(gpu, "tilemap-test", &[2; 16], true).unwrap();
+        buffer.write(&gpu, "tilemap-test", &[2; 16], true).unwrap();
         assert_eq!(buffer.buffer_revision, 1);
         assert_eq!(buffer.write_revision, 2);
 
-        buffer.write(gpu, "tilemap-test", &[3; 68], true).unwrap();
+        buffer.write(&gpu, "tilemap-test", &[3; 68], true).unwrap();
         assert_eq!(buffer.capacity, 128);
         assert_eq!(buffer.buffer_revision, 2);
         assert_eq!(buffer.write_revision, 3);

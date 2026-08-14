@@ -34,7 +34,7 @@ fn read_texture_rgba8_strips_row_padding() {
 
     let mut textures = TextureStore::new();
     let handle = textures.create(
-        gpu,
+        &gpu,
         &TextureDescriptor {
             label: "readback_pattern",
             size: Extent3d {
@@ -52,7 +52,7 @@ fn read_texture_rgba8_strips_row_padding() {
 
     textures
         .write(
-            gpu,
+            &gpu,
             handle,
             &pattern,
             TexelCopyBufferLayout {
@@ -69,7 +69,7 @@ fn read_texture_rgba8_strips_row_padding() {
         .expect("write readback pattern");
 
     let texture = textures.texture(handle).unwrap();
-    let result = read_texture_rgba8(gpu, texture, WIDTH, HEIGHT);
+    let result = read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT);
 
     assert_eq!(
         result.len(),
@@ -110,7 +110,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
     );
 
     let gpu_handle = registry
-        .ensure_gpu_texture(handle, gpu, &mut textures)
+        .ensure_gpu_texture(handle, &gpu, &mut textures)
         .expect("gpu texture allocated");
     let texture = textures.texture(gpu_handle).unwrap();
     assert_eq!(
@@ -119,7 +119,7 @@ fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
         "RGBA8Srgb runtime textures must back an sRGB GPU format"
     );
 
-    let result = read_texture_rgba8(gpu, texture, WIDTH, HEIGHT);
+    let result = read_texture_rgba8(&gpu, texture, WIDTH, HEIGHT);
     assert_eq!(
         result, pixels,
         "sRGB-unorm stores bytes verbatim; readback must match the upload"

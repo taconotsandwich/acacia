@@ -33,7 +33,7 @@ fn cpu_destroy_rejects_gpu_backed_texture() {
     let mut reg = Tex2DRegistry::new();
     let mut textures = TextureStore::new();
     let h = reg.create(2, 2, RuntimeTextureFormat::RGBA8).unwrap();
-    let gpu_texture = reg.ensure_gpu_texture(h, gpu, &mut textures).unwrap();
+    let gpu_texture = reg.ensure_gpu_texture(h, &gpu, &mut textures).unwrap();
 
     assert!(!reg.destroy(h));
     assert!(textures.view(gpu_texture).is_ok());

@@ -15,7 +15,7 @@ fn buffer_store_churn_never_revalidates_stale_handles() {
         let handles = (0..500)
             .map(|index| {
                 store.create(
-                    gpu,
+                    &gpu,
                     &BufferDescriptor {
                         label: "buffer churn",
                         size: sizes[index % sizes.len()],
@@ -54,7 +54,7 @@ fn texture_pool_thrash_reuses_one_allocation_set() {
 
     for round in 0..20 {
         let handles = (0..200)
-            .map(|_| pool.acquire(&mut textures, gpu, &descriptor))
+            .map(|_| pool.acquire(&mut textures, &gpu, &descriptor))
             .collect::<Vec<_>>();
         if round == 0 {
             first_round.clone_from(&handles);
@@ -81,7 +81,7 @@ fn buffer_pool_thrash_and_eviction_keep_live_handles_valid() {
             .map(|index| {
                 pool.acquire(
                     &mut buffers,
-                    gpu,
+                    &gpu,
                     &BufferDescriptor {
                         label: "buffer pool stress",
                         size: sizes[index % sizes.len()],

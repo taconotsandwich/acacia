@@ -158,7 +158,7 @@ fn execute_dispatch_binds_runtime_texture() {
                 }],
                 0,
             ),
-            gpu,
+            &gpu,
             &mut modules,
         )
         .unwrap();
@@ -177,7 +177,7 @@ fn execute_dispatch_binds_runtime_texture() {
     });
 
     let mut context = ComputeDispatchContext {
-        gpu,
+        gpu: &gpu,
         shader_modules: &modules,
         bind_groups: &mut bind_groups,
         buffer_store: &mut buffer_store,
@@ -189,7 +189,7 @@ fn execute_dispatch_binds_runtime_texture() {
     execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
         .unwrap();
     assert!(compute_buffers
-        .sync_gpu_to_cpu(output, gpu, &buffer_store)
+        .sync_gpu_to_cpu(output, &gpu, &buffer_store)
         .unwrap());
     let values = compute_buffers
         .get_data(output)
@@ -256,7 +256,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
                 Vec::new(),
                 0,
             ),
-            gpu,
+            &gpu,
             &mut modules,
         )
         .unwrap();
@@ -272,7 +272,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
     });
 
     let mut context = ComputeDispatchContext {
-        gpu,
+        gpu: &gpu,
         shader_modules: &modules,
         bind_groups: &mut bind_groups,
         buffer_store: &mut buffer_store,
@@ -284,7 +284,7 @@ fn multi_kernel_dispatch_only_requires_used_bindings() {
     execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
         .unwrap();
     assert!(compute_buffers
-        .sync_gpu_to_cpu(first, gpu, &buffer_store)
+        .sync_gpu_to_cpu(first, &gpu, &buffer_store)
         .unwrap());
     let value = u32::from_le_bytes(compute_buffers.get_data(first).unwrap().try_into().unwrap());
     assert_eq!(value, 11);
@@ -349,7 +349,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
                 Vec::new(),
                 0,
             ),
-            gpu,
+            &gpu,
             &mut modules,
         )
         .unwrap();
@@ -365,7 +365,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
     });
 
     let mut context = ComputeDispatchContext {
-        gpu,
+        gpu: &gpu,
         shader_modules: &modules,
         bind_groups: &mut bind_groups,
         buffer_store: &mut buffer_store,
@@ -377,7 +377,7 @@ fn multi_kernel_binding_filter_follows_helper_calls() {
     execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
         .unwrap();
     assert!(compute_buffers
-        .sync_gpu_to_cpu(first, gpu, &buffer_store)
+        .sync_gpu_to_cpu(first, &gpu, &buffer_store)
         .unwrap());
     let value = u32::from_le_bytes(compute_buffers.get_data(first).unwrap().try_into().unwrap());
     assert_eq!(value, 32);
@@ -422,7 +422,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
                 Vec::new(),
                 0,
             ),
-            gpu,
+            &gpu,
             &mut modules,
         )
         .unwrap();
@@ -442,7 +442,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
     });
 
     let mut context = ComputeDispatchContext {
-        gpu,
+        gpu: &gpu,
         shader_modules: &modules,
         bind_groups: &mut bind_groups,
         buffer_store: &mut buffer_store,
@@ -457,7 +457,7 @@ fn execute_dispatch_uploads_buffers_and_creates_pipeline() {
 
     assert_eq!(executed, 1);
     assert!(compute_buffers
-        .sync_gpu_to_cpu(buffer, gpu, &buffer_store)
+        .sync_gpu_to_cpu(buffer, &gpu, &buffer_store)
         .unwrap());
     let values = compute_buffers
         .get_data(buffer)

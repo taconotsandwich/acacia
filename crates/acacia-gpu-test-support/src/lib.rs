@@ -1,5 +1,4 @@
-use std::mem::ManuallyDrop;
-use std::sync::{Once, OnceLock};
+use std::sync::{Mutex, Once, OnceLock};
 
 use acacia_gpu::{GpuDevice, GpuError};
 
@@ -11,14 +10,18 @@ pub use acacia_gpu::test_helpers::{
 };
 
 struct AvailableGpu {
-    device: ManuallyDrop<GpuDevice>,
+    // The mutex synchronizes clones with exit teardown; Option lets the hook take the master once.
+    device: Mutex<Option<GpuDevice>>,
     facts: GpuFacts,
 }
 
 pub struct GpuTestHarness {
     probe: OnceLock<Result<AvailableGpu, GpuProbeFailure>>,
     reported: Once,
+    registered: Once,
 }
+
+static REGISTERED_HARNESSES: Mutex<Vec<&'static GpuTestHarness>> = Mutex::new(Vec::new());
 
 impl GpuTestHarness {
     #[must_use]
@@ -26,26 +29,46 @@ impl GpuTestHarness {
         Self {
             probe: OnceLock::new(),
             reported: Once::new(),
+            registered: Once::new(),
         }
     }
 
     pub fn get_or_probe(
         &'static self,
         probe: impl FnOnce() -> Result<GpuDevice, GpuError>,
-    ) -> Option<&'static GpuDevice> {
+    ) -> Option<GpuDevice> {
         let requirement = gpu_requirement();
         let result = self.probe.get_or_init(|| {
             probe()
                 .and_then(validate_gpu_test_adapter)
                 .map(|device| AvailableGpu {
                     facts: GpuFacts::from_device(&device),
-                    device: ManuallyDrop::new(device),
+                    device: Mutex::new(Some(device)),
                 })
                 .map_err(|error| GpuProbeFailure::from_gpu_error(&error))
         });
         self.reported.call_once(|| report_probe(result));
         match classify_probe(requirement, result) {
-            GpuProbeDisposition::Run => result.as_ref().ok().map(|available| &*available.device),
+            GpuProbeDisposition::Run => {
+                let Ok(available) = result else {
+                    unreachable!("a failed probe cannot have a run disposition");
+                };
+                self.registered.call_once(|| {
+                    REGISTERED_HARNESSES
+                        .lock()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .push(self);
+                    acacia_gpu::test_helpers::register_exit_teardown(
+                        drop_registered_harness_devices,
+                    );
+                });
+                // A test panic must not prevent later callers or exit teardown from reaching the master.
+                available
+                    .device
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .clone()
+            }
             GpuProbeDisposition::Skip => None,
             GpuProbeDisposition::Fail => {
                 let Err(failure) = result else {
@@ -68,6 +91,27 @@ impl GpuTestHarness {
     }
 }
 
+fn drop_registered_harness_devices() {
+    // Exit teardown must continue even when a test panic poisoned the registry mutex.
+    let harnesses: Vec<_> = REGISTERED_HARNESSES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .drain(..)
+        .collect();
+    for harness in harnesses {
+        let Some(Ok(available)) = harness.probe.get() else {
+            continue;
+        };
+        // A poisoned lock must not strand the backend device during process exit.
+        let device = available
+            .device
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        drop(device);
+    }
+}
+
 impl Default for GpuTestHarness {
     fn default() -> Self {
         Self::new()
@@ -75,7 +119,7 @@ impl Default for GpuTestHarness {
 }
 
 #[must_use]
-pub fn linked_gpu() -> Option<&'static GpuDevice> {
+pub fn linked_gpu() -> Option<GpuDevice> {
     acacia_gpu::test_helpers::try_init_gpu()
 }
 

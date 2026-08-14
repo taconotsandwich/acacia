@@ -17,7 +17,7 @@ fn vs_main() -> @builtin(position) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, 1.0);
 }"#;
 
-fn wgpu_test_device() -> Option<&'static GpuDevice> {
+fn wgpu_test_device() -> Option<GpuDevice> {
     static GPU: GpuTestHarness = GpuTestHarness::new();
     GPU.get_or_probe(|| {
         let device = GpuDevice::new_with_backend_factory(
@@ -112,8 +112,8 @@ fn cache_reuses_baked_module_and_clear_releases_it() {
     let mut cache = ShaderVariantCache::new(Arc::new(library));
     let mut store = ShaderModuleStore::new();
 
-    let first = cache.get_or_create(&key, gpu, &mut store).unwrap();
-    let second = cache.get_or_create(&key, gpu, &mut store).unwrap();
+    let first = cache.get_or_create(&key, &gpu, &mut store).unwrap();
+    let second = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     assert_eq!(first, second);
     assert_eq!(cache.len(), 1);
 
@@ -121,7 +121,7 @@ fn cache_reuses_baked_module_and_clear_releases_it() {
     assert!(cache.is_empty());
     assert!(store.get(first).is_err());
 
-    let recreated = cache.get_or_create(&key, gpu, &mut store).unwrap();
+    let recreated = cache.get_or_create(&key, &gpu, &mut store).unwrap();
     assert_ne!(first, recreated);
 }
 
@@ -140,7 +140,7 @@ fn different_baked_variants_create_different_modules() {
     let mut cache = ShaderVariantCache::new(Arc::new(library));
     let mut store = ShaderModuleStore::new();
 
-    let plain_handle = cache.get_or_create(&plain, gpu, &mut store).unwrap();
-    let defined_handle = cache.get_or_create(&defined, gpu, &mut store).unwrap();
+    let plain_handle = cache.get_or_create(&plain, &gpu, &mut store).unwrap();
+    let defined_handle = cache.get_or_create(&defined, &gpu, &mut store).unwrap();
     assert_ne!(plain_handle, defined_handle);
 }

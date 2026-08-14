@@ -343,7 +343,7 @@ fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_light2d::{Light2DBuffer, ShadowMap2D};
 
-    let Some(gpu) = acacia_gpu_test_support::linked_gpu().cloned() else {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
 
