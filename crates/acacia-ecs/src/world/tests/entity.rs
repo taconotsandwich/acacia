@@ -1,4 +1,5 @@
 use super::*;
+use crate::world_access::WorldAccess;
 
 #[test]
 fn spawn_returns_valid_entity() {
@@ -363,8 +364,13 @@ fn flush_reserved_entity_double_call_is_noop() {
 
 #[test]
 fn pending_shared_reservation_is_visible_to_entity_readers() {
-    let world = World::new();
-    let entity = world.reserve_entity_shared();
+    let mut world = World::new();
+    let entity = {
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
+        cell.reserve_entity()
+    };
 
     assert!(world.entities.is_empty());
     assert!(world.is_alive(entity));
@@ -375,7 +381,12 @@ fn pending_shared_reservation_is_visible_to_entity_readers() {
 #[test]
 fn pending_shared_reservation_flushes_like_mutable_reservation() {
     let mut shared_world = World::new();
-    let shared_entity = shared_world.reserve_entity_shared();
+    let shared_entity = {
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `shared_world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut shared_world) };
+        cell.reserve_entity()
+    };
     shared_world.flush_reserved_entity(shared_entity);
 
     let mut mutable_world = World::new();
@@ -399,7 +410,12 @@ fn shared_reservation_does_not_recycle_freed_index() {
     let freed = world.spawn();
     assert!(world.despawn(freed));
 
-    let shared = world.reserve_entity_shared();
+    let shared = {
+        // SAFETY: this test keeps the capability on this thread and does not
+        // access `world` before the capability's final use.
+        let cell = unsafe { WorldAccess::from_world(&mut world) };
+        cell.reserve_entity()
+    };
 
     assert_ne!(shared.index(), freed.index());
     let recycled = world.reserve_entity();

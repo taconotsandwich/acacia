@@ -159,11 +159,6 @@ impl World {
         true
     }
 
-    pub(crate) fn reserve_entity_shared(&self) -> Entity {
-        let index = self.next_index.fetch_add(1, Ordering::Relaxed);
-        Entity::new(index, 1)
-    }
-
     pub(crate) fn reservation_cursor(&self) -> &AtomicU32 {
         &self.next_index
     }
