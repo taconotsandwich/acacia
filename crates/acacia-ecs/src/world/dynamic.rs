@@ -88,6 +88,10 @@ impl World {
         entity_location_in(entities, next_index, entity)
     }
 
+    pub(crate) fn entity_location(&self, entity: Entity) -> Option<(ArchetypeId, usize)> {
+        entity_location_in(&self.entities, &self.next_index, entity)
+    }
+
     /// Return the raw `EntityMeta` for an entity (archetype id + row).
     ///
     /// # Panics
@@ -103,13 +107,10 @@ impl World {
     /// Check whether an entity has a component of the given type by dynamic id.
     /// Returns false if the entity is not alive or the component is not present.
     pub fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, _)) = self.entity_location(entity) else {
             return false;
-        }
-        let meta = self.entities[entity.index() as usize];
-        self.archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
+        };
+        self.archetypes.get(archetype_id).has_component(type_id)
     }
 
     /// Return a raw pointer to a dynamically identified component.
@@ -121,13 +122,10 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Option<*const u8> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-        let meta = self.entities[entity.index() as usize];
+        let (archetype_id, row) = self.entity_location(entity)?;
         self.archetypes
-            .get(meta.archetype_id)
-            .column_ptr_at(type_id, meta.row as usize)
+            .get(archetype_id)
+            .column_ptr_at(type_id, row)
     }
 
     /// Copy the raw bytes of a component into the caller-supplied buffer.
@@ -147,20 +145,17 @@ impl World {
         out_buf: *mut u8,
         buf_len: usize,
     ) -> Option<usize> {
-        if !self.is_alive(entity) {
-            return None;
-        }
+        let (archetype_id, row) = self.entity_location(entity)?;
         let info = self.component_registry.get(type_id)?;
         if !info.byte_accessible {
             return None;
         }
         let comp_size = info.layout.size();
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
+        let table = self.archetypes.get(archetype_id);
         if buf_len < comp_size {
             return None;
         }
-        let src_ptr = table.column_ptr_at(type_id, meta.row as usize)?;
+        let src_ptr = table.column_ptr_at(type_id, row)?;
         unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
         Some(comp_size)
     }
@@ -185,9 +180,9 @@ impl World {
         data: *const u8,
         data_len: usize,
     ) -> Result<(), &'static str> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Err("entity is dead");
-        }
+        };
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
@@ -213,10 +208,6 @@ impl World {
         let mut staged_data = BlobVec::new(layout, drop_fn, None);
         unsafe { staged_data.push(data) };
         let data = staged_data.data_ptr();
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
@@ -353,22 +344,15 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Option<*mut u8> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        let (archetype_id, row) = self.entity_location(entity)?;
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }
         let change = self.change_clock.next();
-        let table = self.archetypes.get_mut(meta.archetype_id);
-        table.mark_changed(type_id, meta.row as usize, change);
+        let table = self.archetypes.get_mut(archetype_id);
+        table.mark_changed(type_id, row, change);
         table
-            .column_ptr_at_mut(type_id, meta.row as usize)
+            .column_ptr_at_mut(type_id, row)
             .or_else(|| panic!("component column was checked above"))
     }
 
@@ -396,34 +380,25 @@ impl World {
         entity: Entity,
         type_ids: &[ComponentTypeId],
     ) -> Result<usize, &'static str> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Err("entity is dead");
-        }
+        };
         if type_ids.is_empty() {
             return Ok(0);
         }
 
-        let meta = self.entities[entity.index() as usize];
-        let present_types = self
-            .archetypes
-            .get(meta.archetype_id)
-            .component_types()
-            .to_vec();
+        let present_types = self.archetypes.get(archetype_id).component_types().to_vec();
         let removed_types = self.plan_component_batch_removal(&present_types, type_ids)?;
         if removed_types.is_empty() {
             return Ok(0);
         }
 
-        let target = self.find_or_create_batch_remove_target(meta.archetype_id, &removed_types);
-        let removed_values = self.stage_removed_component_values(
-            meta.archetype_id,
-            meta.row as usize,
-            &removed_types,
-        );
+        let target = self.find_or_create_batch_remove_target(archetype_id, &removed_types);
+        let removed_values = self.stage_removed_component_values(archetype_id, row, &removed_types);
 
         // SAFETY: no new component pointers are supplied during removal.
         unsafe {
-            self.move_entity_to_archetype(entity, meta.archetype_id, meta.row, target, &[], None);
+            self.move_entity_to_archetype(entity, archetype_id, row as u32, target, &[], None);
         }
         self.finish_component_removals(entity, &removed_types, removed_values);
 
@@ -444,13 +419,9 @@ impl World {
         type_id: ComponentTypeId,
         force_cascade_dependents: bool,
     ) -> Result<bool, &'static str> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Err("entity is dead");
-        }
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
+        };
 
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return Ok(false);
@@ -601,5 +572,4 @@ impl World {
     pub(crate) unsafe fn events_raw(world: *const World) -> *const Events {
         unsafe { std::ptr::addr_of!((*world).events) }
     }
-
 }

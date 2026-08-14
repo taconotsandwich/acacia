@@ -12,17 +12,15 @@ impl World {
     /// Panics if the entity is not alive or if the component type has not been
     /// registered.
     pub fn add_component<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) {
-        assert!(self.is_alive(entity), "entity is not alive");
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (archetype_id, row) = location.expect("entity location checked above");
 
         let type_id = ComponentTypeId::of::<T>();
         assert!(
             self.component_registry.get(type_id).is_some(),
             "component type not registered"
         );
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
 
         // If the archetype already has this component, overwrite in-place.
         if self.archetypes.get(archetype_id).has_component(type_id) {
@@ -106,7 +104,9 @@ impl World {
         entity: Entity,
         components: &[BundleComponent],
     ) -> SmallVec<[ComponentTypeId; 16]> {
-        assert!(self.is_alive(entity), "entity is not alive");
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (old_archetype_id, old_row) = location.expect("entity location checked above");
         assert!(!components.is_empty(), "bundle must not be empty");
 
         for (index, component) in components.iter().enumerate() {
@@ -122,9 +122,6 @@ impl World {
             );
         }
 
-        let meta = self.entities[entity.index() as usize];
-        let old_archetype_id = meta.archetype_id;
-        let old_row = meta.row;
         let old_types: Vec<ComponentTypeId> = self
             .archetypes
             .get(old_archetype_id)
@@ -171,12 +168,16 @@ impl World {
         // A bundle containing only existing component types is a set of
         // in-place overwrites and does not invalidate unrelated pointers.
         if new_types.is_empty() {
-            assert_ne!(old_row, u32::MAX, "reserved entity has no component row");
+            assert_ne!(
+                old_row,
+                u32::MAX as usize,
+                "reserved entity has no component row"
+            );
             let change = self.change_clock.next();
             let replaced = unsafe {
                 self.replace_existing_bundle_components(
                     old_archetype_id,
-                    old_row,
+                    old_row as u32,
                     &old_types,
                     components,
                     change,
@@ -235,13 +236,13 @@ impl World {
         // carries their original Added cursor and this new Changed cursor into
         // the destination archetype instead of misclassifying replacements as
         // newly added components.
-        let replaced = if old_row == u32::MAX {
+        let replaced = if old_row == u32::MAX as usize {
             SmallVec::new()
         } else {
             unsafe {
                 self.replace_existing_bundle_components(
                     old_archetype_id,
-                    old_row,
+                    old_row as u32,
                     &old_types,
                     components,
                     change,
@@ -256,7 +257,7 @@ impl World {
             self.move_entity_to_archetype(
                 entity,
                 old_archetype_id,
-                old_row,
+                old_row as u32,
                 target_id,
                 &extra_components,
                 Some(change),
@@ -318,15 +319,11 @@ impl World {
     /// Remove a component from an entity. Returns true if the component was
     /// present and removed.
     pub fn remove_component<T: 'static>(&mut self, entity: Entity) -> bool {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return false;
-        }
+        };
 
         let type_id = ComponentTypeId::of::<T>();
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
 
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return false;
@@ -399,38 +396,24 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Option<&T> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
-        table
-            .typed_slice_by_id::<T>(type_id)?
-            .get(meta.row as usize)
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let table = self.archetypes.get(archetype_id);
+        table.typed_slice_by_id::<T>(type_id)?.get(row)
     }
 
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-
+        let (archetype_id, row) = self.entity_location(entity)?;
         let type_id = ComponentTypeId::of::<T>();
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }
         let change = self.change_clock.next();
-        let table = self.archetypes.get_mut(meta.archetype_id);
-        table.mark_changed(type_id, meta.row as usize, change);
+        let table = self.archetypes.get_mut(archetype_id);
+        table.mark_changed(type_id, row, change);
         table
             .typed_slice_mut_by_id::<T>(type_id)
             .expect("typed get resolved to a non-typed component column")
-            .get_mut(meta.row as usize)
+            .get_mut(row)
     }
 }

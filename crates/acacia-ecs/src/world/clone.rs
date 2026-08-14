@@ -24,8 +24,10 @@ impl World {
         let parent_type_id = ComponentTypeId::of::<Parent>();
         let children_type_id = ComponentTypeId::of::<Children>();
         let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
-        let meta = self.entities[source.index() as usize];
-        let archetype = self.archetypes.get(meta.archetype_id);
+        let (archetype_id, _) = self
+            .entity_location(source)
+            .expect("source entity is not alive");
+        let archetype = self.archetypes.get(archetype_id);
 
         archetype
             .component_types()
@@ -79,9 +81,11 @@ impl World {
             };
             let size = layout.size();
 
-            let src_meta = self.entities[source.index() as usize];
-            let src_table = self.archetypes.get(src_meta.archetype_id);
-            let Some(src_ptr) = src_table.column_ptr_at(type_id, src_meta.row as usize) else {
+            let (source_archetype_id, source_row) = self
+                .entity_location(source)
+                .expect("source entity is not alive");
+            let src_table = self.archetypes.get(source_archetype_id);
+            let Some(src_ptr) = src_table.column_ptr_at(type_id, source_row) else {
                 continue;
             };
 

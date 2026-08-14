@@ -21,16 +21,15 @@ impl World {
     ///
     /// Returns the 0-based instance index of the newly added instance.
     pub fn add_instance<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) -> usize {
-        assert!(self.is_alive(entity), "entity is not alive");
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (archetype_id, _) = location.expect("entity location checked above");
 
         let base_id = ComponentTypeId::of::<T>();
         assert!(
             self.component_registry.get(base_id).is_some(),
             "component type not registered"
         );
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
 
         // If the entity does NOT have the base component yet, use normal add.
         if !self.archetypes.get(archetype_id).has_component(base_id) {
@@ -58,14 +57,12 @@ impl World {
     /// always the base (archetype) instance. Returns an empty vec if the entity
     /// has no `T` at all.
     pub fn get_instances<T: 'static>(&self, entity: Entity) -> Vec<&T> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Vec::new();
-        }
+        };
 
         let base_id = ComponentTypeId::of::<T>();
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
-        let row = meta.row as usize;
+        let table = self.archetypes.get(archetype_id);
 
         let mut result = Vec::new();
 
@@ -168,9 +165,9 @@ impl World {
         data: *const u8,
         data_len: usize,
     ) -> Result<usize, &'static str> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, _)) = self.entity_location(entity) else {
             return Err("entity is dead");
-        }
+        };
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
@@ -183,9 +180,6 @@ impl World {
         if data.is_null() {
             return Err("component data pointer is null");
         }
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
 
         // If the entity does NOT have the base component yet, use normal add.
         if !self.archetypes.get(archetype_id).has_component(type_id) {
@@ -227,15 +221,10 @@ impl World {
     /// Get the total number of instances of a component on an entity (base + extras).
     /// Returns 0 if the entity is dead or has no such component.
     pub fn get_instance_count_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> usize {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, _)) = self.entity_location(entity) else {
             return 0;
-        }
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        };
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return 0;
         }
         1 + self.multi_instance_map.extra_count(entity, type_id)
@@ -257,9 +246,9 @@ impl World {
         out_buf: *mut u8,
         buf_len: usize,
     ) -> Result<(), String> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Err("entity is dead".to_owned());
-        }
+        };
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
             None => return Err("component type not registered".to_owned()),
@@ -272,12 +261,7 @@ impl World {
             return Err("buffer too small".to_owned());
         }
 
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return Err("component not found".to_owned());
         }
 
@@ -285,8 +269,8 @@ impl World {
             // Base instance from archetype.
             let src_ptr = self
                 .archetypes
-                .get(meta.archetype_id)
-                .column_ptr_at(type_id, meta.row as usize)
+                .get(archetype_id)
+                .column_ptr_at(type_id, row)
                 .ok_or_else(|| "component not found".to_owned())?;
             unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
             Ok(())

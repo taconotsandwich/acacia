@@ -96,8 +96,8 @@ impl World {
         entity: Entity,
         primary_type_id: ComponentTypeId,
     ) -> Vec<ResolvedRequirement> {
-        let meta = self.entities[entity.index() as usize];
-        let current_types = self.archetypes.get(meta.archetype_id).component_types();
+        let (archetype_id, _) = self.entity_location(entity).expect("entity is not alive");
+        let current_types = self.archetypes.get(archetype_id).component_types();
         let present: HashSet<ComponentTypeId> = current_types.iter().copied().collect();
         self.resolve_requirements_from_types(&present, primary_type_id)
     }
