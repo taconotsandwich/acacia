@@ -9,6 +9,7 @@ struct CameraUniforms {
     near:            f32,
     far:             f32,
     _padding:        vec3<f32>,
+    inv_exposure:    f32,
 };
 
 @group(0) @binding(0)

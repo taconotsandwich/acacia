@@ -348,25 +348,12 @@ fn camera_uniforms_computation() {
         scale: Vec3::ONE,
     };
 
-    let view = camera.view_matrix(&transform);
-    let proj = camera.projection_matrix();
-    let view_proj = proj * view;
-
-    let uniforms = CameraUniforms {
-        view: view.to_cols_array_2d(),
-        proj: proj.to_cols_array_2d(),
-        view_proj: view_proj.to_cols_array_2d(),
-        inv_view_proj: view_proj.inverse().to_cols_array_2d(),
-        camera_position: transform.position.to_array(),
-        near: camera.near(),
-        far: camera.far(),
-        _pad_before_vec3: [0.0; 3],
-        _padding: [0.0; 4],
-    };
+    let uniforms = camera_uniforms(&camera, &transform);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
     assert_eq!(uniforms.near, 0.1);
     assert_eq!(uniforms.far, 100.0);
+    assert!((uniforms.inv_exposure * camera.exposure.exposure_multiplier() - 1.0).abs() < 1e-6);
 
     let roundtrip = glam::Mat4::from_cols_array_2d(&uniforms.view_proj)
         * glam::Mat4::from_cols_array_2d(&uniforms.inv_view_proj);
@@ -380,6 +367,17 @@ fn camera_uniforms_computation() {
             );
         }
     }
+}
+
+#[test]
+fn camera_uniforms_use_neutral_inverse_for_non_invertible_exposure() {
+    let mut camera = make_camera();
+    camera.exposure.ev100 = f32::INFINITY;
+    assert_eq!(camera.exposure.exposure_multiplier(), 0.0);
+
+    let uniforms = camera_uniforms(&camera, &GlobalTransform3D::identity());
+
+    assert_eq!(uniforms.inv_exposure, 1.0);
 }
 
 #[test]

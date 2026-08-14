@@ -6,10 +6,10 @@ use acacia_gpu::{
 
 /// Per-frame camera uniforms, uploaded to a GPU buffer in PreRender.
 ///
-/// The WGSL struct layout uses `vec3<f32>` which has alignment 16 in uniform
-/// buffers (std140 rules). This means `_padding` (a `vec3<f32>` in WGSL)
-/// starts at offset 288 (next 16-byte boundary after `far` at 276), producing
-/// a total struct size of 304 bytes. The Rust layout must match.
+/// The WGSL struct layout aligns the tail `_padding: vec3<f32>` to 16 bytes,
+/// so it starts at offset 288. `inv_exposure` occupies the final lane at
+/// offset 300, keeping the total struct size at 304 bytes. The Rust layout
+/// must match.
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
 pub struct CameraUniforms {
@@ -21,7 +21,8 @@ pub struct CameraUniforms {
     pub near: f32,
     pub far: f32,
     pub _pad_before_vec3: [f32; 3],
-    pub _padding: [f32; 4],
+    pub _padding: [f32; 3],
+    pub inv_exposure: f32,
 }
 
 /// ECS resource holding the GPU buffer for camera uniforms.

@@ -271,6 +271,7 @@ pub(super) fn camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) 
         near: camera.near(),
         far: camera.far(),
         _pad_before_vec3: [0.0; 3],
-        _padding: [0.0; 4],
+        _padding: [0.0; 3],
+        inv_exposure: scene_referred_scale(camera.exposure.exposure_multiplier()),
     }
 }
