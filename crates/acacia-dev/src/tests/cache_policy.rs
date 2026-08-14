@@ -18,7 +18,6 @@ fn formatter_linter_and_source_inventory_gates_never_reuse_passes() {
         "fast.dev-cli-clippy",
         "fast.editor-clippy",
         "quality.warnings-runtime-clean",
-        "quality.warnings-runtime-ratchet",
         "quality.warnings-editor",
     ];
     let actual_lint_ids = steps

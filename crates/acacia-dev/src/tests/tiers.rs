@@ -493,7 +493,6 @@ fn quality_tier_gates_architecture_and_supply_chain() {
             "quality.dependency-contract",
             "quality.managed-abi-contract",
             "quality.warnings-runtime-clean",
-            "quality.warnings-runtime-ratchet",
             "quality.warnings-editor",
             "quality.cargo-machete",
             "quality.cargo-deny",
@@ -525,16 +524,12 @@ fn quality_tier_gates_architecture_and_supply_chain() {
     let runtime_clean = steps
         .iter()
         .find(|step| step.id.as_str() == "quality.warnings-runtime-clean")
-        .expect("quality tier must lint clean runtime/game packages");
-    let runtime_ratchet = steps
-        .iter()
-        .find(|step| step.id.as_str() == "quality.warnings-runtime-ratchet")
-        .expect("quality tier must lint deferred-warning runtime/game packages");
+        .expect("quality tier must lint runtime/game packages");
     let editor = steps
         .iter()
         .find(|step| step.id.as_str() == "quality.warnings-editor")
         .expect("quality tier must lint editor packages");
-    for step in [runtime_clean, runtime_ratchet, editor] {
+    for step in [runtime_clean, editor] {
         assert_eq!(step.program, "cargo");
         assert_eq!(step.args.first(), Some(&"clippy"));
         assert!(!step.args.contains(&"run"));
@@ -545,6 +540,12 @@ fn quality_tier_gates_architecture_and_supply_chain() {
         .args
         .windows(2)
         .any(|pair| pair == ["-p", "acacia-runtime"]));
+    for package in ["acacia-render3d", "acacia-vfx"] {
+        assert!(runtime_clean
+            .args
+            .windows(2)
+            .any(|pair| pair == ["-p", package]));
+    }
     assert!(!runtime_clean.args.windows(2).any(|pair| {
         pair[0] == "-p"
             && matches!(
@@ -556,17 +557,6 @@ fn quality_tier_gates_architecture_and_supply_chain() {
                     | "acacia-editor-shell"
             )
     }));
-    assert_eq!(runtime_ratchet.kind, StepKind::Command);
-    for package in ["acacia-render3d", "acacia-vfx"] {
-        assert!(runtime_ratchet
-            .args
-            .windows(2)
-            .any(|pair| pair == ["-p", package]));
-    }
-    assert!(runtime_ratchet
-        .args
-        .windows(2)
-        .any(|pair| pair == ["--features", "authoring"]));
     assert_eq!(
         editor.kind,
         StepKind::HostRequired(HostPlatform::UnixDesktop)

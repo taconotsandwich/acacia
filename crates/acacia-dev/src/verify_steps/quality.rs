@@ -6,7 +6,6 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_dependency_contract_step(),
         quality_managed_abi_contract_step(),
         quality_runtime_clean_warnings_step(),
-        quality_runtime_ratchet_warnings_step(),
         quality_editor_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
@@ -75,20 +74,9 @@ fn quality_managed_abi_contract_step() -> Step {
 fn quality_runtime_clean_warnings_step() -> Step {
     Step::command(
         "quality.warnings-runtime-clean",
-        "runtime and game clean-package warnings",
+        "runtime and game package warnings",
         "cargo",
         crate::warnings::runtime_clean_clippy_args(),
-    )
-    .no_cache()
-    .with_timeout(Duration::from_secs(1_800))
-}
-
-fn quality_runtime_ratchet_warnings_step() -> Step {
-    Step::command(
-        "quality.warnings-runtime-ratchet",
-        "runtime and game deferred-warnings ratchet",
-        "cargo",
-        crate::warnings::runtime_dirty_clippy_args(),
     )
     .no_cache()
     .with_timeout(Duration::from_secs(1_800))

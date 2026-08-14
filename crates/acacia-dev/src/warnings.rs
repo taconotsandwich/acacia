@@ -122,17 +122,6 @@ pub(crate) const EDITOR_PACKAGES: &[&str] = &[
     "acacia-editor-shell",
 ];
 
-/// Crates whose warnings are still ratcheting: they carry known,
-/// user-deferred lints under their default (authoring-off) feature set.
-const DIRTY_CRATES: &[&str] = &["acacia-render3d", "acacia-vfx"];
-
-/// Feature flags that silence the deferred warnings in the dirty crates.
-/// With these on, the two `display_name` unused-variable lints in
-/// `node_descriptors.rs` do not fire, so run B can still deny everything else.
-/// `node_descriptors.rs` moved with the 3D render domain, so the deferred lints
-/// moved from `acacia-render` to `acacia-render3d` with it.
-const DIRTY_CRATE_FEATURES: &[&str] = &["authoring"];
-
 /// The package-qualified features that a `required-features` Cargo target needs
 /// before `--all-targets` will build it. Cargo drops such a target from the
 /// selection in silence when its features are off, and this ratchet is the only
@@ -143,7 +132,7 @@ const DIRTY_CRATE_FEATURES: &[&str] = &["authoring"];
 /// with any default-feature edit, and what it missed no routine check ever
 /// built. Declaring the features keeps the guarantee, and it also compiles the
 /// `#[cfg(feature)]` code those features unlock inside targets the sweep already
-/// had. The three lists are the projection of live Cargo metadata, split so each
+/// had. The two lists are the projection of live Cargo metadata, split so each
 /// qualified package is one its own run selects; they are pinned against
 /// `cargo metadata` by
 /// `gated_target_features_project_every_required_features_target`.
@@ -188,6 +177,7 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-render2d/lighting-2d",
     "acacia-render2d/render",
     "acacia-render2d/shader-authoring",
+    "acacia-render3d/shader-authoring",
     "acacia-scripting-core/dimension-2d",
     "acacia-scripting-core/dimension-3d",
     "acacia-scripting-core/managed",
@@ -209,10 +199,6 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-tween/profiler",
     "acacia-ui-paint/shader-authoring",
 ];
-
-/// Run B's half of the gated-target projection: the ratchet crates own one
-/// `required-features` target between them.
-const RATCHET_GATED_TARGET_FEATURES: &[&str] = &["acacia-render3d/shader-authoring"];
 
 /// Run C's half of the gated-target projection.
 const EDITOR_GATED_TARGET_FEATURES: &[&str] = &[
@@ -243,14 +229,6 @@ pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
         &runtime_clean_clippy_args(),
     )?;
 
-    println!();
-    println!("==> Run B: clippy on runtime/game ratchet packages with authoring enabled");
-    run_clippy(
-        &root,
-        "run B (runtime/game ratchet packages, authoring on)",
-        &runtime_dirty_clippy_args(),
-    )?;
-
     if cfg!(any(
         all(target_os = "macos", target_arch = "aarch64"),
         all(
@@ -269,27 +247,11 @@ pub(crate) fn warnings(args: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Run A: deny warnings in every runtime/game package except the two packages
-/// with deferred warnings.
+/// Run A: deny warnings in every runtime/game package, with no exceptions.
 pub(crate) fn runtime_clean_clippy_args() -> Vec<&'static str> {
     clippy_args(
-        RUNTIME_PACKAGES
-            .iter()
-            .copied()
-            .filter(|package| !DIRTY_CRATES.contains(package)),
+        RUNTIME_PACKAGES.iter().copied(),
         RUNTIME_GATED_TARGET_FEATURES.iter().copied(),
-    )
-}
-
-/// Run B: deny all warnings in the ratchet crates with their carve-out features
-/// enabled, so the deferred lints stay quiet while everything else is denied.
-pub(crate) fn runtime_dirty_clippy_args() -> Vec<&'static str> {
-    clippy_args(
-        DIRTY_CRATES.iter().copied(),
-        DIRTY_CRATE_FEATURES
-            .iter()
-            .copied()
-            .chain(RATCHET_GATED_TARGET_FEATURES.iter().copied()),
     )
 }
 
@@ -342,9 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn ratchet_consts_are_non_empty() {
-        assert!(!DIRTY_CRATES.is_empty());
-        assert!(!DIRTY_CRATE_FEATURES.is_empty());
+    fn warning_inventories_partition_the_workspace() {
         assert!(!RUNTIME_PACKAGES.is_empty());
         assert!(!EDITOR_PACKAGES.is_empty());
 
@@ -354,12 +314,6 @@ mod tests {
             runtime.is_disjoint(&editor),
             "runtime and editor warning inventories must not overlap"
         );
-        for package in DIRTY_CRATES {
-            assert!(
-                runtime.contains(package),
-                "ratchet package {package} must be in the runtime inventory"
-            );
-        }
 
         let root = workspace_root().expect("workspace root should resolve");
         let metadata = cargo_metadata::MetadataCommand::new()
@@ -414,23 +368,16 @@ mod tests {
     }
 
     #[test]
-    fn clean_workspace_run_excludes_every_ratchet_crate() {
+    fn runtime_run_selects_every_runtime_package() {
         let args = runtime_clean_clippy_args();
         let selected = selected_packages(&args);
         assert!(!args.contains(&"--workspace"));
         assert!(!args.contains(&"--exclude"));
         for package in RUNTIME_PACKAGES {
-            if DIRTY_CRATES.contains(package) {
-                assert!(
-                    !selected.contains(package),
-                    "run A must leave ratchet package {package} to run B"
-                );
-            } else {
-                assert!(
-                    selected.contains(package),
-                    "run A is missing runtime package {package}"
-                );
-            }
+            assert!(
+                selected.contains(package),
+                "run A is missing runtime package {package}"
+            );
         }
         for package in EDITOR_PACKAGES {
             assert!(
@@ -450,32 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn dirty_run_targets_ratchet_crates_with_their_features() {
-        let args = runtime_dirty_clippy_args();
-        let selected = selected_packages(&args);
-        assert_eq!(
-            selected,
-            DIRTY_CRATES.iter().copied().collect::<BTreeSet<_>>()
-        );
-        for crate_name in DIRTY_CRATES {
-            assert!(
-                contains_pair(&args, "-p", crate_name),
-                "run B is missing -p {crate_name}"
-            );
-        }
-        for feature in DIRTY_CRATE_FEATURES
-            .iter()
-            .chain(RATCHET_GATED_TARGET_FEATURES)
-        {
-            assert!(
-                contains_pair(&args, "--features", feature),
-                "run B is missing --features {feature}"
-            );
-        }
-        assert!(!args.contains(&"--workspace"));
-        assert!(!args.contains(&"--exclude"));
-        assert!(contains_pair(&args, "-D", "warnings"));
-
+    fn editor_run_targets_every_editor_package_with_its_features() {
         let editor_args = editor_clippy_args();
         assert_eq!(
             selected_packages(&editor_args),
@@ -518,20 +440,11 @@ mod tests {
             }
         }
 
-        let runs: [(&str, &[&str], Vec<&str>); 3] = [
+        let runs: [(&str, &[&str], Vec<&str>); 2] = [
             (
                 "run A",
                 RUNTIME_GATED_TARGET_FEATURES,
-                RUNTIME_PACKAGES
-                    .iter()
-                    .copied()
-                    .filter(|package| !DIRTY_CRATES.contains(package))
-                    .collect(),
-            ),
-            (
-                "run B",
-                RATCHET_GATED_TARGET_FEATURES,
-                DIRTY_CRATES.to_vec(),
+                RUNTIME_PACKAGES.to_vec(),
             ),
             (
                 "run C",
