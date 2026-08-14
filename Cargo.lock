@@ -1216,6 +1216,7 @@ dependencies = [
  "half",
  "image",
  "insta",
+ "pollster 1.0.1",
  "serde",
  "serde_json",
  "toml 0.8.23",
