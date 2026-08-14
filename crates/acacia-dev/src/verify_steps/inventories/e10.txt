@@ -1478,7 +1478,10 @@ draw::tests::collect_draws_skips_disabled_lines
 draw::tests::collect_draws_skips_empty_meshes
 draw::tests::collect_draws_sorts_back_to_front
 gpu::tests::color_format_uses_hdr_format_without_a_frame_target
+gpu::tests::neutral_exposure_leaves_uploaded_vertices_bit_identical
+gpu::tests::outdoor_exposure_round_trips_uploaded_vertex_colors
 gpu::tests::ribbon_vertex_layout_matches_cpu_vertex
+gpu::tests::unusable_exposure_leaves_uploaded_vertices_unchanged
 gpu::tests::upload_rebases_indices_and_preserves_draw_order
 gpu::tests::upload_skips_commands_with_invalid_indices
 gpu::tests::view_uniform_uses_camera_view_projection
@@ -1756,6 +1759,7 @@ systems::tests::camera_render_jobs_are_sorted_by_priority
 systems::tests::camera_render_jobs_render_overlay_stack_after_base
 systems::tests::camera_render_jobs_skip_unstacked_overlay_camera
 systems::tests::camera_uniforms_computation
+systems::tests::camera_uniforms_use_neutral_inverse_for_non_invertible_exposure
 systems::tests::collect_draw_lists_clears_each_frame
 systems::tests::partial_camera_viewport_does_not_cover_whole_target
 systems::tests::render3d_pipeline_system_noop_without_gpu
@@ -2540,7 +2544,10 @@ debug::tests::pass_names_returns_all
 debug::tests::to_dot_contains_pass_names
 driver::tests::driver_noops_without_gpu
 driver::tests::full_viewport_covers_target
+driver::tests::neutral_exposure_leaves_clear_color_unchanged
+driver::tests::outdoor_exposure_round_trips_clear_color
 driver::tests::partial_viewport_does_not_cover_target
+driver::tests::unusable_exposure_leaves_clear_color_unchanged
 error::tests::cyclic_dependency_display
 error::tests::duplicate_resource_display
 error::tests::gpu_error_wrapping
