@@ -154,7 +154,7 @@ fn relocating_a_descriptor_between_sources_keeps_generated_bytes_identical() {
     write(&split_core, "omega.toml", OMEGA_TOML);
     write(&split_domain, "alpha.toml", ALPHA_TOML);
 
-    let central_model = ApiModel::load_sources(&[central.clone()]).unwrap();
+    let central_model = ApiModel::load_sources(std::slice::from_ref(&central)).unwrap();
     // The domain source is listed last, and holds the descriptor that sorts
     // first: only the stem may decide the merge position.
     let split_model = ApiModel::load_sources(&[split_core.clone(), split_domain.clone()]).unwrap();
@@ -231,7 +231,7 @@ fn missing_source_dir_names_the_path() {
     ));
     let _ = fs::remove_dir_all(&missing);
 
-    let error = compose(&[missing.clone()]).unwrap_err();
+    let error = compose(std::slice::from_ref(&missing)).unwrap_err();
 
     assert!(
         error.to_string().contains(&missing.display().to_string()),
