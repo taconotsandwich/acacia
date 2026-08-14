@@ -483,5 +483,12 @@ fn gpu_capability_enables_fail_closed_device_policy() {
     let steps = build_steps(rows).unwrap();
 
     assert!(steps[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
+    assert!(steps[0]
+        .env
+        .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
+    assert!(!steps[0]
+        .env
+        .iter()
+        .any(|(key, _)| *key == "RUST_TEST_THREADS"));
     assert!(steps[0].configuration_error().is_none());
 }

@@ -141,6 +141,7 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
             "plugin::tests::evict_system_runs_without_panic",
             "plugin::tests::plugin_inserts_only_rendering_resources",
             "plugin::tests::plugin_preserves_an_injected_device_and_stores",
+            "plugin::tests::try_build_reports_failure_or_inserts_resources",
             "render_texture::tests::create_with_gpu_allocates_and_destroy_releases_texture",
             "runtime_texture::tests::cpu_destroy_rejects_gpu_backed_texture",
             "sampler_cache::tests::different_desc_different_handle",
@@ -276,7 +277,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
 }
 
 #[test]
-fn every_gpu_step_is_required_serial_uncached_and_target_bound() {
+fn every_gpu_step_is_required_parallel_uncached_and_target_bound() {
     for step in gpu_steps() {
         let target = required_gpu_target(&step);
         assert!(
@@ -285,13 +286,19 @@ fn every_gpu_step_is_required_serial_uncached_and_target_bound() {
             step.id.as_str()
         );
         assert!(
-            step.env.contains(&("RUST_TEST_THREADS", "1")),
-            "{} can race process-global GPU state",
+            step.env
+                .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")),
+            "{} does not require a hardware adapter",
             step.id.as_str()
         );
         assert!(
-            step.args.contains(&"--test-threads=1"),
-            "{} does not serialize its libtest target",
+            !step.env.iter().any(|(key, _)| *key == "RUST_TEST_THREADS"),
+            "{} caps libtest worker concurrency",
+            step.id.as_str()
+        );
+        assert!(
+            !step.args.contains(&"--test-threads=1"),
+            "{} serializes its libtest target",
             step.id.as_str()
         );
         assert!(
@@ -320,6 +327,26 @@ fn every_gpu_step_is_required_serial_uncached_and_target_bound() {
             step.id.as_str()
         );
     }
+}
+
+#[test]
+fn software_tier_reuses_the_gpu_catalog_with_a_strict_adapter_policy() {
+    let hardware = gpu_steps();
+    let software = gpu_software_steps();
+    assert_eq!(hardware.len(), software.len());
+
+    for (hardware, software) in hardware.iter().zip(&software) {
+        let mut expected = hardware.clone();
+        expected
+            .env
+            .iter_mut()
+            .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
+            .unwrap()
+            .1 = "software";
+        expected.env.push(("LP_NUM_THREADS", "0"));
+        assert_eq!(&expected, software, "{}", hardware.id.as_str());
+    }
+    assert_eq!(VerifyTier::GpuSoftware.steps(), software);
 }
 
 #[test]
@@ -374,6 +401,6 @@ fn shell_model_thumbnail_gate_selects_its_complete_package_closure() {
         .expect("model-thumbnail gate must select its editor package features");
     assert_eq!(
         step.args[feature_index + 1],
-        "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui"
+        "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video"
     );
 }

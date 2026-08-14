@@ -188,11 +188,11 @@ mod tests {
 
     #[test]
     fn plugin_inserts_only_rendering_resources() {
-        if try_init_gpu().is_none() {
+        let Some(gpu) = try_init_gpu() else {
             return;
         };
         let mut app = App::new();
-        GpuPlugin::try_build(&mut app).expect("gpu should initialize");
+        GpuPlugin::insert_device(&mut app, gpu.clone());
 
         app.world.resource::<GpuDevice>();
         app.world.resource::<GraphicsRuntimeInfo>();
@@ -234,27 +234,27 @@ mod tests {
 
     #[test]
     fn evict_system_runs_without_panic() {
-        if try_init_gpu().is_none() {
+        let Some(gpu) = try_init_gpu() else {
             return;
         };
         let mut app = App::new();
-        GpuPlugin::try_build(&mut app).expect("gpu should initialize");
+        GpuPlugin::insert_device(&mut app, gpu.clone());
         app.update();
     }
 
     #[test]
     fn try_build_reports_failure_or_inserts_resources() {
-        let mut app = App::new();
-        match GpuPlugin::try_build(&mut app) {
-            Ok(()) => {
-                app.world.resource::<GpuDevice>();
-                app.world.resource::<BufferStore>();
-            }
-            Err(_err) => {
-                assert!(app.world.get_resource::<GpuDevice>().is_none());
-                assert!(app.world.get_resource::<BufferStore>().is_none());
-            }
+        if try_init_gpu().is_none() {
+            return;
         }
+        let mut app = App::new();
+        let mut config = GraphicsConfig::default();
+        config.requirements.required.limits.max_buffer_size = u64::MAX;
+        app.add_resource(config);
+
+        assert!(GpuPlugin::try_build(&mut app).is_err());
+        assert!(app.world.get_resource::<GpuDevice>().is_none());
+        assert!(app.world.get_resource::<BufferStore>().is_none());
     }
 
     #[test]

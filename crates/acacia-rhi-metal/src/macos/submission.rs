@@ -1,9 +1,10 @@
 use std::ptr;
 
 use acacia_rhi::{
-    BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiError, RhiFuture, RhiResult,
-    SubmissionId, SubmissionProgress,
+    BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice, RhiError, RhiFuture,
+    RhiResult, SubmissionId, SubmissionProgress,
 };
+use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
     MTLBlitCommandEncoder, MTLBuffer, MTLCommandBuffer, MTLCommandBufferStatus, MTLCommandEncoder,
@@ -13,30 +14,35 @@ use objc2_metal::{
 use super::{device::MetalDevice, resources::NativeBuffer};
 
 impl MetalDevice {
+    pub(crate) fn poll_wait_command_buffer(
+        &self,
+        target: SubmissionId,
+    ) -> RhiResult<Option<Retained<ProtocolObject<dyn MTLCommandBuffer>>>> {
+        self.check_lost()?;
+        let submissions = self.submissions.lock();
+        if submissions
+            .latest_submitted
+            .is_none_or(|latest| target > latest)
+        {
+            return Err(RhiError::InvalidDescriptor {
+                object: "submission wait",
+                reason: format!(
+                    "submission {} was not submitted by this device",
+                    target.get()
+                ),
+            });
+        }
+        Ok(submissions
+            .inflight
+            .iter()
+            .find(|submission| submission.id == target)
+            .map(|submission| submission.command_buffer.clone()))
+    }
+
     pub(crate) fn poll_impl(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         self.check_lost()?;
         if let PollMode::WaitFor(target) = mode {
-            let command_buffer = {
-                let submissions = self.submissions.lock();
-                if submissions
-                    .latest_submitted
-                    .is_none_or(|latest| target > latest)
-                {
-                    return Err(RhiError::InvalidDescriptor {
-                        object: "submission wait",
-                        reason: format!(
-                            "submission {} was not submitted by this device",
-                            target.get()
-                        ),
-                    });
-                }
-                submissions
-                    .inflight
-                    .iter()
-                    .find(|submission| submission.id == target)
-                    .map(|submission| submission.command_buffer.clone())
-            };
-            if let Some(command_buffer) = command_buffer {
+            if let Some(command_buffer) = self.poll_wait_command_buffer(target)? {
                 command_buffer.waitUntilCompleted();
             }
         }
@@ -52,83 +58,94 @@ impl MetalDevice {
         &self,
         request: BufferReadback,
     ) -> RhiFuture<'_, RhiResult<Vec<u8>>> {
-        Box::pin(async move {
-            self.poll_impl(PollMode::WaitFor(request.after))?;
-            let source = self.buffers.lock().get(request.buffer)?.clone();
-            if !source
-                .descriptor
-                .usage
-                .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
-            {
-                return Err(RhiError::UsageMismatch {
-                    reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
-                });
+        Box::pin(async move { self.read_buffer_sync(request) })
+    }
+
+    fn read_buffer_sync(&self, request: BufferReadback) -> RhiResult<Vec<u8>> {
+        self.poll(PollMode::WaitFor(request.after))?;
+        let source = self.serialized(|| self.buffers.lock().get(request.buffer).cloned())?;
+        if !source
+            .descriptor
+            .usage
+            .intersects(BufferUsages::MAP_READ | BufferUsages::COPY_SRC)
+        {
+            return Err(RhiError::UsageMismatch {
+                reason: "buffer readback requires MAP_READ or COPY_SRC usage".to_string(),
+            });
+        }
+        let size = request
+            .range
+            .end
+            .checked_sub(request.range.start)
+            .ok_or_else(|| RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range is reversed".to_string(),
+            })?;
+        if request.range.end > source.descriptor.size {
+            return Err(RhiError::InvalidDescriptor {
+                object: "buffer readback",
+                reason: "range exceeds the buffer".to_string(),
+            });
+        }
+        if size == 0 {
+            return Ok(Vec::new());
+        }
+        match source.value.storageMode() {
+            MTLStorageMode::Shared => {
+                return Ok(copy_buffer_bytes(&source, request.range.start, size));
             }
-            let size = request
-                .range
-                .end
-                .checked_sub(request.range.start)
-                .ok_or_else(|| RhiError::InvalidDescriptor {
-                    object: "buffer readback",
-                    reason: "range is reversed".to_string(),
-                })?;
-            if request.range.end > source.descriptor.size {
-                return Err(RhiError::InvalidDescriptor {
-                    object: "buffer readback",
-                    reason: "range exceeds the buffer".to_string(),
-                });
-            }
-            if size == 0 {
-                return Ok(Vec::new());
-            }
-            match source.value.storageMode() {
-                MTLStorageMode::Shared => {
-                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
-                }
-                MTLStorageMode::Managed => {
+            MTLStorageMode::Managed => {
+                let command_buffer = self.serialized(|| {
                     let command_buffer =
                         self.queue
                             .commandBuffer()
-                            .ok_or_else(|| RhiError::DeviceLost {
-                                reason: "Metal could not create a managed-buffer synchronization command buffer"
-                                    .to_string(),
+                            .ok_or_else(|| {
+                                RhiError::DeviceLost {
+                                    reason:
+                                        "Metal could not create a managed-buffer synchronization command buffer"
+                                            .to_string(),
+                                }
                             })?;
-                    let encoder = command_buffer.blitCommandEncoder().ok_or_else(|| {
-                        RhiError::DeviceLost {
-                            reason:
-                                "Metal could not create a managed-buffer synchronization encoder"
-                                    .to_string(),
-                        }
-                    })?;
+                    let encoder =
+                        command_buffer
+                            .blitCommandEncoder()
+                            .ok_or_else(|| RhiError::DeviceLost {
+                                reason:
+                                    "Metal could not create a managed-buffer synchronization encoder"
+                                        .to_string(),
+                            })?;
                     encoder.synchronizeResource(ProtocolObject::from_ref(&*source.value));
                     encoder.endEncoding();
                     command_buffer.commit();
-                    command_buffer.waitUntilCompleted();
-                    check_command_buffer(&command_buffer)?;
-                    return Ok(copy_buffer_bytes(&source, request.range.start, size));
-                }
-                _ => {}
-            }
-            if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
-                return Err(RhiError::UsageMismatch {
-                    reason: "private Metal buffers require COPY_SRC for readback".to_string(),
-                });
-            }
-            let value = self
-                .native
-                .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
-                .ok_or_else(|| RhiError::ResourceExhausted {
-                    reason: format!("Metal could not allocate {size} readback bytes"),
+                    Ok::<_, RhiError>(command_buffer)
                 })?;
-            let destination = NativeBuffer {
-                value,
-                descriptor: acacia_rhi::BufferDescriptor {
-                    label: Some("Metal readback staging".to_string()),
-                    size,
-                    usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-                    memory: MemoryIntent::CpuReadback,
-                },
-            };
+                command_buffer.waitUntilCompleted();
+                check_command_buffer(&command_buffer)?;
+                return Ok(copy_buffer_bytes(&source, request.range.start, size));
+            }
+            _ => {}
+        }
+        if !source.descriptor.usage.contains(BufferUsages::COPY_SRC) {
+            return Err(RhiError::UsageMismatch {
+                reason: "private Metal buffers require COPY_SRC for readback".to_string(),
+            });
+        }
+        let value = self
+            .native
+            .newBufferWithLength_options(size as usize, MTLResourceOptions::StorageModeShared)
+            .ok_or_else(|| RhiError::ResourceExhausted {
+                reason: format!("Metal could not allocate {size} readback bytes"),
+            })?;
+        let destination = NativeBuffer {
+            value,
+            descriptor: acacia_rhi::BufferDescriptor {
+                label: Some("Metal readback staging".to_string()),
+                size,
+                usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+                memory: MemoryIntent::CpuReadback,
+            },
+        };
+        let command_buffer = self.serialized(|| {
             let command_buffer =
                 self.queue
                     .commandBuffer()
@@ -152,10 +169,11 @@ impl MetalDevice {
             }
             encoder.endEncoding();
             command_buffer.commit();
-            command_buffer.waitUntilCompleted();
-            check_command_buffer(&command_buffer)?;
-            Ok(copy_buffer_bytes(&destination, 0, size))
-        })
+            Ok::<_, RhiError>(command_buffer)
+        })?;
+        command_buffer.waitUntilCompleted();
+        check_command_buffer(&command_buffer)?;
+        Ok(copy_buffer_bytes(&destination, 0, size))
     }
 
     pub(crate) fn check_lost(&self) -> RhiResult<()> {

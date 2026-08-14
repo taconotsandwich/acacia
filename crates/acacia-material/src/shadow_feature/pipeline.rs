@@ -20,8 +20,8 @@ pub struct ShadowDepthPipelineRes {
     /// Multiview cascade depth pipeline, built with
     /// `multiview_mask = (1 << cascade_count) - 1`. `Some` whenever
     /// `config.cascade_count >= 1`; `ShadowFeature` only *uses* it when the
-    /// device supports multiview. Rebuilt with the rest of this resource when
-    /// the shadow config (and thus `cascade_count`) changes.
+    /// device supports at least that many multiview views. Rebuilt with the rest
+    /// of this resource when the shadow config (and thus `cascade_count`) changes.
     pub cascade_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the cascade view-projection uniform array (group 0
     /// of `cascade_pipeline`).
@@ -33,9 +33,10 @@ pub struct ShadowDepthPipelineRes {
     /// Per-layer resolution of the cascade depth array.
     pub cascade_resolution: u32,
     /// Multiview point-cube depth pipeline, built with
-    /// `multiview_mask = (1 << 6) - 1` (six cube faces per pass). `Some` whenever
-    /// the device supports multiview; used to render each point light's six faces
-    /// into its window of the `shadow_point_cubes` depth cube-array.
+    /// `multiview_mask = (1 << 6) - 1` (six cube faces per pass). `Some`
+    /// whenever the device supports multiview at least six views; used to render
+    /// each point light's six faces into its window of the `shadow_point_cubes`
+    /// depth cube-array.
     pub point_cube_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-light cube-face view-projection uniform
     /// (group 0 of `point_cube_pipeline`).
@@ -49,8 +50,9 @@ pub struct ShadowDepthPipelineRes {
     pub point_cube_resolution: u32,
     /// Multiview spot depth pipeline, built with
     /// `multiview_mask = (1 << SPOT_MULTIVIEW_VIEWS) - 1`. `Some` whenever the
-    /// device supports multiview; used to render a window of spot lights into
-    /// contiguous layers of the `shadow_spot_array` depth `Texture2dArray`.
+    /// device supports at least that many multiview views; used to render a window
+    /// of spot lights into contiguous layers of the `shadow_spot_array` depth
+    /// `Texture2dArray`.
     pub spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-window spot view-projection uniform (group 0
     /// of `spot_pipeline`).
@@ -186,8 +188,8 @@ impl ShadowDepthPipelineRes {
         // module + pipeline fail validation, so we skip building them and leave
         // these `None`; the draw path falls back to the 2D-atlas tiling route
         // (`use_cascade_array`/`use_point_cube_array`/`use_spot_array` are all
-        // driven by the same `supports_multiview()` check).
-        let cascade_pipeline = if gpu.supports_multiview() {
+        // driven by the same required view-count check).
+        let cascade_pipeline = if supports_multiview_views(gpu, cascade_count) {
             let cascade_pipeline_layout =
                 gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                     label: Some("shadow_cascade_multiview_pipeline"),
@@ -273,7 +275,7 @@ impl ShadowDepthPipelineRes {
         );
         let point_cube_resolution = point_cube_resolution(config);
 
-        let point_cube_pipeline = if gpu.supports_multiview() {
+        let point_cube_pipeline = if supports_multiview_views(gpu, POINT_SHADOW_FACE_COUNT) {
             let point_cube_pipeline_layout =
                 gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                     label: Some("shadow_point_cube_multiview_pipeline"),
@@ -358,7 +360,7 @@ impl ShadowDepthPipelineRes {
         );
         let spot_array_resolution = spot_array_resolution(config);
 
-        let spot_pipeline = if gpu.supports_multiview() {
+        let spot_pipeline = if supports_multiview_views(gpu, SPOT_MULTIVIEW_VIEWS) {
             let spot_pipeline_layout =
                 gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                     label: Some("shadow_spot_multiview_pipeline"),

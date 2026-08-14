@@ -4,9 +4,10 @@ use std::sync::{Once, OnceLock};
 use acacia_gpu::{GpuDevice, GpuError};
 
 pub use acacia_gpu::test_helpers::{
-    classify_probe, gpu_requirement, parse_gpu_requirement, GpuFacts, GpuProbeDisposition,
-    GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass, GpuRequirement,
-    GpuRequirementParseError, REQUIRE_GPU_ENV,
+    classify_probe, gpu_requirement, gpu_test_adapter_policy, gpu_test_graphics_config,
+    parse_gpu_requirement, parse_gpu_test_adapter, validate_gpu_test_adapter, GpuFacts,
+    GpuProbeDisposition, GpuProbeEvidence, GpuProbeFailure, GpuProbeFailureClass, GpuRequirement,
+    GpuRequirementParseError, GpuTestAdapterParseError, GPU_TEST_ADAPTER_ENV, REQUIRE_GPU_ENV,
 };
 
 struct AvailableGpu {
@@ -35,6 +36,7 @@ impl GpuTestHarness {
         let requirement = gpu_requirement();
         let result = self.probe.get_or_init(|| {
             probe()
+                .and_then(validate_gpu_test_adapter)
                 .map(|device| AvailableGpu {
                     facts: GpuFacts::from_device(&device),
                     device: ManuallyDrop::new(device),
@@ -85,6 +87,7 @@ pub fn linked_gpu_evidence() -> Option<GpuProbeEvidence<'static>> {
 #[must_use]
 pub fn gpu_or_skip(result: Result<GpuDevice, GpuError>) -> Option<GpuDevice> {
     let result = result
+        .and_then(validate_gpu_test_adapter)
         .inspect(|device| eprintln!("{}", GpuFacts::from_device(device).evidence_line()))
         .map_err(|error| GpuProbeFailure::from_gpu_error(&error));
     resolve_probe(result)
@@ -168,6 +171,23 @@ mod tests {
             GpuRequirement::Required
         );
         assert!(parse_gpu_requirement(Some(OsStr::new("true"))).is_err());
+    }
+
+    #[test]
+    fn strict_adapter_parser_is_shared_from_the_owning_crate() {
+        assert_eq!(
+            parse_gpu_test_adapter(None).unwrap(),
+            acacia_gpu::SoftwareAdapterPolicy::Forbid
+        );
+        assert_eq!(
+            parse_gpu_test_adapter(Some(OsStr::new("hardware"))).unwrap(),
+            acacia_gpu::SoftwareAdapterPolicy::Forbid
+        );
+        assert_eq!(
+            parse_gpu_test_adapter(Some(OsStr::new("software"))).unwrap(),
+            acacia_gpu::SoftwareAdapterPolicy::Require
+        );
+        assert!(parse_gpu_test_adapter(Some(OsStr::new("auto"))).is_err());
     }
 
     #[test]

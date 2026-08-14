@@ -275,11 +275,7 @@ mod tests {
             .using_exclusive_resource(StepResource::CoreClr);
         assert_eq!(
             gpu_device.scheduling_resources(),
-            vec![
-                StepResource::CoreClr,
-                StepResource::GpuAdapter,
-                StepResource::TargetDevice,
-            ]
+            vec![StepResource::CoreClr, StepResource::TargetDevice,]
         );
 
         let ui = Step {

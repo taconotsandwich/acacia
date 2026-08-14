@@ -20,7 +20,10 @@ fn dev_test_step() -> Step {
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_env("RUST_TEST_THREADS", "1")
-    .with_timeout(Duration::from_secs(240))
+    // Concurrent steps share one target directory, so a step's wall time
+    // includes queueing on cargo's artifact-directory lock behind its
+    // neighbours. The budget covers that queue, not the tests.
+    .with_timeout(Duration::from_secs(1_200))
 }
 
 fn dev_bin_suite() -> LibtestSuite {
@@ -84,7 +87,8 @@ fn import_format_contract_step() -> Step {
             doc_tests_suite("acacia-import-cli", "acacia_import_cli"),
         ],
     )
-    .with_timeout(Duration::from_secs(180))
+    // Queues on cargo's artifact-directory lock behind concurrent steps.
+    .with_timeout(Duration::from_secs(900))
 }
 
 fn editor_lib_suite() -> LibtestSuite {
@@ -190,8 +194,10 @@ fn editor_package_test_step() -> Step {
     // Serial by necessity, so the budget scales with the test count rather than
     // with the machine. The lib target alone is 875 tests in 172s, and it is one
     // of seven; the old 240s left no room for the other six and killed the run
-    // mid-suite, which is why its failures could never be read.
-    .with_timeout(Duration::from_secs(600))
+    // mid-suite, which is why its failures could never be read. The extra
+    // headroom past that absorbs queueing on cargo's artifact-directory lock
+    // while concurrent steps hold it.
+    .with_timeout(Duration::from_secs(1_200))
 }
 
 fn editor_runtime_package_test_step() -> Step {
@@ -269,7 +275,13 @@ fn editor_runtime_package_test_step() -> Step {
         ],
     )
     .requiring_host(HostPlatform::UnixDesktop)
-    .with_timeout(Duration::from_secs(240))
+    // Play-mode tests build their graphics from the adapter env, so the step
+    // names the class this host can satisfy instead of inheriting the
+    // hardware-only default that a software-only host cannot meet.
+    .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
+    // Concurrent steps share one target directory; the budget covers
+    // queueing on cargo's artifact-directory lock, not the tests.
+    .with_timeout(Duration::from_secs(1_200))
 }
 
 fn physics_3d_rapier_test_step() -> Step {

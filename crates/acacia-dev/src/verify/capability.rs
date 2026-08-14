@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 use acacia_gpu::{
     test_helpers::{GpuProbeFailure, GpuProbeFailureClass},
-    GpuDevice,
+    DeviceClass, GpuDevice, GpuError, SoftwareAdapterPolicy,
 };
 
 use crate::ui_session::ui_session_unavailable;
@@ -48,7 +48,8 @@ enum CapabilityPreflight {
     Failed(String),
 }
 
-static GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
+static HARDWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
+static SOFTWARE_GPU_ADAPTER_PREFLIGHT: OnceLock<Result<(), GpuProbeFailure>> = OnceLock::new();
 
 impl CapabilityPreflight {
     fn into_outcome(self) -> Option<StepOutcome> {
@@ -73,7 +74,7 @@ impl Step {
         &self,
         root: &Path,
     ) -> Result<BTreeMap<String, String>, StepOutcome> {
-        self.validate_required_artifacts_and_capability_with(root, cached_gpu_probe)
+        self.validate_required_artifacts_and_capability_with(root, || cached_gpu_probe(self))
     }
 
     fn validate_required_artifacts_and_capability_with(
@@ -96,8 +97,24 @@ impl Step {
     }
 }
 
-fn cached_gpu_probe() -> Result<(), GpuProbeFailure> {
-    GPU_ADAPTER_PREFLIGHT.get_or_init(probe_gpu_adapter).clone()
+fn cached_gpu_probe(step: &Step) -> Result<(), GpuProbeFailure> {
+    match step
+        .env
+        .iter()
+        .find(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
+        .map(|(_, value)| *value)
+    {
+        Some("hardware") => HARDWARE_GPU_ADAPTER_PREFLIGHT
+            .get_or_init(|| probe_gpu_adapter("hardware"))
+            .clone(),
+        Some("software") => SOFTWARE_GPU_ADAPTER_PREFLIGHT
+            .get_or_init(|| probe_gpu_adapter("software"))
+            .clone(),
+        _ => Err(GpuProbeFailure::new(
+            GpuProbeFailureClass::InitializationFailed,
+            "required GPU step has no valid adapter policy",
+        )),
+    }
 }
 
 fn preflight_with(
@@ -116,8 +133,30 @@ fn preflight_with(
     }
 }
 
-fn probe_gpu_adapter() -> Result<(), GpuProbeFailure> {
-    GpuDevice::new(None)
+fn probe_gpu_adapter(adapter: &'static str) -> Result<(), GpuProbeFailure> {
+    let mut config = acacia_gpu::GraphicsConfig::default();
+    let expected = match adapter {
+        "hardware" => SoftwareAdapterPolicy::Forbid,
+        "software" => SoftwareAdapterPolicy::Require,
+        _ => unreachable!("validated GPU adapter policy"),
+    };
+    config.adapter.software = expected;
+    GpuDevice::new_with_config(&config)
+        .and_then(|device| {
+            let selected = device.adapter_info().device_class;
+            let valid = match expected {
+                SoftwareAdapterPolicy::Forbid => selected != DeviceClass::Software,
+                SoftwareAdapterPolicy::Require => selected == DeviceClass::Software,
+            };
+            if valid {
+                Ok(device)
+            } else {
+                Err(GpuError::Command(format!(
+                    "required {adapter} adapter, selected '{}' with class {selected:?}",
+                    device.adapter_info().name
+                )))
+            }
+        })
         .map(drop)
         .map_err(GpuProbeFailure::from)
 }

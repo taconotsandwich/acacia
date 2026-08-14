@@ -39,19 +39,19 @@ impl RenderFeature for ShadowFeature {
         // config asks for at least one cascade. `prepare_shadows` makes the same
         // choice from the same device capability, so the depth render path and
         // the lit sampling path agree.
-        let multiview_support = world
+        let multiview_view_count = world
             .get_resource::<MultiviewSupport>()
             .copied()
             .unwrap_or_default()
             .0;
         let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
-        let use_multiview = multiview_support && config.cascade_count >= 1;
+        let use_multiview = config.cascade_count >= 1 && multiview_view_count >= cascade_count;
         let cascade_resolution = cascade_array_resolution(&config, cascade_count);
 
         // Point lights render their cube faces into the `shadow_point_cubes`
         // cube-array on the multiview path (same gate as the cascades). The atlas
         // pass then skips point faces; only spot tiles remain local on the atlas.
-        let use_point_cube_array = multiview_support;
+        let use_point_cube_array = multiview_view_count >= POINT_SHADOW_FACE_COUNT;
         let point_cube_resolution = point_cube_resolution(&config);
         // Distinct point-light cube indices present this frame (read from the
         // per-frame state populated by `prepare_shadows` in PreRender). One
@@ -78,7 +78,7 @@ impl RenderFeature for ShadowFeature {
         // Spot lights render into per-spot layers of the `shadow_spot_array` depth
         // array on the multiview path (same gate as the cascades). The atlas pass
         // then skips spot tiles; only the fallback path keeps them on the atlas.
-        let use_spot_array = multiview_support;
+        let use_spot_array = multiview_view_count >= SPOT_MULTIVIEW_VIEWS;
         let spot_array_resolution = spot_array_resolution(&config);
         // Distinct spot multiview windows present this frame (each spot layer maps
         // to window `layer / SPOT_MULTIVIEW_VIEWS`). One windowed multiview pass is

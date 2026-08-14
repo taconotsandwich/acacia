@@ -63,13 +63,24 @@ pub(super) fn error(step: &Step) -> Option<String> {
             ));
         }
     }
-    if step.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
-        && !step.env.contains(&("ACACIA_REQUIRE_GPU", "1"))
-    {
-        return Some(
-            "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
-                .to_string(),
-        );
+    if step.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter) {
+        if !step.env.contains(&("ACACIA_REQUIRE_GPU", "1")) {
+            return Some(
+                "gpu-adapter evidence requires ACACIA_REQUIRE_GPU=1 so unavailability fails"
+                    .to_string(),
+            );
+        }
+        let adapters = step
+            .env
+            .iter()
+            .filter(|(key, _)| *key == "ACACIA_GPU_TEST_ADAPTER")
+            .map(|(_, value)| *value)
+            .collect::<Vec<_>>();
+        if !matches!(adapters.as_slice(), ["hardware"] | ["software"]) {
+            return Some(format!(
+                "gpu-adapter evidence requires one ACACIA_GPU_TEST_ADAPTER=hardware or software; found {adapters:?}"
+            ));
+        }
     }
     if step.evidence_policy.is_libtest() {
         let Some(expected_target) = current_host_triple() else {

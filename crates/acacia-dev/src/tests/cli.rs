@@ -11,6 +11,7 @@ fn parses_verify_tiers() {
         ("physics", VerifyTier::Physics),
         ("coreclr", VerifyTier::CoreClr),
         ("gpu", VerifyTier::Gpu),
+        ("gpu-software", VerifyTier::GpuSoftware),
         ("gpu-runtime", VerifyTier::GpuRuntime),
         ("gpu-readback", VerifyTier::GpuReadback),
         ("gpu-shell", VerifyTier::GpuShell),
@@ -370,7 +371,11 @@ fn fast_tier_is_a_baseline_repository_gate() {
         .iter()
         .find(|step| step.name == "editor shell unit tests")
         .expect("fast verification must exercise editor shell unit tests");
-    assert_eq!(editor_shell.timeout, Duration::from_secs(600));
+    // The concurrent scheduler overlaps steps that share one cargo target
+    // directory, so a step's wall time includes queueing on cargo's
+    // artifact-directory lock behind its neighbours. The shell budget is the
+    // tier's largest because serial tests and that queue time stack.
+    assert_eq!(editor_shell.timeout, Duration::from_secs(1_800));
     let managed_engine = steps
         .iter()
         .find(|step| step.name == "C# Engine tests")

@@ -5,9 +5,11 @@ use acacia_gpu::api::{
     RenderPassColorAttachment, RenderPassDescriptor,
 };
 use acacia_gpu::{
-    read_texture_rgba8, test_helpers::try_init_gpu, BufferDescriptor, BufferStore, BufferUsages,
-    Color, Extent3d, GpuDevice, GpuError, LoadOp, MemoryIntent, Operations, StoreOp,
-    TextureDescriptor, TextureDimension, TextureFormat, TexturePool, TextureStore, TextureUsages,
+    read_texture_rgba8,
+    test_helpers::{gpu_test_graphics_config, try_init_gpu, validate_gpu_test_adapter},
+    BufferDescriptor, BufferStore, BufferUsages, Color, Extent3d, GpuDevice, GpuError, LoadOp,
+    MemoryIntent, Operations, StoreOp, TextureDescriptor, TextureDimension, TextureFormat,
+    TexturePool, TextureStore, TextureUsages,
 };
 
 fn texture_descriptor(
@@ -33,8 +35,12 @@ fn texture_descriptor(
 
 #[test]
 fn gpu_device_new_returns_result_without_panicking() {
-    match GpuDevice::new(None) {
-        Ok(device) => assert!(!device.is_device_lost()),
+    match GpuDevice::new_with_config(&gpu_test_graphics_config()) {
+        Ok(device) => {
+            let device =
+                validate_gpu_test_adapter(device).expect("selected test adapter must match policy");
+            assert!(!device.is_device_lost());
+        }
         Err(GpuError::NoAdapter(failure)) => eprintln!("no adapter: {failure}"),
         Err(error) => eprintln!("GPU initialization failed without panicking: {error}"),
     }

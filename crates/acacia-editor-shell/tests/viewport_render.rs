@@ -238,13 +238,22 @@ fn has_red_ui_pixel(bytes: &[u8]) -> bool {
 }
 
 fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
+    render_ready_with(renderer, non_blank)
+}
+
+/// Pump frames until `ready` accepts a readback. Waiting on the caller's own
+/// assertion condition matters for the UI tests: the authoring grid makes the
+/// very first frame non-blank, but the UI document mounts asynchronously, so a
+/// generic non-blank gate can capture a frame from before the UI draws when
+/// sibling tests keep the adapter busy.
+fn render_ready_with(renderer: &mut ViewportRenderer, ready: fn(&[u8]) -> bool) -> Vec<u8> {
     let mut latest = Vec::new();
     for _ in 0..8 {
         let fallback = renderer.render();
         latest = renderer
             .wait_for_pending_readback(Duration::from_secs(1))
             .unwrap_or(fallback);
-        if non_blank(&latest) {
+        if ready(&latest) {
             break;
         }
     }
@@ -360,7 +369,7 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
         .expect("open project import store");
     renderer.set_world(&ui_world()).expect("load UI world");
 
-    let bytes = render_ready(&mut renderer);
+    let bytes = render_ready_with(&mut renderer, has_red_ui_pixel);
     let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
         renderer.ui_overlay_debug_counts();
     assert!(
@@ -391,7 +400,7 @@ fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
         .set_world(&camera_ui_world())
         .expect("load screen-space camera UI world");
 
-    let bytes = render_ready(&mut renderer);
+    let bytes = render_ready_with(&mut renderer, has_red_ui_pixel);
     let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
         renderer.ui_screen_camera_debug_counts();
     assert!(
@@ -422,7 +431,7 @@ fn editor_viewport_renders_world_space_ui_pixels() {
         .set_world(&world_ui_world())
         .expect("load world-space UI world");
 
-    let bytes = render_ready(&mut renderer);
+    let bytes = render_ready_with(&mut renderer, has_red_ui_pixel);
     let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
         renderer.ui_world_space_debug_counts();
     assert!(

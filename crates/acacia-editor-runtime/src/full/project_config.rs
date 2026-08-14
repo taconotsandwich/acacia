@@ -42,6 +42,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     let _ = &packages;
     #[cfg(feature = "editor-package-acacia-render")]
     if packages.contains("acacia-render") {
+        #[cfg(test)]
+        _app.add_resource(acacia_gpu::test_helpers::gpu_test_graphics_config());
         GpuPlugin::try_build(_app).map_err(|err| {
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;

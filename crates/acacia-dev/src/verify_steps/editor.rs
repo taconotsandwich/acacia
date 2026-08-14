@@ -116,7 +116,9 @@ fn editor_cli_test_step() -> Step {
             vec!["editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample"]
         )
         ,
-        Duration::from_secs(300),
+        // Covers queueing on cargo's artifact-directory lock while
+        // concurrent steps hold it.
+        Duration::from_secs(1_200),
     )
 }
 

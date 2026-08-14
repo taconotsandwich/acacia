@@ -607,7 +607,10 @@ impl GpuDevice {
         submission: acacia_rhi::OrderedSubmission,
     ) -> Result<SubmissionId, GpuError> {
         let submission = self.checked(self.raw.submit(submission))?;
-        *self.latest_submission.lock().unwrap() = Some(submission);
+        let mut latest = self.latest_submission.lock().unwrap();
+        if latest.is_none_or(|current| submission > current) {
+            *latest = Some(submission);
+        }
         Ok(submission)
     }
 

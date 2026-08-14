@@ -2,9 +2,14 @@ use std::ffi::OsStr;
 use std::mem::ManuallyDrop;
 use std::sync::{Once, OnceLock};
 
-use crate::{GpuDevice, GpuError, SelectionFailure, SelectionOutcome};
+use crate::{
+    adapter::{self, GpuAdapterPolicyParseError},
+    GpuDevice, GpuError, GraphicsConfig, SelectionFailure, SelectionOutcome, SoftwareAdapterPolicy,
+};
 
 pub const REQUIRE_GPU_ENV: &str = "ACACIA_REQUIRE_GPU";
+pub const GPU_TEST_ADAPTER_ENV: &str = adapter::GPU_TEST_ADAPTER_ENV;
+pub type GpuTestAdapterParseError = GpuAdapterPolicyParseError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GpuRequirement {
@@ -39,6 +44,27 @@ pub fn parse_gpu_requirement(
 pub fn gpu_requirement() -> GpuRequirement {
     parse_gpu_requirement(std::env::var_os(REQUIRE_GPU_ENV).as_deref())
         .unwrap_or_else(|error| panic!("{error}"))
+}
+
+pub fn parse_gpu_test_adapter(
+    value: Option<&OsStr>,
+) -> Result<SoftwareAdapterPolicy, GpuTestAdapterParseError> {
+    adapter::parse_gpu_adapter_policy(value)
+}
+
+#[must_use]
+pub fn gpu_test_adapter_policy() -> SoftwareAdapterPolicy {
+    parse_gpu_test_adapter(std::env::var_os(GPU_TEST_ADAPTER_ENV).as_deref())
+        .unwrap_or_else(|error| panic!("{error}"))
+}
+
+#[must_use]
+pub fn gpu_test_graphics_config() -> GraphicsConfig {
+    adapter::graphics_config_from_adapter_env().unwrap_or_else(|error| panic!("{error}"))
+}
+
+pub fn validate_gpu_test_adapter(device: GpuDevice) -> Result<GpuDevice, GpuError> {
+    adapter::validate_gpu_adapter_with_env(device)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -242,7 +268,8 @@ static REPORTED: Once = Once::new();
 pub fn try_init_gpu() -> Option<&'static GpuDevice> {
     let requirement = gpu_requirement();
     let result = GPU.get_or_init(|| {
-        GpuDevice::new(None)
+        GpuDevice::new_with_config(&gpu_test_graphics_config())
+            .and_then(validate_gpu_test_adapter)
             .map(|device| AvailableGpu {
                 facts: GpuFacts::from_device(&device),
                 device: ManuallyDrop::new(device),
@@ -308,6 +335,24 @@ mod tests {
         );
         assert!(parse_gpu_requirement(Some(OsStr::new("true"))).is_err());
         assert!(parse_gpu_requirement(Some(OsStr::new(""))).is_err());
+    }
+
+    #[test]
+    fn adapter_parser_defaults_to_hardware_and_accepts_only_named_policies() {
+        assert_eq!(
+            parse_gpu_test_adapter(None).unwrap(),
+            SoftwareAdapterPolicy::Forbid
+        );
+        assert_eq!(
+            parse_gpu_test_adapter(Some(OsStr::new("hardware"))).unwrap(),
+            SoftwareAdapterPolicy::Forbid
+        );
+        assert_eq!(
+            parse_gpu_test_adapter(Some(OsStr::new("software"))).unwrap(),
+            SoftwareAdapterPolicy::Require
+        );
+        assert!(parse_gpu_test_adapter(Some(OsStr::new("auto"))).is_err());
+        assert!(parse_gpu_test_adapter(Some(OsStr::new(""))).is_err());
     }
 
     #[test]

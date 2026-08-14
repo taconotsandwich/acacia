@@ -102,11 +102,12 @@ impl RenderPipelineFrame<'_> {
             draws_skybox: output.draws_skybox,
         });
 
-        let multiview_support = world
+        let multiview_view_count = world
             .get_resource::<GpuDevice>()
-            .map(|gpu| gpu.supports_multiview())
-            .unwrap_or(false);
-        world.insert_resource(crate::MultiviewSupport(multiview_support));
+            .filter(|gpu| gpu.supports_multiview())
+            .map(GpuDevice::max_multiview_view_count)
+            .unwrap_or(0);
+        world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
         let pipeline = world.resource::<RenderPipeline>();
         pipeline.build_graph(self.graph, world);

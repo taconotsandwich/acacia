@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use acacia_gpu::api::{BufferDescriptor, CommandEncoderDescriptor};
-use acacia_gpu::{test_helpers::try_init_gpu, BufferUsages};
+use acacia_gpu::{test_helpers::try_init_gpu, BufferUsages, GpuDevice};
 
 #[test]
 fn linked_backend_preserves_concurrently_recorded_packet_order() {
@@ -54,4 +54,54 @@ fn linked_backend_preserves_concurrently_recorded_packet_order() {
         [2, 2, 2, 2],
         "{backend_name} changed explicit packet order"
     );
+}
+
+#[test]
+fn shared_device_keeps_parallel_submission_dependencies_monotonic() {
+    let Some(gpu) = try_init_gpu().cloned() else {
+        return;
+    };
+    let gpu = Arc::new(gpu);
+    let submitted = std::thread::scope(|scope| {
+        (0..32)
+            .map(|index| {
+                let gpu = Arc::clone(&gpu);
+                scope.spawn(move || submit_marker(&gpu, index))
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|thread| thread.join().expect("submission worker panicked"))
+            .collect::<Vec<_>>()
+    });
+
+    let expected = submitted
+        .into_iter()
+        .max()
+        .expect("parallel submission set is nonempty");
+    let progress = gpu
+        .poll_wait()
+        .expect("wait for latest parallel submission");
+    assert!(progress
+        .latest_submitted
+        .is_some_and(|latest| latest >= expected));
+    assert!(progress
+        .latest_completed
+        .is_some_and(|latest| latest >= expected));
+}
+
+fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("parallel submission marker"),
+    });
+    let buffer = gpu
+        .create_buffer(&BufferDescriptor {
+            label: Some("parallel submission target"),
+            size: 4,
+            usage: BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+        .expect("parallel submission target buffer");
+    encoder.write_buffer(&buffer, 0, &index.to_le_bytes());
+    gpu.submit(encoder.finish())
+        .expect("parallel marker submission")
 }

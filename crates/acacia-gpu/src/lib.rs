@@ -1,3 +1,4 @@
+pub mod adapter;
 pub mod api;
 pub mod bind_group_store;
 pub mod buffer_pool;

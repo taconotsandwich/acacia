@@ -61,34 +61,35 @@ pub fn prepare_shadows(
     let atlas_size = config.atlas_size.max(1);
 
     let cascade_count = if active_camera.is_some() && csm_light.is_some() {
-        config
-            .cascade_count
-            .clamp(1, MAX_CASCADES as u32)
-            .min(atlas_size)
+        config.cascade_count.clamp(1, MAX_CASCADES as u32)
     } else {
         0
     };
+    let atlas_cascade_count = cascade_count.min(atlas_size);
 
     // Cascades render via the multiview cascade-array path when the device
     // supports multiview and there is at least one cascade; otherwise they tile
     // the 2D atlas alongside the locals. `ShadowFeature::build` makes the same
     // choice from `MultiviewSupport` (seeded from this same device capability),
     // so the depth render path and the lit sampling path always agree.
-    let use_cascade_array = gpu.supports_multiview() && cascade_count > 0;
+    let use_cascade_array = cascade_count > 0 && supports_multiview_views(&gpu, cascade_count);
+    let shadow_cascade_count = if use_cascade_array {
+        cascade_count
+    } else {
+        atlas_cascade_count
+    };
 
     // Point lights render their six faces into the `shadow_point_cubes` depth
     // cube-array (one multiview pass per light) when the device supports
     // multiview; otherwise the faces tile the 2D atlas (fallback). Same gate as
     // the cascades so `ShadowFeature::build`'s build-time choice always agrees.
-    let use_point_cube_array = gpu.supports_multiview();
+    let use_point_cube_array = supports_multiview_views(&gpu, POINT_SHADOW_FACE_COUNT);
 
     // Spot lights render into per-spot layers of the `shadow_spot_array` depth
     // array, batched into windowed multiview passes of `SPOT_MULTIVIEW_VIEWS`
     // views; otherwise each spot tiles the 2D atlas (fallback). Same gate as the
     // cascades so `ShadowFeature::build`'s build-time choice always agrees.
-    // `SPOT_MULTIVIEW_VIEWS` (8) must not exceed the device's multiview cap; it is
-    // 8 on the targeted Metal adapter.
-    let use_spot_array = gpu.supports_multiview();
+    let use_spot_array = supports_multiview_views(&gpu, SPOT_MULTIVIEW_VIEWS);
 
     let mut planned_local_slots = 0u32;
     for (light, _) in point_lights.iter() {
@@ -107,9 +108,13 @@ pub fn prepare_shadows(
     // In the multiview path the cascades leave the atlas entirely, so the atlas
     // packs only the locals and they tile from index 0 (no cascade offset). In
     // the fallback path the atlas packs cascades followed by locals.
-    let atlas_tile_offset = if use_cascade_array { 0 } else { cascade_count };
+    let atlas_tile_offset = if use_cascade_array {
+        0
+    } else {
+        atlas_cascade_count
+    };
     let layout = compute_shadow_atlas_layout(atlas_size, atlas_tile_offset + planned_local_slots);
-    let cascade_resolution = cascade_array_resolution(&config, cascade_count.max(1));
+    let cascade_resolution = cascade_array_resolution(&config, shadow_cascade_count.max(1));
 
     if let (Some((camera, cam_transform)), Some((_, light_transform))) = (active_camera, csm_light)
     {
@@ -118,14 +123,15 @@ pub fn prepare_shadows(
 
         let near = camera.near();
         let far = camera.far().min(config.max_distance).max(near + 0.001);
-        let splits = compute_cascade_splits(near, far, cascade_count, config.cascade_split_lambda);
+        let splits =
+            compute_cascade_splits(near, far, shadow_cascade_count, config.cascade_split_lambda);
 
         let view = camera.view_matrix(cam_transform);
         let proj = camera.projection_matrix();
         let view_proj = proj * view;
         let inv_view_proj = view_proj.inverse();
 
-        for i in 0..cascade_count as usize {
+        for i in 0..shadow_cascade_count as usize {
             let split_near = splits[i];
             let split_far = splits[i + 1];
 
@@ -181,7 +187,7 @@ pub fn prepare_shadows(
         .without_shadow();
 
         if !assigned_directional_shadow && cascade_count > 0 {
-            gpu_light = gpu_light.with_shadow_slot(0, cascade_count);
+            gpu_light = gpu_light.with_shadow_slot(0, shadow_cascade_count);
             assigned_directional_shadow = true;
         }
 

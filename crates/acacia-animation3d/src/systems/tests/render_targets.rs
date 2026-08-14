@@ -101,11 +101,10 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
 #[test]
 fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     let mut app = App::new();
-    if acacia_gpu_test_support::gpu_action_or_skip(acacia_gpu::GpuPlugin::try_build(&mut app))
-        .is_none()
-    {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
-    }
+    };
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
     acacia_gpu_test_support::report_gpu_facts(app.world.resource::<acacia_gpu::GpuDevice>());
     app.world
         .register_component::<MorphTargetRef>("MorphTargetRef");

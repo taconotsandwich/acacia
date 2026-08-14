@@ -47,7 +47,7 @@ pub(crate) use presentation::{
 };
 use record::record_passed_inventories;
 use reports::{cached_report, source_stability_report, step_source_stability_report};
-use scheduler::{execute_wave, WaveScheduler};
+use scheduler::execute_schedule;
 
 pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
     run(args, VerifyMode::Check)
@@ -323,13 +323,14 @@ fn run_with_output(
         Some(&projection),
     )?;
     let schedules = step_schedules(&steps);
-    let mut scheduler = WaveScheduler::new(&schedules, automatic_process_capacity())?;
     let mut indexed_reports = Vec::new();
     let mut next_report_index = 0;
 
-    while let Some(wave) = scheduler.next_wave()? {
-        let outcomes =
-            execute_wave(&wave, |index| {
+    let outcomes =
+        execute_schedule(
+            &schedules,
+            automatic_process_capacity(),
+            |index| {
                 let step = &steps[index];
                 let fingerprint = run_fingerprints[index].as_deref();
                 let entry = cache.as_ref().zip(fingerprint).map(|(cache, fingerprint)| {
@@ -351,53 +352,48 @@ fn run_with_output(
                     Some(&run_source_identity),
                     Some(&projection),
                 )
-            });
-        scheduler.complete(&wave)?;
-
-        let mut infrastructure_error = None;
-        let mut stop = false;
-        for (index, outcome) in outcomes {
-            match outcome {
-                Ok(report) => {
-                    stop |= should_stop_after_step(
-                        &steps[index],
-                        &report,
-                        options.tier,
-                        options.keep_going,
-                    );
-                    indexed_reports.push((index, report));
+            },
+            |index, report| {
+                let stop =
+                    should_stop_after_step(&steps[index], report, options.tier, options.keep_going);
+                indexed_reports.push((index, report.clone()));
+                indexed_reports.sort_by_key(|(index, _)| *index);
+                if !options.json {
+                    write_indexed_reports(
+                        output,
+                        &indexed_reports,
+                        steps.len(),
+                        &mut next_report_index,
+                        true,
+                    )?;
                 }
-                Err(reason) if infrastructure_error.is_none() => {
-                    infrastructure_error = Some(reason);
-                }
-                Err(_) => {}
+                Ok(stop)
+            },
+        )?;
+    let mut infrastructure_error = None;
+    for (index, outcome) in outcomes {
+        if let Err(reason) = outcome {
+            if infrastructure_error.is_none() {
+                infrastructure_error = Some(reason);
             }
+        } else if !indexed_reports
+            .iter()
+            .any(|(reported_index, _)| *reported_index == index)
+        {
+            return Err("completed verifier report was not collected".to_string());
         }
-        indexed_reports.sort_by_key(|(index, _)| *index);
+    }
+    if let Some(reason) = infrastructure_error {
         if !options.json {
             write_indexed_reports(
                 output,
                 &indexed_reports,
                 steps.len(),
                 &mut next_report_index,
-                true,
+                false,
             )?;
         }
-        if let Some(reason) = infrastructure_error {
-            if !options.json {
-                write_indexed_reports(
-                    output,
-                    &indexed_reports,
-                    steps.len(),
-                    &mut next_report_index,
-                    false,
-                )?;
-            }
-            return Err(reason);
-        }
-        if stop {
-            break;
-        }
+        return Err(reason);
     }
     if !options.json {
         write_indexed_reports(

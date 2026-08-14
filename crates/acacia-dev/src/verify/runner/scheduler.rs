@@ -1,105 +1,149 @@
-use std::{any::Any, collections::BTreeSet, thread};
+use std::{
+    any::Any,
+    collections::BTreeSet,
+    panic::{catch_unwind, AssertUnwindSafe},
+    sync::mpsc,
+    thread,
+};
 
-use super::super::schedule::StepSchedule;
+use super::super::{schedule::StepSchedule, step::StepResource};
 
-pub(crate) struct WaveScheduler<'a> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StepState {
+    Pending,
+    Running,
+    Completed,
+}
+
+struct CompletionScheduler<'a> {
     schedules: &'a [StepSchedule],
-    completed: Vec<bool>,
+    states: Vec<StepState>,
+    active_resources: BTreeSet<StepResource>,
     remaining: usize,
+    running: usize,
     width: usize,
 }
 
-impl<'a> WaveScheduler<'a> {
-    pub(crate) fn new(schedules: &'a [StepSchedule], width: usize) -> Result<Self, String> {
+type IndexedOutcome<T> = (usize, Result<T, String>);
+
+impl<'a> CompletionScheduler<'a> {
+    fn new(schedules: &'a [StepSchedule], width: usize) -> Result<Self, String> {
         if width == 0 {
             return Err("verifier schedule width must be positive".to_string());
         }
         Ok(Self {
             schedules,
-            completed: vec![false; schedules.len()],
+            states: vec![StepState::Pending; schedules.len()],
+            active_resources: BTreeSet::new(),
             remaining: schedules.len(),
+            running: 0,
             width,
         })
     }
 
-    pub(crate) fn next_wave(&self) -> Result<Option<Vec<usize>>, String> {
-        if self.remaining == 0 {
-            return Ok(None);
-        }
-
-        let mut resources = BTreeSet::new();
-        let mut wave = Vec::new();
+    fn admit(&mut self) -> Result<Vec<usize>, String> {
+        let mut admitted = Vec::new();
         for (index, schedule) in self.schedules.iter().enumerate() {
-            if self.completed[index]
+            if self.running == self.width {
+                break;
+            }
+            if self.states[index] != StepState::Pending
                 || !schedule
                     .dependencies
                     .iter()
-                    .all(|dependency| self.completed.get(*dependency) == Some(&true))
+                    .all(|dependency| self.states.get(*dependency) == Some(&StepState::Completed))
                 || schedule
                     .exclusive_resources
                     .iter()
-                    .any(|resource| resources.contains(resource))
+                    .any(|resource| self.active_resources.contains(resource))
             {
                 continue;
             }
-            resources.extend(schedule.exclusive_resources.iter().copied());
-            wave.push(index);
-            if wave.len() == self.width {
-                break;
-            }
+            self.states[index] = StepState::Running;
+            self.running += 1;
+            self.active_resources
+                .extend(schedule.exclusive_resources.iter().copied());
+            admitted.push(index);
         }
-
-        if wave.is_empty() {
+        if admitted.is_empty() && self.running == 0 && self.remaining > 0 {
             return Err("verifier schedule cannot make progress".to_string());
         }
-        Ok(Some(wave))
+        Ok(admitted)
     }
 
-    pub(crate) fn complete(&mut self, wave: &[usize]) -> Result<(), String> {
-        for index in wave {
-            let Some(completed) = self.completed.get_mut(*index) else {
-                return Err(format!(
-                    "verifier schedule completed unknown step index {index}"
-                ));
-            };
-            if *completed {
-                return Err(format!(
-                    "verifier schedule completed step index {index} twice"
-                ));
-            }
-            *completed = true;
-            self.remaining -= 1;
+    fn complete(&mut self, index: usize) -> Result<(), String> {
+        let Some(state) = self.states.get_mut(index) else {
+            return Err(format!(
+                "verifier schedule completed unknown step index {index}"
+            ));
+        };
+        if *state != StepState::Running {
+            return Err(format!(
+                "verifier schedule completed step index {index} while it was not running"
+            ));
+        }
+        *state = StepState::Completed;
+        self.running -= 1;
+        self.remaining -= 1;
+        for resource in &self.schedules[index].exclusive_resources {
+            self.active_resources.remove(resource);
         }
         Ok(())
     }
 }
 
-pub(crate) fn execute_wave<T, F>(wave: &[usize], execute: F) -> Vec<(usize, Result<T, String>)>
+pub(crate) fn execute_schedule<T, F, C>(
+    schedules: &[StepSchedule],
+    width: usize,
+    execute: F,
+    mut on_complete: C,
+) -> Result<Vec<IndexedOutcome<T>>, String>
 where
     T: Send,
     F: Fn(usize) -> Result<T, String> + Sync,
+    C: FnMut(usize, &T) -> Result<bool, String>,
 {
-    let mut outcomes = thread::scope(|scope| {
-        let mut workers = Vec::with_capacity(wave.len());
-        for index in wave.iter().copied() {
-            let execute = &execute;
-            workers.push((index, scope.spawn(move || execute(index))));
-        }
-        workers
-            .into_iter()
-            .map(|(index, worker)| {
-                let outcome = worker.join().unwrap_or_else(|panic| {
-                    Err(format!(
-                        "verifier step worker {index} panicked: {}",
-                        panic_detail(panic)
-                    ))
+    let mut scheduler = CompletionScheduler::new(schedules, width)?;
+    let mut outcomes = Vec::new();
+    thread::scope(|scope| {
+        let (sender, receiver) = mpsc::channel();
+        let spawn = |indices: Vec<usize>| {
+            for index in indices {
+                let sender = sender.clone();
+                let execute = &execute;
+                scope.spawn(move || {
+                    let outcome =
+                        catch_unwind(AssertUnwindSafe(|| execute(index))).unwrap_or_else(|panic| {
+                            Err(format!(
+                                "verifier step worker {index} panicked: {}",
+                                panic_detail(panic)
+                            ))
+                        });
+                    let _ = sender.send((index, outcome));
                 });
-                (index, outcome)
-            })
-            .collect::<Vec<_>>()
-    });
+            }
+        };
+
+        spawn(scheduler.admit()?);
+        let mut stopped = false;
+        while scheduler.running > 0 {
+            let (index, outcome) = receiver
+                .recv()
+                .map_err(|error| format!("receive verifier step completion: {error}"))?;
+            scheduler.complete(index)?;
+            stopped |= match &outcome {
+                Ok(value) => on_complete(index, value)?,
+                Err(_) => true,
+            };
+            outcomes.push((index, outcome));
+            if !stopped {
+                spawn(scheduler.admit()?);
+            }
+        }
+        Ok::<(), String>(())
+    })?;
     outcomes.sort_by_key(|(index, _)| *index);
-    outcomes
+    Ok(outcomes)
 }
 
 fn panic_detail(panic: Box<dyn Any + Send>) -> String {
@@ -115,16 +159,13 @@ fn panic_detail(panic: Box<dyn Any + Send>) -> String {
 #[cfg(test)]
 mod tests {
     use std::{
-        sync::{
-            atomic::{AtomicBool, Ordering},
-            Arc,
-        },
+        sync::{Arc, Condvar, Mutex},
         thread::ThreadId,
         time::Duration,
     };
 
     use super::*;
-    use crate::verify::{StepOutcome, StepReport, StepResource};
+    use crate::verify::{StepOutcome, StepReport};
 
     fn schedule(dependencies: &[usize], resources: &[StepResource]) -> StepSchedule {
         StepSchedule {
@@ -148,62 +189,112 @@ mod tests {
     }
 
     #[test]
-    fn waves_are_catalog_ordered_and_wait_for_dependencies() {
+    fn admissions_are_catalog_ordered_and_wait_for_dependencies() {
         let schedules = [
             schedule(&[], &[]),
             schedule(&[0], &[]),
             schedule(&[], &[]),
             schedule(&[1], &[]),
         ];
-        let mut scheduler = WaveScheduler::new(&schedules, 2).unwrap();
+        let mut scheduler = CompletionScheduler::new(&schedules, 2).unwrap();
 
-        let first = scheduler.next_wave().unwrap().unwrap();
-        assert_eq!(first, vec![0, 2]);
-        scheduler.complete(&first).unwrap();
-        let second = scheduler.next_wave().unwrap().unwrap();
-        assert_eq!(second, vec![1]);
-        scheduler.complete(&second).unwrap();
-        let third = scheduler.next_wave().unwrap().unwrap();
-        assert_eq!(third, vec![3]);
-        scheduler.complete(&third).unwrap();
-        assert_eq!(scheduler.next_wave().unwrap(), None);
+        assert_eq!(scheduler.admit().unwrap(), vec![0, 2]);
+        scheduler.complete(0).unwrap();
+        assert_eq!(scheduler.admit().unwrap(), vec![1]);
+        scheduler.complete(1).unwrap();
+        assert_eq!(scheduler.admit().unwrap(), vec![3]);
+        scheduler.complete(2).unwrap();
+        assert_eq!(scheduler.admit().unwrap(), Vec::<usize>::new());
+        scheduler.complete(3).unwrap();
+        assert!(scheduler.admit().unwrap().is_empty());
     }
 
     #[test]
-    fn a_wave_skips_conflicting_resources_but_keeps_scanning() {
+    fn a_completed_step_releases_its_resource_without_waiting_for_siblings() {
         let schedules = [
-            schedule(&[], &[StepResource::GpuAdapter]),
-            schedule(&[], &[StepResource::GpuAdapter]),
+            schedule(&[], &[StepResource::CoreClr]),
+            schedule(&[], &[StepResource::CoreClr]),
             schedule(&[], &[]),
         ];
-        let mut scheduler = WaveScheduler::new(&schedules, 2).unwrap();
+        let mut scheduler = CompletionScheduler::new(&schedules, 2).unwrap();
 
-        let first = scheduler.next_wave().unwrap().unwrap();
-        assert_eq!(first, vec![0, 2]);
-        scheduler.complete(&first).unwrap();
-        assert_eq!(scheduler.next_wave().unwrap().unwrap(), vec![1]);
+        assert_eq!(scheduler.admit().unwrap(), vec![0, 2]);
+        scheduler.complete(0).unwrap();
+        assert_eq!(scheduler.admit().unwrap(), vec![1]);
     }
 
     #[test]
-    fn invalid_width_and_dependencies_return_errors() {
+    fn invalid_width_dependencies_and_completions_return_errors() {
         let schedules = [schedule(&[], &[]), schedule(&[], &[])];
-        assert!(WaveScheduler::new(&schedules, 0).is_err());
+        assert!(CompletionScheduler::new(&schedules, 0).is_err());
 
         let cyclic = [schedule(&[0], &[])];
-        let scheduler = WaveScheduler::new(&cyclic, 1).unwrap();
+        let mut scheduler = CompletionScheduler::new(&cyclic, 1).unwrap();
         assert_eq!(
-            scheduler.next_wave().unwrap_err(),
+            scheduler.admit().unwrap_err(),
             "verifier schedule cannot make progress"
+        );
+
+        let mut scheduler = CompletionScheduler::new(&schedules, 1).unwrap();
+        scheduler.admit().unwrap();
+        assert!(scheduler.complete(1).is_err());
+        assert!(scheduler.complete(usize::MAX).is_err());
+    }
+
+    #[test]
+    fn execution_admits_new_work_as_soon_as_one_dependency_completes() {
+        let schedules = [schedule(&[], &[]), schedule(&[], &[]), schedule(&[1], &[])];
+        let released = Arc::new((Mutex::new(false), Condvar::new()));
+        let outcomes = execute_schedule(
+            &schedules,
+            2,
+            {
+                let released = Arc::clone(&released);
+                move |index| {
+                    if index == 0 {
+                        let (lock, wake) = &*released;
+                        let ready = lock.lock().unwrap();
+                        let (ready, timeout) = wake
+                            .wait_timeout_while(ready, Duration::from_secs(2), |ready| !*ready)
+                            .unwrap();
+                        if timeout.timed_out() && !*ready {
+                            return Err("dependent step was held behind a wave barrier".to_string());
+                        }
+                    } else if index == 2 {
+                        let (lock, wake) = &*released;
+                        *lock.lock().unwrap() = true;
+                        wake.notify_one();
+                    }
+                    Ok(index)
+                }
+            },
+            |_, _| Ok(false),
+        )
+        .unwrap();
+
+        assert_eq!(
+            outcomes
+                .into_iter()
+                .map(|(index, outcome)| (index, outcome.unwrap()))
+                .collect::<Vec<_>>(),
+            vec![(0, 0), (1, 1), (2, 2)]
         );
     }
 
     #[test]
-    fn wave_execution_uses_workers_and_returns_catalog_order() {
+    fn execution_uses_workers_and_returns_catalog_order() {
         let coordinator = thread::current().id();
-        let reports = execute_wave(&[2, 0, 1], |_| Ok(thread::current().id()))
-            .into_iter()
-            .map(|(index, report)| (index, report.unwrap()))
-            .collect::<Vec<_>>();
+        let schedules = [schedule(&[], &[]), schedule(&[], &[]), schedule(&[], &[])];
+        let reports = execute_schedule(
+            &schedules,
+            3,
+            |_| Ok(thread::current().id()),
+            |_, _| Ok(false),
+        )
+        .unwrap()
+        .into_iter()
+        .map(|(index, report)| (index, report.unwrap()))
+        .collect::<Vec<_>>();
 
         assert_eq!(
             reports.iter().map(|(index, _)| *index).collect::<Vec<_>>(),
@@ -215,36 +306,43 @@ mod tests {
     }
 
     #[test]
-    fn wave_execution_returns_the_lowest_catalog_error_after_joining() {
-        let outcomes = execute_wave(&[2, 1], |index| -> Result<(), String> {
-            Err(format!("error-{index}"))
-        });
+    fn fail_fast_stops_admission_but_drains_running_workers() {
+        let schedules = [schedule(&[], &[]), schedule(&[], &[]), schedule(&[0], &[])];
+        let outcomes = execute_schedule(&schedules, 2, Ok, |index, _| Ok(index == 0)).unwrap();
 
-        assert_eq!(outcomes[0], (1, Err("error-1".to_string())));
-        assert_eq!(outcomes[1], (2, Err("error-2".to_string())));
+        assert_eq!(
+            outcomes
+                .into_iter()
+                .map(|(index, outcome)| (index, outcome.unwrap()))
+                .collect::<Vec<_>>(),
+            vec![(0, 0), (1, 1)]
+        );
     }
 
     #[test]
-    fn wave_execution_joins_siblings_after_a_worker_panics() {
-        let sibling_completed = Arc::new(AtomicBool::new(false));
-        let outcomes = execute_wave(&[0, 1], {
-            let sibling_completed = Arc::clone(&sibling_completed);
-            move |index| {
+    fn worker_errors_and_panics_stop_admission_and_remain_catalog_ordered() {
+        let schedules = [schedule(&[], &[]), schedule(&[], &[]), schedule(&[0], &[])];
+        let outcomes = execute_schedule(
+            &schedules,
+            2,
+            |index| -> Result<(), String> {
                 if index == 0 {
                     panic!("fixture panic");
                 }
-                sibling_completed.store(true, Ordering::SeqCst);
-                Ok(())
-            }
-        });
+                Err(format!("error-{index}"))
+            },
+            |_, _| Ok(false),
+        )
+        .unwrap();
 
-        assert!(sibling_completed.load(Ordering::SeqCst));
+        assert_eq!(outcomes.len(), 2);
+        assert_eq!(outcomes[0].0, 0);
         assert!(outcomes[0]
             .1
             .as_ref()
             .unwrap_err()
             .contains("fixture panic"));
-        assert!(outcomes[1].1.is_ok());
+        assert_eq!(outcomes[1], (1, Err("error-1".to_string())));
     }
 
     #[test]
