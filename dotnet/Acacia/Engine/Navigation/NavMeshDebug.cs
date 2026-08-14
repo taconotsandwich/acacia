@@ -2,7 +2,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Bitfield selecting which navigation debug visualization layers are drawn

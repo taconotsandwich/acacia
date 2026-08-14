@@ -1,7 +1,8 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Shape options for a <see cref="NavMeshObstacle3D"/>.

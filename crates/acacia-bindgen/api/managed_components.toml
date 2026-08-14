@@ -379,19 +379,19 @@ rust_probe = "world.get_component::<acacia_audio::AudioListener2D>(entity).is_so
 [[managed_components]]
 id = 56
 name = "NavMeshAgent3D"
-csharp_type = "NavMeshAgent3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshAgent3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent3D>(entity).is_some()"
 
 [[managed_components]]
 id = 57
 name = "NavMeshSurface3D"
-csharp_type = "NavMeshSurface3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshSurface3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface3D>(entity).is_some()"
 
 [[managed_components]]
 id = 58
 name = "NavMeshObstacle3D"
-csharp_type = "NavMeshObstacle3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshObstacle3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle3D>(entity).is_some()"
 
 [[managed_components]]
@@ -403,17 +403,17 @@ rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"
 [[managed_components]]
 id = 62
 name = "NavMeshAgent2D"
-csharp_type = "NavMeshAgent2D"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshAgent2D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()"
 
 [[managed_components]]
 id = 63
 name = "NavMeshSurface2D"
-csharp_type = "NavMeshSurface2D"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshSurface2D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()"
 
 [[managed_components]]
 id = 64
 name = "NavMeshObstacle2D"
-csharp_type = "NavMeshObstacle2D"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshObstacle2D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()"

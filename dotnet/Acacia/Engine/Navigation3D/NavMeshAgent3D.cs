@@ -1,7 +1,8 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Path-following agent driven by the navigation runtime. Set

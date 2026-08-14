@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Dimension-neutral navmesh surface: per-agent-type area costs and tiled

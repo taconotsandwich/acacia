@@ -2,7 +2,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Handle-owning wrapper over a native <c>NavMeshBuilder</c>. Lets C# callers

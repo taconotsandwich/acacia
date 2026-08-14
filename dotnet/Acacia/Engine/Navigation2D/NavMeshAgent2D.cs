@@ -1,7 +1,8 @@
 #nullable enable
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation2D;
 
 /// <summary>2D path-following agent driven by the navigation runtime.</summary>
 public sealed class NavMeshAgent2D : Component2D

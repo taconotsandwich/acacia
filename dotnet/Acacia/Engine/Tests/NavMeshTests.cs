@@ -1,5 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation2D;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
@@ -154,6 +157,48 @@ public class NavMeshTests
         Assert.NotNull(two.GetMethod("Raycast"));
         Assert.Null(two.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
         Assert.Null(two.GetMethod("GetAreaCost", new[] { typeof(int) }));
+
+        (Type Type, string Namespace)[] movedTypes =
+        {
+            (typeof(NavMesh), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshBuilder), "Acacia.Engine.Navigation"),
+            (typeof(NavDebugFlags), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshStats), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshDebug), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshHit3D), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshHit2D), "Acacia.Engine.Navigation"),
+            (typeof(NavPath3D), "Acacia.Engine.Navigation"),
+            (typeof(NavPath2D), "Acacia.Engine.Navigation"),
+            (typeof(TiledNavMesh), "Acacia.Engine.Navigation"),
+            (typeof(StreamingTickResult), "Acacia.Engine.Navigation"),
+            (typeof(TileRetryPolicy), "Acacia.Engine.Navigation"),
+            (typeof(NavMesh2D), "Acacia.Engine.Navigation2D"),
+            (typeof(NavMeshAgent2D), "Acacia.Engine.Navigation2D"),
+            (typeof(ObstacleShape2D), "Acacia.Engine.Navigation2D"),
+            (typeof(NavMeshObstacle2D), "Acacia.Engine.Navigation2D"),
+            (typeof(NavMeshSurface2D), "Acacia.Engine.Navigation2D"),
+            (typeof(NavMesh3D), "Acacia.Engine.Navigation3D"),
+            (typeof(NavMeshAgent3D), "Acacia.Engine.Navigation3D"),
+            (typeof(ObstacleShape3D), "Acacia.Engine.Navigation3D"),
+            (typeof(NavMeshObstacle3D), "Acacia.Engine.Navigation3D"),
+            (typeof(NavMeshSurface3D), "Acacia.Engine.Navigation3D"),
+        };
+        var engineAssembly = typeof(NavMesh).Assembly;
+
+        foreach ((Type type, string expectedNamespace) in movedTypes)
+        {
+            Assert.Equal(expectedNamespace, type.Namespace);
+            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
+        }
+
+        Assert.NotNull(engineAssembly.GetType(
+            "Acacia.Engine.Navigation.NavigationGuards",
+            throwOnError: false));
+        Assert.Null(engineAssembly.GetType("Acacia.Engine.NavigationGuards", throwOnError: false));
+        Assert.NotNull(engineAssembly.GetType(
+            "Acacia.Engine.Navigation.NavigationErrorCodes",
+            throwOnError: false));
+        Assert.Null(engineAssembly.GetType("Acacia.Engine.NavigationErrorCodes", throwOnError: false));
     }
 
     [Fact]

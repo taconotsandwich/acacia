@@ -1,6 +1,7 @@
 #nullable enable
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation3D;
 
 /// <summary>
 /// Marks a node's geometry as input for navmesh baking. Surface geometry is

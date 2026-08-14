@@ -1,7 +1,7 @@
 #nullable enable
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 internal static class NavigationGuards
 {

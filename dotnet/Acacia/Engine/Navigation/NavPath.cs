@@ -1,7 +1,7 @@
 #nullable enable
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Computed navigation path returned by <c>NavMesh3D.FindPath</c> and

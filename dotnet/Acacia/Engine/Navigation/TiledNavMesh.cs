@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Handle-owning wrapper over a tiled navmesh container. Mirrors the script-side

@@ -1,7 +1,7 @@
 #nullable enable
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation;
 
 /// <summary>
 /// Result of a navmesh spatial query (<c>NavMesh3D.SamplePosition</c>,

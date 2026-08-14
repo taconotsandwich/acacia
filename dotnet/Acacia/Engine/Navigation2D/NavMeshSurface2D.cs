@@ -1,6 +1,7 @@
 #nullable enable
+using Acacia.Engine.Navigation;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Navigation2D;
 
 /// <summary>Marks 2D node geometry as input for navmesh baking.</summary>
 public sealed class NavMeshSurface2D : Component2D

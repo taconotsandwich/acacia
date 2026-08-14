@@ -276,13 +276,13 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface3D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle3D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
         RegisterNativeKind<global::Acacia.Engine.Particles2D.ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
@@ -294,13 +294,13 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -520,13 +520,13 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshAgent3D => new NavMeshAgent3D(entityRef),
+            ManagedComponentKind.NavMeshAgent3D => new global::Acacia.Engine.Navigation3D.NavMeshAgent3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshSurface3D => new NavMeshSurface3D(entityRef),
+            ManagedComponentKind.NavMeshSurface3D => new global::Acacia.Engine.Navigation3D.NavMeshSurface3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshObstacle3D => new NavMeshObstacle3D(entityRef),
+            ManagedComponentKind.NavMeshObstacle3D => new global::Acacia.Engine.Navigation3D.NavMeshObstacle3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
             ManagedComponentKind.ParticleEmitter2D => new global::Acacia.Engine.Particles2D.ParticleSystem2D(entityRef),
@@ -538,13 +538,13 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Tilemap => new Tilemap(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshAgent2D => new NavMeshAgent2D(entityRef),
+            ManagedComponentKind.NavMeshAgent2D => new global::Acacia.Engine.Navigation2D.NavMeshAgent2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshSurface2D => new NavMeshSurface2D(entityRef),
+            ManagedComponentKind.NavMeshSurface2D => new global::Acacia.Engine.Navigation2D.NavMeshSurface2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshObstacle2D => new NavMeshObstacle2D(entityRef),
+            ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entityRef),
 #endif
             _ => null,
         };
