@@ -40,7 +40,7 @@ impl System for LoggingSystem {
         &self.access
     }
 
-    fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
+    fn run_shared(&mut self, _world: WorldAccess<'_>) {
         self.log.lock().unwrap().push(self.value);
     }
 
@@ -66,7 +66,7 @@ impl System for InitCountingSystem {
         &self.access
     }
 
-    fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
+    fn run_shared(&mut self, _world: WorldAccess<'_>) {
         self.runs.fetch_add(1, Ordering::SeqCst);
     }
 

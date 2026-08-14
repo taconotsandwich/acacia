@@ -180,7 +180,7 @@ fn run_native_node<const PROFILED: bool>(
     let name = PROFILED.then(|| system.name().to_string());
     let _debug_scope = debug_access_scope(&node.access);
     let start = PROFILED.then(std::time::Instant::now);
-    system.run_unsafe(cell);
+    system.run_shared(cell);
     if let (Some(name), Some(start)) = (name, start) {
         timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
     }

@@ -52,7 +52,7 @@ impl System for ManagedDeclaredEventSystem {
         &self.access
     }
 
-    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
         let frame = world
             .get_resource::<ManagedLifecycleEventFrame>()
             .expect("managed lifecycle event frame resource");

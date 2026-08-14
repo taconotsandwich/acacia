@@ -9,13 +9,13 @@ pub trait System: Send + Sync {
     fn name(&self) -> &str;
     fn access(&self) -> &Access;
 
-    /// Run the system using a `WorldAccess` (for the scheduler).
-    fn run_unsafe(&mut self, world: WorldAccess<'_>);
+    /// Run the system against a shared world, as the scheduler does.
+    fn run_shared(&mut self, world: WorldAccess<'_>);
 
     /// Run the system with exclusive world access.
     fn run(&mut self, world: &mut World) {
         let cell = WorldAccess::from_world(world);
-        self.run_unsafe(cell);
+        self.run_shared(cell);
     }
 
     fn initialize(&mut self, world: &mut World);
@@ -71,7 +71,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            fn run_unsafe(&mut self, _world: WorldAccess<'_>) {
+            fn run_shared(&mut self, _world: WorldAccess<'_>) {
                 (self.func)();
             }
 
@@ -117,7 +117,7 @@ macro_rules! impl_into_system {
                 &self.access
             }
 
-            fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+            fn run_shared(&mut self, world: WorldAccess<'_>) {
                 let state = self.state.as_mut().expect("system not initialized");
                 {
                     let ($($name,)+) = &mut *state;

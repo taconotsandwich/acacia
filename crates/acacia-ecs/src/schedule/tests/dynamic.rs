@@ -27,7 +27,7 @@ impl System for DynamicCounterSystem {
         &self.access
     }
 
-    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
         world
             .get_resource_mut::<Counter>()
             .expect("counter resource")

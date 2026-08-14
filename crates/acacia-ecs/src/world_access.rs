@@ -169,8 +169,9 @@ fn assert_world_structural_allocation_write() {
 /// `Access` via a thread-local. Undeclared accesses will panic.
 ///
 /// Systems normally receive this from the scheduler through
-/// [`System::run_unsafe`](crate::System::run_unsafe). Unsafe constructors exist
-/// for exclusive hosts and FFI adapters that uphold the same scoped contract.
+/// [`System::run_shared`](crate::System::run_shared). Exclusive hosts mint one
+/// from `&mut World`, while FFI adapters that hold a raw pointer use the
+/// `WorldAccess::with_raw` constructor.
 #[derive(Copy, Clone)]
 pub struct WorldAccess<'w> {
     world: &'w World,

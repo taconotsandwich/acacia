@@ -34,7 +34,7 @@
 //! Each declared node dispatches inside a [`DeferredScope`], so every structural
 //! command its callbacks issue is buffered - on the *worker thread's* thread-local
 //! queue - and applied later, exactly like the exclusive runner defers. At the end
-//! of its `run_unsafe` the node moves that worker-local queue into its own
+//! of its `run_shared` the node moves that worker-local queue into its own
 //! [`pending`](DeclaredScriptNode) buffer (worker thread-locals are per-thread; the
 //! schedule-thread flush barrier cannot read another thread's queue). At the
 //! barrier the executor calls each declared node's
@@ -151,7 +151,7 @@ impl Allowlists {
 /// It is a [`System`] the executor can dispatch concurrently: its
 /// [`access`](System::access) is the script's resolved declared access widened
 /// with the read-only infrastructure the runner itself touches (see
-/// [`build_declared_node_access`]), and its [`run_unsafe`](System::run_unsafe)
+/// [`build_declared_node_access`]), and its [`run_shared`](System::run_shared)
 /// iterates the script's blob column, invoking callbacks over the declared view
 /// only. Every field is `Send + Sync`, so it is a valid `Box<dyn System>`.
 pub struct DeclaredScriptNode {
@@ -198,7 +198,7 @@ impl System for DeclaredScriptNode {
         &self.access
     }
 
-    fn run_unsafe(&mut self, world: WorldAccess<'_>) {
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
         // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.
