@@ -6,7 +6,7 @@ impl World {
         archetype: ArchetypeId,
         row: usize,
         removed_types: &[ComponentTypeId],
-    ) -> SmallVec<[BlobVec; 8]> {
+    ) -> SmallVec<[OwnedErasedValue; 8]> {
         let mut staged = SmallVec::new();
         for &type_id in removed_types {
             let info = self
@@ -19,10 +19,10 @@ impl World {
             let source = self
                 .archetypes
                 .get(archetype)
-                .column_ptr_at(type_id, row)
-                .expect("removed component must have a source column");
-            let mut value = BlobVec::new(info.layout, Some(drop_fn), None);
-            unsafe { value.push(source) };
+                .get_owned_column(type_id)
+                .expect("removed component must have a source column")
+                .row(row);
+            let value = OwnedErasedValue::from_bytes(info.layout, Some(drop_fn), None, source);
             staged.push(value);
         }
         staged
@@ -43,7 +43,7 @@ impl World {
         &mut self,
         entity: Entity,
         removed_types: &[ComponentTypeId],
-        removed_values: SmallVec<[BlobVec; 8]>,
+        removed_values: SmallVec<[OwnedErasedValue; 8]>,
     ) {
         let base_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             drop(removed_values);

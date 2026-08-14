@@ -14,13 +14,13 @@ use acacia_core::{
 };
 
 use crate::archetype::Archetypes;
-use crate::blob_vec::BlobVec;
 use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
+use crate::owned_value::OwnedErasedValue;
 use crate::resource::{Resource, Resources};
 
 /// Type-erased hook callback that receives a mutable World reference and the
@@ -243,6 +243,7 @@ struct ResolvedRequirement {
 pub(crate) struct BundleComponent {
     pub(crate) type_id: ComponentTypeId,
     pub(crate) data: *const u8,
+    data_len: usize,
 }
 
 impl BundleComponent {
@@ -250,7 +251,14 @@ impl BundleComponent {
         Self {
             type_id: ComponentTypeId::of::<T>(),
             data: value as *const T as *const u8,
+            data_len: std::mem::size_of::<T>(),
         }
+    }
+
+    pub(crate) fn as_bytes(&self) -> &[u8] {
+        // SAFETY: bundle components are constructed from a live typed borrow or
+        // by the validated unsafe dynamic-bundle entry point.
+        unsafe { std::slice::from_raw_parts(self.data, self.data_len) }
     }
 }
 

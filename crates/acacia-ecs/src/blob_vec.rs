@@ -3,9 +3,8 @@ use std::ptr::{self, NonNull};
 
 /// Type-erased, contiguous, properly-aligned growable array.
 ///
-/// `BlobVec` backs dynamically registered raw columns and short-lived erased
-/// staging values. Statically registered archetype and multi-instance columns
-/// use crate-private typed storage instead.
+/// `BlobVec` backs dynamically registered raw columns. Statically registered
+/// archetype and multi-instance columns use crate-private typed storage instead.
 ///
 /// # Safety invariants
 ///

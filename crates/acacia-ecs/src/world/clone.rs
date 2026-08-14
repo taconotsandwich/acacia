@@ -79,42 +79,24 @@ impl World {
                     .expect("clone component selector only returns registered components");
                 (info.layout, info.clone_fn, info.drop_fn, info.name)
             };
-            let size = layout.size();
-
             let (source_archetype_id, source_row) = self
                 .entity_location(source)
                 .expect("source entity is not alive");
             let src_table = self.archetypes.get(source_archetype_id);
-            let Some(src_ptr) = src_table.column_ptr_at(type_id, source_row) else {
+            let Some(source_column) = src_table.get_owned_column(type_id) else {
                 continue;
             };
+            let source_bytes = source_column.row(source_row);
 
             match clone_fn {
-                Some(_) => {
-                    let mut staged = BlobVec::new(layout, drop_fn, clone_fn);
-                    // SAFETY: Registry metadata identifies a
-                    // `Send + Sync + 'static` representation, and `src_ptr`
-                    // addresses one live value in the source column. Clone glue
-                    // creates an independent value in aligned staging storage.
-                    unsafe { staged.push_clone(src_ptr) };
-                    let staged_ptr = staged.data_ptr();
-                    // Disarm the staging destructor before ownership can
-                    // transfer or unwind. The allocation itself remains live
-                    // until the call returns.
-                    staged.swap_remove_forget(0);
-                    // SAFETY: `staged_ptr` addresses the independently owned
-                    // clone produced with this registration's layout and glue;
-                    // staging has relinquished ownership before insertion.
-                    let result = unsafe {
-                        self.add_component_by_id(cloned, type_id, staged_ptr, size)
-                    };
-                    if result.is_err() {
-                        // The raw insertion contract leaves ownership with the
-                        // caller on `Err`, so release the independent clone.
-                        if let Some(drop_fn) = drop_fn {
-                            unsafe { drop_fn(staged_ptr.cast_mut()) };
-                        }
-                    }
+                Some(clone_fn) => {
+                    let staged = OwnedErasedValue::clone_from_bytes(
+                        layout,
+                        drop_fn,
+                        clone_fn,
+                        source_bytes,
+                    );
+                    let _ = self.add_owned_component_by_id(cloned, type_id, staged);
                 }
                 None => panic!(
                     "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",

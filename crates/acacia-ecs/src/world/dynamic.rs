@@ -100,6 +100,19 @@ impl World {
         Some(comp_size)
     }
 
+    pub(super) fn add_owned_component_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        value: OwnedErasedValue,
+    ) -> Result<(), &'static str> {
+        value.transfer_with(|data| {
+            // SAFETY: the owned value was created with this component's
+            // registered representation and relinquishes ownership on unwind.
+            unsafe { self.add_component_by_id(entity, type_id, data.as_ptr(), data.len()) }
+        })
+    }
+
     /// Add (or overwrite) a component value on an entity using a raw pointer and
     /// dynamic component type id.
     ///
@@ -149,17 +162,18 @@ impl World {
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
-            let mut old_value = drop_fn.map(|drop_fn| BlobVec::new(layout, Some(drop_fn), None));
+            let old_value;
             {
                 let table = self.archetypes.get_mut(archetype_id);
-                let slot = table
-                    .column_ptr_at_mut(type_id, row)
+                let source = table.get_owned_column(type_id).expect("column must exist");
+                old_value = drop_fn.map(|drop_fn| {
+                    OwnedErasedValue::from_bytes(layout, Some(drop_fn), None, source.row(row))
+                });
+                let (column, changes) = table
+                    .column_and_changes_mut(type_id)
                     .expect("column must exist");
-                if let Some(old_value) = &mut old_value {
-                    unsafe { old_value.push(slot) };
-                }
-                unsafe { ptr::copy_nonoverlapping(data, slot, data_len) };
-                table.mark_changed(type_id, row, change);
+                column.write_row(row, &staged_data);
+                changes.mark_changed(row, change);
             }
             drop(old_value);
             return Ok(());
@@ -257,9 +271,10 @@ impl World {
 
         let bundle: SmallVec<[BundleComponent; 8]> = components
             .iter()
-            .map(|(type_id, data, _)| BundleComponent {
+            .map(|(type_id, data, data_len)| BundleComponent {
                 type_id: *type_id,
                 data: *data,
+                data_len: *data_len,
             })
             .collect();
         let hook_types = unsafe { self.insert_bundle_components(entity, &bundle) };

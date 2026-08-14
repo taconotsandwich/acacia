@@ -6,6 +6,7 @@ use acacia_core::ComponentTypeId;
 
 use crate::blob_vec::BlobVec;
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
+use crate::owned_value::{CloneFn, DropFn};
 
 mod sealed {
     pub trait Sealed {}
@@ -195,8 +196,8 @@ impl RawColumn {
     fn new(
         type_id: ComponentTypeId,
         layout: std::alloc::Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
     ) -> Self {
         Self {
             type_id,
@@ -321,6 +322,27 @@ impl OwnedColumn {
         self.column.get_mut(index)
     }
 
+    pub(crate) fn row(&self, index: usize) -> &[u8] {
+        let size = self.column.item_size();
+        let data = self.column.get(index);
+        // SAFETY: `get` checked the row and returned a non-null pointer valid
+        // for one item. Raw and typed ZST columns use aligned dangling pointers.
+        unsafe { std::slice::from_raw_parts(data, size) }
+    }
+
+    pub(crate) fn write_row(&mut self, index: usize, source: &[u8]) {
+        let size = self.column.item_size();
+        assert_eq!(
+            source.len(),
+            size,
+            "erased row source length does not match the column item size"
+        );
+        let destination = self.column.get_mut(index);
+        // SAFETY: `get_mut` checked the row and returned storage for one item.
+        // `copy` permits overlap, and the equal-length assertion bounds access.
+        unsafe { std::ptr::copy(source.as_ptr(), destination, size) };
+    }
+
     pub(crate) fn contains_element_ptr(&self, ptr: *const u8) -> bool {
         self.column.contains_element_ptr(ptr)
     }
@@ -358,8 +380,6 @@ impl ColumnCell {
     }
 
     pub(crate) fn get(&self) -> &dyn ComponentColumn {
-        // SAFETY: safe callers only receive a shared projection; scheduled
-        // mutation uses the checked borrow methods above.
         self.owned().get()
     }
 
@@ -441,8 +461,8 @@ impl ColumnRegistration {
     pub(crate) fn raw(
         type_id: ComponentTypeId,
         layout: std::alloc::Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
     ) -> Self {
         Self {
             kind: ColumnKind::Raw,

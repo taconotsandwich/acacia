@@ -82,6 +82,7 @@ pub mod dynamic;
 pub mod event;
 pub mod hierarchy;
 pub mod multi_instance;
+mod owned_value;
 pub mod query;
 pub mod resource;
 pub mod schedule;

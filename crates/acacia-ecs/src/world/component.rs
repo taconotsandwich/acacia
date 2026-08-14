@@ -174,15 +174,13 @@ impl World {
                 "reserved entity has no component row"
             );
             let change = self.change_clock.next();
-            let replaced = unsafe {
-                self.replace_existing_bundle_components(
-                    old_archetype_id,
-                    old_row as u32,
-                    &old_types,
-                    components,
-                    change,
-                )
-            };
+            let replaced = self.replace_existing_bundle_components(
+                old_archetype_id,
+                old_row as u32,
+                &old_types,
+                components,
+                change,
+            );
             drop(replaced);
             return hook_types;
         }
@@ -239,15 +237,13 @@ impl World {
         let replaced = if old_row == u32::MAX as usize {
             SmallVec::new()
         } else {
-            unsafe {
-                self.replace_existing_bundle_components(
-                    old_archetype_id,
-                    old_row as u32,
-                    &old_types,
-                    components,
-                    change,
-                )
-            }
+            self.replace_existing_bundle_components(
+                old_archetype_id,
+                old_row as u32,
+                &old_types,
+                components,
+                change,
+            )
         };
 
         // SAFETY: the unsafe bundle contract covers explicit values, and
@@ -269,14 +265,14 @@ impl World {
         hook_types
     }
 
-    unsafe fn replace_existing_bundle_components(
+    fn replace_existing_bundle_components(
         &mut self,
         archetype_id: ArchetypeId,
         row: u32,
         existing_types: &[ComponentTypeId],
         components: &[BundleComponent],
         change: ChangeCursor,
-    ) -> SmallVec<[BlobVec; 8]> {
+    ) -> SmallVec<[OwnedErasedValue; 8]> {
         let mut replaced = SmallVec::new();
         for component in components {
             if !existing_types.contains(&component.type_id) {
@@ -290,22 +286,21 @@ impl World {
             let layout = info.layout;
             let drop_fn = info.drop_fn;
             let table = self.archetypes.get_mut(archetype_id);
-            let destination = table
-                .column_ptr_at_mut(component.type_id, row as usize)
-                .expect("component column must exist");
-
             let staged = drop_fn.map(|drop_fn| {
-                let mut old = BlobVec::new(layout, Some(drop_fn), None);
-                unsafe { old.push(destination) };
-                old
+                let source = table
+                    .get_owned_column(component.type_id)
+                    .expect("component column must exist")
+                    .row(row as usize);
+                OwnedErasedValue::from_bytes(layout, Some(drop_fn), None, source)
             });
-            unsafe {
-                ptr::copy_nonoverlapping(component.data, destination, layout.size());
-            }
+            let (column, changes) = table
+                .column_and_changes_mut(component.type_id)
+                .expect("component column must exist");
+            column.write_row(row as usize, component.as_bytes());
             if let Some(old) = staged {
                 replaced.push(old);
             }
-            table.mark_changed(component.type_id, row as usize, change);
+            changes.mark_changed(row as usize, change);
         }
         replaced
     }
