@@ -25,7 +25,7 @@ public sealed partial class Camera3D : Component3D
         ViewportY = 0.0f,
         ViewportWidth = 1.0f,
         ViewportHeight = 1.0f,
-        ExposureEv100 = -0.263_034_4f,
+        ExposureEv100 = 15.0f,
         ExposureCompensation = 0.0f,
         Priority = 0,
         TargetTexture = 0,

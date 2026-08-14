@@ -6,6 +6,7 @@ use glam::Vec3;
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DirectionalLight {
     pub color: Vec3,
+    /// Illuminance in lux.
     pub intensity: f32,
     pub enabled: bool,
 }
@@ -20,7 +21,7 @@ impl Default for DirectionalLight {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
-            intensity: 1.0,
+            intensity: 100_000.0,
             enabled: true,
         }
     }
@@ -100,7 +101,7 @@ mod tests {
     fn directional_light_defaults() {
         let light = DirectionalLight::default();
         assert_eq!(light.color, Vec3::ONE);
-        assert_eq!(light.intensity, 1.0);
+        assert_eq!(light.intensity, 100_000.0);
         assert!(light.enabled);
     }
 

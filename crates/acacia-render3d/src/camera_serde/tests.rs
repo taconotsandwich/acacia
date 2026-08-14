@@ -191,7 +191,7 @@ table
   CullingMask = int 4294967295
   Enabled = bool true
   ExposureCompensation = float 0.0
-  ExposureEv100 = float -0.2630344033241272
+  ExposureEv100 = float 15.0
   Far = float 1000.0
   Fov = float 60.000003814697266
   Near = float 0.10000000149011612

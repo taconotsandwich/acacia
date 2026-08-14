@@ -31,14 +31,16 @@ pub enum Projection {
     },
 }
 
-/// EV100 at which `exposure_multiplier` returns 1.0, so introducing exposure
-/// changes no rendered image. Replaced by a real outdoor value once light
-/// intensity is photometric.
-const NEUTRAL_EV100: f32 = -0.263_034_4; // -log2(1.2)
+/// Bright outdoor daylight exposure, chosen to correctly render the default
+/// 100,000 lux directional light. Node files written before exposure existed
+/// also decode to this value when they have no `ExposureEv100` key.
+const DEFAULT_EV100: f32 = 15.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ExposureSettings {
-    /// Photometric exposure value at ISO 100.
+    /// Photometric exposure value at ISO 100. A value of 15.0 suits full
+    /// daylight, while roughly 3 suits a lit interior; this approximately
+    /// 12-stop gap is why exposure is authored per camera.
     pub ev100: f32,
     /// Artistic exposure compensation, in stops.
     pub compensation: f32,
@@ -57,7 +59,7 @@ impl ExposureSettings {
 impl Default for ExposureSettings {
     fn default() -> Self {
         Self {
-            ev100: NEUTRAL_EV100,
+            ev100: DEFAULT_EV100,
             compensation: 0.0,
         }
     }
@@ -91,7 +93,7 @@ impl DescriptorFieldGroup for ExposureSettings {
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self, NodeError> {
         Ok(Self {
-            ev100: group_key(component, &format!("{field}Ev100"), table, NEUTRAL_EV100)?,
+            ev100: group_key(component, &format!("{field}Ev100"), table, DEFAULT_EV100)?,
             compensation: group_key(component, &format!("{field}Compensation"), table, 0.0)?,
         })
     }
@@ -332,9 +334,21 @@ mod exposure_tests {
     }
 
     #[test]
-    fn default_exposure_guarantees_no_visual_change() {
-        let multiplier = ExposureSettings::default().exposure_multiplier();
-        assert!((multiplier - 1.0).abs() < 1e-6);
+    fn default_exposure_matches_shipped_photometric_value() {
+        let exposure = ExposureSettings::default();
+        let expected_multiplier = 1.0 / (1.2 * 2f32.powi(15));
+        assert_eq!(exposure.ev100, 15.0);
+        assert!(
+            (exposure.exposure_multiplier() - expected_multiplier).abs()
+                < expected_multiplier * 1e-6
+        );
+    }
+
+    #[test]
+    fn default_exposure_renders_daylight_near_middle_grey() {
+        let luminance = 100_000.0 * 0.18 / std::f32::consts::PI;
+        let exposed_luminance = luminance * ExposureSettings::default().exposure_multiplier();
+        assert!((exposed_luminance - 0.146).abs() < 0.005);
     }
 
     #[test]
