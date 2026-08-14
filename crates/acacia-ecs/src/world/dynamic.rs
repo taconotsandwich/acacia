@@ -28,66 +28,6 @@ impl World {
         &self.archetypes
     }
 
-    pub(crate) unsafe fn archetypes_raw(world: *const World) -> *const Archetypes {
-        unsafe { std::ptr::addr_of!((*world).archetypes) }
-    }
-
-    /// Raw pointer to the component registry via field projection.
-    ///
-    /// # Safety
-    ///
-    /// `world` must point to a valid, initialized `World`, and the caller must
-    /// not hold a mutable reference to the `component_registry` field
-    /// concurrently. The registry is immutable during a parallel dispatch
-    /// window, so a shared projection is sound there.
-    pub(crate) unsafe fn component_registry_raw(world: *const World) -> *const ComponentRegistry {
-        unsafe { std::ptr::addr_of!((*world).component_registry) }
-    }
-
-    /// Raw pointer to the authored-id -> entity map via field projection, without
-    /// forming `&World`.
-    ///
-    /// # Safety
-    ///
-    /// `world` must point to a valid, initialized `World`, and the caller must
-    /// not hold a mutable reference to the `id_to_entity` field concurrently. The
-    /// map is mutated only by structural writers (load-time id assignment,
-    /// instantiation clone, despawn cleanup); a declared-access reader that
-    /// declares world-structural-allocation read is serialized against every such
-    /// writer, so a shared projection is sound during a parallel dispatch window.
-    pub(crate) unsafe fn id_to_entity_raw(
-        world: *const World,
-    ) -> *const std::collections::HashMap<uuid::Uuid, Entity> {
-        unsafe { std::ptr::addr_of!((*world).id_to_entity) }
-    }
-
-    /// Locate an entity's `(archetype, row)` by reading only the entity allocator
-    /// fields through a raw pointer, without forming `&World`.
-    ///
-    /// Returns `None` when the entity is dead (its generation does not match, or
-    /// its index was never allocated). A live-but-only-reserved entity (not yet
-    /// flushed into an archetype) resolves to `(ArchetypeId::EMPTY, u32::MAX)`,
-    /// exactly like [`World::is_alive`] would report it alive.
-    ///
-    /// # Safety
-    ///
-    /// `world` must point to a valid, initialized `World`. The caller must not
-    /// hold a mutable reference to the entity allocator fields concurrently -
-    /// the declared-access runner guarantees this by declaring entity-allocator
-    /// read access, which the scheduler serializes against any allocator writer.
-    pub(crate) unsafe fn entity_location_raw(
-        world: *const World,
-        entity: Entity,
-    ) -> Option<(ArchetypeId, usize)> {
-        let (entities, next_index) = unsafe {
-            (
-                &*std::ptr::addr_of!((*world).entities),
-                &*std::ptr::addr_of!((*world).next_index),
-            )
-        };
-        entity_location_in(entities, next_index, entity)
-    }
-
     pub(crate) fn entity_location(&self, entity: Entity) -> Option<(ArchetypeId, usize)> {
         entity_location_in(&self.entities, &self.next_index, entity)
     }
@@ -557,19 +497,11 @@ impl World {
         &mut self.resources
     }
 
-    pub(crate) unsafe fn resources_raw(world: *const World) -> *const Resources {
-        unsafe { std::ptr::addr_of!((*world).resources) }
-    }
-
     pub fn events(&self) -> &Events {
         &self.events
     }
 
     pub fn events_mut(&mut self) -> &mut Events {
         &mut self.events
-    }
-
-    pub(crate) unsafe fn events_raw(world: *const World) -> *const Events {
-        unsafe { std::ptr::addr_of!((*world).events) }
     }
 }

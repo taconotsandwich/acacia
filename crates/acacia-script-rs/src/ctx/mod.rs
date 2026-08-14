@@ -154,7 +154,7 @@ enum CtxWorld {
 /// and the instance's entity.
 #[derive(Clone, Copy)]
 struct DeclaredView {
-    world: *mut World,
+    world: *const World,
     access: *const Access,
     /// The script instance's entity, for the diagnostic's "on Entity(..)".
     entity: Entity,
@@ -425,13 +425,13 @@ impl ScriptCtx {
         self.seams().components()
     }
 
-    /// The raw address of the world this context reaches, erased for the
+    /// The shared address of the world this context reaches, erased for the
     /// host-instantiated resource accessors (see [`ResourceIds`]).
     ///
-    /// The declared arm deliberately goes through the cell's raw pointer rather
-    /// than forming a `&World`: the accessor projects one resource slot, never
-    /// the whole world, so no concurrent worker is aliased.
-    fn world_addr(&self) -> *mut c_void {
+    /// Resource accessors form a scoped shared world view. Write capability
+    /// comes from the selected resource slot's `BorrowCell`, so the world
+    /// address itself carries no exclusive provenance.
+    fn world_addr(&self) -> *const c_void {
         match self.world {
             CtxWorld::Exclusive(world) => world.cast::<c_void>(),
             CtxWorld::Declared(view) => view.world.cast::<c_void>(),
@@ -477,7 +477,7 @@ impl ScriptCtx {
         }
     }
 
-    fn world_ptr(&self) -> *mut World {
+    fn world_ptr(&self) -> *const World {
         match self.world {
             CtxWorld::Exclusive(world) => world,
             CtxWorld::Declared(view) => view.world,

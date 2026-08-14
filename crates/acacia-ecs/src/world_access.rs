@@ -1,5 +1,5 @@
 use std::marker::PhantomData;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::Ordering;
 
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
@@ -173,9 +173,7 @@ fn assert_world_structural_allocation_write() {
 /// for exclusive hosts and FFI adapters that uphold the same scoped contract.
 #[derive(Copy, Clone)]
 pub struct WorldAccess<'w> {
-    world: *mut World,
-    reservation_cursor: &'w AtomicU32,
-    _marker: PhantomData<&'w World>,
+    world: &'w World,
 }
 
 impl<'w> WorldAccess<'w> {
@@ -210,29 +208,22 @@ impl<'w> WorldAccess<'w> {
     /// unsafe { WorldAccess::from_world(&mut world) };
     /// ```
     pub unsafe fn from_world(world: &'w mut World) -> Self {
-        let world_ptr = world as *mut World;
-        Self {
-            world: world_ptr,
-            reservation_cursor: world.reservation_cursor(),
-            _marker: PhantomData,
-        }
+        Self { world }
     }
 
     /// Run `operation` with a capability scoped to this call.
     ///
     /// # Safety
     ///
-    /// `world` must point to a live `World`, and the caller must uphold the
-    /// capability's non-aliasing contract for every projection in `operation`.
+    /// `world` must be valid to form a shared `World` reference for the whole
+    /// call. The caller must also uphold each projection's storage-specific
+    /// aliasing contract and exclude structural mutation while its references
+    /// or pointers remain live.
     pub unsafe fn with_raw<R>(
-        world: *mut World,
+        world: *const World,
         operation: impl for<'scope> FnOnce(WorldAccess<'scope>) -> R,
     ) -> R {
-        operation(Self {
-            world,
-            reservation_cursor: (*world).reservation_cursor(),
-            _marker: PhantomData,
-        })
+        operation(Self { world: &*world })
     }
 
     /// Reserve a fresh entity handle through the world's atomic index cursor.
@@ -242,7 +233,10 @@ impl<'w> WorldAccess<'w> {
             assert_entity_allocator_write();
             assert_world_structural_allocation_write();
         }
-        let index = self.reservation_cursor.fetch_add(1, Ordering::Relaxed);
+        let index = self
+            .world
+            .reservation_cursor()
+            .fetch_add(1, Ordering::Relaxed);
         Entity::new(index, 1)
     }
 
@@ -252,7 +246,7 @@ impl<'w> WorldAccess<'w> {
     ///
     /// The caller must not hold a mutable reference to the `Archetypes`.
     pub unsafe fn archetypes(&self) -> &'w Archetypes {
-        unsafe { &*World::archetypes_raw(self.world) }
+        self.world.archetypes()
     }
 
     /// Get a shared reference to a resource, if present.
@@ -263,10 +257,7 @@ impl<'w> WorldAccess<'w> {
     pub unsafe fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_read::<R>();
-        // SAFETY: the `WorldAccess` contract keeps the resource map alive and
-        // prevents structural mutation for `'w`.
-        let resources = unsafe { &*World::resources_raw(self.world) };
-        resources.borrow::<R>()
+        self.world.resources().borrow::<R>()
     }
 
     /// Get an exclusive reference to a resource, if present.
@@ -277,10 +268,7 @@ impl<'w> WorldAccess<'w> {
     pub unsafe fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_write::<R>();
-        // SAFETY: the `WorldAccess` contract keeps the resource map alive and
-        // prevents structural mutation for `'w`.
-        let resources = unsafe { &*World::resources_raw(self.world) };
-        resources.borrow_mut::<R>()
+        self.world.resources().borrow_mut::<R>()
     }
 
     /// Get a shared reference to the resource storage.
@@ -289,7 +277,7 @@ impl<'w> WorldAccess<'w> {
     ///
     /// The caller must not hold a mutable reference to `Resources`.
     pub unsafe fn resources(&self) -> &'w Resources {
-        unsafe { &*World::resources_raw(self.world) }
+        self.world.resources()
     }
 
     /// Get a shared reference to the event storage.
@@ -298,35 +286,36 @@ impl<'w> WorldAccess<'w> {
     ///
     /// The caller must not hold a mutable reference to `Events`.
     pub unsafe fn events(&self) -> &'w Events {
-        unsafe { &*World::events_raw(self.world) }
+        self.world.events()
     }
 
     /// Read the world's current change-detection cursor.
     ///
     /// # Safety
     ///
-    /// The caller must ensure the wrapped `World` is valid and that no
-    /// exclusive (`&mut`) reference to it is live for the duration of the call.
+    /// The caller must use the cursor only within the scheduler-authorized
+    /// access scope represented by this capability.
     pub unsafe fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
-        unsafe { (&*self.world).change_cursor() }
+        self.world.change_cursor()
     }
 
     /// Read the change-detection cursor for the next tick.
     ///
     /// # Safety
     ///
-    /// The caller must ensure the wrapped `World` is valid and that no
-    /// exclusive (`&mut`) reference to it is live for the duration of the call.
+    /// The caller must advance the cursor only within a scheduler-authorized
+    /// write projection whose component column remains structurally stable.
     pub unsafe fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
-        unsafe { (&*self.world).next_change_cursor() }
+        self.world.next_change_cursor()
     }
 
-    /// The raw `World` pointer this capability wraps.
+    /// The shared `World` pointer this capability wraps.
     ///
-    /// Safe to obtain (it dereferences nothing); any use is `unsafe` and bound
-    /// by this capability's aliasing contract.
-    pub fn world_ptr(&self) -> *mut World {
-        self.world
+    /// Safe to obtain because it dereferences nothing. A caller that forms a
+    /// reference from it must keep that reference within the capability's
+    /// lifetime and storage-specific aliasing contract.
+    pub fn world_ptr(&self) -> *const World {
+        self.world as *const World
     }
 
     /// Whether `entity` refers to a currently-live entity, reading only the
@@ -338,11 +327,10 @@ impl<'w> WorldAccess<'w> {
     /// fields concurrently (declare entity-allocator read access so the
     /// scheduler serializes this against any allocator writer).
     pub unsafe fn is_alive(&self, entity: Entity) -> bool {
-        unsafe { World::entity_location_raw(self.world, entity).is_some() }
+        self.world.entity_location(entity).is_some()
     }
 
-    /// Whether `entity` carries a component of `type_id`, without forming
-    /// `&World`.
+    /// Whether `entity` carries a component of `type_id`.
     ///
     /// # Safety
     ///
@@ -351,12 +339,13 @@ impl<'w> WorldAccess<'w> {
     pub unsafe fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
-        let Some((archetype_id, _)) = (unsafe { World::entity_location_raw(self.world, entity) })
-        else {
+        let Some((archetype_id, _)) = self.world.entity_location(entity) else {
             return false;
         };
-        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        archetypes.get(archetype_id).has_component(type_id)
+        self.world
+            .archetypes()
+            .get(archetype_id)
+            .has_component(type_id)
     }
 
     /// Shared typed component reference, or `None` if the entity is dead or lacks
@@ -371,18 +360,17 @@ impl<'w> WorldAccess<'w> {
         let type_id = ComponentTypeId::of::<T>();
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
-        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
-        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        archetypes
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.world
+            .archetypes()
             .get(archetype_id)
             .typed_slice_by_id::<T>(type_id)?
             .get(row)
     }
 
     /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the
-    /// entity is dead or lacks the column. No `&World` is formed: the entity is
-    /// located through the allocator field and the value through a shared
-    /// projection of `Archetypes`.
+    /// entity is dead or lacks the column. The entity is located through the
+    /// shared world view and the value through `Archetypes` storage.
     ///
     /// # Safety
     ///
@@ -396,9 +384,11 @@ impl<'w> WorldAccess<'w> {
     ) -> Option<*const u8> {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
-        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
-        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        archetypes.get(archetype_id).column_ptr_at(type_id, row)
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.world
+            .archetypes()
+            .get(archetype_id)
+            .column_ptr_at(type_id, row)
     }
 
     /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
@@ -411,9 +401,9 @@ impl<'w> WorldAccess<'w> {
     ///
     /// The caller must have declared write access to `type_id`, and must be the
     /// unique writer of that column for the current dispatch (the scheduler
-    /// guarantees this from the declared `Access`). No `&mut World` is formed;
-    /// the returned pointer aliases nothing another non-conflicting system can
-    /// reach. Valid only while no structural mutation runs.
+    /// guarantees this from the declared `Access`). The returned pointer must
+    /// not alias any reference another system can reach and is valid only while
+    /// no structural mutation runs.
     pub unsafe fn get_component_ptr_mut_by_id(
         &self,
         entity: Entity,
@@ -421,9 +411,8 @@ impl<'w> WorldAccess<'w> {
     ) -> Option<*mut u8> {
         #[cfg(debug_assertions)]
         assert_component_write(type_id);
-        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
-        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        let table = archetypes.get(archetype_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let table = self.world.archetypes().get(archetype_id);
         if !table.has_component(type_id) {
             return None;
         }
@@ -438,8 +427,8 @@ impl<'w> WorldAccess<'w> {
         unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
     }
 
-    /// Shared projection of the host component registry, for resolving component
-    /// names to ids without forming `&World`.
+    /// Shared projection of the host component registry for resolving component
+    /// names to ids.
     ///
     /// # Safety
     ///
@@ -447,12 +436,11 @@ impl<'w> WorldAccess<'w> {
     /// returned reference is held - guaranteed during a parallel dispatch
     /// window, where registration never runs.
     pub unsafe fn component_registry(&self) -> &'w ComponentRegistry {
-        unsafe { &*World::component_registry_raw(self.world) }
+        self.world.component_registry()
     }
 
     /// Resolve an authored UUID to its live entity through the world's
-    /// authored-id map, without forming `&World`. `None` when the UUID is not
-    /// assigned to any live entity.
+    /// authored-id map. `None` when the UUID is not assigned to any live entity.
     ///
     /// # Safety
     ///
@@ -462,8 +450,7 @@ impl<'w> WorldAccess<'w> {
     /// serializes against every such writer) reaches it soundly during a parallel
     /// dispatch window.
     pub unsafe fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
-        let map = unsafe { &*World::id_to_entity_raw(self.world) };
-        map.get(&id).copied()
+        self.world.lookup_by_id(id)
     }
 
     /// Validate a recursive clone using only shared storage projections.
@@ -474,15 +461,13 @@ impl<'w> WorldAccess<'w> {
     /// reference to the entity allocator, archetypes, or component registry may
     /// exist concurrently.
     pub unsafe fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
-        let archetypes = unsafe { self.archetypes() };
-        let registry = unsafe { self.component_registry() };
+        let archetypes = self.world.archetypes();
+        let registry = self.world.component_registry();
         let mut visited = std::collections::HashSet::from([source]);
         let mut stack = vec![source];
 
         while let Some(entity) = stack.pop() {
-            let Some((archetype_id, row)) =
-                (unsafe { World::entity_location_raw(self.world, entity) })
-            else {
+            let Some((archetype_id, row)) = self.world.entity_location(entity) else {
                 continue;
             };
             let table = archetypes.get(archetype_id);
@@ -532,9 +517,8 @@ impl<'w> WorldAccess<'w> {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Option<*mut u8> {
-        let (archetype_id, row) = unsafe { World::entity_location_raw(self.world, entity) }?;
-        let archetypes = unsafe { &*World::archetypes_raw(self.world) };
-        let table = archetypes.get(archetype_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let table = self.world.archetypes().get(archetype_id);
         if !table.has_component(type_id) {
             return None;
         }
@@ -544,11 +528,11 @@ impl<'w> WorldAccess<'w> {
     }
 }
 
-// SAFETY: `from_world` makes its caller responsible for preventing concurrent
-// use of copies across threads and for excluding other world references. The
-// other unsafe constructors likewise require caller-provided synchronization.
-unsafe impl Send for WorldAccess<'_> {}
-unsafe impl Sync for WorldAccess<'_> {}
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+const _: fn() = || {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<WorldAccess<'static>>();
+};
 
 #[cfg(test)]
 #[path = "world_access/tests.rs"]
