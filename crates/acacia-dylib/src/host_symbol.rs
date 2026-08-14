@@ -35,7 +35,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         if address.is_null() {
             return Ok(None);
         }
-        return Ok(Some(unsafe { std::mem::transmute_copy(&address) }));
+        Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
     }
     #[cfg(windows)]
     {
@@ -56,7 +56,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         if address.is_null() {
             return Ok(None);
         }
-        return Ok(Some(unsafe { std::mem::transmute_copy(&address) }));
+        Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
     }
     #[cfg(not(any(unix, windows)))]
     {

@@ -413,6 +413,7 @@ impl PreparedHostDestination {
             .open(&self.destination)
     }
 
+    #[cfg_attr(target_os = "linux", allow(clippy::unnecessary_cast))]
     pub(super) fn remove_created_file_if_same(&self, created: &File) {
         #[cfg(unix)]
         {
@@ -453,9 +454,7 @@ impl PreparedHostDestination {
             let _ = unsafe { libc::unlinkat(self.directory_file.as_raw_fd(), name.as_ptr(), 0) };
         }
         #[cfg(not(unix))]
-        {
-            let _ = created;
-        }
+        let _ = created;
     }
 
     fn validate_directory_binding(&self) -> Result<(), ExecutableHostError> {

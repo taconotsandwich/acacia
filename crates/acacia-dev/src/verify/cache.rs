@@ -231,7 +231,7 @@ fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> 
         "list Git-visible source inputs",
         "Git-visible source path is not UTF-8",
         |command| run_captured_command(command, None, VERIFIER_HELPER_TIMEOUT),
-        |relative| Some(relative),
+        Some,
     )?;
 
     let mut hasher = Sha256::new();

@@ -6,7 +6,7 @@ use acacia_input::raw::touch::MAX_FINGERS;
 use acacia_input::types::{ActionValue, ControlBindingKind};
 use winit::keyboard::KeyCode;
 
-const KEYBOARD_CONTROLS: &[(KeyCode, &'static str, &'static str)] = &[
+const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
     (KeyCode::Space, "Space", "Space"),
     (KeyCode::Enter, "Enter", "Enter"),
     (KeyCode::Escape, "Escape", "Escape"),
@@ -129,7 +129,7 @@ impl WinitInputProvider {
 fn keyboard_controls() -> Vec<ControlInfo> {
     KEYBOARD_CONTROLS
         .iter()
-        .map(|(_, _, name)| ControlInfo::new(*name, ControlBindingKind::Button))
+        .map(|(_, _, name)| ControlInfo::new(name, ControlBindingKind::Button))
         .collect()
 }
 

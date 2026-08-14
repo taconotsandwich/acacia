@@ -418,8 +418,8 @@ mod tests {
             cloth.particles[3].position.distance(rest_positions[3]) < initial_distance,
             "the folded vertex should move toward its flat rest position"
         );
-        for index in 0..3 {
-            assert_eq!(cloth.particles[index].position, rest_positions[index]);
+        for (particle, rest) in cloth.particles.iter().zip(&rest_positions).take(3) {
+            assert_eq!(particle.position, *rest);
         }
     }
 

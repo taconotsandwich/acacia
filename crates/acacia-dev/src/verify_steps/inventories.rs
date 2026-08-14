@@ -278,9 +278,9 @@ fn parse_section_key(
         ));
     }
     let package = fields[1];
-    if !valid_crate_name(package)
-        && !(fields[2] == DOTNET_TARGET_KEY && valid_dotnet_project_name(package))
-    {
+    let package_is_valid = valid_crate_name(package)
+        || (fields[2] == DOTNET_TARGET_KEY && valid_dotnet_project_name(package));
+    if !package_is_valid {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid package `{package}`"
         ));
