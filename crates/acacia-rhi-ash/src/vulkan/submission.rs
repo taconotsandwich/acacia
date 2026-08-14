@@ -7,6 +7,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
+    barriers::validate_render_pass_hazards,
     device::{lock, VulkanDevice},
     error::backend_error,
     recording::record_submission,
@@ -70,6 +71,7 @@ impl VulkanDevice {
         validate_supported(&submission)?;
         submission.validate(&self.adapter().capabilities, self)?;
         let plan = collect_access_plan(&submission, self)?;
+        validate_render_pass_hazards(&submission, &plan)?;
 
         // RhiDevice::submit acquires api_gate before entering this method. Holding that lock across
         // both lowering and vkQueueSubmit serializes concurrent callers, so barrier state updates

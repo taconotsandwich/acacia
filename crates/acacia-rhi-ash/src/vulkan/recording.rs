@@ -7,7 +7,7 @@ use acacia_rhi::{
 use ash::vk;
 
 use super::{
-    barriers::{BarrierBatch, BarrierSchedule},
+    barriers::{render_operation_flags, BarrierBatch, BarrierSchedule},
     compute::ComputeRecorder,
     device::VulkanDevice,
     error::backend_error,
@@ -203,15 +203,6 @@ fn positioned_commands(submission: &OrderedSubmission) -> Vec<PositionedCommand<
     commands
 }
 
-fn render_operation_flags(submission: &OrderedSubmission) -> Vec<bool> {
-    submission
-        .packets
-        .iter()
-        .flat_map(|packet| &packet.operations)
-        .map(|operation| matches!(operation, FrameOperation::Render(_)))
-        .collect()
-}
-
 pub(super) fn barrier_recording_position(
     position: CommandPosition,
     render_operation: bool,
@@ -219,9 +210,9 @@ pub(super) fn barrier_recording_position(
     if !render_operation {
         return position;
     }
-    // A dynamic-rendering scope cannot contain these pipeline barriers. Hoisting every batch to
-    // the pass boundary makes the whole pass wait sooner than its later consumers require, so the
-    // choice over-synchronizes instead of leaving a batch after the access it protects.
+    // Submission validation rejects the unsafe case where a batch orders two commands within this
+    // pass. The remaining batches can be placed before dynamic rendering; this may make an external
+    // producer wait sooner, but cannot move a barrier ahead of an in-pass command it must order.
     CommandPosition {
         operation: position.operation,
         site: CommandSite::PassBegin,
