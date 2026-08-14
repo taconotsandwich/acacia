@@ -23,13 +23,12 @@ pub(super) fn collect_render_accesses(
     catalog: &dyn SubmissionCatalog,
     plan: &mut AccessPlan,
 ) -> RhiResult<()> {
-    collect_attachment_accesses(
+    collect_primary_attachment_accesses(
         CommandPosition {
             operation,
             site: CommandSite::PassBegin,
         },
         &packet.descriptor,
-        false,
         catalog,
         plan,
     )?;
@@ -195,13 +194,12 @@ pub(super) fn collect_render_accesses(
         }
     }
 
-    collect_attachment_accesses(
+    collect_resolve_target_accesses(
         CommandPosition {
             operation,
             site: CommandSite::PassEnd,
         },
         &packet.descriptor,
-        true,
         catalog,
         plan,
     )
@@ -302,10 +300,9 @@ fn push_counted_indirect(
     )
 }
 
-fn collect_attachment_accesses(
+fn collect_primary_attachment_accesses(
     position: CommandPosition,
     descriptor: &RenderPassDescriptor,
-    include_resolve_targets: bool,
     catalog: &dyn SubmissionCatalog,
     plan: &mut AccessPlan,
 ) -> RhiResult<()> {
@@ -322,19 +319,6 @@ fn collect_attachment_accesses(
             aspect: view.aspect,
             usage,
         });
-        if let Some(target) = attachment
-            .resolve_target
-            .filter(|_| include_resolve_targets)
-        {
-            let target = catalog.resolve_texture_view(target)?;
-            plan.textures.push(TextureAccess {
-                position,
-                texture: target.texture,
-                range: target.range,
-                aspect: target.aspect,
-                usage: TextureUse::ResolveDestination,
-            });
-        }
     }
     if let Some(attachment) = descriptor.depth_stencil_attachment {
         let view = catalog.resolve_texture_view(attachment.view)?;
@@ -369,11 +353,30 @@ fn collect_attachment_accesses(
             });
         }
     }
-    // Both boundaries describe the role held for the whole pass. Discard changes
-    // preservation after the pass, not that role.
-    //
     // `timestamp_writes` and `occlusion_query_set` name a query set, which is neither a
     // buffer nor a texture, so they contribute nothing here. The buffer a query set is
     // later resolved into is named by `TransferCommand::ResolveQuerySet` instead.
+    Ok(())
+}
+
+fn collect_resolve_target_accesses(
+    position: CommandPosition,
+    descriptor: &RenderPassDescriptor,
+    catalog: &dyn SubmissionCatalog,
+    plan: &mut AccessPlan,
+) -> RhiResult<()> {
+    for attachment in descriptor.color_attachments.iter().flatten() {
+        let Some(target) = attachment.resolve_target else {
+            continue;
+        };
+        let target = catalog.resolve_texture_view(target)?;
+        plan.textures.push(TextureAccess {
+            position,
+            texture: target.texture,
+            range: target.range,
+            aspect: target.aspect,
+            usage: TextureUse::ResolveDestination,
+        });
+    }
     Ok(())
 }

@@ -65,22 +65,13 @@ fn color_load_role_is_held_across_the_pass_regardless_of_store() {
         assert!(plan.buffers.is_empty());
         assert_eq!(
             plan.textures,
-            vec![
-                access(
-                    CommandSite::PassBegin,
-                    texture,
-                    range,
-                    TextureAspect::All,
-                    usage,
-                ),
-                access(
-                    CommandSite::PassEnd,
-                    texture,
-                    range,
-                    TextureAspect::All,
-                    usage,
-                ),
-            ],
+            vec![access(
+                CommandSite::PassBegin,
+                texture,
+                range,
+                TextureAspect::All,
+                usage,
+            )],
             "load {load:?}, store {store:?}",
         );
     }
@@ -143,13 +134,6 @@ fn resolve_target_is_written_only_at_pass_end() {
             ),
             access(
                 CommandSite::PassEnd,
-                source_texture,
-                source_range,
-                TextureAspect::All,
-                TextureUse::ColorAttachmentWrite,
-            ),
-            access(
-                CommandSite::PassEnd,
                 target_texture,
                 target_range,
                 TextureAspect::All,
@@ -160,25 +144,45 @@ fn resolve_target_is_written_only_at_pass_end() {
 }
 
 #[test]
-fn absent_depth_ops_leave_depth_read_only_while_stencil_is_writable() {
+fn color_and_depth_stencil_attachments_are_recorded_once_per_aspect() {
     let mut catalog = FakeCatalog::new();
-    let range = TextureSubresourceRange {
+    let color_range = TextureSubresourceRange {
+        base_mip_level: 0,
+        mip_level_count: 1,
+        base_array_layer: 1,
+        array_layer_count: 2,
+    };
+    let (color_texture, color_view) = add_view(
+        &mut catalog,
+        TextureFormat::Rgba8Unorm,
+        TextureAspect::All,
+        color_range,
+        1,
+    );
+    let depth_stencil_range = TextureSubresourceRange {
         base_mip_level: 0,
         mip_level_count: 1,
         base_array_layer: 3,
         array_layer_count: 2,
     };
-    let (texture, view) = add_view(
+    let (depth_stencil_texture, depth_stencil_view) = add_view(
         &mut catalog,
         TextureFormat::Depth24PlusStencil8,
         TextureAspect::All,
-        range,
+        depth_stencil_range,
         1,
     );
     let descriptor = render_pass_descriptor(
-        Vec::new(),
+        vec![Some(ColorAttachment {
+            view: color_view,
+            resolve_target: None,
+            ops: AttachmentOps {
+                load: LoadOp::Clear(Color::BLACK),
+                store: StoreOp::Store,
+            },
+        })],
         Some(DepthStencilAttachment {
-            view,
+            view: depth_stencil_view,
             depth_ops: None,
             stencil_ops: Some(AttachmentOps {
                 load: LoadOp::Load,
@@ -196,29 +200,22 @@ fn absent_depth_ops_leave_depth_read_only_while_stencil_is_writable() {
         vec![
             access(
                 CommandSite::PassBegin,
-                texture,
-                range,
+                color_texture,
+                color_range,
+                TextureAspect::All,
+                TextureUse::ColorAttachmentWrite,
+            ),
+            access(
+                CommandSite::PassBegin,
+                depth_stencil_texture,
+                depth_stencil_range,
                 TextureAspect::DepthOnly,
                 TextureUse::DepthStencilAttachmentReadOnly,
             ),
             access(
                 CommandSite::PassBegin,
-                texture,
-                range,
-                TextureAspect::StencilOnly,
-                TextureUse::DepthStencilAttachmentWrite,
-            ),
-            access(
-                CommandSite::PassEnd,
-                texture,
-                range,
-                TextureAspect::DepthOnly,
-                TextureUse::DepthStencilAttachmentReadOnly,
-            ),
-            access(
-                CommandSite::PassEnd,
-                texture,
-                range,
+                depth_stencil_texture,
+                depth_stencil_range,
                 TextureAspect::StencilOnly,
                 TextureUse::DepthStencilAttachmentWrite,
             ),
