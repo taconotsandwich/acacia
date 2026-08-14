@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Viewports;
 

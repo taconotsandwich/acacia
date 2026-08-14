@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Editor.Assets;
 

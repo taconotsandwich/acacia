@@ -3,6 +3,9 @@ using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Particles;
 using Acacia.Engine.Particles2D;
 using Acacia.Engine.Particles3D;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

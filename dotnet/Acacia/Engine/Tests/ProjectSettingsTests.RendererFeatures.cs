@@ -1,10 +1,12 @@
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Rendering3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 public partial class ProjectSettingsTests
 {
-
     [Fact]
     public void AcaciaRendererAsset2D_ValidateRejectsWorldUiWithoutDepth()
     {
@@ -28,7 +30,6 @@ public partial class ProjectSettingsTests
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP109" && d.Message.Contains("depth:depth", StringComparison.Ordinal));
     }
-
     [Fact]
     public void AcaciaRendererAsset3D_ValidateRejects2DOnlyFeature()
     {
@@ -44,7 +45,6 @@ public partial class ProjectSettingsTests
 
         Assert.Contains(s.Validate(), d => d.Code == "ACRP113" && d.Message.Contains("2D-only", StringComparison.Ordinal));
     }
-
     [Fact]
     public void AcaciaRendererAsset2D_ValidateRejects3DOnlyFeature()
     {

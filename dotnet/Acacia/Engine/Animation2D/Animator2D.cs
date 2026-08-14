@@ -1,3 +1,5 @@
+using Acacia.Engine.Rendering2D;
+
 namespace Acacia.Engine.Animation2D;
 
 /// <summary>
