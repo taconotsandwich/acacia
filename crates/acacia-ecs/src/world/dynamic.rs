@@ -1,5 +1,24 @@
 use super::*;
 
+pub(super) fn entity_location_in(
+    entities: &[EntityMeta],
+    next_index: &AtomicU32,
+    entity: Entity,
+) -> Option<(ArchetypeId, usize)> {
+    let index = entity.index() as usize;
+    if index >= entities.len() {
+        if entity.generation() == 1 && entity.index() < next_index.load(Ordering::Relaxed) {
+            return Some((ArchetypeId::EMPTY, u32::MAX as usize));
+        }
+        return None;
+    }
+    let meta = entities[index];
+    if !meta.alive || meta.generation != entity.generation() {
+        return None;
+    }
+    Some((meta.archetype_id, meta.row as usize))
+}
+
 impl World {
     // ------------------------------------------------------------------
     // Accessors
@@ -42,8 +61,8 @@ impl World {
         unsafe { std::ptr::addr_of!((*world).id_to_entity) }
     }
 
-    /// Locate an entity's `(archetype, row)` by reading only the `entities`
-    /// allocator field through a raw pointer, without forming `&World`.
+    /// Locate an entity's `(archetype, row)` by reading only the entity allocator
+    /// fields through a raw pointer, without forming `&World`.
     ///
     /// Returns `None` when the entity is dead (its generation does not match, or
     /// its index was never allocated). A live-but-only-reserved entity (not yet
@@ -53,23 +72,20 @@ impl World {
     /// # Safety
     ///
     /// `world` must point to a valid, initialized `World`. The caller must not
-    /// hold a mutable reference to the `entities` allocator field concurrently -
+    /// hold a mutable reference to the entity allocator fields concurrently -
     /// the declared-access runner guarantees this by declaring entity-allocator
     /// read access, which the scheduler serializes against any allocator writer.
     pub(crate) unsafe fn entity_location_raw(
         world: *const World,
         entity: Entity,
     ) -> Option<(ArchetypeId, usize)> {
-        let entities = unsafe { &*std::ptr::addr_of!((*world).entities) };
-        let index = entity.index() as usize;
-        if index >= entities.len() {
-            return None;
-        }
-        let meta = entities[index];
-        if !meta.alive || meta.generation != entity.generation() {
-            return None;
-        }
-        Some((meta.archetype_id, meta.row as usize))
+        let (entities, next_index) = unsafe {
+            (
+                &*std::ptr::addr_of!((*world).entities),
+                &*std::ptr::addr_of!((*world).next_index),
+            )
+        };
+        entity_location_in(entities, next_index, entity)
     }
 
     /// Return the raw `EntityMeta` for an entity (archetype id + row).

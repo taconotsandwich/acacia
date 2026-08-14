@@ -344,13 +344,7 @@ impl World {
 
     /// Check whether `entity` refers to a currently-alive entity.
     pub fn is_alive(&self, entity: Entity) -> bool {
-        let index = entity.index() as usize;
-        if index >= self.entities.len() {
-            return entity.generation() == 1
-                && entity.index() < self.next_index.load(Ordering::Relaxed);
-        }
-        let meta = self.entities[index];
-        meta.alive && meta.generation == entity.generation()
+        super::dynamic::entity_location_in(&self.entities, &self.next_index, entity).is_some()
     }
 
     pub(crate) fn is_despawning(&self, entity: Entity) -> bool {
