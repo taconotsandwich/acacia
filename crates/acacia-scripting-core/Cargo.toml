@@ -7,12 +7,7 @@ autobenches = false
 
 [features]
 default = []
-authoring = [
-    "managed",
-    "dep:acacia-asset",
-    "acacia-asset/authoring",
-    "dep:toml",
-]
+authoring = ["managed", "dep:toml"]
 managed-data = [
     "dep:serde",
     "dep:serde_json",
@@ -31,7 +26,6 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
-acacia-asset = { path = "../acacia-asset", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
@@ -47,7 +41,6 @@ tracing = { workspace = true, optional = true }
 xxhash-rust.workspace = true
 
 [dev-dependencies]
-acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
