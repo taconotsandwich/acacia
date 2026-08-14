@@ -649,10 +649,10 @@ verify::verify_steps::inventories::tests::rejects_unsorted_sections
 verify::verify_steps::inventories::tests::renders_the_text_a_shard_was_parsed_from
 verify::verify_steps::inventories::tests::routes_every_step_to_the_shard_that_owns_it
 verify::verify_steps::inventories::tests::separates_hosts_that_run_different_tests
-warnings::tests::clean_workspace_run_excludes_every_ratchet_crate
-warnings::tests::dirty_run_targets_ratchet_crates_with_their_features
+warnings::tests::editor_run_targets_every_editor_package_with_its_features
 warnings::tests::gated_target_features_project_every_required_features_target
-warnings::tests::ratchet_consts_are_non_empty
+warnings::tests::runtime_run_selects_every_runtime_package
+warnings::tests::warning_inventories_partition_the_workspace
 # fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu
 acceptance_artifacts::tests::artifact_commands_reject_positional_arguments
 acceptance_artifacts::tests::locked_wasm_bindgen_requires_one_exact_version
@@ -1270,10 +1270,10 @@ verify::verify_steps::inventories::tests::rejects_unsorted_sections
 verify::verify_steps::inventories::tests::renders_the_text_a_shard_was_parsed_from
 verify::verify_steps::inventories::tests::routes_every_step_to_the_shard_that_owns_it
 verify::verify_steps::inventories::tests::separates_hosts_that_run_different_tests
-warnings::tests::clean_workspace_run_excludes_every_ratchet_crate
-warnings::tests::dirty_run_targets_ratchet_crates_with_their_features
+warnings::tests::editor_run_targets_every_editor_package_with_its_features
 warnings::tests::gated_target_features_project_every_required_features_target
-warnings::tests::ratchet_consts_are_non_empty
+warnings::tests::runtime_run_selects_every_runtime_package
+warnings::tests::warning_inventories_partition_the_workspace
 # fast.dev-tests	acacia-dev	test:backend_conformance
 # fast.dev-tests	acacia-dev	test:dependency_contract
 api_desc_has_no_first_party_dependencies
