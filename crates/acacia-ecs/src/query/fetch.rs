@@ -3,6 +3,7 @@ use acacia_core::ComponentTypeId;
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
 use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
+use crate::column::{ColumnBorrow, ColumnBorrowMut};
 use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
@@ -59,7 +60,7 @@ pub unsafe trait ReadOnlyWorldQuery: WorldQuery {}
 // ---------------------------------------------------------------------------
 
 pub struct ReadFetch<'w, T> {
-    values: &'w [T],
+    values: ColumnBorrow<'w, [T]>,
     base_row: usize,
 }
 
@@ -78,7 +79,7 @@ unsafe impl<T: Component> WorldQuery for &T {
     unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
         ReadFetch {
             values: table
-                .typed_slice::<T>()
+                .borrow_typed_slice::<T>()
                 .expect("typed query resolved to a non-typed component column"),
             base_row: 0,
         }
@@ -104,6 +105,7 @@ unsafe impl<T: Component> WorldQuery for &T {
     fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
         fetch
             .values
+            .as_slice()
             .get(row - fetch.base_row)
             .expect("query row is outside its component slice")
     }
@@ -120,7 +122,7 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 /// to the component column has been established and owns one disjoint mutable
 /// slice; splitting it preserves that disjointness.
 pub struct WriteFetch<'w, T> {
-    values: &'w mut [T],
+    values: ColumnBorrowMut<'w, [T]>,
     next_row: usize,
     change_trackers: &'w ComponentChangeTrackers,
     write_cursor: ChangeCursor,
@@ -143,13 +145,9 @@ unsafe impl<T: Component> WorldQuery for &mut T {
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
         WriteFetch {
-            // SAFETY: `init_fetch`'s caller grants this fetch exclusive access
-            // to T and prevents structural mutation for the fetch lifetime.
-            values: unsafe {
-                &mut *table
-                    .typed_slice_mut_ptr::<T>()
-                    .expect("typed query resolved to a non-typed component column")
-            },
+            values: table
+                .borrow_typed_slice_mut::<T>()
+                .expect("typed query resolved to a non-typed component column"),
             next_row: 0,
             change_trackers,
             write_cursor,
@@ -182,12 +180,10 @@ unsafe impl<T: Component> WorldQuery for &mut T {
             row >= fetch.next_row,
             "query rows must increase monotonically"
         );
-        let remaining = std::mem::take(&mut fetch.values);
-        let (_, remaining) = remaining.split_at_mut(row - fetch.next_row);
-        let (value, tail) = remaining
-            .split_first_mut()
+        let value = fetch
+            .values
+            .take(row - fetch.next_row)
             .expect("query row is outside its component slice");
-        fetch.values = tail;
         fetch.next_row = row + 1;
         fetch.change_trackers.mark_changed(row, fetch.write_cursor);
         value
@@ -216,7 +212,7 @@ unsafe impl<T: Component> WorldQuery for Option<&T> {
         }
         Some(ReadFetch {
             values: table
-                .typed_slice::<T>()
+                .borrow_typed_slice::<T>()
                 .expect("typed query resolved to a non-typed component column"),
             base_row: 0,
         })
@@ -292,8 +288,13 @@ unsafe impl<T: Component> WorldQuery for Option<&mut T> {
 // Entity -- fetch the entity handle itself
 // ---------------------------------------------------------------------------
 
+pub struct EntityFetch<'w> {
+    values: &'w [acacia_core::Entity],
+    base_row: usize,
+}
+
 unsafe impl WorldQuery for acacia_core::Entity {
-    type Fetch<'w> = ReadFetch<'w, acacia_core::Entity>;
+    type Fetch<'w> = EntityFetch<'w>;
     type Item<'w> = acacia_core::Entity;
 
     fn update_access(_access: &mut Access) {}
@@ -303,7 +304,7 @@ unsafe impl WorldQuery for acacia_core::Entity {
     }
 
     unsafe fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        ReadFetch {
+        EntityFetch {
             values: table.entities(),
             base_row: 0,
         }
@@ -315,11 +316,11 @@ unsafe impl WorldQuery for acacia_core::Entity {
     ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
         let (left, right) = fetch.values.split_at(left_len);
         (
-            ReadFetch {
+            EntityFetch {
                 values: left,
                 base_row: fetch.base_row,
             },
-            ReadFetch {
+            EntityFetch {
                 values: right,
                 base_row: fetch.base_row + left_len,
             },

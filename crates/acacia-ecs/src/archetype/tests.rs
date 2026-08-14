@@ -73,6 +73,21 @@ fn push_and_read_row() {
     assert!((got_f32 - 2.72f32).abs() < f32::EPSILON);
 }
 
+#[test]
+#[should_panic(expected = "component column is already borrowed")]
+fn second_exclusive_column_borrow_panics() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
+
+    let _first = table
+        .borrow_typed_slice_mut::<u32>()
+        .expect("u32 column missing");
+    let _second = table
+        .borrow_typed_slice_mut::<u32>()
+        .expect("u32 column missing");
+}
+
 // --- swap_remove_preserves_data ---
 
 #[test]

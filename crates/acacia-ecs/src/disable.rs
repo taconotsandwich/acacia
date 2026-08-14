@@ -6,6 +6,7 @@ use acacia_derive::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::archetype::ArchetypeTable;
+use crate::column::ColumnBorrow;
 use crate::hierarchy::Children;
 use crate::query::access::Access;
 use crate::query::filter::QueryFilter;
@@ -28,7 +29,7 @@ pub struct DisabledByParent(pub bool);
 pub struct Active;
 
 pub struct ActiveFetch<'w> {
-    disabled_by_parent: Option<&'w [DisabledByParent]>,
+    disabled_by_parent: Option<ColumnBorrow<'w, [DisabledByParent]>>,
 }
 
 /// SAFETY: `Active` excludes authored-disabled archetypes and reads the
@@ -58,7 +59,7 @@ unsafe impl QueryFilter for Active {
         let disabled_by_parent = if table.has_component(ComponentTypeId::of::<DisabledByParent>()) {
             Some(
                 table
-                    .typed_slice::<DisabledByParent>()
+                    .borrow_typed_slice::<DisabledByParent>()
                     .expect("active filter resolved to a non-typed component column"),
             )
         } else {
@@ -72,7 +73,10 @@ unsafe impl QueryFilter for Active {
         row: usize,
         _read: crate::change_detection::ChangeRead,
     ) -> bool {
-        fetch.disabled_by_parent.is_none_or(|values| !values[row].0)
+        fetch
+            .disabled_by_parent
+            .as_ref()
+            .is_none_or(|values| !values[row].0)
     }
 }
 

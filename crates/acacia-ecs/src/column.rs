@@ -7,6 +7,11 @@ use acacia_core::ComponentTypeId;
 
 use crate::blob_vec::BlobVec;
 
+mod borrow;
+
+use borrow::ColumnBorrowState;
+pub(crate) use borrow::{ColumnBorrow, ColumnBorrowMut};
+
 mod sealed {
     pub trait Sealed {}
 }
@@ -340,18 +345,38 @@ impl OwnedColumn {
 
 pub(crate) struct ColumnCell {
     column: UnsafeCell<OwnedColumn>,
+    borrow_state: ColumnBorrowState,
 }
 
 impl ColumnCell {
     pub(crate) fn new(column: OwnedColumn) -> Self {
         Self {
             column: UnsafeCell::new(column),
+            borrow_state: ColumnBorrowState::new(),
         }
     }
 
+    pub(crate) fn borrow(&self) -> ColumnBorrow<'_, OwnedColumn> {
+        let token = self.borrow_state.acquire_shared();
+        ColumnBorrow::new(
+            // SAFETY: the shared borrow state excludes an exclusive projection.
+            unsafe { &*self.column.get() },
+            token,
+        )
+    }
+
+    pub(crate) fn borrow_mut(&self) -> ColumnBorrowMut<'_, OwnedColumn> {
+        let token = self.borrow_state.acquire_exclusive();
+        ColumnBorrowMut::new(
+            // SAFETY: the exclusive borrow state excludes every other projection.
+            unsafe { &mut *self.column.get() },
+            token,
+        )
+    }
+
     pub(crate) fn get(&self) -> &dyn ComponentColumn {
-        // SAFETY: safe callers only receive a shared projection. Mutating query
-        // projections are created from `as_ptr` under its contract.
+        // SAFETY: safe callers only receive a shared projection; scheduled
+        // mutation uses the checked borrow methods above.
         self.owned().get()
     }
 

@@ -5,7 +5,10 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
-use crate::column::{ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
+use crate::column::{
+    ColumnBorrow, ColumnBorrowMut, ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn,
+    TypedColumn,
+};
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -277,6 +280,19 @@ impl ArchetypeTable {
     }
 
     #[inline]
+    pub(crate) fn borrow_typed_slice<T: 'static>(&self) -> Option<ColumnBorrow<'_, [T]>> {
+        let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow();
+        Some(column.map(|column| {
+            column
+                .get()
+                .as_any()
+                .downcast_ref::<TypedColumn<T>>()
+                .expect("typed component id resolved to a non-typed column")
+                .as_slice()
+        }))
+    }
+
+    #[inline]
     pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<&[T]> {
         let column = self.columns.get(&type_id)?;
         Some(
@@ -302,21 +318,16 @@ impl ArchetypeTable {
             .map(TypedColumn::as_mut_slice)
     }
 
-    /// Resolve a statically typed column through a shared table projection.
-    ///
-    /// # Safety
-    ///
-    /// The caller must have exclusive scheduler access to `T` in this table
-    /// for the returned slice's lifetime.
     #[inline]
-    pub(crate) unsafe fn typed_slice_mut_ptr<T: 'static>(&self) -> Option<*mut [T]> {
-        let column = self.columns.get(&ComponentTypeId::of::<T>())?;
-        // SAFETY: the caller provides exclusive access to this component column.
-        let column = unsafe { (&mut *column.as_ptr()).get_mut() };
-        column
-            .as_any_mut()
-            .downcast_mut::<TypedColumn<T>>()
-            .map(|typed| typed.as_mut_slice() as *mut [T])
+    pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<ColumnBorrowMut<'_, [T]>> {
+        let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();
+        column.filter_map(|column| {
+            column
+                .get_mut()
+                .as_any_mut()
+                .downcast_mut::<TypedColumn<T>>()
+                .map(TypedColumn::as_mut_slice)
+        })
     }
 
     #[inline]
