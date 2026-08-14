@@ -10,7 +10,7 @@ fn reserve_entity_requires_declared_allocator_write_access() {
     // SAFETY: this test keeps the capability on this thread and does not
     // access `world` before the capability's final use.
     let cell = unsafe { WorldAccess::from_world(&mut world) };
-    let _ = unsafe { cell.reserve_entity() };
+    let _ = cell.reserve_entity();
 }
 
 #[cfg(debug_assertions)]
@@ -24,7 +24,7 @@ fn reserve_entity_allows_declared_allocator_write_access() {
     // SAFETY: this test keeps the capability on this thread and does not
     // access `world` before the capability's final use.
     let cell = unsafe { WorldAccess::from_world(&mut world) };
-    let entity = unsafe { cell.reserve_entity() };
+    let entity = cell.reserve_entity();
     assert!(world.is_alive(entity));
 }
 
@@ -39,7 +39,7 @@ fn reserve_entity_requires_declared_structural_allocation_write_access() {
     // SAFETY: this test keeps the capability on this thread and does not
     // access `world` before the capability's final use.
     let cell = unsafe { WorldAccess::from_world(&mut world) };
-    let _ = unsafe { cell.reserve_entity() };
+    let _ = cell.reserve_entity();
 }
 
 #[test]

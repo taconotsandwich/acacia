@@ -1,4 +1,5 @@
 use std::marker::PhantomData;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
@@ -173,6 +174,7 @@ fn assert_world_structural_allocation_write() {
 #[derive(Copy, Clone)]
 pub struct WorldAccess<'w> {
     world: *mut World,
+    reservation_cursor: &'w AtomicU32,
     _marker: PhantomData<&'w World>,
 }
 
@@ -208,8 +210,10 @@ impl<'w> WorldAccess<'w> {
     /// unsafe { WorldAccess::from_world(&mut world) };
     /// ```
     pub unsafe fn from_world(world: &'w mut World) -> Self {
+        let world_ptr = world as *mut World;
         Self {
-            world: world as *mut World,
+            world: world_ptr,
+            reservation_cursor: world.reservation_cursor(),
             _marker: PhantomData,
         }
     }
@@ -226,23 +230,20 @@ impl<'w> WorldAccess<'w> {
     ) -> R {
         operation(Self {
             world,
+            reservation_cursor: (*world).reservation_cursor(),
             _marker: PhantomData,
         })
     }
 
-    /// Reserve an entity handle without creating `&mut World`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no other reference to the entity allocator
-    /// fields (`entities`, `free_list`, `alive_count`) exists concurrently.
-    pub unsafe fn reserve_entity(&self) -> Entity {
+    /// Reserve a fresh entity handle through the world's atomic index cursor.
+    pub fn reserve_entity(&self) -> Entity {
         #[cfg(debug_assertions)]
         {
             assert_entity_allocator_write();
             assert_world_structural_allocation_write();
         }
-        World::reserve_entity_raw(self.world)
+        let index = self.reservation_cursor.fetch_add(1, Ordering::Relaxed);
+        Entity::new(index, 1)
     }
 
     /// Get a shared reference to the archetype storage.

@@ -30,6 +30,7 @@ impl CommandQueue {
     /// Uses a drop guard to ensure that if a command panics, remaining commands
     /// are preserved in the queue rather than being lost.
     pub fn apply(&mut self, world: &mut World) -> bool {
+        world.materialize_reserved();
         if self.commands.is_empty() {
             return false;
         }
@@ -127,12 +128,10 @@ impl<'a> Commands<'a> {
         self.queue.push(command);
     }
 
-    /// Reserve an entity handle immediately (allocates index+generation from
-    /// freelist), but defer archetype insertion to flush.
+    /// Reserve a fresh entity handle immediately, but defer archetype insertion
+    /// to flush.
     pub fn spawn_empty(&mut self) -> Entity {
-        // SAFETY: `Commands::new`'s caller guarantees that no other handle or
-        // reference mutates this world's entity allocator for this handle's lifetime.
-        let entity = unsafe { self.world.reserve_entity() };
+        let entity = self.world.reserve_entity();
         self.queue.push(SpawnCommand { entity });
         entity
     }
@@ -141,9 +140,7 @@ impl<'a> Commands<'a> {
     pub fn spawn<B: Bundle + Send + Sync>(&mut self, bundle: B) -> Entity {
         // The bundle insertion can place a reserved entity directly into its
         // final archetype, so it does not need a preceding SpawnCommand.
-        // SAFETY: `Commands::new`'s caller guarantees that no other handle or
-        // reference mutates this world's entity allocator for this handle's lifetime.
-        let entity = unsafe { self.world.reserve_entity() };
+        let entity = self.world.reserve_entity();
         self.queue.push(InsertBundleCommand { entity, bundle });
         entity
     }
@@ -159,9 +156,7 @@ impl<'a> Commands<'a> {
         let mut entries = Vec::with_capacity(bundles.len());
         let mut entities = Vec::with_capacity(bundles.len());
         for bundle in bundles {
-            // SAFETY: `Commands::new`'s caller guarantees that no other handle or
-            // reference mutates this world's entity allocator for this handle's lifetime.
-            let entity = unsafe { self.world.reserve_entity() };
+            let entity = self.world.reserve_entity();
             entries.push((entity, bundle));
             entities.push(entity);
         }

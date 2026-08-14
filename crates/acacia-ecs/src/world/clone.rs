@@ -150,6 +150,7 @@ impl World {
             entities: self.entities.clone(),
             free_list: self.free_list.clone(),
             alive_count: self.alive_count,
+            next_index: AtomicU32::new(self.next_index.load(Ordering::Relaxed)),
             entity_ids: self.entity_ids.clone(),
             id_to_entity: self.id_to_entity.clone(),
             archetypes: self.archetypes.clone_deep(),

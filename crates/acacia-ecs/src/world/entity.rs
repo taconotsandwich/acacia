@@ -11,6 +11,7 @@ impl World {
             entities: Vec::new(),
             free_list: Vec::new(),
             alive_count: 0,
+            next_index: AtomicU32::new(0),
             entity_ids: HashMap::new(),
             id_to_entity: HashMap::new(),
             archetypes,
@@ -68,6 +69,7 @@ impl World {
 
     /// Allocate a new entity. Recycled slots are reused via LIFO free-list.
     pub fn spawn(&mut self) -> Entity {
+        self.materialize_reserved();
         let entity = if let Some(index) = self.free_list.pop() {
             let meta = &mut self.entities[index as usize];
             // Generation was already bumped by despawn; reuse it.
@@ -76,7 +78,8 @@ impl World {
             meta.row = 0;
             Entity::new(index, meta.generation)
         } else {
-            let index = self.entities.len() as u32;
+            let index = self.next_index.fetch_add(1, Ordering::Relaxed);
+            debug_assert_eq!(index, self.entities.len() as u32);
             let meta = EntityMeta {
                 generation: 1,
                 alive: true,
@@ -107,6 +110,7 @@ impl World {
     /// so `is_alive(e)` returns true immediately. Archetype insertion
     /// happens when `flush_reserved_entity` is called.
     pub fn reserve_entity(&mut self) -> Entity {
+        self.materialize_reserved();
         let entity = if let Some(index) = self.free_list.pop() {
             let meta = &mut self.entities[index as usize];
             meta.alive = true;
@@ -114,7 +118,8 @@ impl World {
             meta.row = u32::MAX;
             Entity::new(index, meta.generation)
         } else {
-            let index = self.entities.len() as u32;
+            let index = self.next_index.fetch_add(1, Ordering::Relaxed);
+            debug_assert_eq!(index, self.entities.len() as u32);
             let meta = EntityMeta {
                 generation: 1,
                 alive: true,
@@ -134,6 +139,7 @@ impl World {
     /// observers must not see an attachment that was never committed.
     #[doc(hidden)]
     pub fn release_reserved_entity(&mut self, entity: Entity) -> bool {
+        self.materialize_reserved();
         if !self.is_alive(entity) {
             return false;
         }
@@ -153,46 +159,36 @@ impl World {
         true
     }
 
-    /// Reserve an entity handle via raw pointer, without creating `&mut World`.
-    ///
-    /// This accesses only the entity allocator fields (`entities`, `free_list`,
-    /// `alive_count`) through raw pointer field projection, avoiding the creation
-    /// of an intermediate `&mut World` reference.
-    ///
-    /// # Safety
-    ///
-    /// - `ptr` must point to a valid, initialized `World`.
-    /// - The caller must ensure no other reference to the entity allocator
-    ///   fields exists concurrently.
-    pub(crate) unsafe fn reserve_entity_raw(ptr: *mut World) -> Entity {
-        let free_list = &mut (*ptr).free_list;
-        let entities = &mut (*ptr).entities;
-        let alive_count = &mut (*ptr).alive_count;
+    pub(crate) fn reserve_entity_shared(&self) -> Entity {
+        let index = self.next_index.fetch_add(1, Ordering::Relaxed);
+        Entity::new(index, 1)
+    }
 
-        let entity = if let Some(index) = free_list.pop() {
-            let meta = &mut entities[index as usize];
-            meta.alive = true;
-            meta.archetype_id = ArchetypeId::EMPTY;
-            meta.row = u32::MAX;
-            Entity::new(index, meta.generation)
-        } else {
-            let index = entities.len() as u32;
-            let meta = EntityMeta {
+    pub(crate) fn reservation_cursor(&self) -> &AtomicU32 {
+        &self.next_index
+    }
+
+    pub(crate) fn materialize_reserved(&mut self) {
+        let target = *self.next_index.get_mut() as usize;
+        if self.entities.len() == target {
+            return;
+        }
+        debug_assert!(self.entities.len() < target);
+        while self.entities.len() < target {
+            self.entities.push(EntityMeta {
                 generation: 1,
                 alive: true,
                 archetype_id: ArchetypeId::EMPTY,
                 row: u32::MAX,
-            };
-            entities.push(meta);
-            Entity::new(index, 1)
-        };
-        *alive_count += 1;
-        entity
+            });
+            self.alive_count += 1;
+        }
     }
 
     /// Insert a previously reserved entity into the empty archetype.
     /// Called during a command flush. No-op if already flushed.
     pub fn flush_reserved_entity(&mut self, entity: Entity) {
+        self.materialize_reserved();
         if !self.is_alive(entity) {
             return;
         }
@@ -217,6 +213,7 @@ impl World {
     /// fire. Hooks cannot read the despawned entity's component data -- this is
     /// intentional per spec.
     pub fn despawn(&mut self, entity: Entity) -> bool {
+        self.materialize_reserved();
         if !self.is_alive(entity) {
             return false;
         }
@@ -354,7 +351,8 @@ impl World {
     pub fn is_alive(&self, entity: Entity) -> bool {
         let index = entity.index() as usize;
         if index >= self.entities.len() {
-            return false;
+            return entity.generation() == 1
+                && entity.index() < self.next_index.load(Ordering::Relaxed);
         }
         let meta = self.entities[index];
         meta.alive && meta.generation == entity.generation()
@@ -366,11 +364,12 @@ impl World {
 
     /// Return the number of live entities.
     pub fn alive_count(&self) -> u32 {
-        self.alive_count
+        self.alive_count + self.next_index.load(Ordering::Relaxed) - self.entities.len() as u32
     }
 
     /// Iterate over all currently-alive entities.
     pub fn all_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        let pending = self.entities.len() as u32..self.next_index.load(Ordering::Relaxed);
         self.entities
             .iter()
             .enumerate()
@@ -380,6 +379,7 @@ impl World {
                 }
                 Some(Entity::new(index as u32, meta.generation))
             })
+            .chain(pending.map(|index| Entity::new(index, 1)))
     }
 
     // ------------------------------------------------------------------

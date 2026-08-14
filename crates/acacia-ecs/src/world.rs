@@ -2,6 +2,7 @@ use std::alloc::Layout;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Deref;
 use std::ptr;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 use smallvec::SmallVec;
@@ -288,6 +289,8 @@ pub struct World {
     free_list: Vec<u32>,
     /// Total live entity count.
     alive_count: u32,
+    /// Single source of fresh entity indices, including pending reservations.
+    next_index: AtomicU32,
     /// Bidirectional Entity <-> EntityId (UUID) mapping.
     entity_ids: HashMap<Entity, Uuid>,
     id_to_entity: HashMap<Uuid, Entity>,
