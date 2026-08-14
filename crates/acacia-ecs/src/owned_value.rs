@@ -48,8 +48,9 @@ impl OwnedErasedValue {
 
         let mut value = Self::allocate(layout, drop_fn, Some(clone_fn));
         let clone_fn = value.clone_fn.expect("clone constructor stores clone glue");
-        // SAFETY: registry glue matches the row representation, `source`
-        // points to a live row, and `value` provides aligned destination storage.
+        // SAFETY: registry glue matches the row representation. `source` is a
+        // live column row allocated with the registered layout, so it has the
+        // registered alignment, and `value` provides aligned destination storage.
         unsafe { clone_fn(source.as_ptr(), value.data.as_ptr()) };
         value.initialized = true;
         value

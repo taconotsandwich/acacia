@@ -71,7 +71,6 @@ mod test_alloc {
 mod formal_safety_tests;
 
 pub mod archetype;
-pub mod blob_vec;
 mod borrow;
 pub mod change_detection;
 pub mod column;
