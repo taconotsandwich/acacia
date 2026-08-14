@@ -292,15 +292,6 @@ impl<'w> WorldAccess<'w> {
         unsafe { &*World::resources_raw(self.world) }
     }
 
-    /// Get an exclusive reference to the resource storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold any other reference to `Resources`.
-    pub unsafe fn resources_mut(&self) -> &'w mut Resources {
-        unsafe { &mut *World::resources_raw_mut(self.world) }
-    }
-
     /// Get a shared reference to the event storage.
     ///
     /// # Safety
@@ -308,15 +299,6 @@ impl<'w> WorldAccess<'w> {
     /// The caller must not hold a mutable reference to `Events`.
     pub unsafe fn events(&self) -> &'w Events {
         unsafe { &*World::events_raw(self.world) }
-    }
-
-    /// Get an exclusive reference to the event storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold any other reference to `Events`.
-    pub unsafe fn events_mut(&self) -> &'w mut Events {
-        unsafe { &mut *World::events_raw_mut(self.world) }
     }
 
     /// Read the world's current change-detection cursor.
