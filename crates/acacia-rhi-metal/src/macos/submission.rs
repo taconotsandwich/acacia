@@ -92,6 +92,13 @@ impl MetalDevice {
         }
         match source.value.storageMode() {
             MTLStorageMode::Shared => {
+                let progress = self.poll(PollMode::Poll)?;
+                if let Some(wait_for) = progress
+                    .latest_submitted
+                    .filter(|latest| *latest > request.after)
+                {
+                    self.poll(PollMode::WaitFor(wait_for))?;
+                }
                 return Ok(copy_buffer_bytes(&source, request.range.start, size));
             }
             MTLStorageMode::Managed => {
