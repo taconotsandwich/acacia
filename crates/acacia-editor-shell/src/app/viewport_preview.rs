@@ -432,9 +432,10 @@ pub(super) fn thumbnail_camera_node(parent: AssetId, min: [f32; 3], max: [f32; 3
 }
 
 /// A `DirectionalLight3D` keyed to the camera's view direction so the model's
-/// camera-facing faces are lit (the lit shader has no ambient term, so a
-/// front-lit key keeps the thumbnail from going black). Extra pitch tilts the
-/// key above the view axis for a little form. Ignored by unlit materials.
+/// camera-facing faces are lit. The 140,000 lux key is deliberately brighter
+/// than daylight (1.4x) because the lit shader has no ambient term, keeping the
+/// thumbnail from going black. Extra pitch tilts the key above the view axis for
+/// a little form. Ignored by unlit materials.
 pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
     let mut light = acacia_binary::Table::new();
     light.insert(
@@ -445,7 +446,10 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
             acacia_binary::Value::Float(1.0),
         ]),
     );
-    light.insert("intensity".to_string(), acacia_binary::Value::Float(1.4));
+    light.insert(
+        "intensity".to_string(),
+        acacia_binary::Value::Float(140000.0),
+    );
     light.insert("enabled".to_string(), acacia_binary::Value::Boolean(true));
     let mut components = acacia_binary::Table::new();
     components.insert(
