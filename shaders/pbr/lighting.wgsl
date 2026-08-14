@@ -628,7 +628,9 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     ambient = ambient * ao;
 #endif
 
-    var color = ambient + lo + emissive;
+    // Direct light is luminance, while probe irradiance must remain exposure-sensitive
+    // until environments declare a unit; only authored emissive is display-referred.
+    var color = ambient + lo + emissive * camera.inv_exposure;
 
 #ifdef HAS_VOLUMETRICS
     let vol = textureSample(volumetric_texture, volumetric_sampler, in.uv);
