@@ -8,6 +8,7 @@ const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-editor-shell/src/viewport/world_loading/canonical_fragment_tests.rs",
     "crates/acacia-editor-shell/src/viewport_world/app.rs",
     "crates/acacia-editor-shell/tests/viewport_render.rs",
+    "crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs",
     "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
     "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
     "crates/acacia-gpu/src/bind_group_store.rs",
@@ -76,6 +77,10 @@ const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
     ),
     (
         "crates/acacia-editor-shell/tests/viewport_render.rs",
+        "gpu.shell-viewport-model",
+    ),
+    (
+        "crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs",
         "gpu.shell-viewport-model",
     ),
     (
