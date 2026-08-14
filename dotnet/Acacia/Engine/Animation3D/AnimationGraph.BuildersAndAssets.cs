@@ -3,7 +3,7 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation3D;
 
 public sealed class AnimationBlendSpace1DBuilder
 {

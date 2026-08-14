@@ -2,6 +2,9 @@
 
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+using Acacia.Engine.Animation3D;
+#endif
 
 namespace Acacia.Engine;
 

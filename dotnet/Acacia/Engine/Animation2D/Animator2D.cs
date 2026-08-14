@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation2D;
 
 /// <summary>
 /// Controls frame-based 2D sprite animation playback on an entity.

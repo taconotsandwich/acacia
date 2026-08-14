@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation2D;
 
 /// <summary>A frame-based 2D sprite animation clip.</summary>
 /// <remarks>

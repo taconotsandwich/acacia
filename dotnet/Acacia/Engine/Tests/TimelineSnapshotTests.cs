@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Acacia.Engine.Animation;
 using Acacia.Engine.Timeline;
 using Xunit;
 

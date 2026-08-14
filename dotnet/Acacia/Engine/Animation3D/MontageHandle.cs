@@ -1,7 +1,7 @@
 #nullable enable
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation3D;
 
 /// <summary>
 /// Opaque handle to an active montage playback instance.

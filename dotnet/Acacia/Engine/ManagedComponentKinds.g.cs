@@ -112,7 +112,7 @@ internal static partial class ComponentRegistry
     static ComponentRegistry()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterNativeKind<Animator3D>(ManagedComponentKind.Animator3D);
+        RegisterNativeKind<global::Acacia.Engine.Animation3D.Animator3D>(ManagedComponentKind.Animator3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterNativeKind<AudioSource3D>(ManagedComponentKind.AudioSource3D);
@@ -218,7 +218,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        RegisterNativeKind<Animator2D>(ManagedComponentKind.Animator2D);
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.Animator2D>(ManagedComponentKind.Animator2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
@@ -356,7 +356,7 @@ internal static partial class ComponentRegistry
         return kind switch
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-            ManagedComponentKind.Animator3D => new Animator3D(entityRef),
+            ManagedComponentKind.Animator3D => new global::Acacia.Engine.Animation3D.Animator3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
             ManagedComponentKind.AudioSource3D => new AudioSource3D(entityRef),
@@ -462,7 +462,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-            ManagedComponentKind.Animator2D => new Animator2D(entityRef),
+            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),

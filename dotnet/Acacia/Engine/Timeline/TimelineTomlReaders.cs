@@ -1,5 +1,6 @@
 #if ACACIA_EDITOR
 using System.Numerics;
+using Acacia.Engine.Animation;
 
 namespace Acacia.Engine.Timeline;
 

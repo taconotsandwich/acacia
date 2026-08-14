@@ -252,6 +252,8 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Animation2D;
+            using Acacia.Engine.Animation3D;
 
             namespace MyGame
             {

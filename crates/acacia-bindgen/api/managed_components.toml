@@ -1,7 +1,7 @@
 [[managed_components]]
 id = 0
 name = "Animator3D"
-csharp_type = "Animator3D"
+csharp_type = "global::Acacia.Engine.Animation3D.Animator3D"
 rust_probe = "world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()"
 
 [[managed_components]]
@@ -169,7 +169,7 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 [[managed_components]]
 id = 36
 name = "Animator2D"
-csharp_type = "Animator2D"
+csharp_type = "global::Acacia.Engine.Animation2D.Animator2D"
 rust_probe = "world.get_component::<acacia_animation2d::Animator2D>(entity).is_some()"
 
 [[managed_components]]

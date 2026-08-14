@@ -1,3 +1,10 @@
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+using Acacia.Engine.Animation2D;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+using Acacia.Engine.Animation3D;
+#endif
+
 namespace Acacia.Engine;
 
 /// <summary>Provides static methods for loading and managing assets.</summary>

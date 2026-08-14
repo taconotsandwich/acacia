@@ -3,7 +3,7 @@ using System;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation3D;
 
 /// <summary>FFI-safe montage handle matching Rust FfiMontageHandle layout.</summary>
 [StructLayout(LayoutKind.Sequential)]

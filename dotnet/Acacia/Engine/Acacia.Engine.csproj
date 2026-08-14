@@ -91,11 +91,11 @@
     <Compile Remove="AudioVoice.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))">
-    <Compile Remove="AnimationCurve.cs" />
-    <Compile Remove="AnimationGraph*.cs" />
-    <Compile Remove="Animator3D.cs" />
-    <Compile Remove="MontageHandle.cs" />
-    <Compile Remove="RootMotionMode.cs" />
+    <Compile Remove="Animation/AnimationCurve.cs" />
+    <Compile Remove="Animation3D/AnimationGraph*.cs" />
+    <Compile Remove="Animation3D/Animator3D.cs" />
+    <Compile Remove="Animation3D/MontageHandle.cs" />
+    <Compile Remove="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA'))">
     <Compile Remove="Cameras/AnimationCurve.cs" />
@@ -132,8 +132,8 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D'))">
     <Compile Remove="AcaciaRenderPipeline.RendererTypes2D.cs" />
-    <Compile Remove="AnimationClip2D.cs" />
-    <Compile Remove="Animator2D.cs" />
+    <Compile Remove="Animation2D/AnimationClip2D.cs" />
+    <Compile Remove="Animation2D/Animator2D.cs" />
     <Compile Remove="Cameras2D/**/*.cs" />
     <Compile Remove="Sprite.cs" />
     <Compile Remove="SpriteRenderer2D.cs" />

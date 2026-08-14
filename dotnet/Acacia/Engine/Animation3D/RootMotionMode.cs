@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation3D;
 
 /// <summary>How root motion is applied to the entity.</summary>
 public enum RootMotionMode : byte

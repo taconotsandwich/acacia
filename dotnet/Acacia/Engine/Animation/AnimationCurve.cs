@@ -1,7 +1,7 @@
 #nullable enable
 using System.Numerics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Animation;
 
 /// <summary>
 /// How to interpolate between keyframes in an <see cref="AnimationCurve{T}"/>.
