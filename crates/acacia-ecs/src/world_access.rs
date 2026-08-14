@@ -179,35 +179,14 @@ pub struct WorldAccess<'w> {
 impl<'w> WorldAccess<'w> {
     /// Mint a capability from exclusive world access.
     ///
-    /// Every projection that can create references remains unsafe and carries
-    /// its own non-aliasing contract.
-    ///
-    /// # Safety
-    ///
-    /// The returned capability, and every copy of it, must be used only within
-    /// a region where no other reference to the same `World` exists. Copies
-    /// must not be used concurrently from multiple threads.
-    ///
-    /// The compiling example keeps the `compile_fail` assertion honest: API
-    /// drift must break the pair instead of making the negative case pass.
-    ///
-    /// ```compile_fail
+    /// ```
     /// use acacia_ecs::world::World;
     /// use acacia_ecs::world_access::WorldAccess;
     ///
     /// let mut world = World::new();
     /// WorldAccess::from_world(&mut world);
     /// ```
-    ///
-    /// ```
-    /// use acacia_ecs::world::World;
-    /// use acacia_ecs::world_access::WorldAccess;
-    ///
-    /// let mut world = World::new();
-    /// // SAFETY: no other reference to `world` exists, and the capability is not used or copied.
-    /// unsafe { WorldAccess::from_world(&mut world) };
-    /// ```
-    pub unsafe fn from_world(world: &'w mut World) -> Self {
+    pub fn from_world(world: &'w mut World) -> Self {
         Self { world }
     }
 
@@ -241,71 +220,41 @@ impl<'w> WorldAccess<'w> {
     }
 
     /// Get a shared reference to the archetype storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to the `Archetypes`.
-    pub unsafe fn archetypes(&self) -> &'w Archetypes {
+    pub fn archetypes(&self) -> &'w Archetypes {
         self.world.archetypes()
     }
 
     /// Get a shared reference to a resource, if present.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to the same resource.
-    pub unsafe fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
+    pub fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_read::<R>();
         self.world.resources().borrow::<R>()
     }
 
     /// Get an exclusive reference to a resource, if present.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold any other reference to the same resource.
-    pub unsafe fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
+    pub fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_write::<R>();
         self.world.resources().borrow_mut::<R>()
     }
 
     /// Get a shared reference to the resource storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to `Resources`.
-    pub unsafe fn resources(&self) -> &'w Resources {
+    pub fn resources(&self) -> &'w Resources {
         self.world.resources()
     }
 
     /// Get a shared reference to the event storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to `Events`.
-    pub unsafe fn events(&self) -> &'w Events {
+    pub fn events(&self) -> &'w Events {
         self.world.events()
     }
 
     /// Read the world's current change-detection cursor.
-    ///
-    /// # Safety
-    ///
-    /// The caller must use the cursor only within the scheduler-authorized
-    /// access scope represented by this capability.
-    pub unsafe fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
+    pub fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
         self.world.change_cursor()
     }
 
     /// Read the change-detection cursor for the next tick.
-    ///
-    /// # Safety
-    ///
-    /// The caller must advance the cursor only within a scheduler-authorized
-    /// write projection whose component column remains structurally stable.
-    pub unsafe fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
+    pub fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
         self.world.next_change_cursor()
     }
 
@@ -320,23 +269,12 @@ impl<'w> WorldAccess<'w> {
 
     /// Whether `entity` refers to a currently-live entity, reading only the
     /// entity allocator field.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to the entity allocator
-    /// fields concurrently (declare entity-allocator read access so the
-    /// scheduler serializes this against any allocator writer).
-    pub unsafe fn is_alive(&self, entity: Entity) -> bool {
+    pub fn is_alive(&self, entity: Entity) -> bool {
         self.world.entity_location(entity).is_some()
     }
 
     /// Whether `entity` carries a component of `type_id`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must have declared read access to `type_id` and must not hold
-    /// a mutable reference to the entity allocator or that column concurrently.
-    pub unsafe fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
+    pub fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
         let Some((archetype_id, _)) = self.world.entity_location(entity) else {
@@ -350,13 +288,8 @@ impl<'w> WorldAccess<'w> {
 
     /// Shared typed component reference, or `None` if the entity is dead or lacks
     /// the component. The reference is projected directly from typed column storage.
-    ///
-    /// # Safety
-    ///
-    /// The caller must have declared read access to `T`, and must not hold a
-    /// mutable reference to that column or the entity allocator concurrently. The
     /// returned reference is valid only while no structural mutation runs.
-    pub unsafe fn get_component<T: 'static>(&self, entity: Entity) -> Option<&'w T> {
+    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<&'w T> {
         let type_id = ComponentTypeId::of::<T>();
         #[cfg(debug_assertions)]
         assert_component_read(type_id);
@@ -420,7 +353,7 @@ impl<'w> WorldAccess<'w> {
         // mirroring the exclusive `World::get_component_ptr_mut_by_id` path but
         // via the shared-`&self` `mark_changed`, which is safe under concurrent
         // disjoint writers.
-        let cursor = unsafe { self.next_change_cursor() };
+        let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
         // SAFETY: declared write access grants this dispatch exclusive access
         // to the column, and structural mutation is serialized against it.
@@ -429,38 +362,18 @@ impl<'w> WorldAccess<'w> {
 
     /// Shared projection of the host component registry for resolving component
     /// names to ids.
-    ///
-    /// # Safety
-    ///
-    /// The registry must not be mutated (no component registration) while the
-    /// returned reference is held - guaranteed during a parallel dispatch
-    /// window, where registration never runs.
-    pub unsafe fn component_registry(&self) -> &'w ComponentRegistry {
+    pub fn component_registry(&self) -> &'w ComponentRegistry {
         self.world.component_registry()
     }
 
     /// Resolve an authored UUID to its live entity through the world's
     /// authored-id map. `None` when the UUID is not assigned to any live entity.
-    ///
-    /// # Safety
-    ///
-    /// The caller must not hold a mutable reference to the `id_to_entity` field
-    /// concurrently. The map is mutated only by structural writers, so a caller
-    /// that declares world-structural-allocation read (which the scheduler
-    /// serializes against every such writer) reaches it soundly during a parallel
-    /// dispatch window.
-    pub unsafe fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
+    pub fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
         self.world.lookup_by_id(id)
     }
 
     /// Validate a recursive clone using only shared storage projections.
-    ///
-    /// # Safety
-    ///
-    /// The world must remain structurally stable for the call. No mutable
-    /// reference to the entity allocator, archetypes, or component registry may
-    /// exist concurrently.
-    pub unsafe fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
+    pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
         let archetypes = self.world.archetypes();
         let registry = self.world.component_registry();
         let mut visited = std::collections::HashSet::from([source]);
@@ -522,7 +435,7 @@ impl<'w> WorldAccess<'w> {
         if !table.has_component(type_id) {
             return None;
         }
-        let cursor = unsafe { self.next_change_cursor() };
+        let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
         unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
     }

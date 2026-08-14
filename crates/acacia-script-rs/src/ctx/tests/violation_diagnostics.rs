@@ -51,9 +51,7 @@ fn undeclared_component_read_names_the_component_and_fix_verbatim() {
     access.add_component_read(pos);
     let seams = ScriptSeams::default();
 
-    // SAFETY: the declared context is the only user of `world`, remains on
-    // this thread, and is dropped before `world` is accessed again.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     // SAFETY: `cell` wraps the live `world`; `access` and `seams` outlive
     // `ctx`, and nothing else touches `world` while the cell is held.
     let ctx = unsafe {
@@ -91,9 +89,7 @@ fn undeclared_component_write_names_the_write_clause_verbatim() {
     let mut access = Access::new();
     access.add_component_read(pos);
     let seams = ScriptSeams::default();
-    // SAFETY: the declared context is the only user of `world`, remains on
-    // this thread, and is dropped before `world` is accessed again.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let mut ctx = unsafe {
         ScriptCtx::new_declared(
             entity,
@@ -127,9 +123,7 @@ fn declared_instantiate_raises_the_structural_violation_with_guidance() {
 
     let access = Access::new();
     let seams = ScriptSeams::default();
-    // SAFETY: the declared context is the only user of `world`, remains on
-    // this thread, and is dropped before `world` is accessed again.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let mut ctx = unsafe {
         ScriptCtx::new_declared(
             entity,

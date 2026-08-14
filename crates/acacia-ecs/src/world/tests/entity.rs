@@ -366,9 +366,7 @@ fn flush_reserved_entity_double_call_is_noop() {
 fn pending_shared_reservation_is_visible_to_entity_readers() {
     let mut world = World::new();
     let entity = {
-        // SAFETY: this test keeps the capability on this thread and does not
-        // access `world` before the capability's final use.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         cell.reserve_entity()
     };
 
@@ -382,9 +380,7 @@ fn pending_shared_reservation_is_visible_to_entity_readers() {
 fn pending_shared_reservation_flushes_like_mutable_reservation() {
     let mut shared_world = World::new();
     let shared_entity = {
-        // SAFETY: this test keeps the capability on this thread and does not
-        // access `shared_world` before the capability's final use.
-        let cell = unsafe { WorldAccess::from_world(&mut shared_world) };
+        let cell = WorldAccess::from_world(&mut shared_world);
         cell.reserve_entity()
     };
     shared_world.flush_reserved_entity(shared_entity);
@@ -411,9 +407,7 @@ fn shared_reservation_does_not_recycle_freed_index() {
     assert!(world.despawn(freed));
 
     let shared = {
-        // SAFETY: this test keeps the capability on this thread and does not
-        // access `world` before the capability's final use.
-        let cell = unsafe { WorldAccess::from_world(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         cell.reserve_entity()
     };
 

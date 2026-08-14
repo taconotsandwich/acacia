@@ -187,11 +187,9 @@ fn spawn_invisible_until_flush() {
     let mut queue = CommandQueue::new();
 
     let entity = {
+        let cell = WorldAccess::from_world(&mut world);
         // SAFETY: this command scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe {
-            let cell = WorldAccess::from_world(&mut world);
-            Commands::new(&mut queue, cell)
-        };
+        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
         let e = cmds.spawn_empty();
         cmds.insert(
             e,

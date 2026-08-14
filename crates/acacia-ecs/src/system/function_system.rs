@@ -19,9 +19,7 @@ pub trait System: Send + Sync {
 
     /// Run the system with exclusive world access.
     fn run(&mut self, world: &mut World) {
-        // SAFETY: `run` holds exclusive world access and keeps the capability
-        // on this thread for the duration of this single system invocation.
-        let cell = unsafe { WorldAccess::from_world(world) };
+        let cell = WorldAccess::from_world(world);
         // SAFETY: exclusive world access guarantees no other system can access
         // the same data while this invocation runs.
         unsafe { self.run_unsafe(cell) };

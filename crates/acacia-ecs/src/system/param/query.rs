@@ -137,10 +137,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     where
         'w: 'q,
     {
-        // SAFETY: the scheduler has verified that our access is non-conflicting.
-        // &mut self guarantees no aliasing between mutable iterators created
-        // from this query value.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
         // SAFETY: this `Query` holds the scheduler-minted `WorldAccess` for
         // `Q` and `F`, `&mut self` excludes a second mutable iterator, and its
@@ -161,9 +158,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        // SAFETY: this Query was created only after its declared access was
-        // granted, and `&mut self` prevents overlapping mutable iterations.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         // SAFETY: this `Query`'s `WorldAccess` capability grants the declared
         // `Q` and `F` access and excludes structural changes; `&mut self`
         // prevents overlapping mutable runs of its `QueryState` matches.
@@ -181,8 +176,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
 
 impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     pub fn iter(&self) -> QueryIter<'w, Q, F> {
-        // SAFETY: the scheduler has verified that our access is non-conflicting.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         // SAFETY: this `Query`'s scheduler-minted `WorldAccess` grants `Q` and
         // `F` their declared reads, `Q: ReadOnlyWorldQuery` prevents mutable
         // fetches, and `QueryState` checked every cached archetype ID.
@@ -212,9 +206,7 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        // SAFETY: this Query was created only after its declared read access
-        // was granted, and `Q: ReadOnlyWorldQuery` yields no mutable references.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         // SAFETY: this read-only `Query` retains its scheduler-issued
         // `WorldAccess` capability throughout the parallel scope, and its
         // cached tables came from `QueryState`'s `Q` and `F` match checks.
@@ -270,14 +262,11 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
     }
 
     unsafe fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        // SAFETY: we only read archetypes metadata, no component data.
-        state
-            .query_state
-            .update_archetypes(unsafe { world.archetypes() });
-        let through = unsafe { world.change_cursor() };
+        state.query_state.update_archetypes(world.archetypes());
+        let through = world.change_cursor();
         let read = ChangeRead::new(state.change_cursor.unwrap_or(ChangeCursor::START), through);
         let write_cursor = if state.writes_components {
-            unsafe { world.next_change_cursor() }
+            world.next_change_cursor()
         } else {
             ChangeCursor::START
         };

@@ -101,8 +101,7 @@ impl<'a> Commands<'a> {
     ///
     /// let mut world = World::new();
     /// let mut queue = CommandQueue::new();
-    /// // SAFETY: no other reference to `world` exists, and the capability remains local.
-    /// let access = unsafe { WorldAccess::from_world(&mut world) };
+    /// let access = WorldAccess::from_world(&mut world);
     /// Commands::new(&mut queue, access);
     /// ```
     ///
@@ -113,9 +112,9 @@ impl<'a> Commands<'a> {
     ///
     /// let mut world = World::new();
     /// let mut queue = CommandQueue::new();
+    /// let access = WorldAccess::from_world(&mut world);
     /// // SAFETY: this scope alone uses `world` and its entity allocator.
     /// unsafe {
-    ///     let access = WorldAccess::from_world(&mut world);
     ///     Commands::new(&mut queue, access);
     /// }
     /// ```

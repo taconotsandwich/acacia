@@ -100,11 +100,9 @@ fn occupancy_survives_reserved_bundle_command_clone_and_snapshot_paths() {
 
     let mut queue = CommandQueue::new();
     let queued = {
+        let cell = WorldAccess::from_world(&mut world);
         // SAFETY: this spawn scope alone uses `world` and its allocator until `commands` drops.
-        let mut commands = unsafe {
-            let cell = WorldAccess::from_world(&mut world);
-            Commands::new(&mut queue, cell)
-        };
+        let mut commands = unsafe { Commands::new(&mut queue, cell) };
         commands.spawn((OccupancyA(8), OccupancyB(9)))
     };
     assert!(world.is_alive(queued));

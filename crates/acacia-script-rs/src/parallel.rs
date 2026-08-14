@@ -283,11 +283,7 @@ impl DeclaredScriptNode {
         let mut transitions: Vec<(Entity, bool)> = Vec::new();
         let mut active: Vec<Entity> = Vec::new();
         {
-            // SAFETY: `NativeScriptStates` is declared readable in `self.access`
-            // (see `build_declared_node_access`), so no worker writes it during
-            // this parallel window - every writer is world-exclusive or applies at
-            // a barrier; `cell` wraps the live world.
-            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            let states = cell.get_resource::<NativeScriptStates>();
             for &entity in &column {
                 let enabled = states
                     .as_ref()
@@ -411,9 +407,7 @@ impl DeclaredScriptNode {
         // Resolve the eligible instances under one shared read of the lifecycle
         // table, done with before any callback runs.
         let due: Vec<Entity> = {
-            // SAFETY: `NativeScriptStates` is declared readable in `self.access`;
-            // see the same read in `run_update`.
-            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            let states = cell.get_resource::<NativeScriptStates>();
             active
                 .into_iter()
                 .filter(|entity| started.contains(entity))
@@ -453,10 +447,7 @@ impl DeclaredScriptNode {
     /// structural writer, so no table moves under the scan.
     unsafe fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
         let mut entities = Vec::new();
-        // SAFETY: a shared projection of the archetype set, immutable during the
-        // parallel window (declared structural read; a structural writer would be
-        // a serialized world-exclusive system).
-        let archetypes = unsafe { cell.archetypes() };
+        let archetypes = cell.archetypes();
         for table in archetypes.tables_iter() {
             if table.has_component(self.cid) {
                 entities.extend_from_slice(table.entities());
@@ -489,18 +480,16 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `self.access` declares `entity_allocator_read`
     /// and reads of `self.disabled_cid` / `self.dbp_cid`.
     unsafe fn is_active(&self, cell: WorldAccess<'_>, entity: Entity) -> bool {
-        // SAFETY: `entity_allocator_read` is declared, serializing against any
-        // allocator writer, so reading the allocator through the cell is sound.
-        if !unsafe { cell.is_alive(entity) } {
+        if !cell.is_alive(entity) {
             return false;
         }
-        // SAFETY: `disabled_cid` read is declared.
-        if unsafe { cell.has_component_by_id(entity, self.disabled_cid) } {
+        if cell.has_component_by_id(entity, self.disabled_cid) {
             return false;
         }
-        // SAFETY: the `DisabledByParent` read is declared and structural mutation
-        // is serialized against this node for the duration of the projection.
-        if unsafe { cell.get_component::<DisabledByParent>(entity) }.is_some_and(|gate| gate.0) {
+        if cell
+            .get_component::<DisabledByParent>(entity)
+            .is_some_and(|gate| gate.0)
+        {
             return false;
         }
         true
@@ -531,8 +520,7 @@ impl DeclaredScriptNode {
     /// `cell` wraps the live world; `entity_allocator_read` is declared.
     unsafe fn mark_all_started(&self, cell: WorldAccess<'_>, active: &[Entity]) {
         let mut started = self.lock_started();
-        // SAFETY: `entity_allocator_read` is declared (see `is_active`).
-        started.retain(|&e| unsafe { cell.is_alive(e) });
+        started.retain(|&e| cell.is_alive(e));
         started.extend(active.iter().copied());
     }
 

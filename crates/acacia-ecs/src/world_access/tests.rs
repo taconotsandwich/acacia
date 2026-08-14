@@ -7,9 +7,7 @@ fn reserve_entity_requires_declared_allocator_write_access() {
     let mut world = World::new();
     let access = Access::new();
     let _debug_scope = debug_access_scope(&access);
-    // SAFETY: this test keeps the capability on this thread and does not
-    // access `world` before the capability's final use.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let _ = cell.reserve_entity();
 }
 
@@ -21,9 +19,7 @@ fn reserve_entity_allows_declared_allocator_write_access() {
     access.add_entity_allocator_write();
     access.add_world_structural_allocation_write();
     let _debug_scope = debug_access_scope(&access);
-    // SAFETY: this test keeps the capability on this thread and does not
-    // access `world` before the capability's final use.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let entity = cell.reserve_entity();
     assert!(world.is_alive(entity));
 }
@@ -36,9 +32,7 @@ fn reserve_entity_requires_declared_structural_allocation_write_access() {
     let mut access = Access::new();
     access.add_entity_allocator_write();
     let _debug_scope = debug_access_scope(&access);
-    // SAFETY: this test keeps the capability on this thread and does not
-    // access `world` before the capability's final use.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let _ = cell.reserve_entity();
 }
 
@@ -63,13 +57,8 @@ fn get_component_projects_typed_storage() {
     #[cfg(debug_assertions)]
     let _debug_scope = debug_access_scope(&access);
 
-    // SAFETY: this test keeps the capability on this thread and does not
-    // access `world` before the capability's final use.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
-    assert_eq!(
-        unsafe { cell.get_component::<Position>(entity) },
-        Some(&Position(7))
-    );
+    let cell = WorldAccess::from_world(&mut world);
+    assert_eq!(cell.get_component::<Position>(entity), Some(&Position(7)));
 }
 
 #[test]
@@ -93,9 +82,7 @@ fn get_component_ptr_mut_projects_mutable_storage() {
     #[cfg(debug_assertions)]
     let _debug_scope = debug_access_scope(&access);
 
-    // SAFETY: this test keeps the capability on this thread and does not
-    // access `world` before the capability's final use.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     let ptr = unsafe {
         cell.get_component_ptr_mut_by_id(entity, ComponentTypeId::of::<Position>())
             .expect("position must exist")

@@ -45,9 +45,7 @@ impl PhaseExecutor {
         for index in 0..self.nodes.len() {
             match self.nodes[index].access_mode {
                 AccessMode::Declared => {
-                    // SAFETY: the sequential executor runs only this node while
-                    // the capability is live and never sends a copy to a worker.
-                    let cell = unsafe { WorldAccess::from_world(world) };
+                    let cell = WorldAccess::from_world(world);
                     run_native_node::<PROFILED>(&self.nodes[index], cell, &mut timings);
                 }
                 AccessMode::WorldExclusive => {
@@ -77,12 +75,7 @@ impl PhaseExecutor {
 
         while completed_count < node_count {
             let barrier = {
-                // SAFETY: the capability is derived from the live exclusive borrow
-                // held by this call. The dependency graph serializes conflicting
-                // projections among nodes in this segment, and the capability and
-                // every copy handed to a worker are dead before the segment scope
-                // returns and this borrow is reused.
-                let cell = unsafe { WorldAccess::from_world(&mut *world) };
+                let cell = WorldAccess::from_world(&mut *world);
                 let (sender, receiver) = mpsc::channel();
 
                 rayon::in_place_scope(|scope| {

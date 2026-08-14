@@ -43,9 +43,7 @@ fn declared_callback_context_rejects_its_own_script_row() {
     let mut access = Access::new();
     access.add_component_write(health_id);
     let seams = ScriptSeams::default();
-    // SAFETY: the declared context is the only user of `world`, remains on this
-    // thread, and is dropped before `world` is accessed again.
-    let cell = unsafe { WorldAccess::from_world(&mut world) };
+    let cell = WorldAccess::from_world(&mut world);
     // SAFETY: the world, access, seams, and cell remain live for the context.
     let mut ctx = unsafe {
         ScriptCtx::new_declared(

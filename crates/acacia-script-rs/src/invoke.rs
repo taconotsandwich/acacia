@@ -57,7 +57,7 @@ impl FrameTiming {
     /// `cell` must wrap the live world, and the caller must not hold a mutable
     /// borrow of [`TimeResource`] concurrently.
     pub(crate) unsafe fn read_cell(cell: WorldAccess<'_>) -> Self {
-        match unsafe { cell.get_resource::<TimeResource>() } {
+        match cell.get_resource::<TimeResource>() {
             Some(time) => Self::from_time(&time),
             None => Self::default(),
         }

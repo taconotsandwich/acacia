@@ -234,13 +234,13 @@ pub unsafe fn preflight_recursive_clone_cell(
     world: acacia_ecs::WorldAccess<'_>,
     source: Entity,
 ) -> StatusCode {
-    if !unsafe { world.is_alive(source) } {
+    if !world.is_alive(source) {
         let error = format!("cannot clone dead source entity {source:?}");
         record_command_failure(StatusCode::EntityDead, error);
         return StatusCode::EntityDead;
     }
 
-    let Some(blocker) = (unsafe { world.recursive_clone_blocker(source) }) else {
+    let Some(blocker) = world.recursive_clone_blocker(source) else {
         return StatusCode::Ok;
     };
     let error = format!(
