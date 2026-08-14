@@ -374,6 +374,9 @@ pub struct CurrentRenderCameraOutput {
     pub clears_color: bool,
     pub clears_depth: bool,
     pub draws_skybox: bool,
+    /// Multiplier applied to scene-referred luminance before tone mapping.
+    /// Cameras without photometric exposure use `1.0`.
+    pub exposure_multiplier: f32,
 }
 
 impl Resource for CurrentRenderCameraOutput {}

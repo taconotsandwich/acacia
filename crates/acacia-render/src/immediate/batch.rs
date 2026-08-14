@@ -39,4 +39,20 @@ impl ImmediatePrimitiveBatch {
         self.lines.clear();
         self.triangles.clear();
     }
+
+    pub(super) fn compensate_rgb_for_exposure(&mut self, exposure_multiplier: f32) {
+        if !exposure_multiplier.is_finite()
+            || exposure_multiplier <= 0.0
+            || exposure_multiplier == 1.0
+        {
+            return;
+        }
+
+        let scale = exposure_multiplier.recip();
+        for vertex in self.lines.iter_mut().chain(self.triangles.iter_mut()) {
+            for component in &mut vertex.color[..3] {
+                *component *= scale;
+            }
+        }
+    }
 }

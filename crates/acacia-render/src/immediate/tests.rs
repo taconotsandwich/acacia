@@ -3,13 +3,16 @@ use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
 use glam::{Mat4, Quat};
 
-use crate::camera::{CurrentRenderView, RenderViewSpace};
+use crate::camera::{
+    CameraClearMode, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
+};
 use crate::debug::compiled_pass_names;
 use crate::feature::RenderFeature;
 use crate::graph::RenderGraph;
 use crate::plugin::RenderCorePlugin;
 use crate::target_settings::RenderTargetSettings;
 
+use super::feature::depth_batch_for_camera;
 use super::{
     ImmediateDepthFeature, ImmediateDrawLayer, ImmediateDrawQueue, ImmediateOverlayFeature,
     ImmediateVertex,
@@ -22,6 +25,16 @@ fn world_view(space: RenderViewSpace) -> CurrentRenderView {
         view_projection: Mat4::IDENTITY,
         camera_rotation: Quat::IDENTITY,
         target_texture: None,
+    }
+}
+
+fn camera_output(exposure_multiplier: f32) -> CurrentRenderCameraOutput {
+    CurrentRenderCameraOutput {
+        clear_mode: CameraClearMode::SolidColor,
+        clears_color: true,
+        clears_depth: true,
+        draws_skybox: false,
+        exposure_multiplier,
     }
 }
 
@@ -112,6 +125,73 @@ fn features_register_on_opposite_sides_of_presentation() {
             "immediate_overlay",
         ]
     );
+}
+
+#[test]
+fn depth_feature_compensates_vertex_rgb_for_camera_exposure() {
+    let mut world = World::new();
+    world.insert_resource(world_view(RenderViewSpace::World3D));
+    world.insert_resource(RenderTargetSettings::default());
+    world.insert_resource(camera_output(0.25));
+    let mut queue = ImmediateDrawQueue::new();
+    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [0.25, 0.5, 0.75, 0.75]);
+    queue.push_triangle(
+        [0.0; 3],
+        [1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [1.0, 0.0, 0.25, 0.5],
+    );
+    world.insert_resource(queue);
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("scene", |builder| {
+        builder.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+        builder.write_depth("depth", acacia_gpu::TextureFormat::Depth32Float);
+    });
+    let pass_count = graph.pass_count();
+
+    ImmediateDepthFeature.build(&mut graph, &world);
+
+    assert_eq!(graph.pass_count(), pass_count + 1);
+    let batch = depth_batch_for_camera(&world).expect("depth batch should be prepared");
+    assert_eq!(
+        batch
+            .line_vertices()
+            .iter()
+            .map(|vertex| vertex.color)
+            .collect::<Vec<_>>(),
+        vec![[1.0, 2.0, 3.0, 0.75]; 2]
+    );
+    assert_eq!(
+        batch
+            .triangle_vertices()
+            .iter()
+            .map(|vertex| vertex.color)
+            .collect::<Vec<_>>(),
+        vec![[4.0, 0.0, 1.0, 0.5]; 3]
+    );
+}
+
+#[test]
+fn depth_exposure_compensation_ignores_unusable_multipliers() {
+    let mut world = World::new();
+    let mut queue = ImmediateDrawQueue::new();
+    queue.push_line([0.0; 3], [1.0, 0.0, 0.0], [0.25, 0.5, 0.75, 0.5]);
+    world.insert_resource(queue);
+    let original = world
+        .resource::<ImmediateDrawQueue>()
+        .batch(ImmediateDrawLayer::DepthTested)
+        .clone();
+
+    for exposure_multiplier in [0.0, -0.25, f32::NAN] {
+        world.insert_resource(camera_output(exposure_multiplier));
+
+        assert_eq!(
+            depth_batch_for_camera(&world).expect("depth batch should be prepared"),
+            original,
+            "multiplier {exposure_multiplier:?} should leave colors unchanged"
+        );
+    }
 }
 
 #[test]

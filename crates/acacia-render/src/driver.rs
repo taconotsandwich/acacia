@@ -23,6 +23,9 @@ pub struct RenderOutputDescriptor {
     pub color_clear: Option<acacia_gpu::api::Color>,
     pub clear_depth: bool,
     pub draws_skybox: bool,
+    /// Multiplier applied to scene-referred luminance before tone mapping.
+    /// Cameras without photometric exposure use `1.0`.
+    pub exposure_multiplier: f32,
     pub target_texture: Option<u64>,
     pub view: Option<CurrentRenderView>,
 }
@@ -37,6 +40,7 @@ impl Default for RenderOutputDescriptor {
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
             draws_skybox: false,
+            exposure_multiplier: 1.0,
             target_texture: None,
             view: None,
         }
@@ -100,6 +104,7 @@ impl RenderPipelineFrame<'_> {
             clears_color: color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_skybox: output.draws_skybox,
+            exposure_multiplier: output.exposure_multiplier,
         });
 
         let multiview_view_count = world

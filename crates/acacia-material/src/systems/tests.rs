@@ -303,6 +303,7 @@ fn camera_output_viewport_uses_physical_target_size() {
         color_clear: Some(acacia_gpu::api::Color::BLACK),
         clear_depth: true,
         draws_skybox: false,
+        exposure_multiplier: 1.0,
         target_texture: None,
     };
 
