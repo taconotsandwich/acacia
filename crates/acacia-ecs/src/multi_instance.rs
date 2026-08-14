@@ -1,9 +1,9 @@
 use std::collections::HashMap;
-use std::mem::ManuallyDrop;
 
 use acacia_core::{ComponentTypeId, Entity};
 
 use crate::column::{ColumnRegistration, OwnedColumn, TypedColumn};
+use crate::owned_value::OwnedErasedValue;
 
 /// Side-table storage for extra instances of multi-instance engine components.
 ///
@@ -32,7 +32,7 @@ impl MultiInstanceMap {
     }
 
     /// Register a component type for multi-instance use. Must be called before
-    /// `push_extra` for that type. Safe to call multiple times (idempotent).
+    /// inserting extras for that type. Safe to call multiple times (idempotent).
     pub(crate) fn register(&mut self, base_id: ComponentTypeId, registration: ColumnRegistration) {
         if let Some(existing) = self.registered.get(&base_id) {
             assert!(
@@ -59,32 +59,25 @@ impl MultiInstanceMap {
             "multi-instance component registration does not match value type"
         );
 
-        let value = ManuallyDrop::new(value);
-        let value_ptr = (&*value as *const T).cast::<u8>();
-        // SAFETY: the registration was verified for T above, and value's drop
-        // responsibility was released before ownership transfers into the map.
-        unsafe { self.push_extra(entity, base_id, value_ptr) }
+        let column = self
+            .storage
+            .entry((entity, base_id))
+            .or_insert_with(|| registration.create());
+        column.push_typed(value);
+        let bases = self.entity_index.entry(entity).or_default();
+        if !bases.contains(&base_id) {
+            bases.push(base_id);
+        }
+        column.len() - 1
     }
 
-    /// Push an extra instance for `entity`/`base_id`. Returns the extra index
-    /// (0-based among extras, i.e. the 2nd overall instance is extra 0).
-    ///
-    /// # Safety
-    ///
-    /// `data` must point to a valid, initialised value matching the layout
-    /// registered for `base_id`. It must not point into this map's component
-    /// storage because inserting may grow and relocate the destination. The
-    /// represented concrete type must be `Send + Sync + 'static`, and the registered
-    /// layout, drop function, and clone function must all be valid for it and
-    /// remain callable for every stored value's lifetime. For a non-`Copy`
-    /// representation, ownership transfers into this map; the source must not
-    /// be accessed or dropped after success or unwind and must not alias another
-    /// owned value.
-    pub unsafe fn push_extra(
+    /// Push an owned erased extra for `entity`/`base_id`. Returns the extra
+    /// index (0-based among extras, i.e. the 2nd overall instance is extra 0).
+    pub(crate) fn push_extra_erased(
         &mut self,
         entity: Entity,
         base_id: ComponentTypeId,
-        data: *const u8,
+        value: OwnedErasedValue,
     ) -> usize {
         let registration = self
             .registered
@@ -94,8 +87,13 @@ impl MultiInstanceMap {
             .storage
             .entry((entity, base_id))
             .or_insert_with(|| registration.create());
-        unsafe { column.push(data) };
-        // Update entity index.
+        value.transfer(|data| {
+            // SAFETY: `value` was constructed for this `base_id`'s registered
+            // layout and glue, `transfer` released its drop responsibility
+            // before this closure, and its staging allocation is distinct from
+            // the column's storage.
+            unsafe { column.push(data.as_ptr()) };
+        });
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
             bases.push(base_id);
@@ -283,6 +281,8 @@ mod tests {
     use std::alloc::Layout;
     use std::ptr;
 
+    use crate::owned_value::CloneFn;
+
     use super::*;
 
     fn entity(index: u32, gen: u32) -> Entity {
@@ -291,15 +291,27 @@ mod tests {
 
     fn drop_fn_for<T: 'static>() -> Option<unsafe fn(*mut u8)> {
         if std::mem::needs_drop::<T>() {
+            // SAFETY: the registered raw column invokes this glue only for an
+            // initialized `T` stored with `Layout::new::<T>()`.
             Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
         } else {
             None
         }
     }
 
+    #[repr(transparent)]
     #[derive(Debug, Clone, Copy, PartialEq)]
     struct TestComp {
         value: u32,
+    }
+
+    fn owned_test_comp(value: TestComp, clone_fn: Option<CloneFn>) -> OwnedErasedValue {
+        OwnedErasedValue::from_bytes(
+            Layout::new::<TestComp>(),
+            None,
+            clone_fn,
+            &value.value.to_ne_bytes(),
+        )
     }
 
     #[test]
@@ -320,15 +332,15 @@ mod tests {
 
         let a = TestComp { value: 10 };
         let b = TestComp { value: 20 };
-        unsafe {
-            assert_eq!(map.push_extra(e, base, &a as *const _ as *const u8), 0);
-            assert_eq!(map.push_extra(e, base, &b as *const _ as *const u8), 1);
-        }
+        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(a, None)), 0);
+        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(b, None)), 1);
 
         assert_eq!(map.extra_count(e, base), 2);
 
         let ptr0 = map.get_extra(e, base, 0).unwrap();
         let ptr1 = map.get_extra(e, base, 1).unwrap();
+        // SAFETY: the checked indices point to initialized `TestComp` rows in
+        // the column registered above with `Layout::new::<TestComp>()`.
         unsafe {
             assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 10 });
             assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 20 });
@@ -356,10 +368,8 @@ mod tests {
             TestComp { value: 2 },
             TestComp { value: 3 },
         ];
-        unsafe {
-            for v in &vals {
-                map.push_extra(e, base, v as *const _ as *const u8);
-            }
+        for v in &vals {
+            map.push_extra_erased(e, base, owned_test_comp(*v, None));
         }
 
         // Remove index 0 (value 1) — value 3 moves to index 0.
@@ -368,6 +378,8 @@ mod tests {
 
         let ptr0 = map.get_extra(e, base, 0).unwrap();
         let ptr1 = map.get_extra(e, base, 1).unwrap();
+        // SAFETY: the checked indices point to initialized `TestComp` rows in
+        // the column registered above with `Layout::new::<TestComp>()`.
         unsafe {
             assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 3 });
             assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 2 });
@@ -391,9 +403,7 @@ mod tests {
         );
 
         let v = TestComp { value: 42 };
-        unsafe {
-            map.push_extra(e, base, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base, owned_test_comp(v, None));
 
         assert!(map.remove_extra(e, base, 0));
         assert_eq!(map.extra_count(e, base), 0);
@@ -427,10 +437,8 @@ mod tests {
         );
 
         let v = TestComp { value: 1 };
-        unsafe {
-            map.push_extra(e, base_a, &v as *const _ as *const u8);
-            map.push_extra(e, base_b, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base_a, owned_test_comp(v, None));
+        map.push_extra_erased(e, base_b, owned_test_comp(v, None));
 
         map.remove_entity(e);
 
@@ -456,9 +464,7 @@ mod tests {
         );
 
         let v = TestComp { value: 1 };
-        unsafe {
-            map.push_extra(e, base, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base, owned_test_comp(v, None));
 
         assert!(!map.remove_extra(e, base, 5));
     }
@@ -476,6 +482,8 @@ mod tests {
     #[test]
     fn clone_deep_clones_raw_extras() {
         unsafe fn clone_test_comp(source: *const u8, destination: *mut u8) {
+            // SAFETY: raw-column clone glue receives distinct, aligned source
+            // and destination storage containing space for one `TestComp`.
             unsafe {
                 destination
                     .cast::<TestComp>()
@@ -492,12 +500,12 @@ mod tests {
         );
 
         let value = TestComp { value: 42 };
-        unsafe {
-            map.push_extra(e, base, (&value as *const TestComp).cast());
-        }
+        map.push_extra_erased(e, base, owned_test_comp(value, Some(clone_test_comp)));
 
         let cloned = map.clone_deep();
         assert_eq!(cloned.extra_count(e, base), 1);
+        // SAFETY: the checked cloned row is an initialized `TestComp` produced
+        // by `clone_test_comp` in the correspondingly registered raw column.
         let cloned_value = unsafe {
             *cloned
                 .get_extra(e, base, 0)
@@ -526,6 +534,8 @@ mod tests {
         let e = entity(7, 1);
         let base = ComponentTypeId::next_dynamic();
 
+        // SAFETY: the registered raw column invokes this glue only for an
+        // initialized `DropTracker` stored with its registered layout.
         let drop_fn: unsafe fn(*mut u8) =
             |ptr| unsafe { ptr::drop_in_place(ptr as *mut DropTracker) };
         map.register(
@@ -534,13 +544,24 @@ mod tests {
         );
 
         for _ in 0..3 {
-            let val = DropTracker {
+            let val = std::mem::ManuallyDrop::new(DropTracker {
                 counter: counter.clone(),
-            };
+            });
+            // SAFETY: `val` contains one initialized `DropTracker`, and the
+            // slice spans exactly that representation. `ManuallyDrop` has
+            // already relinquished the source's drop responsibility.
             unsafe {
-                map.push_extra(e, base, &val as *const _ as *const u8);
+                let value = OwnedErasedValue::from_bytes(
+                    Layout::new::<DropTracker>(),
+                    Some(drop_fn),
+                    None,
+                    std::slice::from_raw_parts(
+                        (&*val as *const DropTracker).cast(),
+                        std::mem::size_of::<DropTracker>(),
+                    ),
+                );
+                map.push_extra_erased(e, base, value);
             }
-            std::mem::forget(val);
         }
 
         assert_eq!(counter.load(Ordering::Relaxed), 0);

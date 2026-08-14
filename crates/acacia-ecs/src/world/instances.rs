@@ -192,22 +192,27 @@ impl World {
         // Entity already has the base component — store extra in side-table.
         let layout = info.layout;
         let drop_fn = info.drop_fn;
+        let clone_fn = info.clone_fn;
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }
         // SAFETY: the caller supplies the registered representation; the
-        // checks above validate its size and reject same-type world aliases
-        // for values with drop glue.
-        let staged_data = unsafe { std::slice::from_raw_parts(data, layout.size()) }.to_vec();
+        // checks above validate its size and non-null pointer and reject
+        // same-type world aliases for values with drop glue.
+        let value = unsafe {
+            OwnedErasedValue::from_bytes(
+                layout,
+                drop_fn,
+                clone_fn,
+                std::slice::from_raw_parts(data, layout.size()),
+            )
+        };
         let registration = self.archetypes.column_registration(type_id).clone();
         self.multi_instance_map.register(type_id, registration);
 
-        // SAFETY: the staging allocation remains live, its registration is the
-        // destination registration, and the map takes ownership of the value.
-        let extra_index = unsafe {
-            self.multi_instance_map
-                .push_extra(entity, type_id, staged_data.as_ptr())
-        };
+        let extra_index = self
+            .multi_instance_map
+            .push_extra_erased(entity, type_id, value);
 
         self.fire_on_add_hooks(entity, &[type_id]);
 
@@ -268,6 +273,9 @@ impl World {
                 .get(archetype_id)
                 .column_ptr_at(type_id, row)
                 .ok_or_else(|| "component not found".to_owned())?;
+            // SAFETY: `src_ptr` is the initialized registered row, `out_buf`
+            // satisfies this function's writable and non-overlap contract, and
+            // the validated buffer length covers `comp_size` bytes.
             unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
             Ok(())
         } else {
@@ -278,6 +286,9 @@ impl World {
                 .get_extra(entity, type_id, extra_idx)
             {
                 Some(src_ptr) => {
+                    // SAFETY: `src_ptr` is the initialized checked extra row,
+                    // `out_buf` satisfies this function's writable and
+                    // non-overlap contract, and its length covers `comp_size`.
                     unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
                     Ok(())
                 }

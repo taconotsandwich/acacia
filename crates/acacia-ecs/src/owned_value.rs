@@ -68,20 +68,35 @@ impl OwnedErasedValue {
         unsafe { std::slice::from_raw_parts_mut(self.data.as_ptr(), self.layout.size()) }
     }
 
+    /// Relinquish ownership before calling an infallible transfer operation.
+    pub(crate) fn transfer(mut self, transfer: impl FnOnce(&[u8])) {
+        self.initialized = false;
+        transfer(self.as_bytes());
+    }
+
     /// Relinquish ownership before calling a transfer operation.
     ///
     /// An error leaves ownership with the caller and drops the value. Success
     /// or unwind means the operation took ownership, so only the allocation is
     /// released when this staging owner is dropped.
     pub(crate) fn transfer_with<E>(
-        mut self,
+        self,
         transfer: impl FnOnce(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
-        self.initialized = false;
-        let result = transfer(self.as_bytes());
-        if result.is_err() {
-            self.initialized = true;
-        }
+        let layout = self.layout;
+        let drop_fn = self.drop_fn;
+        let clone_fn = self.clone_fn;
+        let mut result = None;
+        let mut restored = None;
+        self.transfer(|data| {
+            let transfer_result = transfer(data);
+            if transfer_result.is_err() {
+                restored = Some(Self::from_bytes(layout, drop_fn, clone_fn, data));
+            }
+            result = Some(transfer_result);
+        });
+        let result = result.expect("transfer closure must run");
+        drop(restored);
         result
     }
 

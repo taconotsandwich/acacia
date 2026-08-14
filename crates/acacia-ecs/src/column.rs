@@ -249,6 +249,14 @@ impl OwnedColumn {
         self.column.contains_element_ptr(ptr)
     }
 
+    pub(crate) fn push_typed<T: Send + Sync + 'static>(&mut self, value: T) {
+        self.column
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .expect("typed column insertion registration did not match storage")
+            .push(value);
+    }
+
     /// Append an owned value read from `value`.
     ///
     /// # Safety
