@@ -51,12 +51,7 @@ impl FrameTiming {
     /// Read the current timing through a declared-access cell, or zeros when
     /// [`TimeResource`] is absent. The caller must have declared it readable
     /// (the declared runner does); the cell's debug gate enforces that.
-    ///
-    /// # Safety
-    ///
-    /// `cell` must wrap the live world, and the caller must not hold a mutable
-    /// borrow of [`TimeResource`] concurrently.
-    pub(crate) unsafe fn read_cell(cell: WorldAccess<'_>) -> Self {
+    pub(crate) fn read_cell(cell: WorldAccess<'_>) -> Self {
         match cell.get_resource::<TimeResource>() {
             Some(time) => Self::from_time(&time),
             None => Self::default(),
