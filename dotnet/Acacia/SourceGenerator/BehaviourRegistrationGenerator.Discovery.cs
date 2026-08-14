@@ -172,7 +172,11 @@ namespace Acacia.SourceGenerator
             predict = false;
             foreach (AttributeData attribute in field.GetAttributes())
             {
-                if (!IsExactEngineType(attribute.AttributeClass, "ReplicatedAttribute"))
+                INamedTypeSymbol? attributeType = attribute.AttributeClass;
+                if (attributeType == null ||
+                    attributeType.Name != "ReplicatedAttribute" ||
+                    attributeType.ContainingNamespace?.ToDisplayString() != "Acacia.Engine" ||
+                    attributeType.ContainingAssembly?.Name != "Acacia.Engine")
                     continue;
                 if (attribute.ConstructorArguments.Length == 1 &&
                     attribute.ConstructorArguments[0].Value is bool constructorPredict)

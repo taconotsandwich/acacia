@@ -149,16 +149,16 @@ fn filtered_managed_build_removes_split_network_sources_as_one_package() {
         std::fs::read_to_string(root.join("dotnet/Acacia/Engine/Acacia.Engine.csproj")).unwrap();
 
     for source in [
-        "AcaciaNet*.cs",
-        "ManagedNetWire.cs",
-        "ManagedWebSocket*.cs",
+        "Networking/AcaciaNet*.cs",
+        "Networking/ManagedNetWire.cs",
+        "Networking/ManagedWebSocket*.cs",
         "NativeMethodsNet.cs",
-        "NativeNetBackend.cs",
-        "NetBackend.cs",
-        "NetSession*.cs",
-        "NetworkAuthentication*.cs",
+        "Networking/NativeNetBackend.cs",
+        "Networking/NetBackend.cs",
+        "Networking/NetSession*.cs",
+        "Networking/NetworkAuthentication*.cs",
         "NetworkingAttributes.cs",
-        "QuicTls.cs",
+        "Networking/QuicTls.cs",
     ] {
         assert!(
             project.contains(&format!("<Compile Remove=\"{source}\" />")),

@@ -18,7 +18,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace Acacia.Engine
+namespace Acacia.Engine.Networking
 {
     /// <summary>
     /// Incremental postcard-compatible writer for the supported primitive set.

@@ -305,7 +305,7 @@ namespace Acacia.SourceGenerator
             foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
             {
                 if (iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-                    == "global::Acacia.Engine.INetMessage")
+                    == "global::Acacia.Engine.Networking.INetMessage")
                 {
                     return true;
                 }
@@ -342,6 +342,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
             sb.AppendLine("using Acacia.Engine;");
+            sb.AppendLine("using Acacia.Engine.Networking;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine.Generated");
             sb.AppendLine("{");
@@ -391,7 +392,7 @@ namespace Acacia.SourceGenerator
 
         private static void EmitFfiDeclarations(StringBuilder sb)
         {
-            sb.AppendLine("        // Generated send helpers route through Acacia.Engine.Network so");
+            sb.AppendLine("        // Generated send helpers route through Acacia.Engine.Networking.Network so");
             sb.AppendLine("        // the active NetSession backend owns native/web transport choice.");
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

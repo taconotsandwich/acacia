@@ -17,7 +17,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 public sealed partial class NetSession {
 

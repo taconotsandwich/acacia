@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 public sealed class QuicServerIdentity : IDisposable
 {

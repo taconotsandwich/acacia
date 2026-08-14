@@ -11,7 +11,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 // ---------------------------------------------------------------------------
 // Public static facade. Sugar over SessionManager.Default.

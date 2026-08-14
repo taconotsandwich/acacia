@@ -2,7 +2,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 public enum NetworkCredentialTransportPolicy : byte
 {

@@ -3,6 +3,7 @@
 // compatibility copies.
 
 using System;
+using Acacia.Engine.Networking;
 
 namespace Acacia.Engine;
 

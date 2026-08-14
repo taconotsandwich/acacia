@@ -84,7 +84,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor NetMessageInterfaceRule = new DiagnosticDescriptor(
             id: "ACACIA106",
             title: "[NetMessage] structs must implement INetMessage",
-            messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.INetMessage",
+            messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.Networking.INetMessage",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);

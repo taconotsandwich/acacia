@@ -259,16 +259,16 @@
     <Compile Remove="VideoEventNativeMethods.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
-    <Compile Remove="AcaciaNet*.cs" />
-    <Compile Remove="ManagedNetWire.cs" />
-    <Compile Remove="ManagedWebSocket*.cs" />
+    <Compile Remove="Networking/AcaciaNet*.cs" />
+    <Compile Remove="Networking/ManagedNetWire.cs" />
+    <Compile Remove="Networking/ManagedWebSocket*.cs" />
     <Compile Remove="NativeMethodsNet.cs" />
-    <Compile Remove="NativeNetBackend.cs" />
-    <Compile Remove="NetBackend.cs" />
-    <Compile Remove="NetSession*.cs" />
-    <Compile Remove="NetworkAuthentication*.cs" />
+    <Compile Remove="Networking/NativeNetBackend.cs" />
+    <Compile Remove="Networking/NetBackend.cs" />
+    <Compile Remove="Networking/NetSession*.cs" />
+    <Compile Remove="Networking/NetworkAuthentication*.cs" />
     <Compile Remove="NetworkingAttributes.cs" />
-    <Compile Remove="QuicTls.cs" />
+    <Compile Remove="Networking/QuicTls.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))">
     <Compile Remove="Cloth3D.cs" />

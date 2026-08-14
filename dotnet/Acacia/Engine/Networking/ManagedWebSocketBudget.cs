@@ -11,7 +11,7 @@ using System.Text;
 using System.Threading;
 using RuntimeGCHandle = System.Runtime.InteropServices.GCHandle;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Networking;
 
 internal static class QuicEndpointResolver
 {
