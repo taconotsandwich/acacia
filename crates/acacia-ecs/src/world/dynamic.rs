@@ -574,10 +574,6 @@ impl World {
         unsafe { std::ptr::addr_of!((*world).resources) }
     }
 
-    pub(crate) unsafe fn resources_raw_mut(world: *mut World) -> *mut Resources {
-        unsafe { std::ptr::addr_of_mut!((*world).resources) }
-    }
-
     pub fn events(&self) -> &Events {
         &self.events
     }
@@ -590,7 +586,4 @@ impl World {
         unsafe { std::ptr::addr_of!((*world).events) }
     }
 
-    pub(crate) unsafe fn events_raw_mut(world: *mut World) -> *mut Events {
-        unsafe { std::ptr::addr_of_mut!((*world).events) }
-    }
 }
