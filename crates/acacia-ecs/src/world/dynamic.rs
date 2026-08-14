@@ -142,12 +142,10 @@ impl World {
             return Err("component data aliases world storage");
         }
 
-        // Staging owns drop-bearing input until a destination slot has taken
-        // ownership. This also keeps external input valid if an allocation or
-        // old-value destructor unwinds.
-        let mut staged_data = BlobVec::new(layout, drop_fn, None);
-        unsafe { staged_data.push(data) };
-        let data = staged_data.data_ptr();
+        // Keep the incoming representation outside world storage until a
+        // destination slot takes ownership of it.
+        let staged_data = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
+        let data = staged_data.as_ptr();
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
@@ -161,7 +159,6 @@ impl World {
                     unsafe { old_value.push(slot) };
                 }
                 unsafe { ptr::copy_nonoverlapping(data, slot, data_len) };
-                staged_data.swap_remove_forget(0);
                 table.mark_changed(type_id, row, change);
             }
             drop(old_value);
@@ -203,7 +200,6 @@ impl World {
                 Some(self.change_clock.next()),
             );
         }
-        staged_data.swap_remove_forget(0);
 
         // Fire on_add hooks: primary first, then requirements.
         let mut hook_types = vec![type_id];

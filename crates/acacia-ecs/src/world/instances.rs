@@ -195,22 +195,18 @@ impl World {
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }
-        let mut staged_data = BlobVec::new(layout, drop_fn, None);
-        // SAFETY: the caller supplies the registered representation and
-        // relinquished ownership; the checks above validate its size and
-        // reject same-type world aliases for values with drop glue.
-        unsafe { staged_data.push(data) };
+        // SAFETY: the caller supplies the registered representation; the
+        // checks above validate its size and reject same-type world aliases
+        // for values with drop glue.
+        let staged_data = unsafe { std::slice::from_raw_parts(data, layout.size()) }.to_vec();
         let registration = self.archetypes.column_registration(type_id).clone();
         self.multi_instance_map.register(type_id, registration);
 
-        let staged_data_ptr = staged_data.data_ptr();
-        staged_data.swap_remove_forget(0);
         // SAFETY: the staging allocation remains live, its registration is the
-        // destination registration, and staging relinquished ownership before
-        // the map takes it.
+        // destination registration, and the map takes ownership of the value.
         let extra_index = unsafe {
             self.multi_instance_map
-                .push_extra(entity, type_id, staged_data_ptr)
+                .push_extra(entity, type_id, staged_data.as_ptr())
         };
 
         self.fire_on_add_hooks(entity, &[type_id]);
