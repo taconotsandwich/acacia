@@ -3,6 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
 use crate::archetype::Archetypes;
+use crate::borrow::{Borrow, BorrowMut};
 use crate::event::Events;
 use crate::hierarchy::{Children, RecursiveCloneBlocker};
 use crate::resource::{Resource, Resources};
@@ -258,10 +259,13 @@ impl<'w> WorldAccess<'w> {
     /// # Safety
     ///
     /// The caller must not hold a mutable reference to the same resource.
-    pub unsafe fn get_resource<R: Resource>(&self) -> Option<&'w R> {
+    pub unsafe fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_read::<R>();
-        unsafe { (&*World::resources_raw(self.world)).get_unchecked::<R>() }
+        // SAFETY: the `WorldAccess` contract keeps the resource map alive and
+        // prevents structural mutation for `'w`.
+        let resources = unsafe { &*World::resources_raw(self.world) };
+        resources.borrow::<R>()
     }
 
     /// Get an exclusive reference to a resource, if present.
@@ -269,10 +273,13 @@ impl<'w> WorldAccess<'w> {
     /// # Safety
     ///
     /// The caller must not hold any other reference to the same resource.
-    pub unsafe fn get_resource_mut<R: Resource>(&self) -> Option<&'w mut R> {
+    pub unsafe fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
         #[cfg(debug_assertions)]
         assert_resource_write::<R>();
-        unsafe { (&*World::resources_raw(self.world)).get_unchecked_mut::<R>() }
+        // SAFETY: the `WorldAccess` contract keeps the resource map alive and
+        // prevents structural mutation for `'w`.
+        let resources = unsafe { &*World::resources_raw(self.world) };
+        resources.borrow_mut::<R>()
     }
 
     /// Get a shared reference to the resource storage.

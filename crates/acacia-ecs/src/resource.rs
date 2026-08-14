@@ -1,25 +1,26 @@
 use std::any::{Any, TypeId};
-use std::cell::UnsafeCell;
 use std::collections::HashMap;
+
+use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
 pub use acacia_core::Resource;
 
 /// Type-erased clone function for a resource entry.
-type CloneFn = fn(&dyn Any) -> Box<dyn Any>;
+type CloneFn = fn(&(dyn Any + Send + Sync)) -> Box<dyn Any + Send + Sync>;
 
 /// A single resource slot: the value plus an optional clone function.
 struct ResourceEntry {
-    value: Box<dyn Any>,
+    value: Box<dyn Any + Send + Sync>,
     clone_fn: Option<CloneFn>,
 }
 
 /// Type-erased storage for singleton resources.
 ///
-/// Each value is wrapped in `UnsafeCell` so that the parallel scheduler can
-/// hand out `&T` and `&mut T` to different resources simultaneously without
-/// requiring `&mut Resources`.
+/// Each value has an independent checked borrow so the parallel scheduler can
+/// project different resources simultaneously without requiring
+/// `&mut Resources`.
 pub struct Resources {
-    data: HashMap<TypeId, UnsafeCell<ResourceEntry>>,
+    data: HashMap<TypeId, BorrowCell<ResourceEntry>>,
 }
 
 impl Resources {
@@ -34,10 +35,13 @@ impl Resources {
     pub fn insert<R: Resource>(&mut self, resource: R) {
         self.data.insert(
             TypeId::of::<R>(),
-            UnsafeCell::new(ResourceEntry {
-                value: Box::new(resource),
-                clone_fn: None,
-            }),
+            BorrowCell::new_named(
+                ResourceEntry {
+                    value: Box::new(resource),
+                    clone_fn: None,
+                },
+                std::any::type_name::<R>(),
+            ),
         );
     }
 
@@ -46,55 +50,63 @@ impl Resources {
     pub fn insert_cloneable<R: Resource + Clone>(&mut self, resource: R) {
         self.data.insert(
             TypeId::of::<R>(),
-            UnsafeCell::new(ResourceEntry {
-                value: Box::new(resource),
-                clone_fn: Some(|any: &dyn Any| -> Box<dyn Any> {
-                    Box::new(any.downcast_ref::<R>().unwrap().clone())
-                }),
-            }),
+            BorrowCell::new_named(
+                ResourceEntry {
+                    value: Box::new(resource),
+                    clone_fn: Some(
+                        |any: &(dyn Any + Send + Sync)| -> Box<dyn Any + Send + Sync> {
+                            Box::new(any.downcast_ref::<R>().unwrap().clone())
+                        },
+                    ),
+                },
+                std::any::type_name::<R>(),
+            ),
         );
     }
 
     pub fn get<R: Resource>(&self) -> Option<&R> {
-        // SAFETY: we hold &self, so no mutable alias exists.
-        unsafe { self.get_unchecked::<R>() }
+        self.data
+            .get(&TypeId::of::<R>())
+            // SAFETY: ordinary resource access requires `&self`; scheduled
+            // mutable access uses the checked acquisition below.
+            .map(|cell| unsafe { &*cell.as_ptr() })
+            .and_then(|entry| entry.value.downcast_ref::<R>())
     }
 
     pub fn get_mut<R: Resource>(&mut self) -> Option<&mut R> {
-        // SAFETY: we hold &mut self, so no other alias exists.
-        unsafe { self.get_unchecked_mut::<R>() }
+        self.data
+            .get_mut(&TypeId::of::<R>())
+            .map(BorrowCell::get_mut)
+            .and_then(|entry| entry.value.downcast_mut::<R>())
     }
 
-    /// Get a shared reference to a resource without requiring `&mut self`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no mutable reference to the same resource exists.
-    pub unsafe fn get_unchecked<R: Resource>(&self) -> Option<&R> {
+    /// Acquire a checked shared resource projection without requiring `&mut self`.
+    pub fn borrow<R: Resource>(&self) -> Option<Borrow<'_, R>> {
         self.data
             .get(&TypeId::of::<R>())
-            .map(|cell| &(*cell.get()).value)
-            .and_then(|boxed| boxed.downcast_ref::<R>())
+            .map(BorrowCell::borrow)
+            .map(|entry| {
+                entry.map(|entry| {
+                    entry
+                        .value
+                        .downcast_ref::<R>()
+                        .expect("resource type id resolved to a different type")
+                })
+            })
     }
 
-    /// Get a mutable reference to a resource without requiring `&mut self`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no other reference (shared or mutable) to the
-    /// same resource exists.
-    #[allow(clippy::mut_from_ref)]
-    pub unsafe fn get_unchecked_mut<R: Resource>(&self) -> Option<&mut R> {
+    /// Acquire a checked exclusive resource projection without requiring `&mut self`.
+    pub fn borrow_mut<R: Resource>(&self) -> Option<BorrowMut<'_, R>> {
         self.data
             .get(&TypeId::of::<R>())
-            .map(|cell| &mut (*cell.get()).value)
-            .and_then(|boxed| boxed.downcast_mut::<R>())
+            .map(BorrowCell::borrow_mut)
+            .and_then(|entry| entry.filter_map(|entry| entry.value.downcast_mut::<R>()))
     }
 
     pub fn remove<R: Resource>(&mut self) -> Option<R> {
         self.data
             .remove(&TypeId::of::<R>())
-            .map(|cell| cell.into_inner())
+            .map(BorrowCell::into_inner)
             .and_then(|entry| entry.value.downcast::<R>().ok())
             .map(|boxed| *boxed)
     }
@@ -110,16 +122,18 @@ impl Resources {
     pub fn clone_cloneable(&self) -> Self {
         let mut cloned = HashMap::new();
         for (type_id, cell) in &self.data {
-            // SAFETY: we hold &self so no mutable alias exists.
-            let entry = unsafe { &*cell.get() };
+            let entry = cell.borrow();
             if let Some(clone_fn) = entry.clone_fn {
                 let cloned_value = clone_fn(&*entry.value);
                 cloned.insert(
                     *type_id,
-                    UnsafeCell::new(ResourceEntry {
-                        value: cloned_value,
-                        clone_fn: entry.clone_fn,
-                    }),
+                    BorrowCell::new_named(
+                        ResourceEntry {
+                            value: cloned_value,
+                            clone_fn: entry.clone_fn,
+                        },
+                        cell.name(),
+                    ),
                 );
             }
         }
@@ -133,13 +147,11 @@ impl Default for Resources {
     }
 }
 
-// SAFETY: `ResourceEntry.value` erases its `Send + Sync` bounds as
-// `Box<dyn Any>`, so the compiler cannot infer these traits. Every stored value
-// originates from an insertion requiring `Resource: Send + Sync`, and the
-// UnsafeCell is accessed only through `&mut self` or unsafe methods whose
-// callers guarantee non-aliasing.
-unsafe impl Send for Resources {}
-unsafe impl Sync for Resources {}
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+const _: fn() = || {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<Resources>();
+};
 
 #[cfg(test)]
 mod tests {
@@ -196,6 +208,15 @@ mod tests {
         resources.insert(Name("player"));
         assert_eq!(resources.get::<Score>().unwrap().0, 100);
         assert_eq!(resources.get::<Name>().unwrap().0, "player");
+    }
+
+    #[test]
+    #[should_panic(expected = "Score")]
+    fn conflicting_resource_borrow_panics_with_type_name() {
+        let mut resources = Resources::new();
+        resources.insert(Score(1));
+        let _read = resources.borrow::<Score>().unwrap();
+        let _write = resources.borrow_mut::<Score>();
     }
 
     // -- clone_cloneable tests --

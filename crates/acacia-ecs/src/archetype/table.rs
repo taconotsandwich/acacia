@@ -2,13 +2,11 @@ use std::collections::HashMap;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
+use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
-use crate::column::{
-    ColumnBorrow, ColumnBorrowMut, ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn,
-    TypedColumn,
-};
+use crate::column::{ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -280,7 +278,7 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn borrow_typed_slice<T: 'static>(&self) -> Option<ColumnBorrow<'_, [T]>> {
+    pub(crate) fn borrow_typed_slice<T: 'static>(&self) -> Option<Borrow<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow();
         Some(column.map(|column| {
             column
@@ -319,7 +317,7 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<ColumnBorrowMut<'_, [T]>> {
+    pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<BorrowMut<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();
         column.filter_map(|column| {
             column

@@ -291,10 +291,14 @@ impl DeclaredScriptNode {
             // a barrier; `cell` wraps the live world.
             let states = unsafe { cell.get_resource::<NativeScriptStates>() };
             for &entity in &column {
-                let enabled = states.is_none_or(|s| s.is_enabled(entity, self.cid));
+                let enabled = states
+                    .as_ref()
+                    .is_none_or(|s| s.is_enabled(entity, self.cid));
                 // SAFETY: liveness/gate reads are declared; see `is_active`.
                 let effective = enabled && unsafe { self.is_active(cell, entity) };
-                let was = states.is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
+                let was = states
+                    .as_ref()
+                    .is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
                 if effective != was {
                     transitions.push((entity, effective));
                 }
@@ -415,7 +419,11 @@ impl DeclaredScriptNode {
             active
                 .into_iter()
                 .filter(|entity| started.contains(entity))
-                .filter(|&entity| states.is_none_or(|s| s.is_enabled(entity, self.cid)))
+                .filter(|&entity| {
+                    states
+                        .as_ref()
+                        .is_none_or(|s| s.is_enabled(entity, self.cid))
+                })
                 .collect()
         };
         for &entity in &due {

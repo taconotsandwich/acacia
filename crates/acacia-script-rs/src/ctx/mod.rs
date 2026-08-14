@@ -610,8 +610,8 @@ impl ScriptCtx {
             WorldAccess::with_raw(self.world_ptr(), |world| {
                 world
                     .resources()
-                    .get_unchecked_mut::<crate::lifecycle::NativeScriptStates>()
-                    .map(|states| states as *mut crate::lifecycle::NativeScriptStates)
+                    .borrow_mut::<crate::lifecycle::NativeScriptStates>()
+                    .map(|mut states| &mut *states as *mut crate::lifecycle::NativeScriptStates)
             })
         }?;
         // SAFETY: exclusive callback dispatch owns this resource projection.

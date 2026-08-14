@@ -2,8 +2,8 @@ use acacia_core::ComponentTypeId;
 
 use super::access::Access;
 use crate::archetype::ArchetypeTable;
+use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{ChangeCursor, ComponentChangeTrackers};
-use crate::column::{ColumnBorrow, ColumnBorrowMut};
 use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
@@ -60,7 +60,7 @@ pub unsafe trait ReadOnlyWorldQuery: WorldQuery {}
 // ---------------------------------------------------------------------------
 
 pub struct ReadFetch<'w, T> {
-    values: ColumnBorrow<'w, [T]>,
+    values: Borrow<'w, [T]>,
     base_row: usize,
 }
 
@@ -122,7 +122,7 @@ unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
 /// to the component column has been established and owns one disjoint mutable
 /// slice; splitting it preserves that disjointness.
 pub struct WriteFetch<'w, T> {
-    values: ColumnBorrowMut<'w, [T]>,
+    values: BorrowMut<'w, [T]>,
     next_row: usize,
     change_trackers: &'w ComponentChangeTrackers,
     write_cursor: ChangeCursor,

@@ -58,7 +58,7 @@ impl FrameTiming {
     /// borrow of [`TimeResource`] concurrently.
     pub(crate) unsafe fn read_cell(cell: WorldAccess<'_>) -> Self {
         match unsafe { cell.get_resource::<TimeResource>() } {
-            Some(time) => Self::from_time(time),
+            Some(time) => Self::from_time(&time),
             None => Self::default(),
         }
     }

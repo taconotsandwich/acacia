@@ -6,7 +6,7 @@ use acacia_derive::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::archetype::ArchetypeTable;
-use crate::column::ColumnBorrow;
+use crate::borrow::Borrow;
 use crate::hierarchy::Children;
 use crate::query::access::Access;
 use crate::query::filter::QueryFilter;
@@ -29,7 +29,7 @@ pub struct DisabledByParent(pub bool);
 pub struct Active;
 
 pub struct ActiveFetch<'w> {
-    disabled_by_parent: Option<ColumnBorrow<'w, [DisabledByParent]>>,
+    disabled_by_parent: Option<Borrow<'w, [DisabledByParent]>>,
 }
 
 /// SAFETY: `Active` excludes authored-disabled archetypes and reads the

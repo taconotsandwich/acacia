@@ -74,7 +74,7 @@ fn push_and_read_row() {
 }
 
 #[test]
-#[should_panic(expected = "component column is already borrowed")]
+#[should_panic(expected = "acacia_ecs::column::OwnedColumn is already borrowed")]
 fn second_exclusive_column_borrow_panics() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let registrations = HashMap::from([(u32_tid, u32_info)]);

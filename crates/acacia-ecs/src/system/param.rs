@@ -1,8 +1,9 @@
 use std::any::TypeId;
 use std::marker::PhantomData;
 
+use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::ChangeCursor;
-use crate::event::{Event, Events};
+use crate::event::{Event, EventQueue};
 use crate::query::access::Access;
 use crate::resource::Resource;
 use crate::world::World;
@@ -49,13 +50,13 @@ pub use query::{Query, QueryParamState};
 // ---------------------------------------------------------------------------
 
 pub struct Res<'w, R: Resource> {
-    value: &'w R,
+    value: Borrow<'w, R>,
 }
 
 impl<R: Resource> std::ops::Deref for Res<'_, R> {
     type Target = R;
     fn deref(&self) -> &R {
-        self.value
+        &self.value
     }
 }
 
@@ -91,19 +92,19 @@ unsafe impl<R: Resource> SystemParam for Res<'_, R> {
 // ---------------------------------------------------------------------------
 
 pub struct ResMut<'w, R: Resource> {
-    value: &'w mut R,
+    value: BorrowMut<'w, R>,
 }
 
 impl<R: Resource> std::ops::Deref for ResMut<'_, R> {
     type Target = R;
     fn deref(&self) -> &R {
-        self.value
+        &self.value
     }
 }
 
 impl<R: Resource> std::ops::DerefMut for ResMut<'_, R> {
     fn deref_mut(&mut self) -> &mut R {
-        self.value
+        &mut self.value
     }
 }
 
@@ -229,15 +230,12 @@ unsafe impl SystemParam for Commands<'_> {
 // ---------------------------------------------------------------------------
 
 pub struct EventWriter<'w, E: Event> {
-    events: &'w Events,
-    _marker: PhantomData<E>,
+    queue: BorrowMut<'w, EventQueue<E>>,
 }
 
 impl<E: Event> EventWriter<'_, E> {
     pub fn send(&mut self, event: E) {
-        // SAFETY: EventWriter declares a write to event type E, so the
-        // scheduler prevents concurrent readers or writers for this event type.
-        unsafe { self.events.send_unchecked::<E>(event) };
+        self.queue.send(event);
     }
 }
 
@@ -262,8 +260,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
 
     unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventWriter {
-            events: world.events(),
-            _marker: PhantomData,
+            queue: world.events().send_queue::<E>(),
         }
     }
 }
@@ -273,13 +270,12 @@ unsafe impl<E: Event + 'static> SystemParam for EventWriter<'_, E> {
 // ---------------------------------------------------------------------------
 
 pub struct EventReader<'w, E: Event> {
-    events: &'w Events,
-    _marker: PhantomData<E>,
+    events: Option<Borrow<'w, [E]>>,
 }
 
 impl<E: Event> EventReader<'_, E> {
     pub fn read(&self) -> &[E] {
-        self.events.read::<E>().unwrap_or(&[])
+        self.events.as_deref().unwrap_or(&[])
     }
 }
 
@@ -317,8 +313,7 @@ unsafe impl<E: Event + 'static> SystemParam for EventReader<'_, E> {
 
     unsafe fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         EventReader {
-            events: world.events(),
-            _marker: PhantomData,
+            events: world.events().read_queue::<E>(),
         }
     }
 }

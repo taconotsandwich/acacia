@@ -1,16 +1,11 @@
 use std::any::{Any, TypeId};
-use std::cell::UnsafeCell;
 use std::mem;
 use std::sync::Arc;
 
 use acacia_core::ComponentTypeId;
 
 use crate::blob_vec::BlobVec;
-
-mod borrow;
-
-use borrow::ColumnBorrowState;
-pub(crate) use borrow::{ColumnBorrow, ColumnBorrowMut};
+use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
 mod sealed {
     pub trait Sealed {}
@@ -344,34 +339,22 @@ impl OwnedColumn {
 }
 
 pub(crate) struct ColumnCell {
-    column: UnsafeCell<OwnedColumn>,
-    borrow_state: ColumnBorrowState,
+    column: BorrowCell<OwnedColumn>,
 }
 
 impl ColumnCell {
     pub(crate) fn new(column: OwnedColumn) -> Self {
         Self {
-            column: UnsafeCell::new(column),
-            borrow_state: ColumnBorrowState::new(),
+            column: BorrowCell::new(column),
         }
     }
 
-    pub(crate) fn borrow(&self) -> ColumnBorrow<'_, OwnedColumn> {
-        let token = self.borrow_state.acquire_shared();
-        ColumnBorrow::new(
-            // SAFETY: the shared borrow state excludes an exclusive projection.
-            unsafe { &*self.column.get() },
-            token,
-        )
+    pub(crate) fn borrow(&self) -> Borrow<'_, OwnedColumn> {
+        self.column.borrow()
     }
 
-    pub(crate) fn borrow_mut(&self) -> ColumnBorrowMut<'_, OwnedColumn> {
-        let token = self.borrow_state.acquire_exclusive();
-        ColumnBorrowMut::new(
-            // SAFETY: the exclusive borrow state excludes every other projection.
-            unsafe { &mut *self.column.get() },
-            token,
-        )
+    pub(crate) fn borrow_mut(&self) -> BorrowMut<'_, OwnedColumn> {
+        self.column.borrow_mut()
     }
 
     pub(crate) fn get(&self) -> &dyn ComponentColumn {
@@ -382,7 +365,7 @@ impl ColumnCell {
 
     pub(crate) fn owned(&self) -> &OwnedColumn {
         // SAFETY: safe callers only receive a shared projection.
-        unsafe { &*self.column.get() }
+        unsafe { &*self.column.as_ptr() }
     }
 
     pub(crate) fn owned_mut(&mut self) -> &mut OwnedColumn {
@@ -394,7 +377,7 @@ impl ColumnCell {
     }
 
     pub(crate) fn as_ptr(&self) -> *mut OwnedColumn {
-        self.column.get()
+        self.column.as_ptr()
     }
 
     pub(crate) unsafe fn push(&mut self, value: *const u8) {
@@ -417,10 +400,6 @@ impl ColumnCell {
         self.owned().contains_element_ptr(ptr)
     }
 }
-
-// SAFETY: each stored component is Send + Sync. Shared mutation is exposed only
-// through a raw pointer that callers may dereference under column exclusivity.
-unsafe impl Sync for ColumnCell {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ColumnKind {

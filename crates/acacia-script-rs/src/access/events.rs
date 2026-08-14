@@ -121,8 +121,8 @@ unsafe extern "C" fn read_event_stream<E: Event>(
         WorldAccess::with_raw(world.cast::<World>(), |world| {
             world
                 .events()
-                .read_unchecked::<E>()
-                .map(|slice| (NonNull::from(slice).cast::<u8>(), slice.len()))
+                .read_queue::<E>()
+                .map(|slice| (NonNull::from(&*slice).cast::<u8>(), slice.len()))
         })
     }?;
     // SAFETY: `out_len` addresses one writable `usize` per the contract.

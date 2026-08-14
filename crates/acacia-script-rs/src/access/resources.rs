@@ -96,8 +96,8 @@ unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<No
         WorldAccess::with_raw(world.cast::<World>(), |world| {
             world
                 .resources()
-                .get_unchecked::<R>()
-                .map(NonNull::from)
+                .borrow::<R>()
+                .map(|resource| NonNull::from(&*resource))
                 .map(NonNull::cast)
         })
     }
@@ -118,8 +118,8 @@ unsafe extern "C" fn write_resource<R: Resource>(world: *mut c_void) -> Option<N
         WorldAccess::with_raw(world.cast::<World>(), |world| {
             world
                 .resources()
-                .get_unchecked_mut::<R>()
-                .map(NonNull::from)
+                .borrow_mut::<R>()
+                .map(|mut resource| NonNull::from(&mut *resource))
                 .map(NonNull::cast)
         })
     }

@@ -72,6 +72,7 @@ mod formal_safety_tests;
 
 pub mod archetype;
 pub mod blob_vec;
+mod borrow;
 pub mod change_detection;
 pub mod column;
 pub mod command;
@@ -107,6 +108,7 @@ pub use acacia_core::ComponentTypeId;
 pub use acacia_core::ComponentRegistry;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
+pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
