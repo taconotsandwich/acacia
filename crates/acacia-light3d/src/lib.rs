@@ -30,7 +30,7 @@ pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, ShadowAtlas, ShadowBuffer,
     ShadowConfig, ShadowState, MAX_CASCADES,
 };
-pub use units::luminous_intensity;
+pub use units::{luminous_intensity, luminous_power};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;

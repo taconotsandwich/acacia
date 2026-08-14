@@ -1246,6 +1246,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-light3d",
  "acacia-mesh",
  "acacia-node",
  "glam 0.30.10",

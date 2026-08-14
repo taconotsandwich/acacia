@@ -26,6 +26,7 @@ animation = ["dep:acacia-animation3d", "acacia-animation3d/authoring"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
+acacia-light3d = { path = "../acacia-light3d" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
 acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
