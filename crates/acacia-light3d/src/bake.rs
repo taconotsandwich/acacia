@@ -37,6 +37,20 @@ fn distance_squared(a: [f32; 3], b: [f32; 3]) -> f32 {
     dx * dx + dy * dy + dz * dz
 }
 
+const DISTANCE_ATTENUATION_EPSILON: f32 = 1e-6;
+
+fn distance_attenuation(distance: f32, range: f32) -> f32 {
+    // Keep in sync with distance_attenuation in shaders/pbr/lighting.wgsl.
+    if range <= 0.0 {
+        return 1.0;
+    }
+    let ratio = distance / range;
+    let ratio2 = ratio * ratio;
+    let ratio4 = ratio2 * ratio2;
+    let falloff = (1.0 - ratio4).clamp(0.0, 1.0);
+    (falloff * falloff) / (distance * distance).max(DISTANCE_ATTENUATION_EPSILON)
+}
+
 /// Bake omnidirectional diffuse irradiance at each probe: a constant `ambient`
 /// term, every directional light (uniform, no falloff), and every point light
 /// attenuated by inverse-square distance with a smooth range cutoff. The result
@@ -59,14 +73,7 @@ pub fn bake_light_probes(
             for light in points {
                 let dist_sq = distance_squared(position, light.position);
                 let dist = dist_sq.sqrt();
-                // Smooth window in [0, 1]: 1 at the light, 0 at `range`.
-                let window = if light.range > 0.0 {
-                    let t = (1.0 - (dist / light.range).min(1.0)).max(0.0);
-                    t * t
-                } else {
-                    1.0
-                };
-                let attenuation = window / (1.0 + dist_sq);
+                let attenuation = distance_attenuation(dist, light.range);
                 for (irradiance_channel, color_channel) in irradiance.iter_mut().zip(light.color) {
                     *irradiance_channel += color_channel * light.intensity * attenuation;
                 }
@@ -82,6 +89,50 @@ pub fn bake_light_probes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn distance_attenuation_matches_shader_formula() {
+        let cases = [
+            (0.0001_f32, 10.0_f32),
+            (5.0, 10.0),
+            (9.999, 10.0),
+            (10.0, 10.0),
+        ];
+
+        for (distance, range) in cases {
+            let ratio = distance / range;
+            let shader_falloff =
+                (1.0 - ratio.powi(4)).clamp(0.0, 1.0).powi(2) / (distance * distance).max(1e-6);
+            let rust_falloff = distance_attenuation(distance, range);
+            assert!(
+                (rust_falloff - shader_falloff).abs() <= 1e-5,
+                "distance {distance} with range {range}: Rust {rust_falloff}, shader {shader_falloff}"
+            );
+        }
+
+        assert_eq!(distance_attenuation(10.0, 10.0), 0.0);
+    }
+
+    #[test]
+    fn zero_range_has_no_distance_attenuation() {
+        assert_eq!(distance_attenuation(5.0, 0.0), 1.0);
+    }
+
+    #[test]
+    fn distance_attenuation_is_monotonically_decreasing() {
+        let range = 10.0;
+        let mut previous = distance_attenuation(0.0001, range);
+
+        for step in 1..1_000 {
+            let distance = range * step as f32 / 1_000.0;
+            let current = distance_attenuation(distance, range);
+            assert!(
+                current <= previous,
+                "falloff increased from {previous} to {current} at distance {distance}"
+            );
+            previous = current;
+        }
+    }
 
     #[test]
     fn point_light_irradiance_falls_off_with_distance() {
