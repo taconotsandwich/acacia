@@ -3428,6 +3428,7 @@ macos::resource_validation::tests::cpu_visible_resources_use_managed_storage_onl
 macos::resource_validation::tests::gpu_only_resources_remain_private_on_every_memory_topology
 macos::resource_validation::tests::separate_memory_cpu_readback_stays_cpu_visible
 macos::resource_validation::tests::uncertain_memory_topologies_choose_the_coherent_policy
+macos::submission::tests::a_shared_buffer_readback_observes_the_latest_submitted_write
 macos::transfer_formats::tests::block_rows_use_ceil_division
 macos::transfer_formats::tests::combined_depth_stencil_buffer_copies_select_one_plane
 macos::transfer_formats::tests::depth24plus_copy_footprint_regression_is_rejected

@@ -267,3 +267,7 @@ fn check_command_buffer(
         })
     }
 }
+
+#[cfg(test)]
+#[path = "submission_tests.rs"]
+mod tests;
