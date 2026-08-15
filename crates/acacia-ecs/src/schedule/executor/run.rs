@@ -170,10 +170,8 @@ fn run_native_node<const PROFILED: bool>(
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
-    // SAFETY: the executor schedules a node at most once at a time; concurrent
-    // invocations operate on distinct nodes and therefore distinct runners.
-    let runner = unsafe { &mut *node.runner.get() };
-    let NodeRunner::Native(entry) = runner else {
+    let mut runner = lock_runner(node);
+    let NodeRunner::Native(entry) = &mut *runner else {
         unreachable!("native execution kind must contain a native system");
     };
     let system = &mut entry.system;
@@ -192,10 +190,8 @@ fn run_world_node<const PROFILED: bool>(
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
-    // SAFETY: world-exclusive nodes run synchronously on the schedule thread
-    // after every worker has completed, so this runner is not aliased.
-    let runner = unsafe { &mut *node.runner.get() };
-    let NodeRunner::World(system) = runner else {
+    let mut runner = lock_runner(node);
+    let NodeRunner::World(system) = &mut *runner else {
         unreachable!("world execution kind must contain a world callback");
     };
     let start = PROFILED.then(std::time::Instant::now);
@@ -216,10 +212,8 @@ fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize
     for iteration in 0..8 {
         let mut next_flush_indices = Vec::new();
         for index in flush_indices {
-            // SAFETY: flushing occurs only at a world barrier or after the
-            // sequential run; no node runner is executing concurrently.
-            let runner = unsafe { &mut *nodes[index].runner.get() };
-            let NodeRunner::Native(entry) = runner else {
+            let mut runner = lock_runner(&nodes[index]);
+            let NodeRunner::Native(entry) = &mut *runner else {
                 continue;
             };
             if entry.system.flush_commands(world) {
