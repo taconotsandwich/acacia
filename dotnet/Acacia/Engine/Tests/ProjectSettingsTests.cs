@@ -2,6 +2,7 @@ using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
+using Acacia.Engine.Terrain3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

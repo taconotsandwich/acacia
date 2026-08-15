@@ -1,6 +1,6 @@
 using System;
 
-using Acacia.Engine.Terrain;
+using Acacia.Engine.Terrain3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

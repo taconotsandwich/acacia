@@ -1,4 +1,4 @@
-// Tests for `Acacia.Engine.Terrain.TerrainEditor`. Spec
+// Tests for `Acacia.Engine.Terrain3D.TerrainEditor`. Spec
 // the design notes §12 "TerrainEditor (Editor-Only)".
 //
 // Invalid argument and detached-terrain checks are handled entirely
@@ -8,14 +8,14 @@
 using System.Numerics;
 
 using Acacia.Engine;
-using Acacia.Engine.Terrain;
+using Acacia.Engine.Terrain3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 public class TerrainEditorTests
 {
-    private static Terrain.Terrain NewBareTerrain() => new();
+    private static Terrain3D.Terrain NewBareTerrain() => new();
 
     // -----------------------------------------------------------------
     // Validation: argument-shape failures throw before any FFI call.
@@ -73,7 +73,7 @@ public class TerrainEditorTests
     }
 
     /// <summary>
-    /// Indices at or above <see cref="Terrain.Terrain.MaxLayers"/>
+    /// Indices at or above <see cref="Terrain3D.Terrain.MaxLayers"/>
     /// can never resolve to a real splat channel. The C# guard throws
     /// before the FFI call so a multi-layer paint loop fails loudly
     /// instead of silently no-op'ing.
@@ -87,11 +87,11 @@ public class TerrainEditorTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => TerrainEditor.Paint(
                 NewBareTerrain(), Vector3.Zero,
-                Terrain.Terrain.MaxLayers, 1.0f, 0.5f, 0.5f));
+                Terrain3D.Terrain.MaxLayers, 1.0f, 0.5f, 0.5f));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => TerrainEditor.Paint(
                 NewBareTerrain(), Vector3.Zero,
-                Terrain.Terrain.MaxLayers + 1, 1.0f, 0.5f, 0.5f));
+                Terrain3D.Terrain.MaxLayers + 1, 1.0f, 0.5f, 0.5f));
     }
 
     /// <summary>
@@ -111,7 +111,7 @@ public class TerrainEditorTests
         Assert.Throws<InvalidEntityException>(
             () => TerrainEditor.Paint(
                 NewBareTerrain(), Vector3.Zero,
-                Terrain.Terrain.MaxLayers - 1, 1.0f, 0.5f, 0.5f));
+                Terrain3D.Terrain.MaxLayers - 1, 1.0f, 0.5f, 0.5f));
     }
 
     [Fact]

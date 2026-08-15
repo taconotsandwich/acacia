@@ -25,7 +25,7 @@
 using System;
 using System.Numerics;
 
-namespace Acacia.Engine.Terrain;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
 /// Static editor-only API for modifying terrain. Spec §12

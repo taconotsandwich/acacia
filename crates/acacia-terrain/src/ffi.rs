@@ -27,7 +27,7 @@
 //! the parent [`TerrainTile`](crate::TerrainTile) component's
 //! `dirty_region` so the upload system streams the affected
 //! sub-rectangle to the GPU on the next tick. C# editor code in
-//! `dotnet/Acacia/Engine/Terrain/TerrainEditor.cs` calls these via
+//! `dotnet/Acacia/Engine/Terrain3D/TerrainEditor.cs` calls these via
 //! `NativeMethodsTerrain.cs`. They are compiled only when the crate's
 //! `authoring` feature is on, which is what the editor selects and a
 //! shipped game build does not.

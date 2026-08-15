@@ -13,7 +13,7 @@
 using System;
 using System.Numerics;
 
-namespace Acacia.Engine.Terrain;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
 /// Description of a single splatmap material layer. Spec §3

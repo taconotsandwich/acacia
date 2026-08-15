@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>Project-wide terrain configuration including grid dimensions, resolution, and streaming distances.</summary>
 [ProjectSettings("terrain")]

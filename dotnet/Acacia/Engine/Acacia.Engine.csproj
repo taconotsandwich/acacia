@@ -179,8 +179,7 @@
     <Compile Remove="Rendering/AcaciaRenderPipeline.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN'))">
-    <Compile Remove="Terrain/**/*.cs" />
-    <Compile Remove="TerrainSettings.cs" />
+    <Compile Remove="Terrain3D/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D'))">
     <Compile Remove="CharacterController2D.cs" />

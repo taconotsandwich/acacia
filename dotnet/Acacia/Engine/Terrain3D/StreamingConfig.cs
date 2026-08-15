@@ -12,7 +12,7 @@
 // shape to read and write.
 #nullable enable
 
-namespace Acacia.Engine.Terrain;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
 /// Streaming configuration for a single <see cref="Terrain"/>.

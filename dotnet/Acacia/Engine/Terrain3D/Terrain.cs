@@ -17,7 +17,7 @@
 using System;
 using System.Numerics;
 
-namespace Acacia.Engine.Terrain;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
 /// Root terrain component. Spec §12 "Terrain Component Wrapper".

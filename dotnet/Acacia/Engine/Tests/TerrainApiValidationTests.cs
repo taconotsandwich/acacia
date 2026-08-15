@@ -1,8 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using Acacia.Engine.Terrain;
-using TerrainComponent = Acacia.Engine.Terrain.Terrain;
-using TerrainTileContent = Acacia.Engine.Terrain.TerrainTileData;
+using Acacia.Engine.Terrain3D;
+using TerrainComponent = Acacia.Engine.Terrain3D.Terrain;
+using TerrainTileContent = Acacia.Engine.Terrain3D.TerrainTileData;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

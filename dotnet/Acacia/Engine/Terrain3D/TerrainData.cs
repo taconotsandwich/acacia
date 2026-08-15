@@ -15,7 +15,7 @@
 using System;
 using System.Linq;
 
-namespace Acacia.Engine.Terrain;
+namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
 /// One of the two heightmap pixel formats. Mirrors the Rust
