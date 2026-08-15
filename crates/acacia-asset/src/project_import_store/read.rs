@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -10,8 +10,8 @@ use crate::{
 
 use super::layout::{
     object_path, optional_metadata, require_directory, require_file, StoreLayout, GENERATIONS_DIR,
-    GENERATION_FILE, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR, REGISTRY_FILE, SHA256_DIR,
-    STAGING_DIR, WRITE_FENCE_MARKER_FILE,
+    GENERATION_FILE, HEAD_FILE, IGNORABLE_OS_METADATA_FILES, LOCK_FILE, MANIFESTS_DIR, OBJECTS_DIR,
+    REGISTRY_FILE, SHA256_DIR, STAGING_DIR, WRITE_FENCE_MARKER_FILE,
 };
 use super::schema::{GenerationFile, HeadFile};
 use super::secure_fs::open_confined_regular_file;
@@ -264,12 +264,21 @@ fn validate_root_entries(layout: &StoreLayout) -> Result<(), AssetRegistryError>
     ]);
     for entry in std::fs::read_dir(&layout.root)? {
         let entry = entry?;
-        if !allowed.contains(&entry.file_name()) {
-            return Err(AssetRegistryError::Import(format!(
-                "unknown project import store entry {}",
-                entry.path().display()
-            )));
+        let file_name = entry.file_name();
+        if allowed.contains(&file_name) {
+            continue;
         }
+        let is_ignorable_metadata = IGNORABLE_OS_METADATA_FILES
+            .iter()
+            .any(|name| file_name == OsStr::new(*name))
+            && entry.file_type()?.is_file();
+        if is_ignorable_metadata {
+            continue;
+        }
+        return Err(AssetRegistryError::Import(format!(
+            "unknown project import store entry {}",
+            entry.path().display()
+        )));
     }
     for (path, name) in [
         (layout.generations(), "project import generations"),
