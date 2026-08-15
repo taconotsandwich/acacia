@@ -10,5 +10,8 @@ pub mod off_mesh_link;
 pub mod path;
 #[doc(hidden)]
 pub mod pathfind;
+pub mod provider;
 pub mod rvo;
 pub mod serialize;
+pub mod tiled;
+pub mod tiled_streaming;

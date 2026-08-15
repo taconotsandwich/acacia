@@ -2,6 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::Query;
 use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_navigation_core::path::NavPath3D;
+use acacia_navigation_core::provider::NavigationQueryProvider;
 use acacia_navigation_core::rvo::{RvoAgentParams, RvoSimulation};
 use glam::Vec2;
 
@@ -15,6 +16,27 @@ pub trait NavigationQuery2D {
     fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32;
     fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64;
     fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath3D;
+}
+
+impl<T> NavigationQuery2D for T
+where
+    T: NavigationQueryProvider + ?Sized,
+{
+    fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32 {
+        self.navmesh_generation(agent_type_id)
+    }
+
+    fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64 {
+        self.tiled_navmesh_generation(agent_type_id)
+    }
+
+    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath3D {
+        self.find_path(
+            glam::Vec3::new(start.x, 0.0, start.y),
+            glam::Vec3::new(goal.x, 0.0, goal.y),
+            agent_type_id,
+        )
+    }
 }
 
 pub type AgentQuery2D<'w> = Query<

@@ -1290,28 +1290,15 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
- "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-navigation-core",
  "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
- "acacia-scripting-core",
- "bitflags 2.13.1",
  "criterion",
- "flume",
  "glam 0.30.10",
- "hashbrown 0.17.1",
- "insta",
- "proptest",
- "serde",
- "serde_json",
- "smallvec",
- "tempfile",
- "thiserror 2.0.19",
- "tokio",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -1324,6 +1311,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "thiserror 2.0.19",
+ "tokio",
 ]
 
 [[package]]
@@ -1342,6 +1330,34 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
+]
+
+[[package]]
+name = "acacia-navigation3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-navigation-core",
+ "acacia-node",
+ "acacia-scripting-core",
+ "bitflags 2.13.1",
+ "flume",
+ "glam 0.30.10",
+ "hashbrown 0.17.1",
+ "insta",
+ "proptest",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tempfile",
+ "thiserror 2.0.19",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

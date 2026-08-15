@@ -1,7 +1,9 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::Query;
 use acacia_ecs::{Active, GlobalTransform2D};
-use acacia_navigation_core::obstacle::{circle_footprint, rounded_box_footprint, ObstacleVolume};
+use acacia_navigation_core::obstacle::{
+    circle_footprint, rounded_box_footprint, ObservedNavigationObstacle, ObstacleVolume,
+};
 use acacia_navigation_core::rvo::RvoSimulation;
 use glam::{Vec2, Vec3};
 
@@ -57,6 +59,28 @@ impl ObservedObstacle2D {
             y_min: -0.5,
             y_max: 0.5,
         }]
+    }
+}
+
+impl ObservedNavigationObstacle for ObservedObstacle2D {
+    fn entity(&self) -> Entity {
+        self.entity()
+    }
+
+    fn navigation_position(&self) -> Vec3 {
+        self.navigation_position()
+    }
+
+    fn carve_enabled(&self) -> bool {
+        self.carve_enabled()
+    }
+
+    fn carve_move_threshold(&self) -> f32 {
+        self.carve_move_threshold()
+    }
+
+    fn carving_volumes(&self, agent_radius: f32) -> Vec<ObstacleVolume> {
+        self.carving_volumes(agent_radius)
     }
 }
 

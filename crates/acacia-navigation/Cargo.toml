@@ -7,66 +7,26 @@ publish = false
 [features]
 default = []
 authoring = [
-    "acacia-api-desc/authoring",
-    "acacia-app/authoring",
-    "acacia-binary/authoring",
     "acacia-navigation2d/authoring",
-    "acacia-node/authoring",
-    "dep:serde_json",
+    "acacia-navigation3d/authoring",
 ]
-# The navigation domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on so the tiled-navmesh exports reach the
-# program image the managed side resolves `acacia_ffi` against. It needs nothing
-# from this crate beyond the default build: the entry points drive
-# `TiledNavMesh`, its streaming policy and `NavigationWorld`, all of which are
-# unconditional here.
-ffi = [
-    "dep:acacia-scripting-core",
-    "acacia-scripting-core/managed",
-]
+ffi = ["acacia-navigation3d/ffi"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-binary = { path = "../acacia-binary" }
-acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs" }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-navigation2d = { path = "../acacia-navigation2d" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
-glam.workspace = true
-hashbrown.workspace = true
-smallvec = { workspace = true, features = ["serde"] }
-serde.workspace = true
-serde_json = { workspace = true, optional = true }
-bitflags.workspace = true
-thiserror.workspace = true
+acacia-navigation3d = { path = "../acacia-navigation3d" }
 tracing.workspace = true
-flume.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
 
 [dev-dependencies]
-acacia-app = { path = "../acacia-app", features = ["authoring"] }
-acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+acacia-core = { path = "../acacia-core" }
 criterion.workspace = true
-insta.workspace = true
-proptest.workspace = true
-uuid.workspace = true
-tempfile.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
-
-[[test]]
-name = "ffi"
-path = "tests/ffi/main.rs"
-required-features = ["ffi"]
+glam.workspace = true
 
 [[bench]]
 name = "navigation_hot_paths"

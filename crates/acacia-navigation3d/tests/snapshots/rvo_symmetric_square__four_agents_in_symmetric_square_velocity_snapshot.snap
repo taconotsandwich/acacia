@@ -1,0 +1,22 @@
+---
+source: crates/acacia-navigation3d/tests/rvo_symmetric_square.rs
+expression: snapshot
+---
+[
+  {
+    "x": 0.4727,
+    "z": 0.4727
+  },
+  {
+    "x": -0.4727,
+    "z": 0.4727
+  },
+  {
+    "x": -0.4727,
+    "z": -0.4727
+  },
+  {
+    "x": 0.4727,
+    "z": -0.4727
+  }
+]

@@ -1,0 +1,70 @@
+//! Registration of tiled navmeshes onto the world's `NavigationWorld`.
+
+use acacia_navigation3d::ffi::{
+    acacia_nav_world_register_tiled, acacia_nav_world_unregister_tiled, acacia_tiled_nav_create,
+    acacia_tiled_nav_destroy, FFI_ERROR, FFI_FALSE, FFI_TRUE,
+};
+use acacia_navigation3d::NavigationWorld;
+
+#[test]
+fn nav_world_register_rejects_zero_handle() {
+    // Calling without a world pointer also fails, but we expect the
+    // handle-zero check to short-circuit before the world lookup.
+    assert_eq!(acacia_nav_world_register_tiled(0, 0), FFI_ERROR);
+}
+
+#[test]
+fn nav_world_unregister_without_world_returns_false() {
+    use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
+    clear_world_ptr();
+    assert_eq!(acacia_nav_world_unregister_tiled(42), FFI_ERROR);
+}
+
+/// End-to-end smoke: create a tiled mesh through the FFI, register it
+/// with a NavigationWorld backed by the FFI world pointer, then verify
+/// the registration round-trips and unregister removes it.
+#[test]
+fn nav_world_register_unregister_round_trip() {
+    use acacia_ecs::world::World;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    let h = acacia_tiled_nav_create(10.0, 0);
+    assert_ne!(h, 0);
+
+    let mut world = World::new();
+    world.insert_resource(NavigationWorld::new());
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
+    {
+        let nav = world.get_resource::<NavigationWorld>().unwrap();
+        assert!(
+            nav.tiled_navmesh(0).is_some(),
+            "register call must populate NavigationWorld::tiled_navmeshes"
+        );
+    }
+    // Re-registration under the same id overwrites and still returns true.
+    assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
+    // Unregistering returns true once.
+    assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_TRUE);
+    // Second unregister is a no-op (no entry to remove).
+    assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_FALSE);
+
+    clear_world_ptr();
+    acacia_tiled_nav_destroy(h);
+}
+
+#[test]
+fn nav_world_register_rejects_unknown_handle() {
+    use acacia_ecs::world::World;
+    use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+
+    let mut world = World::new();
+    world.insert_resource(NavigationWorld::new());
+    set_world_ptr(&mut world as *mut World);
+
+    // Handle u64::MAX is almost certainly not in the registry.
+    assert_eq!(acacia_nav_world_register_tiled(0, u64::MAX), FFI_ERROR);
+
+    clear_world_ptr();
+}

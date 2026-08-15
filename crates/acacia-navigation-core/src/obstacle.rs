@@ -1,6 +1,7 @@
 //! Shared obstacle volume passed to runtime navmesh carving.
 
-use glam::Vec2;
+use acacia_core::Entity;
+use glam::{Vec2, Vec3};
 
 const BOX_CORNER_SEGMENTS: usize = 8;
 const CIRCLE_SEGMENTS: usize = 16;
@@ -14,6 +15,15 @@ pub struct ObstacleVolume {
     pub y_min: f32,
     /// World-space Y maximum of the obstacle's extent.
     pub y_max: f32,
+}
+
+/// Dimension-neutral observation consumed by the shared carving coordinator.
+pub trait ObservedNavigationObstacle {
+    fn entity(&self) -> Entity;
+    fn navigation_position(&self) -> Vec3;
+    fn carve_enabled(&self) -> bool;
+    fn carve_move_threshold(&self) -> f32;
+    fn carving_volumes(&self, agent_radius: f32) -> Vec<ObstacleVolume>;
 }
 
 impl ObstacleVolume {
