@@ -1,0 +1,6 @@
+# Build context for the images under containers/, built from the repository
+# root: only the toolchain pins and that directory reach the builder.
+*
+!rust-toolchain.toml
+!global.json
+!containers/

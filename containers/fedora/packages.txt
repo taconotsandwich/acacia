@@ -1,0 +1,44 @@
+# Fedora packages a Linux build host needs to build and test the acacia
+# workspace, one per line. The Containerfile next to this file installs them;
+# a bare-metal Fedora host needs the same list.
+alsa-lib-devel
+clang
+clang-devel
+clang-libs
+cmake
+dbus-devel
+dbus-x11
+ffmpeg-free-devel
+fontconfig-devel
+freetype-devel
+gcc
+gcc-c++
+git
+libX11-devel
+libXcursor-devel
+libXi-devel
+libXrandr-devel
+libxcb-devel
+libxkbcommon-devel
+libxkbcommon-x11-devel
+lld
+mesa-libEGL-devel
+mesa-libGL-devel
+mesa-vulkan-drivers
+mold
+ninja-build
+openssl-devel
+pkgconf-pkg-config
+python3
+rsync
+systemd-devel
+unzip
+util-linux
+vulkan-headers
+vulkan-loader-devel
+vulkan-tools
+wayland-devel
+xorg-x11-server-Xvfb
+xorg-x11-xauth
+xz
+zip

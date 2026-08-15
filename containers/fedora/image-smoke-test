@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Checks that the acacia build image holds every tool the workspace's Linux
+# build and test gate needs, at the versions recorded in /etc/acacia-image.env
+# while the image was built. Runs at the end of the image build (a miss fails
+# the build) and any time later, with docker, podman or container:
+#   <tool> run --rm <image> image-smoke-test
+# Exit status is the number of failed checks. vulkaninfo is reported but never
+# fails the run: the software device is not part of the gate, and llvmpipe's
+# JIT may not execute under CPU emulation on the build machine.
+
+export PATH="/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export DOTNET_ROOT=/root/.dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 RUSTC_WRAPPER=
+
+if [[ -f /etc/acacia-image.env ]]; then
+    # shellcheck disable=SC1091
+    source /etc/acacia-image.env
+fi
+: "${ACACIA_IMAGE_RUST:=}" "${ACACIA_IMAGE_RUST_TARGETS:=}" "${ACACIA_IMAGE_DOTNET:=}"
+: "${ACACIA_IMAGE_CARGO_DENY:=}" "${ACACIA_IMAGE_CARGO_MACHETE:=}"
+
+failures=0
+
+# First informative line of a command's output: allocator chatter that
+# emulated CPUs provoke (jemalloc's MADV_DONTNEED notice) is skipped, and
+# when an expectation is given the line carrying it is shown.
+first_line() {
+    local output="$1" expect="${2:-}"
+    if [[ -n "$expect" ]]; then
+        printf '%s\n' "$output" | grep -F -m 1 -- "$expect" && return 0
+    fi
+    printf '%s\n' "$output" | grep -v -m 1 -E '^(<jemalloc>|$)' || true
+}
+
+# check <label> <expected substring or empty> <command...>
+check() {
+    local label="$1" expect="$2" output
+    shift 2
+    if output="$("$@" 2>&1)"; then
+        if [[ -z "$expect" || "$output" == *"$expect"* ]]; then
+            printf 'ok    %-16s %s\n' "$label" "$(first_line "$output" "$expect")"
+            return 0
+        fi
+        printf 'FAIL  %-16s expected "%s" in: %s\n' "$label" "$expect" "$(first_line "$output")"
+    else
+        printf 'FAIL  %-16s %s\n' "$label" "$(first_line "$output")"
+    fi
+    failures=$((failures + 1))
+    return 1
+}
+
+# soft <label> <command...>: reported, never counted.
+soft() {
+    local label="$1" output
+    shift
+    if output="$("$@" 2>&1)"; then
+        printf 'ok    %-16s %s\n' "$label" "$(first_line "$output")"
+    else
+        printf 'warn  %-16s %s\n' "$label" "$(first_line "$output")"
+    fi
+}
+
+check_file() {
+    if [[ -e "$2" ]]; then
+        printf 'ok    %-16s %s\n' "$1" "$2"
+    else
+        printf 'FAIL  %-16s %s is missing\n' "$1" "$2"
+        failures=$((failures + 1))
+    fi
+}
+
+printf 'acacia image smoke test (%s)\n' "$(uname -m)"
+check_file image-env /etc/acacia-image.env
+check rustc "$ACACIA_IMAGE_RUST" rustc --version
+check cargo "" cargo --version
+check toolchain "$ACACIA_IMAGE_RUST" rustup show active-toolchain
+check components clippy rustup component list --installed
+check components rustfmt rustup component list --installed
+check components llvm-tools rustup component list --installed
+if [[ -n "$ACACIA_IMAGE_RUST_TARGETS" ]]; then
+    check targets "$ACACIA_IMAGE_RUST_TARGETS" bash -c 'rustup target list --installed | wc -l | tr -d " "'
+fi
+check dotnet "$ACACIA_IMAGE_DOTNET" dotnet --version
+check just "" just --version
+check cargo-deny "$ACACIA_IMAGE_CARGO_DENY" cargo deny --version
+check cargo-machete "$ACACIA_IMAGE_CARGO_MACHETE" cargo machete --version
+check mold "" ld.mold --version
+check clang "" clang --version
+check cmake "" cmake --version
+check pkg-config "" pkg-config --version
+check git "" git --version
+check rsync "" rsync --version
+check flock "" flock --version
+check xvfb-run "" command -v xvfb-run
+check Xvfb "" command -v Xvfb
+check ffmpeg-dev "" pkg-config --exists libavcodec
+soft vulkan bash -c 'vulkaninfo --summary 2>/dev/null | grep -E "deviceName" | head -n 1'
+
+if [[ "$failures" -eq 0 ]]; then
+    printf 'all checks passed\n'
+else
+    printf '%s check(s) failed\n' "$failures"
+fi
+exit "$failures"

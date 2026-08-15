@@ -1,0 +1,100 @@
+# A Fedora build environment for the acacia workspace, for building and
+# testing the Linux side locally in a container: the package list next to
+# this file, the Rust toolchain rust-toolchain.toml pins with every target,
+# the dotnet SDK global.json pins under /root/.dotnet, and the cargo tools
+# acacia-dev pins. Nothing else runs in it; the default command is a shell.
+#
+# Build from the repository root, which is the context (the .dockerignore
+# there keeps it to the two toolchain pins and containers/). docker, podman
+# and Apple's container all take the same line, natively for the host's
+# architecture; cross builds add --platform linux/amd64 (docker, podman) or
+# --arch amd64 (container):
+#
+#   docker build -f containers/fedora/Containerfile -t acacia-fedora:43 .
+#   docker run --rm -it -v "$PWD":/src acacia-fedora:43
+#
+# `image-smoke-test` inside the image checks every tool again later.
+
+FROM docker.io/library/fedora:43
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# RUSTC_WRAPPER is empty because the workspace's .cargo/config.toml names
+# sccache, which this image does not ship; an empty value disables the wrapper.
+ENV LANG=C.UTF-8 \
+    HOME=/root \
+    RUSTUP_HOME=/root/.rustup \
+    CARGO_HOME=/root/.cargo \
+    DOTNET_ROOT=/root/.dotnet \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    RUSTC_WRAPPER= \
+    PATH=/root/.dotnet:/root/.cargo/bin:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# System packages: what the workspace needs to build and test on Fedora, plus
+# what a container needs that a desktop already has: process and file tools,
+# jq for reading global.json, ICU and Kerberos for dotnet, an English
+# langpack, and just from the Fedora repos.
+COPY containers/fedora/packages.txt /tmp/acacia/packages.txt
+RUN set -eu \
+    && dnf -y install --setopt=install_weak_deps=False \
+        $(grep -vE '^[[:space:]]*(#|$)' /tmp/acacia/packages.txt) \
+        procps-ng findutils which ca-certificates tar gzip zstd curl jq \
+        libicu krb5-libs glibc-langpack-en just \
+    && dnf clean all \
+    && rm -rf /var/cache/dnf /var/cache/libdnf5
+
+# Rust: rustup with no default, then the toolchain rust-toolchain.toml pins
+# (channel, profile, components, targets) installed from the file itself.
+COPY rust-toolchain.toml /tmp/acacia/toolchain/rust-toolchain.toml
+RUN set -eu \
+    && curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/acacia/rustup-init.sh \
+    && sh /tmp/acacia/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain none \
+    && cd /tmp/acacia/toolchain \
+    && rustup toolchain install \
+    && channel="$(sed -nE 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' rust-toolchain.toml | head -n 1)" \
+    && rustup default "$channel" \
+    && targets="$(rustup target list --installed | wc -l | tr -d ' ')" \
+    && printf 'ACACIA_IMAGE_RUST=%s\nACACIA_IMAGE_RUST_TARGETS=%s\n' "$channel" "$targets" >>/etc/acacia-image.env \
+    && rm -rf /root/.rustup/downloads /root/.rustup/tmp /tmp/acacia/rustup-init.sh
+
+# dotnet SDK: the version global.json pins, into /root/.dotnet (DOTNET_ROOT).
+COPY global.json /tmp/acacia/global.json
+RUN set -eu \
+    && sdk="$(jq -r '.sdk.version' /tmp/acacia/global.json)" \
+    && curl --proto '=https' --tlsv1.2 -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/acacia/dotnet-install.sh \
+    && bash /tmp/acacia/dotnet-install.sh --version "$sdk" --install-dir /root/.dotnet --no-path \
+    && printf 'ACACIA_IMAGE_DOTNET=%s\n' "$sdk" >>/etc/acacia-image.env \
+    && rm -f /tmp/acacia/dotnet-install.sh
+
+# cargo tools at the versions acacia-dev pins, from the prebuilt release
+# tarballs for the image's architecture (compiling them would take longer
+# than the rest of the build).
+ARG CARGO_DENY_VERSION=0.20.2
+ARG CARGO_MACHETE_VERSION=0.9.2
+RUN set -eu \
+    && case "$(uname -m)" in \
+        x86_64) deny_triple=x86_64-unknown-linux-musl; machete_triple=x86_64-unknown-linux-musl ;; \
+        aarch64) deny_triple=aarch64-unknown-linux-musl; machete_triple=aarch64-unknown-linux-gnu ;; \
+        *) echo "no prebuilt cargo tools for $(uname -m)" >&2; exit 1 ;; \
+    esac \
+    && mkdir -p /tmp/acacia/tools \
+    && curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-${deny_triple}.tar.gz" \
+        | tar -xz -C /tmp/acacia/tools \
+    && install -m 0755 "$(find /tmp/acacia/tools -type f -name cargo-deny | head -n 1)" /root/.cargo/bin/cargo-deny \
+    && curl -fsSL "https://github.com/bnjbvr/cargo-machete/releases/download/v${CARGO_MACHETE_VERSION}/cargo-machete-v${CARGO_MACHETE_VERSION}-${machete_triple}.tar.gz" \
+        | tar -xz -C /tmp/acacia/tools \
+    && install -m 0755 "$(find /tmp/acacia/tools -type f -name cargo-machete | head -n 1)" /root/.cargo/bin/cargo-machete \
+    && printf 'ACACIA_IMAGE_CARGO_DENY=%s\nACACIA_IMAGE_CARGO_MACHETE=%s\n' "$CARGO_DENY_VERSION" "$CARGO_MACHETE_VERSION" >>/etc/acacia-image.env \
+    && rm -rf /tmp/acacia
+
+# The smoke test, which also runs here so a broken image never finishes
+# building.
+COPY containers/fedora/image-smoke-test /usr/local/bin/image-smoke-test
+RUN set -eu \
+    && chmod 0755 /usr/local/bin/image-smoke-test \
+    && printf 'ACACIA_IMAGE_BUILT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>/etc/acacia-image.env \
+    && image-smoke-test
+
+WORKDIR /src
+CMD ["/bin/bash"]
