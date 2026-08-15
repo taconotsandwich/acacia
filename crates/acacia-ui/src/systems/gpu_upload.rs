@@ -104,37 +104,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         }
     }
 
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-        return;
-    };
-    if draw_list.batches.is_empty() {
-        return;
+    if !world.resources().contains::<UiGpuUploadScratch>() {
+        world.insert_resource(UiGpuUploadScratch::default());
     }
-    let draw_list_ptr: *const UiDrawList = draw_list;
-
-    let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
-        return;
-    };
-    let gpu_ptr: *const acacia_gpu::GpuDevice = gpu;
-
-    let asset_server_ptr = world
-        .get_resource::<AssetServer>()
-        .map(|server| server as *const AssetServer)
-        .unwrap_or(std::ptr::null());
-    let image_resolvers_ptr = world
-        .get_resource::<UiImageResolvers>()
-        .map(|resolvers| resolvers as *const UiImageResolvers)
-        .unwrap_or(std::ptr::null());
-
-    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-        return;
-    };
-    let pipeline_ptr: *const UiPipelineRes = pipeline_res;
-
-    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
-        return;
-    };
-    let atlas_ptr: *mut GlyphAtlas = atlas;
 
     let frame_context = unsafe { &*frame_context_ptr };
     let (vp_w, vp_h) = frame_context
@@ -144,96 +116,94 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         .unwrap_or((1920.0, 1080.0));
     let view_matrix_count = ui_view_matrix_count(world);
 
-    let mut upload_scratch = world
-        .remove_resource::<UiGpuUploadScratch>()
-        .unwrap_or_default();
-    unsafe {
-        ui_image_keys_into(
-            &*draw_list_ptr,
-            &mut upload_scratch.image_keys,
-            &mut upload_scratch.image_key_seen,
-        );
-    }
-    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
-
-    let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
-        world.insert_resource(upload_scratch);
+    let resources = world.resources();
+    let Some(draw_list) = resources.borrow::<UiDrawList>() else {
         return;
     };
-
-    // SAFETY: All pointed-to resources occupy separate slots in the resource map.
-    // We only write through gpu_buffers and atlas (clear_dirty), which are disjoint.
-    unsafe {
-        let draw_list = &*draw_list_ptr;
-        let gpu = &*gpu_ptr;
-        let pipeline_res = &*pipeline_ptr;
-        let atlas = &mut *atlas_ptr;
-
-        let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
-            gpu_buffers.ensure_buffers(
-                gpu,
-                view_matrix_count,
-                draw_list.rect_instances.len(),
-                draw_list.text_instances.len(),
-                draw_list.shadow_instances.len(),
-                draw_list.image_instances.len(),
-                pipeline_res,
-            )?;
-            gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
-            resolve_referenced_ui_images_into(
-                gpu_buffers,
-                UiImageUploadInput {
-                    asset_server: if asset_server_ptr.is_null() {
-                        None
-                    } else {
-                        Some(&*asset_server_ptr)
-                    },
-                    gpu,
-                    pipeline_res,
-                    image_keys: &upload_scratch.image_keys,
-                    image_resolvers: if image_resolvers_ptr.is_null() {
-                        None
-                    } else {
-                        Some(&*image_resolvers_ptr)
-                    },
-                },
-                &mut upload_scratch.resolved_image_uvs,
-            )?;
-            let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-                &draw_list.image_instances
-            } else {
-                resolved_ui_image_instances_into(
-                    draw_list,
-                    &upload_scratch.resolved_image_uvs,
-                    &mut upload_scratch.resolved_image_instances,
-                );
-                &upload_scratch.resolved_image_instances
-            };
-            gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
-            for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
-                gpu_buffers.upload_orthographic_view_matrix_at(
-                    gpu,
-                    *view_index,
-                    *width,
-                    *height,
-                )?;
-            }
-            gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
-            gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
-            gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
-            gpu_buffers.upload_image_instances(gpu, image_instances)?;
-
-            if atlas.is_dirty() {
-                gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
-                atlas.clear_dirty();
-            }
-            Ok(())
-        })();
-        if let Err(error) = upload_result {
-            tracing::warn!(%error, "failed to upload UI GPU data");
-        }
+    if draw_list.batches.is_empty() {
+        return;
     }
-    world.insert_resource(upload_scratch);
+    let Some(gpu) = resources.borrow::<acacia_gpu::GpuDevice>() else {
+        return;
+    };
+    let asset_server = resources.borrow::<AssetServer>();
+    let image_resolvers = resources.borrow::<UiImageResolvers>();
+    let Some(pipeline_res) = resources.borrow::<UiPipelineRes>() else {
+        return;
+    };
+    let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let mut upload_scratch = resources
+        .borrow_mut::<UiGpuUploadScratch>()
+        .expect("inserted above");
+    let upload_scratch = &mut *upload_scratch;
+    ui_image_keys_into(
+        &draw_list,
+        &mut upload_scratch.image_keys,
+        &mut upload_scratch.image_key_seen,
+    );
+    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
+
+    let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
+        return;
+    };
+    let draw_list = &*draw_list;
+    let gpu = &*gpu;
+    let pipeline_res = &*pipeline_res;
+    let atlas = &mut *atlas;
+    let gpu_buffers = &mut *gpu_buffers;
+
+    let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.ensure_buffers(
+            gpu,
+            view_matrix_count,
+            draw_list.rect_instances.len(),
+            draw_list.text_instances.len(),
+            draw_list.shadow_instances.len(),
+            draw_list.image_instances.len(),
+            pipeline_res,
+        )?;
+        gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+        resolve_referenced_ui_images_into(
+            gpu_buffers,
+            UiImageUploadInput {
+                asset_server: asset_server.as_deref(),
+                gpu,
+                pipeline_res,
+                image_keys: &upload_scratch.image_keys,
+                image_resolvers: image_resolvers.as_deref(),
+            },
+            &mut upload_scratch.resolved_image_uvs,
+        )?;
+        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
+            &draw_list.image_instances
+        } else {
+            resolved_ui_image_instances_into(
+                draw_list,
+                &upload_scratch.resolved_image_uvs,
+                &mut upload_scratch.resolved_image_instances,
+            );
+            &upload_scratch.resolved_image_instances
+        };
+        gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
+        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
+            gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
+        }
+        gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+        gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+        gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+        gpu_buffers.upload_image_instances(gpu, image_instances)?;
+
+        if atlas.is_dirty() {
+            gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
+            atlas.clear_dirty();
+        }
+        Ok(())
+    })();
+    if let Err(error) = upload_result {
+        tracing::warn!(%error, "failed to upload UI GPU data");
+    }
 }
 
 /// Like [`ui_gpu_upload_system`] but accepts an external GPU device reference
@@ -273,32 +243,9 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         }
     }
 
-    let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-        return;
-    };
-    if draw_list.batches.is_empty() {
-        return;
+    if !world.resources().contains::<UiGpuUploadScratch>() {
+        world.insert_resource(UiGpuUploadScratch::default());
     }
-    let draw_list_ptr: *const UiDrawList = draw_list;
-
-    let asset_server_ptr = world
-        .get_resource::<AssetServer>()
-        .map(|server| server as *const AssetServer)
-        .unwrap_or(std::ptr::null());
-    let image_resolvers_ptr = world
-        .get_resource::<UiImageResolvers>()
-        .map(|resolvers| resolvers as *const UiImageResolvers)
-        .unwrap_or(std::ptr::null());
-
-    let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-        return;
-    };
-    let pipeline_ptr: *const UiPipelineRes = pipeline_res;
-
-    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
-        return;
-    };
-    let atlas_ptr: *mut GlyphAtlas = atlas;
 
     let frame_context = unsafe { &*frame_context_ptr };
     let (vp_w, vp_h) = frame_context
@@ -308,94 +255,90 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         .unwrap_or((1920.0, 1080.0));
     let view_matrix_count = ui_view_matrix_count(world);
 
-    let mut upload_scratch = world
-        .remove_resource::<UiGpuUploadScratch>()
-        .unwrap_or_default();
-    unsafe {
-        ui_image_keys_into(
-            &*draw_list_ptr,
-            &mut upload_scratch.image_keys,
-            &mut upload_scratch.image_key_seen,
-        );
-    }
-    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
-
-    let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
-        world.insert_resource(upload_scratch);
+    let resources = world.resources();
+    let Some(draw_list) = resources.borrow::<UiDrawList>() else {
         return;
     };
-
-    // SAFETY: All pointed-to resources occupy separate slots in the resource map.
-    unsafe {
-        let draw_list = &*draw_list_ptr;
-        let pipeline_res = &*pipeline_ptr;
-        let atlas = &mut *atlas_ptr;
-
-        let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
-            gpu_buffers.ensure_buffers(
-                gpu,
-                view_matrix_count,
-                draw_list.rect_instances.len(),
-                draw_list.text_instances.len(),
-                draw_list.shadow_instances.len(),
-                draw_list.image_instances.len(),
-                pipeline_res,
-            )?;
-            gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
-            resolve_referenced_ui_images_into(
-                gpu_buffers,
-                UiImageUploadInput {
-                    asset_server: if asset_server_ptr.is_null() {
-                        None
-                    } else {
-                        Some(&*asset_server_ptr)
-                    },
-                    gpu,
-                    pipeline_res,
-                    image_keys: &upload_scratch.image_keys,
-                    image_resolvers: if image_resolvers_ptr.is_null() {
-                        None
-                    } else {
-                        Some(&*image_resolvers_ptr)
-                    },
-                },
-                &mut upload_scratch.resolved_image_uvs,
-            )?;
-            let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
-                &draw_list.image_instances
-            } else {
-                resolved_ui_image_instances_into(
-                    draw_list,
-                    &upload_scratch.resolved_image_uvs,
-                    &mut upload_scratch.resolved_image_instances,
-                );
-                &upload_scratch.resolved_image_instances
-            };
-            gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
-            for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
-                gpu_buffers.upload_orthographic_view_matrix_at(
-                    gpu,
-                    *view_index,
-                    *width,
-                    *height,
-                )?;
-            }
-            gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
-            gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
-            gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
-            gpu_buffers.upload_image_instances(gpu, image_instances)?;
-
-            if atlas.is_dirty() {
-                gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
-                atlas.clear_dirty();
-            }
-            Ok(())
-        })();
-        if let Err(error) = upload_result {
-            tracing::warn!(%error, "failed to upload UI GPU data");
-        }
+    if draw_list.batches.is_empty() {
+        return;
     }
-    world.insert_resource(upload_scratch);
+    let asset_server = resources.borrow::<AssetServer>();
+    let image_resolvers = resources.borrow::<UiImageResolvers>();
+    let Some(pipeline_res) = resources.borrow::<UiPipelineRes>() else {
+        return;
+    };
+    let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
+        return;
+    };
+    let mut upload_scratch = resources
+        .borrow_mut::<UiGpuUploadScratch>()
+        .expect("inserted above");
+    let upload_scratch = &mut *upload_scratch;
+    ui_image_keys_into(
+        &draw_list,
+        &mut upload_scratch.image_keys,
+        &mut upload_scratch.image_key_seen,
+    );
+    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
+
+    let Some(mut gpu_buffers) = resources.borrow_mut::<UiGpuBuffers>() else {
+        return;
+    };
+    let draw_list = &*draw_list;
+    let pipeline_res = &*pipeline_res;
+    let atlas = &mut *atlas;
+    let gpu_buffers = &mut *gpu_buffers;
+
+    let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.ensure_buffers(
+            gpu,
+            view_matrix_count,
+            draw_list.rect_instances.len(),
+            draw_list.text_instances.len(),
+            draw_list.shadow_instances.len(),
+            draw_list.image_instances.len(),
+            pipeline_res,
+        )?;
+        gpu_buffers.ensure_atlas(gpu, atlas.width(), atlas.height(), pipeline_res)?;
+        resolve_referenced_ui_images_into(
+            gpu_buffers,
+            UiImageUploadInput {
+                asset_server: asset_server.as_deref(),
+                gpu,
+                pipeline_res,
+                image_keys: &upload_scratch.image_keys,
+                image_resolvers: image_resolvers.as_deref(),
+            },
+            &mut upload_scratch.resolved_image_uvs,
+        )?;
+        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
+            &draw_list.image_instances
+        } else {
+            resolved_ui_image_instances_into(
+                draw_list,
+                &upload_scratch.resolved_image_uvs,
+                &mut upload_scratch.resolved_image_instances,
+            );
+            &upload_scratch.resolved_image_instances
+        };
+        gpu_buffers.upload_view_matrix(gpu, vp_w, vp_h)?;
+        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
+            gpu_buffers.upload_orthographic_view_matrix_at(gpu, *view_index, *width, *height)?;
+        }
+        gpu_buffers.upload_shadow_instances(gpu, &draw_list.shadow_instances)?;
+        gpu_buffers.upload_rect_instances(gpu, &draw_list.rect_instances)?;
+        gpu_buffers.upload_text_instances(gpu, &draw_list.text_instances)?;
+        gpu_buffers.upload_image_instances(gpu, image_instances)?;
+
+        if atlas.is_dirty() {
+            gpu_buffers.upload_atlas(gpu, atlas.data(), atlas.width(), atlas.height())?;
+            atlas.clear_dirty();
+        }
+        Ok(())
+    })();
+    if let Err(error) = upload_result {
+        tracing::warn!(%error, "failed to upload UI GPU data");
+    }
 }
 
 pub(super) fn ui_image_keys_into(

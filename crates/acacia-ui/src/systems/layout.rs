@@ -25,12 +25,9 @@ pub fn ui_layout_system(world: &mut World) {
     // the layout system borrows the FontSystem. It may be absent (e.g. before
     // the text subsystem is installed), in which case the measure closure
     // falls back to a font-less placeholder size.
-    let font_system_ptr: *mut FontSystem = world
-        .get_resource_mut::<FontSystem>()
-        .map(|fs| fs as *mut FontSystem)
-        .unwrap_or(std::ptr::null_mut());
-
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let resources = world.resources();
+    let mut font_system = resources.borrow_mut::<FontSystem>();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
     let frame_context = unsafe { &*frame_context_ptr };
@@ -58,9 +55,6 @@ pub fn ui_layout_system(world: &mut World) {
         }
 
         // Run taffy, shaping text leaves on demand at the width taffy probes.
-        // SAFETY: FontSystem and UiDocumentStore are disjoint resources; the
-        // closure only touches the borrowed `state` plus the font system,
-        // which do not alias.
         let UICanvasState {
             dom,
             layout_tree,
@@ -71,20 +65,29 @@ pub fn ui_layout_system(world: &mut World) {
             canvas_w,
             canvas_h,
             |known, available, _id, ctx, _style| {
-                measure_text_node(dom, measure_cache, font_system_ptr, known, available, ctx)
+                measure_text_node(
+                    dom,
+                    measure_cache,
+                    font_system.as_deref_mut(),
+                    known,
+                    available,
+                    ctx,
+                )
             },
         );
 
         // After layout settles, ensure every text node has a shaped result at
         // its FINAL layout width (taffy may have probed a different candidate
         // width than the width the node ended up with).
-        reshape_text_at_final_widths(state, font_system_ptr);
+        if let Some(font_system) = font_system.as_deref_mut() {
+            reshape_text_at_final_widths(state, font_system);
+        }
 
         state.geometry_cache.clear();
         // When the font system was unavailable, text leaves only got a
         // placeholder size. Keep those text nodes LAYOUT_DIRTY so layout +
         // measure rerun once the font resource arrives; everything else clears.
-        let font_missing = font_system_ptr.is_null();
+        let font_missing = font_system.is_none();
         for node in &mut state.dom.nodes {
             let keep_dirty = font_missing && node.text_content.is_some();
             if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
@@ -138,7 +141,7 @@ pub(super) fn text_measure_key(
 fn measure_text_node(
     dom: &DomTree,
     measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
-    font_system_ptr: *mut FontSystem,
+    font_system: Option<&mut FontSystem>,
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
     ctx: Option<&mut acacia_ui_layout::UiNodeData>,
@@ -164,23 +167,23 @@ fn measure_text_node(
 
     // Font not available yet: report a placeholder (no width, one line tall)
     // so layout can still run. The node is re-measured once the font arrives.
-    if font_system_ptr.is_null() {
+    let Some(font_system) = font_system else {
         return taffy::Size {
             width: 0.0,
             height: line_height,
         };
-    }
+    };
 
     let bucket = width_bucket(max_width);
     let key = text_measure_key(idx, bucket, text, &node.computed_style);
     let shaped = match measure_cache.entry(key) {
         Entry::Occupied(entry) => entry.into_mut(),
-        Entry::Vacant(entry) => {
-            // SAFETY: FontSystem and UiDocumentStore are disjoint resources; the
-            // layout system holds no other live borrow of the font system.
-            let fs = unsafe { &mut *font_system_ptr };
-            entry.insert(shape_node_text(fs, &node.computed_style, text, max_width))
-        }
+        Entry::Vacant(entry) => entry.insert(shape_node_text(
+            font_system,
+            &node.computed_style,
+            text,
+            max_width,
+        )),
     };
     taffy::Size {
         width: shaped.width.max(0.0),
@@ -215,10 +218,7 @@ fn shape_node_text(
 /// After layout settles, reshape any text node whose final layout width differs
 /// from the width it was last shaped at, so the stored (paint-facing) shape
 /// wraps at the node's actual box width.
-fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system_ptr: *mut FontSystem) {
-    if font_system_ptr.is_null() {
-        return;
-    }
+fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system: &mut FontSystem) {
     for i in 0..state.dom.nodes.len() {
         let idx = i as u32;
         let Some(taffy_id) = state.dom.nodes[i].taffy_node else {
@@ -240,10 +240,12 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system_ptr: *mut
             state.shaped_text.insert(idx, shaped.clone());
             continue;
         }
-        // SAFETY: FontSystem and UiDocumentStore are disjoint resources held
-        // only by this system for the duration of the call.
-        let fs = unsafe { &mut *font_system_ptr };
-        let shaped = shape_node_text(fs, &state.dom.nodes[i].computed_style, &text, final_width);
+        let shaped = shape_node_text(
+            font_system,
+            &state.dom.nodes[i].computed_style,
+            &text,
+            final_width,
+        );
         state.measure_cache.insert(key.clone(), shaped.clone());
         state.shaped_text_keys.insert(idx, key);
         state.shaped_text_atlas_keys.remove(&idx);

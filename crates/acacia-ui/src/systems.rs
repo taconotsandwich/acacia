@@ -176,7 +176,7 @@ pub(super) fn ui_frame_context_ptr(
 // ---------------------------------------------------------------------------
 
 pub(super) fn push_ui_event(
-    event_queue: *mut UiEventQueue,
+    event_queue: Option<&mut UiEventQueue>,
     event_type: UiEventType,
     canvas: acacia_core::Entity,
     dom_index: u32,
@@ -184,19 +184,17 @@ pub(super) fn push_ui_event(
     delta: [f32; 2],
     button: u8,
 ) {
-    if event_queue.is_null() {
+    let Some(event_queue) = event_queue else {
         return;
-    }
-    unsafe {
-        (*event_queue).push(UiEvent {
-            event_type,
-            canvas,
-            dom_index,
-            position,
-            delta,
-            button,
-        });
-    }
+    };
+    event_queue.push(UiEvent {
+        event_type,
+        canvas,
+        dom_index,
+        position,
+        delta,
+        button,
+    });
 }
 
 #[cfg(test)]
