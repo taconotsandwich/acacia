@@ -6,44 +6,8 @@
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-/// Carving volume for a single obstacle. Combines a conservative XZ
-/// footprint (expanded by `agent_radius`) with the obstacle's world-space
-/// Y range, so the carving pipeline can filter polygons by floor in a
-/// multi-storey navmesh.
-///
-/// `y_min` and `y_max` use world-space Y. Cylinders are treated as
-/// vertically centered on `transform_pos.y` (i.e. `pos.y +/- height/2`),
-/// matching how the RVO obstacle footprint is computed elsewhere; box
-/// volumes use the rotated-AABB Y span so off-axis rotations are still
-/// covered conservatively.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ObstacleVolume {
-    /// CCW convex polygon on the XZ plane, expanded by `agent_radius`.
-    pub footprint_xz: Vec<Vec2>,
-    /// World-space Y minimum of the obstacle's extent.
-    pub y_min: f32,
-    /// World-space Y maximum of the obstacle's extent.
-    pub y_max: f32,
-}
-
-impl ObstacleVolume {
-    /// Build an obstacle that affects every vertical layer of the navmesh.
-    pub fn unbounded(footprint_xz: Vec<Vec2>) -> Self {
-        Self {
-            footprint_xz,
-            y_min: f32::NEG_INFINITY,
-            y_max: f32::INFINITY,
-        }
-    }
-}
-
-/// Number of segments per quarter-circle corner of a box footprint. Eight
-/// segments gives a smooth approximation while keeping SAT axis counts low.
-const BOX_CORNER_SEGMENTS: usize = 8;
-
-/// Total vertex count of a cylinder footprint polygon. Sixteen segments is
-/// a coarse-but-cheap approximation that matches the documented spec value.
-const CYLINDER_SEGMENTS: usize = 16;
+pub use acacia_navigation_core::obstacle::ObstacleVolume;
+use acacia_navigation_core::obstacle::{circle_footprint, rounded_box_footprint};
 
 /// Geometric shape of a dynamic navmesh obstacle. Box and cylinder are the
 /// only shapes supported by the carving pipeline.
@@ -96,10 +60,10 @@ pub(crate) fn obstacle_footprint(
     let agent_radius = agent_radius.max(0.0);
     match *shape {
         ObstacleShape3D::Box { half_extents } => {
-            let footprint_xz = box_footprint(
+            let footprint_xz = rounded_box_footprint(
                 Vec2::new(transform_pos.x, transform_pos.z),
                 Vec2::new(half_extents.x.max(0.0), half_extents.z.max(0.0)),
-                transform_rot,
+                yaw_from_quat(transform_rot),
                 agent_radius,
             );
             let (y_min, y_max) = rotated_box_y_extent(
@@ -118,7 +82,7 @@ pub(crate) fn obstacle_footprint(
             }]
         }
         ObstacleShape3D::Cylinder { radius, height } => {
-            let footprint_xz = cylinder_footprint(
+            let footprint_xz = circle_footprint(
                 Vec2::new(transform_pos.x, transform_pos.z),
                 radius.max(0.0) + agent_radius,
             );
@@ -162,75 +126,6 @@ fn rotated_box_y_extent(center_y: f32, half_extents: Vec3, rot: Quat) -> (f32, f
     } else {
         (y_min, y_max)
     }
-}
-
-/// Build a CCW polygon for a rotated rectangle with rounded corners.
-///
-/// The rectangle is centered at `center_xz` with half-extents `half_xz`,
-/// rotated about Y by the yaw extracted from `rot`, and inflated by
-/// `agent_radius`. Each corner is approximated by [`BOX_CORNER_SEGMENTS`]
-/// segments.
-fn box_footprint(center_xz: Vec2, half_xz: Vec2, rot: Quat, agent_radius: f32) -> Vec<Vec2> {
-    let yaw = yaw_from_quat(rot);
-    let (sin_y, cos_y) = yaw.sin_cos();
-
-    // The four corners of the unexpanded rectangle in local (rotated) space,
-    // in CCW order starting from the +x,+z corner.
-    let local_corners = [
-        Vec2::new(half_xz.x, half_xz.y),
-        Vec2::new(-half_xz.x, half_xz.y),
-        Vec2::new(-half_xz.x, -half_xz.y),
-        Vec2::new(half_xz.x, -half_xz.y),
-    ];
-
-    // Outward direction at each corner (diagonal of the corner quadrant).
-    // These are the start/end normals for the quarter-circle arcs.
-    let corner_normals = [
-        Vec2::new(1.0, 1.0).normalize(),
-        Vec2::new(-1.0, 1.0).normalize(),
-        Vec2::new(-1.0, -1.0).normalize(),
-        Vec2::new(1.0, -1.0).normalize(),
-    ];
-
-    // For each corner emit a fan of (BOX_CORNER_SEGMENTS + 1) points along
-    // the quarter-circle from the previous edge's outward normal to the next
-    // edge's outward normal. With agent_radius=0 the arc collapses to a
-    // single point at the rectangle corner.
-    let mut out: Vec<Vec2> = Vec::with_capacity(4 * (BOX_CORNER_SEGMENTS + 1));
-    for i in 0..4 {
-        let corner = local_corners[i];
-        // The arc spans from the outward normal of the edge entering this
-        // corner to the outward normal of the edge leaving it. For a CCW
-        // rectangle that's a 90-degree sweep centered on `corner_normals[i]`.
-        let center_dir = corner_normals[i];
-        // Sweep -45 deg .. +45 deg around `center_dir`, in CCW direction.
-        let start_angle = center_dir.y.atan2(center_dir.x) - std::f32::consts::FRAC_PI_4;
-        for s in 0..=BOX_CORNER_SEGMENTS {
-            let t = s as f32 / BOX_CORNER_SEGMENTS as f32;
-            let angle = start_angle + t * std::f32::consts::FRAC_PI_2;
-            let dir = Vec2::new(angle.cos(), angle.sin());
-            let local = corner + dir * agent_radius;
-            // Rotate by yaw into world space, then translate to center.
-            let world = Vec2::new(
-                cos_y * local.x - sin_y * local.y,
-                sin_y * local.x + cos_y * local.y,
-            ) + center_xz;
-            out.push(world);
-        }
-    }
-    out
-}
-
-/// Build a CCW 16-gon approximating a circle of radius `radius` centered at
-/// `center_xz`.
-fn cylinder_footprint(center_xz: Vec2, radius: f32) -> Vec<Vec2> {
-    let mut out: Vec<Vec2> = Vec::with_capacity(CYLINDER_SEGMENTS);
-    for i in 0..CYLINDER_SEGMENTS {
-        let t = i as f32 / CYLINDER_SEGMENTS as f32;
-        let angle = t * std::f32::consts::TAU;
-        out.push(center_xz + Vec2::new(angle.cos(), angle.sin()) * radius);
-    }
-    out
 }
 
 /// Extract the rotation about the world Y axis from a quaternion. Used to

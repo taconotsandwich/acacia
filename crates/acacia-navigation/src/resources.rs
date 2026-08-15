@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 
 use crate::agent_type::AgentType;
@@ -438,6 +438,26 @@ impl Default for NavigationWorld {
 }
 
 impl Resource for NavigationWorld {}
+
+impl acacia_navigation2d::NavigationQuery2D for NavigationWorld {
+    fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32 {
+        self.navmesh_generation(agent_type_id)
+    }
+
+    fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64 {
+        self.tiled_navmesh(agent_type_id)
+            .map(|navmesh| navmesh.generation())
+            .unwrap_or(0)
+    }
+
+    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath3D {
+        self.find_path(
+            Vec3::new(start.x, 0.0, start.y),
+            Vec3::new(goal.x, 0.0, goal.y),
+            agent_type_id,
+        )
+    }
+}
 
 /// Standalone path computation used by [`NavigationWorld::find_path_async`].
 /// Mirrors the body of [`NavMeshQuery::find_path`] but operates on the

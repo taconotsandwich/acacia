@@ -1294,6 +1294,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-navigation-core",
+ "acacia-navigation2d",
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.1",
@@ -1323,6 +1324,24 @@ dependencies = [
  "hashbrown 0.17.1",
  "serde",
  "thiserror 2.0.19",
+]
+
+[[package]]
+name = "acacia-navigation2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-navigation-core",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam 0.30.10",
+ "serde",
+ "serde_json",
+ "smallvec",
 ]
 
 [[package]]

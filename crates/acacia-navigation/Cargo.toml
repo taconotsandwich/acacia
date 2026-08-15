@@ -10,6 +10,7 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
+    "acacia-navigation2d/authoring",
     "acacia-node/authoring",
     "dep:serde_json",
 ]
@@ -32,6 +33,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-navigation-core = { path = "../acacia-navigation-core" }
+acacia-navigation2d = { path = "../acacia-navigation2d" }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 glam.workspace = true
 hashbrown.workspace = true

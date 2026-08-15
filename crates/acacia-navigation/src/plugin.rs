@@ -10,10 +10,9 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{
-    NavMeshAgent2D, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle2D, NavMeshObstacle3D,
-    NavMeshSurface2D, NavMeshSurface3D,
-};
+use acacia_navigation2d::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D};
+
+use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};
 use crate::config::NavigationConfig;
 use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use crate::events::OffMeshLinkTraversal;

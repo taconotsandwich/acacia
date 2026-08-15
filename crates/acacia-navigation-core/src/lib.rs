@@ -5,7 +5,9 @@ pub mod area;
 pub mod bvh;
 mod cluster;
 pub mod navmesh;
+pub mod obstacle;
 pub mod off_mesh_link;
+pub mod path;
 #[doc(hidden)]
 pub mod pathfind;
 pub mod rvo;

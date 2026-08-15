@@ -135,6 +135,9 @@ breadth.e10.acacia-navigation	E10 acacia-navigation breadth tests	acacia-navigat
 breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core	doc:acacia_navigation_core	-	-	1200	none	none
 breadth.e10.acacia-navigation-core	E10 acacia-navigation-core breadth tests	acacia-navigation-core	wide	test|-p|acacia-navigation-core	lib	agent_type::tests::default_agent_type_matches_spec	-	1200	none	none
 breadth.e10.acacia-navigation.ffi	E10 acacia-navigation ffi breadth tests	acacia-navigation	explicit	test|-p|acacia-navigation|--features|ffi|--test|ffi	test:ffi	domain_table_registers_every_no_mangle_export	-	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	doc:acacia_navigation2d	-	-	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	lib	-	-	1200	none	none
+breadth.e10.acacia-navigation2d	E10 acacia-navigation2d breadth tests	acacia-navigation2d	wide	test|-p|acacia-navigation2d|--features|ffi	test:ffi	scripting_access_mutates_navigation_agent_2d	-	1200	none	none
 breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	doc:acacia_obj	-	-	600	none	none
 breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	lib	obj_importer::tests::analysis_declares_material_library_source	-	600	none	none
 breadth.e10.acacia-obj	E10 acacia-obj breadth tests	acacia-obj	wide	test|-p|acacia-obj|--no-default-features|--features|mesh	test:import	mesh_feature::obj_splits_into_two_mesh_assets	-	600	none	none

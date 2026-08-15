@@ -2320,6 +2320,11 @@ world::nav_world_register_rejects_unknown_handle
 world::nav_world_register_rejects_zero_handle
 world::nav_world_register_unregister_round_trip
 world::nav_world_unregister_without_world_returns_false
+# breadth.e10.acacia-navigation2d	acacia-navigation2d	doc-tests:acacia_navigation2d
+# breadth.e10.acacia-navigation2d	acacia-navigation2d	lib
+# breadth.e10.acacia-navigation2d	acacia-navigation2d	test:ffi
+obstacle_descriptor_keeps_the_navigation2d_shape_key
+scripting_access_mutates_navigation_agent_2d
 # breadth.e10.acacia-obj	acacia-obj	doc-tests:acacia_obj
 # breadth.e10.acacia-obj	acacia-obj	lib
 obj_importer::tests::analysis_declares_material_library_source

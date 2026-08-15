@@ -105,6 +105,7 @@ members = [
     "crates/acacia-light2d",
     "crates/acacia-collections",
     "crates/acacia-navigation-core",
+    "crates/acacia-navigation2d",
     "crates/acacia-navigation",
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",

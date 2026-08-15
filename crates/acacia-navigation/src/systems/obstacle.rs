@@ -12,21 +12,33 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{Active, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
-use crate::components::{NavMeshObstacle2D, NavMeshObstacle3D, ObstacleShape2D};
+use acacia_navigation2d::{collect_nav_mesh_obstacles_2d, ObstacleQuery2D};
+
+use crate::components::NavMeshObstacle3D;
 use crate::obstacle::{obstacle_footprint, ObstacleShape3D, ObstacleVolume};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
+
+type ObstacleQuery3D<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static NavMeshObstacle3D,
+        &'static GlobalTransform3D,
+    ),
+    Active,
+>;
 
 /// Observe `NavMeshObstacle3D` movement: refresh the RVO static-obstacle list,
 /// flag the navmesh dirty when an obstacle has moved beyond its
 /// `carve_move_threshold`, and re-carve every dirty agent-type variant
 /// against the current obstacle set.
 pub fn nav_mesh_obstacle_system(
-    obstacles: Query<(Entity, &NavMeshObstacle3D, &GlobalTransform3D), Active>,
-    obstacles_2d: Query<(Entity, &NavMeshObstacle2D, &GlobalTransform2D), Active>,
+    obstacles: ObstacleQuery3D<'_>,
+    obstacles_2d: ObstacleQuery2D<'_>,
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
 ) {
@@ -39,7 +51,6 @@ pub fn nav_mesh_obstacle_system(
     let mut any_moved = false;
     // Collected per-entity obstacle records (carving-relevant only).
     let mut present_carving: Vec<(NavMeshObstacle3D, Vec3, glam::Quat)> = Vec::new();
-    let mut present_carving_2d: Vec<(NavMeshObstacle2D, Vec2)> = Vec::new();
 
     for (entity, obstacle, transform) in obstacles.iter() {
         seen.push(entity);
@@ -88,24 +99,17 @@ pub fn nav_mesh_obstacle_system(
         }
     }
 
-    for (entity, obstacle, transform) in obstacles_2d.iter() {
+    let present_2d = collect_nav_mesh_obstacles_2d(obstacles_2d, &mut *rvo);
+    for obstacle in &present_2d {
+        let entity = obstacle.entity();
         seen.push(entity);
-
-        for segment in footprint_segments_2d(transform.position, &obstacle.shape) {
-            rvo.add_static_obstacle(segment.0, segment.1);
-        }
-
-        if obstacle.carve {
-            present_carving_2d.push((obstacle.clone(), transform.position));
-        }
-
-        let pos = Vec3::new(transform.position.x, 0.0, transform.position.y);
-        let previous = nav_world.obstacle_last_positions.insert(entity, pos);
+        let position = obstacle.navigation_position();
+        let previous = nav_world.obstacle_last_positions.insert(entity, position);
         if let Some(prev_pos) = previous {
-            let moved = pos.distance(prev_pos);
-            if moved > obstacle.carve_move_threshold {
+            let moved = position.distance(prev_pos);
+            if moved > obstacle.carve_move_threshold() {
                 any_moved = true;
-                if !obstacle.carve {
+                if !obstacle.carve_enabled() {
                     tracing::debug!(
                         "2D obstacle {:?} moved {:.3} m but carve is disabled; skipping navmesh dirty flag",
                         entity,
@@ -116,11 +120,11 @@ pub fn nav_mesh_obstacle_system(
                         "2D obstacle {:?} moved {:.3} m (> {:.3}); marking navmesh dirty",
                         entity,
                         moved,
-                        obstacle.carve_move_threshold
+                        obstacle.carve_move_threshold()
                     );
                 }
             }
-        } else if obstacle.carve {
+        } else if obstacle.carve_enabled() {
             any_moved = true;
         }
     }
@@ -171,7 +175,7 @@ pub fn nav_mesh_obstacle_system(
         // shape becomes one or more convex volumes -- box/cylinder both
         // return exactly one.
         let mut volumes: Vec<ObstacleVolume> =
-            Vec::with_capacity(present_carving.len() + present_carving_2d.len());
+            Vec::with_capacity(present_carving.len() + present_2d.len());
         for (obstacle, pos, rot) in &present_carving {
             for vol in obstacle_footprint(&obstacle.shape, *pos, *rot, agent_radius) {
                 if vol.footprint_xz.len() >= 3 {
@@ -179,10 +183,8 @@ pub fn nav_mesh_obstacle_system(
                 }
             }
         }
-        for (obstacle, pos) in &present_carving_2d {
-            let shape = obstacle_shape_2d_to_3d(&obstacle.shape);
-            let pos3 = Vec3::new(pos.x, 0.0, pos.y);
-            for vol in obstacle_footprint(&shape, pos3, glam::Quat::IDENTITY, agent_radius) {
+        for obstacle in &present_2d {
+            for vol in obstacle.carving_volumes(agent_radius) {
                 if vol.footprint_xz.len() >= 3 {
                     volumes.push(vol);
                 }
@@ -216,33 +218,6 @@ fn footprint_segments(center: Vec3, shape: &ObstacleShape3D) -> Vec<(Vec2, Vec2)
         (Vec2::new(max.x, max.y), Vec2::new(min.x, max.y)),
         (Vec2::new(min.x, max.y), Vec2::new(min.x, min.y)),
     ]
-}
-
-fn footprint_segments_2d(center: Vec2, shape: &ObstacleShape2D) -> Vec<(Vec2, Vec2)> {
-    let (hx, hy) = match *shape {
-        ObstacleShape2D::Box { half_extents } => (half_extents.x, half_extents.y),
-        ObstacleShape2D::Circle { radius } => (radius, radius),
-    };
-    let min = Vec2::new(center.x - hx, center.y - hy);
-    let max = Vec2::new(center.x + hx, center.y + hy);
-    vec![
-        (Vec2::new(min.x, min.y), Vec2::new(max.x, min.y)),
-        (Vec2::new(max.x, min.y), Vec2::new(max.x, max.y)),
-        (Vec2::new(max.x, max.y), Vec2::new(min.x, max.y)),
-        (Vec2::new(min.x, max.y), Vec2::new(min.x, min.y)),
-    ]
-}
-
-fn obstacle_shape_2d_to_3d(shape: &ObstacleShape2D) -> ObstacleShape3D {
-    match *shape {
-        ObstacleShape2D::Box { half_extents } => ObstacleShape3D::Box {
-            half_extents: Vec3::new(half_extents.x, 0.5, half_extents.y),
-        },
-        ObstacleShape2D::Circle { radius } => ObstacleShape3D::Cylinder {
-            radius,
-            height: 1.0,
-        },
-    }
 }
 
 #[cfg(test)]
