@@ -313,7 +313,7 @@ rust_probe = "world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_so
 [[managed_components]]
 id = 20
 name = "UICanvas"
-csharp_type = "UICanvas"
+csharp_type = "global::Acacia.Engine.UI.UICanvas"
 rust_probe = "world.get_component::<acacia_ui::UICanvas>(entity).is_some()"
 
 [[managed_components]]

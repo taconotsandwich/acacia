@@ -1,3 +1,4 @@
+using Acacia.Engine.UI;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.UI;
 
 public enum UiPresentationStyleProperty : byte
 {

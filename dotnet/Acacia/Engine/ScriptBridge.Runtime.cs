@@ -5,6 +5,9 @@ using Acacia.Engine.Networking;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
 using Acacia.Engine.Particles;
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
+using Acacia.Engine.Video;
+#endif
 
 namespace Acacia.Engine;
 

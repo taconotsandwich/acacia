@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.UI;
 
 /// <summary>
 /// Typed reference to a 2D or 3D node used to place a world-space UI canvas.

@@ -1,4 +1,7 @@
 using System.Numerics;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+using Acacia.Engine.UI;
+#endif
 
 namespace Acacia.Engine.Particles;
 

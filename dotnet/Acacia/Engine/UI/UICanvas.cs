@@ -9,7 +9,7 @@ using Acacia.Engine.Cameras3D;
 #endif
 using Acacia.Engine.Serialization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.UI;
 
 /// <summary>
 /// Render mode for a UICanvas component. Controls how the canvas is
