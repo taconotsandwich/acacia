@@ -1,6 +1,9 @@
 #if ACACIA_EDITOR
 using System.Reflection;
 using System.Runtime.Loader;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+using Acacia.Engine.Http;
+#endif
 using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;

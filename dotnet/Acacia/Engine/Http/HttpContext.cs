@@ -2,7 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json.Serialization.Metadata;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Http;
 
 public sealed class ServerHttpRequest
 {
