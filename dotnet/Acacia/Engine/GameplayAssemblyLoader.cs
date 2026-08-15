@@ -1,6 +1,7 @@
 #if ACACIA_EDITOR
 using System.Reflection;
 using System.Runtime.Loader;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

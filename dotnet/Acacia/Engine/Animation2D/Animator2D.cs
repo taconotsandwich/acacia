@@ -1,4 +1,5 @@
 using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation2D;
 

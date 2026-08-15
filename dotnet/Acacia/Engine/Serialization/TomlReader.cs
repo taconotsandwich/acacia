@@ -2,7 +2,7 @@
 using System.ComponentModel;
 using System.Globalization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 /// <summary>
 /// Minimal TOML parser for the subset used by .acaciadata files: root-level <c>key = value</c>

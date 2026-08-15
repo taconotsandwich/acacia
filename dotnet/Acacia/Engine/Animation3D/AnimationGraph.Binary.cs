@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Text;
 using System.Numerics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Animation3D;
 

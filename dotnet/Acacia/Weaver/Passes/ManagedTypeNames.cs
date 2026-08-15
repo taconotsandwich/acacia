@@ -4,20 +4,22 @@ internal static class ManagedTypeNames
 {
     internal const string EngineNamespacePrefix = "Acacia.Engine.";
     internal const string EngineInterfacePrefix = EngineNamespacePrefix + "I";
+    internal const string SerializationNamespacePrefix =
+        EngineNamespacePrefix + "Serialization.";
 
     internal const string AcaciaData = EngineNamespacePrefix + "AcaciaData";
     internal const string AcaciaReferenceAggregateDecoder =
-        EngineNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
+        SerializationNamespacePrefix + "AcaciaReferenceAggregateDecoder`1";
     internal const string AcaciaReferenceObject =
         EngineNamespacePrefix + "IAcaciaReferenceObject";
     internal const string AcaciaReferencePayloadWriter =
-        EngineNamespacePrefix + "AcaciaReferencePayloadWriter";
+        SerializationNamespacePrefix + "AcaciaReferencePayloadWriter";
     internal const string AcaciaReferenceValueEncoder =
-        EngineNamespacePrefix + "AcaciaReferenceValueEncoder`1";
+        SerializationNamespacePrefix + "AcaciaReferenceValueEncoder`1";
     internal const string AcaciaReferenceValueResolver =
-        EngineNamespacePrefix + "AcaciaReferenceValueResolver";
+        SerializationNamespacePrefix + "AcaciaReferenceValueResolver";
     internal const string AcaciaReferenceValueWriter =
-        EngineNamespacePrefix + "AcaciaReferenceValueWriter";
+        SerializationNamespacePrefix + "AcaciaReferenceValueWriter";
     internal const string AcaciaScript = EngineNamespacePrefix + "AcaciaScript";
     internal const string AcaciaScript2D = EngineNamespacePrefix + "AcaciaScript2D";
     internal const string AcaciaScript3D = EngineNamespacePrefix + "AcaciaScript3D";

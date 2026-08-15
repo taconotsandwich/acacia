@@ -1,5 +1,6 @@
 #nullable enable
 using Acacia.Engine.Rendering;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering2D;
 

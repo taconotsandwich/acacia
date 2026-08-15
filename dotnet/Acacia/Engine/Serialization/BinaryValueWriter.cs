@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 internal static class BinaryValueWriter
 {

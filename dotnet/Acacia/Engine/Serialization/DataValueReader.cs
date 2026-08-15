@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 /// <summary>Strict conversions from decoded binary data values to generated asset fields.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]

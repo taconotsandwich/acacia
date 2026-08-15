@@ -1,4 +1,6 @@
 #nullable enable
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Rendering;
 
 public abstract partial class AcaciaRendererAsset {

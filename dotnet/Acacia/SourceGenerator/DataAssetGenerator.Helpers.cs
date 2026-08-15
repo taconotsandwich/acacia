@@ -128,6 +128,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("using System.Collections.Generic;");
             sb.AppendLine("using System.Runtime.CompilerServices;");
             sb.AppendLine("using Acacia.Engine;");
+            sb.AppendLine("using Acacia.Engine.Serialization;");
             sb.AppendLine();
             sb.AppendLine("namespace Acacia.Engine");
             sb.AppendLine("{");

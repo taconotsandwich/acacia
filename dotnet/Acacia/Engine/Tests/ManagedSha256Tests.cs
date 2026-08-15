@@ -1,5 +1,6 @@
 using System;
 using System.Security.Cryptography;
+using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

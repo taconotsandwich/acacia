@@ -54,6 +54,7 @@ public sealed partial class WeaverTests
         // operational string fragments rather than metadata type names.
         return value.Length > engineNamespacePrefix.Length &&
             !string.Equals(value, engineInterfacePrefix, StringComparison.Ordinal) &&
+            !value.EndsWith(".", StringComparison.Ordinal) &&
             !value.EndsWith(".dll", StringComparison.Ordinal) &&
             value.StartsWith(engineNamespacePrefix, StringComparison.Ordinal);
     }

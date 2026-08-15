@@ -1,3 +1,5 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine.Rendering;
 
 /// <summary>A single sprite frame inside a <see cref="TextureAtlas"/>.</summary>

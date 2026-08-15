@@ -1,4 +1,4 @@
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 /// <summary>
 /// Converts between .NET Guid layout (mixed-endian) and RFC 4122 big-endian

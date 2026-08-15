@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 /// <summary>
 /// Reader for the binary <c>AVAL</c> value encoding of a .acaciadata payload, the byte-for-byte

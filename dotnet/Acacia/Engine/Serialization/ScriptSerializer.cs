@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Serialization;
 
 /// <summary>
 /// Generated script-state serializer used by reload and assembly swaps.

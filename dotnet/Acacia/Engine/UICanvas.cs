@@ -7,6 +7,7 @@ using Acacia.Engine.Cameras2D;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 using Acacia.Engine.Cameras3D;
 #endif
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

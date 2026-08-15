@@ -7,6 +7,7 @@ using Acacia.Engine.Animation3D;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 using Acacia.Engine.Rendering;
 #endif
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering;
 

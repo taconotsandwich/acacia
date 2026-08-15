@@ -2,6 +2,7 @@ using System.Text;
 using System.Runtime.InteropServices;
 using System.Numerics;
 using Acacia.Engine;
+using Acacia.Engine.Serialization;
 
 namespace ScriptTestAssembly;
 

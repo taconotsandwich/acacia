@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

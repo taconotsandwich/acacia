@@ -1,4 +1,5 @@
 using System.Text;
+using Acacia.Engine.Serialization;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

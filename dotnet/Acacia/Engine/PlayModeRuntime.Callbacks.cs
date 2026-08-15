@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET
 using Acacia.Engine.Networking;
 #endif
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 public static partial class PlayModeRuntime
