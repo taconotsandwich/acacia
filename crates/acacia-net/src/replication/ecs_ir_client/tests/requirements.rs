@@ -96,7 +96,7 @@ fn removing_direct_script_prunes_orphaned_automatic_requirements() {
         BTreeSet::from([REQUIRED_SCRIPT_TYPE_ID])
     );
     fixture.world.insert_resource(ScriptDispatcher {
-        dispatch_packet: Some(teardown_dispatch),
+        dispatch_packet: Some(teardown_dispatch()),
     });
     fixture
         .world
@@ -388,7 +388,7 @@ fn final_physical_despawn_tears_down_retained_local_script_once() {
     TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
     TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
     fixture.world.insert_resource(ScriptDispatcher {
-        dispatch_packet: Some(teardown_dispatch),
+        dispatch_packet: Some(teardown_dispatch()),
     });
     fixture.world.insert_resource(ScriptStorageEpoch::default());
     fixture

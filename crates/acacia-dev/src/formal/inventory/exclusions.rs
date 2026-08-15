@@ -207,6 +207,20 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-net",
+        target: "authority_validation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-net benchmark `authority_validation` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
+        target: "replication_delta_dense",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-net benchmark `replication_delta_dense` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
         target: "replication_sparse",
         target_kind: "bench",
         target_class: "benchmark",

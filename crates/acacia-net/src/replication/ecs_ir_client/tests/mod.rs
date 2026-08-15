@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use acacia_ecs::world::ComponentHook;
+use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::field_map::{
     canonical_network_schema_id, canonical_script_layout_fingerprint,
     seal_field_map_metadata_layout_fingerprints, DynamicFieldEntry, DynamicFieldKind, FieldEntry,
@@ -62,8 +63,12 @@ thread_local! {
     static PREFLIGHT_REFERENCE_ID: Cell<Option<ReferenceId>> = const { Cell::new(None) };
 }
 
-unsafe extern "C" fn teardown_dispatch(packet_ptr: *mut u8, packet_len: u32) -> u32 {
-    let packet = unsafe { std::slice::from_raw_parts_mut(packet_ptr, packet_len as usize) };
+fn teardown_dispatch() -> ManagedScriptDispatchPacketFn {
+    crate::test_dispatch::install(handle_teardown_dispatch);
+    crate::test_dispatch::dispatch_packet_adapter
+}
+
+fn handle_teardown_dispatch(packet: &mut [u8]) -> u32 {
     let request = {
         let view = PacketView::decode_request(packet).expect("valid teardown request");
         let request = view.header();

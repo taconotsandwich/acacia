@@ -10,7 +10,7 @@ use crate::replication::wire::ReplicatedTypeId;
 pub struct ReplicationState {
     pub(super) by_key: HashMap<(Entity, ComponentTypeId), CacheEntry>,
     pub(super) by_entity: HashMap<Entity, HashSet<ComponentTypeId>>,
-    /// Number of changed-row `encode_full` calls. Used by integration tests
+    /// Number of changed-row `encode_full_into` calls. Used by integration tests
     /// to assert that unchanged membership is not rebuilt.
     pub(super) miss_count: usize,
 }
@@ -90,7 +90,7 @@ impl ReplicationState {
         count
     }
 
-    /// W10 #6: total number of `encode_full` calls observed by
+    /// W10 #6: total number of `encode_full_into` calls observed by
     /// `net_sync_server` since the state was created.
     /// Public for use by integration tests in `tests/replication.rs`;
     /// production code reads only [`Self::len`] / [`Self::invalidate`].

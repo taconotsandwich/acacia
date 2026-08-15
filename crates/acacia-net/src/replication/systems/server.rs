@@ -4,7 +4,7 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::World;
 
-use crate::core::net::NetworkSession;
+use crate::core::net::{NetworkSession, SessionState};
 use crate::core::sender::Sender;
 use crate::replication::acks::ReplicationAcks;
 use crate::replication::entity::NetworkEntityId;
@@ -72,6 +72,18 @@ pub(crate) fn net_sync_server(world: &mut World) {
         return;
     }
 
+    if let Some(session) = world.get_resource::<NetworkSession>() {
+        if session.status().state == SessionState::Stopped {
+            static STOPPED_SESSION_WARN: std::sync::Once = std::sync::Once::new();
+            STOPPED_SESSION_WARN.call_once(|| {
+                tracing::warn!(
+                    "replication server is ticking against a stopped NetworkSession; \
+                     call NetworkSession::start_server before running the app"
+                );
+            });
+        }
+    }
+
     let registered_types: Vec<(
         acacia_core::ComponentTypeId,
         crate::replication::registry::EncodeFullFn,
@@ -113,17 +125,22 @@ pub(crate) fn net_sync_server(world: &mut World) {
             .queue_component_removal(key);
     }
 
+    let mut scratch: Vec<u8> = Vec::new();
+    let mut changed_entities: Vec<Entity> = Vec::new();
     for (rust_tid, encode_full, wire_id) in &registered_types {
-        let changed_entities: Vec<Entity> = world
-            .iter_component_changes_by_id(*rust_tid, change_read)
-            .map(|change| change.entity)
-            .collect();
-        for entity in changed_entities {
-            let Some(component) = world.get_component_ptr_by_id(entity, *rust_tid) else {
+        changed_entities.clear();
+        changed_entities.extend(
+            world
+                .iter_component_changes_by_id(*rust_tid, change_read)
+                .map(|change| change.entity),
+        );
+        for entity in changed_entities.iter().copied() {
+            scratch.clear();
+            if !encode_full(world, entity, &mut scratch) {
                 continue;
-            };
+            }
             let key = (entity, *rust_tid);
-            let bytes = Arc::from(encode_full(component));
+            let bytes: std::sync::Arc<[u8]> = Arc::from(scratch.as_slice());
             world.resource_mut::<ReplicationState>().insert(
                 key,
                 CacheEntry {
@@ -410,11 +427,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     .resource::<ReplicationRegistry>()
                     .by_rust(*rust_tid)
                     .map(|record| record.encode_delta.clone());
-                if let (Some(ptr), Some(encode_delta)) = (
-                    world.get_component_ptr_by_id(*entity, *rust_tid),
-                    encode_delta,
-                ) {
-                    match encode_delta(ptr, baseline_bytes.as_ref()) {
+                if let Some(encode_delta) = encode_delta {
+                    match encode_delta(world, *entity, baseline_bytes.as_ref()) {
                         Some(delta) if delta.len() < current_bytes.len() => (false, delta),
                         Some(_) => (true, current_bytes.to_vec()),
                         None => continue,

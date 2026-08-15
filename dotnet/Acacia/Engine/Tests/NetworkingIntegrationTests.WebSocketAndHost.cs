@@ -12,7 +12,7 @@
 //
 // References:
 //   crates/acacia-net/examples/smoke.rs            -- the Rust-side pattern
-//   crates/acacia-net/FFI_CONTRACT.md              -- the C ABI we bind
+//   crates/acacia-net/src/ffi.rs                   -- the C ABI we bind
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
 //   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
 //   dotnet/Acacia/Engine/NetSession.cs             -- the session backing

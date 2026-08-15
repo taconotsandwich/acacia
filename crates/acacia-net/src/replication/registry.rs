@@ -12,46 +12,38 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_core::{ComponentTypeId, Entity, Resource};
+use acacia_ecs::World;
 
 use crate::replication::wire::ReplicatedTypeId;
 
-/// Encodes a full snapshot of the component at the given pointer.
-///
-/// # Safety
-/// `ptr` must point to a valid `T` matching the registered `rust_type_id`.
+/// Appends a full snapshot of the registered component on `entity` to `out`.
+/// Returns `false` when the component is missing and `true` after encoding.
 ///
 /// **W4.5 visibility widening:** the closure type is now `pub` (was
 /// `pub(crate)`) so sibling modules — notably the interest module's
 /// `SpawnMessage::payload` filling path — can dump full component state
 /// for an entity via [`ReplicationRegistry::dump_full`].
-pub type EncodeFullFn = Arc<dyn Fn(*const u8) -> Vec<u8> + Send + Sync>;
+pub type EncodeFullFn = Arc<dyn Fn(&World, Entity, &mut Vec<u8>) -> bool + Send + Sync>;
 
-/// Encodes a delta of `current` against `baseline_bytes` (the receiver's last
-/// applied full state). Returns `Some(payload)` when at least one field
-/// changed, `None` when the value is bit-equal to the baseline.
-///
-/// # Safety
-/// `current` must point to a valid `T`. `baseline_bytes` must be a previous
-/// output of `encode_full` for the same `T` or empty (meaning "no baseline").
-pub(crate) type EncodeDeltaFn = Arc<dyn Fn(*const u8, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
+/// Encodes a delta of the registered component on `entity` against
+/// `baseline_bytes`. Returns `None` when the component is missing, the
+/// baseline cannot be decoded, or the value is unchanged.
+pub(crate) type EncodeDeltaFn = Arc<dyn Fn(&World, Entity, &[u8]) -> Option<Vec<u8>> + Send + Sync>;
 
-pub(crate) type PreparedComponentApply = Box<dyn FnOnce(&mut acacia_ecs::World, Entity) + Send>;
+pub(crate) type PreparedComponentApply = Box<dyn FnOnce(&mut World, Entity) + Send>;
 
 pub(crate) type PrepareFullFn =
     Arc<dyn Fn(&[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
 
-pub(crate) type PrepareDeltaFn = Arc<
-    dyn Fn(&acacia_ecs::World, Entity, &[u8]) -> Result<PreparedComponentApply, String>
-        + Send
-        + Sync,
->;
+pub(crate) type PrepareDeltaFn =
+    Arc<dyn Fn(&World, Entity, &[u8]) -> Result<PreparedComponentApply, String> + Send + Sync>;
 
 /// Per-registered-type metadata.
 pub struct ReplicatedTypeRecord {
     pub wire_id: ReplicatedTypeId,
     pub rust_type_id: ComponentTypeId,
     pub type_name: &'static str,
-    /// Encode a full postcard snapshot of a `T` given a raw column pointer.
+    /// Encode a full postcard snapshot of a `T` on an entity.
     ///
     /// **W4.5 visibility widening:** now `pub` (was `pub(crate)`) so
     /// sibling modules can invoke it via
@@ -127,11 +119,7 @@ impl ReplicationRegistry {
     ///
     /// Returns an empty `Vec` when no registered component is present on
     /// the entity (or when the entity is not alive).
-    pub fn dump_full(
-        &self,
-        world: &acacia_ecs::World,
-        entity: acacia_core::Entity,
-    ) -> Vec<(ReplicatedTypeId, Vec<u8>)> {
+    pub fn dump_full(&self, world: &World, entity: Entity) -> Vec<(ReplicatedTypeId, Vec<u8>)> {
         if !world.is_alive(entity) {
             return Vec::new();
         }
@@ -141,14 +129,9 @@ impl ReplicationRegistry {
                 Some(r) => r,
                 None => continue,
             };
-            // Resolve the component pointer for this entity, if present.
-            // `iter_component_by_id` is the only `&self` accessor today.
-            for (e, ptr) in world.iter_component_by_id(*tid) {
-                if e == entity {
-                    let bytes = (rec.encode_full)(ptr);
-                    out.push((rec.wire_id, bytes));
-                    break;
-                }
+            let mut bytes = Vec::new();
+            if (rec.encode_full)(world, entity, &mut bytes) {
+                out.push((rec.wire_id, bytes));
             }
         }
         out

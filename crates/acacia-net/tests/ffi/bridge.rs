@@ -27,7 +27,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
 
     let mut next_len = 0;
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_outbound_next_len(&mut next_len) },
+        call_ecs_ir_outbound_next_len(&mut next_len),
         StatusCode::Ok as u32
     );
     assert_eq!(next_len, 6);
@@ -35,13 +35,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
     let mut bytes = [0_u8; 6];
     let mut lease = FfiReplicationBridgeLease::default();
     assert_eq!(
-        unsafe {
-            ffi::acacia_net_ecs_ir_outbound_lease(
-                &mut lease,
-                bytes.as_mut_ptr(),
-                bytes.len() as i32,
-            )
-        },
+        call_ecs_ir_outbound_lease(&mut lease, &mut bytes),
         StatusCode::Ok as u32
     );
     assert_eq!(lease.peer, 7);
@@ -53,7 +47,7 @@ fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
         StatusCode::Ok as u32
     );
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_outbound_next_len(&mut next_len) },
+        call_ecs_ir_outbound_next_len(&mut next_len),
         StatusCode::Ok as u32
     );
     assert_eq!(next_len, 6);
@@ -77,10 +71,7 @@ fn ecs_ir_bridge_ffi_routes_bounded_inbound_to_the_world() {
     );
 
     let bytes = b"snapshot";
-    assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_push_inbound(9, bytes.as_ptr(), bytes.len() as i32) },
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_ecs_ir_push_inbound(9, bytes), StatusCode::Ok as u32);
     let inbound = app
         .world
         .resource::<ReplicationBridgeSession>()
@@ -111,18 +102,12 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
         StatusCode::Ok as u32
     );
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
-        assert_eq!(
-            unsafe { ffi::acacia_net_ecs_ir_push_inbound(7, std::ptr::null(), 0) },
-            StatusCode::Ok as u32
-        );
+        assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
     }
 
+    assert_eq!(call_ecs_ir_push_inbound(7, &[]), StatusCode::Ok as u32);
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_push_inbound(7, std::ptr::null(), 0) },
-        StatusCode::Ok as u32
-    );
-    assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_push_inbound(8, b"healthy".as_ptr(), 7) },
+        call_ecs_ir_push_inbound(8, b"healthy"),
         StatusCode::Ok as u32
     );
 
@@ -162,7 +147,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
 
     let mut lease = FfiReplicationBridgeDisconnectLease::default();
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_disconnect_lease(&mut lease) },
+        call_ecs_ir_disconnect_lease(&mut lease),
         StatusCode::Ok as u32
     );
     assert_ne!(lease.request_id, 0);
@@ -174,7 +159,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
     let first_request_id = lease.request_id;
     lease = FfiReplicationBridgeDisconnectLease::default();
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_disconnect_lease(&mut lease) },
+        call_ecs_ir_disconnect_lease(&mut lease),
         StatusCode::Ok as u32
     );
     assert_eq!(lease.request_id, first_request_id);
@@ -188,7 +173,7 @@ fn ecs_ir_bridge_ffi_retries_terminal_disconnect_until_transport_accepts_it() {
         peer: u64::MAX,
     };
     assert_eq!(
-        unsafe { ffi::acacia_net_ecs_ir_disconnect_lease(&mut lease) },
+        call_ecs_ir_disconnect_lease(&mut lease),
         StatusCode::Ok as u32
     );
     assert_eq!(lease, FfiReplicationBridgeDisconnectLease::default());

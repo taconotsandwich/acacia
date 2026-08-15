@@ -110,6 +110,24 @@ samples = ["core"]
 cases = ["network.replication-sparse.16k-entities-32-changed"]
 
 [[targets]]
+id = "network-replication-delta"
+owner = "network"
+runner = "cargo-criterion"
+package = "acacia-net"
+bench = "replication_delta_dense"
+samples = ["core"]
+cases = ["network.replication-delta-encode.16k-dense"]
+
+[[targets]]
+id = "network-authority-validation"
+owner = "network"
+runner = "cargo-criterion"
+package = "acacia-net"
+bench = "authority_validation"
+samples = ["core"]
+cases = ["network.authority-validation.16k-owned"]
+
+[[targets]]
 id = "network-replay-cache"
 owner = "network"
 runner = "dotnet-bdn"
@@ -238,7 +256,7 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 98
+expected_count = 100
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
@@ -248,8 +266,13 @@ targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths"
 
 [[sets]]
 id = "network"
-expected_count = 3
-targets = ["network-replication", "network-replay-cache"]
+expected_count = 5
+targets = [
+  "network-replication",
+  "network-replication-delta",
+  "network-authority-validation",
+  "network-replay-cache",
+]
 
 [[sets]]
 id = "scripting-cs"

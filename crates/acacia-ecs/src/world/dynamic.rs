@@ -1,4 +1,5 @@
 use super::*;
+use crate::component::Component;
 
 pub(super) fn entity_location_in(
     entities: &[EntityMeta],
@@ -461,6 +462,25 @@ impl World {
                         .iter()
                         .enumerate()
                         .map(move |(row, entity)| (*entity, column.ptr_at(row)))
+                })
+        })
+    }
+
+    /// Iterate statically registered components through their typed column.
+    /// A dynamically registered component id panics inside `typed_slice_by_id`
+    /// rather than silently reinterpreting its bytes.
+    pub fn iter_component<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> + '_ {
+        self.archetypes.active_ids().iter().flat_map(move |id| {
+            let table = self.archetypes.get(*id);
+            table
+                .typed_slice::<T>()
+                .into_iter()
+                .flat_map(move |components| {
+                    table
+                        .entities()
+                        .iter()
+                        .enumerate()
+                        .map(move |(row, entity)| (*entity, &components[row]))
                 })
         })
     }

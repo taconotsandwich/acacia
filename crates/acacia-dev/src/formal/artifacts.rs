@@ -25,6 +25,32 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
             ],
         ),
         (
+            "formal.reachability.net-authority-validation",
+            "compile the reviewed network authority validation benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--bench",
+                "authority_validation",
+                "--features",
+                "authority",
+            ],
+        ),
+        (
+            "formal.reachability.net-replication-delta-dense",
+            "compile the reviewed dense replication delta benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--bench",
+                "replication_delta_dense",
+                "--features",
+                "replication",
+            ],
+        ),
+        (
             "formal.reachability.net-replication-sparse",
             "compile the reviewed sparse replication benchmark configuration",
             vec![

@@ -215,6 +215,8 @@ fn real_plan_selector_accepts_the_complete_formal_structure_pair() {
         [
             "formal.reachability.ecs-schedule",
             "formal.reachability.ecs-transform-scale",
+            "formal.reachability.net-authority-validation",
+            "formal.reachability.net-replication-delta-dense",
             "formal.reachability.net-replication-sparse",
             "formal.reachability.net-smoke-example",
             "formal.reachability.scripting-command-queue",

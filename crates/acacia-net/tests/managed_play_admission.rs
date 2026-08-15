@@ -6,6 +6,10 @@ use std::time::Duration;
 
 use acacia_app::App;
 use acacia_net::core::transport::loopback::LoopbackFabric;
+#[cfg(feature = "ffi-quic")]
+use acacia_net::ffi::{
+    acacia_net_quic_host_authenticated_v1, acacia_net_quic_listen_authenticated_v1, net_status,
+};
 use acacia_net::{NetError, NetPlugin, NetworkSession, SessionState, TransportConfig};
 
 static TEST_GATE: Mutex<()> = Mutex::new(());
@@ -46,6 +50,44 @@ fn assert_blocked<T>(operation: &str, result: Result<T, NetError>) {
         ),
         Err(error) => panic!("{operation} returned the wrong error: {error}"),
         Ok(_) => panic!("{operation} bypassed managed-play admission"),
+    }
+}
+
+#[cfg(feature = "ffi-quic")]
+enum BlockedAuthority {
+    Listen,
+    Host,
+}
+
+#[cfg(feature = "ffi-quic")]
+fn call_blocked_authority(authority: BlockedAuthority, validator_lease: &mut u64) -> u32 {
+    // SAFETY: every absent input buffer is represented as null plus zero, and
+    // `validator_lease` is a live, exclusively borrowed writable output.
+    unsafe {
+        match authority {
+            BlockedAuthority::Listen => acacia_net_quic_listen_authenticated_v1(
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                None,
+                0,
+                validator_lease,
+            ),
+            BlockedAuthority::Host => acacia_net_quic_host_authenticated_v1(
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+                None,
+                0,
+                validator_lease,
+            ),
+        }
     }
 }
 
@@ -115,43 +157,15 @@ fn managed_play_blocks_every_session_start_path() {
 #[cfg(feature = "ffi-quic")]
 #[test]
 fn managed_play_blocks_direct_quic_authority_ffi_before_parsing_credentials() {
-    use acacia_net::ffi::{
-        acacia_net_quic_host_authenticated_v1, acacia_net_quic_listen_authenticated_v1, net_status,
-    };
-
     let _test_gate = TEST_GATE.lock().unwrap_or_else(|error| error.into_inner());
     let _blocked = ServiceStartBlock::enter();
     let mut validator_lease = u64::MAX;
-    let listen_status = unsafe {
-        acacia_net_quic_listen_authenticated_v1(
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-            None,
-            0,
-            &mut validator_lease,
-        )
-    };
+    let listen_status = call_blocked_authority(BlockedAuthority::Listen, &mut validator_lease);
     assert_eq!(listen_status, net_status::Conflict);
     assert_eq!(validator_lease, 0);
 
     validator_lease = u64::MAX;
-    let host_status = unsafe {
-        acacia_net_quic_host_authenticated_v1(
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-            std::ptr::null(),
-            0,
-            None,
-            0,
-            &mut validator_lease,
-        )
-    };
+    let host_status = call_blocked_authority(BlockedAuthority::Host, &mut validator_lease);
     assert_eq!(host_status, net_status::Conflict);
     assert_eq!(validator_lease, 0);
     assert!(acacia_scripting_core::error_buffer::peek_last_error()

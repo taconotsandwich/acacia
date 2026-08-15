@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use acacia_core::{DependencyGraph, DependencyGraphError};
+
 use super::super::ecs_ir_wire::EcsIrScriptKey;
 use super::baseline::PeerBaseline;
 use super::current::RuntimeScriptStorage;
@@ -40,12 +42,14 @@ pub(super) fn order_script_keys(
     dependencies: &BTreeMap<u64, Vec<u64>>,
     direction: ScriptDependencyDirection,
 ) -> Result<Vec<EcsIrScriptKey>, EcsIrServerError> {
-    let mut indegrees = keys
+    let keys_by_index = keys.iter().copied().collect::<Vec<_>>();
+    let indices = keys_by_index
         .iter()
         .copied()
-        .map(|key| (key, 0usize))
+        .enumerate()
+        .map(|(index, key)| (key, index))
         .collect::<BTreeMap<_, _>>();
-    let mut outgoing = BTreeMap::<EcsIrScriptKey, Vec<EcsIrScriptKey>>::new();
+    let mut edges = Vec::new();
     for key in &keys {
         for required_type_id in dependencies
             .get(&key.script_type_id())
@@ -60,36 +64,32 @@ pub(super) fn order_script_keys(
                 ScriptDependencyDirection::PrerequisitesFirst => (required, *key),
                 ScriptDependencyDirection::DependentsFirst => (*key, required),
             };
-            *indegrees
-                .get_mut(&after)
-                .expect("dependency endpoint came from the candidate set") += 1;
-            outgoing.entry(before).or_default().push(after);
+            edges.push((
+                *indices
+                    .get(&before)
+                    .expect("dependency endpoint came from the candidate set"),
+                *indices
+                    .get(&after)
+                    .expect("dependency endpoint came from the candidate set"),
+            ));
         }
     }
 
-    let mut ready = indegrees
-        .iter()
-        .filter_map(|(key, indegree)| (*indegree == 0).then_some(*key))
-        .collect::<BTreeSet<_>>();
-    let mut ordered = Vec::with_capacity(keys.len());
-    while let Some(key) = ready.pop_first() {
-        ordered.push(key);
-        if let Some(next_keys) = outgoing.get(&key) {
-            for next in next_keys {
-                let indegree = indegrees
-                    .get_mut(next)
-                    .expect("dependency endpoint came from the candidate set");
-                *indegree -= 1;
-                if *indegree == 0 {
-                    ready.insert(*next);
-                }
-            }
+    let graph = DependencyGraph::new(keys_by_index.len(), edges)
+        .expect("every dependency endpoint index came from the candidate set");
+    let order = match graph.topological_order() {
+        Ok(order) => order,
+        Err(DependencyGraphError::Cycle { .. }) => {
+            return Err(EcsIrServerError::ScriptDependencyCycle);
         }
-    }
-    if ordered.len() != keys.len() {
-        return Err(EcsIrServerError::ScriptDependencyCycle);
-    }
-    Ok(ordered)
+        Err(DependencyGraphError::NodeOutOfBounds { .. }) => {
+            unreachable!("topological ordering does not validate node bounds");
+        }
+    };
+    Ok(order
+        .into_iter()
+        .map(|index| keys_by_index[index])
+        .collect())
 }
 
 pub(super) fn order_peer_snapshot_candidates(

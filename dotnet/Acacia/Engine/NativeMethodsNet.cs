@@ -1,5 +1,5 @@
 // Hand-written native declarations for the `acacia-net` C ABI (W4b).
-// Authoritative reference: crates/acacia-net/FFI_CONTRACT.md.
+// Authoritative reference: crates/acacia-net/src/ffi.rs.
 //
 // W7: the net symbols live in their own cdylib (`libacacia_net.so` /
 // `acacia_net.dll` / `libacacia_net.dylib`), produced by the

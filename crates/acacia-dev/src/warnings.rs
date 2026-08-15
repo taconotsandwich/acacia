@@ -163,6 +163,7 @@ const RUNTIME_GATED_TARGET_FEATURES: &[&str] = &[
     "acacia-model-import/animation",
     "acacia-model-import/mesh",
     "acacia-navigation/ffi",
+    "acacia-net/authority",
     "acacia-net/insecure-skip-verify",
     "acacia-net/replication",
     "acacia-node/authoring",
