@@ -91,11 +91,7 @@ impl World {
         };
 
         // Push into the empty archetype with no component data.
-        let row = unsafe {
-            // SAFETY: no component data pointers -- the empty archetype has zero columns.
-            self.archetypes
-                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
-        };
+        let row = self.archetypes.push_empty_row(entity);
         self.entities[entity.index() as usize].row = row as u32;
 
         self.alive_count += 1;
@@ -191,12 +187,7 @@ impl World {
         if meta.row != u32::MAX {
             return;
         }
-        let row = unsafe {
-            // SAFETY: no component data pointers are supplied because the
-            // reserved entity is entering the zero-column empty archetype.
-            self.archetypes
-                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
-        };
+        let row = self.archetypes.push_empty_row(entity);
         self.entities[entity.index() as usize].row = row as u32;
         // Deferred archetype insertion: the column push may reallocate.
         self.bump_structural_epoch();

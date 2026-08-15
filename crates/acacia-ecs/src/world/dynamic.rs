@@ -348,10 +348,7 @@ impl World {
         let target = self.find_or_create_batch_remove_target(archetype_id, &removed_types);
         let removed_values = self.stage_removed_component_values(archetype_id, row, &removed_types);
 
-        // SAFETY: no new component pointers are supplied during removal.
-        unsafe {
-            self.move_entity_to_archetype(entity, archetype_id, row as u32, target, &[], None);
-        }
+        self.move_entity_without_data(entity, archetype_id, row as u32, target);
         self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
@@ -408,10 +405,7 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        // SAFETY: no new component pointers are supplied during removal.
-        unsafe {
-            self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
-        }
+        self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement

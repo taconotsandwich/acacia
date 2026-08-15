@@ -35,6 +35,14 @@ impl Archetypes {
         row
     }
 
+    /// Append `entity` to the empty archetype, which has no columns and so
+    /// takes no component data.
+    pub(crate) fn push_empty_row(&mut self, entity: Entity) -> usize {
+        // SAFETY: the empty archetype has zero columns, so `push_row` reads no
+        // pointer; the empty lists match its column count exactly.
+        unsafe { self.push_row(ArchetypeId::EMPTY, entity, &[], &[]) }
+    }
+
     pub(crate) fn swap_remove_row(&mut self, archetype: ArchetypeId, row: usize) -> Option<Entity> {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             self.get_mut(archetype).swap_remove_row(row)
@@ -79,10 +87,8 @@ mod tests {
         assert!(!archetypes.should_scan_active(0));
         assert!(archetypes.should_scan_active(1));
 
-        unsafe {
-            archetypes.push_row(ArchetypeId::EMPTY, Entity::new(1, 1), &[], &[]);
-            archetypes.push_row(ArchetypeId::EMPTY, Entity::new(2, 1), &[], &[]);
-        }
+        archetypes.push_empty_row(Entity::new(1, 1));
+        archetypes.push_empty_row(Entity::new(2, 1));
         assert_eq!(archetypes.active_ids(), &[ArchetypeId::EMPTY]);
         assert!(!archetypes.should_scan_active(2));
         assert!(archetypes.should_scan_active(3));
@@ -92,9 +98,7 @@ mod tests {
         archetypes.swap_remove_row(ArchetypeId::EMPTY, 0);
         assert!(archetypes.active_ids().is_empty());
 
-        unsafe {
-            archetypes.push_row(ArchetypeId::EMPTY, Entity::new(3, 1), &[], &[]);
-        }
+        archetypes.push_empty_row(Entity::new(3, 1));
         assert_eq!(archetypes.active_ids(), &[ArchetypeId::EMPTY]);
         assert_eq!(
             archetypes.clone_deep().active_ids(),

@@ -349,10 +349,7 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        // SAFETY: no new component pointers are supplied during removal.
-        unsafe {
-            self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
-        }
+        self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {

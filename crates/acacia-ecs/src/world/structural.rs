@@ -82,6 +82,34 @@ impl World {
         self.bump_structural_epoch();
     }
 
+    /// Move an entity to an archetype that keeps a subset of its columns.
+    ///
+    /// Columns absent from the target are forgotten, not dropped: the
+    /// removal paths stage those values out first
+    /// (`stage_removed_component_values`) and finish them afterwards
+    /// (`finish_component_removals`).
+    pub(super) fn move_entity_without_data(
+        &mut self,
+        entity: Entity,
+        old_archetype_id: ArchetypeId,
+        old_row: u32,
+        new_archetype_id: ArchetypeId,
+    ) {
+        // SAFETY: no component pointers are supplied, so nothing is read
+        // through one; every retained column is moved by the checked column
+        // ops inside `transfer_row`.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                old_archetype_id,
+                old_row,
+                new_archetype_id,
+                &[],
+                None,
+            )
+        }
+    }
+
     /// Walk the requirement graph starting from `primary_type_id` and return
     /// the additional requirement edges that need to be added. Does NOT include
     /// the primary. Handles cycles via a visited set seeded with the entity's
