@@ -5,6 +5,7 @@ use crate::{AssetRegistryError, Sha256Digest};
 pub(super) const HEAD_FILE: &str = "assets.registry";
 pub(super) const LOCK_FILE: &str = ".writer.lock";
 pub(super) const WRITE_FENCE_MARKER_FILE: &str = ".write-fence";
+pub(super) const IGNORABLE_OS_METADATA_FILES: &[&str] = &[".DS_Store", "Thumbs.db", ".localized"];
 pub(super) const GENERATIONS_DIR: &str = "generations";
 pub(super) const MANIFESTS_DIR: &str = "manifests";
 pub(super) const OBJECTS_DIR: &str = "objects";

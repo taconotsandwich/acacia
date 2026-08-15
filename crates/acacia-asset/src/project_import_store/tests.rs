@@ -166,6 +166,53 @@ fn fresh_store_and_first_generation_round_trip() {
 }
 
 #[test]
+fn store_ignores_os_metadata_regular_file() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin write");
+    let asset_id = write
+        .registry_mut()
+        .register_authored_source("assets/data/item.bin", "TestAsset")
+        .expect("register source");
+    add_output(
+        &mut write,
+        &active,
+        "assets/data/item.bin",
+        asset_id,
+        b"payload",
+    );
+    let committed = write.commit().expect("commit generation");
+    let before = committed
+        .read_output(&active, asset_id)
+        .expect("read before");
+    std::fs::write(committed.root().join(".DS_Store"), b"finder metadata")
+        .expect("write metadata file");
+
+    let reopened = ProjectImportStore::open(project.path()).expect("reopen with metadata file");
+    assert_eq!(
+        reopened.read_output(&active, asset_id).expect("read after"),
+        before
+    );
+}
+
+#[test]
+fn store_rejects_os_metadata_directory() {
+    let project = tempfile::tempdir().expect("project");
+    let store = ProjectImportStore::begin_write(project.path())
+        .expect("begin write")
+        .commit()
+        .expect("commit generation");
+    std::fs::create_dir(store.root().join(".DS_Store")).expect("create metadata directory");
+
+    let error = ProjectImportStore::open(project.path())
+        .err()
+        .expect("reject metadata directory");
+    assert!(error
+        .to_string()
+        .contains("unknown project import store entry"));
+}
+
+#[test]
 fn immutable_open_validates_store_without_creating_writer_lock() {
     let project = tempfile::tempdir().expect("project");
     let committed = ProjectImportStore::begin_write(project.path())
