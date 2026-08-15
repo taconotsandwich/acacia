@@ -6,8 +6,7 @@ fn command_batches_share_one_queue_entry() {
     let mut queue = CommandQueue::new();
     let entities = {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this batch scope alone uses `world` and its allocator until `commands` drops.
-        let mut commands = unsafe { Commands::new(&mut queue, cell) };
+        let mut commands = Commands::new(&mut queue, cell);
         commands.spawn_batch((0..8).map(|hp| (Health { hp }, BundleMarker)))
     };
 
@@ -27,8 +26,7 @@ fn insert_remove_and_despawn_batches_apply_in_order() {
 
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this batch scope alone uses `world` and its allocator until `commands` drops.
-        let mut commands = unsafe { Commands::new(&mut queue, cell) };
+        let mut commands = Commands::new(&mut queue, cell);
         commands.insert_batch(
             entities
                 .iter()
@@ -42,8 +40,7 @@ fn insert_remove_and_despawn_batches_apply_in_order() {
 
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this removal scope alone uses `world` and its allocator until `commands` drops.
-        let mut commands = unsafe { Commands::new(&mut queue, cell) };
+        let mut commands = Commands::new(&mut queue, cell);
         commands.remove_batch::<Health, _>(entities.iter().copied());
         commands.despawn_batch(entities.iter().copied());
     }
@@ -59,8 +56,7 @@ fn commands_execute_in_order() {
     let mut queue = CommandQueue::new();
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this command scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         cmds.insert(e, Health { hp: 100 });
         cmds.insert(
             e,
@@ -89,8 +85,7 @@ fn spawn_then_insert_via_commands() {
     let mut queue = CommandQueue::new();
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this spawn scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.insert(e, Health { hp: 75 });
         e
@@ -175,8 +170,7 @@ fn bundle_single_component() {
     let mut queue = CommandQueue::new();
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this bundle scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn((Velocity {
             x: 1.0,
             y: 2.0,
@@ -201,8 +195,7 @@ fn spawn_then_despawn_same_entity() {
     let mut queue = CommandQueue::new();
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this spawn scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.despawn(e);
         e
@@ -218,8 +211,7 @@ fn despawn_delayed_registers_pending() {
     let mut queue = CommandQueue::new();
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this timer scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 1.0);
     }
     queue.apply(&mut world);
@@ -240,8 +232,7 @@ fn despawn_delayed_zero_despawns_on_first_tick() {
     let mut queue = CommandQueue::new();
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this zero-delay scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 0.0);
     }
     queue.apply(&mut world);
@@ -258,8 +249,7 @@ fn despawn_delayed_dead_entity_is_noop() {
     let mut queue = CommandQueue::new();
     {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this dead-entity scope alone uses `world` and its allocator until `cmds` drops.
-        let mut cmds = unsafe { Commands::new(&mut queue, cell) };
+        let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 0.1);
     }
     // Command for a dead entity should not push to delayed_destroys.
