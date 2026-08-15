@@ -64,12 +64,12 @@ impl Resources {
         );
     }
 
+    /// Read a resource without a guard. Panics if the resource is exclusively
+    /// borrowed through [`borrow_mut`](Self::borrow_mut) at the time of the read.
     pub fn get<R: Resource>(&self) -> Option<&R> {
         self.data
             .get(&TypeId::of::<R>())
-            // SAFETY: ordinary resource access requires `&self`; scheduled
-            // mutable access uses the checked acquisition below.
-            .map(|cell| unsafe { &*cell.as_ptr() })
+            .map(BorrowCell::get)
             .and_then(|entry| entry.value.downcast_ref::<R>())
     }
 
@@ -176,6 +176,26 @@ mod tests {
         resources.insert(Score(10));
         resources.get_mut::<Score>().unwrap().0 = 99;
         assert_eq!(resources.get::<Score>().unwrap().0, 99);
+    }
+
+    #[test]
+    #[should_panic(expected = "Score")]
+    fn get_refuses_a_live_exclusive_borrow() {
+        let mut resources = Resources::new();
+        resources.insert(Score(1));
+        let _write = resources.borrow_mut::<Score>().unwrap();
+        let _ = resources.get::<Score>();
+    }
+
+    #[test]
+    fn get_after_the_exclusive_borrow_is_released() {
+        let mut resources = Resources::new();
+        resources.insert(Score(1));
+        {
+            let mut write = resources.borrow_mut::<Score>().unwrap();
+            write.0 = 5;
+        }
+        assert_eq!(resources.get::<Score>().unwrap().0, 5);
     }
 
     #[test]

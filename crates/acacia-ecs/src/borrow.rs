@@ -48,6 +48,14 @@ impl BorrowState {
             exclusive: true,
         })
     }
+
+    fn assert_not_exclusive(&self, name: &'static str) {
+        assert_ne!(
+            self.0.load(Ordering::Relaxed),
+            EXCLUSIVE_BORROW,
+            "{name} is already exclusively borrowed"
+        );
+    }
 }
 
 struct BorrowToken<'a> {
@@ -102,6 +110,17 @@ impl<T> BorrowCell<T> {
             unsafe { &mut *self.value.get() },
             token,
         )
+    }
+
+    /// Shared projection without a token: refuses a live exclusive projection
+    /// and nothing else. A `borrow_mut` taken after this returns is not seen,
+    /// so it serves the plain `&Resources` / `&Events` reads; scheduled access
+    /// goes through [`borrow`](Self::borrow).
+    pub(crate) fn get(&self) -> &T {
+        self.state.assert_not_exclusive(self.name);
+        // SAFETY: no exclusive projection is live at this point; shared
+        // projections may coexist with the returned reference.
+        unsafe { &*self.value.get() }
     }
 
     pub(crate) fn get_mut(&mut self) -> &mut T {
