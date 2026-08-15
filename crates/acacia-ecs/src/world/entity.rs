@@ -206,11 +206,18 @@ impl World {
         if !self.despawn_in_progress.insert(entity) {
             return false;
         }
-        let _scope = DespawnScopeGuard {
-            world: self,
-            entity,
-        };
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.despawn_marked(entity)));
+        self.despawn_in_progress.remove(&entity);
+        match result {
+            Ok(despawned) => despawned,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
 
+    /// The body of [`despawn`](Self::despawn) for an entity that is alive and
+    /// already marked in `despawn_in_progress`.
+    fn despawn_marked(&mut self, entity: Entity) -> bool {
         // Fire despawn observers while the entity's component storage is still
         // intact, so an observer (e.g. the scripting layer's script teardown)
         // can read component data before it is removed. This is the single choke
@@ -467,16 +474,18 @@ impl World {
         }
 
         self.deferred_component_hooks = Some(VecDeque::new());
-        let mut guard = ComponentHookDeferralGuard {
-            world: self,
-            armed: true,
-        };
-        let result = operation(self);
+        let result =
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self))) {
+                Ok(result) => result,
+                Err(payload) => {
+                    self.deferred_component_hooks = None;
+                    std::panic::resume_unwind(payload);
+                }
+            };
         let batches = self
             .deferred_component_hooks
             .take()
             .expect("component hook deferral scope disappeared");
-        guard.armed = false;
         for batch in batches {
             self.dispatch_component_hooks(batch.entity, batch.callbacks);
         }

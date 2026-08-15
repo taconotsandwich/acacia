@@ -32,21 +32,6 @@ type HookFn = Arc<dyn Fn(&mut World, Entity) + Send + Sync>;
 /// can still read the entity's component data. Shares [`HookFn`]'s signature.
 type DespawnObserverFn = HookFn;
 
-struct DespawnScopeGuard {
-    world: *mut World,
-    entity: Entity,
-}
-
-impl Drop for DespawnScopeGuard {
-    fn drop(&mut self) {
-        // SAFETY: the guard is created from the active `World::despawn`
-        // borrow and cannot outlive that call.
-        unsafe {
-            (*self.world).despawn_in_progress.remove(&self.entity);
-        }
-    }
-}
-
 /// Type-erased clone observer. Invoked once per cloned entity at the end of
 /// [`World::clone_single_entity`], receiving `(source, cloned)` after the
 /// clone's component storage has been fully populated. Lets a higher layer
@@ -271,23 +256,6 @@ pub struct ComponentHook {
 struct DeferredComponentHookBatch {
     entity: Entity,
     callbacks: Vec<HookFn>,
-}
-
-struct ComponentHookDeferralGuard {
-    world: *mut World,
-    armed: bool,
-}
-
-impl Drop for ComponentHookDeferralGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            // SAFETY: the guard cannot outlive the exclusive `World` borrow
-            // used to create it, and only resets transaction-local state.
-            unsafe {
-                (*self.world).deferred_component_hooks = None;
-            }
-        }
-    }
 }
 
 pub struct World {
