@@ -7,28 +7,22 @@
 //! method bodies as stubs that return sensible defaults. Fan-out feature
 //! branches fill in the real implementations against this contract.
 
-pub mod agent_type;
-pub mod area;
+pub use acacia_navigation_core::{agent_type, area, bvh, navmesh, off_mesh_link, rvo, serialize};
+
 pub mod bake;
-pub mod bvh;
-pub(crate) mod cluster;
 pub mod components;
 pub mod config;
 pub mod debug;
 pub mod events;
 #[cfg(feature = "ffi")]
 pub mod ffi;
-pub mod navmesh;
 pub mod node_descriptors;
 pub mod obstacle;
-pub mod off_mesh_link;
 pub mod path;
 pub mod pathfind;
 pub mod plugin;
 pub mod query;
 pub mod resources;
-pub mod rvo;
-pub mod serialize;
 pub mod systems;
 pub mod tiled;
 pub mod tiled_streaming;

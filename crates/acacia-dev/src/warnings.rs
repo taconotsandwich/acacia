@@ -59,6 +59,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-mesh",
     "acacia-model-import",
     "acacia-navigation",
+    "acacia-navigation-core",
     "acacia-net",
     "acacia-net-derive",
     "acacia-node",

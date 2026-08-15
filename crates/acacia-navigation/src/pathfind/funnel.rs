@@ -375,10 +375,9 @@ mod tests {
             ),
         ];
         let area_ids = vec![0u8; 3];
+        let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
         let mut mesh = NavMesh::new(0);
-        mesh.vertices = vertices;
-        mesh.polygons = polys;
-        mesh.area_ids = area_ids;
+        mesh.set_for_test(vertices, polys, area_ids, bvh);
         mesh
     }
 
@@ -490,10 +489,9 @@ mod tests {
             ),
         ];
         let area_ids = vec![0u8; 3];
+        let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
         let mut mesh = NavMesh::new(0);
-        mesh.vertices = vertices;
-        mesh.polygons = polys;
-        mesh.area_ids = area_ids;
+        mesh.set_for_test(vertices, polys, area_ids, bvh);
 
         let corridor = Corridor {
             polygons: vec![0, 1, 2],

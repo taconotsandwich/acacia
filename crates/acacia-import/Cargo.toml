@@ -198,7 +198,6 @@ acacia-import-aseprite = [
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
-
 acacia-tilemap = [
     "acacia-render2d",
     "dep:acacia-tilemap",

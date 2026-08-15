@@ -3,24 +3,14 @@
 //! world-space waypoints. When the start and goal sit inside the same
 //! cluster, the hierarchical layer collapses to flat A* with no overhead.
 
-pub(crate) mod astar;
+pub(crate) use acacia_navigation_core::pathfind::{astar, Corridor};
+
 pub(crate) mod funnel;
-pub(crate) mod hierarchical;
 
 use glam::Vec3;
 
 use crate::navmesh::NavMesh;
 use crate::path::NavPath3D;
-
-/// An ordered corridor of polygon indices produced by A*. Funnel smoothing
-/// converts a corridor into a [`NavPath3D`].
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Corridor {
-    /// Polygon indices in traversal order.
-    pub polygons: Vec<u32>,
-    /// Total graph cost along the corridor.
-    pub cost: f32,
-}
 
 /// Pathfinding entry point. Dispatches the corridor search through
 /// hierarchical A* (which falls back to flat A* on same-cluster queries), then
@@ -53,5 +43,7 @@ pub(crate) fn find_corridor(
     goal_poly: u32,
     goal: Vec3,
 ) -> Corridor {
-    hierarchical::find_corridor(navmesh, area_costs, start_poly, start, goal_poly, goal)
+    acacia_navigation_core::pathfind::find_corridor(
+        navmesh, area_costs, start_poly, start, goal_poly, goal,
+    )
 }

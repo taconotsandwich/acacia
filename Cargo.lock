@@ -1293,6 +1293,7 @@ dependencies = [
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-navigation-core",
  "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.1",
@@ -1310,6 +1311,18 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "acacia-navigation-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "glam 0.30.10",
+ "hashbrown 0.17.1",
+ "serde",
+ "thiserror 2.0.19",
 ]
 
 [[package]]

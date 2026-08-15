@@ -63,6 +63,7 @@ const E10_PACKAGE_WIDE_STEPS: &[&str] = &[
     "breadth.e10.acacia-mesh",
     "breadth.e10.acacia-model-import",
     "breadth.e10.acacia-navigation",
+    "breadth.e10.acacia-navigation-core",
     "breadth.e10.acacia-obj",
     "breadth.e10.acacia-post",
     "breadth.e10.acacia-render",
@@ -209,6 +210,10 @@ const E10_PACKAGE_WIDE_DOC_SUITES: &[(&str, &str)] = &[
         "acacia_model_import",
     ),
     ("breadth.e10.acacia-navigation", "acacia_navigation"),
+    (
+        "breadth.e10.acacia-navigation-core",
+        "acacia_navigation_core",
+    ),
     ("breadth.e10.acacia-obj", "acacia_obj"),
     ("breadth.e10.acacia-post", "acacia_post"),
     ("breadth.e10.acacia-render", "acacia_render"),

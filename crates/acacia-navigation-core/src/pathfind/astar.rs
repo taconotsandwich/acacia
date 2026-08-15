@@ -148,7 +148,8 @@ pub(crate) fn find_corridor(
 }
 
 /// Compute the centroid of the named polygon by averaging its valid vertices.
-pub(crate) fn polygon_centroid(navmesh: &NavMesh, poly_index: u32) -> Vec3 {
+#[doc(hidden)]
+pub fn polygon_centroid(navmesh: &NavMesh, poly_index: u32) -> Vec3 {
     let polygons = navmesh.polygons();
     let vertices = navmesh.vertices();
     let idx = poly_index as usize;
