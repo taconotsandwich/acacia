@@ -13,7 +13,7 @@ use acacia_window::PRIMARY_WINDOW_ID;
 
 use crate::integration::{ResolvedUiImage, UiImageResolveContext, UiImageResolvers};
 
-use super::ui_frame_context_ptr;
+use super::ui_frame_context;
 
 #[derive(Default)]
 struct UiGpuUploadScratch {
@@ -70,8 +70,6 @@ fn ui_pipeline_target_format(
 }
 
 pub fn ui_gpu_upload_system(world: &mut World) {
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
@@ -108,8 +106,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         world.insert_resource(UiGpuUploadScratch::default());
     }
 
-    let frame_context = unsafe { &*frame_context_ptr };
-    let (vp_w, vp_h) = frame_context
+    let (vp_w, vp_h) = ui_frame_context(world)
         .window_sizes
         .get(&PRIMARY_WINDOW_ID)
         .copied()
@@ -211,8 +208,6 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// stored as a world resource (e.g. in the editor where it lives on the engine
 /// struct behind an `Arc`).
 pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice) {
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
@@ -247,8 +242,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         world.insert_resource(UiGpuUploadScratch::default());
     }
 
-    let frame_context = unsafe { &*frame_context_ptr };
-    let (vp_w, vp_h) = frame_context
+    let (vp_w, vp_h) = ui_frame_context(world)
         .window_sizes
         .get(&PRIMARY_WINDOW_ID)
         .copied()

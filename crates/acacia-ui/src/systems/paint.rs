@@ -20,7 +20,7 @@ use crate::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry};
 
 use super::{
     authoring_screen_camera_target, screen_camera_viewport_for_state, screen_space_rect,
-    ui_frame_context_ptr,
+    ui_frame_context,
 };
 
 mod builder;

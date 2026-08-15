@@ -11,15 +11,14 @@ use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::canvas_state::{TextMeasureKey, UICanvasState, UiDocumentStore};
 use crate::dom::DomTree;
 
-use super::{mark_canvas_layout_dirty, ui_frame_context_ptr};
+use super::{mark_canvas_layout_dirty, ui_frame_context};
 
 // ---------------------------------------------------------------------------
 // Layout: run Taffy at the current viewport size
 // ---------------------------------------------------------------------------
 
 pub fn ui_layout_system(world: &mut World) {
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
+    let frame_context = ui_frame_context(world);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -30,7 +29,6 @@ pub fn ui_layout_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let frame_context = unsafe { &*frame_context_ptr };
     for (_entity, state) in store.iter_mut() {
         let Some((vp_w, vp_h)) = canvas_viewport_size(
             state,

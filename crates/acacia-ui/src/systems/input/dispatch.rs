@@ -4,9 +4,7 @@ pub fn ui_input_system(world: &mut World) {
     let time_secs = world
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |time| time.total_secs());
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
-    let frame_context = unsafe { &*frame_context_ptr };
+    let frame_context = ui_frame_context(world);
     let scale = frame_context
         .window_scales
         .get(&PRIMARY_WINDOW_ID)
