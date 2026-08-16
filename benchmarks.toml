@@ -25,6 +25,10 @@ cases = [
   "ecs.unrelated-change-scan.1000000",
   "ecs.structural-spawn.one-transition-bundle",
   "ecs.structural-spawn.sequential-components",
+  "ecs.dynamic-component.insert-10k",
+  "ecs.dynamic-component.read-10k",
+  "ecs.dynamic-component.despawn-10k",
+  "ecs.dynamic-component.snapshot-10k",
 ]
 
 [[targets]]
@@ -256,12 +260,12 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 100
+expected_count = 104
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 39
+expected_count = 43
 targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
 
 [[sets]]

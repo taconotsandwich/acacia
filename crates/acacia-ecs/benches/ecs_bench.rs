@@ -1,4 +1,8 @@
+use std::alloc::Layout;
+use std::mem::ManuallyDrop;
+
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
+use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
 
 use acacia_ecs::component::Component;
@@ -52,6 +56,9 @@ impl Component for Team {
         "Team"
     }
 }
+
+#[repr(C, align(8))]
+struct Blob([u8; 32]);
 
 fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
     let mut world = World::new();
@@ -292,6 +299,193 @@ fn bench_structural_spawning(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
+fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
+    let mut group = c.benchmark_group("dynamic_component_10k");
+    group.sample_size(20);
+    let layout = Layout::from_size_align(32, 8).unwrap();
+
+    let insert_id = ComponentTypeId::next_dynamic();
+    criterion_case!(group, "ecs.dynamic-component.insert-10k", |b| {
+        b.iter_batched(
+            || {
+                let mut world = World::new();
+                world.register_component::<Position>("Position");
+                world.component_registry_mut().register_by_id(
+                    insert_id,
+                    layout,
+                    None,
+                    None,
+                    "DynamicBlob",
+                );
+                let mut entities = Vec::with_capacity(10_000);
+                for index in 0..10_000u32 {
+                    let entity = world.spawn();
+                    world.insert(
+                        entity,
+                        Position {
+                            x: (index + sample_bias) as f32,
+                            y: 0.0,
+                            z: 0.0,
+                        },
+                    );
+                    entities.push(entity);
+                }
+                (world, entities)
+            },
+            |(mut world, entities)| {
+                for (index, entity) in entities.into_iter().enumerate() {
+                    let byte = (u32::try_from(index).unwrap() + sample_bias) as u8;
+                    let blob = Blob([byte; 32]);
+                    // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
+                    unsafe {
+                        world
+                            .add_component_by_id(entity, insert_id, blob.0.as_ptr(), 32)
+                            .unwrap();
+                    }
+                }
+                std::hint::black_box(world)
+            },
+            BatchSize::LargeInput,
+        );
+    });
+
+    let read_id = ComponentTypeId::next_dynamic();
+    let mut read_world = World::new();
+    read_world.register_component::<Position>("Position");
+    read_world
+        .component_registry_mut()
+        .register_by_id(read_id, layout, None, None, "DynamicBlob");
+    let mut read_entities = Vec::with_capacity(10_000);
+    for index in 0..10_000u32 {
+        let entity = read_world.spawn();
+        read_world.insert(
+            entity,
+            Position {
+                x: (index + sample_bias) as f32,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        let blob = Blob([(index + sample_bias) as u8; 32]);
+        // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
+        unsafe {
+            read_world
+                .add_component_by_id(entity, read_id, blob.0.as_ptr(), 32)
+                .unwrap();
+        }
+        read_entities.push(entity);
+    }
+    criterion_case!(group, "ecs.dynamic-component.read-10k", |b| {
+        b.iter(|| {
+            let mut sum = 0u64;
+            for &entity in &read_entities {
+                let mut buf = [0u8; 32];
+                // SAFETY: `buf` provides 32 writable bytes for the registered 32-byte component.
+                let copied = unsafe {
+                    read_world.get_component_bytes_by_id(
+                        entity,
+                        read_id,
+                        buf.as_mut_ptr(),
+                        buf.len(),
+                    )
+                };
+                debug_assert_eq!(copied, Some(32));
+                sum += u64::from(buf[0]);
+            }
+            std::hint::black_box(sum)
+        });
+    });
+
+    let despawn_id = ComponentTypeId::next_dynamic();
+    criterion_case!(group, "ecs.dynamic-component.despawn-10k", |b| {
+        b.iter_batched(
+            || {
+                let mut world = World::new();
+                world.register_component::<Position>("Position");
+                world.component_registry_mut().register_by_id(
+                    despawn_id,
+                    layout,
+                    Some(DropFn::new(layout, |bytes| {
+                        std::hint::black_box(bytes);
+                    })),
+                    None,
+                    "DynamicBlob",
+                );
+                let mut entities = Vec::with_capacity(10_000);
+                for index in 0..10_000u32 {
+                    let entity = world.spawn();
+                    world.insert(
+                        entity,
+                        Position {
+                            x: (index + sample_bias) as f32,
+                            y: 0.0,
+                            z: 0.0,
+                        },
+                    );
+                    let blob = ManuallyDrop::new(Blob([(index + sample_bias) as u8; 32]));
+                    // SAFETY: `blob` is a relinquished 32-byte value aligned to 8 bytes with the registered drop glue.
+                    unsafe {
+                        world
+                            .add_component_by_id(entity, despawn_id, blob.0.as_ptr(), 32)
+                            .unwrap();
+                    }
+                    entities.push(entity);
+                }
+                (world, entities)
+            },
+            |(mut world, entities)| {
+                for entity in entities {
+                    world.despawn(entity);
+                }
+                std::hint::black_box(world)
+            },
+            BatchSize::LargeInput,
+        );
+    });
+
+    let snapshot_id = ComponentTypeId::next_dynamic();
+    let mut snapshot_world = World::new();
+    snapshot_world.register_clonable_component::<Position>("Position");
+    // SAFETY: the glue writes every destination byte from the source and reads nothing from the destination.
+    let clone_fn = Some(unsafe {
+        CloneFn::new(layout, |source, destination| {
+            for (slot, byte) in destination.iter_mut().zip(source) {
+                slot.write(*byte);
+            }
+        })
+    });
+    snapshot_world.component_registry_mut().register_by_id(
+        snapshot_id,
+        layout,
+        None,
+        clone_fn,
+        "DynamicBlob",
+    );
+    for index in 0..10_000u32 {
+        let entity = snapshot_world.spawn();
+        snapshot_world.insert(
+            entity,
+            Position {
+                x: (index + sample_bias) as f32,
+                y: 0.0,
+                z: 0.0,
+            },
+        );
+        let blob = Blob([(index + sample_bias) as u8; 32]);
+        // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
+        unsafe {
+            snapshot_world
+                .add_component_by_id(entity, snapshot_id, blob.0.as_ptr(), 32)
+                .unwrap();
+        }
+    }
+    criterion_case!(group, "ecs.dynamic-component.snapshot-10k", |b| {
+        b.iter(|| std::hint::black_box(snapshot_world.snapshot()));
+    });
+
+    group.finish();
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
         .expect("core sample must be valid before ECS benchmarks run");
@@ -302,6 +496,7 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_change_high_water_churn(c, sample_bias);
     bench_dynamic_change_scan_unrelated_rows(c, sample_bias);
     bench_structural_spawning(c, sample_bias);
+    bench_dynamic_component(c, sample_bias);
 }
 
 criterion_group!(benches, benchmark_suite);
