@@ -1,5 +1,7 @@
 use super::*;
 
+mod dimension_marker_contract;
+
 fn build_builtin_manifest() -> DescriptorManifest {
     super::build_builtin_manifest().unwrap()
 }
