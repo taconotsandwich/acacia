@@ -284,7 +284,7 @@ impl World {
                 .get(component.type_id)
                 .expect("registered component");
             let layout = info.layout;
-            let drop_fn = info.drop_fn;
+            let drop_fn = info.drop_fn.clone();
             let table = self.archetypes.get_mut(archetype_id);
             let staged = drop_fn.map(|drop_fn| {
                 let source = table

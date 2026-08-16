@@ -1,10 +1,9 @@
 use std::alloc::Layout;
 use std::mem::ManuallyDrop;
-use std::ptr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{ComponentInfo, ComponentTypeId, Entity};
 
 use crate::column::RawColumn;
 use crate::command::Commands;
@@ -148,16 +147,10 @@ fn spawn_zsts(mut commands: Commands, handles: &Arc<Mutex<Vec<Entity>>>) {
 }
 
 fn zst_raw_column() -> RawColumn {
-    unsafe fn drop_zst(pointer: *mut u8) {
-        unsafe {
-            ptr::drop_in_place(pointer.cast::<OwnershipZst>());
-        }
-    }
-
     RawColumn::new(
         ComponentTypeId::of::<OwnershipZst>(),
         Layout::new::<OwnershipZst>(),
-        Some(drop_zst),
+        ComponentInfo::of::<OwnershipZst>("OwnershipZst").drop_fn,
         None,
     )
 }

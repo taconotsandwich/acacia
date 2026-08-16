@@ -13,28 +13,18 @@ impl Drop for DropTrackedValue {
     }
 }
 
-unsafe fn drop_tracked_value(value: *mut u8) {
-    // SAFETY: every registration of this function below uses the exact layout
-    // of `DropTrackedValue`, so `value` addresses one initialized instance.
-    unsafe { std::ptr::drop_in_place(value.cast::<DropTrackedValue>()) };
-}
-
 fn register_drop_tracked_value(
     world: &mut World,
     component_id: ComponentTypeId,
     name: &'static str,
 ) {
-    // SAFETY: `DropTrackedValue` is Send + Sync + 'static, this is its exact
-    // layout, and `drop_tracked_value` drops exactly one instance in place.
-    unsafe {
-        world.component_registry_mut().register_by_id(
-            component_id,
-            std::alloc::Layout::new::<DropTrackedValue>(),
-            Some(drop_tracked_value),
-            None,
-            name,
-        );
-    }
+    world.component_registry_mut().register_by_id(
+        component_id,
+        std::alloc::Layout::new::<DropTrackedValue>(),
+        acacia_core::ComponentInfo::of::<DropTrackedValue>("DropTrackedValue").drop_fn,
+        None,
+        name,
+    );
 }
 
 unsafe fn deferred_drop_tracked_value(

@@ -22,9 +22,10 @@
 //!
 //! # Element lifecycle = the ABI thunks
 //!
-//! A dynamic component in this engine carries a `drop_fn` and an optional
-//! `clone_fn` (see `acacia_ecs`'s `ComponentInfo`). We wire both from the
-//! script's [`ScriptRecord`](crate::abi::ScriptRecord) thunks:
+//! A dynamic component in this engine carries [`DropFn`] and optional
+//! [`CloneFn`] glue. We wrap the script's
+//! [`ScriptRecord`](crate::abi::ScriptRecord) thunks in closures that call them
+//! on one element's bytes:
 //!
 //! - **Drop.** The column's drop path runs the record's
 //!   [`DropThunk`](crate::abi::DropThunk) on each element, so despawn (and any
@@ -37,11 +38,6 @@
 //!   makes the engine's `clone_entity_recursive` deep-copy each script column
 //!   instead, so `instantiate(prototype)` "just works".
 //!
-//! The one impedance mismatch is ABI shape: the record thunks are
-//! `extern "C" fn(*.. c_void)` (they cross the plugin/dylib boundary), while the
-//! ECS glue slots are the Rust-ABI `unsafe fn(*.. u8)`. [`ecs_drop_glue`] /
-//! [`ecs_clone_glue`] bridge that in the single, documented place below.
-//!
 //! (Aside: the shipped **C#** design differs here - it keeps managed script
 //! state in a resource *side store* and clones it with a clone observer, not in
 //! dynamic columns. The Rust design deliberately uses real blob columns because
@@ -50,6 +46,7 @@
 
 use std::alloc::{Layout, LayoutError};
 
+use acacia_core::{CloneFn, DropFn};
 use acacia_ecs::{ComponentTypeId, World};
 
 use crate::abi::{CloneThunk, DropThunk};
@@ -143,19 +140,29 @@ pub fn register_script_components(
         // is the honest way to satisfy that (no per-frame allocation).
         let name: &'static str = Box::leak(item.name.into_boxed_str());
 
+        let drop_thunk = item.drop;
+        let clone_thunk = item.clone;
         // SAFETY: native script manifests enter the registry only through the
-        // unsafe manifest boundary, which guarantees each represented script
-        // type is Send + Sync + 'static and its layout and glue are valid for
-        // every column lifetime.
-        unsafe {
-            world.component_registry_mut().register_by_id(
-                id,
-                item.layout,
-                Some(ecs_drop_glue(item.drop)),
-                Some(ecs_clone_glue(item.clone)),
-                name,
-            );
-        }
+        // unsafe manifest boundary, which guarantees the record's clone thunk
+        // writes one independently owned clone of a live element into aligned
+        // destination storage of the record's layout, so it satisfies
+        // `CloneFn::new`'s contract; the drop thunk likewise drops one live
+        // element in place, which `DropFn::call`'s contract hands it.
+        let drop_fn = DropFn::new(item.layout, move |bytes| unsafe {
+            drop_thunk(bytes.as_mut_ptr().cast())
+        });
+        let clone_fn = unsafe {
+            CloneFn::new(item.layout, move |source, destination| {
+                clone_thunk(source.as_ptr().cast(), destination.as_mut_ptr().cast())
+            })
+        };
+        world.component_registry_mut().register_by_id(
+            id,
+            item.layout,
+            Some(drop_fn),
+            Some(clone_fn),
+            name,
+        );
 
         // The id was just minted for a type we read out of this very registry,
         // so the assignment cannot miss.
@@ -175,35 +182,6 @@ struct Pending {
     layout: Layout,
     drop: DropThunk,
     clone: CloneThunk,
-}
-
-/// Bridge a record [`DropThunk`] into the ECS column `drop_fn` slot.
-///
-/// The ECS glue slot is the Rust-ABI `unsafe fn(*mut u8)`; the record thunk is
-/// `unsafe extern "C" fn(*mut c_void)` because it crosses the plugin boundary.
-fn ecs_drop_glue(thunk: DropThunk) -> unsafe fn(*mut u8) {
-    // SAFETY: both are single-pointer-argument, no-return function pointers, so
-    // the transmute preserves representation (all fn pointers are one code
-    // address). `*mut c_void` and `*mut u8` are the same thin-pointer
-    // representation, and the C and Rust ABIs lower a single pointer argument
-    // with no return value identically on every target the engine builds for, so
-    // calling the result through the Rust-ABI pointer invokes the extern "C"
-    // thunk correctly. The pointee contract - a live, `T`-laid-out blob element -
-    // is exactly what the column upholds when it runs its `drop_fn`.
-    unsafe { std::mem::transmute::<DropThunk, unsafe fn(*mut u8)>(thunk) }
-}
-
-/// Bridge a record [`CloneThunk`] into the ECS column `clone_fn` slot.
-///
-/// See [`ecs_drop_glue`] for the ABI-bridge invariant; here the thunk is
-/// `unsafe extern "C" fn(*const c_void, *mut c_void)` and the slot is
-/// `unsafe fn(*const u8, *mut u8)`.
-fn ecs_clone_glue(thunk: CloneThunk) -> unsafe fn(*const u8, *mut u8) {
-    // SAFETY: as in `ecs_drop_glue`, but with a two-pointer, no-return signature.
-    // The source points to a live `T`; the destination to uninitialized,
-    // correctly-sized/aligned storage the column just reserved - exactly the
-    // clone thunk's contract.
-    unsafe { std::mem::transmute::<CloneThunk, unsafe fn(*const u8, *mut u8)>(thunk) }
 }
 
 #[cfg(test)]

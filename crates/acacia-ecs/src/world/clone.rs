@@ -77,7 +77,12 @@ impl World {
                     .component_registry
                     .get(type_id)
                     .expect("clone component selector only returns registered components");
-                (info.layout, info.clone_fn, info.drop_fn, info.name)
+                (
+                    info.layout,
+                    info.clone_fn.clone(),
+                    info.drop_fn.clone(),
+                    info.name,
+                )
             };
             let (source_archetype_id, source_row) = self
                 .entity_location(source)

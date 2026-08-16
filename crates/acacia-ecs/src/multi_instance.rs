@@ -279,9 +279,8 @@ impl MultiInstanceMap {
 #[cfg(test)]
 mod tests {
     use std::alloc::Layout;
-    use std::ptr;
 
-    use crate::owned_value::CloneFn;
+    use acacia_core::{CloneFn, ComponentInfo, DropFn};
 
     use super::*;
 
@@ -289,14 +288,8 @@ mod tests {
         Entity::new(index, gen)
     }
 
-    fn drop_fn_for<T: 'static>() -> Option<unsafe fn(*mut u8)> {
-        if std::mem::needs_drop::<T>() {
-            // SAFETY: the registered raw column invokes this glue only for an
-            // initialized `T` stored with `Layout::new::<T>()`.
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        }
+    fn drop_fn_for<T: Send + Sync + 'static>() -> Option<DropFn> {
+        ComponentInfo::of::<T>("TestComp").drop_fn
     }
 
     #[repr(transparent)]
@@ -481,26 +474,24 @@ mod tests {
 
     #[test]
     fn clone_deep_clones_raw_extras() {
-        unsafe fn clone_test_comp(source: *const u8, destination: *mut u8) {
-            // SAFETY: raw-column clone glue receives distinct, aligned source
-            // and destination storage containing space for one `TestComp`.
-            unsafe {
-                destination
-                    .cast::<TestComp>()
-                    .write(*source.cast::<TestComp>());
-            }
-        }
-
         let mut map = MultiInstanceMap::new();
         let e = entity(6, 1);
         let base = ComponentTypeId::next_dynamic();
+        let clone_fn = ComponentInfo::of_clone::<TestComp>("TestComp")
+            .clone_fn
+            .expect("TestComp is Clone");
         map.register(
             base,
-            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, Some(clone_test_comp)),
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                None,
+                Some(clone_fn.clone()),
+            ),
         );
 
         let value = TestComp { value: 42 };
-        map.push_extra_erased(e, base, owned_test_comp(value, Some(clone_test_comp)));
+        map.push_extra_erased(e, base, owned_test_comp(value, Some(clone_fn.clone())));
 
         let cloned = map.clone_deep();
         assert_eq!(cloned.extra_count(e, base), 1);
@@ -534,13 +525,17 @@ mod tests {
         let e = entity(7, 1);
         let base = ComponentTypeId::next_dynamic();
 
-        // SAFETY: the registered raw column invokes this glue only for an
-        // initialized `DropTracker` stored with its registered layout.
-        let drop_fn: unsafe fn(*mut u8) =
-            |ptr| unsafe { ptr::drop_in_place(ptr as *mut DropTracker) };
+        let drop_fn = ComponentInfo::of::<DropTracker>("DropTracker")
+            .drop_fn
+            .expect("DropTracker needs drop");
         map.register(
             base,
-            ColumnRegistration::raw(base, Layout::new::<DropTracker>(), Some(drop_fn), None),
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<DropTracker>(),
+                Some(drop_fn.clone()),
+                None,
+            ),
         );
 
         for _ in 0..3 {
@@ -553,7 +548,7 @@ mod tests {
             unsafe {
                 let value = OwnedErasedValue::from_bytes(
                     Layout::new::<DropTracker>(),
-                    Some(drop_fn),
+                    Some(drop_fn.clone()),
                     None,
                     std::slice::from_raw_parts(
                         (&*val as *const DropTracker).cast(),

@@ -472,27 +472,15 @@ fn iter_component_by_id_dynamic_registration() {
         _pad: [u8; 7],
     }
 
-    unsafe fn clone_test_blob(source: *const u8, destination: *mut u8) {
-        unsafe {
-            destination
-                .cast::<TestBlob>()
-                .write(*source.cast::<TestBlob>());
-        }
-    }
-
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
-    // SAFETY: `TestBlob` is Send + Sync and the registration uses its exact
-    // layout with no custom glue.
-    unsafe {
-        world.component_registry_mut().register_by_id(
-            comp_id,
-            Layout::new::<TestBlob>(),
-            None,
-            Some(clone_test_blob),
-            "TestBlob",
-        );
-    }
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        Layout::new::<TestBlob>(),
+        None,
+        acacia_core::ComponentInfo::of_clone::<TestBlob>("TestBlob").clone_fn,
+        "TestBlob",
+    );
 
     let e = world.spawn();
     let blob = TestBlob {

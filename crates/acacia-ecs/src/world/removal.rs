@@ -13,7 +13,7 @@ impl World {
                 .component_registry
                 .get(type_id)
                 .expect("removed component must be registered");
-            let Some(drop_fn) = info.drop_fn else {
+            let Some(drop_fn) = info.drop_fn.clone() else {
                 continue;
             };
             let source = self

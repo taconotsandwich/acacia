@@ -219,17 +219,13 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
 
     let mut world = World::new();
     let comp_id = ComponentTypeId::next_dynamic();
-    // SAFETY: `FieldBlob` is Send + Sync and the registration uses its exact
-    // layout with no custom glue.
-    unsafe {
-        world.component_registry_mut().register_by_id(
-            comp_id,
-            Layout::new::<FieldBlob>(),
-            None,
-            None,
-            "FieldBlob",
-        );
-    }
+    world.component_registry_mut().register_by_id(
+        comp_id,
+        Layout::new::<FieldBlob>(),
+        None,
+        None,
+        "FieldBlob",
+    );
 
     let e = world.spawn();
     let blob = FieldBlob {

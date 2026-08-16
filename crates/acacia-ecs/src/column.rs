@@ -2,10 +2,9 @@ use std::any::{Any, TypeId};
 use std::mem;
 use std::sync::Arc;
 
-use acacia_core::ComponentTypeId;
+use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
-use crate::owned_value::{CloneFn, DropFn};
 
 mod raw;
 
@@ -373,15 +372,23 @@ impl ColumnRegistration {
         drop_fn: Option<DropFn>,
         clone_fn: Option<CloneFn>,
     ) -> Self {
+        let cloner = clone_fn
+            .is_some()
+            .then_some(clone_raw_column as ColumnCloner);
         Self {
             kind: ColumnKind::Raw,
             factory: ColumnFactory::Raw(Arc::new(move || {
                 OwnedColumn::new(
-                    Box::new(RawColumn::new(type_id, layout, drop_fn, clone_fn)),
+                    Box::new(RawColumn::new(
+                        type_id,
+                        layout,
+                        drop_fn.clone(),
+                        clone_fn.clone(),
+                    )),
                     push_raw_column,
                 )
             })),
-            cloner: clone_fn.map(|_| clone_raw_column as ColumnCloner),
+            cloner,
         }
     }
 
