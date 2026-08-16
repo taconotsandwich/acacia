@@ -83,7 +83,7 @@ fn main() {
     existing_public_symbol::<ComputeShaderMetadata>();
     existing_public_symbol::<PersistenceManager>();
     existing_public_symbol::<TerrainData>();
-    existing_public_symbol::<Tilemap>();
+    existing_public_symbol::<Tilemap2D>();
     existing_public_symbol::<TweenPlugin>();
     existing_public_symbol::<UiPlugin>();
     existing_public_symbol::<VfxPlugin>();
