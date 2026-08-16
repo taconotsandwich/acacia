@@ -28,7 +28,7 @@ pub struct AuthoredFeatureDescriptor {
     /// may *author* the feature, while this records which package *implements*
     /// it. `acacia::composite`, for example, is `Shared` (any renderer may
     /// author it) and implemented by the dimension-neutral `acacia-post`, so a
-    /// 2D-only build reaches it without the `acacia-render3d` package.
+    /// 2D-only build reaches it without the `acacia-rendering3d` package.
     pub required_package: &'static str,
     pub replacement_supported: bool,
 }
@@ -56,8 +56,8 @@ const RENDERER_3D: AuthoredFeatureDomain = AuthoredFeatureDomain::Renderer3D;
 /// Engine package ids that implement authored render features. Each catalog
 /// entry names the one whose crate constructs its `RenderFeature`.
 const PKG_POST: &str = "acacia-post";
-const PKG_RENDER2D: &str = "acacia-render2d";
-const PKG_RENDER3D: &str = "acacia-render3d";
+const PKG_RENDER2D: &str = "acacia-rendering2d";
+const PKG_RENDER3D: &str = "acacia-rendering3d";
 const PKG_UI: &str = "acacia-ui";
 
 const FEATURES: &[AuthoredFeatureDescriptor] = &[

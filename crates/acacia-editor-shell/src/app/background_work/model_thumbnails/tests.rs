@@ -116,7 +116,7 @@ fn enqueue_returns_the_live_key_set_for_eviction() {
     assert!(live.contains(&("m1".to_string(), "fp".to_string())));
     assert_eq!(live.len(), 1);
 }
-#[cfg(all(test, feature = "editor-package-acacia-render3d"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering3d"))]
 mod gpu_tests {
     use super::super::super::super::viewport_preview::{
         thumbnail_camera_node, thumbnail_light_node, thumbnail_preview_world,

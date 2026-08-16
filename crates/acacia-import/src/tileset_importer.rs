@@ -54,7 +54,7 @@ impl Importer for TilesetImporter {
         ImporterMetadata::new(
             "tileset",
             TILESET_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["tilesetimport"],
             ImportStage::Aggregate,
         )

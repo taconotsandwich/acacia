@@ -5,9 +5,9 @@ use crate::RuntimeConfig;
 pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "acacia-render2d")]
-    if config.has_package("acacia-render2d") {
-        tracing::info!("registering acacia-render2d package data plugins");
+    #[cfg(feature = "acacia-rendering2d")]
+    if config.has_package("acacia-rendering2d") {
+        tracing::info!("registering acacia-rendering2d package data plugins");
         install_render2d_sorting_config(app, config);
         app.add_plugin(acacia_render2d::SpritePlugin);
         app.add_plugin(acacia_animation2d::AnimationPlugin2D);
@@ -22,7 +22,7 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     }
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 fn install_render2d_sorting_config(app: &mut App, config: &RuntimeConfig) {
     if let Some(angle) = config.isometric_angle {
         tracing::info!("installing IsometricProjection({angle} deg) from acacia.toml");

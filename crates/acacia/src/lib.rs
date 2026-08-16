@@ -16,37 +16,37 @@ pub mod math {
     pub use uuid::Uuid;
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 pub use acacia_animation2d as animation2d;
 #[cfg(feature = "acacia-audio")]
 pub use acacia_audio as audio;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub use acacia_gpu as gpu;
 #[cfg(feature = "acacia-graph")]
 pub use acacia_graph_view_ui as graph;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub use acacia_image as image;
 #[cfg(feature = "acacia-input")]
 pub use acacia_input as input;
 #[cfg(feature = "acacia-light2d")]
 pub use acacia_light2d as light2d;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub use acacia_light3d as light3d;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub use acacia_line as line;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub use acacia_material as material;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub use acacia_mesh as mesh;
 #[cfg(feature = "acacia-post")]
 pub use acacia_post as post;
-#[cfg(feature = "acacia-render")]
-pub use acacia_render as render;
-#[cfg(feature = "acacia-render2d")]
-pub use acacia_render2d as render2d;
-#[cfg(feature = "acacia-render3d")]
-pub use acacia_render3d as render3d;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
+pub use acacia_render as rendering;
+#[cfg(feature = "acacia-rendering2d")]
+pub use acacia_render2d as rendering2d;
+#[cfg(feature = "acacia-rendering3d")]
+pub use acacia_render3d as rendering3d;
+#[cfg(feature = "acacia-rendering")]
 pub use acacia_shader as shader;
 #[cfg(feature = "acacia-tilemap")]
 pub use acacia_tilemap as tilemap;

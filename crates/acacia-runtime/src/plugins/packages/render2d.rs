@@ -5,8 +5,8 @@ use crate::RuntimeConfig;
 pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
-    if config.has_package("acacia-render2d") {
+    #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
+    if config.has_package("acacia-rendering2d") {
         #[cfg(feature = "acacia-light2d")]
         if config.has_package("acacia-light2d") {
             app.add_plugin(acacia_light2d::LightPlugin2D);

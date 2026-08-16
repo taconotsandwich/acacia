@@ -152,7 +152,7 @@ fn queue_then_report_fatal(entry: DispatchLifecycleEntry) {
             store_entry_was_absent: false,
         });
     });
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     crate::domain_commands::push_domain_command(
         crate::domain_commands::Render3dCommand::ClearCameraOverlayStack { entity },
     );

@@ -5,7 +5,7 @@ packages = [
   "acacia-editor",
   "acacia-script-cs",
   "acacia-input",
-  "acacia-render3d",
+  "acacia-rendering3d",
   "acacia-import-gltf",
   "acacia-ui",
   "acacia-tween",

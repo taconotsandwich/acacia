@@ -1,4 +1,4 @@
-#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
+#![cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -40,7 +40,7 @@ fn import_service(asset_dir: &Path, packages: &[&str]) -> ProjectImportService {
 }
 
 fn run(asset_dir: &Path, descriptor: &Path) -> ImportOutcome {
-    import_service(asset_dir, &["acacia-render2d"])
+    import_service(asset_dir, &["acacia-rendering2d"])
         .import_file(descriptor)
         .expect("spritesheet import should succeed")
 }
@@ -240,7 +240,7 @@ metadata = "sheet.json"
 "#,
     )
     .expect("descriptor");
-    let import_service = import_service(&asset_dir, &["acacia-render", "acacia-render2d"]);
+    let import_service = import_service(&asset_dir, &["acacia-rendering", "acacia-rendering2d"]);
 
     import_service.import_all().expect("first run");
     let stale = import_service.stale_assets().expect("stale check");
@@ -274,7 +274,7 @@ metadata = "sheet.json"
     )
     .expect("write descriptor");
     let target = ImportTarget::default();
-    let import_service = import_service(&asset_dir, &["acacia-render2d"]);
+    let import_service = import_service(&asset_dir, &["acacia-rendering2d"]);
 
     import_service
         .import_file(&descriptor)

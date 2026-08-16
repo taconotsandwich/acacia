@@ -213,7 +213,7 @@ fn replacing_complete_settings_validates_and_persists() {
             crate::ImporterMetadata::new(
                 "image",
                 "test",
-                "acacia-render",
+                "acacia-rendering",
                 ["png"],
                 crate::ImportStage::Source,
             ),

@@ -47,7 +47,7 @@ impl ProvenanceFixture {
             serde_json::to_vec(&json!({
                 "packages": [
                     package("probe", "acacia-rust-facade-probe", &self.probe_manifest, ["acacia"], [&self.probe_source]),
-                    package("facade", "acacia", &self.facade_manifest, ["acacia-render"], [&self.facade_source]),
+                    package("facade", "acacia", &self.facade_manifest, ["acacia-rendering"], [&self.facade_source]),
                     package("runtime", "acacia-render", &self.runtime_manifest, ["acacia-build-helper"], [&self.runtime_source, &self.runtime_build_script]),
                     package("build", "acacia-build-helper", build_manifest, [], [build_source]),
                 ],

@@ -1,19 +1,19 @@
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_core::Entity;
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use acacia_render::ScreenSize;
 #[cfg(feature = "editor-package-acacia-ui")]
 use acacia_render3d::Camera3D;
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use glam::Vec2;
@@ -22,7 +22,7 @@ use super::display::sanitize_scale_factor;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::drawing::scale_screen_rect;
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use super::drawing::screen_rect_from_world_rect;
@@ -73,7 +73,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
@@ -84,7 +84,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        not(feature = "editor-package-acacia-render2d"),
+        not(feature = "editor-package-acacia-rendering2d"),
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_preview_rect_2d(&self) -> Option<(Entity, [i32; 4])> {
@@ -92,7 +92,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
@@ -110,7 +110,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        not(feature = "editor-package-acacia-render2d"),
+        not(feature = "editor-package-acacia-rendering2d"),
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_rect_for_2d(&self, entity: Entity) -> Option<[u32; 4]> {
@@ -119,7 +119,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     fn screen_camera_authoring_rect_for_2d_values(

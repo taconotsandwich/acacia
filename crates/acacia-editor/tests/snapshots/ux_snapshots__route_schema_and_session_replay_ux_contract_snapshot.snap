@@ -506,7 +506,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [
-        "acacia-render3d"
+        "acacia-rendering3d"
       ],
       "result": "list of { position: [x,y,z], irradiance: [r,g,b] }",
       "surfaces": [
@@ -530,7 +530,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
       "surfaces": [
@@ -1084,7 +1084,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-render3d"
+        "acacia-rendering3d"
       ],
       "result": "string AssetId",
       "surfaces": [
@@ -1111,7 +1111,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "string AssetId",
       "surfaces": [
@@ -3074,7 +3074,7 @@ expression: value
       ],
       "requirements": [
         "acacia-graph",
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "object: { assetId, snapshot }",
       "surfaces": [

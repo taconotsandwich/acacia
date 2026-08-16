@@ -156,7 +156,7 @@ impl EditorSession {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     pub fn create_shader_graph(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
         let service = match self.project_import_service() {
             Ok(service) => service,
@@ -326,7 +326,7 @@ impl EditorSession {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
     [
         ("constant-float", "Float", "Constants"),
@@ -348,7 +348,7 @@ fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
     .collect()
 }
 
-#[cfg(not(feature = "editor-package-acacia-render"))]
+#[cfg(not(feature = "editor-package-acacia-rendering"))]
 fn shader_graph_create_options() -> Vec<GraphNodeCreateOption> {
     Vec::new()
 }

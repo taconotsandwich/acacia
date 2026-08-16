@@ -82,7 +82,7 @@ impl Importer for SpriteAtlasImporter {
         ImporterMetadata::new(
             "sprite-atlas",
             SPRITE_ATLAS_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["spriteatlas"],
             ImportStage::Aggregate,
         )

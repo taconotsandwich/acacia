@@ -1,8 +1,8 @@
 #[test]
 fn terrain_is_its_own_3d_render_package() {
     let resolved = resolve_engine_packages(["acacia-terrain"]).unwrap();
-    assert!(resolved.contains("acacia-render"));
-    assert!(resolved.contains("acacia-render3d"));
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(resolved.contains("acacia-rendering3d"));
     assert!(resolved.contains("acacia-terrain"));
     let features = runtime_cargo_features_for_package("acacia-terrain");
     assert_eq!(features, ["acacia-terrain"]);
@@ -11,7 +11,7 @@ fn terrain_is_its_own_3d_render_package() {
 #[test]
 fn cloth_is_its_own_3d_package() {
     let resolved = resolve_engine_packages(["acacia-cloth"]).unwrap();
-    assert!(resolved.contains("acacia-render3d"));
+    assert!(resolved.contains("acacia-rendering3d"));
     assert!(resolved.contains("acacia-physics3d"));
     assert!(resolved.contains("acacia-cloth"));
     assert!(runtime_cargo_features_for_package("acacia-cloth").contains(&"acacia-cloth"));
@@ -39,8 +39,8 @@ fn timeline_includes_audio_track_dependency() {
 #[test]
 fn aseprite_import_is_an_independent_tooling_package() {
     let resolved = resolve_engine_packages(["acacia-import-aseprite"]).unwrap();
-    assert!(resolved.contains("acacia-render"));
-    assert!(resolved.contains("acacia-render2d"));
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(resolved.contains("acacia-rendering2d"));
     assert!(resolved.contains("acacia-import-aseprite"));
     assert!(runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
     assert!(server_runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
@@ -73,15 +73,15 @@ fn platform_targets_are_package_filtered() {
 
 #[test]
 fn managed_defines_cover_transitive_enabled_packages() {
-    let resolved = resolve_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
+    let resolved = resolve_engine_packages(["acacia-ui", "acacia-rendering2d"]).unwrap();
     let defines = managed_engine_package_defines(&resolved);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
     assert_eq!(
         managed_engine_package_define("acacia-particles2d"),
@@ -136,19 +136,19 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(!core.packages.contains(EDITOR_CORE_PACKAGE));
     assert!(!core.packages.contains("acacia-input"));
-    assert!(!core.packages.contains("acacia-render"));
+    assert!(!core.packages.contains("acacia-rendering"));
     assert!(!core.packages.contains("acacia-window"));
     assert!(!core.packages.contains("acacia-storage"));
     assert!(!core.packages.contains("acacia-ui"));
-    assert!(!core.packages.contains("acacia-render2d"));
-    assert!(!core.packages.contains("acacia-render3d"));
+    assert!(!core.packages.contains("acacia-rendering2d"));
+    assert!(!core.packages.contains("acacia-rendering3d"));
 
     // `headless` is `full` minus the editor: every optional non-editor
     // package resolves, but never `acacia-editor`, so the bundle carries the
     // CLI + managed engine with no editor/launcher artifacts.
     let headless = resolve_editor_build_profile(&root, "headless").unwrap();
     assert!(headless.packages.contains(REQUIRED_ENGINE_PACKAGE));
-    assert!(headless.packages.contains("acacia-render"));
+    assert!(headless.packages.contains("acacia-rendering"));
     assert!(headless.packages.contains("acacia-window"));
     assert!(!headless.packages.contains(EDITOR_CORE_PACKAGE));
 
@@ -159,15 +159,15 @@ fn editor_profile_tomls_resolve_through_catalog() {
     );
     assert!(editor_core.packages.contains(REQUIRED_ENGINE_PACKAGE));
     assert!(editor_core.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(!editor_core.packages.contains("acacia-render"));
+    assert!(!editor_core.packages.contains("acacia-rendering"));
 
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(two_d.packages.contains("acacia-render2d"));
-    assert!(two_d.packages.contains("acacia-render"));
+    assert!(two_d.packages.contains("acacia-rendering2d"));
+    assert!(two_d.packages.contains("acacia-rendering"));
     assert!(two_d.packages.contains("acacia-import-aseprite"));
     assert!(!two_d.packages.contains("acacia-timeline"));
-    assert!(!two_d.packages.contains("acacia-render3d"));
+    assert!(!two_d.packages.contains("acacia-rendering3d"));
     let three_d_leaks = two_d
         .packages
         .enabled()
@@ -181,12 +181,12 @@ fn editor_profile_tomls_resolve_through_catalog() {
 
     let three_d = resolve_editor_build_profile(&root, "3d").unwrap();
     assert!(three_d.packages.contains(EDITOR_CORE_PACKAGE));
-    assert!(three_d.packages.contains("acacia-render3d"));
+    assert!(three_d.packages.contains("acacia-rendering3d"));
     assert!(three_d.packages.contains("acacia-import-gltf"));
     assert!(!three_d.packages.contains("acacia-import-fbx"));
     assert!(!three_d.packages.contains("acacia-import-obj"));
     assert!(three_d.packages.contains("acacia-terrain"));
-    assert!(!three_d.packages.contains("acacia-render2d"));
+    assert!(!three_d.packages.contains("acacia-rendering2d"));
     let two_d_leaks = three_d
         .packages
         .enabled()
@@ -308,7 +308,7 @@ fn full_editor_profile_expands_all_optional_catalog_packages() {
 
 #[test]
 fn editor_package_build_manifest_reports_missing_packages() {
-    let full = resolve_engine_packages(["acacia-render3d"]).unwrap();
+    let full = resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let core = resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let manifest = EditorPackageBuildManifest::new("core", &core);
 
@@ -317,8 +317,8 @@ fn editor_package_build_manifest_reports_missing_packages() {
         manifest.missing_packages(&full),
         vec![
             "acacia-post".to_string(),
-            "acacia-render".to_string(),
-            "acacia-render3d".to_string()
+            "acacia-rendering".to_string(),
+            "acacia-rendering3d".to_string()
         ]
     );
 }

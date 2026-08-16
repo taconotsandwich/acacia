@@ -12,7 +12,7 @@
 // build scripts are compiled for the host, so a `cfg!` check would emit this
 // GNU-ld flag for every cross compile from a Linux host.
 fn main() {
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     bake_shader_library();
     println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
@@ -24,7 +24,7 @@ fn main() {
 // offscreen render app (`build_render_app`). The material and UI GPU pipelines
 // require a `ShaderVariantCache`, so the headless `render_frame` route needs a
 // baked library exactly like the editor shell's viewport does.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorRuntime,

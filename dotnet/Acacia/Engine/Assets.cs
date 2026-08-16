@@ -1,10 +1,10 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
 using Acacia.Engine.Animation2D;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
 using Acacia.Engine.Animation3D;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Acacia.Engine.Rendering;
 #endif
 using Acacia.Engine.Serialization;
@@ -23,10 +23,10 @@ public static class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
         RegisterAssetServerAsset<ComputeShader>("ComputeShader", static (id, handle) => new ComputeShader(id, handle));
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterAssetServerAsset<MeshAsset>("Mesh", static (id, handle) => new MeshAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
 #endif
@@ -41,7 +41,7 @@ public static class Assets
         RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
         RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));

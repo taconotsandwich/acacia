@@ -212,7 +212,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-editor-runtime",
                 "--no-default-features",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render",
+                "editor-package-acacia-editor,editor-package-acacia-rendering",
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
@@ -228,7 +228,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-editor-shell",
                 "--no-default-features",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render",
+                "editor-package-acacia-editor,editor-package-acacia-rendering",
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
@@ -284,7 +284,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target-dir",
                 RUNTIME_WASM32_TARGET_DIR,
                 "--features",
-                "acacia-render2d,acacia-render3d,acacia-window",
+                "acacia-rendering2d,acacia-rendering3d,acacia-window",
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)
@@ -316,7 +316,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target-dir",
                 RUNTIME_WASM32_TARGET_DIR,
                 "--features",
-                "acacia-render2d,acacia-window",
+                "acacia-rendering2d,acacia-window",
             ],
         )
         .with_artifact_evidence()
@@ -344,7 +344,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target-dir",
                 RUNTIME_WASM32_TARGET_DIR,
                 "--features",
-                "acacia-render3d,acacia-window",
+                "acacia-rendering3d,acacia-window",
             ],
         )
         .with_artifact_evidence()
@@ -364,7 +364,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "acacia-runtime",
                 "--no-default-features",
                 "--features",
-                "acacia-render3d",
+                "acacia-rendering3d",
             ],
         )
         .with_evidence(EvidencePolicy::CompileOnly)

@@ -1,9 +1,9 @@
 #nullable enable
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
 using Camera2D = Acacia.Engine.Cameras2D.Camera2D;
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 using Camera3D = Acacia.Engine.Cameras3D.Camera3D;
 #endif
 
@@ -24,7 +24,7 @@ public readonly struct CameraRef : IEquatable<CameraRef>
 
     public EntityRef Entity => Inner;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     public static CameraRef From(Camera2D camera)
     {
         ArgumentNullException.ThrowIfNull(camera);
@@ -32,7 +32,7 @@ public readonly struct CameraRef : IEquatable<CameraRef>
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     public static CameraRef From(Camera3D camera)
     {
         ArgumentNullException.ThrowIfNull(camera);

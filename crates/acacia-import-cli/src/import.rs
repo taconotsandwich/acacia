@@ -40,7 +40,7 @@ mod tests {
         let project = tempfile::tempdir().expect("project tempdir");
         std::fs::write(
             project.path().join("acacia.toml"),
-            "[project]\nname = \"import-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-render\"]\n",
+            "[project]\nname = \"import-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-rendering\"]\n",
         )
         .expect("write project manifest");
         let assets = project.path().join("assets");

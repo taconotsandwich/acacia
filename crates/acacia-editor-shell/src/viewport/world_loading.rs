@@ -471,7 +471,7 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 /// GPU fixtures (`model_thumbnails::gpu_tests`) author their fragments with
 /// friendly component names, so this is the only shell test exercising the
 /// canonical encoding end to end.
-#[cfg(all(test, feature = "editor-package-acacia-render"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
 #[path = "world_loading/canonical_fragment_tests.rs"]
 mod canonical_fragment_tests;
 

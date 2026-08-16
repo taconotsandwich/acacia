@@ -1,9 +1,9 @@
 use acacia_app::{ProfilerConfigRes, ProfilerStateRes};
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_gpu::TextureHandle;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_gpu::TextureStore;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::AssetServer;
 use acacia_profiler::{trace_export::export_chrome_trace, ProfilerSnapshot};
 
@@ -34,10 +34,10 @@ impl ViewportRenderer {
 
     pub fn debug_stats(&self) -> ViewportDebugStats {
         let world = &self.app.world;
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         let server = world.get_resource::<AssetServer>();
         let asset_status = self.viewport_asset_status();
-        #[cfg_attr(not(feature = "editor-package-acacia-render2d"), allow(unused_mut))]
+        #[cfg_attr(not(feature = "editor-package-acacia-rendering2d"), allow(unused_mut))]
         let mut stats = ViewportDebugStats {
             global_transforms_2d: world
                 .iter_all_instances::<acacia_ecs::GlobalTransform2D>()
@@ -56,7 +56,7 @@ impl ViewportRenderer {
             completed_readbacks: self.completed_readbacks,
             ..Default::default()
         };
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             stats.cameras_2d = world
                 .iter_all_instances::<acacia_render2d::Camera2D>()
@@ -85,7 +85,7 @@ impl ViewportRenderer {
                     .is_some();
             }
         }
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             if let Some(frame) = world.get_resource::<acacia_render2d::SpritePreparedFrame>() {
                 stats.prepared_sprites = frame.sprites.len();

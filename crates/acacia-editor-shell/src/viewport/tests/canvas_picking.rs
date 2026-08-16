@@ -1,7 +1,7 @@
 use super::*;
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]
@@ -31,7 +31,7 @@ fn pick_2d_world_space_canvas_returns_node_without_camera2d() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]
@@ -110,7 +110,7 @@ fn sprite_world_hit_inverse_handles_negative_scale() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]

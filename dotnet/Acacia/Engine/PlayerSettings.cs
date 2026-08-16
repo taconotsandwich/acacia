@@ -10,7 +10,7 @@ public enum FullscreenMode
 }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 /// <summary>Color space used by the rendering pipeline.</summary>
 public enum ColorSpaceMode
 {
@@ -46,7 +46,7 @@ public class PlayerSettings : AcaciaData
     public bool run_in_background = true;
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Color space used by the rendering pipeline.</summary>
     public ColorSpaceMode color_space = ColorSpaceMode.Linear;
 #endif

@@ -213,7 +213,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render3d", "acacia-physics3d"]
+enabled = ["acacia-rendering3d", "acacia-physics3d"]
 "#,
     )
     .unwrap();

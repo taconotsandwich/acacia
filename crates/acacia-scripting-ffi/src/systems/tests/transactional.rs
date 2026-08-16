@@ -176,9 +176,9 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     let mut outer_world = World::new();
     let target = outer_world.spawn();
     outer_world.insert_resource(WorldCommandCount::default());
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     let base_camera = outer_world.spawn();
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     let overlay_camera = outer_world.spawn();
     let mut nested_world = World::new();
     let nested_callback_ran = Cell::new(false);
@@ -188,7 +188,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
         script_commands::push_world_command(|world| {
             world.resource_mut::<WorldCommandCount>().0 += 1;
         });
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         crate::domain_commands::push_domain_command(
             crate::domain_commands::Render3dCommand::AddCameraOverlay {
                 entity: base_camera,
@@ -199,7 +199,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
             nested_callback_ran.set(true);
         });
         assert!(!nested_ran);
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         {
             let queued = crate::domain_commands::take_domain_commands();
             assert_eq!(queued.len(), 1);
@@ -213,7 +213,7 @@ fn rejected_nested_world_scope_preserves_outer_commands() {
     assert!(!nested_callback_ran.get());
     assert!(!outer_world.is_alive(target));
     assert_eq!(outer_world.resource::<WorldCommandCount>().0, 1);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     {
         assert_eq!(
             outer_world

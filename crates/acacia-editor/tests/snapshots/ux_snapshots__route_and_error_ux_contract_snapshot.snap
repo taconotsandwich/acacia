@@ -310,7 +310,7 @@ expression: value
         ],
         "requirements": [
           "open-project",
-          "acacia-render"
+          "acacia-rendering"
         ],
         "result": "string AssetId",
         "surfaces": [

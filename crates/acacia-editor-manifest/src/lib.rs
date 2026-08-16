@@ -15,7 +15,7 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
@@ -40,9 +40,9 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render2d::SpritePlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::RenderPlugin3D;
 #[cfg(feature = "editor-package-acacia-terrain")]
 use acacia_terrain::TerrainPlugin;
@@ -67,7 +67,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Layers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(RenderPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics3d")]
     app.add_plugin(PhysicsPlugin3D);
@@ -111,9 +111,9 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // normal install order). `LightPlugin2D` is independent.
     // Sprite (SpriteRenderer2D / Camera2D / YSort / IsometricSort /
     // ParallaxLayer) plus the 2D animation domain (Animator2D).
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(SpritePlugin);
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(AnimationPlugin2D);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
@@ -170,11 +170,11 @@ pub fn build_builtin_manifest_for_packages(
 
 pub fn component_package_id(component_name: &str) -> &'static str {
     match component_name {
-        "LocalTransform2D" | "GlobalTransform2D" => "acacia-render2d",
-        "LocalTransform3D" | "GlobalTransform3D" => "acacia-render3d",
+        "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
+        "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
 
         "Camera2D" | "SpriteRenderer2D" | "Animator2D" | "YSort" | "IsometricSort"
-        | "ParallaxLayer" => "acacia-render2d",
+        | "ParallaxLayer" => "acacia-rendering2d",
 
         "Camera3D"
         | "MeshFilter3D"
@@ -187,7 +187,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "SpotLight3D"
         | "LodGroup"
         | "LodIndex"
-        | "LodCrossfade" => "acacia-render3d",
+        | "LodCrossfade" => "acacia-rendering3d",
 
         "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "Layers2D" | "CharacterController2D" => {
             "acacia-physics2d"

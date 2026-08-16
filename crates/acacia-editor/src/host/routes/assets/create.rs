@@ -1,4 +1,4 @@
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use crate::host::optional_color_arg;
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
@@ -10,7 +10,7 @@ use crate::session::EditorSession;
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(super) fn assets_create_primitive_route(
         &mut self,
         request: &EditorHostRequest,
@@ -27,7 +27,7 @@ impl EditorSession {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     pub(super) fn assets_create_material_route(
         &mut self,
         request: &EditorHostRequest,

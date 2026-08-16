@@ -1,15 +1,15 @@
 use super::*;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_core::AssetId;
 use acacia_ecs::LocalTransform3D;
 #[cfg(feature = "editor-package-acacia-input")]
 use acacia_input::InputResource;
 use acacia_loader::Handle;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_material::MaterialStore;
 use acacia_node::create_node;
 use acacia_physics3d::{Collider3D, Rigidbody3D};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
 use std::sync::{
     atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -63,7 +63,7 @@ fn two_root_world() -> NodeFile {
 /// name carrying the descriptor's own field table. The tables are produced by
 /// the live render3d descriptors so the field names match exactly what the
 /// Inspector writes.
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 fn render3d_authoring_world() -> NodeFile {
     use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
 

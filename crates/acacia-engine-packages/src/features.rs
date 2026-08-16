@@ -236,10 +236,10 @@ mod tests {
             packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |feature| {
                 matches!(
                     feature,
-                    "editor-package-acacia-render" | "editor-package-acacia-post"
+                    "editor-package-acacia-rendering" | "editor-package-acacia-post"
                 )
             }),
-            vec!["acacia-render", "acacia-post"]
+            vec!["acacia-rendering", "acacia-post"]
         );
         assert!(
             packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |_| false)

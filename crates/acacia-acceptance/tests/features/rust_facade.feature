@@ -23,7 +23,7 @@ Feature: Rust facade consumption
   @environment:headless @adapter:cargo-process
   Scenario: The default facade exposes the existing windowed 3D lane
     Given the facade probe keeps the acacia default features
-    And the default probe composes existing input, window, and render3d APIs through acacia
+    And the default probe composes existing input, window, and rendering3d APIs through acacia
     When retained Cargo builds the facade probe
     Then the default facade feature closure matches the reviewed windowed 3D projection
     And every linked first-party implementation belongs to an existing engine crate
@@ -42,8 +42,8 @@ Feature: Rust facade consumption
 
     Examples:
       | case_id       | dimension | features                           | required                           | forbidden                          |
-      | dimension-2d  | 2D        | acacia-render2d,acacia-physics2d   | acacia-render2d,acacia-physics2d   | acacia-render3d,acacia-physics3d   |
-      | dimension-3d  | 3D        | acacia-render3d,acacia-physics3d   | acacia-render3d,acacia-physics3d   | acacia-render2d,acacia-physics2d   |
+      | dimension-2d  | 2D        | acacia-rendering2d,acacia-physics2d   | acacia-rendering2d,acacia-physics2d   | acacia-rendering3d,acacia-physics3d   |
+      | dimension-3d  | 3D        | acacia-rendering3d,acacia-physics3d   | acacia-rendering3d,acacia-physics3d   | acacia-rendering2d,acacia-physics2d   |
 
   @scenario:rust-facade-prerequisites-001
   @requirement:rust.facade.package-prerequisites @criticality:required
@@ -58,15 +58,15 @@ Feature: Rust facade consumption
 
     Examples:
       | case_id       | feature              | prerequisites                       |
-      | tilemap       | acacia-tilemap       | acacia-core,acacia-render,acacia-render2d                                              |
-      | light2d       | acacia-light2d       | acacia-core,acacia-render,acacia-render2d                                              |
-      | terrain       | acacia-terrain       | acacia-core,acacia-post,acacia-render,acacia-render3d                                  |
-      | cloth         | acacia-cloth         | acacia-core,acacia-physics3d,acacia-post,acacia-render,acacia-render3d                 |
-      | graph         | acacia-graph         | acacia-core,acacia-input,acacia-render,acacia-ui,acacia-window                         |
-      | video         | acacia-video         | acacia-audio,acacia-core,acacia-input,acacia-render,acacia-ui,acacia-window            |
+      | tilemap       | acacia-tilemap       | acacia-core,acacia-rendering,acacia-rendering2d                                              |
+      | light2d       | acacia-light2d       | acacia-core,acacia-rendering,acacia-rendering2d                                              |
+      | terrain       | acacia-terrain       | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
+      | cloth         | acacia-cloth         | acacia-core,acacia-physics3d,acacia-post,acacia-rendering,acacia-rendering3d                 |
+      | graph         | acacia-graph         | acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window                         |
+      | video         | acacia-video         | acacia-audio,acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window            |
       | timeline      | acacia-timeline      | acacia-animation3d,acacia-audio,acacia-core                                            |
-      | particles2d   | acacia-particles2d   | acacia-core,acacia-render,acacia-render2d                                              |
-      | particles3d   | acacia-particles3d   | acacia-core,acacia-post,acacia-render,acacia-render3d                                  |
+      | particles2d   | acacia-particles2d   | acacia-core,acacia-rendering,acacia-rendering2d                                              |
+      | particles3d   | acacia-particles3d   | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
 
   @scenario:rust-facade-surface-001
   @requirement:rust.facade.complete-surface @criticality:required

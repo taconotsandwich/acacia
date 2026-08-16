@@ -7,7 +7,7 @@ use acacia_editor_protocol::{
 };
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     pub(super) fn lighting_bake_route(
         &mut self,
         request: &EditorHostRequest,

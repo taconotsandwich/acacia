@@ -359,7 +359,7 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n        RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
@@ -448,7 +448,7 @@ fn native_methods_are_package_guarded() {
         "ACACIA_ENGINE_PACKAGE_ACACIA_CORE\n    internal static StatusCode acacia_entity_create"
     ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_camera3d_get\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_camera3d_get\")]"
         ));
     assert!(content.contains("internal static StatusCode acacia_camera3d_get("));
     assert!(content.contains(
@@ -460,7 +460,7 @@ fn native_methods_are_package_guarded() {
         ));
     assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
     assert!(!content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_2d_get\")]"
@@ -583,13 +583,13 @@ fn ffi_types_are_package_guarded() {
     assert!(content.contains("internal struct Entity"));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct Entity"));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER\npublic enum CameraClearMode : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING\npublic enum CameraClearMode : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\npublic enum ProjectionType : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\npublic enum ProjectionType : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiLayers2D"

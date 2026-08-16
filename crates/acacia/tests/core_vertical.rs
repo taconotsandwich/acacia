@@ -12,8 +12,8 @@ use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimen
 use acacia::physics3d::{
     Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
 };
-use acacia::render::{RenderGraph, RenderPipeline};
-use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
+use acacia::rendering::{RenderGraph, RenderPipeline};
+use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
 // Authoring-only round-trip helpers: the facade surface has no `authoring`
 // feature, so the save/load symbols come from the dev-dep built with it.
 use acacia_node::{load_node_into_world, save_world_node, to_toml_string};

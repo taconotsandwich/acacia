@@ -24,7 +24,7 @@ name = "ux_snapshots"
 path = "tests/ux_snapshots.rs"
 required-features = [
     "import-worker-fixtures",
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-ui",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
@@ -38,15 +38,15 @@ import-worker-fixtures = ["acacia-import/import-worker-fixtures"]
 default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "editor-package-acacia-compute",
     "editor-package-acacia-window",
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-post",
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
@@ -70,28 +70,13 @@ default = [
     "editor-package-acacia-particles3d",
 ]
 editor-package-acacia-input = ["acacia-import/acacia-input"]
-editor-package-acacia-render = [
-    "dep:acacia-shader",
-    "acacia-import/acacia-render",
-]
-editor-package-acacia-render2d = [
-    "editor-package-acacia-render",
-    "acacia-import/acacia-render2d",
-]
 editor-package-acacia-import-aseprite = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "acacia-import/acacia-import-aseprite",
 ]
-editor-package-acacia-render3d = [
-    "editor-package-acacia-render",
-    "editor-package-acacia-post",
-    "dep:acacia-light3d",
-    "dep:acacia-mesh",
-    "acacia-import/acacia-render3d",
-]
 editor-package-acacia-terrain = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-import/acacia-terrain",
 ]
 editor-package-acacia-ui = [
@@ -108,7 +93,7 @@ editor-package-acacia-video = [
 editor-package-acacia-physics2d = ["acacia-import/acacia-physics2d"]
 editor-package-acacia-physics3d = ["acacia-import/acacia-physics3d"]
 editor-package-acacia-cloth = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-physics3d",
     "acacia-import/acacia-cloth",
 ]
@@ -130,23 +115,23 @@ editor-package-acacia-navigation3d = ["acacia-import/acacia-navigation3d"]
 editor-package-acacia-storage = ["acacia-import/acacia-storage"]
 editor-package-acacia-behavior = ["acacia-import/acacia-behavior"]
 editor-package-acacia-particles2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "acacia-import/acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-import/acacia-particles3d",
 ]
 editor-package-acacia-net = ["acacia-import/acacia-net"]
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
 editor-package-acacia-editor = []
 editor-package-acacia-light2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "acacia-import/acacia-light2d",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "acacia-import/acacia-window",
 ]
 editor-package-acacia-http = ["acacia-import/acacia-http"]
@@ -158,18 +143,33 @@ editor-package-acacia-graph = [
     "acacia-shader/graph-authoring",
 ]
 editor-package-acacia-tilemap = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "acacia-import/acacia-tilemap",
 ]
 editor-package-acacia-compute = [
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "acacia-import/acacia-compute",
 ]
 editor-package-acacia-post = [
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "acacia-import/acacia-post",
 ]
 editor-package-acacia-tween = ["acacia-import/acacia-tween"]
+editor-package-acacia-rendering = [
+    "dep:acacia-shader",
+    "acacia-import/acacia-rendering",
+]
+editor-package-acacia-rendering2d = [
+    "editor-package-acacia-rendering",
+    "acacia-import/acacia-rendering2d",
+]
+editor-package-acacia-rendering3d = [
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-post",
+    "dep:acacia-light3d",
+    "dep:acacia-mesh",
+    "acacia-import/acacia-rendering3d",
+]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

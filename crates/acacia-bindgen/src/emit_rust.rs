@@ -319,13 +319,13 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     // Blend-shape entry points on SkinnedMeshRenderer are only compiled when
     // acacia-scripting-ffi's `mesh_renderer::skinned::blend_shapes` submodule
     // is present, which additionally requires `acacia-animation3d` on top of
-    // the `acacia-render3d` gate that covers the rest of
+    // the `acacia-rendering3d` gate that covers the rest of
     // `acacia_skinned_mesh_renderer_*` (skin matrices/influences).
     if function.name.starts_with("acacia_skinned_mesh_renderer")
         && function.name.contains("blend_shape")
     {
         return FfiRetentionCfg::All(vec![
-            "acacia-render3d".to_string(),
+            "acacia-rendering3d".to_string(),
             "acacia-animation3d".to_string(),
         ]);
     }
@@ -335,8 +335,8 @@ fn ffi_retention_cfg(function: &crate::schema::FunctionDesc) -> FfiRetentionCfg 
     // retained under either renderer feature, not the 3D one alone.
     if function.name.starts_with("acacia_render_pipeline") {
         return FfiRetentionCfg::Any(vec![
-            "acacia-render2d".to_string(),
-            "acacia-render3d".to_string(),
+            "acacia-rendering2d".to_string(),
+            "acacia-rendering3d".to_string(),
         ]);
     }
     let package = function.package.trim();
@@ -441,7 +441,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     }
 
     if name.starts_with("acacia_animator2d") {
-        return Some("acacia-render2d");
+        return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_animator3d")
         || name.starts_with("acacia_animation_clip")
@@ -501,7 +501,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     }
 
     if name.starts_with("acacia_camera2d") {
-        return Some("acacia-render2d");
+        return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_camera3d")
         || name.starts_with("acacia_light_")
@@ -513,19 +513,19 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_mesh_renderer")
         || name.starts_with("acacia_skinned_mesh_renderer")
     {
-        return Some("acacia-render3d");
+        return Some("acacia-rendering3d");
     }
     if name.starts_with("acacia_render2d")
         || name.starts_with("acacia_texture_atlas")
         || name.starts_with("acacia_render2d_sprite_renderer2d")
     {
-        return Some("acacia-render2d");
+        return Some("acacia-rendering2d");
     }
     if name.starts_with("acacia_material")
         || name.starts_with("acacia_mesh")
         || name.starts_with("acacia_render_pipeline")
     {
-        return Some("acacia-render3d");
+        return Some("acacia-rendering3d");
     }
     if name.starts_with("acacia_compute") || name.starts_with("acacia_readback") {
         return Some("acacia-compute");
@@ -535,7 +535,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_shader")
         || name.starts_with("acacia_texture")
     {
-        return Some("acacia-render");
+        return Some("acacia-rendering");
     }
 
     None

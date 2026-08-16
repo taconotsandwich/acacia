@@ -92,7 +92,7 @@ impl AcceptanceWorld {
     pub fn prepare_reviewed_supported_import(&mut self) -> Result<(), String> {
         self.require_unprepared_import(ReviewedImportScenario::Supported)?;
         let (_project, source) = self.install_import_project(
-            &["acacia-render", "acacia-import-gltf"],
+            &["acacia-rendering", "acacia-import-gltf"],
             |_, scenario_root| fixture::materialize_model_source(scenario_root),
         )?;
         self.open_import_service()?;
@@ -276,7 +276,7 @@ impl AcceptanceWorld {
     fn prepare_reviewed_terrain(&mut self, scenario: ReviewedImportScenario) -> Result<(), String> {
         self.require_unprepared_import(scenario)?;
         let (project, source) = self
-            .install_import_project(&["acacia-render", "acacia-terrain"], |project, _| {
+            .install_import_project(&["acacia-rendering", "acacia-terrain"], |project, _| {
                 fixture::materialize_terrain(project)
             })?;
         self.open_import_service()?;

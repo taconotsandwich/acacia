@@ -64,7 +64,7 @@ impl Importer for TiledMapImporter {
         ImporterMetadata::new(
             "tiled-map",
             TILED_MAP_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["tmx", "tmj"],
             ImportStage::Aggregate,
         )

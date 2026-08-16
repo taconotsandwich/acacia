@@ -174,7 +174,7 @@ fn script_namespace_from_project_name_is_csharp_valid() {
 
 /// Create a project plus a single unlit material, returning the project dir,
 /// state, project service, material asset id, and absolute material source file.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn project_with_material() -> (
     tempfile::TempDir,
     EditorState,
@@ -193,7 +193,7 @@ fn project_with_material() -> (
     (temp, state, service, asset_id.to_string(), source_file)
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn material_asset_exposes_editable_material_section() {
     let (_temp, state, _service, asset_id, _file) = project_with_material();

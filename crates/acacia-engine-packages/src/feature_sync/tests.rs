@@ -155,10 +155,10 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
     );
 
     let mut render2d_managed = package_dependency_closure_for_context(
-        "acacia-render2d",
+        "acacia-rendering2d",
         CargoFeatureContext::ScriptingFfi,
     );
-    render2d_managed.insert("acacia-render2d");
+    render2d_managed.insert("acacia-rendering2d");
     assert!(
         engine_dependency_reachable("acacia-render", &render2d_managed, &owners),
         "render2d inherits its client render requirement in the managed context"
@@ -168,7 +168,7 @@ fn engine_dependency_model_checks_forwarded_features_on_package_id_crates() {
 #[test]
 fn engine_dependency_model_catches_secondary_crate_drift() {
     // Regression shape for the drift this contract once missed: the
-    // acacia-render2d package activates dep:acacia-tilemap, and the
+    // acacia-rendering2d package activates dep:acacia-tilemap, and the
     // tilemap crate unconditionally linked acacia-physics2d even though
     // physics2d is outside render2d's requires closure.
     let package_ids = catalog()
@@ -201,8 +201,8 @@ fn engine_dependency_model_catches_secondary_crate_drift() {
         activated.contains("acacia-physics2d"),
         "an unconditional engine dependency of an activated crate must be attributed"
     );
-    let mut render2d_allowed = package_dependency_closure("acacia-render2d");
-    render2d_allowed.insert("acacia-render2d");
+    let mut render2d_allowed = package_dependency_closure("acacia-rendering2d");
+    render2d_allowed.insert("acacia-rendering2d");
     assert!(
         !render2d_allowed.contains("acacia-physics2d"),
         "render2d's requires closure must not absorb physics2d, or the drift is unobservable"
@@ -362,7 +362,7 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     // Same owned-crate resolution as the weak-forward case above, but
     // exercised through a bare `dep:` entry rather than a `crate?/feature`
     // forward, proving attribution is not limited to weak forwards.
-    // acacia-mesh is owned by both acacia-render and acacia-render3d —
+    // acacia-mesh is owned by both acacia-rendering and acacia-rendering3d —
     // again never equal to a single package id.
     let package_ids = catalog()
         .iter()
@@ -397,11 +397,11 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
     );
 
     let owners = crate_ownership_map();
-    let mut render3d_allowed = package_dependency_closure("acacia-render3d");
-    render3d_allowed.insert("acacia-render3d");
+    let mut render3d_allowed = package_dependency_closure("acacia-rendering3d");
+    render3d_allowed.insert("acacia-rendering3d");
     assert!(
         engine_dependency_reachable("acacia-mesh", &render3d_allowed, &owners),
-        "acacia-render3d owns acacia-mesh directly, so the dep: entry is reachable"
+        "acacia-rendering3d owns acacia-mesh directly, so the dep: entry is reachable"
     );
 
     let mut navigation2d_allowed = package_dependency_closure("acacia-navigation2d");
@@ -414,13 +414,13 @@ fn activated_engine_dependencies_attributes_dep_entry_to_owned_non_package_crate
 
 #[test]
 fn crate_ownership_closure_allows_edges_within_reach() {
-    // acacia-render3d requires acacia-render, so a crate owned by
+    // acacia-rendering3d requires acacia-rendering, so a crate owned by
     // render3d may unconditionally depend on a crate owned by render,
     // on an unowned crate, and (weakly) on a crate owned by an
     // unrelated package.
     let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-render3d"]),
-        ("acacia-fake-base", vec!["acacia-render"]),
+        ("acacia-fake-leaf", vec!["acacia-rendering3d"]),
+        ("acacia-fake-base", vec!["acacia-rendering"]),
     ]);
     let dependencies = BTreeMap::from([
         (
@@ -454,7 +454,7 @@ fn crate_ownership_closure_allows_edges_within_reach() {
 
     let mismatches = crate_ownership_mismatches(
         "acacia-fake-leaf",
-        &["acacia-render3d"],
+        &["acacia-rendering3d"],
         &dependencies,
         &owners,
     );
@@ -471,7 +471,7 @@ fn crate_ownership_closure_flags_unconditional_edges_outside_reach() {
     // render3d: an unconditional dependency from a render3d-owned crate
     // onto an audio-owned crate must be flagged.
     let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-render3d"]),
+        ("acacia-fake-leaf", vec!["acacia-rendering3d"]),
         ("acacia-fake-unreachable", vec!["acacia-audio"]),
     ]);
     let dependencies = BTreeMap::from([(
@@ -486,7 +486,7 @@ fn crate_ownership_closure_flags_unconditional_edges_outside_reach() {
 
     let mismatches = crate_ownership_mismatches(
         "acacia-fake-leaf",
-        &["acacia-render3d"],
+        &["acacia-rendering3d"],
         &dependencies,
         &owners,
     );
@@ -505,10 +505,10 @@ fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
     // satisfies closure through whichever co-owner the dependent's
     // owner can reach, even if the other co-owner is unrelated.
     let owners = BTreeMap::from([
-        ("acacia-fake-leaf", vec!["acacia-render2d"]),
+        ("acacia-fake-leaf", vec!["acacia-rendering2d"]),
         (
             "acacia-fake-shared",
-            vec!["acacia-audio", "acacia-render2d"],
+            vec!["acacia-audio", "acacia-rendering2d"],
         ),
     ]);
     let dependencies = BTreeMap::from([(
@@ -523,7 +523,7 @@ fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
 
     let mismatches = crate_ownership_mismatches(
         "acacia-fake-leaf",
-        &["acacia-render2d"],
+        &["acacia-rendering2d"],
         &dependencies,
         &owners,
     );
@@ -540,10 +540,10 @@ fn ui_package_uses_window_not_strong_render2d_boundary() {
     assert_eq!(ui.requires, ["acacia-window"]);
     let resolved = crate::resolve_engine_packages(["acacia-ui"]).unwrap();
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
     assert!(
-        !ui.requires.contains(&"acacia-render2d"),
+        !ui.requires.contains(&"acacia-rendering2d"),
         "UI should not require the 2D renderer package"
     );
 
@@ -556,7 +556,7 @@ fn ui_package_uses_window_not_strong_render2d_boundary() {
         for entry in entries {
             assert!(
                 *entry != "dep:acacia-render2d"
-                    && *entry != "acacia-render2d"
+                    && *entry != "acacia-rendering2d"
                     && !entry.starts_with("acacia-render2d/"),
                 "UI {context} entries must not strongly enable render2d: {entry}"
             );
@@ -572,8 +572,8 @@ fn editor_build_plan_resolves_catalog_package_selection() {
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");
     assert!(plan.packages.contains("acacia-ui"));
-    assert!(plan.packages.contains("acacia-render"));
-    assert!(!plan.packages.contains("acacia-render2d"));
+    assert!(plan.packages.contains("acacia-rendering"));
+    assert!(!plan.packages.contains("acacia-rendering2d"));
     assert!(plan
         .manifest
         .managed_defines

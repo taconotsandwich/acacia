@@ -543,7 +543,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains("acacia-core", state.Enabled);
             Assert.Contains(state.Packages, package => package.Id == "acacia-ui" && package.Enabled);
 
-            var selection = EnginePackages.SetEnabled(["acacia-ui", "acacia-render2d"]);
+            var selection = EnginePackages.SetEnabled(["acacia-ui", "acacia-rendering2d"]);
             Assert.Equal(["acacia-ui"], selection.Requested);
             Assert.Contains("acacia-core", selection.Enabled);
         }
@@ -556,6 +556,6 @@ public sealed partial class EditorApiSurfaceTests
             .GetProperty("arguments")
             .GetProperty("enabled");
         Assert.Equal("acacia-ui", enabled[0].GetString());
-        Assert.Equal("acacia-render2d", enabled[1].GetString());
+        Assert.Equal("acacia-rendering2d", enabled[1].GetString());
     }
 }

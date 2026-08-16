@@ -1,7 +1,7 @@
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 use super::*;
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
     let config = RuntimeConfig {
@@ -33,7 +33,7 @@ fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
     );
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
     let config = RuntimeConfig {
@@ -54,7 +54,7 @@ fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
     assert_eq!(scale.0, 100.0);
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn y_sort_scale_defaults_to_one_when_unconfigured() {
     let config = runtime_2d_config();
@@ -72,7 +72,7 @@ fn y_sort_scale_defaults_to_one_when_unconfigured() {
     assert_eq!(scale.0, 1.0);
 }
 
-#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 #[test]
 fn runtime_2d_group_registers_unified_render2d_feature() {
     let config = runtime_2d_config();
@@ -106,7 +106,7 @@ fn runtime_2d_group_registers_unified_render2d_feature() {
 }
 
 #[cfg(all(
-    feature = "acacia-render2d",
+    feature = "acacia-rendering2d",
     feature = "acacia-tilemap",
     not(feature = "server")
 ))]
@@ -138,7 +138,7 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
 }
 
 #[cfg(all(
-    feature = "acacia-render2d",
+    feature = "acacia-rendering2d",
     feature = "acacia-ui",
     feature = "acacia-video",
     not(feature = "server")

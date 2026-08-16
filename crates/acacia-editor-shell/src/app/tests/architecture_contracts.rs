@@ -449,7 +449,7 @@ fn asset_actions_are_split_by_domain() {
 #[test]
 fn editor_package_manifest_reports_direct_launch_missing_packages() {
     let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-render3d"]);
+    write_package_test_project(temp.path(), &["acacia-rendering3d"]);
     let core = acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
     let manifest = acacia_engine_packages::EditorPackageBuildManifest::new("core", &core);
 
@@ -459,8 +459,8 @@ fn editor_package_manifest_reports_direct_launch_missing_packages() {
         missing,
         vec![
             "acacia-post".to_string(),
-            "acacia-render".to_string(),
-            "acacia-render3d".to_string()
+            "acacia-rendering".to_string(),
+            "acacia-rendering3d".to_string()
         ]
     );
 }
@@ -477,7 +477,7 @@ fn viewport_view_mode_switch_is_owned_by_shared_rendering() {
         source.contains("if ViewportContract.can-use-render-view-mode: Rectangle")
             && source.contains("ViewportContract.set-viewport-view-mode(0)")
             && source.contains("ViewportContract.set-viewport-view-mode(1)"),
-        "the 2D/3D viewport view switch must be owned by shared acacia-render"
+        "the 2D/3D viewport view switch must be owned by shared acacia-rendering"
     );
     assert!(
         !group_source.contains("can-create-world-2d")

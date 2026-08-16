@@ -3,13 +3,13 @@ use super::DomainCommand;
 pub(super) fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCommand) {
     let _ = world;
     match cmd {
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         DomainCommand::Render3d(cmd) => super::render3d::apply(world, cmd),
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-rendering2d")]
         DomainCommand::Render2d(cmd) => super::render2d::apply(world, cmd),
         #[cfg(feature = "acacia-animation3d")]
         DomainCommand::Animation(cmd) => super::animation::apply(world, cmd),
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-rendering2d")]
         DomainCommand::Animation2d(cmd) => super::animation2d::apply(world, cmd),
     }
 }

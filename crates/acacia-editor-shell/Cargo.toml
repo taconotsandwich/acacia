@@ -16,8 +16,8 @@ name = "viewport_render"
 path = "tests/viewport_render.rs"
 required-features = [
     "editor-package-acacia-editor",
-    "editor-package-acacia-render2d",
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering2d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-ui",
 ]
 
@@ -26,7 +26,7 @@ name = "normal_close"
 path = "tests/normal_close.rs"
 required-features = [
     "editor-package-acacia-editor",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
 ]
 
 [dependencies]
@@ -138,15 +138,15 @@ import-worker-fixtures = [
 default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "editor-package-acacia-compute",
     "editor-package-acacia-window",
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-post",
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-import-gltf",
     "editor-package-acacia-import-fbx",
     "editor-package-acacia-import-obj",
@@ -179,53 +179,16 @@ editor-package-acacia-input = [
     "acacia-editor-manifest/editor-package-acacia-input",
     "acacia-editor-runtime/editor-package-acacia-input",
 ]
-editor-package-acacia-render = [
-    "dep:acacia-gizmos",
-    "dep:acacia-gpu",
-    "dep:acacia-image",
-    "dep:acacia-render",
-    "dep:acacia-rhi-wgpu",
-    "dep:acacia-shader",
-    "dep:acacia-shader-aot",
-    "dep:wgpu",
-    "slint/renderer-skia",
-    "slint/unstable-wgpu-29",
-    "acacia-editor?/editor-package-acacia-render",
-    "acacia-editor-manifest/editor-package-acacia-render",
-    "acacia-editor-runtime/editor-package-acacia-render",
-]
-editor-package-acacia-render2d = [
-    "editor-package-acacia-render",
-    "dep:acacia-render2d",
-    "dep:acacia-animation2d",
-    "acacia-editor?/editor-package-acacia-render2d",
-    "acacia-editor-manifest/editor-package-acacia-render2d",
-    "acacia-editor-runtime/editor-package-acacia-render2d",
-]
 editor-package-acacia-import-aseprite = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "acacia-import/acacia-import-aseprite",
     "acacia-editor?/editor-package-acacia-import-aseprite",
     "acacia-editor-manifest/editor-package-acacia-import-aseprite",
     "acacia-editor-runtime/editor-package-acacia-import-aseprite",
 ]
-editor-package-acacia-render3d = [
-    "editor-package-acacia-render",
-    "editor-package-acacia-post",
-    "dep:acacia-light3d",
-    "dep:acacia-line",
-    "dep:acacia-material",
-    "dep:acacia-mesh",
-    "dep:acacia-render3d",
-    "acacia-post/post3d",
-    "acacia-animation3d?/runtime-render",
-    "acacia-editor?/editor-package-acacia-render3d",
-    "acacia-editor-manifest/editor-package-acacia-render3d",
-    "acacia-editor-runtime/editor-package-acacia-render3d",
-]
 editor-package-acacia-terrain = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-editor?/editor-package-acacia-terrain",
     "acacia-editor-manifest/editor-package-acacia-terrain",
     "acacia-editor-runtime/editor-package-acacia-terrain",
@@ -268,7 +231,7 @@ editor-package-acacia-physics3d = [
     "acacia-editor-runtime/editor-package-acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-physics3d",
     "acacia-editor?/editor-package-acacia-cloth",
     "acacia-editor-manifest/editor-package-acacia-cloth",
@@ -319,13 +282,13 @@ editor-package-acacia-behavior = [
     "acacia-editor-runtime/editor-package-acacia-behavior",
 ]
 editor-package-acacia-particles2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "acacia-editor?/editor-package-acacia-particles2d",
     "acacia-editor-manifest/editor-package-acacia-particles2d",
     "acacia-editor-runtime/editor-package-acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-editor?/editor-package-acacia-particles3d",
     "acacia-editor-manifest/editor-package-acacia-particles3d",
     "acacia-editor-runtime/editor-package-acacia-particles3d",
@@ -347,29 +310,29 @@ editor-package-acacia-editor = [
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]
 editor-package-acacia-light2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "acacia-editor?/editor-package-acacia-light2d",
     "acacia-editor-manifest/editor-package-acacia-light2d",
     "acacia-editor-runtime/editor-package-acacia-light2d",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "dep:acacia-window",
     "acacia-editor?/editor-package-acacia-window",
     "acacia-editor-manifest/editor-package-acacia-window",
     "acacia-editor-runtime/editor-package-acacia-window",
 ]
 editor-package-acacia-import-gltf = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-import/acacia-import-gltf",
 ]
 editor-package-acacia-import-fbx = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-import/acacia-import-fbx",
 ]
 editor-package-acacia-import-obj = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "acacia-import/acacia-import-obj",
 ]
 editor-package-acacia-http = [
@@ -386,14 +349,14 @@ editor-package-acacia-graph = [
     "acacia-editor-runtime/editor-package-acacia-graph",
 ]
 editor-package-acacia-tilemap = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-editor?/editor-package-acacia-tilemap",
     "acacia-editor-manifest/editor-package-acacia-tilemap",
     "acacia-editor-runtime/editor-package-acacia-tilemap",
 ]
 editor-package-acacia-compute = [
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "acacia-gpu/compute",
     "acacia-shader/compute",
     "acacia-editor?/editor-package-acacia-compute",
@@ -401,7 +364,7 @@ editor-package-acacia-compute = [
     "acacia-editor-runtime/editor-package-acacia-compute",
 ]
 editor-package-acacia-post = [
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "dep:acacia-post",
     "acacia-editor?/editor-package-acacia-post",
     "acacia-editor-manifest/editor-package-acacia-post",
@@ -411,4 +374,41 @@ editor-package-acacia-tween = [
     "acacia-editor?/editor-package-acacia-tween",
     "acacia-editor-manifest/editor-package-acacia-tween",
     "acacia-editor-runtime/editor-package-acacia-tween",
+]
+editor-package-acacia-rendering = [
+    "dep:acacia-gizmos",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "dep:acacia-rhi-wgpu",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
+    "dep:wgpu",
+    "slint/renderer-skia",
+    "slint/unstable-wgpu-29",
+    "acacia-editor?/editor-package-acacia-rendering",
+    "acacia-editor-manifest/editor-package-acacia-rendering",
+    "acacia-editor-runtime/editor-package-acacia-rendering",
+]
+editor-package-acacia-rendering2d = [
+    "editor-package-acacia-rendering",
+    "dep:acacia-render2d",
+    "dep:acacia-animation2d",
+    "acacia-editor?/editor-package-acacia-rendering2d",
+    "acacia-editor-manifest/editor-package-acacia-rendering2d",
+    "acacia-editor-runtime/editor-package-acacia-rendering2d",
+]
+editor-package-acacia-rendering3d = [
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-post",
+    "dep:acacia-light3d",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-render3d",
+    "acacia-post/post3d",
+    "acacia-animation3d?/runtime-render",
+    "acacia-editor?/editor-package-acacia-rendering3d",
+    "acacia-editor-manifest/editor-package-acacia-rendering3d",
+    "acacia-editor-runtime/editor-package-acacia-rendering3d",
 ]

@@ -307,7 +307,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--nologo",
                 "--artifacts-path",
                 "target/acacia-dev/managed-package-render-only",
-                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
+                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDERING",
             ],
         )
         .with_artifact_evidence()
@@ -325,7 +325,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
                 "--nologo",
                 "--artifacts-path",
                 "target/acacia-dev/managed-package-window-present",
-                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDER%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
+                "-p:AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_CORE%3BACACIA_ENGINE_PACKAGE_ACACIA_INPUT%3BACACIA_ENGINE_PACKAGE_ACACIA_RENDERING%3BACACIA_ENGINE_PACKAGE_ACACIA_WINDOW",
             ],
         )
         .with_artifact_evidence()

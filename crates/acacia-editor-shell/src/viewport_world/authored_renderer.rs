@@ -68,7 +68,7 @@ fn project_is_2d_only(project_root: &Path) -> Result<bool, String> {
     let packages = manifest
         .resolve_engine_packages()
         .map_err(|error| format!("failed to resolve project packages: {error}"))?;
-    Ok(packages.contains("acacia-render2d") && !packages.contains("acacia-render3d"))
+    Ok(packages.contains("acacia-rendering2d") && !packages.contains("acacia-rendering3d"))
 }
 
 /// Resolve an asset reference (an asset-id string) through the project registry
@@ -121,7 +121,7 @@ name = "authored-renderer-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render3d"]
+enabled = ["acacia-rendering3d"]
 "#,
         );
 
@@ -196,7 +196,7 @@ name = "renderer-less"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render3d"]
+enabled = ["acacia-rendering3d"]
 "#,
         );
 

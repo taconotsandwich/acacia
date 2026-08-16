@@ -193,7 +193,7 @@ enabled = true
     clear_world_ptr();
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn apply_config_accepts_2d_render_pipeline() {
     let mut world = setup_empty();

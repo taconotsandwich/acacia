@@ -96,7 +96,7 @@ fn canvas_get_null_ptr() {
 }
 
 #[test]
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn canvas_add_get_set_round_trips_target_camera() {
     let mut world = setup();
     world.register_component::<acacia_render3d::Camera3D>("Camera3D");

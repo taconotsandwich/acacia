@@ -103,15 +103,15 @@ impl DimensionCase {
 
     pub(super) const fn features(self) -> &'static [&'static str] {
         match self {
-            Self::TwoDimensional => &["acacia-render2d", "acacia-physics2d"],
-            Self::ThreeDimensional => &["acacia-render3d", "acacia-physics3d"],
+            Self::TwoDimensional => &["acacia-rendering2d", "acacia-physics2d"],
+            Self::ThreeDimensional => &["acacia-rendering3d", "acacia-physics3d"],
         }
     }
 
     pub(super) const fn forbidden(self) -> &'static [&'static str] {
         match self {
-            Self::TwoDimensional => &["acacia-render3d", "acacia-physics3d"],
-            Self::ThreeDimensional => &["acacia-render2d", "acacia-physics2d"],
+            Self::TwoDimensional => &["acacia-rendering3d", "acacia-physics3d"],
+            Self::ThreeDimensional => &["acacia-rendering2d", "acacia-physics2d"],
         }
     }
 }
@@ -164,25 +164,25 @@ impl PrerequisiteCase {
     pub(super) const fn prerequisites(self) -> &'static [&'static str] {
         match self {
             Self::Tilemap | Self::Light2d | Self::Particles2d => {
-                &["acacia-core", "acacia-render", "acacia-render2d"]
+                &["acacia-core", "acacia-rendering", "acacia-rendering2d"]
             }
             Self::Terrain | Self::Particles3d => &[
                 "acacia-core",
                 "acacia-post",
-                "acacia-render",
-                "acacia-render3d",
+                "acacia-rendering",
+                "acacia-rendering3d",
             ],
             Self::Cloth => &[
                 "acacia-core",
                 "acacia-physics3d",
                 "acacia-post",
-                "acacia-render",
-                "acacia-render3d",
+                "acacia-rendering",
+                "acacia-rendering3d",
             ],
             Self::Graph => &[
                 "acacia-core",
                 "acacia-input",
-                "acacia-render",
+                "acacia-rendering",
                 "acacia-ui",
                 "acacia-window",
             ],
@@ -190,7 +190,7 @@ impl PrerequisiteCase {
                 "acacia-audio",
                 "acacia-core",
                 "acacia-input",
-                "acacia-render",
+                "acacia-rendering",
                 "acacia-ui",
                 "acacia-window",
             ],

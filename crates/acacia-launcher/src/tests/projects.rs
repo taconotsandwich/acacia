@@ -78,7 +78,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     assert!(info
         .engine_packages
         .iter()
-        .any(|package| package == "acacia-render2d"));
+        .any(|package| package == "acacia-rendering2d"));
     assert_eq!(config.recent_projects[0].path, info.path);
 }
 
@@ -101,11 +101,11 @@ fn template_presets_resolve_to_project_package_sets() {
     assert_eq!(packages_for_template("core").unwrap(), Vec::<String>::new());
     assert_eq!(
         packages_for_template("2d-minimal").unwrap(),
-        ["acacia-render2d"]
+        ["acacia-rendering2d"]
     );
     assert_eq!(
         packages_for_template("3d-minimal").unwrap(),
-        ["acacia-render3d"]
+        ["acacia-rendering3d"]
     );
     assert_eq!(
         packages_for_template("rust-minimal").unwrap(),
@@ -141,12 +141,12 @@ fn create_project_with_a_template_preset_scaffolds_the_same_packages_as_the_cli(
     assert!(info
         .engine_packages
         .iter()
-        .any(|package| package == "acacia-render2d"));
+        .any(|package| package == "acacia-rendering2d"));
 }
 
 #[test]
 fn package_options_for_selection_show_selected_dependencies_and_required_packages() {
-    let selected = packages(&["acacia-render2d", "acacia-ui"]);
+    let selected = packages(&["acacia-rendering2d", "acacia-ui"]);
     let packages = package_options_for_selection(&selected).unwrap();
     let core = packages
         .iter()
@@ -154,11 +154,11 @@ fn package_options_for_selection_show_selected_dependencies_and_required_package
         .unwrap();
     let render = packages
         .iter()
-        .find(|package| package.id == "acacia-render")
+        .find(|package| package.id == "acacia-rendering")
         .unwrap();
     let render2d = packages
         .iter()
-        .find(|package| package.id == "acacia-render2d")
+        .find(|package| package.id == "acacia-rendering2d")
         .unwrap();
 
     assert!(core.enabled);
@@ -182,7 +182,7 @@ fn package_options_disable_packages_unsupported_by_editor_manifest() {
         package_options_for_selection_with_editor_manifest(&Vec::new(), Some(&manifest)).unwrap();
     let render2d = packages
         .iter()
-        .find(|package| package.id == "acacia-render2d")
+        .find(|package| package.id == "acacia-rendering2d")
         .unwrap();
     let core = packages
         .iter()
@@ -201,7 +201,7 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap();
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
-    let selected = packages(&["acacia-render2d", "acacia-ui", "acacia-platform-macos"]);
+    let selected = packages(&["acacia-rendering2d", "acacia-ui", "acacia-platform-macos"]);
     let info =
         create_project_with_git(&store, &mut config, "Package Choice", &selected, true).unwrap();
 
@@ -210,7 +210,7 @@ fn create_project_with_selected_packages_writes_requested_manifest_packages() {
     assert!(info
         .engine_packages
         .iter()
-        .any(|package| package == "acacia-render"));
+        .any(|package| package == "acacia-rendering"));
     assert!(info
         .engine_packages
         .iter()
@@ -314,7 +314,7 @@ fn project_info_flags_a_missing_folder_regardless_of_location() {
         "present",
         PackageScaffoldOptions {
             force: false,
-            engine_packages: packages(&["acacia-render2d"]),
+            engine_packages: packages(&["acacia-rendering2d"]),
             skip_git_init: true,
             engine_paths: None,
         },
@@ -332,7 +332,7 @@ fn project_info_flags_a_missing_folder_regardless_of_location() {
         "outside-present",
         PackageScaffoldOptions {
             force: false,
-            engine_packages: packages(&["acacia-render2d"]),
+            engine_packages: packages(&["acacia-rendering2d"]),
             skip_git_init: true,
             engine_paths: None,
         },
@@ -356,7 +356,7 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
         "render-project",
         PackageScaffoldOptions {
             force: false,
-            engine_packages: packages(&["acacia-render3d"]),
+            engine_packages: packages(&["acacia-rendering3d"]),
             skip_git_init: true,
             engine_paths: None,
         },
@@ -369,6 +369,6 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
 
     assert_eq!(projects.len(), 1);
     assert!(!projects[0].valid);
-    assert!(projects[0].status.contains("missing acacia-render"));
-    assert!(projects[0].status.contains("acacia-render3d"));
+    assert!(projects[0].status.contains("missing acacia-rendering"));
+    assert!(projects[0].status.contains("acacia-rendering3d"));
 }

@@ -233,13 +233,13 @@ fn editor_build_plan_resolves_named_toml_profile() {
     assert_eq!(plan.source, "profile");
     assert_eq!(plan.mode, "2d");
     assert_eq!(plan.profile_name, Some("2D Editor".to_string()));
-    assert!(plan.packages.contains("acacia-render"));
-    assert!(plan.packages.contains("acacia-render2d"));
-    assert!(!plan.packages.contains("acacia-render3d"));
+    assert!(plan.packages.contains("acacia-rendering"));
+    assert!(plan.packages.contains("acacia-rendering2d"));
+    assert!(!plan.packages.contains("acacia-rendering3d"));
     assert_eq!(plan.manifest.mode, "2d");
     let features = editor_cargo_features_for_packages(&plan.packages);
-    assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
-    assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    assert!(features.contains(&"editor-package-acacia-rendering2d".to_string()));
+    assert!(!features.contains(&"editor-package-acacia-rendering3d".to_string()));
 }
 
 #[test]
@@ -253,9 +253,9 @@ fn editor_build_plan_resolves_custom_ui_package() {
     assert_eq!(plan.mode, "custom");
     assert_eq!(plan.profile_name, None);
     assert!(!plan.packages.contains("acacia-editor"));
-    assert!(plan.packages.contains("acacia-render"));
+    assert!(plan.packages.contains("acacia-rendering"));
     assert!(plan.packages.contains("acacia-ui"));
-    assert!(!plan.packages.contains("acacia-render2d"));
+    assert!(!plan.packages.contains("acacia-rendering2d"));
     assert!(plan.bundle_artifacts.contains(&BundleArtifact::Cli));
     assert!(plan
         .bundle_artifacts
@@ -266,9 +266,9 @@ fn editor_build_plan_resolves_custom_ui_package() {
     assert!(!plan.bundle_artifacts.contains(&BundleArtifact::EditorShell));
     assert!(!plan.bundle_artifacts.contains(&BundleArtifact::Launcher));
     let features = editor_cargo_features_for_packages(&plan.packages);
-    assert!(features.contains(&"editor-package-acacia-render".to_string()));
+    assert!(features.contains(&"editor-package-acacia-rendering".to_string()));
     assert!(features.contains(&"editor-package-acacia-ui".to_string()));
-    assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
+    assert!(!features.contains(&"editor-package-acacia-rendering2d".to_string()));
 }
 
 #[test]
@@ -276,15 +276,15 @@ fn editor_build_plan_resolves_package_lists() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let profile_root = editor_build_profile_root(&workspace);
 
-    let plan = resolve_editor_build_plan(&profile_root, "acacia-render2d,acacia-ui").unwrap();
+    let plan = resolve_editor_build_plan(&profile_root, "acacia-rendering2d,acacia-ui").unwrap();
 
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");
     assert_eq!(plan.profile_name, None);
     assert!(!plan.packages.contains("acacia-editor"));
-    assert!(plan.packages.contains("acacia-render2d"));
+    assert!(plan.packages.contains("acacia-rendering2d"));
     assert!(plan.packages.contains("acacia-ui"));
-    assert!(!plan.packages.contains("acacia-render3d"));
+    assert!(!plan.packages.contains("acacia-rendering3d"));
     assert!(!plan
         .bundle_artifacts
         .contains(&BundleArtifact::ManagedEditor));
@@ -297,16 +297,19 @@ fn editor_build_plan_resolves_explicit_editor_package_lists() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let profile_root = editor_build_profile_root(&workspace);
 
-    let plan = resolve_editor_build_plan(&profile_root, "acacia-editor,acacia-render2d,acacia-ui")
+    let plan = resolve_editor_build_plan(
+        &profile_root,
+        "acacia-editor,acacia-rendering2d,acacia-ui",
+    )
         .unwrap();
 
     assert_eq!(plan.source, "custom");
     assert_eq!(plan.mode, "custom");
     assert_eq!(plan.profile_name, None);
     assert!(plan.packages.contains("acacia-editor"));
-    assert!(plan.packages.contains("acacia-render2d"));
+    assert!(plan.packages.contains("acacia-rendering2d"));
     assert!(plan.packages.contains("acacia-ui"));
-    assert!(!plan.packages.contains("acacia-render3d"));
+    assert!(!plan.packages.contains("acacia-rendering3d"));
     assert!(plan
         .bundle_artifacts
         .contains(&BundleArtifact::ManagedEditor));

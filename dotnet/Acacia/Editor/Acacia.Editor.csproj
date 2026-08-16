@@ -17,7 +17,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE'))">
     <Compile Remove="Persistence.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And (!$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI')) Or !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDER')))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And (!$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_UI')) Or !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING')))">
     <Compile Remove="Authoring.cs" />
     <Compile Remove="EditorAssets.cs" />
     <Compile Remove="EditorPlugin.cs" />

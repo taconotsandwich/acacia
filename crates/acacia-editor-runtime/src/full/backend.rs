@@ -11,7 +11,7 @@ use acacia_node::{
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
 use acacia_scripting_ffi::ffi::debug::set_current_frame;
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use super::viewport;
 use super::{
     input, logs, navmesh, offscreen_render, script_command, script_reload, ui_bridge, world_node,
@@ -28,9 +28,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.viewport_height = height;
         self.viewport_resized_pending |= changed;
         if let Some(session) = self.session.as_mut() {
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             viewport::apply_to_world(&mut session.app.world, width, height, changed);
-            #[cfg(not(feature = "editor-package-acacia-render"))]
+            #[cfg(not(feature = "editor-package-acacia-rendering"))]
             let _ = session;
         }
         Ok(())
@@ -168,7 +168,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 },
             )?;
 
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             {
                 let (viewport_width, viewport_height) = self.viewport_size();
                 viewport::apply_to_world(&mut app.world, viewport_width, viewport_height, true);
@@ -250,12 +250,12 @@ impl PlayModeBackend for RuntimePlayBackend {
         self.ensure_drivable()?;
         let controlled_timestep_secs = self.controlled_timestep_secs;
         for _ in 0..frames {
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             let (viewport_width, viewport_height) = self.viewport_size();
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             viewport::apply_to_world(
                 &mut session.app.world,
                 viewport_width,
@@ -290,7 +290,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 return Err(PlayError::backend(panic_error));
             }
             session.frame += 1;
-            #[cfg(feature = "editor-package-acacia-render")]
+            #[cfg(feature = "editor-package-acacia-rendering")]
             viewport::clear_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;

@@ -46,7 +46,7 @@ public static class AcaciaRenderPipeline
         ApplyConfigPayload(renderer.ToPipelineConfigPayload());
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     public static void ApplyDefaultForward(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload(includeUi));
 
@@ -57,7 +57,7 @@ public static class AcaciaRenderPipeline
         ApplyConfigPayload(AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload(includeUi));
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     public static void ApplyDefault2D(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRendererAsset2D.CreateDefaultConfigPayload(includeUi));
 #endif
@@ -82,12 +82,12 @@ public static class AcaciaRenderPipeline
         var settings = ProjectSettings.Get<AcaciaRenderPipelineAsset>();
         return sourceKind switch
         {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             AcaciaRenderSourceKind.Camera3D => LoadProjectCameraRenderer(
                 settings.DefaultCameraRenderer3D,
                 sourceKind),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
             AcaciaRenderSourceKind.Camera2D => LoadProjectCameraRenderer(
                 settings.DefaultCameraRenderer2D,
                 sourceKind),

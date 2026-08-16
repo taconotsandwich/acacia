@@ -26,7 +26,7 @@ impl Importer for TileDataImporter {
         ImporterMetadata::new(
             "tile-data",
             TILE_DATA_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["tile-data"],
             ImportStage::Source,
         )

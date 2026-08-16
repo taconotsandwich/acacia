@@ -2,7 +2,9 @@ use super::*;
 
 #[test]
 fn window_output_requires_the_explicit_window_package() {
-    assert!(!runtime_config_with_packages(&["acacia-core", "acacia-render"]).has_window_output());
+    assert!(
+        !runtime_config_with_packages(&["acacia-core", "acacia-rendering"]).has_window_output()
+    );
     assert!(runtime_config_with_packages(&["acacia-core", "acacia-window"]).has_window_output());
 }
 

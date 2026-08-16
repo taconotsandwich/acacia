@@ -297,7 +297,8 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
 #[test]
 fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-render2d", "acacia-ui"]).unwrap();
+        acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"])
+            .unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera2D");
@@ -307,7 +308,8 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-render3d", "acacia-ui"]).unwrap();
+        acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"])
+            .unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
@@ -319,7 +321,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
 
 #[test]
 fn package_filtered_manifest_requires_explicit_terrain_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
@@ -334,7 +336,7 @@ fn package_filtered_manifest_requires_explicit_terrain_package() {
 
 #[test]
 fn package_filtered_manifest_requires_explicit_cloth_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     assert!(component_opt(&manifest, "Cloth3D").is_none());
@@ -470,7 +472,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 }
 
 /// Spot-check the corrected attributions against the build-side authoring
-/// provenance: the 2D lights belong to `acacia-light2d` (not `acacia-render2d`),
+/// provenance: the 2D lights belong to `acacia-light2d` (not `acacia-rendering2d`),
 /// `GraphView` to `acacia-graph`, and `Layers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {

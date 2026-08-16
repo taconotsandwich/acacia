@@ -1,4 +1,4 @@
-#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
+#![cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
 
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
@@ -142,7 +142,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
             .parent()
             .expect("asset directory has project root"),
         acacia_asset::ImportTarget::default(),
-        &["acacia-render2d", "acacia-tilemap"],
+        &["acacia-rendering2d", "acacia-tilemap"],
     );
     let asset_id = service
         .import_file(&map_path)

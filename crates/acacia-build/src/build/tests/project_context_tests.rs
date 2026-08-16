@@ -101,14 +101,14 @@ enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physic
     assert!(features.contains(&"acacia-physics2d".to_string()));
     assert!(features.contains(&"acacia-animation3d".to_string()));
     assert!(features.contains(&"acacia-net".to_string()));
-    assert!(!features.contains(&"acacia-render".to_string()));
-    assert!(!features.contains(&"acacia-render2d".to_string()));
+    assert!(!features.contains(&"acacia-rendering".to_string()));
+    assert!(!features.contains(&"acacia-rendering2d".to_string()));
     assert!(!features.contains(&"acacia-audio".to_string()));
     assert!(!features.contains(&"acacia-timeline".to_string()));
 
     let defines = acacia_engine_packages::managed_engine_package_defines(&server.engine_packages);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
 
     let client_defines = managed::managed_engine_package_defines(&client);

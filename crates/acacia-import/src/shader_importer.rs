@@ -19,7 +19,7 @@ impl Importer for ShaderImporter {
         ImporterMetadata::new(
             "shader",
             SHADER_IMPORTER_ALGORITHM,
-            "acacia-render",
+            "acacia-rendering",
             ["wgsl"],
             ImportStage::Source,
         )

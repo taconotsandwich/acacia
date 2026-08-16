@@ -21,9 +21,9 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("#nullable enable\n\n");
     out.push_str(concat!(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED",
-        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER",
-        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D",
-        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n",
+        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING",
+        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D",
+        " || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n",
         "using Acacia.Engine.Rendering;\n",
         "#endif\n\n",
     ));
@@ -189,14 +189,14 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-light2d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D",
         ),
-        "acacia-render2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D",
+        "acacia-rendering2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D",
         ),
         "acacia-tilemap" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP",
         ),
-        "acacia-render3d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
+        "acacia-rendering3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
         ),
         "acacia-ui" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI")
@@ -219,8 +219,8 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-video" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
         }
-        "acacia-render" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER")
+        "acacia-rendering" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING")
         }
         "acacia-compute" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE")
@@ -256,7 +256,7 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
         ),
         "internal-render-pipeline" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D",
         ),
         "acacia-core" => None,
         "engine" | "editor-core" | "internal-window" | "dimension-2d" | "dimension-3d" => {
@@ -298,8 +298,8 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "MeshFilter3D"
         | "Decal3D"
         | "SkinnedMeshRenderer3D"
-        | "BillboardRenderer3D" => Some("acacia-render3d"),
-        "SpriteRenderer2D" | "Camera2D" | "Animator2D" => Some("acacia-render2d"),
+        | "BillboardRenderer3D" => Some("acacia-rendering3d"),
+        "SpriteRenderer2D" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
         "Tilemap" => Some("acacia-tilemap"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-light2d")
@@ -331,9 +331,9 @@ fn native_component_category_package(category: &str) -> Option<&'static str> {
     match category {
         "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
         "Collider3D" | "Joint3D" => Some("acacia-physics3d"),
-        "Renderer2D" => Some("acacia-render2d"),
-        "Renderer3D" => Some("acacia-render3d"),
-        "Renderer" => Some("acacia-render"),
+        "Renderer2D" => Some("acacia-rendering2d"),
+        "Renderer3D" => Some("acacia-rendering3d"),
+        "Renderer" => Some("acacia-rendering"),
         "Component" => Some("acacia-core"),
         _ => None,
     }
@@ -349,7 +349,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
     match name {
         "FfiBehaviorYield" | "FfiBehaviorState" => Some("acacia-behavior"),
         "FfiAudioSource" => Some("acacia-audio"),
-        "CameraClearMode" => Some("acacia-render"),
+        "CameraClearMode" => Some("acacia-rendering"),
         "ProjectionType"
         | "CameraRenderType"
         | "FfiCamera3D"
@@ -359,8 +359,8 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiMeshRenderer"
         | "FfiSkinInfluence"
         | "FfiDecal"
-        | "FfiBillboardRenderer" => Some("acacia-render3d"),
-        "FfiCamera2D" => Some("acacia-render2d"),
+        | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
+        "FfiCamera2D" => Some("acacia-rendering2d"),
         "FfiAabb" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
             Some("acacia-collections")
         }

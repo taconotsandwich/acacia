@@ -46,7 +46,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "default-feature.projection",
-                    "default activates acacia-core, acacia-input, acacia-post, acacia-render, acacia-render3d, and acacia-window",
+                    "default activates acacia-core, acacia-input, acacia-post, acacia-rendering, acacia-rendering3d, and acacia-window",
                 ),
                 text(
                     "implementation.provenance",
@@ -73,11 +73,11 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
                 ),
                 text(
                     "dimension.required-closure",
-                    "dimension-2d=>acacia-physics2d,acacia-render2d; dimension-3d=>acacia-physics3d,acacia-render3d",
+                    "dimension-2d=>acacia-physics2d,acacia-rendering2d; dimension-3d=>acacia-physics3d,acacia-rendering3d",
                 ),
                 text(
                     "dimension.forbidden-closure",
-                    "dimension-2d excludes acacia-physics3d,acacia-render3d; dimension-3d excludes acacia-physics2d,acacia-render2d",
+                    "dimension-2d excludes acacia-physics3d,acacia-rendering3d; dimension-3d excludes acacia-physics2d,acacia-rendering2d",
                 ),
             ],
             controls: NO_CONTROLS,
@@ -96,7 +96,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "prerequisite.projection",
-                    "tilemap=>core,render,render2d; light2d=>core,render,render2d; terrain=>core,post,render,render3d; cloth=>core,physics3d,post,render,render3d; graph=>core,input,render,ui,window; video=>audio,core,input,render,ui,window; timeline=>animation3d,audio,core; particles2d=>core,render,render2d; particles3d=>core,post,render,render3d",
+                    "tilemap=>core,rendering,rendering2d; light2d=>core,rendering,rendering2d; terrain=>core,post,rendering,rendering3d; cloth=>core,physics3d,post,rendering,rendering3d; graph=>core,input,rendering,ui,window; video=>audio,core,input,rendering,ui,window; timeline=>animation3d,audio,core; particles2d=>core,rendering,rendering2d; particles3d=>core,post,rendering,rendering3d",
                 ),
                 text(
                     "feature.purity",

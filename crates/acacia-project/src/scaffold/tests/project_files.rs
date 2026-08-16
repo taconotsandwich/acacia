@@ -121,7 +121,7 @@ fn registry_paths_are_project_relative() {
 fn package_driven_registry_uses_the_strict_v1_shape() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("package-registry");
-    create_package_project(&project_path, "package-registry", &["acacia-render3d"]);
+    create_package_project(&project_path, "package-registry", &["acacia-rendering3d"]);
 
     let registry = project_registry_toml(&project_path);
     let parsed: toml::Table = toml::from_str(&registry).unwrap();
@@ -152,7 +152,7 @@ fn generated_project_audio_buses_match_default_graph() {
     create_package_project(
         &project_path,
         "audio-bus-test",
-        &["acacia-render3d", "acacia-audio", "acacia-script-cs"],
+        &["acacia-rendering3d", "acacia-audio", "acacia-script-cs"],
     );
 
     let content =
@@ -356,7 +356,7 @@ fn settings_files_have_type_field() {
         &project_path,
         "settings-test",
         &[
-            "acacia-render3d",
+            "acacia-rendering3d",
             "acacia-physics3d",
             "acacia-input",
             "acacia-audio",
@@ -388,7 +388,7 @@ fn explicit_csharp_package_creates_csharp_project() {
     create_package_project(
         &project_path,
         "my-game",
-        &["acacia-render3d", "acacia-script-cs"],
+        &["acacia-rendering3d", "acacia-script-cs"],
     );
 
     assert_eq!(
@@ -444,7 +444,7 @@ fn generates_directory_build_props_when_paths_provided() {
         "props-test",
         PackageScaffoldOptions {
             engine_packages: vec![
-                "acacia-render3d".to_string(),
+                "acacia-rendering3d".to_string(),
                 "acacia-script-cs".to_string(),
             ],
             skip_git_init: true,
@@ -605,7 +605,7 @@ fn creates_sln_file() {
     create_package_project(
         &project_path,
         "my-game",
-        &["acacia-render3d", "acacia-script-cs"],
+        &["acacia-rendering3d", "acacia-script-cs"],
     );
 
     let sln_path = project_path.join("MyGame.sln");

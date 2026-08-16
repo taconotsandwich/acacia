@@ -79,7 +79,7 @@ pub(super) struct ShaderBuildOutput {
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
     let inputs = collect_project_shader_inputs(ctx)?;
-    if ctx.is_server() || !ctx.engine_packages.contains("acacia-render") {
+    if ctx.is_server() || !ctx.engine_packages.contains("acacia-rendering") {
         return Ok(ShaderBuildOutput {
             library_path: None,
             project_assets: ProjectShaderAssets {

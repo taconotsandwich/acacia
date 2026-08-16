@@ -206,9 +206,9 @@ pub(super) fn write_runtime_build_receipt(
 const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
     "acacia-input",
     "acacia-window",
-    "acacia-render",
-    "acacia-render2d",
-    "acacia-render3d",
+    "acacia-rendering",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
     "acacia-ui",
     "acacia-audio",
     "acacia-video",

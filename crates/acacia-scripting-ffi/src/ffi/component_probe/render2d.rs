@@ -7,19 +7,19 @@ pub(super) fn exists(
 
     match kind {
         32 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
                 .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
                 .is_some()
         ),
         34 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
                 .get_component::<acacia_render2d::Camera2D>(entity)
                 .is_some()
         ),
         36 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
                 .get_component::<acacia_animation2d::Animator2D>(entity)
                 .is_some()

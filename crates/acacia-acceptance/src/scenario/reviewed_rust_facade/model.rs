@@ -33,9 +33,9 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-physics2d",
     "acacia-physics3d",
     "acacia-post",
-    "acacia-render",
-    "acacia-render2d",
-    "acacia-render3d",
+    "acacia-rendering",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
     "acacia-storage",
     "acacia-terrain",
     "acacia-tilemap",
@@ -50,8 +50,8 @@ const DEFAULT_FACADE_PROJECTION: &[&str] = &[
     "acacia-core",
     "acacia-input",
     "acacia-post",
-    "acacia-render",
-    "acacia-render3d",
+    "acacia-rendering",
+    "acacia-rendering3d",
     "acacia-window",
 ];
 

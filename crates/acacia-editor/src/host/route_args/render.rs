@@ -5,7 +5,7 @@ use acacia_editor_protocol::{
 use super::host_number;
 
 /// Coerce a host value to a 3-component vector (a list of exactly 3 numbers).
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
     match value {
         EditorHostValue::List(items) if items.len() == 3 => {
@@ -20,7 +20,7 @@ pub(crate) fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
 }
 
 /// Coerce a host value to a 4-component vector (a list of exactly 4 numbers).
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
     match value {
@@ -36,7 +36,7 @@ pub(crate) fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
 }
 
 /// Encode a 3-component vector as a host list value.
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) fn vec3_value(value: [f32; 3]) -> EditorHostValue {
     EditorHostValue::List(
         [
@@ -49,7 +49,7 @@ pub(crate) fn vec3_value(value: [f32; 3]) -> EditorHostValue {
 }
 
 /// Parse the optional `directionalLights` argument for a lighting bake.
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) fn parse_bake_directional_lights(
     request: &EditorHostRequest,
 ) -> Result<Vec<acacia_light3d::BakeDirectionalLight>, EditorHostResponse> {
@@ -71,7 +71,7 @@ pub(crate) fn parse_bake_directional_lights(
 }
 
 /// Parse the optional `pointLights` argument for a lighting bake.
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) fn parse_bake_point_lights(
     request: &EditorHostRequest,
 ) -> Result<Vec<acacia_light3d::BakePointLight>, EditorHostResponse> {
@@ -104,7 +104,7 @@ pub(crate) fn parse_bake_point_lights(
     Ok(lights)
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) fn optional_color_arg(
     request: &EditorHostRequest,
     name: &str,

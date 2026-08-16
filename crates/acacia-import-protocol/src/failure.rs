@@ -498,7 +498,7 @@ mod tests {
             "gltf",
             "gltf-v1",
             "model",
-            "acacia-render3d",
+            "acacia-rendering3d",
             "acacia-test-engine",
             ImporterImplementation::BuiltIn,
         )

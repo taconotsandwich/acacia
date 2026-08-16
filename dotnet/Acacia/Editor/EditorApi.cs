@@ -29,7 +29,7 @@ internal static class EditorApi
         return new EditorBridgeScope(previous);
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDER)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
     internal static IDisposable InstallNativeHost(IEditorHostTransport transport) =>
         InstallBridge(new EditorHostBridge(new NativeEditorHost(transport)));
 #endif

@@ -1,6 +1,6 @@
-#[cfg(all(feature = "acacia-render2d", feature = "acacia-animation3d"))]
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-animation3d"))]
 mod sprite;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 mod sprite_sheet;
 #[cfg(feature = "acacia-terrain")]
 mod terrain;

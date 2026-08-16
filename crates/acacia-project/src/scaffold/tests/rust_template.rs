@@ -122,6 +122,6 @@ fn rust_scripting_selects_the_rust_sample_over_a_renderer() {
     let script_rs = resolve_engine_packages(["acacia-script-rs"]).unwrap();
     assert_eq!(sample_id_for_packages(&script_rs), "rust-minimal");
 
-    let with_renderer = resolve_engine_packages(["acacia-script-rs", "acacia-render3d"]).unwrap();
+    let with_renderer = resolve_engine_packages(["acacia-script-rs", "acacia-rendering3d"]).unwrap();
     assert_eq!(sample_id_for_packages(&with_renderer), "rust-minimal");
 }

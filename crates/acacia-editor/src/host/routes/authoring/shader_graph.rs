@@ -6,7 +6,7 @@ use acacia_editor_protocol::{
 
 impl EditorSession {
     /// Compile a shader graph from the headless authoring API into WGSL.
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     pub(super) fn shader_graph_compile_route(
         &mut self,
         request: &EditorHostRequest,

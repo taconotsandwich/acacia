@@ -5,17 +5,17 @@ use acacia_editor_protocol::{
 };
 
 #[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-render3d"
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering3d"
 ))]
 #[path = "route_args/render.rs"]
 mod render;
 
 #[cfg(feature = "editor-package-acacia-graph")]
 pub(crate) use render::host_vec4;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) use render::optional_color_arg;
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 pub(crate) use render::{
     host_vec3, parse_bake_directional_lights, parse_bake_point_lights, vec3_value,
 };

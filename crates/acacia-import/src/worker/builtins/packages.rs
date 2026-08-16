@@ -1,6 +1,6 @@
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
-#[cfg(all(feature = "acacia-graph", feature = "acacia-render"))]
+#[cfg(all(feature = "acacia-graph", feature = "acacia-rendering"))]
 use std::sync::Arc;
 
 use super::BuiltinImporterRegistry;
@@ -8,15 +8,15 @@ use super::BuiltinImporterRegistry;
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
-#[cfg(feature = "acacia-render")]
-const PACKAGE_RENDER: &str = "acacia-render";
+#[cfg(feature = "acacia-rendering")]
+const PACKAGE_RENDER: &str = "acacia-rendering";
 #[cfg(feature = "acacia-graph")]
 const PACKAGE_GRAPH: &str = "acacia-graph";
-const PACKAGE_RENDER2D: &str = "acacia-render2d";
+const PACKAGE_RENDER2D: &str = "acacia-rendering2d";
 #[cfg(feature = "acacia-tilemap")]
 const PACKAGE_TILEMAP: &str = "acacia-tilemap";
-#[cfg(feature = "acacia-render3d")]
-const PACKAGE_RENDER3D: &str = "acacia-render3d";
+#[cfg(feature = "acacia-rendering3d")]
+const PACKAGE_RENDER3D: &str = "acacia-rendering3d";
 #[cfg(feature = "acacia-import-gltf")]
 const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
 #[cfg(feature = "acacia-import-fbx")]
@@ -36,9 +36,9 @@ pub(super) fn register_enabled_importers(
     registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
 ) {
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-rendering")]
     register_render_importers(registry, &package_enabled);
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     register_render3d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-import-gltf")]
     register_gltf_importer(registry, &package_enabled);
@@ -53,7 +53,7 @@ pub(super) fn register_enabled_importers(
     #[cfg(feature = "acacia-video")]
     register_video_importers(registry, &package_enabled);
     register_acaciadata_importer(registry, &package_enabled);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     register_render2d_importers(registry, &package_enabled);
     #[cfg(feature = "acacia-tilemap")]
     register_tilemap_importers(registry, &package_enabled);
@@ -63,10 +63,10 @@ pub(super) fn register_enabled_importers(
     register_ui_importers(registry, &package_enabled);
 
     #[cfg(not(any(
-        feature = "acacia-render",
-        feature = "acacia-render2d",
+        feature = "acacia-rendering",
+        feature = "acacia-rendering2d",
         feature = "acacia-tilemap",
-        feature = "acacia-render3d",
+        feature = "acacia-rendering3d",
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",
         feature = "acacia-import-obj",
@@ -83,7 +83,7 @@ pub(super) fn register_enabled_importers(
     }
 }
 
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 fn register_render_importers(
     registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
@@ -95,7 +95,7 @@ fn register_render_importers(
     registry.register_builtin(crate::shader_importer::ShaderImporter);
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn register_render3d_importers(
     registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,
@@ -189,7 +189,7 @@ fn register_acaciadata_importer(
         graph_compilers
             .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
             .expect("the editor fixture Graph compiler domain is unique and valid");
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-rendering")]
         if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
             graph_compilers
                 .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
@@ -201,7 +201,7 @@ fn register_acaciadata_importer(
     registry.register_builtin(importer);
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 fn register_render2d_importers(
     registry: &mut impl BuiltinImporterRegistry,
     package_enabled: impl Fn(&str) -> bool,

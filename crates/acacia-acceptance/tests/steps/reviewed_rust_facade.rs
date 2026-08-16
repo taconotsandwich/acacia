@@ -26,7 +26,7 @@ fn default_features(world: &mut AcceptanceWorld) {
     require_reviewed_step(world.configure_reviewed_rust_facade_defaults());
 }
 
-#[given("the default probe composes existing input, window, and render3d APIs through acacia")]
+#[given("the default probe composes existing input, window, and rendering3d APIs through acacia")]
 fn reviewed_default_probe(world: &mut AcceptanceWorld) {
     require_reviewed_step(
         world.review_configured_rust_facade_probe(ReviewedRustFacadeProbe::Default),

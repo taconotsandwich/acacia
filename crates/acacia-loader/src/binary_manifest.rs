@@ -317,7 +317,7 @@ mod tests {
             project_name: "Demo Project".to_string(),
             startup_world: Some("worlds/main.acacia".to_string()),
             startup_node_bin: Some("worlds/main.bin".to_string()),
-            engine_packages: vec!["acacia-core".to_string(), "acacia-render".to_string()],
+            engine_packages: vec!["acacia-core".to_string(), "acacia-rendering".to_string()],
             project_settings: vec!["settings/project/rendering_2d.acaciadata".to_string()],
             graphics: GraphicsManifest {
                 device_preference: GraphicsPreference::Performance,

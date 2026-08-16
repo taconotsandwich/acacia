@@ -86,11 +86,11 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     assert!(snapshots[0].document.node_by_id("probe").is_some());
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn enter_round_trips_render3d_components_in_headless_play() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-render3d"], "");
+    write_test_manifest(project.path(), &["acacia-rendering3d"], "");
     let world = render3d_authoring_world();
     let node_id = world.nodes[0].id;
 

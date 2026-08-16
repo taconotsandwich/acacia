@@ -3,7 +3,7 @@ use crate::RuntimeError;
 
 #[derive(Debug, Clone)]
 #[cfg_attr(
-    any(not(feature = "acacia-render"), feature = "server"),
+    any(not(feature = "acacia-rendering"), feature = "server"),
     allow(dead_code)
 )]
 pub(crate) struct RuntimeGraphicsConfig {
@@ -20,7 +20,7 @@ impl Default for RuntimeGraphicsConfig {
     }
 }
 
-#[cfg(all(feature = "acacia-render", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 impl RuntimeGraphicsConfig {
     pub(crate) fn to_gpu_config(&self) -> acacia_gpu::GraphicsConfig {
         let preference = match self.device_preference {
@@ -54,7 +54,7 @@ impl RuntimeGraphicsConfig {
 pub(crate) struct RuntimeConfig {
     pub(crate) project_name: String,
     #[cfg_attr(
-        any(not(feature = "acacia-render"), feature = "server"),
+        any(not(feature = "acacia-rendering"), feature = "server"),
         allow(dead_code)
     )]
     pub(crate) graphics: RuntimeGraphicsConfig,
@@ -71,14 +71,14 @@ pub(crate) struct RuntimeConfig {
     /// Project-configured iso projection angle in degrees, sourced from
     /// `settings/project/rendering_2d.acaciadata`'s `isometric_angle`. The runtime installs
     /// `IsometricProjection::from_angle_degrees(angle)` before `SpritePlugin`
-    /// runs when the `acacia-render2d` package is enabled.
-    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
+    /// runs when the `acacia-rendering2d` package is enabled.
+    #[cfg_attr(not(feature = "acacia-rendering2d"), allow(dead_code))]
     pub(crate) isometric_angle: Option<f32>,
     /// Project-configured YSort/IsometricSort depth scale, sourced from
     /// `settings/project/rendering_2d.acaciadata`'s `y_sort_scale`. The runtime installs
     /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
     /// package is enabled.
-    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-rendering2d"), allow(dead_code))]
     pub(crate) y_sort_scale: Option<f32>,
     #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
     pub(crate) max_save_slots: u32,
@@ -107,7 +107,7 @@ pub(crate) struct RuntimeConfig {
     /// plugin-assembled default pipeline. Applied once at boot by
     /// `apply_project_renderer_merge`; only render-capable builds read it.
     #[cfg_attr(
-        any(not(feature = "acacia-render"), feature = "server"),
+        any(not(feature = "acacia-rendering"), feature = "server"),
         allow(dead_code)
     )]
     pub(crate) renderer_pipeline: Option<Vec<u8>>,
@@ -151,9 +151,9 @@ impl RuntimeConfig {
             engine_packages: vec![
                 "acacia-core".to_string(),
                 "acacia-input".to_string(),
-                "acacia-render".to_string(),
+                "acacia-rendering".to_string(),
                 "acacia-window".to_string(),
-                "acacia-render3d".to_string(),
+                "acacia-rendering3d".to_string(),
                 "acacia-post".to_string(),
                 "acacia-ui".to_string(),
                 "acacia-physics3d".to_string(),
@@ -172,13 +172,13 @@ impl RuntimeConfig {
     }
 
     #[cfg_attr(
-        any(not(feature = "acacia-render"), feature = "server"),
+        any(not(feature = "acacia-rendering"), feature = "server"),
         allow(dead_code)
     )]
     pub(crate) fn has_rendering(&self) -> bool {
-        self.has_package("acacia-render")
-            || self.has_package("acacia-render2d")
-            || self.has_package("acacia-render3d")
+        self.has_package("acacia-rendering")
+            || self.has_package("acacia-rendering2d")
+            || self.has_package("acacia-rendering3d")
             || self.has_package("acacia-ui")
             || self.has_package("acacia-video")
     }
@@ -201,20 +201,20 @@ impl RuntimeConfig {
         self.has_package("acacia-particles2d") || self.has_package("acacia-particles3d")
     }
 
-    /// A project is 2D-only when it opts into `acacia-render2d` and not
-    /// `acacia-render3d`. Such projects skip the 3D material pipelines, which
+    /// A project is 2D-only when it opts into `acacia-rendering2d` and not
+    /// `acacia-rendering3d`. Such projects skip the 3D material pipelines, which
     /// bind up to 6 descriptor sets and exceed the `maxBoundDescriptorSets`
     /// minimum of 4 that mobile Vulkan (and the Android emulator's SwiftShader)
     /// enforce, and render through the 2D pipeline instead.
-    // Used by the 2D-only plugin gate (`acacia-render2d`, non-server) and, with
+    // Used by the 2D-only plugin gate (`acacia-rendering2d`, non-server) and, with
     // the C# host present, by the startup renderer merge. A scripting-stripped
     // build with no 2D pipeline (headless/render3d-only) references neither.
     #[cfg_attr(
-        any(feature = "server", not(feature = "acacia-render2d")),
+        any(feature = "server", not(feature = "acacia-rendering2d")),
         allow(dead_code)
     )]
     pub(crate) fn is_2d_only(&self) -> bool {
-        self.has_package("acacia-render2d") && !self.has_package("acacia-render3d")
+        self.has_package("acacia-rendering2d") && !self.has_package("acacia-rendering3d")
     }
 }
 

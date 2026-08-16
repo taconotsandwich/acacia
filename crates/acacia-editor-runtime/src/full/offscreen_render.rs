@@ -1,23 +1,23 @@
 use std::path::Path;
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_app::App;
 use acacia_editor_play::{PlayError, RenderedFrame};
 use acacia_node::NodeFile;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_scripting_core::field_map::load_named_field_map;
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::{read_texture_rgba8, GpuDevice, TextureStore};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_node::{load_node_file_into_world, NodeComponentRegistry};
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render::frame_target::FrameTargetDescriptor;
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use super::{app_stack, render_preview, ui_bridge, viewport, world_node, OwnedApp, SCRIPTS_DIR};
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn with_offscreen_app<T>(
     app: App,
     operation: impl FnOnce(&mut App) -> Result<T, PlayError>,
@@ -44,7 +44,7 @@ pub(super) fn render_frame(
     height: u32,
     output: &Path,
 ) -> Result<RenderedFrame, PlayError> {
-    #[cfg(not(feature = "editor-package-acacia-render"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering"))]
     {
         let _ = (node_file, project_root, width, height, output);
         return Err(PlayError::backend(
@@ -52,7 +52,7 @@ pub(super) fn render_frame(
         ));
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     {
         let width = width.max(1);
         let height = height.max(1);
@@ -101,7 +101,7 @@ pub(super) fn render_frame(
             )?;
             viewport::apply_to_world(&mut app.world, width, height, true);
 
-            #[cfg(feature = "editor-package-acacia-render3d")]
+            #[cfg(feature = "editor-package-acacia-rendering3d")]
             render_preview::inject_placeholder_geometry(&mut app.world);
 
             if app.world.get_resource::<GpuDevice>().is_none() {
@@ -162,7 +162,7 @@ pub(super) fn render_frame(
     }
 }
 
-#[cfg(all(test, feature = "editor-package-acacia-render"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
 mod tests {
     use std::sync::{
         atomic::{AtomicUsize, Ordering},

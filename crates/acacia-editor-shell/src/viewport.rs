@@ -26,7 +26,7 @@ mod display;
 mod drawing;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/gizmo_2d.rs"]
 mod gizmo_2d;
 #[path = "viewport/gizmo_drag.rs"]
@@ -45,10 +45,10 @@ mod interaction;
 mod navigation;
 #[path = "viewport/navigation_overlay.rs"]
 mod navigation_overlay;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/picking2d_geometry.rs"]
 mod picking2d_geometry;
 #[path = "viewport/picking3d.rs"]
@@ -108,7 +108,7 @@ use acacia_render::frame_target::FrameTarget;
 use acacia_window::{WindowState, Windows};
 pub use camera::EditorCamera;
 use camera::RenderSurface;
-#[cfg(all(test, feature = "editor-package-acacia-render2d"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 use drawing::draw_editor_2d_grid;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use drawing::draw_screen_rect;
@@ -158,7 +158,7 @@ enum ViewportGpuState {
 pub struct ViewportRenderer {
     app: acacia_app::App,
     camera: Entity,
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     editor_camera_2d: Entity,
     editor_camera: EditorCamera,
     editor_camera_2d_position: Vec2,

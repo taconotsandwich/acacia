@@ -1,12 +1,12 @@
 #[cfg(feature = "acacia-animation3d")]
 pub mod animation;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 pub mod animator2d;
 pub mod application;
 pub mod asset;
 #[cfg(feature = "acacia-behavior")]
 pub mod behavior;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub mod camera;
 #[cfg(feature = "acacia-collections")]
 pub mod collections;
@@ -18,20 +18,20 @@ pub mod compute;
 pub mod data_asset;
 pub mod debug;
 pub mod entity_ext;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub mod graphics;
 #[cfg(feature = "acacia-input")]
 pub mod input;
 pub mod layer;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub mod light;
 #[cfg(feature = "acacia-light2d")]
 pub mod light2d;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub mod material;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub mod mesh;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub mod mesh_renderer;
 #[cfg(feature = "internal-navigation")]
 pub mod navigation;
@@ -48,12 +48,12 @@ pub mod particle_events;
 #[cfg(feature = "acacia-storage")]
 pub mod persistence;
 pub mod profiler;
-#[cfg(any(feature = "acacia-render2d", feature = "acacia-render3d"))]
+#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
 pub mod render_pipeline;
 pub mod script;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 pub mod sprite;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub mod texture;
 #[cfg(feature = "acacia-ui")]
 pub mod ui;

@@ -414,7 +414,7 @@ public static class ComponentDiscovery
             var assetType = type.GetGenericArguments()[0];
             return new Dictionary<string, string> { ["AssetRef"] = AssetReferenceKey(assetType) };
         }
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         if (typeof(Material).IsAssignableFrom(type)) return new Dictionary<string, string> { ["AssetRef"] = "Material" };
 #endif
         return null;

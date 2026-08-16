@@ -183,7 +183,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
         .contains(&"editor-package-acacia-editor".to_string()));
     assert!(!plan
         .cargo_features
-        .contains(&"editor-package-acacia-render".to_string()));
+        .contains(&"editor-package-acacia-rendering".to_string()));
     assert_eq!(plan.import_features, vec!["acacia-core"]);
 
     let manifest_text = std::fs::read_to_string(&plan.manifest_path).unwrap();
@@ -193,7 +193,7 @@ fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     assert_eq!(manifest.mode, "custom");
     assert!(manifest.requested.contains(&"acacia-editor".to_string()));
     assert!(manifest.enabled.contains(&"acacia-editor".to_string()));
-    assert!(!manifest.enabled.contains(&"acacia-render".to_string()));
+    assert!(!manifest.enabled.contains(&"acacia-rendering".to_string()));
 }
 
 #[test]
@@ -217,7 +217,7 @@ fn headed_artifacts_build_editor_launcher_and_full_cli_together() {
         bundle_cargo_args(
             true,
             &[
-                "editor-package-acacia-render3d".to_string(),
+                "editor-package-acacia-rendering3d".to_string(),
                 "editor-package-acacia-ui".to_string(),
             ],
             &[
@@ -239,7 +239,7 @@ fn headed_artifacts_build_editor_launcher_and_full_cli_together() {
             "--no-default-features",
             "--release",
             "--features",
-            "acacia-editor-shell/editor-package-acacia-render3d,acacia-editor-shell/editor-package-acacia-ui,acacia-cli/full",
+            "acacia-editor-shell/editor-package-acacia-rendering3d,acacia-editor-shell/editor-package-acacia-ui,acacia-cli/full",
         ]
     );
 }

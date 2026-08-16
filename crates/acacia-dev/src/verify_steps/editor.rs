@@ -335,7 +335,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "--test",
                 "viewport_render",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
+                "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui",
                 "reload_world_does_not_accumulate_entities",
             ],
             LibtestSelection::new(
@@ -362,7 +362,7 @@ pub(crate) fn viewport_steps() -> Vec<Step> {
                 "--test",
                 "viewport_render",
                 "--features",
-                "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
+                "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui",
                 "play_overlay::execute_command_runs_builtins_on_preview_world",
             ],
             LibtestSelection::new(

@@ -57,7 +57,7 @@ fn import_all_executes_a_claimed_source_only_through_its_owner() {
     fs::remove_dir_all(&project_root).ok();
 }
 
-#[cfg(all(feature = "acacia-render2d", feature = "acacia-animation3d"))]
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-animation3d"))]
 #[test]
 fn import_plan_orders_referenced_image_before_acaciadata() {
     let asset_dir = make_temp_dir();
@@ -87,7 +87,7 @@ duration = 1.0
         &asset_dir,
         &cache_dir,
         acacia_asset::ImportTarget::default(),
-        ["acacia-render", "acacia-render2d", "acacia-animation3d"],
+        ["acacia-rendering", "acacia-rendering2d", "acacia-animation3d"],
     );
     pipeline.load_state().expect("load import state");
     let cancellation = ImportBatchCancellation::new();

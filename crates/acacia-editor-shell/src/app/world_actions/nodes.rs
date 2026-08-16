@@ -78,8 +78,8 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
     // same way as the asset-only entries: the build feature wraps whether the
     // callback exists at all, `can-create-primitive-mesh` (checked again here,
     // not just in the menu's `if`) reflects whether the OPEN PROJECT enabled
-    // the acacia-render3d package.
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    // the acacia-rendering3d package.
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     bridge.on_create_primitive_mesh_node({
         let context = context.clone();
         let weak = window.as_weak();
@@ -92,7 +92,7 @@ pub(super) fn wire_world_node_actions(surface: ActionSurface<'_>, context: &Acti
                 .get_can_create_primitive_mesh()
             {
                 tracing::warn!(
-                    "Primitive mesh node creation is unavailable: acacia-render3d is not enabled"
+                    "Primitive mesh node creation is unavailable: acacia-rendering3d is not enabled"
                 );
                 return;
             }

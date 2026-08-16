@@ -32,7 +32,7 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
             acacia_app::PlayerConfig::schema(),
         )
         .with_scope(acacia_app::PlayerConfig::SCOPE),
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-rendering")]
         SettingsCategory::new(
             acacia_render::RenderPipelineSettings::KEY,
             acacia_render::RenderPipelineSettings::DISPLAY_NAME,

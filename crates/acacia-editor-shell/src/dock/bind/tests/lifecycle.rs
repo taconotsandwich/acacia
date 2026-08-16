@@ -148,7 +148,7 @@ fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
 
 #[test]
 fn disabled_package_panels_are_not_menu_entries_or_openable() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering"]).unwrap();
     let mut state = DockState::new();
     state.set_panel_availability(PanelAvailability::for_packages(&packages));
     state.set_area(1280.0, 720.0);

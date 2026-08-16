@@ -4,8 +4,8 @@ use acacia_app::DefaultPlugins;
 #[cfg(all(
     test,
     any(
-        feature = "acacia-render2d",
-        feature = "acacia-render3d",
+        feature = "acacia-rendering2d",
+        feature = "acacia-rendering3d",
         feature = "acacia-video"
     )
 ))]
@@ -34,7 +34,7 @@ mod config;
 mod coreclr_host;
 mod error;
 mod ffi_exports;
-#[cfg(all(feature = "acacia-render", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
 mod graphics;
 mod logging;
 #[cfg(any(
@@ -42,7 +42,7 @@ mod logging;
     all(
         target_arch = "wasm32",
         feature = "scripting",
-        feature = "acacia-render",
+        feature = "acacia-rendering",
         feature = "internal-window",
         not(feature = "server")
     )
@@ -56,7 +56,7 @@ mod managed_scripts;
             not(target_arch = "wasm32"),
             all(
                 target_arch = "wasm32",
-                feature = "acacia-render",
+                feature = "acacia-rendering",
                 feature = "internal-window",
                 not(feature = "server")
             )
@@ -70,7 +70,7 @@ mod pending_script_diagnostics;
         not(target_arch = "wasm32"),
         all(
             target_arch = "wasm32",
-            feature = "acacia-render",
+            feature = "acacia-rendering",
             feature = "internal-window",
             not(feature = "server")
         )
@@ -92,14 +92,14 @@ mod rust_scripts;
     test,
     all(
         target_arch = "wasm32",
-        feature = "acacia-render",
+        feature = "acacia-rendering",
         feature = "internal-window",
         not(feature = "server")
     )
 ))]
 mod web_settings;
-// The web boot entry needs a canvas-backed GPU device (`acacia-render`, the
-// feature shared by both `acacia-render2d` and `acacia-render3d`) and a
+// The web boot entry needs a canvas-backed GPU device (`acacia-rendering`, the
+// feature shared by both `acacia-rendering2d` and `acacia-rendering3d`) and a
 // browser window/winit surface (`internal-window`) to assemble; those are
 // the features that provide `acacia_gpu`, `acacia_render`, `acacia_window`
 // and `acacia_winit`, all referenced unconditionally inside `web.rs`. The
@@ -109,7 +109,7 @@ mod web_settings;
 // boot entry at all.
 #[cfg(all(
     target_arch = "wasm32",
-    feature = "acacia-render",
+    feature = "acacia-rendering",
     feature = "internal-window",
     not(feature = "server")
 ))]
@@ -213,7 +213,7 @@ pub use managed_scripts::{
             not(target_arch = "wasm32"),
             all(
                 target_arch = "wasm32",
-                feature = "acacia-render",
+                feature = "acacia-rendering",
                 feature = "internal-window",
                 not(feature = "server")
             )
@@ -229,7 +229,7 @@ pub use pending_script_diagnostics::install_pending_script_attach_pass;
             not(target_arch = "wasm32"),
             all(
                 target_arch = "wasm32",
-                feature = "acacia-render",
+                feature = "acacia-rendering",
                 feature = "internal-window",
                 not(feature = "server")
             )
@@ -241,7 +241,7 @@ pub(crate) use pending_script_diagnostics::{absorb_unroutable_scripts, PendingSc
 pub use rust_scripts::NativeScriptHost;
 #[cfg(all(
     target_arch = "wasm32",
-    feature = "acacia-render",
+    feature = "acacia-rendering",
     feature = "internal-window",
     not(feature = "server")
 ))]
@@ -255,7 +255,7 @@ pub use web::{acacia_runtime_run_web, acacia_web_bridge_alloc, acacia_web_bridge
             not(target_arch = "wasm32"),
             all(
                 target_arch = "wasm32",
-                feature = "acacia-render",
+                feature = "acacia-rendering",
                 feature = "internal-window",
                 not(feature = "server")
             )
@@ -276,7 +276,7 @@ fn route_pending_scripts(world: &mut acacia_ecs::World) -> Result<(), PendingScr
             not(target_arch = "wasm32"),
             all(
                 target_arch = "wasm32",
-                feature = "acacia-render",
+                feature = "acacia-rendering",
                 feature = "internal-window",
                 not(feature = "server")
             )

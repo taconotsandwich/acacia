@@ -142,7 +142,7 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             "--test",
             "viewport_render",
             "--features",
-            "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-ui",
+            "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui",
             "--",
         ],
         RequiredCapabilityKind::GpuAdapter,

@@ -407,9 +407,9 @@ enabled = ["acacia-ui"]
     assert!(!resolved.contains("acacia-editor"));
     assert!(resolved.contains("acacia-ui"));
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
-    assert!(!resolved.contains("acacia-render2d"));
-    assert!(!resolved.contains("acacia-render3d"));
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(!resolved.contains("acacia-rendering2d"));
+    assert!(!resolved.contains("acacia-rendering3d"));
 }
 
 #[test]
@@ -437,7 +437,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 
 [plugins]
 groups = ["2D"]

@@ -2,15 +2,15 @@
 use acacia_animation3d::AnimationClip3D;
 #[cfg(feature = "acacia-audio")]
 use acacia_audio::{AudioClip, AudioClipLoadType};
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 use acacia_image::Image;
 use acacia_loader::{BinaryAsset, TextAsset};
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_mesh::Mesh;
 use acacia_scripting_core::error_buffer::set_last_error;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_scripting_core::StatusCode;
 
 use super::{copy_utf8, loaded_asset};
@@ -81,7 +81,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
 }
 
 /// Width of a loaded `TextureAsset`.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -93,7 +93,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 }
 
 /// Height of a loaded `TextureAsset`.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -105,7 +105,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 }
 
 /// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -122,7 +122,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 }
 
 /// Mip count of a loaded `TextureAsset`.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -134,7 +134,7 @@ pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
 }
 
 /// Vertex count of a loaded `MeshAsset`.
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -146,7 +146,7 @@ pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
 }
 
 /// Index count of a loaded `MeshAsset`.
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -162,7 +162,7 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` must point to at least six writable f32 values.
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32) -> StatusCode {
     if out_ptr.is_null() {
@@ -240,7 +240,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` must point to at least four writable f32 values.
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_material_asset_base_color(
     handle: u64,
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
     StatusCode::Ok
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
@@ -283,7 +283,7 @@ pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     }
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {

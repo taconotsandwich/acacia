@@ -6,21 +6,21 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
 {
     public static CameraViewport Full => new(0.0f, 0.0f, 1.0f, 1.0f);
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal static CameraViewport FromNative(FfiCamera3D data)
     {
         return new CameraViewport(data.ViewportX, data.ViewportY, data.ViewportWidth, data.ViewportHeight);
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     internal static CameraViewport FromNative(FfiCamera2D data)
     {
         return new CameraViewport(data.ViewportX, data.ViewportY, data.ViewportWidth, data.ViewportHeight);
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal void WriteTo(ref FfiCamera3D data)
     {
         data.ViewportX = X;
@@ -30,7 +30,7 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     internal void WriteTo(ref FfiCamera2D data)
     {
         data.ViewportX = X;

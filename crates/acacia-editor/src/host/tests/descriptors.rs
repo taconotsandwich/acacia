@@ -483,7 +483,7 @@ fn shader_graph_compile_route_accepts_graph_color_vector_args() {
     assert!(response.is_success(), "{response:?}");
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn lighting_bake_route_accepts_render3d_vector_and_light_args() {
     fn vec3(values: [f64; 3]) -> EditorHostValue {

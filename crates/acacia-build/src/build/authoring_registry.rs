@@ -40,7 +40,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-render3d"],
+        &["acacia-rendering3d"],
         |registry| {
             acacia_render3d::camera_serde::register_camera_descriptor(registry);
             acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
@@ -57,7 +57,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-render2d"],
+        &["acacia-rendering2d"],
         |registry| {
             acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
             acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
@@ -158,7 +158,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_cloth::register_cloth_descriptor(registry);
     });
 
-    // The 2D lights ship in their own package, not acacia-render2d.
+    // The 2D lights ship in their own package, not acacia-rendering2d.
     register_owned(
         &mut registry,
         &mut owners,
@@ -351,7 +351,7 @@ mod tests {
         };
         // 2D lights are their own package, not render2d.
         assert_eq!(owner_of("PointLight2D"), &["acacia-light2d"][..]);
-        assert_eq!(owner_of("Camera3D"), &["acacia-render3d"][..]);
+        assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
         // The 3D emitter is particles3d only.
         assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);
         assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
@@ -394,8 +394,8 @@ Priority = 0
             "unexpected canonicalize issues: {issues:?}"
         );
 
-        let enabled =
-            authoring.validate_enabled_packages(&canonical, |package| package == "acacia-render2d");
+        let enabled = authoring
+            .validate_enabled_packages(&canonical, |package| package == "acacia-rendering2d");
         assert!(
             enabled.is_empty(),
             "an enabled owner must pass: {enabled:?}"
@@ -410,7 +410,7 @@ Priority = 0
         );
         assert!(message.contains("MainCamera"), "names the node: {message}");
         assert!(
-            message.contains("acacia-render2d"),
+            message.contains("acacia-rendering2d"),
             "names the package: {message}"
         );
         assert!(

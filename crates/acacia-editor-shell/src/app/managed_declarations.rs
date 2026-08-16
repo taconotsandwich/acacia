@@ -18,7 +18,7 @@ pub(super) fn load_managed_editor_declarations(
     extra_plugin_assembly: Option<&Path>,
 ) -> Result<ManagedEditorDeclarations, managed_editor::ManagedEditorLoadError> {
     #[cfg(all(
-        feature = "editor-package-acacia-render",
+        feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     ))]
     {
@@ -26,7 +26,7 @@ pub(super) fn load_managed_editor_declarations(
     }
 
     #[cfg(not(all(
-        feature = "editor-package-acacia-render",
+        feature = "editor-package-acacia-rendering",
         feature = "editor-package-acacia-ui"
     )))]
     {

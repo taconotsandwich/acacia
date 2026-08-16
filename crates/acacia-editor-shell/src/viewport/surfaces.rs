@@ -1,4 +1,4 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia_render3d::components::MeshFilter;
@@ -12,7 +12,7 @@ mod runtime_camera;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn has_2d_editor_surface(&self) -> bool {
         self.has_authored_camera2d()
             || !self
@@ -38,7 +38,7 @@ impl ViewportRenderer {
         false
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(super) fn has_2d_editor_surface(&self) -> bool {
         self.has_world_space_canvas2d()
     }
@@ -94,7 +94,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
@@ -113,7 +113,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        not(feature = "editor-package-acacia-render2d"),
+        not(feature = "editor-package-acacia-rendering2d"),
         feature = "editor-package-acacia-ui"
     ))]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
@@ -138,7 +138,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     pub(super) fn canvas_world_placement_transform_2d(
@@ -158,7 +158,7 @@ impl ViewportRenderer {
         self.app.world.get_component::<GlobalTransform3D>(placement)
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn has_authored_camera2d(&self) -> bool {
         self.app
             .world

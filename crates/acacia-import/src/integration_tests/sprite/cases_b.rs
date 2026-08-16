@@ -103,7 +103,7 @@ path = "ui/*.png"
     let source_key = AssetKey::project("assets/buttons.spriteatlas").unwrap();
     let registry = crate::test_support::fixture_importer_registry(
         ImportTarget::default(),
-        &["acacia-render2d"],
+        &["acacia-rendering2d"],
     );
     let settings = registry
         .resolve_by_id("sprite-atlas")

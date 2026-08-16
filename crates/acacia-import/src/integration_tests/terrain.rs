@@ -97,7 +97,7 @@ fn terrain_service(project_root: &Path) -> ProjectImportService {
     super::fixture_import_service(
         project_root,
         ImportTarget::default(),
-        &["acacia-render", "acacia-terrain"],
+        &["acacia-rendering", "acacia-terrain"],
     )
 }
 

@@ -19,7 +19,7 @@ pub fn add_plugins(app: &mut App) {
         RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
     );
     acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(acacia_line::LinePlugin);
 }
 

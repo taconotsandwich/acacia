@@ -169,7 +169,7 @@ fn validate_renderer_packages(
 fn build_is_2d_only(ctx: &BuildContext) -> bool {
     let enabled = ctx.engine_packages.enabled();
     let has = |id: &str| enabled.iter().any(|package| package == id);
-    has("acacia-render2d") && !has("acacia-render3d")
+    has("acacia-rendering2d") && !has("acacia-rendering3d")
 }
 
 fn load_project_import_store(ctx: &BuildContext) -> Result<ProjectImportStore, CliError> {
@@ -302,10 +302,10 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     },
     // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
-    // rendering package transitively enables acacia-render.
+    // rendering package transitively enables acacia-rendering.
     ProviderOwnedSettings {
         key: <RenderPipelineSettings as SettingsProvider>::KEY,
-        client_packages: &["acacia-render"],
+        client_packages: &["acacia-rendering"],
         server_packages: &[],
     },
     // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the

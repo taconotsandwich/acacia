@@ -36,7 +36,7 @@ fn package_driven_scaffold_with_render3d_packages_writes_camera3d_world() {
         &project_path,
         "package-driven-3d",
         PackageScaffoldOptions {
-            engine_packages: vec!["acacia-render3d".to_string()],
+            engine_packages: vec!["acacia-rendering3d".to_string()],
             skip_git_init: true,
             ..Default::default()
         },

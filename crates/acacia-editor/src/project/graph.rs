@@ -18,7 +18,7 @@ use super::{
     import_project_file, AssetFileRewrite, AssetFilesystemOperation, AssetLifecycleScan,
     EditorProjectError, ProjectImportOptions,
 };
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use super::{import_project_asset, normalize_asset_stem};
 
 pub(crate) struct GraphEditCommit {
@@ -162,7 +162,7 @@ fn rollback_graph_source(
     Ok(())
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub fn create_shader_graph_asset(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -191,7 +191,7 @@ pub fn create_shader_graph_asset(
     Ok((relative_path, asset_id))
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn default_unlit_shader_graph() -> Result<GraphSourceDocument, acacia_graph::GraphSourceError> {
     use acacia_graph::{
         descriptor, EdgeId, GraphEdge, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphValue,

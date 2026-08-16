@@ -190,33 +190,6 @@ internal-server-http = [
     "acacia-http",
     "dep:acacia-http",
 ]
-acacia-render = [
-    "acacia-core",
-    "dep:acacia-gpu",
-    "dep:acacia-image",
-    "dep:acacia-render",
-    "dep:acacia-shader",
-    "acacia-script-cs?/acacia-render",
-]
-acacia-render2d = [
-    "acacia-render",
-    "dep:acacia-render2d",
-    "dep:acacia-animation2d",
-    "dimension-2d",
-    "acacia-script-cs?/acacia-render2d",
-]
-acacia-render3d = [
-    "acacia-render",
-    "acacia-post",
-    "dep:acacia-line",
-    "dep:acacia-material",
-    "dep:acacia-mesh",
-    "acacia-post/post3d",
-    "dep:acacia-render3d",
-    "dimension-3d",
-    "acacia-animation3d?/runtime-render",
-    "acacia-script-cs?/acacia-render3d",
-]
 acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
@@ -283,7 +256,7 @@ acacia-navigation3d = [
     "acacia-script-cs?/acacia-navigation3d",
 ]
 acacia-terrain = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "dep:acacia-terrain-runtime",
     "acacia-terrain-runtime/runtime-render",
     "acacia-script-cs?/acacia-terrain",
@@ -292,15 +265,15 @@ internal-terrain-authoring = [
     "acacia-terrain",
     "acacia-terrain-runtime/authoring",
 ]
-internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-script-cs?/internal-particles"]
+internal-particles = ["dep:acacia-vfx", "acacia-rendering", "acacia-script-cs?/internal-particles"]
 acacia-particles2d = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "internal-particles",
     "acacia-script-cs?/acacia-particles2d",
     "acacia-vfx/particles2d",
 ]
 acacia-particles3d = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "internal-particles",
     "acacia-script-cs?/acacia-particles3d",
     "acacia-vfx/particles3d",
@@ -335,21 +308,21 @@ acacia-http = [
     "acacia-script-cs?/acacia-http",
 ]
 acacia-cloth = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "acacia-physics3d",
     "dep:acacia-cloth-runtime",
     "acacia-cloth-runtime/runtime-render",
     "acacia-script-cs?/acacia-cloth",
 ]
 acacia-light2d = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
     "acacia-script-cs?/acacia-light2d",
 ]
 acacia-window = [
     "acacia-input",
-    "acacia-render",
+    "acacia-rendering",
     "internal-window",
     "acacia-script-cs?/acacia-window",
 ]
@@ -365,19 +338,19 @@ acacia-graph = [
     "acacia-script-cs?/acacia-graph",
 ]
 acacia-tilemap = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
     "acacia-script-cs?/acacia-tilemap",
 ]
 acacia-compute = [
-    "acacia-render",
+    "acacia-rendering",
     "acacia-gpu/compute",
     "acacia-shader/compute",
     "acacia-script-cs?/acacia-compute",
 ]
 acacia-post = [
-    "acacia-render",
+    "acacia-rendering",
     "dep:acacia-post",
     "acacia-script-cs?/acacia-post",
 ]
@@ -385,6 +358,33 @@ acacia-tween = [
     "acacia-core",
     "dep:acacia-tween",
     "acacia-script-cs?/acacia-tween",
+]
+acacia-rendering = [
+    "acacia-core",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "dep:acacia-shader",
+    "acacia-script-cs?/acacia-rendering",
+]
+acacia-rendering2d = [
+    "acacia-rendering",
+    "dep:acacia-render2d",
+    "dep:acacia-animation2d",
+    "dimension-2d",
+    "acacia-script-cs?/acacia-rendering2d",
+]
+acacia-rendering3d = [
+    "acacia-rendering",
+    "acacia-post",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "acacia-post/post3d",
+    "dep:acacia-render3d",
+    "dimension-3d",
+    "acacia-animation3d?/runtime-render",
+    "acacia-script-cs?/acacia-rendering3d",
 ]
 
 [dependencies]

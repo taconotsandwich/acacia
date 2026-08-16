@@ -202,7 +202,7 @@ impl ViewportRenderer {
         device_lost
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn prepare_editor_2d_view_for_render(&mut self) -> bool {
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
@@ -212,18 +212,18 @@ impl ViewportRenderer {
         self.editor_2d_view_active()
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn prepare_editor_2d_view_for_render(&mut self) -> bool {
         false
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn editor_clear_color(&self) -> [f32; 4] {
         acacia_render2d::active_camera2d_background(&self.app.world)
             .unwrap_or(EDITOR_CAMERA_CLEAR_COLOR)
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn editor_clear_color(&self) -> [f32; 4] {
         EDITOR_CAMERA_CLEAR_COLOR
     }

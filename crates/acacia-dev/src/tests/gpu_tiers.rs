@@ -412,6 +412,6 @@ fn shell_model_thumbnail_gate_selects_its_complete_package_closure() {
         .expect("model-thumbnail gate must select its editor package features");
     assert_eq!(
         step.args[feature_index + 1],
-        "editor-package-acacia-editor,editor-package-acacia-render2d,editor-package-acacia-render3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video"
+        "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-tilemap,editor-package-acacia-timeline,editor-package-acacia-ui,editor-package-acacia-video"
     );
 }

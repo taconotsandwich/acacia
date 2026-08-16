@@ -142,9 +142,9 @@ fn sample_id_for_packages(engine_packages: &ResolvedEnginePackages) -> &'static 
     // packages it asked for.
     if engine_packages.contains("acacia-script-rs") {
         "rust-minimal"
-    } else if engine_packages.contains("acacia-render3d") {
+    } else if engine_packages.contains("acacia-rendering3d") {
         "3d-minimal"
-    } else if engine_packages.contains("acacia-render2d") {
+    } else if engine_packages.contains("acacia-rendering2d") {
         "2d-minimal"
     } else {
         "core"

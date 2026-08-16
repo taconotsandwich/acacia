@@ -38,7 +38,7 @@ fn gizmo_drag_math_is_split_from_renderer_gizmo_module() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn gizmo_2d_drawing_is_split_from_renderer_gizmo_module() {
     let gizmo_src = include_str!("../gizmo.rs");
@@ -58,7 +58,7 @@ fn gizmo_2d_drawing_is_split_from_renderer_gizmo_module() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn picking2d_geometry_is_split_from_picker_orchestration() {
     let picking_src = include_str!("../picking2d.rs");

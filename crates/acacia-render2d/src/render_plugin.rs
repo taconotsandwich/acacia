@@ -37,7 +37,7 @@ impl Plugin for RenderPlugin2D {
         }
         register_sprite_render_prep(app);
         // Register the one authored feature this package owns. RenderPlugin2D is
-        // only added when the composition includes acacia-render2d, so the
+        // only added when the composition includes acacia-rendering2d, so the
         // registry mirrors the compiled package composition by construction.
         register_authored_feature_constructors(RenderFeatureConstructorRegistry::ensure_in(
             &mut app.world,
@@ -45,7 +45,7 @@ impl Plugin for RenderPlugin2D {
     }
 }
 
-/// Register the constructor for the one authored feature `acacia-render2d` owns
+/// Register the constructor for the one authored feature `acacia-rendering2d` owns
 /// (`acacia::render2d`) into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::render2d", |_settings, _context| {
@@ -257,11 +257,11 @@ mod tests {
         let mut registry = RenderFeatureConstructorRegistry::new();
         register_authored_feature_constructors(&mut registry);
         for descriptor in authored_feature_catalog() {
-            let expected = descriptor.required_package == "acacia-render2d";
+            let expected = descriptor.required_package == "acacia-rendering2d";
             assert_eq!(
                 registry.contains(descriptor.feature_id),
                 expected,
-                "feature {} presence must match its acacia-render2d ownership",
+                "feature {} presence must match its acacia-rendering2d ownership",
                 descriptor.feature_id
             );
         }

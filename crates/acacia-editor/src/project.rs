@@ -169,7 +169,7 @@ use data_types::{ANIMATION_CLIP_2D_DATA_TYPE, ANIMATION_CLIP_3D_DATA_TYPE, TIMEL
 pub use error::EditorProjectError;
 #[cfg(all(
     feature = "editor-package-acacia-graph",
-    feature = "editor-package-acacia-render"
+    feature = "editor-package-acacia-rendering"
 ))]
 pub use graph::create_shader_graph_asset;
 #[cfg(feature = "editor-package-acacia-graph")]

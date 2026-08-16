@@ -1,11 +1,11 @@
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_ecs::World;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_render::ScreenSize;
 #[cfg(feature = "editor-package-acacia-window")]
 use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn apply_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
     let width = width.max(1);
     let height = height.max(1);
@@ -42,7 +42,7 @@ pub(super) fn apply_to_world(world: &mut World, width: u32, height: u32, resized
     let _ = resized;
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn clear_resize_flag(world: &mut World) {
     #[cfg(feature = "editor-package-acacia-window")]
     {

@@ -312,7 +312,7 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
     let manifest = project_dir.path().join("acacia.toml");
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .expect("write initial project manifest");
     let service = fixture_project_import_service(project_dir.path());
@@ -337,7 +337,7 @@ fn package_manifest_change_refreshes_aseprite_extensions() {
 
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-render2d\"]\n",
+        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .expect("disable Aseprite package");
     let extensions =

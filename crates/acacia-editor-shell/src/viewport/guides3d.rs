@@ -131,7 +131,7 @@ impl ViewportRenderer {
     /// confirmation). 3D-only -- no 2D light component exists in the engine
     /// today, so this skips entirely while the editor camera is in 2D mode.
     pub(super) fn draw_light_guides(&self, frame: &mut [u8]) {
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         if self.editor_2d_view_rect().is_some() {
             return;
         }

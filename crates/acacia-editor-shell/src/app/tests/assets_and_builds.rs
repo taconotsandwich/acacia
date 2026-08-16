@@ -64,19 +64,19 @@ fn host_target_index_selects_host_when_enabled() {
 #[test]
 fn render_authoring_capabilities_follow_render_packages() {
     let temp = tempfile::tempdir().unwrap();
-    write_package_test_project(temp.path(), &["acacia-render2d"]);
+    write_package_test_project(temp.path(), &["acacia-rendering2d"]);
     assert_eq!(
         render_authoring_capabilities_for_project(temp.path()).unwrap(),
         (true, true, false)
     );
 
-    write_package_test_project(temp.path(), &["acacia-render3d"]);
+    write_package_test_project(temp.path(), &["acacia-rendering3d"]);
     assert_eq!(
         render_authoring_capabilities_for_project(temp.path()).unwrap(),
         (true, false, true)
     );
 
-    write_package_test_project(temp.path(), &["acacia-render"]);
+    write_package_test_project(temp.path(), &["acacia-rendering"]);
     assert_eq!(
         render_authoring_capabilities_for_project(temp.path()).unwrap(),
         (true, false, false)
@@ -228,7 +228,7 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
         );
         assert!(
             item_has_presence_condition(source, "New Material", "EditorBridge.can-create-material"),
-            "material creation must be absent without acacia-render"
+            "material creation must be absent without acacia-rendering"
         );
         assert!(
             item_has_presence_condition(
@@ -256,7 +256,7 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
                 "New Cube",
                 "EditorBridge.can-create-primitive-mesh"
             ),
-            "primitive mesh creation must be absent without acacia-render3d"
+            "primitive mesh creation must be absent without acacia-rendering3d"
         );
     }
     let asset_actions_src = include_str!("../asset_actions.rs");
@@ -298,8 +298,11 @@ fn package_owned_asset_and_build_menu_items_are_gated_in_every_menu_bar() {
         );
     }
     for (feature, callback) in [
-        ("editor-package-acacia-render", "on_create_material"),
-        ("editor-package-acacia-render3d", "on_create_primitive_mesh"),
+        ("editor-package-acacia-rendering", "on_create_material"),
+        (
+            "editor-package-acacia-rendering3d",
+            "on_create_primitive_mesh",
+        ),
         ("editor-package-acacia-ui", "on_create_ui_document"),
     ] {
         assert!(
@@ -334,7 +337,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
     let temp = tempfile::tempdir().unwrap();
     write_package_test_project(
         temp.path(),
-        &["acacia-render2d", "acacia-ui", "acacia-graph"],
+        &["acacia-rendering2d", "acacia-ui", "acacia-graph"],
     );
 
     let capabilities = editor_package_capabilities_for_project(temp.path());
@@ -357,7 +360,7 @@ fn package_capability_sync_sets_asset_creation_flags() {
         &[
             "acacia-timeline",
             "acacia-platform-build",
-            "acacia-render3d",
+            "acacia-rendering3d",
         ],
     );
     let capabilities = editor_package_capabilities_for_project(temp.path());

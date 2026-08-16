@@ -45,8 +45,8 @@ fn web_bundle_browser_policy_adopts_viewport() {
 #[test]
 fn managed_engine_package_defines_are_msbuild_safe() {
     assert_eq!(
-        acacia_engine_packages::managed_engine_package_define("acacia-render2d"),
-        "ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"
+        acacia_engine_packages::managed_engine_package_define("acacia-rendering2d"),
+        "ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"
     );
     assert_eq!(
         msbuild_property_arg(
@@ -80,7 +80,7 @@ fn managed_window_sources_follow_the_explicit_package_define() {
     assert!(player_settings
         .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
     assert!(player_settings
-        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        .contains("#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
 }
 
 #[test]

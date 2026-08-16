@@ -164,7 +164,7 @@ name = "web-runtime-platform-filter-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
+enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
 "#,
     )
     .unwrap();
@@ -178,7 +178,7 @@ enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
         .contains(&"acacia-core".to_string()));
     assert!(manifest
         .engine_packages
-        .contains(&"acacia-render2d".to_string()));
+        .contains(&"acacia-rendering2d".to_string()));
     assert!(!manifest
         .engine_packages
         .contains(&"acacia-platform-build".to_string()));

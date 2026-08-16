@@ -71,7 +71,7 @@ fn enter_configures_global_editor_persistence() {
 #[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-render2d"], "");
+    write_test_manifest(project.path(), &["acacia-rendering2d"], "");
     let mut backend = RuntimePlayBackend::new();
 
     backend.enter(&two_root_world(), project.path()).unwrap();
@@ -168,7 +168,7 @@ fn project_2d_engine_packages_register_sprite_runtime() {
     std::fs::write(
         dir.path().join("acacia.toml"),
         r#"[engine.packages]
-enabled = ["acacia-render2d", "acacia-physics2d"]
+enabled = ["acacia-rendering2d", "acacia-physics2d"]
 "#,
     )
     .unwrap();
@@ -222,7 +222,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &["acacia-render2d", "acacia-audio", "acacia-animation3d"],
+        &["acacia-rendering2d", "acacia-audio", "acacia-animation3d"],
         "",
     );
 
@@ -269,11 +269,11 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn play_apps_register_render3d_descriptors() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-render3d"], "");
+    write_test_manifest(project.path(), &["acacia-rendering3d"], "");
 
     let mut app = RuntimePlayBackend::build_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();

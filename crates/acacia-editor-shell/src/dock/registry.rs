@@ -202,7 +202,8 @@ mod tests {
 
     #[test]
     fn package_aware_default_tree_mounts_only_available_panels() {
-        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-rendering"]).unwrap();
         let availability = PanelAvailability::for_packages(&packages);
         let tree = default_tree_for_availability(&availability);
         let mounted = tree.mounted_panels();
@@ -359,15 +360,15 @@ mod tests {
         );
         assert_eq!(
             panels::descriptor(VIEWPORT).unwrap().owner,
-            PanelOwner::ProjectPackage("acacia-render")
+            PanelOwner::ProjectPackage("acacia-rendering")
         );
         assert_eq!(
             panels::descriptor(GAME_VIEW).unwrap().owner,
-            PanelOwner::ProjectPackage("acacia-render")
+            PanelOwner::ProjectPackage("acacia-rendering")
         );
         assert_eq!(
             panels::descriptor(ASSET_PREVIEW).unwrap().owner,
-            PanelOwner::ProjectPackage("acacia-render")
+            PanelOwner::ProjectPackage("acacia-rendering")
         );
     }
 }

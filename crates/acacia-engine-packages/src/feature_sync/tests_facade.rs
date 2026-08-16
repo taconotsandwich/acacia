@@ -21,9 +21,9 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
         // Direct-requires feature names are prepended from the catalog
         // `requires` chain, exactly like the runtime projection.
         (
-            "acacia-render2d",
+            "acacia-rendering2d",
             &[
-                "acacia-render",
+                "acacia-rendering",
                 "dep:acacia-render2d",
                 "dep:acacia-animation2d",
                 "acacia-app/dimension-2d",
@@ -35,9 +35,9 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
             ],
         ),
         (
-            "acacia-render3d",
+            "acacia-rendering3d",
             &[
-                "acacia-render",
+                "acacia-rendering",
                 "acacia-post",
                 "dep:acacia-light3d",
                 "dep:acacia-line",
@@ -81,9 +81,9 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
         (
             "acacia-particles2d",
             &[
-                "acacia-render2d",
+                "acacia-rendering2d",
                 "dep:acacia-vfx",
-                "acacia-render",
+                "acacia-rendering",
                 "acacia-vfx/particles2d",
             ],
         ),

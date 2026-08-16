@@ -32,7 +32,7 @@ fn populated_registry() -> RenderFeatureConstructorRegistry {
     acacia_post::register_authored_feature_constructors(&mut registry);
     #[cfg(feature = "acacia-ui")]
     acacia_ui_paint::register_authored_feature_constructors(&mut registry);
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     acacia_render2d::render_plugin::register_authored_feature_constructors(&mut registry);
     registry
 }

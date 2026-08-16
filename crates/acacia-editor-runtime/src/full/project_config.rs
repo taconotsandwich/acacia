@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_editor_play::PlayError;
 #[cfg(feature = "editor-package-acacia-compute")]
 use acacia_gpu::GpuComputePlugin;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
@@ -12,7 +12,7 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_project::manifest::{
     load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
 };
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 
@@ -42,8 +42,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         ))
     })?;
     let _ = &packages;
-    #[cfg(feature = "editor-package-acacia-render")]
-    if packages.contains("acacia-render") {
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    if packages.contains("acacia-rendering") {
         #[cfg(test)]
         _app.add_resource(acacia_gpu::test_helpers::gpu_test_graphics_config());
         // An authored manifest that demands the software rasterizer overrides
@@ -70,13 +70,13 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;
     }
-    // The 3D counterpart of the `acacia-render2d` branch below: register the 3D
+    // The 3D counterpart of the `acacia-rendering2d` branch below: register the 3D
     // components and their `.node` descriptors so an authored Camera3D or
     // DirectionalLight3D survives canonicalization instead of being dropped.
     // `RenderPlugin3D` is data-only -- its PreRender systems early-return
     // without a GPU device, so the physics and scripting backends can install it.
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    if packages.contains("acacia-render3d") {
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    if packages.contains("acacia-rendering3d") {
         _app.add_plugin(acacia_render3d::RenderPlugin3D);
     }
     #[cfg(feature = "editor-package-acacia-compute")]
@@ -94,17 +94,17 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        not(feature = "editor-package-acacia-render3d")
+        not(feature = "editor-package-acacia-rendering3d")
     ))]
     if packages.contains("acacia-animation3d") {
         _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-render3d"
+        feature = "editor-package-acacia-rendering3d"
     ))]
     if packages.contains("acacia-animation3d") {
-        if packages.contains("acacia-render3d") {
+        if packages.contains("acacia-rendering3d") {
             _app.add_plugin(acacia_animation3d::AnimationPlugin);
         } else {
             _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
@@ -122,8 +122,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-ui") {
         _app.add_plugin(acacia_ui::UiPlugin);
     }
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    if packages.contains("acacia-render2d") {
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    if packages.contains("acacia-rendering2d") {
         let rendering_2d = load_rendering_2d_settings(project_root).map_err(|err| {
             PlayError::backend(format!(
                 "failed to load 2D rendering settings for play mode: {err}"

@@ -50,7 +50,7 @@ runtime-render = [
 ]
 shader-authoring = ["runtime-render", "acacia-shader/authoring"]
 # 3D physics collider + rigidbody wiring (heightfield collider sync from
-# streamed tiles). Off by default so enabling only the `acacia-render3d`
+# streamed tiles). Off by default so enabling only the `acacia-rendering3d`
 # engine package (3D rendering, which terrain requires) does not drag in
 # `acacia-physics3d`; the `acacia-physics3d` engine package weakly re-enables
 # this feature when both 3D rendering and 3D physics are selected. Mirrors

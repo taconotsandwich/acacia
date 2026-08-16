@@ -1,17 +1,17 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::gizmo_2d::{EDITOR_GIZMO_2D_X, EDITOR_GIZMO_2D_Y};
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use super::picking2d_geometry::canvas2d_world_hit;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d_geometry::sprite_world_hit;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::picking2d_geometry::world_to_cell;
 use super::*;
 use acacia_core::AssetId;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_light3d::{DirectionalLight3D, PointLight3D};

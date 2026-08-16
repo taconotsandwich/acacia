@@ -11,7 +11,7 @@ default = []
 server = []
 shader-authoring = ["acacia-shader/authoring"]
 # The line and trail renderer domains' C ABI for the managed bridge. Off for
-# the plain rlib consumers; acacia-runtime turns it on with the acacia-render3d
+# the plain rlib consumers; acacia-runtime turns it on with the acacia-rendering3d
 # package so the exports reach the program image the managed side resolves
 # `acacia_ffi` against. Nothing beyond the managed ABI types is needed: the
 # entry points read and write `LineRendererData` / `TrailRendererData`, which

@@ -144,7 +144,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
     let project_dir = dir.path();
     write_2d_renderer_project(
         project_dir,
-        "\"acacia-render2d\", \"acacia-ui\", \"acacia-script-cs\"",
+        "\"acacia-rendering2d\", \"acacia-ui\", \"acacia-script-cs\"",
         &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &test_target(),
     );
@@ -165,7 +165,7 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
     let project_dir = dir.path();
     write_2d_renderer_project(
         project_dir,
-        "\"acacia-render2d\", \"acacia-ui\", \"acacia-script-cs\"",
+        "\"acacia-rendering2d\", \"acacia-ui\", \"acacia-script-cs\"",
         &[
             RENDER2D_FEATURE_ID,
             UI_OVERLAY_FEATURE_ID,
@@ -191,12 +191,12 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
     // The liberation guard: the shared post effects are implemented by the
     // dimension-neutral acacia-post package, so a 2D-only build enabling it may
     // bake bloom, tone mapping, anti-aliasing and the composite without ever
-    // enabling acacia-render3d.
+    // enabling acacia-rendering3d.
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     write_2d_renderer_project(
         project_dir,
-        "\"acacia-render2d\", \"acacia-post\"",
+        "\"acacia-rendering2d\", \"acacia-post\"",
         &[
             TONEMAP_FEATURE_ID,
             BLOOM_FEATURE_ID,
@@ -209,7 +209,7 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     assert!(
-        !ctx.engine_packages.contains("acacia-render3d"),
+        !ctx.engine_packages.contains("acacia-rendering3d"),
         "the fixture must stay 2D-only: {:?}",
         ctx.engine_packages.enabled()
     );
@@ -228,7 +228,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
     let project_dir = dir.path();
     write_2d_renderer_project(
         project_dir,
-        "\"acacia-render2d\", \"acacia-ui\"",
+        "\"acacia-rendering2d\", \"acacia-ui\"",
         &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &test_target(),
     );
@@ -250,7 +250,7 @@ fn renderer_pipeline_requires_the_exact_import_target() {
     let web_target = TargetPlatform::Web.import_target(ImportRole::Client);
     write_2d_renderer_project(
         project_dir,
-        "\"acacia-render2d\", \"acacia-ui\"",
+        "\"acacia-rendering2d\", \"acacia-ui\"",
         &[RENDER2D_FEATURE_ID, UI_OVERLAY_FEATURE_ID],
         &web_target,
     );
@@ -274,7 +274,7 @@ name = "renderer-less"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d", "acacia-script-cs"]
+enabled = ["acacia-rendering2d", "acacia-script-cs"]
 "#,
     )
     .unwrap();

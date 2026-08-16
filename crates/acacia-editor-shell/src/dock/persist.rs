@@ -315,7 +315,8 @@ mod tests {
         let tree = registry::default_tree();
         save(&paths, project.path(), &tree, &[]).unwrap();
 
-        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-rendering"]).unwrap();
         let availability = PanelAvailability::for_packages(&packages);
 
         assert!(

@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "acacia-render"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "acacia-rendering"))]
 use crate::RuntimeConfig;
 use crate::RuntimeError;
 
@@ -254,12 +254,12 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 ///
 /// Called once during boot on every player -- native C#-script, native
 /// Rust-script, and wasm -- before the startup node and first frame, and only
-/// when the `acacia-render` feature is compiled in: a renderer-less binary has
+/// when the `acacia-rendering` feature is compiled in: a renderer-less binary has
 /// no pipeline to merge onto. A clean no-op when the project baked no renderer
 /// payload (the plugin default stands). A malformed payload, an unknown feature
 /// id, or a missing registry/pipeline is a hard failure. The error type is the
 /// portable `String` because `RuntimeError::Startup` is absent on wasm.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,

@@ -192,7 +192,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
     internal string default_camera2d_renderer = "";
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     public AssetRef<AcaciaRendererAsset3D> DefaultCameraRenderer3D
     {
         get => string.IsNullOrWhiteSpace(default_camera3d_renderer)
@@ -202,7 +202,7 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     public AssetRef<AcaciaRendererAsset2D> DefaultCameraRenderer2D
     {
         get => string.IsNullOrWhiteSpace(default_camera2d_renderer)
@@ -239,10 +239,10 @@ public class AcaciaRenderPipelineAsset : AcaciaData
             return diagnostics;
         }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         ValidateDefaultRenderer(DefaultCameraRenderer3D, "Camera3D", default_camera3d_renderer, diagnostics);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         ValidateDefaultRenderer(DefaultCameraRenderer2D, "Camera2D", default_camera2d_renderer, diagnostics);
 #endif
 

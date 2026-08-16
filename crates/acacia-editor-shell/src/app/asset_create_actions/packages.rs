@@ -1,13 +1,13 @@
 #[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui"
 ))]
 use slint::ComponentHandle;
 
 #[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui"
 ))]
 use crate::EditorBridge;
@@ -16,14 +16,14 @@ use super::super::action_surface::ActionSurface;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::super::command_helpers::asset_id_for_path;
 #[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui"
 ))]
 use super::super::command_helpers::{reveal_created_asset, run_command};
 #[cfg(any(
-    feature = "editor-package-acacia-render",
-    feature = "editor-package-acacia-render3d",
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering3d",
     feature = "editor-package-acacia-ui"
 ))]
 use super::super::project_paths::unique_asset_stem;
@@ -35,20 +35,20 @@ pub(super) fn wire_package_asset_create_actions(
 ) {
     let window = surface.main_window();
     #[cfg(not(any(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-render3d",
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-rendering3d",
         feature = "editor-package-acacia-ui"
     )))]
     let _ = (window, context);
 
     #[cfg(any(
-        feature = "editor-package-acacia-render",
-        feature = "editor-package-acacia-render3d",
+        feature = "editor-package-acacia-rendering",
+        feature = "editor-package-acacia-rendering3d",
         feature = "editor-package-acacia-ui"
     ))]
     let bridge = surface.global::<crate::EditorActions>();
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     bridge.on_create_material({
         let context = context.clone();
         let weak = window.as_weak();
@@ -57,7 +57,7 @@ pub(super) fn wire_package_asset_create_actions(
                 return;
             };
             if !window.global::<EditorBridge>().get_can_create_material() {
-                tracing::warn!("Material creation is unavailable: acacia-render is not enabled");
+                tracing::warn!("Material creation is unavailable: acacia-rendering is not enabled");
                 return;
             }
             let assets = context.session().borrow().snapshot().assets;
@@ -117,7 +117,7 @@ pub(super) fn wire_package_asset_create_actions(
         }
     });
 
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     bridge.on_create_primitive_mesh({
         let context = context.clone();
         let weak = window.as_weak();
@@ -130,7 +130,7 @@ pub(super) fn wire_package_asset_create_actions(
                 .get_can_create_primitive_mesh()
             {
                 tracing::warn!(
-                    "Primitive mesh creation is unavailable: acacia-render3d is not enabled"
+                    "Primitive mesh creation is unavailable: acacia-rendering3d is not enabled"
                 );
                 return;
             }

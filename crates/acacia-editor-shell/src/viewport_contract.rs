@@ -83,13 +83,13 @@ pub(crate) struct ImportedAssetRefresh {
     pub(crate) materials: usize,
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[cfg_attr(test, allow(unused_imports))]
 pub use crate::viewport::ViewportRenderer;
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[cfg_attr(test, allow(unused_imports))]
 pub use acacia_gizmos::GizmoTool;
 
-#[cfg(not(feature = "editor-package-acacia-render3d"))]
+#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
 #[cfg_attr(test, allow(unused_imports))]
 pub use crate::viewport_base::{GizmoTool, ViewportRenderer};

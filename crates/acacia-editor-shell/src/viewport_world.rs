@@ -15,7 +15,7 @@ mod navigation;
 #[path = "viewport_world/pipeline.rs"]
 mod pipeline;
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport_world/render2d.rs"]
 mod render2d;
 #[path = "viewport_world/render3d.rs"]

@@ -8,12 +8,12 @@ use acacia_asset::{
 use acacia_import_support::compression::{
     bake_atex_texture, resolve_texture_format, AtexBakeOptions, InputColorSpace,
 };
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_emit::{
     emit_sprite_outputs, map_color_space, map_filter, map_wrap, StoredSpriteCommon,
 };
 use acacia_import_support::sprite_settings::TextureColorSpace;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 use acacia_import_support::sprite_slicing::slice_sprites;
 
 use crate::image_import_settings::{
@@ -31,7 +31,7 @@ impl Importer for ImageImporter {
         ImporterMetadata::new(
             "image",
             IMAGE_IMPORTER_ALGORITHM,
-            "acacia-render",
+            "acacia-rendering",
             [
                 "png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "gif", "tif", "tiff",
             ],
@@ -52,7 +52,7 @@ impl Importer for ImageImporter {
         match settings.asset_kind {
             ImageAssetKind::Texture => Ok(analysis),
             ImageAssetKind::Sprite => {
-                #[cfg(feature = "acacia-render2d")]
+                #[cfg(feature = "acacia-rendering2d")]
                 if !settings.texture.sibling_normal.is_empty() {
                     analysis = analysis.with_resolved_asset_references(
                         request,
@@ -137,7 +137,7 @@ fn import_texture_or_sprite(
         },
     )
     .map_err(AssetRegistryError::Import)?;
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     let (width, height) = (baked.width, baked.height);
 
     let output_path = ctx.output_path(ctx.asset_id());
@@ -166,14 +166,14 @@ fn import_texture_or_sprite(
         });
     }
 
-    #[cfg(not(feature = "acacia-render2d"))]
+    #[cfg(not(feature = "acacia-rendering2d"))]
     {
         Err(AssetRegistryError::Import(
-            "image asset_kind 'sprite' requires package acacia-render2d".to_string(),
+            "image asset_kind 'sprite' requires package acacia-rendering2d".to_string(),
         ))
     }
 
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     {
         let emissions = slice_sprites(width, height, &baked.rgba, &settings.sprite)
             .map_err(AssetRegistryError::Import)?;

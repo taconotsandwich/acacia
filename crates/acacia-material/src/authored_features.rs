@@ -3,7 +3,7 @@
 //!
 //! [`register_authored_feature_constructors`] fills the world's
 //! [`RenderFeatureConstructorRegistry`] with a constructor for every catalog
-//! feature whose `required_package` is `acacia-render3d`. It is called from
+//! feature whose `required_package` is `acacia-rendering3d`. It is called from
 //! `UnlitPlugin` build -- the base plugin every render3d composition adds -- so an
 //! authored pipeline can construct exactly the 3D features this package
 //! composition compiles in. The dimension-neutral post effects register
@@ -19,7 +19,7 @@ use crate::{
     GBufferFeature, OpaqueUnlitFeature, ShadowFeature, SkyboxFeature, TransparentFeature,
 };
 
-/// Register every `acacia-render3d` catalog feature's constructor into `registry`.
+/// Register every `acacia-rendering3d` catalog feature's constructor into `registry`.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::shadow_csm", |_settings, _context| {
         Ok(Box::new(ShadowFeature))
@@ -94,14 +94,14 @@ mod tests {
         let mut registry = RenderFeatureConstructorRegistry::new();
         register_authored_feature_constructors(&mut registry);
 
-        // Every catalog feature implemented by `acacia-render3d` has a
+        // Every catalog feature implemented by `acacia-rendering3d` has a
         // constructor, and no feature implemented by another package does.
         for descriptor in authored_feature_catalog() {
-            let expected = descriptor.required_package == "acacia-render3d";
+            let expected = descriptor.required_package == "acacia-rendering3d";
             assert_eq!(
                 registry.contains(descriptor.feature_id),
                 expected,
-                "feature {} presence must match its acacia-render3d ownership",
+                "feature {} presence must match its acacia-rendering3d ownership",
                 descriptor.feature_id
             );
         }

@@ -25,7 +25,7 @@ internal static class CinemachineGuards
         CameraChannel.Channel14 |
         CameraChannel.Channel15;
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     internal static void RequireCameraState3D(in global::Acacia.Engine.Cameras3D.CameraState3D state, string name)
     {
         RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(global::Acacia.Engine.Cameras3D.CameraState3D.Position)}");
@@ -44,7 +44,7 @@ internal static class CinemachineGuards
     }
 #endif
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     internal static void RequireCameraState2D(in global::Acacia.Engine.Cameras2D.CameraState2D state, string name)
     {
         RuntimeReferenceGuards.RequireFinite(state.Position, $"{name}.{nameof(global::Acacia.Engine.Cameras2D.CameraState2D.Position)}");

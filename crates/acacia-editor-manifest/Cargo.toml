@@ -4,8 +4,8 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-# acacia-render: the manifest builder now names only acacia-render3d in code,
-# but the catalog-generated `editor-package-acacia-render` feature still owns
+# acacia-render: the manifest builder now names only acacia-rendering3d in code,
+# but the catalog-generated `editor-package-acacia-rendering` feature still owns
 # the `dep:acacia-render` + `acacia-render/authoring` pair the 3D and 2D
 # packages layer on top of.
 [package.metadata.cargo-machete]
@@ -16,15 +16,15 @@ ignored = ["acacia-physics2d", "acacia-physics3d", "acacia-render"]
 default = [
     "editor-package-acacia-editor",
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
     "editor-package-acacia-compute",
     "editor-package-acacia-window",
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-light2d",
     "editor-package-acacia-post",
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-terrain",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
@@ -48,29 +48,12 @@ default = [
     "editor-package-acacia-particles3d",
 ]
 editor-package-acacia-input = []
-editor-package-acacia-render = [
-    "dep:acacia-render",
-    "acacia-render/authoring",
-]
-editor-package-acacia-render2d = [
-    "editor-package-acacia-render",
-    "dep:acacia-render2d",
-    "acacia-render2d/authoring",
-    "dep:acacia-animation2d",
-    "acacia-animation2d/authoring",
-]
 editor-package-acacia-import-aseprite = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
 ]
-editor-package-acacia-render3d = [
-    "editor-package-acacia-render",
-    "editor-package-acacia-post",
-    "dep:acacia-render3d",
-    "acacia-render3d/authoring",
-]
 editor-package-acacia-terrain = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "dep:acacia-terrain",
     "acacia-terrain/authoring",
     "acacia-terrain/runtime-render",
@@ -105,7 +88,7 @@ editor-package-acacia-physics3d = [
     "acacia-terrain?/physics-3d",
 ]
 editor-package-acacia-cloth = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "editor-package-acacia-physics3d",
     "dep:acacia-cloth",
     "acacia-cloth/authoring",
@@ -131,13 +114,13 @@ editor-package-acacia-navigation3d = [
 editor-package-acacia-storage = []
 editor-package-acacia-behavior = []
 editor-package-acacia-particles2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "dep:acacia-vfx",
     "acacia-vfx/authoring",
     "acacia-vfx/particles2d",
 ]
 editor-package-acacia-particles3d = [
-    "editor-package-acacia-render3d",
+    "editor-package-acacia-rendering3d",
     "dep:acacia-vfx",
     "acacia-vfx/authoring",
     "acacia-vfx/particles3d",
@@ -146,24 +129,41 @@ editor-package-acacia-net = []
 editor-package-acacia-collections = []
 editor-package-acacia-editor = []
 editor-package-acacia-light2d = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "dep:acacia-light2d",
     "acacia-light2d/authoring",
 ]
 editor-package-acacia-window = [
     "editor-package-acacia-input",
-    "editor-package-acacia-render",
+    "editor-package-acacia-rendering",
 ]
 editor-package-acacia-http = []
 editor-package-acacia-graph = ["editor-package-acacia-ui"]
 editor-package-acacia-tilemap = [
-    "editor-package-acacia-render2d",
+    "editor-package-acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/authoring",
 ]
-editor-package-acacia-compute = ["editor-package-acacia-render"]
-editor-package-acacia-post = ["editor-package-acacia-render"]
+editor-package-acacia-compute = ["editor-package-acacia-rendering"]
+editor-package-acacia-post = ["editor-package-acacia-rendering"]
 editor-package-acacia-tween = []
+editor-package-acacia-rendering = [
+    "dep:acacia-render",
+    "acacia-render/authoring",
+]
+editor-package-acacia-rendering2d = [
+    "editor-package-acacia-rendering",
+    "dep:acacia-render2d",
+    "acacia-render2d/authoring",
+    "dep:acacia-animation2d",
+    "acacia-animation2d/authoring",
+]
+editor-package-acacia-rendering3d = [
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-post",
+    "dep:acacia-render3d",
+    "acacia-render3d/authoring",
+]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

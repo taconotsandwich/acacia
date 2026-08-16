@@ -110,7 +110,7 @@ name = "shader-selection-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 "#,
     )
     .unwrap();
@@ -185,7 +185,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render"]
+enabled = ["acacia-rendering"]
 "#,
     )
     .unwrap();
@@ -265,7 +265,7 @@ name = "shader-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render"]
+enabled = ["acacia-rendering"]
 
 [assets.labels]
 fx = ["{id_root}"]

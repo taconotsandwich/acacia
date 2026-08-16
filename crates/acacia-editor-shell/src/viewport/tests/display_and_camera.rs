@@ -226,7 +226,7 @@ fn viewport_renderer_enables_screen_camera_authoring_preview() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]
@@ -269,7 +269,7 @@ fn viewport_renderer_screen_camera_preview_uses_explicit_target_size() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]
