@@ -1,0 +1,284 @@
+use std::alloc::Layout;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use super::{CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy};
+
+// ---------------------------------------------------------------------------
+// ComponentRegistry
+// ---------------------------------------------------------------------------
+
+/// A registry that maps `ComponentTypeId` values to their `ComponentInfo`.
+///
+/// This is the single source of truth for which component types are known to
+/// the engine at runtime. Typically there is one registry per `World`.
+#[derive(Clone)]
+pub struct ComponentRegistry {
+    pub(super) infos: Vec<ComponentInfo>,
+    by_type: HashMap<ComponentTypeId, usize>,
+    /// Reverse map: for each component type id, which component types require it.
+    required_by: HashMap<ComponentTypeId, Vec<ComponentTypeId>>,
+}
+
+impl ComponentRegistry {
+    pub fn new() -> Self {
+        Self {
+            infos: Vec::new(),
+            by_type: HashMap::new(),
+            required_by: HashMap::new(),
+        }
+    }
+
+    /// Register component type `T` under `name` and return its
+    /// `ComponentTypeId`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `T` has already been registered with this registry.
+    pub fn register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+        let info = ComponentInfo::of::<T>(name);
+        let id = info.type_id;
+
+        if self.by_type.contains_key(&id) {
+            panic!(
+                "component type '{}' (id={}) is already registered",
+                name, id.0
+            );
+        }
+
+        let index = self.infos.len();
+        self.infos.push(info);
+        self.by_type.insert(id, index);
+        id
+    }
+
+    /// Register a component under an id from [`ComponentTypeId::next_dynamic`]
+    /// with an explicit layout and optional glue, without a Rust type.
+    ///
+    /// The layout and glue are the representation every by-id write into this
+    /// component's storage must satisfy; those writes carry the contract.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` is not a dynamic id, if a supplied glue was built for a
+    /// different layout, or if `id` is already registered with this registry.
+    pub fn register_by_id(
+        &mut self,
+        id: ComponentTypeId,
+        layout: Layout,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        assert!(
+            id.is_dynamic(),
+            "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
+            id.0
+        );
+        if let Some(drop_fn) = &drop_fn {
+            assert_eq!(
+                drop_fn.layout(),
+                layout,
+                "component '{name}' drop glue was built for a different layout"
+            );
+        }
+        if let Some(clone_fn) = &clone_fn {
+            assert_eq!(
+                clone_fn.layout(),
+                layout,
+                "component '{name}' clone glue was built for a different layout"
+            );
+        }
+        if self.by_type.contains_key(&id) {
+            panic!(
+                "component type '{}' (id={}) is already registered",
+                name, id.0
+            );
+        }
+
+        let index = self.infos.len();
+        self.infos.push(ComponentInfo {
+            type_id: id,
+            layout,
+            drop_fn,
+            clone_fn,
+            name,
+            byte_accessible: true,
+            required_components: Vec::new(),
+        });
+        self.by_type.insert(id, index);
+        id
+    }
+
+    /// Look up `ComponentInfo` by id.
+    pub fn get(&self, id: ComponentTypeId) -> Option<&ComponentInfo> {
+        let &index = self.by_type.get(&id)?;
+        self.infos.get(index)
+    }
+
+    fn get_mut(&mut self, id: ComponentTypeId) -> Option<&mut ComponentInfo> {
+        let &index = self.by_type.get(&id)?;
+        self.infos.get_mut(index)
+    }
+
+    /// Add a typed required component to an existing registration.
+    ///
+    /// Returns `false` if `component_id` is not registered. Call
+    /// [`Self::rebuild_required_by`] after all requirements are installed.
+    pub fn add_required<R: Default + Send + Sync + 'static>(
+        &mut self,
+        component_id: ComponentTypeId,
+        name: &'static str,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        let Some(info) = self.get_mut(component_id) else {
+            return false;
+        };
+        info.add_required::<R>(name, removal_policy);
+        true
+    }
+
+    /// Add a dynamically identified required component to an existing
+    /// registration.
+    ///
+    /// Returns `false` if `component_id` is not registered. Call
+    /// [`Self::rebuild_required_by`] after all requirements are installed.
+    ///
+    /// # Safety
+    ///
+    /// If `default_fn` is present, every successful call must append exactly
+    /// one complete, valid, owned value of the representation registered for
+    /// `required_id`. That representation must be `Send + Sync + 'static`.
+    #[allow(clippy::type_complexity)]
+    pub unsafe fn add_required_by_id(
+        &mut self,
+        component_id: ComponentTypeId,
+        required_id: ComponentTypeId,
+        name: &'static str,
+        default_fn: Option<Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>>,
+        removal_policy: RemovalPolicy,
+    ) -> bool {
+        let Some(info) = self.get_mut(component_id) else {
+            return false;
+        };
+        unsafe {
+            info.add_required_by_id(required_id, name, default_fn, removal_policy);
+        }
+        true
+    }
+
+    /// Register `T` if it has not been registered yet; otherwise return the
+    /// existing id. Safe to call multiple times with the same type.
+    pub fn get_or_register<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = ComponentTypeId::of::<T>();
+        if self.by_type.contains_key(&id) {
+            return id;
+        }
+        self.register::<T>(name)
+    }
+
+    /// Register a component under a dynamic id if not already registered;
+    /// otherwise return the existing id after checking its layout.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` was not issued by [`ComponentTypeId::next_dynamic`], if
+    /// an existing registration uses a different layout, or if newly supplied
+    /// glue was built for a different layout.
+    pub fn get_or_register_by_id(
+        &mut self,
+        id: ComponentTypeId,
+        layout: Layout,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        assert!(
+            id.is_dynamic(),
+            "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
+            id.0
+        );
+        if self.by_type.contains_key(&id) {
+            assert_eq!(
+                self.get(id).expect("component was just found").layout,
+                layout,
+                "component '{name}' is already registered with a different layout"
+            );
+            return id;
+        }
+        self.register_by_id(id, layout, drop_fn, clone_fn, name)
+    }
+
+    /// Register a `Clone + Send + Sync + 'static` component type, storing a
+    /// `clone_fn` so that `World::snapshot()` can deep-clone its columns.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `T` has already been registered with this registry.
+    pub fn register_clone<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let info = ComponentInfo::of_clone::<T>(name);
+        let id = info.type_id;
+
+        if self.by_type.contains_key(&id) {
+            panic!(
+                "component type '{}' (id={}) is already registered",
+                name, id.0
+            );
+        }
+
+        let index = self.infos.len();
+        self.infos.push(info);
+        self.by_type.insert(id, index);
+        id
+    }
+
+    /// Register a `Clone + Send + Sync + 'static` component type if not already
+    /// registered; otherwise return the existing id. Safe to call multiple
+    /// times.
+    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let id = ComponentTypeId::of::<T>();
+        if self.by_type.contains_key(&id) {
+            return id;
+        }
+        self.register_clone::<T>(name)
+    }
+
+    /// Rebuild the `required_by` reverse map from all registered components.
+    /// Call this after adding requirements to component infos.
+    pub fn rebuild_required_by(&mut self) {
+        self.required_by.clear();
+        for info in &self.infos {
+            for req in &info.required_components {
+                self.required_by
+                    .entry(req.type_id)
+                    .or_default()
+                    .push(info.type_id);
+            }
+        }
+    }
+
+    /// Return which component types require `id` as a dependency.
+    pub fn required_by(&self, id: ComponentTypeId) -> &[ComponentTypeId] {
+        self.required_by.get(&id).map_or(&[], |v| v.as_slice())
+    }
+
+    /// Iterate over all registered component infos.
+    pub fn iter(&self) -> impl Iterator<Item = &ComponentInfo> {
+        self.infos.iter()
+    }
+}
+
+impl Default for ComponentRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}

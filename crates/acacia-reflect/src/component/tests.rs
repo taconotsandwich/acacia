@@ -1,3 +1,6 @@
+use std::alloc::Layout;
+use std::mem::MaybeUninit;
+
 use super::*;
 
 #[allow(dead_code)]
