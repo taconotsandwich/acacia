@@ -55,7 +55,7 @@ pub fn collect_draw_lists(
         ),
         Active,
     >,
-    visibility: Res<VisibilityBitset>,
+    visibility: Res<VisibilityBitset3D>,
     mut draw_lists: ResMut<DrawLists>,
     gpu_resources: CollectDrawGpuResources<'_>,
     scene_resources: CollectDrawSceneResources<'_>,

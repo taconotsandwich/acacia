@@ -193,9 +193,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
             "acacia-physics2d"
         }
 
-        // NB: the 3D collider-props authoring descriptor registers under the
-        // bare name `ColliderProps` (its `Component::name`), not `ColliderProps3D`.
-        "Rigidbody3D" | "Collider3D" | "ColliderProps" | "CharacterController3D" | "Joint3D" => {
+        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => {
             "acacia-physics3d"
         }
 

@@ -6,7 +6,7 @@ use acacia_mesh::Mesh;
 
 use crate::camera3d::{Camera3D, Projection};
 use crate::components::MeshFilter3D;
-use crate::visibility::{bounding_sphere, VisibilityBitset};
+use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_core::{AssetId, Entity};
 use acacia_render::frame_target::FrameTarget;
 
@@ -213,7 +213,7 @@ pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>)
 pub fn lod_select_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
     entities: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&LodIndex>), Active>,
-    visibility: Res<VisibilityBitset>,
+    visibility: Res<VisibilityBitset3D>,
     config: Res<LodConfig>,
     frame_target: Option<Res<'_, FrameTarget>>,
     mut commands: Commands<'_>,

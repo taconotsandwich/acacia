@@ -258,7 +258,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
         && world.get_resource::<MaterialStore>().is_some()
         && world.get_resource::<MaterialBindGroupStore>().is_some()
         && world.get_resource::<DefaultMaterialBindGroups>().is_some()
-        && world.get_resource::<VisibilityBitset>().is_some()
+        && world.get_resource::<VisibilityBitset3D>().is_some()
         && world.get_resource::<DrawLists>().is_some();
     if !has_all {
         clear_gpu_driven_unlit_resources(world);
@@ -403,7 +403,7 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
 /// [`UnlitBatchInput::params`] and reproduced exactly by the bindless fragment,
 /// so they no longer gate eligibility.
 fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    let visibility = world.resource::<VisibilityBitset>();
+    let visibility = world.resource::<VisibilityBitset3D>();
     let material_store = world.resource::<MaterialStore>();
     let mesh_gpu_store = world.resource::<MeshGpuStore>();
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();

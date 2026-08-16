@@ -99,7 +99,7 @@ pub fn vfx_budget_begin_frame(
 //
 // Both simulate systems query the active camera themselves and test each
 // emitter's own bounding sphere against its frustum, rather than reading the
-// render crates' `VisibilityBitset`/`VisibilityBitset2D`: those are written
+// render crates' `VisibilityBitset3D`/`VisibilityBitset2D`: those are written
 // per *renderable* entity (`frustum_cull_system` only visits entities with a
 // `MeshFilter3D`), so an emitter's bit is never set and testing it would report
 // every emitter off-screen. The camera-selection rule here is deliberately the

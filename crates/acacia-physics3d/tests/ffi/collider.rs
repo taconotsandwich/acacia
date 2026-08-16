@@ -19,7 +19,7 @@ use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
 fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<Collider3D>("Collider3D");
-    world.register_component::<ColliderProps3D>("ColliderProps");
+    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world
 }
 

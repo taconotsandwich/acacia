@@ -202,7 +202,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, Projection};
     use crate::components::MeshFilter3D;
     use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
-    use crate::visibility::VisibilityBitset;
+    use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
     use acacia_gpu::TextureHandle;
@@ -238,7 +238,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     world.register_component::<MeshFilter3D>("MeshFilter");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
-    world.insert_resource(VisibilityBitset::new());
+    world.insert_resource(VisibilityBitset3D::new());
     world.insert_resource(LodConfig::default());
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
@@ -289,7 +289,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
         },
     );
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     let mut system = lod_select_system.into_system();

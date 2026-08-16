@@ -357,7 +357,7 @@ fn test_evaluate_single_entity_no_output_node() {
 fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let graph_id = AssetId::new();
     let graph = make_simple_graph();
@@ -414,7 +414,7 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
 fn animation_evaluate_adopts_asset_server_skeleton_handle() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let skeleton = make_test_skeleton(2);
     let skeleton_id = AssetId::new();
@@ -466,7 +466,7 @@ fn animation_evaluate_adopts_asset_server_skeleton_handle() {
 fn animation_evaluate_clears_controller_outputs_when_skeleton_is_missing() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let missing_skeleton = Handle::<Skeleton>::new(AssetId::new());
     missing_skeleton.set_missing();

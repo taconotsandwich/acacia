@@ -41,7 +41,7 @@ fn cluster_z_range(z_slice: u32) -> vec2<f32> {
     );
 }
 
-fn light_overlaps_cluster(light: GpuLight, tile_xy: vec2<u32>, z_slice: u32) -> bool {
+fn light_overlaps_cluster(light: GpuLight3D, tile_xy: vec2<u32>, z_slice: u32) -> bool {
     let light_type = light.direction_type.w;
     if (light_type < 0.5) {
         return false;

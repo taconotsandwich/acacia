@@ -10,7 +10,7 @@ use crate::morph::{
 use crate::motion_matching::database::{
     MotionDatabase, MotionDatabaseLoader, PoseFeature, TrajectoryFeature,
 };
-use crate::plugin::AnimationPlugin;
+use crate::plugin::AnimationPlugin3D;
 use crate::skeleton::BoneTransform;
 use crate::sync::SyncGroupConfig;
 use crate::tags::{AnimationTag, TagPayload};

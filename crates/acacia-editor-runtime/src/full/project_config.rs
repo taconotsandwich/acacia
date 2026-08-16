@@ -105,7 +105,7 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     ))]
     if packages.contains("acacia-animation3d") {
         if packages.contains("acacia-rendering3d") {
-            _app.add_plugin(acacia_animation3d::AnimationPlugin);
+            _app.add_plugin(acacia_animation3d::AnimationPlugin3D);
         } else {
             _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         }

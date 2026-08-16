@@ -6,7 +6,7 @@ pub mod parent_transform_cache;
 pub mod routing_cache;
 pub mod world;
 
-pub use config::{PhysicsConfig2D, SimulationMode};
+pub use config::{PhysicsConfig2D, SimulationMode2D};
 pub use force_buffer::{ForceBuffer2D, ForceEntry2D};
 pub use parent_transform_cache::PhysicsParentTransformCache2D;
 pub use routing_cache::PhysicsRoutingCache2D;

@@ -56,7 +56,7 @@ use acacia_render::RenderPipeline;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_render3d::{InstanceBuffer, MultiBatchArgs};
 use glam::Mat4;
 
@@ -368,7 +368,7 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         && world.get_resource::<MaterialStore>().is_some()
         && world.get_resource::<MaterialBindGroupStore>().is_some()
         && world.get_resource::<DefaultMaterialBindGroups>().is_some()
-        && world.get_resource::<VisibilityBitset>().is_some()
+        && world.get_resource::<VisibilityBitset3D>().is_some()
         && world.get_resource::<DrawLists>().is_some();
     if !has_all {
         clear_gpu_driven_lit_resources(world);
@@ -470,7 +470,7 @@ fn clear_gpu_driven_lit_resources(world: &mut World) {
 /// loop, so eligible (GPU-driven) and ineligible (legacy) lit draws coexist this
 /// frame.
 fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    let visibility = world.resource::<VisibilityBitset>();
+    let visibility = world.resource::<VisibilityBitset3D>();
     let material_store = world.resource::<MaterialStore>();
     let mesh_gpu_store = world.resource::<acacia_render3d::MeshGpuStore>();
     let material_bind_groups = world.resource::<MaterialBindGroupStore>();

@@ -16,7 +16,7 @@ use acacia_physics2d::events::{
 use acacia_physics2d::layers::{CollisionMatrix2D, Layers2D};
 use acacia_physics2d::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use acacia_physics2d::resources::{
-    ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D,
 };
 
 use crate::backend::RapierBackend2D;

@@ -10,7 +10,7 @@ use acacia_render::{
 };
 use acacia_render3d::{
     invalidate_mesh_gpu_cache_system, IndirectDrawBuffer, InstanceBuffer, MeshGpuStore,
-    VisibilityBitset,
+    VisibilityBitset3D,
 };
 use acacia_shader::ShaderVariantCache;
 
@@ -46,7 +46,7 @@ impl Plugin for UnlitPlugin {
         app.add_resource(MeshGpuStore::new());
         app.add_resource(ModelBindGroupStore::new());
         app.add_resource(MaterialBindGroupStore::new());
-        app.add_resource(VisibilityBitset::new());
+        app.add_resource(VisibilityBitset3D::new());
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
         // GPU-driven unlit toggle (default on). When enabled, the PreRender
@@ -330,7 +330,7 @@ mod tests {
         // Resources exist
         let _ = app.world.resource::<MaterialStore>();
         let _ = app.world.resource::<MeshGpuStore>();
-        let _ = app.world.resource::<VisibilityBitset>();
+        let _ = app.world.resource::<VisibilityBitset3D>();
         let _ = app.world.resource::<InstanceBuffer>();
         let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();

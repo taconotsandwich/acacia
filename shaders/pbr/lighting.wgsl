@@ -31,23 +31,23 @@ var<uniform> camera: CameraUniforms;
 
 // Light buffer - group 2 (re-declared here to use group 2 instead of
 // the shared light/types.wgsl group 1)
-struct GpuLight {
+struct GpuLight3D {
     position_range:  vec4<f32>,
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
 };
 
-struct LightBuffer {
+struct LightBuffer3D {
     count: u32,
     _pad0: u32,
     _pad1: u32,
     _pad2: u32,
-    lights: array<GpuLight, 256>,
+    lights: array<GpuLight3D, 256>,
 };
 
 @group(2) @binding(0)
-var<storage, read> light_buffer: LightBuffer;
+var<storage, read> light_buffer: LightBuffer3D;
 
 // Optional: SSAO ambient occlusion - group 4
 #ifdef HAS_SSAO

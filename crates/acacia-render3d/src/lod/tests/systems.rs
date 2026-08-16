@@ -5,7 +5,7 @@
 fn make_lod_world() -> acacia_ecs::World {
     use crate::camera3d::Camera3D;
     use crate::components::MeshFilter3D;
-    use crate::visibility::VisibilityBitset;
+    use crate::visibility::VisibilityBitset3D;
 
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
@@ -13,7 +13,7 @@ fn make_lod_world() -> acacia_ecs::World {
     world.register_component::<MeshFilter3D>("MeshFilter");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
-    world.insert_resource(VisibilityBitset::new());
+    world.insert_resource(VisibilityBitset3D::new());
     world.insert_resource(LodConfig::default());
     world
 }
@@ -88,7 +88,7 @@ fn spawn_visible_lod_entity(
     lod_count: usize,
 ) -> acacia_core::Entity {
     use crate::components::MeshFilter3D;
-    use crate::visibility::VisibilityBitset;
+    use crate::visibility::VisibilityBitset3D;
     use glam::{Quat, Vec3};
 
     let lods = (0..lod_count).map(|_| mesh.clone()).collect();
@@ -109,7 +109,7 @@ fn spawn_visible_lod_entity(
         },
     );
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
     entity
 }
@@ -236,7 +236,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
     // to a fake radius and risk a one-frame pop, the system should skip
     // the entity entirely (no LodIndex / LodCrossfade written).
     use crate::components::MeshFilter3D;
-    use crate::visibility::VisibilityBitset;
+    use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
@@ -268,7 +268,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
         },
     );
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     run_lod_select(&mut world);

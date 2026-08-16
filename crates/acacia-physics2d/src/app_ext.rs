@@ -12,7 +12,7 @@ use hashbrown::HashMap;
 use crate::components::WorldId2D;
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
 use crate::resources::{
-    ForceBuffer2D, ForceEntry2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, ForceEntry2D, PhysicsConfig2D, PhysicsWorlds2D, SimulationMode2D,
 };
 use crate::systems;
 
@@ -30,7 +30,7 @@ pub trait AppPhysicsExt2D {
 impl AppPhysicsExt2D for acacia_app::App {
     fn physics2d_simulate(&mut self, dt: f32) {
         let mode = self.world.resource::<PhysicsConfig2D>().simulation_mode;
-        if mode != SimulationMode::Script {
+        if mode != SimulationMode2D::Script {
             tracing::warn!(
                 "App::physics2d_simulate called with simulation_mode != Script; \
                  ignoring to avoid double-stepping with the engine driver"

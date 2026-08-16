@@ -44,7 +44,7 @@ pub use node_descriptors::{
 pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{
     ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsWorld2D,
-    PhysicsWorlds2D, SimulationMode,
+    PhysicsWorlds2D, SimulationMode2D,
 };
 pub use systems::{
     character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,

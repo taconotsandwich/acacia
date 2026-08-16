@@ -20,7 +20,7 @@ use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDis
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::draw::DrawLists;
-use crate::light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 use crate::material::MaterialPassMask;
 
 mod pipeline;

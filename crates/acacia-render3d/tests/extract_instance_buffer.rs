@@ -10,7 +10,7 @@ use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render3d::{
     extract_instance_buffer_system, InstanceBuffer, LodCrossfade, LodIndex, MaterialId,
-    MeshFilter3D, MeshRenderer3D, VisibilityBitset,
+    MeshFilter3D, MeshRenderer3D, VisibilityBitset3D,
 };
 use glam::{Quat, Vec3};
 
@@ -43,7 +43,7 @@ fn make_world() -> World {
     world.register_component::<MeshRenderer3D>("MeshRenderer");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
-    world.insert_resource(VisibilityBitset::new());
+    world.insert_resource(VisibilityBitset3D::new());
     world.insert_resource(InstanceBuffer::new());
     world
 }
@@ -114,7 +114,7 @@ fn extracts_visible_entities_with_lod_fields() {
     );
 
     {
-        let visibility = world.resource_mut::<VisibilityBitset>();
+        let visibility = world.resource_mut::<VisibilityBitset3D>();
         visibility.set(entity_a.index(), true);
         visibility.set(entity_b.index(), true);
     }
@@ -142,7 +142,7 @@ fn extract_populates_per_instance_fields() {
         Some(0.25),
     );
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     run_extract(&mut world);
@@ -173,10 +173,10 @@ fn invisible_entities_are_excluded() {
     let invisible = spawn_renderable(&mut world, Vec3::new(10.0, 0.0, 0.0), mesh, None, None);
 
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(visible.index(), true);
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(invisible.index(), false);
 
     run_extract(&mut world);
@@ -197,13 +197,13 @@ fn entities_without_mesh_filter_are_excluded() {
     let bare = world.spawn();
     world.add_component(bare, GlobalTransform3D::identity());
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(bare.index(), true);
 
     let mesh = make_unit_mesh_handle();
     let renderable = spawn_renderable(&mut world, Vec3::ZERO, mesh, Some(0), Some(0.0));
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(renderable.index(), true);
 
     run_extract(&mut world);
@@ -222,7 +222,7 @@ fn missing_lod_components_default_to_zero() {
     let mesh = make_unit_mesh_handle();
     let entity = spawn_renderable(&mut world, Vec3::ZERO, mesh, None, None);
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     run_extract(&mut world);
@@ -247,17 +247,17 @@ fn buffer_is_cleared_between_frames() {
     );
 
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(a.index(), true);
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(b.index(), true);
     run_extract(&mut world);
     assert_eq!(world.resource::<InstanceBuffer>().len(), 2);
 
     // Second frame: only `b` is visible. The buffer must be cleared first.
     {
-        let visibility = world.resource_mut::<VisibilityBitset>();
+        let visibility = world.resource_mut::<VisibilityBitset3D>();
         visibility.set(a.index(), false);
         visibility.set(b.index(), true);
     }
@@ -276,7 +276,7 @@ fn entities_with_unloaded_mesh_are_skipped() {
     let unloaded: Handle<Mesh> = Handle::new(AssetId::new());
     let entity = spawn_renderable(&mut world, Vec3::ZERO, unloaded, Some(0), Some(0.0));
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     run_extract(&mut world);

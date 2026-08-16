@@ -29,7 +29,7 @@ use crate::node_descriptors::{
 };
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
-use crate::visibility::VisibilityBitset;
+use crate::visibility::VisibilityBitset3D;
 
 struct MeshGpuEvictionTick {
     frame: u8,
@@ -119,8 +119,8 @@ fn install_render3d_domain(app: &mut App) {
     if app.world.get_resource::<InstanceBuffer>().is_none() {
         app.add_resource(InstanceBuffer::new());
     }
-    if app.world.get_resource::<VisibilityBitset>().is_none() {
-        app.add_resource(VisibilityBitset::new());
+    if app.world.get_resource::<VisibilityBitset3D>().is_none() {
+        app.add_resource(VisibilityBitset3D::new());
     }
     if app.world.get_resource::<LodConfig>().is_none() {
         app.add_resource(LodConfig::default());
@@ -244,7 +244,7 @@ mod tests {
 
         app.world.resource::<RenderPipelineSettings>();
         app.world.resource::<CameraSourceProviders>();
-        assert!(app.world.get_resource::<VisibilityBitset>().is_none());
+        assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
         assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
         assert!(app
             .world

@@ -109,8 +109,8 @@ impl RenderFeature for DeferredLightingFeature {
                     tracing::warn!("deferred_lighting: CameraUniformBuffer missing");
                     return;
                 };
-                let Some(light_buffer) = world.get_resource::<LightBuffer>() else {
-                    tracing::warn!("deferred_lighting: LightBuffer missing");
+                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
+                    tracing::warn!("deferred_lighting: LightBuffer3D missing");
                     return;
                 };
 

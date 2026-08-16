@@ -8,7 +8,7 @@ fn simulate_skips_step_when_mode_is_script() {
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
 
     // Switch to Script mode AFTER the body is registered.
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode::Script;
+    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
 
     for _ in 0..10 {
         app.update();
@@ -52,7 +52,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_small
         .world
         .resource_mut::<PhysicsConfig2D>()
-        .simulation_mode = SimulationMode::Script;
+        .simulation_mode = SimulationMode2D::Script;
     let e_small = app_small.world.spawn();
     app_small.world.insert(
         e_small,
@@ -76,7 +76,7 @@ fn simulate_with_variable_dt_scales_motion() {
     app_large
         .world
         .resource_mut::<PhysicsConfig2D>()
-        .simulation_mode = SimulationMode::Script;
+        .simulation_mode = SimulationMode2D::Script;
     let e_large = app_large.world.spawn();
     app_large.world.insert(
         e_large,
@@ -112,7 +112,7 @@ fn engine_drives_simulation_in_fixed_update_mode() {
     let mut app = make_app();
     assert_eq!(
         app.world.resource::<PhysicsConfig2D>().simulation_mode,
-        SimulationMode::FixedUpdate
+        SimulationMode2D::FixedUpdate
     );
     let e = spawn_dynamic(&mut app, Vec2::new(0.0, 10.0));
     for _ in 0..10 {

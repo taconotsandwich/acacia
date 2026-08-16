@@ -220,7 +220,7 @@ public partial class SourceGeneratorTests
             "ParticleEmitter2D",
             "SpriteRenderer",
             "Tilemap",
-            "ColliderProps",
+            "ColliderProps3D",
             "ColliderProps2D",
             "NavMeshAgent",
             "NavMeshSurface",
@@ -241,7 +241,7 @@ public partial class SourceGeneratorTests
             "acacia.core.Disabled",
             "acacia.core.DisabledByParent",
             "acacia.render2d.Tilemap",
-            "acacia.physics3d.ColliderProps",
+            "acacia.physics3d.ColliderProps3D",
             "acacia.physics2d.ColliderProps2D",
         };
 

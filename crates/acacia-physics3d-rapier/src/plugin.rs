@@ -67,7 +67,7 @@ impl Plugin for PhysicsPlugin3D {
 
         app.world.register_component::<Collider3D>("Collider3D");
         app.world
-            .register_component::<ColliderProps3D>("ColliderProps");
+            .register_component::<ColliderProps3D>("ColliderProps3D");
         app.world.register_component::<Rigidbody3D>("Rigidbody3D");
         app.world
             .register_component::<CharacterController3D>("CharacterController3D");

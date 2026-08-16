@@ -156,10 +156,10 @@ fn absent_bridge_keeps_default_all_collide_2d() {
 #[test]
 fn exclusive_simulate_applies_authored_matrix_2d() {
     use acacia_ecs::tags::CollisionMatrices;
-    use acacia_physics2d::resources::SimulationMode;
+    use acacia_physics2d::resources::SimulationMode2D;
 
     let mut app = make_app();
-    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode::Script;
+    app.world.resource_mut::<PhysicsConfig2D>().simulation_mode = SimulationMode2D::Script;
     let mut bridge = CollisionMatrices::default();
     bridge.matrix_2d[1] = !(1 << 2);
     bridge.matrix_2d[2] = !(1 << 1);

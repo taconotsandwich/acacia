@@ -26,7 +26,7 @@ fn register_components(world: &mut World) {
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider");
-    world.register_component::<ColliderProps3D>("ColliderProps");
+    world.register_component::<ColliderProps3D>("ColliderProps3D");
     world.register_component::<Layers3D>("Layers");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<LocalTransform3D>("LocalTransform3D");

@@ -214,7 +214,7 @@ fn core_node_registry_contains_initial_authoring_components() {
         "PointLight3D",
         "SpotLight3D",
         "Collider3D",
-        "ColliderProps",
+        "ColliderProps3D",
         "Rigidbody3D",
         "CharacterController3D",
         "AudioSource3D",

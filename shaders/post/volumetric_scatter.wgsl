@@ -12,19 +12,19 @@ struct VolumetricParams {
 };
 
 // Light data (same layout as deferred lighting pass)
-struct GpuLight {
+struct GpuLight3D {
     position_range:  vec4<f32>,
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
 };
 
-struct LightBuffer {
+struct LightBuffer3D {
     count: u32,
     _pad0: u32,
     _pad1: u32,
     _pad2: u32,
-    lights: array<GpuLight, 256>,
+    lights: array<GpuLight3D, 256>,
 };
 
 // Shadow uniforms - mirror of `ShadowUniforms` in `shaders/pbr/lighting.wgsl`
@@ -46,7 +46,7 @@ struct ShadowUniforms {
 };
 
 @group(0) @binding(0) var<uniform> params: VolumetricParams;
-@group(0) @binding(1) var<storage, read> light_buffer: LightBuffer;
+@group(0) @binding(1) var<storage, read> light_buffer: LightBuffer3D;
 @group(0) @binding(2) var<storage, read_write> froxel_grid: array<vec4<f32>>;
 @group(0) @binding(3) var shadow_atlas: texture_depth_2d;
 @group(0) @binding(4) var shadow_sampler: sampler_comparison;
@@ -206,7 +206,7 @@ fn sample_local_shadow_slot_v(world_pos: vec3<f32>, slot_idx: u32) -> f32 {
 // vs point/spot branching, attenuation, shadow sampling and phase function. Used
 // by both the flat-buffer fallback and the clustered path so the math stays
 // identical between them.
-fn scatter_light(light: GpuLight, world_pos: vec3<f32>, view_depth: f32, shadows_on: bool) -> vec3<f32> {
+fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shadows_on: bool) -> vec3<f32> {
     let light_type = light.direction_type.w;
     let light_color = light.color_intensity.xyz * light.color_intensity.w;
 

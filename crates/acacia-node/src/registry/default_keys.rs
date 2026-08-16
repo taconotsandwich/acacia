@@ -48,7 +48,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         | "MeshCollider3D"
         | "HeightfieldCollider3D"
         | "Collider3D" => "acacia.physics3d.Collider3D".to_string(),
-        "ColliderProps" => "acacia.physics3d.ColliderProps".to_string(),
+        "ColliderProps3D" => "acacia.physics3d.ColliderProps3D".to_string(),
         "Rigidbody3D" => "acacia.physics3d.Rigidbody3D".to_string(),
         "CharacterController3D" => "acacia.physics3d.CharacterController3D".to_string(),
         "Rigidbody2D" => "acacia.physics2d.Rigidbody2D".to_string(),

@@ -23,7 +23,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
-pub enum SimulationMode {
+pub enum SimulationMode2D {
     #[default]
     FixedUpdate,
     Script,
@@ -35,7 +35,7 @@ pub enum SimulationMode {
 pub struct PhysicsConfig2D {
     pub gravity: Vec2,
     pub fixed_timestep: f32,
-    pub simulation_mode: SimulationMode,
+    pub simulation_mode: SimulationMode2D,
     pub velocity_iterations: u32,
     pub position_iterations: u32,
 }
@@ -45,7 +45,7 @@ impl Default for PhysicsConfig2D {
         Self {
             gravity: Vec2::new(0.0, -9.81),
             fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
-            simulation_mode: SimulationMode::FixedUpdate,
+            simulation_mode: SimulationMode2D::FixedUpdate,
             velocity_iterations: 4,
             position_iterations: 1,
         }
@@ -139,8 +139,8 @@ impl AuthoringSettingsProvider for PhysicsConfig2D {
             Value::Float(self.fixed_timestep as f64),
         );
         let mode = match self.simulation_mode {
-            SimulationMode::FixedUpdate => "fixed_update",
-            SimulationMode::Script => "script",
+            SimulationMode2D::FixedUpdate => "fixed_update",
+            SimulationMode2D::Script => "script",
         };
         table.insert("simulation_mode".into(), Value::String(mode.to_string()));
         table.insert(
@@ -164,7 +164,7 @@ mod tests {
         let c = PhysicsConfig2D::default();
         assert_eq!(c.gravity, Vec2::new(0.0, -9.81));
         assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
-        assert_eq!(c.simulation_mode, SimulationMode::FixedUpdate);
+        assert_eq!(c.simulation_mode, SimulationMode2D::FixedUpdate);
         assert!(c.validate().is_ok());
     }
 
@@ -228,7 +228,7 @@ mod tests {
         let c = PhysicsConfig2D {
             gravity: Vec2::new(1.0, -5.0),
             fixed_timestep: 1.0 / 120.0,
-            simulation_mode: SimulationMode::Script,
+            simulation_mode: SimulationMode2D::Script,
             velocity_iterations: 8,
             position_iterations: 2,
         };

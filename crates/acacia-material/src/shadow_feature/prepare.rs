@@ -42,7 +42,7 @@ pub fn prepare_shadows(
     shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
-    light_buffer: Option<ResMut<LightBuffer>>,
+    light_buffer: Option<ResMut<LightBuffer3D>>,
 ) {
     let (Some(config), Some(mut state), Some(shadow_pipeline), Some(gpu), Some(buffers)) =
         (config, state, shadow_pipeline, gpu, buffers)
@@ -166,19 +166,19 @@ pub fn prepare_shadows(
         }
     }
 
-    let mut gpu_lights = Vec::with_capacity(MAX_LIGHTS);
+    let mut gpu_lights = Vec::with_capacity(MAX_LIGHTS_3D);
     let mut assigned_directional_shadow = false;
 
     for (light, transform) in directional_lights.iter() {
         if !light.enabled {
             continue;
         }
-        if gpu_lights.len() >= MAX_LIGHTS {
+        if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }
 
         let direction = transform.rotation * Vec3::Z;
-        let mut gpu_light = GpuLight {
+        let mut gpu_light = GpuLight3D {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
@@ -203,13 +203,13 @@ pub fn prepare_shadows(
         if !light.enabled {
             continue;
         }
-        if gpu_lights.len() >= MAX_LIGHTS {
+        if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }
 
         let light_index = gpu_lights.len() as u32;
         let position = transform.position;
-        let mut gpu_light = GpuLight {
+        let mut gpu_light = GpuLight3D {
             position_range: [position.x, position.y, position.z, light.range],
             direction_type: [0.0, 0.0, 0.0, 1.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
@@ -288,14 +288,14 @@ pub fn prepare_shadows(
         if !light.enabled {
             continue;
         }
-        if gpu_lights.len() >= MAX_LIGHTS {
+        if gpu_lights.len() >= MAX_LIGHTS_3D {
             break;
         }
 
         let light_index = gpu_lights.len() as u32;
         let position = transform.position;
         let direction = transform.rotation * Vec3::Z;
-        let mut gpu_light = GpuLight {
+        let mut gpu_light = GpuLight3D {
             position_range: [position.x, position.y, position.z, light.range],
             direction_type: [direction.x, direction.y, direction.z, 2.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],

@@ -67,9 +67,9 @@ pub fn register_collider_descriptor(registry: &mut NodeComponentRegistry) {
 
 pub fn register_collider_props_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_with_default_component_descriptor::<ColliderProps3D>(
-        "ColliderProps",
+        "ColliderProps3D",
         physics_descriptor(
-            "ColliderProps",
+            "ColliderProps3D",
             "Collider Properties",
             vec![
                 field("offset", "Offset", desc::FieldType::Vec3),
@@ -233,7 +233,7 @@ mod tests {
 
         for key in [
             "acacia.physics3d.Collider3D",
-            "acacia.physics3d.ColliderProps",
+            "acacia.physics3d.ColliderProps3D",
             "acacia.physics3d.Rigidbody3D",
             "acacia.physics3d.CharacterController3D",
         ] {

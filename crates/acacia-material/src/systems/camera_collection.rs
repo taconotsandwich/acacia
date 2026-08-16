@@ -16,7 +16,7 @@ pub(super) fn collect_draw_lists_for_camera(
         || world.get_resource::<UnlitPipelineRes>().is_none()
         || world.get_resource::<DefaultMaterialBindGroups>().is_none()
         || world.get_resource::<MaterialStore>().is_none()
-        || world.get_resource::<VisibilityBitset>().is_none()
+        || world.get_resource::<VisibilityBitset3D>().is_none()
     {
         return false;
     }
@@ -43,7 +43,7 @@ pub(super) fn collect_draw_lists_for_camera(
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     {
-        let visibility = world.resource::<VisibilityBitset>();
+        let visibility = world.resource::<VisibilityBitset3D>();
         let unlit_pipeline = world.resource::<UnlitPipelineRes>();
         let default_materials = world.resource::<DefaultMaterialBindGroups>();
         let material_store = world.resource::<MaterialStore>();
@@ -62,7 +62,10 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                 continue;
             };
-            if world.get_component::<SkinnedMeshRenderer3D>(entity).is_some() {
+            if world
+                .get_component::<SkinnedMeshRenderer3D>(entity)
+                .is_some()
+            {
                 continue;
             }
             if !renderer.enabled || !visibility.test(entity.index()) {

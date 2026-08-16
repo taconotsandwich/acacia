@@ -353,7 +353,7 @@ macro_rules! volumetric_build {
                         },
                         count: None,
                     },
-                    // binding 1: LightBuffer storage (read)
+                    // binding 1: LightBuffer3D storage (read)
                     BindGroupLayoutEntry {
                         binding: 1,
                         visibility: ShaderStages::COMPUTE,

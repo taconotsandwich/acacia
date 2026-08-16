@@ -85,7 +85,7 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
     );
     world.add_component(entity, renderer);
 
-    let mut visibility = VisibilityBitset::new();
+    let mut visibility = VisibilityBitset3D::new();
     visibility.set(entity.index(), true);
     let mut materials = MaterialStore::new();
     materials.insert(material_id, UnlitMaterial::default());

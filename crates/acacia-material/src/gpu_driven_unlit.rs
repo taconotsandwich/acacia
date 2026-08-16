@@ -67,7 +67,7 @@ use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_render3d::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore,
     MultiBatchArgs,

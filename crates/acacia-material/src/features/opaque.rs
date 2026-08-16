@@ -106,7 +106,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                 };
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
-                let light_buffer = world.get_resource::<LightBuffer>();
+                let light_buffer = world.get_resource::<LightBuffer3D>();
                 let indirect_args = if res.gpu.supports_multi_draw_indirect() {
                     world
                         .get_resource::<IndirectDrawBuffer>()

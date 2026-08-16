@@ -107,7 +107,7 @@ impl Plugin for TerrainPlugin {
             // Registering here keeps tests + plugin-less embeddings
             // working when `PhysicsPlugin3D` is absent.
             app.world
-                .register_component::<ColliderProps3D>("ColliderProps");
+                .register_component::<ColliderProps3D>("ColliderProps3D");
             app.world.register_component::<Layers3D>("Layers");
         }
 

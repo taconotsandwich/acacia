@@ -7,7 +7,7 @@ use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Rigidbody2D;
 use crate::resources::{
-    ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, PhysicsConfig2D, PhysicsRoutingCache2D, PhysicsWorlds2D, SimulationMode2D,
 };
 
 pub fn physics_step_2d(
@@ -18,7 +18,7 @@ pub fn physics_step_2d(
     bodies: Query<(Entity, &Rigidbody2D), Active>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
-    if config.simulation_mode == SimulationMode::Script {
+    if config.simulation_mode == SimulationMode2D::Script {
         return;
     }
     routing.body_world.clear();

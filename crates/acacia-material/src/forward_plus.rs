@@ -3,7 +3,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::light_buffer::{LightBuffer, MAX_LIGHTS};
+use crate::light_buffer::{LightBuffer3D, MAX_LIGHTS_3D};
 
 const WORKGROUP_SIZE: u32 = 64;
 
@@ -118,7 +118,7 @@ impl RenderFeature for ForwardPlusLightingFeature {
             tile_count_y,
             cluster_count_z: self.config.cluster_count_z,
             max_lights_per_cluster: self.config.max_lights_per_cluster,
-            light_count: MAX_LIGHTS as u32,
+            light_count: MAX_LIGHTS_3D as u32,
             viewport_width,
             viewport_height,
             near_plane: 0.1,
@@ -158,8 +158,8 @@ impl RenderFeature for ForwardPlusLightingFeature {
                     tracing::warn!("forward_plus_lighting: CameraUniformBuffer missing");
                     return;
                 };
-                let Some(light_buffer) = world.get_resource::<LightBuffer>() else {
-                    tracing::warn!("forward_plus_lighting: LightBuffer missing");
+                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
+                    tracing::warn!("forward_plus_lighting: LightBuffer3D missing");
                     return;
                 };
 
