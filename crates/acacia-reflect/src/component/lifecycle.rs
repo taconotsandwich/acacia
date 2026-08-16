@@ -1,5 +1,4 @@
 use std::alloc::Layout;
-use std::mem::MaybeUninit;
 use std::sync::Arc;
 
 // ---------------------------------------------------------------------------
@@ -38,17 +37,11 @@ impl DropFn {
 
     /// Drop the value stored in `bytes` in place.
     ///
-    /// # Safety
-    ///
-    /// `bytes` must hold exactly one live value of the representation this
-    /// glue was built for, and the caller must never use those bytes as that
-    /// value again.
-    ///
     /// # Panics
     ///
     /// Panics if `bytes.len()` differs from the layout size or `bytes` is not
     /// aligned for the layout.
-    pub unsafe fn call(&self, bytes: &mut [u8]) {
+    pub fn call(&self, bytes: &mut [u8]) {
         assert_eq!(
             bytes.len(),
             self.layout.size(),
@@ -70,22 +63,16 @@ impl DropFn {
 #[allow(clippy::type_complexity)]
 pub struct CloneFn {
     layout: Layout,
-    glue: Arc<dyn Fn(&[u8], &mut [MaybeUninit<u8>]) + Send + Sync>,
+    glue: Arc<dyn Fn(&[u8], &mut [u8]) + Send + Sync>,
 }
 
 impl CloneFn {
     /// Build clone glue for values of `layout`.
     ///
-    /// # Safety
-    ///
-    /// Given a source holding one live value of `layout`'s representation and a
-    /// destination of the same length, `glue` must write exactly one fully
-    /// initialized, independently owned clone of that value into the
-    /// destination and must not read the destination before writing it.
-    pub unsafe fn new(
-        layout: Layout,
-        glue: impl Fn(&[u8], &mut [MaybeUninit<u8>]) + Send + Sync + 'static,
-    ) -> Self {
+    /// The glue must write every destination byte it means to keep. The
+    /// destination is caller-owned, zero-filled storage, and the glue may read
+    /// those zeros.
+    pub fn new(layout: Layout, glue: impl Fn(&[u8], &mut [u8]) + Send + Sync + 'static) -> Self {
         Self {
             layout,
             glue: Arc::new(glue),
@@ -99,18 +86,11 @@ impl CloneFn {
 
     /// Clone the value stored in `source` into `destination`.
     ///
-    /// # Safety
-    ///
-    /// `source` must hold exactly one live value of the representation this
-    /// glue was built for; `destination` must be storage the caller owns and
-    /// may treat as one live value of that representation afterwards; the two
-    /// must not overlap.
-    ///
     /// # Panics
     ///
     /// Panics if either length differs from the layout size or either slice is
     /// not aligned for the layout.
-    pub unsafe fn call(&self, source: &[u8], destination: &mut [MaybeUninit<u8>]) {
+    pub fn call(&self, source: &[u8], destination: &mut [u8]) {
         let size = self.layout.size();
         let align = self.layout.align();
         assert_eq!(

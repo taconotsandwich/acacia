@@ -537,8 +537,6 @@ world::despawn_safety_tests::despawn_extra_drop_panic_cleans_every_multi_instanc
 world::occupancy_tests::occupancy_survives_reserved_bundle_command_clone_and_snapshot_paths
 world::occupancy_tests::occupancy_tracks_one_and_multi_row_structural_transitions
 world::ownership_tests::base_drop_panic_cannot_orphan_multi_instance_extras
-world::ownership_tests::drop_bearing_world_aliases_are_rejected_before_mutation
-world::ownership_tests::drop_zst_world_alias_is_rejected
 world::ownership_tests::dynamic_scalar_removal_cleans_extras_with_typed_hook_observations
 world::ownership_tests::earlier_remove_hook_can_add_extras_for_a_later_removed_type
 world::ownership_tests::extra_hook_panic_cleans_storage_and_restores_hook_depth
@@ -558,7 +556,6 @@ world::structural_tests::batch_removal_resolves_prevent_against_final_set
 world::structural_tests::batch_removal_resolves_transitive_cascade_once
 world::structural_tests::batch_removal_stress_preserves_retained_values
 world::structural_tests::direct_transfer_preserves_retained_ownership
-world::structural_tests::scalar_dynamic_add_stages_pointer_that_aliases_growing_target_table
 world::structural_tests::scalar_removal_hook_can_despawn_before_cascade
 world::structural_tests::scalar_removal_hook_can_restore_requirement_before_cascade
 world::structural_tests::scalar_removal_leaves_world_consistent_when_drop_panics
@@ -581,6 +578,7 @@ world::tests::dynamic::iter_component_by_id_reads_correct_data
 world::tests::dynamic::test_add_component_by_id_dead_entity
 world::tests::dynamic::test_add_component_by_id_overwrite
 world::tests::dynamic::test_add_component_by_id_success
+world::tests::dynamic::test_add_component_by_id_typed_id
 world::tests::dynamic::test_add_component_by_id_unregistered_type
 world::tests::dynamic::test_add_component_by_id_wrong_size
 world::tests::dynamic::test_remove_component_by_id_dead_entity
@@ -628,6 +626,7 @@ world::tests::epoch::remove_component_bumps_epoch
 world::tests::epoch::reserve_entity_does_not_bump_but_flush_does
 world::tests::epoch::spawn_bumps_structural_epoch
 world::tests::epoch::structural_epoch_starts_at_zero
+world::tests::instances::add_instance_by_id_rejects_a_typed_id
 world::tests::instances::add_instance_first_uses_base
 world::tests::instances::add_multiple_instances
 world::tests::instances::despawn_cleans_multi_instances
@@ -988,20 +987,22 @@ scaffold::tests::world_file_is_valid_toml
 component::tests::add_required_by_id_populates_field
 component::tests::add_required_populates_field
 component::tests::clone_glue_round_trips_a_value
+component::tests::component_info_carries_no_byte_glue_for_owned_type
 component::tests::component_info_correct_layout
-component::tests::component_info_has_drop_for_owned_type
 component::tests::component_info_no_drop_for_copy_type
 component::tests::component_info_starts_with_empty_requirements
 component::tests::component_info_zero_size_layout
 component::tests::component_type_id_cache_is_thread_consistent
 component::tests::component_type_id_different_types_different_ids
 component::tests::component_type_id_same_type_same_id
-component::tests::default_fn_writes_correct_bytes
+component::tests::default_fn_produces_the_default_value
 component::tests::drop_glue_call_checks_the_length - should panic
 component::tests::get_or_register_by_id_is_idempotent
 component::tests::get_or_register_by_id_rejects_a_different_layout - should panic
 component::tests::next_dynamic_does_not_collide_with_of
 component::tests::next_dynamic_returns_unique_ids
+component::tests::of_clone_marks_clone_supported
+component::tests::register_by_id_marks_clone_supported_from_its_glue
 component::tests::register_by_id_panics_on_double - should panic
 component::tests::register_by_id_rejects_a_static_id - should panic
 component::tests::register_by_id_rejects_an_unissued_id - should panic

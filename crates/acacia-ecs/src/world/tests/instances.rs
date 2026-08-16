@@ -80,6 +80,21 @@ fn statically_registered_components_reject_byte_reads() {
 }
 
 #[test]
+fn add_instance_by_id_rejects_a_typed_id() {
+    let mut world = world_with_collider();
+    let entity = world.spawn();
+    assert_eq!(
+        world.add_instance_by_id(
+            entity,
+            ComponentTypeId::of::<Collider>(),
+            &5.0f32.to_ne_bytes(),
+        ),
+        Err("component is not byte accessible")
+    );
+    assert!(world.get_component::<Collider>(entity).is_none());
+}
+
+#[test]
 fn remove_extra_instance() {
     let mut world = world_with_collider();
     let e = world.spawn();

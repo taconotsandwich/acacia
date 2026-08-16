@@ -6,7 +6,9 @@ use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
-use crate::column::{ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
+use crate::column::{
+    ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn, TypedColumn,
+};
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -104,17 +106,10 @@ impl ArchetypeTable {
     ///
     /// Returns the row index of the newly inserted entity.
     ///
-    /// # Safety
-    ///
-    /// Each `*const u8` in `component_data` must point to a valid,
-    /// fully-initialised value whose registered `Send + Sync + 'static`
-    /// representation, layout, and glue match the corresponding column. For non-`Copy`
-    /// representations, ownership transfers into the columns; sources must not
-    /// be accessed or dropped afterward and must not alias another owned value.
-    pub(super) unsafe fn push_row(
+    pub(super) fn push_row(
         &mut self,
         entity: Entity,
-        component_data: &[(ComponentTypeId, *const u8)],
+        component_data: &mut [&mut dyn ComponentSource],
         change_data: &[(ComponentTypeId, RowChange)],
     ) -> usize {
         assert_eq!(
@@ -135,14 +130,13 @@ impl ArchetypeTable {
         let row = self.entities.len();
         self.entities.push(entity);
 
-        for (type_id, ptr) in component_data {
+        for source in component_data {
+            let type_id = source.type_id();
             let col = self
                 .columns
-                .get_mut(type_id)
+                .get_mut(&type_id)
                 .unwrap_or_else(|| panic!("component type {:?} not found in archetype", type_id));
-            // SAFETY: The caller guarantees the column's full representation,
-            // metadata, and ownership-transfer contract for `ptr`.
-            unsafe { col.push(*ptr) };
+            source.push_into(col.get_mut());
         }
 
         for (type_id, change) in change_data {
@@ -259,17 +253,6 @@ impl ArchetypeTable {
         let column = self.columns.get(&type_id)?;
         // SAFETY: the caller guarantees exclusive access to the column.
         Some(unsafe { (&mut *column.as_ptr()).ptr_at_mut(row) })
-    }
-
-    #[inline]
-    pub(crate) fn column_contains_element_ptr(
-        &self,
-        type_id: ComponentTypeId,
-        ptr: *const u8,
-    ) -> bool {
-        self.columns
-            .get(&type_id)
-            .is_some_and(|column| column.contains_element_ptr(ptr))
     }
 
     #[inline]

@@ -1,9 +1,9 @@
-use std::mem::{size_of, ManuallyDrop};
+use std::alloc::Layout;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{ComponentTypeId, RemovalPolicy};
+use acacia_core::{ComponentTypeId, DropFn, RemovalPolicy};
 
 use super::{ComponentHook, World};
 
@@ -15,8 +15,6 @@ struct TrackedValue {
 
 struct ReplacementMarker;
 
-struct DropZst;
-
 struct TrackedA(Arc<AtomicUsize>);
 
 struct TrackedB(Arc<AtomicUsize>);
@@ -26,14 +24,6 @@ struct TypedRequired;
 
 #[derive(Default)]
 struct TypedDependent;
-
-static DROP_ZST_DROPS: AtomicUsize = AtomicUsize::new(0);
-
-impl Drop for DropZst {
-    fn drop(&mut self) {
-        DROP_ZST_DROPS.fetch_add(1, Ordering::SeqCst);
-    }
-}
 
 impl Drop for TrackedA {
     fn drop(&mut self) {
@@ -180,71 +170,42 @@ fn extra_hook_panic_cleans_storage_and_restores_hook_depth() {
 }
 
 #[test]
-fn drop_bearing_world_aliases_are_rejected_before_mutation() {
-    let drops = Arc::new(AtomicUsize::new(0));
-    {
-        let mut world = world_with_tracked_value();
-        let type_id = ComponentTypeId::of::<TrackedValue>();
-        let source = world.spawn();
-        let target = world.spawn();
-        world.add_component(source, TrackedValue::new(7, &drops));
-        let data = world
-            .get_component_ptr_by_id(source, type_id)
-            .expect("source component");
-
-        let same_slot =
-            unsafe { world.add_component_by_id(source, type_id, data, size_of::<TrackedValue>()) };
-        let other_entity =
-            unsafe { world.add_component_by_id(target, type_id, data, size_of::<TrackedValue>()) };
-        let extra =
-            unsafe { world.add_instance_by_id(source, type_id, data, size_of::<TrackedValue>()) };
-
-        assert_eq!(same_slot, Err("component data aliases world storage"));
-        assert_eq!(other_entity, Err("component data aliases world storage"));
-        assert_eq!(extra, Err("component data aliases world storage"));
-        assert_eq!(
-            world
-                .get_component::<TrackedValue>(source)
-                .expect("source remains")
-                .value,
-            7
-        );
-        assert!(world.get_component::<TrackedValue>(target).is_none());
-        assert_eq!(world.get_instances::<TrackedValue>(source).len(), 1);
-        assert_eq!(drops.load(Ordering::SeqCst), 0);
-    }
-    assert_eq!(drops.load(Ordering::SeqCst), 1);
-}
-
-#[test]
 fn overwrite_old_drop_panic_leaves_new_value_singly_owned() {
-    let mut world = world_with_tracked_value();
-    let type_id = ComponentTypeId::of::<TrackedValue>();
+    let mut world = World::new();
+    let type_id = ComponentTypeId::next_dynamic();
     let old_drops = Arc::new(AtomicUsize::new(0));
     let new_drops = Arc::new(AtomicUsize::new(0));
+    let old_counter = Arc::clone(&old_drops);
+    let new_counter = Arc::clone(&new_drops);
+    let drop_fn = DropFn::new(Layout::new::<u32>(), move |bytes| {
+        let value = u32::from_ne_bytes(bytes.try_into().expect("u32 row"));
+        if value == 1 {
+            old_counter.fetch_add(1, Ordering::SeqCst);
+            panic!("intentional old drop panic");
+        }
+        new_counter.fetch_add(1, Ordering::SeqCst);
+    });
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::new::<u32>(),
+        Some(drop_fn),
+        None,
+        "TrackedValue",
+    );
     let entity = world.spawn();
-    world.add_component(entity, TrackedValue::panicking(1, &old_drops));
-    let incoming = ManuallyDrop::new(TrackedValue::new(2, &new_drops));
+    world
+        .add_component_by_id(entity, type_id, &1u32.to_ne_bytes())
+        .unwrap();
 
-    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
-        let _ = world.add_component_by_id(
-            entity,
-            type_id,
-            (&*incoming as *const TrackedValue).cast::<u8>(),
-            size_of::<TrackedValue>(),
-        );
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let _ = world.add_component_by_id(entity, type_id, &2u32.to_ne_bytes());
     }));
 
     assert!(result.is_err());
     assert_eq!(old_drops.load(Ordering::SeqCst), 1);
     assert_eq!(new_drops.load(Ordering::SeqCst), 0);
-    assert_eq!(
-        world
-            .get_component::<TrackedValue>(entity)
-            .expect("new value remains installed")
-            .value,
-        2
-    );
+    let stored = world.get_component_ptr_by_id(entity, type_id).unwrap();
+    assert_eq!(unsafe { *stored.cast::<u32>() }, 2);
 
     assert_eq!(world.remove_component_by_id(entity, type_id), Ok(true));
     assert_eq!(new_drops.load(Ordering::SeqCst), 1);
@@ -309,12 +270,24 @@ fn reentrant_extra_drop_panic_cannot_leave_a_live_side_table_row() {
 
 #[test]
 fn raw_extra_is_world_owned_when_add_hook_panics() {
-    let mut world = world_with_tracked_value();
-    let type_id = ComponentTypeId::of::<TrackedValue>();
-    let base_drops = Arc::new(AtomicUsize::new(0));
-    let extra_drops = Arc::new(AtomicUsize::new(0));
+    let mut world = World::new();
+    let type_id = ComponentTypeId::next_dynamic();
+    let drops = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&drops);
+    let drop_fn = DropFn::new(Layout::new::<u32>(), move |_| {
+        counter.fetch_add(1, Ordering::SeqCst);
+    });
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::new::<u32>(),
+        Some(drop_fn),
+        None,
+        "TrackedValue",
+    );
     let entity = world.spawn();
-    world.add_component(entity, TrackedValue::new(1, &base_drops));
+    world
+        .add_component_by_id(entity, type_id, &1u32.to_ne_bytes())
+        .unwrap();
     world.on_add(
         type_id,
         ComponentHook {
@@ -324,45 +297,16 @@ fn raw_extra_is_world_owned_when_add_hook_panics() {
             }),
         },
     );
-    let incoming = ManuallyDrop::new(TrackedValue::new(2, &extra_drops));
-
-    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
-        let _ = world.add_instance_by_id(
-            entity,
-            type_id,
-            (&*incoming as *const TrackedValue).cast::<u8>(),
-            size_of::<TrackedValue>(),
-        );
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let _ = world.add_instance_by_id(entity, type_id, &2u32.to_ne_bytes());
     }));
 
     assert!(result.is_err());
     assert_eq!(world.hook_depth, 0);
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 1);
-    assert_eq!(extra_drops.load(Ordering::SeqCst), 0);
-    assert!(world.remove_component::<TrackedValue>(entity));
-    assert_eq!(base_drops.load(Ordering::SeqCst), 1);
-    assert_eq!(extra_drops.load(Ordering::SeqCst), 1);
-}
-
-#[test]
-fn drop_zst_world_alias_is_rejected() {
-    DROP_ZST_DROPS.store(0, Ordering::SeqCst);
-    let mut world = World::new();
-    let type_id = world.register_component::<DropZst>("DropZst");
-    let entity = world.spawn();
-    world.add_component(entity, DropZst);
-    let data = world
-        .get_component_ptr_by_id(entity, type_id)
-        .expect("drop ZST component");
-
-    let overwrite = unsafe { world.add_component_by_id(entity, type_id, data, 0) };
-    let extra = unsafe { world.add_instance_by_id(entity, type_id, data, 0) };
-
-    assert_eq!(overwrite, Err("component data aliases world storage"));
-    assert_eq!(extra, Err("component data aliases world storage"));
-    assert_eq!(DROP_ZST_DROPS.load(Ordering::SeqCst), 0);
-    drop(world);
-    assert_eq!(DROP_ZST_DROPS.load(Ordering::SeqCst), 1);
+    assert_eq!(drops.load(Ordering::SeqCst), 0);
+    assert_eq!(world.remove_component_by_id(entity, type_id), Ok(true));
+    assert_eq!(drops.load(Ordering::SeqCst), 2);
 }
 
 #[test]

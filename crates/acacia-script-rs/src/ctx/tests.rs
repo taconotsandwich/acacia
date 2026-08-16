@@ -105,12 +105,13 @@ fn attach_value<T>(world: &mut World, entity: Entity, cid: ComponentTypeId, valu
     let value = ManuallyDrop::new(value);
     let ptr = (&*value as *const T).cast::<u8>();
     // SAFETY: `ptr` addresses `size_of::<T>()` bytes of a valid `T`;
-    // `add_component_by_id` byte-moves them into the column, which becomes the
-    // owner. `value` is wrapped in `ManuallyDrop`, so the moved-out bytes are
+    // `add_component_by_id` moves them into the byte column, which becomes the
+    // owner. `value` is wrapped in `ManuallyDrop`, so the moved-out value is
     // not dropped here.
     unsafe {
+        let bytes = std::slice::from_raw_parts(ptr, std::mem::size_of::<T>());
         world
-            .add_component_by_id(entity, cid, ptr, std::mem::size_of::<T>())
+            .add_component_by_id(entity, cid, bytes)
             .expect("insert must succeed");
     }
 }

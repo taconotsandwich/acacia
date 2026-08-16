@@ -17,11 +17,15 @@ fn register_drop_tracked_value(
     world: &mut World,
     component_id: ComponentTypeId,
     name: &'static str,
+    counter: &'static AtomicUsize,
 ) {
+    let layout = std::alloc::Layout::new::<DropTrackedValue>();
     world.component_registry_mut().register_by_id(
         component_id,
-        std::alloc::Layout::new::<DropTrackedValue>(),
-        acacia_core::ComponentInfo::of::<DropTrackedValue>("DropTrackedValue").drop_fn,
+        layout,
+        Some(acacia_core::DropFn::new(layout, move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        })),
         None,
         name,
     );
@@ -56,7 +60,7 @@ fn flush_insert_component_by_id_drops_value_when_entity_dies() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "DeadInsertDropValue");
+    register_drop_tracked_value(&mut world, component_id, "DeadInsertDropValue", &DROP_COUNT);
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function.
     let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
@@ -77,7 +81,12 @@ fn flush_insert_component_by_id_does_not_drop_size_mismatched_value() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "RejectedInsertDropValue");
+    register_drop_tracked_value(
+        &mut world,
+        component_id,
+        "RejectedInsertDropValue",
+        &DROP_COUNT,
+    );
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function. A buffer that is
     // not the registered size is not a value of that type, so nothing can be
@@ -100,7 +109,12 @@ fn flush_insert_component_by_id_transfers_value_without_dropping_it() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "SuccessfulInsertDropValue");
+    register_drop_tracked_value(
+        &mut world,
+        component_id,
+        "SuccessfulInsertDropValue",
+        &DROP_COUNT,
+    );
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function.
     let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
@@ -121,7 +135,12 @@ fn flush_add_instance_by_id_drops_value_when_entity_dies() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "DeadInstanceDropValue");
+    register_drop_tracked_value(
+        &mut world,
+        component_id,
+        "DeadInstanceDropValue",
+        &DROP_COUNT,
+    );
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function.
     let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
@@ -142,7 +161,12 @@ fn flush_add_instance_by_id_does_not_drop_size_mismatched_value() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "RejectedInstanceDropValue");
+    register_drop_tracked_value(
+        &mut world,
+        component_id,
+        "RejectedInstanceDropValue",
+        &DROP_COUNT,
+    );
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function. A buffer that is
     // not the registered size is not a value of that type, so nothing can be
@@ -165,7 +189,12 @@ fn flush_add_instance_by_id_transfers_value_without_dropping_it() {
     let mut world = setup();
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
-    register_drop_tracked_value(&mut world, component_id, "SuccessfulInstanceDropValue");
+    register_drop_tracked_value(
+        &mut world,
+        component_id,
+        "SuccessfulInstanceDropValue",
+        &DROP_COUNT,
+    );
     // SAFETY: `component_id` was registered immediately above with the exact
     // `DropTrackedValue` representation and its drop function.
     let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };

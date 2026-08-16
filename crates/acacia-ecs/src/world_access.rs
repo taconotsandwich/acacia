@@ -368,7 +368,7 @@ impl<'w> WorldAccess<'w> {
                 let info = registry
                     .get(type_id)
                     .expect("archetype component must be registered");
-                if info.clone_fn.is_none() {
+                if !info.clone_supported {
                     return Some(RecursiveCloneBlocker {
                         entity,
                         component_name: info.name,

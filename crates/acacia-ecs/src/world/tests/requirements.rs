@@ -1,4 +1,5 @@
 use super::*;
+use acacia_core::RequiredDefaultFn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Transform3D {
@@ -47,15 +48,8 @@ struct RequiresSharedA;
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct RequiresSharedB;
 
-fn shared_required_default(value: i32) -> DefaultFn {
-    Arc::new(move |buf| {
-        let val = SharedRequired { value };
-        let size = std::mem::size_of::<SharedRequired>();
-        unsafe {
-            let src = &val as *const SharedRequired as *const u8;
-            buf.extend_from_slice(std::slice::from_raw_parts(src, size));
-        }
-    })
+fn shared_required_default(value: i32) -> RequiredDefaultFn {
+    Arc::new(move || Box::new(SharedRequired { value }))
 }
 
 /// Set up a world where Camera requires Transform3D with Prevent policy.
@@ -170,24 +164,20 @@ fn required_defaults_use_the_direct_requirement_edge() {
     world.register_component::<RequiresSharedA>("RequiresSharedA");
     world.register_component::<RequiresSharedB>("RequiresSharedB");
     let shared_id = ComponentTypeId::of::<SharedRequired>();
-    // SAFETY: Each callback appends exactly one valid `SharedRequired`, which
-    // is a `Send + Sync` registered representation with trivial ownership.
-    unsafe {
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<RequiresSharedA>(),
-            shared_id,
-            "SharedRequired",
-            Some(shared_required_default(11)),
-            RemovalPolicy::Prevent,
-        ));
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<RequiresSharedB>(),
-            shared_id,
-            "SharedRequired",
-            Some(shared_required_default(22)),
-            RemovalPolicy::Prevent,
-        ));
-    }
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<RequiresSharedA>(),
+        shared_id,
+        "SharedRequired",
+        Some(shared_required_default(11)),
+        RemovalPolicy::Prevent,
+    ));
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<RequiresSharedB>(),
+        shared_id,
+        "SharedRequired",
+        Some(shared_required_default(22)),
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let a_entity = world.spawn();
@@ -295,24 +285,37 @@ fn removal_guard_warn() {
 
 #[test]
 fn add_component_by_id_resolves_requirements() {
-    let mut world = world_with_camera_requires_transform();
+    use std::alloc::Layout;
+
+    let mut world = World::new();
+    world.register_component::<Transform3D>("Transform3D");
+    let camera_tid = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        camera_tid,
+        Layout::new::<Camera>(),
+        None,
+        None,
+        "DynamicCamera",
+    );
+    assert!(world.component_registry_mut().add_required::<Transform3D>(
+        camera_tid,
+        "Transform3D",
+        RemovalPolicy::Prevent,
+    ));
+    world.component_registry_mut().rebuild_required_by();
     let e = world.spawn();
     let camera = Camera { fov: 75.0 };
-    let camera_tid = ComponentTypeId::of::<Camera>();
-
-    let result = unsafe {
-        world.add_component_by_id(
-            e,
-            camera_tid,
-            &camera as *const Camera as *const u8,
-            std::mem::size_of::<Camera>(),
-        )
-    };
+    let result = world.add_component_by_id(e, camera_tid, &camera.fov.to_ne_bytes());
     assert!(result.is_ok());
 
     assert_eq!(
-        world.get_component::<Camera>(e),
-        Some(&Camera { fov: 75.0 })
+        unsafe {
+            *world
+                .get_component_ptr_by_id(e, camera_tid)
+                .unwrap()
+                .cast::<f32>()
+        },
+        75.0
     );
     assert_eq!(
         world.get_component::<Transform3D>(e),

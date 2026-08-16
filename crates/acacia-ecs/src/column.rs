@@ -1,3 +1,4 @@
+use std::any::type_name;
 use std::any::{Any, TypeId};
 use std::mem;
 use std::sync::Arc;
@@ -5,6 +6,7 @@ use std::sync::Arc;
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
+use crate::owned_value::OwnedValue;
 
 mod byte;
 
@@ -26,10 +28,10 @@ pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
     fn item_size(&self) -> usize;
     fn get(&self, index: usize) -> *const u8;
     fn get_mut(&mut self, index: usize) -> *mut u8;
-    fn contains_element_ptr(&self, ptr: *const u8) -> bool;
 
     fn swap_remove(&mut self, index: usize);
     fn swap_remove_forget(&mut self, index: usize);
+    fn swap_remove_staged(&mut self, index: usize) -> Option<OwnedValue>;
 
     /// Move one value into a column with the same component type id.
     ///
@@ -37,6 +39,12 @@ pub(crate) trait ComponentColumn: sealed::Sealed + Send + Sync {
     /// same registered type. Implementations panic with a contract message if
     /// the ids or concrete column implementations differ.
     fn move_to(&mut self, index: usize, destination: &mut dyn ComponentColumn);
+    fn push_boxed(&mut self, value: Box<dyn Any + Send + Sync>);
+    fn swap_boxed(
+        &mut self,
+        row: usize,
+        value: Box<dyn Any + Send + Sync>,
+    ) -> Box<dyn Any + Send + Sync>;
 
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
@@ -130,28 +138,21 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
             .cast()
     }
 
-    fn contains_element_ptr(&self, ptr: *const u8) -> bool {
-        if self.values.is_empty() {
-            return false;
-        }
-        if mem::size_of::<T>() == 0 {
-            return ptr == self.values.as_ptr().cast();
-        }
-
-        let start = self.values.as_ptr() as usize;
-        let candidate = ptr as usize;
-        let size = mem::size_of::<T>();
-        candidate >= start
-            && candidate < start + self.values.len() * size
-            && (candidate - start).is_multiple_of(size)
-    }
-
     fn swap_remove(&mut self, index: usize) {
         drop(self.values.swap_remove(index));
     }
 
     fn swap_remove_forget(&mut self, index: usize) {
         mem::forget(self.values.swap_remove(index));
+    }
+
+    fn swap_remove_staged(&mut self, index: usize) -> Option<OwnedValue> {
+        if mem::needs_drop::<T>() {
+            Some(OwnedValue::typed(self.values.swap_remove(index)))
+        } else {
+            self.swap_remove_forget(index);
+            None
+        }
     }
 
     fn move_to(&mut self, index: usize, destination: &mut dyn ComponentColumn) {
@@ -168,6 +169,30 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
         destination.push(value);
     }
 
+    fn push_boxed(&mut self, value: Box<dyn Any + Send + Sync>) {
+        let value = value.downcast::<T>().unwrap_or_else(|_| {
+            panic!(
+                "boxed component value does not contain {}",
+                type_name::<T>()
+            )
+        });
+        self.values.push(*value);
+    }
+
+    fn swap_boxed(
+        &mut self,
+        row: usize,
+        value: Box<dyn Any + Send + Sync>,
+    ) -> Box<dyn Any + Send + Sync> {
+        let value = value.downcast::<T>().unwrap_or_else(|_| {
+            panic!(
+                "boxed component value does not contain {}",
+                type_name::<T>()
+            )
+        });
+        Box::new(mem::replace(&mut self.values[row], *value))
+    }
+
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -180,15 +205,11 @@ impl<T: Send + Sync + 'static> ComponentColumn for TypedColumn<T> {
 /// An owned, type-erased component column.
 pub(crate) struct OwnedColumn {
     column: Box<dyn ComponentColumn>,
-    push_fn: unsafe fn(&mut dyn ComponentColumn, *const u8),
 }
 
 impl OwnedColumn {
-    fn new(
-        column: Box<dyn ComponentColumn>,
-        push_fn: unsafe fn(&mut dyn ComponentColumn, *const u8),
-    ) -> Self {
-        Self { column, push_fn }
+    fn new(column: Box<dyn ComponentColumn>) -> Self {
+        Self { column }
     }
 
     pub(crate) fn get(&self) -> &dyn ComponentColumn {
@@ -223,48 +244,12 @@ impl OwnedColumn {
         self.column.get_mut(index)
     }
 
-    pub(crate) fn row(&self, index: usize) -> &[u8] {
-        let size = self.column.item_size();
-        let data = self.column.get(index);
-        // SAFETY: `get` checked the row and returned a non-null pointer valid
-        // for one item. Raw and typed ZST columns use aligned dangling pointers.
-        unsafe { std::slice::from_raw_parts(data, size) }
-    }
-
-    pub(crate) fn write_row(&mut self, index: usize, source: &[u8]) {
-        let size = self.column.item_size();
-        assert_eq!(
-            source.len(),
-            size,
-            "erased row source length does not match the column item size"
-        );
-        let destination = self.column.get_mut(index);
-        // SAFETY: `get_mut` checked the row and returned storage for one item.
-        // `copy` permits overlap, and the equal-length assertion bounds access.
-        unsafe { std::ptr::copy(source.as_ptr(), destination, size) };
-    }
-
-    pub(crate) fn contains_element_ptr(&self, ptr: *const u8) -> bool {
-        self.column.contains_element_ptr(ptr)
-    }
-
     pub(crate) fn push_typed<T: Send + Sync + 'static>(&mut self, value: T) {
         self.column
             .as_any_mut()
             .downcast_mut::<TypedColumn<T>>()
             .expect("typed column insertion registration did not match storage")
             .push(value);
-    }
-
-    /// Append an owned value read from `value`.
-    ///
-    /// # Safety
-    ///
-    /// `value` must point to a live value of this column's registered type. It
-    /// need not satisfy that type's alignment. Ownership transfers to the
-    /// column, and the source must not be used or dropped afterward.
-    pub(crate) unsafe fn push(&mut self, value: *const u8) {
-        unsafe { (self.push_fn)(&mut *self.column, value) };
     }
 }
 
@@ -308,10 +293,6 @@ impl ColumnCell {
         self.column.as_ptr()
     }
 
-    pub(crate) unsafe fn push(&mut self, value: *const u8) {
-        unsafe { self.column.get_mut().push(value) };
-    }
-
     pub(crate) fn raw_parts(&self) -> (*const u8, usize) {
         self.owned().raw_parts()
     }
@@ -322,10 +303,6 @@ impl ColumnCell {
 
     pub(crate) fn ptr_at_mut(&mut self, index: usize) -> *mut u8 {
         self.column.get_mut().ptr_at_mut(index)
-    }
-
-    pub(crate) fn contains_element_ptr(&self, ptr: *const u8) -> bool {
-        self.owned().contains_element_ptr(ptr)
     }
 }
 
@@ -341,12 +318,14 @@ enum ColumnFactory {
     Raw(Arc<dyn Fn() -> OwnedColumn + Send + Sync>),
 }
 type ColumnCloner = fn(&OwnedColumn) -> OwnedColumn;
+type RowCloner = fn(&OwnedColumn, usize) -> OwnedValue;
 
 #[derive(Clone)]
 pub(crate) struct ColumnRegistration {
     kind: ColumnKind,
     factory: ColumnFactory,
     cloner: Option<ColumnCloner>,
+    row_cloner: Option<RowCloner>,
 }
 
 impl ColumnRegistration {
@@ -355,6 +334,7 @@ impl ColumnRegistration {
             kind: ColumnKind::Typed(TypeId::of::<T>()),
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: None,
+            row_cloner: None,
         }
     }
 
@@ -363,6 +343,7 @@ impl ColumnRegistration {
             kind: ColumnKind::Typed(TypeId::of::<T>()),
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: Some(clone_typed_column::<T>),
+            row_cloner: Some(clone_typed_row::<T>),
         }
     }
 
@@ -375,20 +356,19 @@ impl ColumnRegistration {
         let cloner = clone_fn
             .is_some()
             .then_some(clone_raw_column as ColumnCloner);
+        let row_cloner = clone_fn.is_some().then_some(clone_raw_row as RowCloner);
         Self {
             kind: ColumnKind::Raw,
             factory: ColumnFactory::Raw(Arc::new(move || {
-                OwnedColumn::new(
-                    Box::new(ByteColumn::new(
-                        type_id,
-                        layout,
-                        drop_fn.clone(),
-                        clone_fn.clone(),
-                    )),
-                    push_raw_column,
-                )
+                OwnedColumn::new(Box::new(ByteColumn::new(
+                    type_id,
+                    layout,
+                    drop_fn.clone(),
+                    clone_fn.clone(),
+                )))
             })),
             cloner,
+            row_cloner,
         }
     }
 
@@ -407,39 +387,14 @@ impl ColumnRegistration {
         self.cloner
             .expect("component column was not registered as clonable")(column)
     }
-}
 
-fn new_typed_column<T: Send + Sync + 'static>() -> OwnedColumn {
-    OwnedColumn::new(Box::new(TypedColumn::<T>::new()), push_typed_column::<T>)
-}
-
-unsafe fn push_typed_column<T: Send + Sync + 'static>(
-    column: &mut dyn ComponentColumn,
-    value: *const u8,
-) {
-    let column = column
-        .as_any_mut()
-        .downcast_mut::<TypedColumn<T>>()
-        .expect("typed column insertion registration did not match storage");
-    let mut owned = mem::MaybeUninit::<T>::uninit();
-    // SAFETY: the insertion contract guarantees that `value` points to the
-    // bytes of one live `T`. Copying through `u8` does not require source
-    // alignment, and the local destination is aligned for `T` before it is
-    // assumed initialized and transferred into the column.
-    unsafe {
-        std::ptr::copy_nonoverlapping(value, owned.as_mut_ptr().cast(), mem::size_of::<T>());
-        column.push(owned.assume_init());
+    pub(crate) fn clone_row(&self, column: &OwnedColumn, row: usize) -> Option<OwnedValue> {
+        self.row_cloner.map(|cloner| cloner(column, row))
     }
 }
 
-unsafe fn push_raw_column(column: &mut dyn ComponentColumn, value: *const u8) {
-    let column = column
-        .as_any_mut()
-        .downcast_mut::<ByteColumn>()
-        .expect("raw column insertion registration did not match storage");
-    // SAFETY: the insertion contract guarantees the raw column's registered
-    // representation and ownership-transfer requirements.
-    unsafe { column.push(value) };
+fn new_typed_column<T: Send + Sync + 'static>() -> OwnedColumn {
+    OwnedColumn::new(Box::new(TypedColumn::<T>::new()))
 }
 
 fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) -> OwnedColumn {
@@ -453,7 +408,7 @@ fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) ->
     for value in &column.values {
         cloned.push(value.clone());
     }
-    OwnedColumn::new(Box::new(cloned), push_typed_column::<T>)
+    OwnedColumn::new(Box::new(cloned))
 }
 
 fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
@@ -462,5 +417,210 @@ fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
         .as_any()
         .downcast_ref::<ByteColumn>()
         .expect("raw column clone registration did not match storage");
-    OwnedColumn::new(Box::new(column.clone_from()), push_raw_column)
+    OwnedColumn::new(Box::new(column.clone_from()))
+}
+
+fn clone_typed_row<T: Clone + Send + Sync + 'static>(
+    column: &OwnedColumn,
+    row: usize,
+) -> OwnedValue {
+    let values = column
+        .get()
+        .as_any()
+        .downcast_ref::<TypedColumn<T>>()
+        .expect("typed row clone registration did not match storage");
+    OwnedValue::typed(values.as_slice()[row].clone())
+}
+
+fn clone_raw_row(column: &OwnedColumn, row: usize) -> OwnedValue {
+    let column = column
+        .get()
+        .as_any()
+        .downcast_ref::<ByteColumn>()
+        .expect("raw row clone registration did not match storage");
+    let mut staged = column.empty_like();
+    staged.push_clone(column.row(row));
+    OwnedValue::Bytes(staged)
+}
+
+/// One component value staged on the caller's frame, ready to enter a column.
+pub(crate) trait ComponentSource {
+    fn type_id(&self) -> ComponentTypeId;
+    fn push_into(&mut self, column: &mut dyn ComponentColumn);
+    fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize);
+    fn drop_staged(&mut self);
+}
+
+pub(crate) struct TypedSource<T> {
+    type_id: ComponentTypeId,
+    value: Option<T>,
+}
+
+impl<T: Send + Sync + 'static> TypedSource<T> {
+    pub(crate) fn new(value: T) -> Self {
+        Self {
+            type_id: ComponentTypeId::of::<T>(),
+            value: Some(value),
+        }
+    }
+}
+
+impl<T: Send + Sync + 'static> ComponentSource for TypedSource<T> {
+    fn type_id(&self) -> ComponentTypeId {
+        self.type_id
+    }
+    fn push_into(&mut self, column: &mut dyn ComponentColumn) {
+        let column = column
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .unwrap_or_else(|| {
+                panic!(
+                    "component source for {} met another column type",
+                    type_name::<T>()
+                )
+            });
+        column.push(self.value.take().expect("typed source has no staged value"));
+    }
+    fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize) {
+        let column = column
+            .as_any_mut()
+            .downcast_mut::<TypedColumn<T>>()
+            .unwrap_or_else(|| {
+                panic!(
+                    "component source for {} met another column type",
+                    type_name::<T>()
+                )
+            });
+        let value = self.value.take().expect("typed source has no staged value");
+        self.value = Some(mem::replace(&mut column.as_mut_slice()[row], value));
+    }
+    fn drop_staged(&mut self) {
+        self.value = None;
+    }
+}
+
+pub(crate) struct ByteSource<'a> {
+    type_id: ComponentTypeId,
+    /// The incoming value; taken by `push_into` or `swap_into`.
+    bytes: Option<&'a [u8]>,
+    /// The value `swap_into` replaced, held until `drop_staged`.
+    staged: Option<ByteColumn>,
+}
+
+impl<'a> ByteSource<'a> {
+    pub(crate) fn new(type_id: ComponentTypeId, bytes: &'a [u8]) -> Self {
+        Self {
+            type_id,
+            bytes: Some(bytes),
+            staged: None,
+        }
+    }
+}
+
+impl ComponentSource for ByteSource<'_> {
+    fn type_id(&self) -> ComponentTypeId {
+        self.type_id
+    }
+    fn push_into(&mut self, column: &mut dyn ComponentColumn) {
+        let destination = column
+            .as_any_mut()
+            .downcast_mut::<ByteColumn>()
+            .expect("byte source met a typed column");
+        destination.push_bytes(self.bytes.take().expect("byte source has no staged value"));
+    }
+    fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize) {
+        let destination = column
+            .as_any_mut()
+            .downcast_mut::<ByteColumn>()
+            .expect("byte source met a typed column");
+        let incoming = self.bytes.take().expect("byte source has no staged value");
+        let mut staged = destination.empty_like();
+        staged.push_bytes(destination.row(row));
+        destination.row_mut(row).copy_from_slice(incoming);
+        self.staged = Some(staged);
+    }
+    fn drop_staged(&mut self) {
+        if let Some(mut staged) = self.staged.take() {
+            if !staged.is_empty() {
+                staged.swap_remove(0);
+            }
+        }
+    }
+}
+
+pub(crate) struct BoxedSource {
+    type_id: ComponentTypeId,
+    value: Option<Box<dyn Any + Send + Sync>>,
+}
+
+impl BoxedSource {
+    pub(crate) fn new(type_id: ComponentTypeId, value: Box<dyn Any + Send + Sync>) -> Self {
+        Self {
+            type_id,
+            value: Some(value),
+        }
+    }
+}
+
+impl ComponentSource for BoxedSource {
+    fn type_id(&self) -> ComponentTypeId {
+        self.type_id
+    }
+    fn push_into(&mut self, column: &mut dyn ComponentColumn) {
+        column.push_boxed(self.value.take().expect("boxed source has no staged value"));
+    }
+    fn swap_into(&mut self, _column: &mut dyn ComponentColumn, _row: usize) {
+        unreachable!("requirement defaults are only ever added")
+    }
+    fn drop_staged(&mut self) {
+        self.value = None;
+    }
+}
+
+pub(crate) struct OwnedSource {
+    type_id: ComponentTypeId,
+    value: Option<OwnedValue>,
+}
+
+impl OwnedSource {
+    pub(crate) fn new(type_id: ComponentTypeId, value: OwnedValue) -> Self {
+        Self {
+            type_id,
+            value: Some(value),
+        }
+    }
+}
+
+impl ComponentSource for OwnedSource {
+    fn type_id(&self) -> ComponentTypeId {
+        self.type_id
+    }
+    fn push_into(&mut self, column: &mut dyn ComponentColumn) {
+        match self.value.take().expect("owned source has no staged value") {
+            OwnedValue::Typed(value) => column.push_boxed(value),
+            OwnedValue::Bytes(mut staged) => staged.move_to(0, column),
+        }
+    }
+    fn swap_into(&mut self, column: &mut dyn ComponentColumn, row: usize) {
+        match self
+            .value
+            .as_mut()
+            .expect("owned source has no staged value")
+        {
+            OwnedValue::Typed(value) => {
+                let incoming = mem::replace(value, Box::new(()));
+                *value = column.swap_boxed(row, incoming);
+            }
+            OwnedValue::Bytes(staged) => {
+                let destination = column
+                    .as_any_mut()
+                    .downcast_mut::<ByteColumn>()
+                    .expect("byte owned source met a typed column");
+                destination.row_mut(row).swap_with_slice(staged.row_mut(0));
+            }
+        }
+    }
+    fn drop_staged(&mut self) {
+        self.value = None;
+    }
 }

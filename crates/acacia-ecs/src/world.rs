@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use acacia_core::{
     ArchetypeId, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta,
-    RemovalPolicy, TypedComponentTypeId,
+    RemovalPolicy, RequiredDefaultFn, TypedComponentTypeId,
 };
 
 use crate::archetype::Archetypes;
@@ -20,7 +20,7 @@ use crate::change_detection::{
 use crate::column::{ColumnRegistration, OwnedColumn};
 use crate::event::{Event, Events};
 use crate::multi_instance::MultiInstanceMap;
-use crate::owned_value::OwnedErasedValue;
+use crate::owned_value::OwnedValue;
 use crate::resource::{Resource, Resources};
 
 /// Type-erased hook callback that receives a mutable World reference and the
@@ -38,9 +38,6 @@ type DespawnObserverFn = HookFn;
 /// rewrite the clone's components -- for example, replacing a cloned script's
 /// aliased managed handle with a freshly-instantiated shell.
 type CloneObserverFn = Arc<dyn Fn(&mut World, Entity, Entity) + Send + Sync>;
-
-/// Type-erased default-value factory used by the requirement system.
-type DefaultFn = Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>;
 
 /// Mutable access to component metadata paired with ECS column registration.
 ///
@@ -66,29 +63,21 @@ impl ComponentRegistryMut<'_> {
 
     /// Add a dynamically identified required component to a registration.
     ///
-    /// # Safety
-    ///
-    /// The caller must uphold [`ComponentRegistry::add_required_by_id`]'s
-    /// complete contract.
-    pub unsafe fn add_required_by_id(
+    pub fn add_required_by_id(
         &mut self,
         component_id: ComponentTypeId,
         required_id: ComponentTypeId,
         name: &'static str,
-        default_fn: Option<DefaultFn>,
+        default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> bool {
-        // SAFETY: the caller supplies the required-component representation
-        // contract.
-        unsafe {
-            self.registry.add_required_by_id(
-                component_id,
-                required_id,
-                name,
-                default_fn,
-                removal_policy,
-            )
-        }
+        self.registry.add_required_by_id(
+            component_id,
+            required_id,
+            name,
+            default_fn,
+            removal_policy,
+        )
     }
 
     pub fn rebuild_required_by(&mut self) {
@@ -131,8 +120,7 @@ impl ComponentRegistryMut<'_> {
             .registry
             .get(type_id)
             .expect("component was just registered")
-            .clone_fn
-            .is_some()
+            .clone_supported
         {
             ColumnRegistration::typed_clonable::<T>()
         } else {
@@ -207,34 +195,7 @@ impl Deref for ComponentRegistryMut<'_> {
 #[derive(Clone)]
 struct ResolvedRequirement {
     type_id: ComponentTypeId,
-    default_fn: DefaultFn,
-}
-
-/// A borrowed, type-erased component value supplied by a typed bundle.
-///
-/// The caller relinquishes ownership before [`World::insert_bundle_components`]
-/// so transferred values remain singly owned if insertion unwinds.
-#[derive(Clone, Copy)]
-pub(crate) struct BundleComponent {
-    pub(crate) type_id: ComponentTypeId,
-    pub(crate) data: *const u8,
-    data_len: usize,
-}
-
-impl BundleComponent {
-    pub(crate) fn new<T: 'static>(value: &T) -> Self {
-        Self {
-            type_id: ComponentTypeId::of::<T>(),
-            data: value as *const T as *const u8,
-            data_len: std::mem::size_of::<T>(),
-        }
-    }
-
-    pub(crate) fn as_bytes(&self) -> &[u8] {
-        // SAFETY: bundle components are constructed from a live typed borrow or
-        // by the validated unsafe dynamic-bundle entry point.
-        unsafe { std::slice::from_raw_parts(self.data, self.data_len) }
-    }
+    default_fn: RequiredDefaultFn,
 }
 
 /// A callback fired when a component is added to or removed from an entity.

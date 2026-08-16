@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::column::{ColumnRegistration, OwnedColumn, TypedColumn};
-use crate::owned_value::OwnedErasedValue;
+use crate::column::{ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
+use crate::owned_value::OwnedValue;
 
 /// Side-table storage for extra instances of multi-instance engine components.
 ///
@@ -77,7 +77,7 @@ impl MultiInstanceMap {
         &mut self,
         entity: Entity,
         base_id: ComponentTypeId,
-        value: OwnedErasedValue,
+        value: OwnedValue,
     ) -> usize {
         let registration = self
             .registered
@@ -87,13 +87,10 @@ impl MultiInstanceMap {
             .storage
             .entry((entity, base_id))
             .or_insert_with(|| registration.create());
-        value.transfer(|data| {
-            // SAFETY: `value` was constructed for this `base_id`'s registered
-            // layout and glue, `transfer` released its drop responsibility
-            // before this closure, and its staging allocation is distinct from
-            // the column's storage.
-            unsafe { column.push(data.as_ptr()) };
-        });
+        match value {
+            OwnedValue::Typed(value) => column.get_mut().push_boxed(value),
+            OwnedValue::Bytes(mut staged) => staged.move_to(0, column.get_mut()),
+        }
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
             bases.push(base_id);
@@ -191,12 +188,6 @@ impl MultiInstanceMap {
         Some(extras)
     }
 
-    pub(crate) fn contains_element_ptr(&self, base_id: ComponentTypeId, ptr: *const u8) -> bool {
-        self.storage.iter().any(|((_, stored_id), column)| {
-            *stored_id == base_id && column.contains_element_ptr(ptr)
-        })
-    }
-
     /// Remove all extra instances for an entity (called on despawn). Column
     /// drop handles each stored value.
     pub fn remove_entity(&mut self, entity: Entity) {
@@ -288,23 +279,35 @@ mod tests {
         Entity::new(index, gen)
     }
 
-    fn drop_fn_for<T: Send + Sync + 'static>() -> Option<DropFn> {
-        ComponentInfo::of::<T>("TestComp").drop_fn
-    }
-
     #[repr(transparent)]
     #[derive(Debug, Clone, Copy, PartialEq)]
     struct TestComp {
         value: u32,
     }
 
-    fn owned_test_comp(value: TestComp, clone_fn: Option<CloneFn>) -> OwnedErasedValue {
-        OwnedErasedValue::from_bytes(
-            Layout::new::<TestComp>(),
-            None,
+    fn test_info(
+        type_id: ComponentTypeId,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
+    ) -> ComponentInfo {
+        ComponentInfo {
+            type_id,
+            layout: Layout::new::<u32>(),
+            drop_fn,
+            clone_supported: clone_fn.is_some(),
             clone_fn,
-            &value.value.to_ne_bytes(),
-        )
+            name: "TestComp",
+            byte_accessible: true,
+            required_components: Vec::new(),
+        }
+    }
+
+    fn owned_test_comp(
+        base: ComponentTypeId,
+        value: TestComp,
+        clone_fn: Option<CloneFn>,
+    ) -> OwnedValue {
+        OwnedValue::from_bytes(&test_info(base, None, clone_fn), &value.value.to_ne_bytes())
     }
 
     #[test]
@@ -315,18 +318,19 @@ mod tests {
 
         map.register(
             base,
-            ColumnRegistration::raw(
-                base,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, None),
         );
 
         let a = TestComp { value: 10 };
         let b = TestComp { value: 20 };
-        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(a, None)), 0);
-        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(b, None)), 1);
+        assert_eq!(
+            map.push_extra_erased(e, base, owned_test_comp(base, a, None)),
+            0
+        );
+        assert_eq!(
+            map.push_extra_erased(e, base, owned_test_comp(base, b, None)),
+            1
+        );
 
         assert_eq!(map.extra_count(e, base), 2);
 
@@ -348,12 +352,7 @@ mod tests {
 
         map.register(
             base,
-            ColumnRegistration::raw(
-                base,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, None),
         );
 
         let vals = [
@@ -362,7 +361,7 @@ mod tests {
             TestComp { value: 3 },
         ];
         for v in &vals {
-            map.push_extra_erased(e, base, owned_test_comp(*v, None));
+            map.push_extra_erased(e, base, owned_test_comp(base, *v, None));
         }
 
         // Remove index 0 (value 1) — value 3 moves to index 0.
@@ -387,16 +386,11 @@ mod tests {
 
         map.register(
             base,
-            ColumnRegistration::raw(
-                base,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, None),
         );
 
         let v = TestComp { value: 42 };
-        map.push_extra_erased(e, base, owned_test_comp(v, None));
+        map.push_extra_erased(e, base, owned_test_comp(base, v, None));
 
         assert!(map.remove_extra(e, base, 0));
         assert_eq!(map.extra_count(e, base), 0);
@@ -412,26 +406,16 @@ mod tests {
 
         map.register(
             base_a,
-            ColumnRegistration::raw(
-                base_a,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base_a, Layout::new::<TestComp>(), None, None),
         );
         map.register(
             base_b,
-            ColumnRegistration::raw(
-                base_b,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base_b, Layout::new::<TestComp>(), None, None),
         );
 
         let v = TestComp { value: 1 };
-        map.push_extra_erased(e, base_a, owned_test_comp(v, None));
-        map.push_extra_erased(e, base_b, owned_test_comp(v, None));
+        map.push_extra_erased(e, base_a, owned_test_comp(base_a, v, None));
+        map.push_extra_erased(e, base_b, owned_test_comp(base_b, v, None));
 
         map.remove_entity(e);
 
@@ -448,16 +432,11 @@ mod tests {
 
         map.register(
             base,
-            ColumnRegistration::raw(
-                base,
-                Layout::new::<TestComp>(),
-                drop_fn_for::<TestComp>(),
-                None,
-            ),
+            ColumnRegistration::raw(base, Layout::new::<TestComp>(), None, None),
         );
 
         let v = TestComp { value: 1 };
-        map.push_extra_erased(e, base, owned_test_comp(v, None));
+        map.push_extra_erased(e, base, owned_test_comp(base, v, None));
 
         assert!(!map.remove_extra(e, base, 5));
     }
@@ -477,9 +456,9 @@ mod tests {
         let mut map = MultiInstanceMap::new();
         let e = entity(6, 1);
         let base = ComponentTypeId::next_dynamic();
-        let clone_fn = ComponentInfo::of_clone::<TestComp>("TestComp")
-            .clone_fn
-            .expect("TestComp is Clone");
+        let clone_fn = CloneFn::new(Layout::new::<u32>(), |source, destination| {
+            destination.copy_from_slice(source);
+        });
         map.register(
             base,
             ColumnRegistration::raw(
@@ -491,7 +470,11 @@ mod tests {
         );
 
         let value = TestComp { value: 42 };
-        map.push_extra_erased(e, base, owned_test_comp(value, Some(clone_fn.clone())));
+        map.push_extra_erased(
+            e,
+            base,
+            owned_test_comp(base, value, Some(clone_fn.clone())),
+        );
 
         let cloned = map.clone_deep();
         assert_eq!(cloned.extra_count(e, base), 1);
@@ -511,52 +494,26 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
         use std::sync::Arc;
 
-        struct DropTracker {
-            counter: Arc<AtomicU32>,
-        }
-        impl Drop for DropTracker {
-            fn drop(&mut self) {
-                self.counter.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-
         let counter = Arc::new(AtomicU32::new(0));
         let mut map = MultiInstanceMap::new();
         let e = entity(7, 1);
         let base = ComponentTypeId::next_dynamic();
 
-        let drop_fn = ComponentInfo::of::<DropTracker>("DropTracker")
-            .drop_fn
-            .expect("DropTracker needs drop");
+        let drop_counter = Arc::clone(&counter);
+        let drop_fn = DropFn::new(Layout::new::<u32>(), move |_| {
+            drop_counter.fetch_add(1, Ordering::Relaxed);
+        });
         map.register(
             base,
-            ColumnRegistration::raw(
-                base,
-                Layout::new::<DropTracker>(),
-                Some(drop_fn.clone()),
-                None,
-            ),
+            ColumnRegistration::raw(base, Layout::new::<u32>(), Some(drop_fn.clone()), None),
         );
 
         for _ in 0..3 {
-            let val = std::mem::ManuallyDrop::new(DropTracker {
-                counter: counter.clone(),
-            });
-            // SAFETY: `val` contains one initialized `DropTracker`, and the
-            // slice spans exactly that representation. `ManuallyDrop` has
-            // already relinquished the source's drop responsibility.
-            unsafe {
-                let value = OwnedErasedValue::from_bytes(
-                    Layout::new::<DropTracker>(),
-                    Some(drop_fn.clone()),
-                    None,
-                    std::slice::from_raw_parts(
-                        (&*val as *const DropTracker).cast(),
-                        std::mem::size_of::<DropTracker>(),
-                    ),
-                );
-                map.push_extra_erased(e, base, value);
-            }
+            let value = OwnedValue::from_bytes(
+                &test_info(base, Some(drop_fn.clone()), None),
+                &0u32.to_ne_bytes(),
+            );
+            map.push_extra_erased(e, base, value);
         }
 
         assert_eq!(counter.load(Ordering::Relaxed), 0);

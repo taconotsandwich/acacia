@@ -289,12 +289,11 @@ unsafe fn init_and_insert(
     };
 
     if status.is_ok() {
-        // SAFETY: `buf` holds a fully-initialized instance of the column's type;
-        // `add_component_by_id` byte-moves `size` bytes in and takes ownership
-        // (`size` equals the registered layout size, assert-checked inside).
+        // SAFETY: `buf` holds a fully initialized instance for `size` bytes.
         unsafe {
+            let bytes = std::slice::from_raw_parts(buf, size);
             world
-                .add_component_by_id(entity, cid, buf, size)
+                .add_component_by_id(entity, cid, bytes)
                 .expect("native script column insert must succeed");
             // The instance was moved out; free only the raw scratch bytes.
             dealloc(buf, layout);

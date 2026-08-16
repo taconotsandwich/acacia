@@ -1,4 +1,5 @@
 use super::*;
+use crate::column::{BoxedSource, ByteSource, ComponentSource, OwnedSource};
 use crate::component::Component;
 
 pub(super) fn entity_location_in(
@@ -105,147 +106,114 @@ impl World {
         &mut self,
         entity: Entity,
         type_id: ComponentTypeId,
-        value: OwnedErasedValue,
+        value: OwnedValue,
     ) -> Result<(), &'static str> {
-        value.transfer_with(|data| {
-            // SAFETY: the owned value was created with this component's
-            // registered representation and relinquishes ownership on unwind.
-            unsafe { self.add_component_by_id(entity, type_id, data.as_ptr(), data.len()) }
-        })
+        if !self.is_alive(entity) {
+            return Err("entity is dead");
+        }
+        let info = self
+            .component_registry
+            .get(type_id)
+            .ok_or("component type not registered")?;
+        assert_eq!(
+            info.byte_accessible,
+            matches!(value, OwnedValue::Bytes(_)),
+            "owned value kind does not match component registration"
+        );
+        let mut source = OwnedSource::new(type_id, value);
+        self.add_component_from_source(entity, type_id, &mut source);
+        Ok(())
     }
 
-    /// Add (or overwrite) a component value on an entity using a raw pointer and
-    /// dynamic component type id.
-    ///
-    /// # Safety
-    ///
-    /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data of the representation registered for `type_id`: its
-    /// layout and the drop and clone glue it was registered with. A value with
-    /// drop glue must already be in [`std::mem::ManuallyDrop`] (or have
-    /// otherwise had its ownership relinquished) before this call. The caller
-    /// may reclaim it after a returned `Err`, but not after success or unwind.
-    /// It must not alias another owned value, including one in another world or
-    /// subobject. Direct same-type element pointers into this world are rejected
-    /// at runtime; the caller guarantees all other alias cases are absent.
-    pub unsafe fn add_component_by_id(
+    /// Add or overwrite a byte-registered component. On `Err`, ownership stays
+    /// with the caller; on success or unwind after transfer begins, storage owns it.
+    pub fn add_component_by_id(
         &mut self,
         entity: Entity,
         type_id: ComponentTypeId,
-        data: *const u8,
-        data_len: usize,
+        bytes: &[u8],
     ) -> Result<(), &'static str> {
-        let Some((archetype_id, row)) = self.entity_location(entity) else {
+        if !self.is_alive(entity) {
             return Err("entity is dead");
-        };
+        }
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
             None => return Err("component type not registered"),
         };
 
-        if data_len != info.layout.size() {
+        if !info.byte_accessible {
+            return Err("component is not byte accessible");
+        }
+        if bytes.len() != info.layout.size() {
             return Err("data size mismatch");
         }
-        if data.is_null() {
-            return Err("component data pointer is null");
-        }
+        let mut source = ByteSource::new(type_id, bytes);
+        self.add_component_from_source(entity, type_id, &mut source);
+        Ok(())
+    }
 
-        let layout = info.layout;
-        let drop_fn = info.drop_fn.clone();
-        if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
-            return Err("component data aliases world storage");
-        }
-
-        // Keep the incoming representation outside world storage until a
-        // destination slot takes ownership of it.
-        let staged_data = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-        let data = staged_data.as_ptr();
+    fn add_component_from_source(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+        source: &mut dyn ComponentSource,
+    ) {
+        let (archetype_id, row) = self.entity_location(entity).expect("entity was validated");
 
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
-            let old_value;
             {
                 let table = self.archetypes.get_mut(archetype_id);
-                let source = table.get_owned_column(type_id).expect("column must exist");
-                old_value = drop_fn.map(|drop_fn| {
-                    OwnedErasedValue::from_bytes(layout, Some(drop_fn), None, source.row(row))
-                });
                 let (column, changes) = table
                     .column_and_changes_mut(type_id)
                     .expect("column must exist");
-                column.write_row(row, &staged_data);
+                source.swap_into(column.get_mut(), row);
                 changes.mark_changed(row, change);
             }
-            drop(old_value);
-            return Ok(());
+            source.drop_staged();
+            return;
         }
 
-        // Resolve required components.
         let required = self.resolve_requirements(entity, type_id);
-
-        // Generate default bytes for each required component.
-        let mut default_buffers: Vec<Vec<u8>> = Vec::new();
-        let mut extra_components: Vec<(ComponentTypeId, *const u8)> = vec![(type_id, data)];
-
-        for req in &required {
-            let mut buf = Vec::new();
-            (req.default_fn)(&mut buf);
-            default_buffers.push(buf);
-        }
-
-        // Build pointers into the buffers.
-        for (req, buf) in required.iter().zip(default_buffers.iter()) {
-            extra_components.push((req.type_id, buf.as_ptr()));
-        }
-
-        // Determine target archetype containing old + primary + requirements.
-        let all_new_types: Vec<ComponentTypeId> =
-            extra_components.iter().map(|(tid, _)| *tid).collect();
+        let mut defaults: SmallVec<[BoxedSource; 8]> = required
+            .iter()
+            .map(|req| BoxedSource::new(req.type_id, (req.default_fn)()))
+            .collect();
+        let mut all_new_types = Vec::with_capacity(1 + defaults.len());
+        all_new_types.push(type_id);
+        all_new_types.extend(defaults.iter().map(ComponentSource::type_id));
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
-
-        // SAFETY: the primary value was staged outside world storage, and each
-        // required default satisfies its unsafe registration contract.
-        unsafe {
-            self.move_entity_to_archetype(
-                entity,
-                archetype_id,
-                row as u32,
-                target_id,
-                &extra_components,
-                Some(self.change_clock.next()),
-            );
-        }
+        let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = SmallVec::new();
+        sources.push(source);
+        sources.extend(
+            defaults
+                .iter_mut()
+                .map(|source| source as &mut dyn ComponentSource),
+        );
+        self.move_entity_to_archetype(
+            entity,
+            archetype_id,
+            row as u32,
+            target_id,
+            &mut sources,
+            Some(self.change_clock.next()),
+        );
 
         // Fire on_add hooks: primary first, then requirements.
         let mut hook_types = vec![type_id];
         hook_types.extend(required.iter().map(|req| req.type_id));
         self.fire_on_add_hooks(entity, &hook_types);
-
-        Ok(())
     }
 
     /// Add or overwrite a type-erased component batch with at most one
     /// archetype transition.
     ///
-    /// Validation completes before any component is mutated. Sources with drop
-    /// glue must already have been placed in [`std::mem::ManuallyDrop`] (or
-    /// otherwise had their ownership relinquished) before this method is
-    /// called. On a validation error, the caller may reclaim them. Once storage
-    /// transfer begins, the world owns them even if an add hook unwinds.
-    ///
-    /// # Safety
-    ///
-    /// Each pointer must reference a live, properly initialized value of the
-    /// representation registered for `type_id`: its layout and the drop and
-    /// clone glue it was registered with. Component types must be unique within
-    /// the batch. A source with drop glue must not be dropped by the caller
-    /// during or after this call unless it returns `Err`. Source pointers must
-    /// not point into this world's component storage or overlap one another.
-    pub unsafe fn add_components_by_id(
+    /// Validation is atomic. On `Err`, no input ownership is transferred.
+    pub fn add_components_by_id(
         &mut self,
         entity: Entity,
-        components: &[(ComponentTypeId, *const u8, usize)],
+        components: &[(ComponentTypeId, &[u8])],
     ) -> Result<(), &'static str> {
         if !self.is_alive(entity) {
             return Err("entity is dead");
@@ -253,33 +221,33 @@ impl World {
         if components.is_empty() {
             return Err("component batch is empty");
         }
-        for (index, (type_id, data, data_len)) in components.iter().copied().enumerate() {
+        for (index, (type_id, bytes)) in components.iter().copied().enumerate() {
             if components[..index]
                 .iter()
-                .any(|(earlier, _, _)| *earlier == type_id)
+                .any(|(earlier, _)| *earlier == type_id)
             {
                 return Err("component type appears more than once");
             }
             let Some(info) = self.component_registry.get(type_id) else {
                 return Err("component type not registered");
             };
-            if data_len != info.layout.size() {
-                return Err("data size mismatch");
+            if !info.byte_accessible {
+                return Err("component is not byte accessible");
             }
-            if data.is_null() {
-                return Err("component data pointer is null");
+            if bytes.len() != info.layout.size() {
+                return Err("data size mismatch");
             }
         }
 
-        let bundle: SmallVec<[BundleComponent; 8]> = components
+        let mut staged: SmallVec<[ByteSource<'_>; 8]> = components
             .iter()
-            .map(|(type_id, data, data_len)| BundleComponent {
-                type_id: *type_id,
-                data: *data,
-                data_len: *data_len,
-            })
+            .map(|(type_id, bytes)| ByteSource::new(*type_id, bytes))
             .collect();
-        let hook_types = unsafe { self.insert_bundle_components(entity, &bundle) };
+        let mut sources: SmallVec<[&mut dyn ComponentSource; 8]> = staged
+            .iter_mut()
+            .map(|source| source as &mut dyn ComponentSource)
+            .collect();
+        let hook_types = self.insert_bundle_components(entity, &mut sources);
         self.finish_bundle_insert(entity, &hook_types);
         Ok(())
     }
@@ -348,9 +316,8 @@ impl World {
         }
 
         let target = self.find_or_create_batch_remove_target(archetype_id, &removed_types);
-        let removed_values = self.stage_removed_component_values(archetype_id, row, &removed_types);
-
-        self.move_entity_without_data(entity, archetype_id, row as u32, target);
+        let removed_values =
+            self.move_entity_without_data(entity, archetype_id, row as u32, target);
         self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
@@ -405,9 +372,8 @@ impl World {
                 target
             };
 
-        let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
-
-        self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
+        let removed_values =
+            self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement

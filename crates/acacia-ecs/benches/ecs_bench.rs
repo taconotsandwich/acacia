@@ -336,12 +336,9 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
                 for (index, entity) in entities.into_iter().enumerate() {
                     let byte = (u32::try_from(index).unwrap() + sample_bias) as u8;
                     let blob = Blob([byte; 32]);
-                    // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
-                    unsafe {
-                        world
-                            .add_component_by_id(entity, insert_id, blob.0.as_ptr(), 32)
-                            .unwrap();
-                    }
+                    world
+                        .add_component_by_id(entity, insert_id, &blob.0)
+                        .unwrap();
                 }
                 std::hint::black_box(world)
             },
@@ -367,12 +364,9 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
             },
         );
         let blob = Blob([(index + sample_bias) as u8; 32]);
-        // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
-        unsafe {
-            read_world
-                .add_component_by_id(entity, read_id, blob.0.as_ptr(), 32)
-                .unwrap();
-        }
+        read_world
+            .add_component_by_id(entity, read_id, &blob.0)
+            .unwrap();
         read_entities.push(entity);
     }
     criterion_case!(group, "ecs.dynamic-component.read-10k", |b| {
@@ -423,12 +417,9 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
                         },
                     );
                     let blob = ManuallyDrop::new(Blob([(index + sample_bias) as u8; 32]));
-                    // SAFETY: `blob` is a relinquished 32-byte value aligned to 8 bytes with the registered drop glue.
-                    unsafe {
-                        world
-                            .add_component_by_id(entity, despawn_id, blob.0.as_ptr(), 32)
-                            .unwrap();
-                    }
+                    world
+                        .add_component_by_id(entity, despawn_id, &blob.0)
+                        .unwrap();
                     entities.push(entity);
                 }
                 (world, entities)
@@ -446,14 +437,9 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
     let snapshot_id = ComponentTypeId::next_dynamic();
     let mut snapshot_world = World::new();
     snapshot_world.register_clonable_component::<Position>("Position");
-    // SAFETY: the glue writes every destination byte from the source and reads nothing from the destination.
-    let clone_fn = Some(unsafe {
-        CloneFn::new(layout, |source, destination| {
-            for (slot, byte) in destination.iter_mut().zip(source) {
-                slot.write(*byte);
-            }
-        })
-    });
+    let clone_fn = Some(CloneFn::new(layout, |source, destination| {
+        destination.copy_from_slice(source);
+    }));
     snapshot_world.component_registry_mut().register_by_id(
         snapshot_id,
         layout,
@@ -472,12 +458,9 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
             },
         );
         let blob = Blob([(index + sample_bias) as u8; 32]);
-        // SAFETY: `Blob` is plain bytes with no drop glue and the registered layout is 32/8.
-        unsafe {
-            snapshot_world
-                .add_component_by_id(entity, snapshot_id, blob.0.as_ptr(), 32)
-                .unwrap();
-        }
+        snapshot_world
+            .add_component_by_id(entity, snapshot_id, &blob.0)
+            .unwrap();
     }
     criterion_case!(group, "ecs.dynamic-component.snapshot-10k", |b| {
         b.iter(|| std::hint::black_box(snapshot_world.snapshot()));

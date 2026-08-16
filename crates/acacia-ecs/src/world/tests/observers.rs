@@ -404,7 +404,7 @@ fn recursive_clone_uses_preflight_column_plan_when_observer_mutates_source() {
 
 #[test]
 #[should_panic(
-    expected = "cannot clone component 'OwnedData' without clone_fn; register it with World::register_clonable_component"
+    expected = "cannot clone component 'OwnedData' that is not registered as clonable; register it with World::register_clonable_component"
 )]
 fn droppable_component_without_clone_glue_panics_on_recursive_clone() {
     let mut world = World::new();

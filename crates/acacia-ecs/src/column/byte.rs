@@ -7,8 +7,6 @@
 
 use std::alloc::Layout;
 use std::any::Any;
-use std::mem::MaybeUninit;
-use std::slice;
 
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
@@ -96,30 +94,6 @@ impl ByteColumn {
         self.len += 1;
     }
 
-    /// Push a new element by copying `item_layout.size()` bytes from `ptr`.
-    ///
-    /// # Safety
-    ///
-    /// `ptr` must point to a valid, fully-initialised value whose type matches
-    /// the layout this column was constructed with. It must remain valid if
-    /// this call grows the allocation and must not point into this column.
-    /// The represented concrete type must be `Send + Sync + 'static`, and this
-    /// column's layout, drop function, and clone function must all be valid
-    /// for that same type and remain callable for every stored value's lifetime.
-    /// For a non-`Copy` representation, ownership transfers into this column;
-    /// the source must not be accessed or dropped after success or unwind and
-    /// must not alias another owned value.
-    pub(crate) unsafe fn push(&mut self, ptr: *const u8) {
-        if self.item_layout.size() == 0 {
-            self.push_bytes(&[]);
-            return;
-        }
-
-        // SAFETY: the caller guarantees a readable source of exactly one row.
-        let bytes = unsafe { slice::from_raw_parts(ptr, self.item_layout.size()) };
-        self.push_bytes(bytes);
-    }
-
     /// Return the bytes of the row at `index`.
     pub(crate) fn row(&self, index: usize) -> &[u8] {
         assert!(index < self.len, "index out of bounds");
@@ -153,9 +127,7 @@ impl ByteColumn {
         self.len = last;
         if let Some(drop_fn) = &self.drop_fn {
             let start = self.base + last * stride;
-            // SAFETY: this aligned row holds the removed registered value and
-            // is outside the live range before the glue runs.
-            unsafe { drop_fn.call(&mut self.buf[start..start + size]) };
+            drop_fn.call(&mut self.buf[start..start + size]);
         }
         self.buf.truncate(self.base + last * stride);
     }
@@ -209,19 +181,6 @@ impl ByteColumn {
         self.item_stride
     }
 
-    /// Return whether `ptr` is the start address of a live row.
-    pub(crate) fn contains_element_ptr(&self, ptr: *const u8) -> bool {
-        if self.is_empty() {
-            return false;
-        }
-        if self.item_layout.size() == 0 {
-            return ptr == self.data_ptr();
-        }
-
-        let offset = ptr.addr().wrapping_sub(self.data_ptr().addr());
-        offset < self.len * self.item_stride && offset.is_multiple_of(self.item_stride)
-    }
-
     /// Assert the byte-column representation invariants in tests.
     #[cfg(test)]
     pub(crate) fn assert_invariants(&self) {
@@ -269,7 +228,7 @@ impl ByteColumn {
     }
 
     /// Append one row through the registered clone glue.
-    fn push_clone(&mut self, source: &[u8]) {
+    pub(crate) fn push_clone(&mut self, source: &[u8]) {
         self.reserve_row();
         let clone_fn = self
             .clone_fn
@@ -279,15 +238,17 @@ impl ByteColumn {
         let size = self.item_layout.size();
         self.buf.resize(start + self.item_stride, 0);
         let destination = &mut self.buf[start..start + size];
-        // SAFETY: source is a live aligned row of the same registration; the
-        // destination is a fresh aligned row observed by no references.
-        unsafe {
-            clone_fn.call(
-                source,
-                slice::from_raw_parts_mut(destination.as_mut_ptr().cast::<MaybeUninit<u8>>(), size),
-            )
-        };
+        clone_fn.call(source, destination);
         self.len += 1;
+    }
+
+    pub(crate) fn empty_like(&self) -> Self {
+        Self::new(
+            self.type_id,
+            self.item_layout,
+            self.drop_fn.clone(),
+            self.clone_fn.clone(),
+        )
     }
 }
 
@@ -322,16 +283,23 @@ impl ComponentColumn for ByteColumn {
         self.row_mut(index).as_mut_ptr()
     }
 
-    fn contains_element_ptr(&self, ptr: *const u8) -> bool {
-        ByteColumn::contains_element_ptr(self, ptr)
-    }
-
     fn swap_remove(&mut self, index: usize) {
         ByteColumn::swap_remove(self, index);
     }
 
     fn swap_remove_forget(&mut self, index: usize) {
         ByteColumn::swap_remove_forget(self, index);
+    }
+
+    fn swap_remove_staged(&mut self, index: usize) -> Option<crate::owned_value::OwnedValue> {
+        if self.drop_fn.is_none() {
+            self.swap_remove_forget(index);
+            return None;
+        }
+        let mut staged = self.empty_like();
+        staged.push_bytes(self.row(index));
+        self.swap_remove_forget(index);
+        Some(crate::owned_value::OwnedValue::Bytes(staged))
     }
 
     fn move_to(&mut self, index: usize, destination: &mut dyn ComponentColumn) {
@@ -346,6 +314,18 @@ impl ComponentColumn for ByteColumn {
             .expect("matching raw component id resolved to a different column type");
         destination.push_bytes(self.row(index));
         self.swap_remove_forget(index);
+    }
+
+    fn push_boxed(&mut self, _value: Box<dyn Any + Send + Sync>) {
+        panic!("byte columns hold no boxed values")
+    }
+
+    fn swap_boxed(
+        &mut self,
+        _row: usize,
+        _value: Box<dyn Any + Send + Sync>,
+    ) -> Box<dyn Any + Send + Sync> {
+        panic!("byte columns hold no boxed values")
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -367,9 +347,7 @@ impl Drop for ByteColumn {
             for index in 0..live_len {
                 let start = self.base + index * self.item_stride;
                 let row = &mut self.buf[start..start + self.item_layout.size()];
-                // SAFETY: each row was live before the state-first length reset
-                // and is dropped exactly once from aligned registered storage.
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     drop_fn.call(row);
                 }));
                 if first_panic.is_none() {

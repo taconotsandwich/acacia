@@ -30,16 +30,10 @@ mod tests {
     }
 
     fn counting_clone_fn(layout: Layout, counter: Arc<AtomicUsize>) -> CloneFn {
-        // SAFETY: the glue copies every source byte into the destination and
-        // reads no destination byte before writing it.
-        unsafe {
-            CloneFn::new(layout, move |source, destination| {
-                for (slot, byte) in destination.iter_mut().zip(source) {
-                    slot.write(*byte);
-                }
-                counter.fetch_add(1, Ordering::SeqCst);
-            })
-        }
+        CloneFn::new(layout, move |source, destination| {
+            destination.copy_from_slice(source);
+            counter.fetch_add(1, Ordering::SeqCst);
+        })
     }
 
     // --- push_and_get_roundtrip ---

@@ -4,7 +4,7 @@ use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
-use crate::column::{ColumnRegistration, TypedColumn};
+use crate::column::{ColumnRegistration, TypedColumn, TypedSource};
 
 fn test_info<T: Send + Sync + 'static>(
     _name: &'static str,
@@ -51,16 +51,13 @@ fn push_and_read_row() {
     let u32_val: u32 = 42;
     let f32_val: f32 = 2.72;
 
-    let row = unsafe {
-        table.push_row(
-            entity,
-            &[
-                (u32_tid, &u32_val as *const u32 as *const u8),
-                (f32_tid, &f32_val as *const f32 as *const u8),
-            ],
-            &unchanged(&[u32_tid, f32_tid]),
-        )
-    };
+    let mut u32_source = TypedSource::new(u32_val);
+    let mut f32_source = TypedSource::new(f32_val);
+    let row = table.push_row(
+        entity,
+        &mut [&mut u32_source, &mut f32_source],
+        &unchanged(&[u32_tid, f32_tid]),
+    );
 
     assert_eq!(row, 0);
     assert_eq!(table.len(), 1);
@@ -103,13 +100,8 @@ fn swap_remove_preserves_data() {
 
     let vals: [(Entity, u32); 3] = [(e0, 10), (e1, 20), (e2, 30)];
     for (entity, val) in &vals {
-        unsafe {
-            table.push_row(
-                *entity,
-                &[(u32_tid, val as *const u32 as *const u8)],
-                &unchanged(&[u32_tid]),
-            );
-        }
+        let mut source = TypedSource::new(*val);
+        table.push_row(*entity, &mut [&mut source], &unchanged(&[u32_tid]));
     }
 
     // Remove middle row (index 1, entity e1, value 20).
@@ -143,18 +135,10 @@ fn swap_remove_last_no_swap() {
     let v0: u32 = 1;
     let v1: u32 = 2;
 
-    unsafe {
-        table.push_row(
-            e0,
-            &[(u32_tid, &v0 as *const u32 as *const u8)],
-            &unchanged(&[u32_tid]),
-        );
-        table.push_row(
-            e1,
-            &[(u32_tid, &v1 as *const u32 as *const u8)],
-            &unchanged(&[u32_tid]),
-        );
-    }
+    let mut source = TypedSource::new(v0);
+    table.push_row(e0, &mut [&mut source], &unchanged(&[u32_tid]));
+    let mut source = TypedSource::new(v1);
+    table.push_row(e1, &mut [&mut source], &unchanged(&[u32_tid]));
 
     // Remove the last row (index 1); no entity should be swapped.
     let swapped = table.swap_remove_row(1);
@@ -176,16 +160,13 @@ fn all_columns_same_length() {
     for i in 0..5u32 {
         let entity = Entity::new(i, 1);
         let f = i as f32;
-        unsafe {
-            table.push_row(
-                entity,
-                &[
-                    (u32_tid, &i as *const u32 as *const u8),
-                    (f32_tid, &f as *const f32 as *const u8),
-                ],
-                &unchanged(&[u32_tid, f32_tid]),
-            );
-        }
+        let mut i = TypedSource::new(i);
+        let mut f = TypedSource::new(f);
+        table.push_row(
+            entity,
+            &mut [&mut i, &mut f],
+            &unchanged(&[u32_tid, f32_tid]),
+        );
     }
 
     let n = table.len();
@@ -205,37 +186,35 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     let target = archetypes.get_or_insert(&[u32_tid]);
 
     for index in 0..3u32 {
-        unsafe {
-            archetypes.push_row(
-                target,
-                Entity::new(index, 1),
-                &[(u32_tid, &index as *const u32 as *const u8)],
-                &unchanged(&[u32_tid]),
-            );
-        }
+        let mut source = TypedSource::new(index);
+        archetypes.push_row(
+            target,
+            Entity::new(index, 1),
+            &mut [&mut source],
+            &unchanged(&[u32_tid]),
+        );
     }
     let retained = 99u32;
     let removed = 1.5f32;
     let entity = Entity::new(99, 1);
-    unsafe {
-        archetypes.push_row(
-            source,
-            entity,
-            &[
-                (u32_tid, &retained as *const u32 as *const u8),
-                (f32_tid, &removed as *const f32 as *const u8),
-            ],
-            &unchanged(&[u32_tid, f32_tid]),
-        );
-    }
+    let mut retained = TypedSource::new(retained);
+    let mut removed = TypedSource::new(removed);
+    archetypes.push_row(
+        source,
+        entity,
+        &mut [&mut retained, &mut removed],
+        &unchanged(&[u32_tid, f32_tid]),
+    );
 
-    let ((new_row, swapped), allocations) = crate::test_alloc::allocations_during(|| unsafe {
-        archetypes.transfer_row(source, 0, target, entity, &[], None)
+    let mut removed = smallvec::SmallVec::new();
+    let ((new_row, swapped), allocations) = crate::test_alloc::allocations_during(|| {
+        archetypes.transfer_row((source, 0), target, entity, &mut [], None, &mut removed)
     });
 
     assert_eq!(allocations, 0);
     assert_eq!(swapped, None);
     assert_eq!(new_row, 3);
+    assert!(removed.is_empty());
     assert!(archetypes.get(source).is_empty());
     assert_eq!(archetypes.get(target).entity_at(new_row), entity);
     let retained = archetypes
@@ -268,13 +247,12 @@ fn change_trackers_follow_live_rows_after_high_water_churn() {
 
     for index in 0..1024u32 {
         let value = index;
-        unsafe {
-            table.push_row(
-                Entity::new(index, 1),
-                &[(u32_tid, &value as *const u32 as *const u8)],
-                &unchanged(&[u32_tid]),
-            );
-        }
+        let mut source = TypedSource::new(value);
+        table.push_row(
+            Entity::new(index, 1),
+            &mut [&mut source],
+            &unchanged(&[u32_tid]),
+        );
     }
     assert_eq!(table.change_tracker_len(u32_tid), Some(1024));
 
@@ -284,13 +262,12 @@ fn change_trackers_follow_live_rows_after_high_water_churn() {
     assert_eq!(table.change_tracker_len(u32_tid), Some(0));
 
     let value = 7u32;
-    unsafe {
-        table.push_row(
-            Entity::new(2048, 1),
-            &[(u32_tid, &value as *const u32 as *const u8)],
-            &unchanged(&[u32_tid]),
-        );
-    }
+    let mut source = TypedSource::new(value);
+    table.push_row(
+        Entity::new(2048, 1),
+        &mut [&mut source],
+        &unchanged(&[u32_tid]),
+    );
     assert_eq!(table.change_tracker_len(u32_tid), Some(1));
 }
 
@@ -369,11 +346,6 @@ fn push_row_wrong_component_count() {
     let entity = Entity::new(0, 1);
     let u32_val: u32 = 99;
 
-    unsafe {
-        table.push_row(
-            entity,
-            &[(u32_tid, &u32_val as *const u32 as *const u8)],
-            &unchanged(&[u32_tid]),
-        );
-    }
+    let mut source = TypedSource::new(u32_val);
+    table.push_row(entity, &mut [&mut source], &unchanged(&[u32_tid]));
 }

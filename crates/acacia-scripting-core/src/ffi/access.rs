@@ -186,15 +186,25 @@ pub unsafe fn insert_dynamic_component(
     data: *const u8,
     data_len: usize,
 ) -> StatusCode {
+    if data_len > 0 && data.is_null() {
+        return StatusCode::InvalidArgument;
+    }
+    let bytes = if data_len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(data, data_len) }
+    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
         }
-        match unsafe { world.add_component_by_id(entity, component_id, data, data_len) } {
+        match world.add_component_by_id(entity, component_id, bytes) {
             Ok(()) => StatusCode::Ok,
             Err("entity is dead") => StatusCode::EntityDead,
             Err("component type not registered") => StatusCode::ComponentNotFound,
-            Err("data size mismatch") => StatusCode::InvalidArgument,
+            Err("data size mismatch" | "component is not byte accessible") => {
+                StatusCode::InvalidArgument
+            }
             Err(_) => StatusCode::InternalError,
         }
     })
@@ -229,15 +239,25 @@ pub unsafe fn add_dynamic_instance(
     data: *const u8,
     data_len: usize,
 ) -> Result<usize, StatusCode> {
+    if data_len > 0 && data.is_null() {
+        return Err(StatusCode::InvalidArgument);
+    }
+    let bytes = if data_len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(data, data_len) }
+    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
-        match unsafe { world.add_instance_by_id(entity, component_id, data, data_len) } {
+        match world.add_instance_by_id(entity, component_id, bytes) {
             Ok(index) => Ok(index),
             Err("entity is dead") => Err(StatusCode::EntityDead),
             Err("component type not registered") => Err(StatusCode::ComponentNotFound),
-            Err("data size mismatch") => Err(StatusCode::InvalidArgument),
+            Err("data size mismatch" | "component is not byte accessible") => {
+                Err(StatusCode::InvalidArgument)
+            }
             Err(_) => Err(StatusCode::InternalError),
         }
     })

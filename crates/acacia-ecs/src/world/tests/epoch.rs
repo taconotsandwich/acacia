@@ -234,16 +234,11 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
         flag: 1,
         _pad: [0; 3],
     };
-    unsafe {
-        world
-            .add_component_by_id(
-                e,
-                comp_id,
-                &blob as *const FieldBlob as *const u8,
-                std::mem::size_of::<FieldBlob>(),
-            )
-            .unwrap();
-    }
+    let mut bytes = [0u8; std::mem::size_of::<FieldBlob>()];
+    bytes[..8].copy_from_slice(&blob.a.to_ne_bytes());
+    bytes[8..12].copy_from_slice(&blob.b.to_ne_bytes());
+    bytes[12] = blob.flag;
+    world.add_component_by_id(e, comp_id, &bytes).unwrap();
 
     // Fetch the raw pointer and record the epoch it was valid against.
     let epoch_at_fetch = world.structural_epoch();

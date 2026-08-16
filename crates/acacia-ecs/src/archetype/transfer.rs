@@ -7,23 +7,16 @@ impl Archetypes {
     ///
     /// Returns the new row and the entity swapped into the vacated source row.
     ///
-    /// # Safety
-    ///
-    /// `source_row` must identify a live source row. Every added pointer must
-    /// reference an initialized value of the registered `Send + Sync + 'static`
-    /// representation compatible with its destination column and remain valid
-    /// for the duration of this call. For non-`Copy` added values, ownership
-    /// transfers into the target row; sources must not be accessed or dropped
-    /// afterward and must not alias another owned value or relocated storage.
-    pub(crate) unsafe fn transfer_row(
+    pub(crate) fn transfer_row(
         &mut self,
-        source: ArchetypeId,
-        source_row: usize,
+        source: (ArchetypeId, usize),
         target: ArchetypeId,
         entity: Entity,
-        added_components: &[(ComponentTypeId, *const u8)],
+        added_components: &mut [&mut dyn crate::column::ComponentSource],
         added_cursor: Option<ChangeCursor>,
+        removed: &mut SmallVec<[crate::owned_value::OwnedValue; 8]>,
     ) -> (usize, Option<Entity>) {
+        let (source, source_row) = source;
         assert_ne!(source, target, "structural move must change archetype");
 
         let source_index = source.0 as usize;
@@ -36,14 +29,15 @@ impl Archetypes {
             (&mut source_and_after[0], &mut before_source[target_index])
         };
         let target_was_empty = target_table.is_empty();
+        let added_types: SmallVec<[ComponentTypeId; 16]> = added_components
+            .iter()
+            .map(|source| source.type_id())
+            .collect();
 
         let target_types: SmallVec<[ComponentTypeId; 16]> =
             target_table.component_types.iter().copied().collect();
         for &type_id in &target_types {
-            if added_components
-                .iter()
-                .any(|(added_type, _)| *added_type == type_id)
-            {
+            if added_types.contains(&type_id) {
                 continue;
             }
             let source = source_table
@@ -67,17 +61,16 @@ impl Archetypes {
         target_table.entities.push(entity);
 
         for type_id in target_types {
-            let change = if let Some((_, data)) = added_components
+            let change = if let Some(source) = added_types
                 .iter()
-                .find(|(added_type, _)| *added_type == type_id)
+                .position(|added_type| *added_type == type_id)
+                .map(|index| &mut added_components[index])
             {
                 let destination = target_table
                     .columns
                     .get_mut(&type_id)
                     .expect("added component must exist in target archetype");
-                // SAFETY: the caller provides the representation and ownership
-                // contract for newly added values.
-                unsafe { destination.push(*data) };
+                source.push_into(destination.get_mut());
                 RowChange {
                     added: added_cursor.expect("new components require an addition cursor"),
                     changed: ChangeCursor::START,
@@ -108,7 +101,9 @@ impl Archetypes {
 
         for (&type_id, column) in &mut source_table.columns {
             if !target_table.columns.contains_key(&type_id) {
-                column.get_mut().swap_remove_forget(source_row);
+                if let Some(value) = column.get_mut().swap_remove_staged(source_row) {
+                    removed.push(value);
+                }
             }
         }
 

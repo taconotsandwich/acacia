@@ -22,12 +22,7 @@ impl NodeInstance {
     pub fn register(world: &mut World) -> ComponentTypeId {
         let id = world.register_clonable_component::<Self>("NodeInstance");
         assert!(
-            world
-                .component_registry()
-                .get(id)
-                .unwrap()
-                .clone_fn
-                .is_some(),
+            world.component_registry().get(id).unwrap().clone_supported,
             "NodeInstance must be clonable from its first registration"
         );
         id
@@ -38,12 +33,7 @@ impl NodeInstanceSource {
     pub fn register(world: &mut World) -> ComponentTypeId {
         let id = world.register_clonable_component::<Self>("NodeInstanceSource");
         assert!(
-            world
-                .component_registry()
-                .get(id)
-                .unwrap()
-                .clone_fn
-                .is_some(),
+            world.component_registry().get(id).unwrap().clone_supported,
             "NodeInstanceSource must be clonable from its first registration"
         );
         world.register_clone_observer_once(id, remap_cloned_instance_root);

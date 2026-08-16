@@ -66,8 +66,9 @@ fn attach<T>(
         assert!(!buf.is_null());
         construct(buf.cast());
         seed(&mut *buf.cast::<T>());
+        let bytes = std::slice::from_raw_parts(buf, size);
         world
-            .add_component_by_id(entity, cid, buf, size)
+            .add_component_by_id(entity, cid, bytes)
             .expect("insert must succeed");
         std::alloc::dealloc(buf, layout);
     }

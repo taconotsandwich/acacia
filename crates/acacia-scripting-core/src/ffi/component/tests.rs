@@ -1,4 +1,5 @@
 use acacia_ecs::{transform3d::LocalTransform3D, world::World};
+use std::alloc::Layout;
 
 use super::*;
 use crate::ffi::entity::acacia_entity_create;
@@ -10,6 +11,19 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world
+}
+
+fn setup_byte_world() -> (World, FfiComponentTypeId) {
+    let mut world = World::new();
+    let type_id = acacia_core::ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::new::<u32>(),
+        None,
+        None,
+        "FfiDynamic",
+    );
+    (world, FfiComponentTypeId(type_id.0))
 }
 
 fn local_transform_type_id() -> FfiComponentTypeId {
@@ -89,53 +103,29 @@ fn has_component_no_world_returns_false() {
 
 #[test]
 fn add_component_success() {
-    let mut world = setup_world();
+    let (mut world, type_id) = setup_byte_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_entity_create();
-    let t = identity_transform();
-    let lt: LocalTransform3D = t.into();
-    let status = unsafe {
-        acacia_entity_add_component(
-            entity,
-            local_transform_type_id(),
-            &lt as *const LocalTransform3D as *const u8,
-            std::mem::size_of::<LocalTransform3D>(),
-        )
-    };
+    let bytes = 42u32.to_ne_bytes();
+    let status =
+        unsafe { acacia_entity_add_component(entity, type_id, bytes.as_ptr(), bytes.len()) };
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(
-        acacia_entity_has_component(entity, local_transform_type_id()),
-        FfiBool::TRUE
-    );
+    assert_eq!(acacia_entity_has_component(entity, type_id), FfiBool::TRUE);
 
     clear_world_ptr();
 }
 
 #[test]
 fn add_component_overwrite() {
-    let mut world = setup_world();
+    let (mut world, type_id) = setup_byte_world();
     set_world_ptr(&mut world as *mut World);
 
     let entity = acacia_entity_create();
-    let t = identity_transform();
-    let lt: LocalTransform3D = t.into();
-    unsafe {
-        acacia_entity_add_component(
-            entity,
-            local_transform_type_id(),
-            &lt as *const LocalTransform3D as *const u8,
-            std::mem::size_of::<LocalTransform3D>(),
-        )
-    };
-    let status = unsafe {
-        acacia_entity_add_component(
-            entity,
-            local_transform_type_id(),
-            &lt as *const LocalTransform3D as *const u8,
-            std::mem::size_of::<LocalTransform3D>(),
-        )
-    };
+    let bytes = 42u32.to_ne_bytes();
+    unsafe { acacia_entity_add_component(entity, type_id, bytes.as_ptr(), bytes.len()) };
+    let status =
+        unsafe { acacia_entity_add_component(entity, type_id, bytes.as_ptr(), bytes.len()) };
     assert_eq!(status, StatusCode::Ok);
 
     clear_world_ptr();

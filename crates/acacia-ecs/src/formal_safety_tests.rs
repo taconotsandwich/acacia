@@ -2,7 +2,7 @@ use std::alloc::Layout;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use acacia_core::{ComponentInfo, ComponentTypeId, Entity};
+use acacia_core::{ComponentTypeId, DropFn, Entity};
 
 use crate::column::ByteColumn;
 use crate::command::Commands;
@@ -145,11 +145,14 @@ fn spawn_zsts(mut commands: Commands, handles: &Arc<Mutex<Vec<Entity>>>) {
     handles.lock().expect("spawn handle log").extend(spawned);
 }
 
-fn zst_byte_column() -> ByteColumn {
+fn zst_byte_column(counter: Arc<AtomicUsize>) -> ByteColumn {
+    let layout = Layout::new::<OwnershipZst>();
     ByteColumn::new(
         ComponentTypeId::of::<OwnershipZst>(),
-        Layout::new::<OwnershipZst>(),
-        ComponentInfo::of::<OwnershipZst>("OwnershipZst").drop_fn,
+        layout,
+        Some(DropFn::new(layout, move |_| {
+            counter.fetch_add(1, Ordering::SeqCst);
+        })),
         None,
     )
 }
@@ -204,8 +207,9 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     queried_handles.sort_unstable();
     let drops_after_spawn = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
 
-    let mut source = zst_byte_column();
-    let mut destination = zst_byte_column();
+    let byte_drops = Arc::new(AtomicUsize::new(0));
+    let mut source = zst_byte_column(Arc::clone(&byte_drops));
+    let mut destination = zst_byte_column(Arc::clone(&byte_drops));
     for _ in 0..TOTAL_BLOB_VALUES {
         push_owned_zst(&mut source);
     }
@@ -213,11 +217,11 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     source.swap_remove_forget(1);
     let source_len_after_transfer = source.len();
     let destination_len_after_transfer = destination.len();
-    let drops_after_transfer = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let drops_after_transfer = byte_drops.load(Ordering::SeqCst);
     drop(source);
-    let drops_after_source_drop = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let drops_after_source_drop = byte_drops.load(Ordering::SeqCst);
     drop(destination);
-    let drops_after_destination_drop = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let drops_after_destination_drop = byte_drops.load(Ordering::SeqCst);
 
     for entity in scheduled_handles.iter().copied().step_by(2) {
         assert!(world.despawn(entity), "expected a live spawned entity");
@@ -226,9 +230,11 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     let mut survivor_handles = Vec::new();
     world.query_each::<Entity, With<OwnershipZst>>(|entity| survivor_handles.push(entity));
     survivor_handles.sort_unstable();
-    let drops_after_partial_despawn = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let drops_after_partial_despawn =
+        byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
     drop(world);
-    let final_drops = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
+    let final_drops =
+        byte_drops.load(Ordering::SeqCst) + OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
 
     let observation = OwnershipObservation {
         scheduled_alive,

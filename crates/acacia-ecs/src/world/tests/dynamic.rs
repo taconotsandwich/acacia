@@ -1,226 +1,166 @@
+use std::alloc::Layout;
+
+use acacia_core::{CloneFn, DropFn};
+
 use super::*;
+
+fn register_dynamic_u32(world: &mut World, name: &'static str) -> ComponentTypeId {
+    let id = ComponentTypeId::next_dynamic();
+    world
+        .component_registry_mut()
+        .register_by_id(id, Layout::new::<u32>(), None, None, name);
+    id
+}
+
+fn read_dynamic_u32(world: &World, entity: Entity, id: ComponentTypeId) -> u32 {
+    let pointer = world
+        .get_component_ptr_by_id(entity, id)
+        .expect("dynamic component");
+    unsafe { *pointer.cast::<u32>() }
+}
 
 #[test]
 fn test_add_component_by_id_success() {
-    let mut world = world_with_components();
+    let mut world = World::new();
     let e = world.spawn();
-    let pos = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
-    let type_id = ComponentTypeId::of::<Position>();
-    let result = unsafe {
-        world.add_component_by_id(
-            e,
-            type_id,
-            &pos as *const Position as *const u8,
-            std::mem::size_of::<Position>(),
-        )
-    };
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
+    let result = world.add_component_by_id(e, type_id, &42u32.to_ne_bytes());
     assert!(result.is_ok());
-    assert_eq!(world.get_component::<Position>(e), Some(&pos));
+    assert_eq!(read_dynamic_u32(&world, e, type_id), 42);
 }
 
 #[test]
 fn test_add_component_by_id_overwrite() {
-    let mut world = world_with_components();
+    let mut world = World::new();
     let e = world.spawn();
-    let type_id = ComponentTypeId::of::<Position>();
-    let first = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
-    let second = Position {
-        x: 9.0,
-        y: 8.0,
-        z: 7.0,
-    };
-    unsafe {
-        world
-            .add_component_by_id(
-                e,
-                type_id,
-                &first as *const Position as *const u8,
-                std::mem::size_of::<Position>(),
-            )
-            .unwrap();
-        world
-            .add_component_by_id(
-                e,
-                type_id,
-                &second as *const Position as *const u8,
-                std::mem::size_of::<Position>(),
-            )
-            .unwrap();
-    }
-    assert_eq!(world.get_component::<Position>(e), Some(&second));
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
+    world
+        .add_component_by_id(e, type_id, &1u32.to_ne_bytes())
+        .unwrap();
+    world
+        .add_component_by_id(e, type_id, &9u32.to_ne_bytes())
+        .unwrap();
+    assert_eq!(read_dynamic_u32(&world, e, type_id), 9);
 }
 
 #[test]
 fn test_add_component_by_id_dead_entity() {
-    let mut world = world_with_components();
+    let mut world = World::new();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e = world.spawn();
     world.despawn(e);
-    let type_id = ComponentTypeId::of::<Position>();
-    let pos = Position {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let result = unsafe {
-        world.add_component_by_id(
-            e,
-            type_id,
-            &pos as *const Position as *const u8,
-            std::mem::size_of::<Position>(),
-        )
-    };
-    assert!(result.is_err());
+    assert_eq!(
+        world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
+        Err("entity is dead")
+    );
 }
 
 #[test]
 fn test_add_component_by_id_unregistered_type() {
     let mut world = World::new();
     let e = world.spawn();
-    let type_id = ComponentTypeId::of::<Position>();
-    let pos = Position {
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
-    };
-    let result = unsafe {
-        world.add_component_by_id(
-            e,
-            type_id,
-            &pos as *const Position as *const u8,
-            std::mem::size_of::<Position>(),
-        )
-    };
-    assert!(result.is_err());
+    let type_id = ComponentTypeId::next_dynamic();
+    assert_eq!(
+        world.add_component_by_id(e, type_id, &0u32.to_ne_bytes()),
+        Err("component type not registered")
+    );
 }
 
 #[test]
 fn test_add_component_by_id_wrong_size() {
-    let mut world = world_with_components();
+    let mut world = World::new();
     let e = world.spawn();
-    let type_id = ComponentTypeId::of::<Position>();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let buf = [0u8; 1];
-    let result = unsafe { world.add_component_by_id(e, type_id, buf.as_ptr(), buf.len()) };
-    assert!(result.is_err());
+    assert_eq!(
+        world.add_component_by_id(e, type_id, &buf),
+        Err("data size mismatch")
+    );
+}
+
+#[test]
+fn test_add_component_by_id_typed_id() {
+    let mut world = world_with_components();
+    let entity = world.spawn();
+    let type_id = ComponentTypeId::of::<Position>();
+    assert_eq!(
+        world.add_component_by_id(entity, type_id, &[0; std::mem::size_of::<Position>()]),
+        Err("component is not byte accessible")
+    );
+    assert!(world.get_component::<Position>(entity).is_none());
 }
 
 #[test]
 fn add_components_by_id_uses_one_structural_transition() {
-    let mut world = world_with_components();
+    let mut world = World::new();
     let entity = world.spawn();
-    let position = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
-    let velocity = Velocity {
-        x: 4.0,
-        y: 5.0,
-        z: 6.0,
-    };
+    let first = register_dynamic_u32(&mut world, "First");
+    let second = register_dynamic_u32(&mut world, "Second");
     let before = world.structural_epoch();
-    let components = [
-        (
-            ComponentTypeId::of::<Position>(),
-            &position as *const Position as *const u8,
-            std::mem::size_of::<Position>(),
-        ),
-        (
-            ComponentTypeId::of::<Velocity>(),
-            &velocity as *const Velocity as *const u8,
-            std::mem::size_of::<Velocity>(),
-        ),
+    let components = [(first, 1u32.to_ne_bytes()), (second, 2u32.to_ne_bytes())];
+    let refs = [
+        (first, components[0].1.as_slice()),
+        (second, components[1].1.as_slice()),
     ];
-
-    unsafe {
-        world
-            .add_components_by_id(entity, &components)
-            .expect("validated component batch");
-    }
+    world.add_components_by_id(entity, &refs).unwrap();
 
     assert_eq!(world.structural_epoch(), before + 1);
-    assert_eq!(world.get_component::<Position>(entity), Some(&position));
-    assert_eq!(world.get_component::<Velocity>(entity), Some(&velocity));
+    assert_eq!(read_dynamic_u32(&world, entity, first), 1);
+    assert_eq!(read_dynamic_u32(&world, entity, second), 2);
 }
 
 #[test]
 fn add_components_by_id_validation_is_atomic() {
     let mut world = world_with_components();
     let entity = world.spawn();
-    let position = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
-    let velocity = Velocity {
-        x: 4.0,
-        y: 5.0,
-        z: 6.0,
-    };
+    let dynamic = register_dynamic_u32(&mut world, "Dynamic");
+    let typed = ComponentTypeId::of::<Position>();
+    let dynamic_bytes = 1u32.to_ne_bytes();
+    let typed_bytes = [0; std::mem::size_of::<Position>()];
     let components = [
-        (
-            ComponentTypeId::of::<Position>(),
-            &position as *const Position as *const u8,
-            std::mem::size_of::<Position>(),
-        ),
-        (
-            ComponentTypeId::of::<Velocity>(),
-            &velocity as *const Velocity as *const u8,
-            1,
-        ),
+        (dynamic, dynamic_bytes.as_slice()),
+        (typed, typed_bytes.as_slice()),
     ];
-
-    let result = unsafe { world.add_components_by_id(entity, &components) };
-
-    assert_eq!(result, Err("data size mismatch"));
+    assert_eq!(
+        world.add_components_by_id(entity, &components),
+        Err("component is not byte accessible")
+    );
+    assert!(!world.has_component_by_id(entity, dynamic));
     assert!(world.get_component::<Position>(entity).is_none());
-    assert!(world.get_component::<Velocity>(entity).is_none());
 }
 
 #[test]
 fn add_components_by_id_rejects_duplicate_types_before_mutation() {
     let mut world = world_with_components();
     let entity = world.spawn();
-    let position = Position {
-        x: 1.0,
-        y: 2.0,
-        z: 3.0,
-    };
-    let descriptor = (
-        ComponentTypeId::of::<Position>(),
-        &position as *const Position as *const u8,
-        std::mem::size_of::<Position>(),
-    );
-
-    let result = unsafe { world.add_components_by_id(entity, &[descriptor, descriptor]) };
+    let id = register_dynamic_u32(&mut world, "Dynamic");
+    let bytes = 1u32.to_ne_bytes();
+    let descriptor = (id, bytes.as_slice());
+    let result = world.add_components_by_id(entity, &[descriptor, descriptor]);
 
     assert_eq!(result, Err("component type appears more than once"));
-    assert!(world.get_component::<Position>(entity).is_none());
+    assert!(!world.has_component_by_id(entity, id));
 }
 
 #[test]
 fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
-    use std::mem::ManuallyDrop;
     use std::panic::{catch_unwind, AssertUnwindSafe};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    struct DropTracked(Arc<AtomicUsize>);
-
-    impl Drop for DropTracked {
-        fn drop(&mut self) {
-            self.0.fetch_add(1, Ordering::SeqCst);
-        }
-    }
-
     let mut world = World::new();
-    let type_id = world.register_component::<DropTracked>("DropTracked");
+    let type_id = ComponentTypeId::next_dynamic();
+    let drops = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&drops);
+    let drop_fn = DropFn::new(Layout::new::<u32>(), move |_| {
+        counter.fetch_add(1, Ordering::SeqCst);
+    });
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::new::<u32>(),
+        Some(drop_fn),
+        None,
+        "DropTracked",
+    );
     world.on_add(
         type_id,
         ComponentHook {
@@ -229,21 +169,15 @@ fn add_components_by_id_keeps_single_ownership_when_add_hook_unwinds() {
         },
     );
     let entity = world.spawn();
-    let drops = Arc::new(AtomicUsize::new(0));
-    let source = ManuallyDrop::new(DropTracked(drops.clone()));
-    let descriptor = [(
-        type_id,
-        (&*source as *const DropTracked).cast::<u8>(),
-        std::mem::size_of::<DropTracked>(),
-    )];
-
-    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
+    let bytes = 7u32.to_ne_bytes();
+    let descriptor = [(type_id, bytes.as_slice())];
+    let result = catch_unwind(AssertUnwindSafe(|| {
         world.add_components_by_id(entity, &descriptor)
     }));
 
     assert!(result.is_err());
     assert_eq!(drops.load(Ordering::SeqCst), 0);
-    assert!(world.remove_component::<DropTracked>(entity));
+    assert_eq!(world.remove_component_by_id(entity, type_id), Ok(true));
     assert_eq!(drops.load(Ordering::SeqCst), 1);
 }
 
@@ -283,16 +217,7 @@ fn test_remove_component_by_id_success() {
         y: 2.0,
         z: 3.0,
     };
-    unsafe {
-        world
-            .add_component_by_id(
-                e,
-                type_id,
-                &pos as *const Position as *const u8,
-                std::mem::size_of::<Position>(),
-            )
-            .unwrap();
-    }
+    world.add_component(e, pos);
     let result = world.remove_component_by_id(e, type_id);
     assert_eq!(result, Ok(true));
     assert!(world.get_component::<Position>(e).is_none());
@@ -478,7 +403,12 @@ fn iter_component_by_id_dynamic_registration() {
         comp_id,
         Layout::new::<TestBlob>(),
         None,
-        acacia_core::ComponentInfo::of_clone::<TestBlob>("TestBlob").clone_fn,
+        Some(CloneFn::new(
+            Layout::new::<TestBlob>(),
+            |source, destination| {
+                destination.copy_from_slice(source);
+            },
+        )),
         "TestBlob",
     );
 
@@ -489,16 +419,11 @@ fn iter_component_by_id_dynamic_registration() {
         flag: 1,
         _pad: [0; 7],
     };
-    unsafe {
-        world
-            .add_component_by_id(
-                e,
-                comp_id,
-                &blob as *const TestBlob as *const u8,
-                std::mem::size_of::<TestBlob>(),
-            )
-            .unwrap();
-    }
+    let mut bytes = [0u8; std::mem::size_of::<TestBlob>()];
+    bytes[..8].copy_from_slice(&blob.a.to_ne_bytes());
+    bytes[8..16].copy_from_slice(&blob.b.to_ne_bytes());
+    bytes[16] = blob.flag;
+    world.add_component_by_id(e, comp_id, &bytes).unwrap();
 
     let table = world
         .archetypes()
