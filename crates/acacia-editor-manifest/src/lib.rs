@@ -31,11 +31,10 @@ use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
 #[cfg(feature = "editor-package-acacia-light2d")]
 use acacia_light2d::LightPlugin2D;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-use acacia_navigation::NavigationPlugin;
+#[cfg(feature = "editor-package-acacia-navigation2d")]
+use acacia_navigation2d::NavigationPlugin2D;
+#[cfg(feature = "editor-package-acacia-navigation3d")]
+use acacia_navigation3d::NavigationPlugin3D;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 #[cfg(feature = "editor-package-acacia-physics2d")]
 use acacia_physics2d_rapier::PhysicsPlugin2D;
@@ -94,12 +93,10 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Heightmap terrain (Terrain).
     #[cfg(feature = "editor-package-acacia-terrain")]
     app.add_plugin(TerrainPlugin);
-    // Navigation (NavMeshSurface3D / Agent3D / Obstacle3D / AreaModifier / OffMeshLink).
-    #[cfg(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    ))]
-    app.add_plugin(NavigationPlugin);
+    #[cfg(feature = "editor-package-acacia-navigation2d")]
+    app.add_plugin(NavigationPlugin2D);
+    #[cfg(feature = "editor-package-acacia-navigation3d")]
+    app.add_plugin(NavigationPlugin3D);
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here

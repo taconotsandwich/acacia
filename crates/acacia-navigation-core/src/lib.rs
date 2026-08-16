@@ -50,14 +50,17 @@ pub use path::NavPath3D;
 pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use runtime::{
-    install_navigation_runtime, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET,
-    NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+    install_navigation_runtime, NavigationPluginError, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET,
+    NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
 };
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{
     read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
 };
-pub use systems::{apply_config_area_costs_system, nav_debug_draw, update_nav_mesh_obstacles};
+pub use systems::{
+    apply_config_area_costs_system, nav_debug_draw, update_nav_mesh_obstacles,
+    NavigationObstacleObservations,
+};
 pub use tiled::{
     read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
     TiledNavMeshQuery, TiledPoly,

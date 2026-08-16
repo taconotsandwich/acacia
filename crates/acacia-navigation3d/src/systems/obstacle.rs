@@ -4,13 +4,13 @@ use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D};
 use acacia_navigation_core::obstacle::ObservedNavigationObstacle;
+use acacia_navigation_core::NavigationObstacleObservations;
 use glam::{Vec2, Vec3};
 
 pub use acacia_navigation_core::systems::update_nav_mesh_obstacles;
 
 use crate::components::NavMeshObstacle3D;
 use crate::obstacle::{obstacle_footprint, ObstacleShape3D, ObstacleVolume};
-use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
 pub type ObstacleQuery3D<'w> = Query<
@@ -61,18 +61,14 @@ impl ObservedNavigationObstacle for ObservedObstacle3D {
     }
 }
 
-/// Collect 3D obstacles, refresh their RVO walls, and apply shared carving.
+/// Collect 3D obstacles and queue them for the shared carving pass.
 pub fn nav_mesh_obstacle_system(
     obstacles: ObstacleQuery3D<'_>,
-    mut nav_world: ResMut<NavigationWorld>,
+    mut observations: ResMut<NavigationObstacleObservations>,
     mut rvo: ResMut<RvoSimulation>,
 ) {
     let observed = collect_nav_mesh_obstacles_3d(obstacles, &mut rvo);
-    let observations = observed
-        .iter()
-        .map(|obstacle| obstacle as &dyn ObservedNavigationObstacle)
-        .collect::<Vec<_>>();
-    update_nav_mesh_obstacles(&observations, &mut nav_world);
+    observations.append(observed);
 }
 
 /// Collect 3D obstacle state and refresh its RVO wall segments.

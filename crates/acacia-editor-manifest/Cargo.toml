@@ -120,12 +120,12 @@ editor-package-acacia-timeline = [
 ]
 editor-package-acacia-camera = []
 editor-package-acacia-navigation2d = [
-    "dep:acacia-navigation",
-    "acacia-navigation/authoring",
+    "dep:acacia-navigation2d",
+    "acacia-navigation2d/authoring",
 ]
 editor-package-acacia-navigation3d = [
-    "dep:acacia-navigation",
-    "acacia-navigation/authoring",
+    "dep:acacia-navigation3d",
+    "acacia-navigation3d/authoring",
 ]
 editor-package-acacia-storage = []
 editor-package-acacia-behavior = []
@@ -173,7 +173,8 @@ acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-cloth = { path = "../acacia-cloth", optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-light2d = { path = "../acacia-light2d", optional = true }
-acacia-navigation = { path = "../acacia-navigation", features = ["authoring"], optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }

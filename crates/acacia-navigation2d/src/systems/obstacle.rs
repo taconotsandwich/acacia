@@ -1,10 +1,11 @@
 use acacia_core::Entity;
-use acacia_ecs::system::param::Query;
+use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::{Active, GlobalTransform2D};
 use acacia_navigation_core::obstacle::{
     circle_footprint, rounded_box_footprint, ObservedNavigationObstacle, ObstacleVolume,
 };
 use acacia_navigation_core::rvo::RvoSimulation;
+use acacia_navigation_core::NavigationObstacleObservations;
 use glam::{Vec2, Vec3};
 
 use crate::{NavMeshObstacle2D, ObstacleShape2D};
@@ -23,6 +24,16 @@ pub struct ObservedObstacle2D {
     entity: Entity,
     obstacle: NavMeshObstacle2D,
     position: Vec2,
+}
+
+/// Collect 2D obstacles and queue them for the shared carving pass.
+pub fn nav_mesh_obstacle_system(
+    obstacles: ObstacleQuery2D<'_>,
+    mut observations: ResMut<NavigationObstacleObservations>,
+    mut rvo: ResMut<RvoSimulation>,
+) {
+    let observed = collect_nav_mesh_obstacles_2d(obstacles, &mut rvo);
+    observations.append(observed);
 }
 
 impl ObservedObstacle2D {

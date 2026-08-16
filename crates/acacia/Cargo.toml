@@ -39,7 +39,8 @@ acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
 acacia-material = { path = "../acacia-material", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", optional = true }
 acacia-net = { path = "../acacia-net", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
@@ -195,7 +196,7 @@ acacia-camera = [
 ]
 acacia-navigation2d = [
     "acacia-core",
-    "dep:acacia-navigation",
+    "dep:acacia-navigation2d",
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
@@ -205,7 +206,7 @@ acacia-navigation2d = [
 ]
 acacia-navigation3d = [
     "acacia-core",
-    "dep:acacia-navigation",
+    "dep:acacia-navigation3d",
     "acacia-app/dimension-3d",
     "acacia-ecs/dimension-3d",
     "acacia-node/dimension-3d",

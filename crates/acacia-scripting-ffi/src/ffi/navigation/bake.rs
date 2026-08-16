@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation::bake::{NavMeshBakeSettings, TiledBakeOutput};
-use acacia_navigation::TileCoord;
+use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput};
+use acacia_navigation_core::TileCoord;
 
 use super::{ERROR_INVALID_ARG, TRUNCATED};
 

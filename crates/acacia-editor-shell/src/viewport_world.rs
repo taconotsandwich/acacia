@@ -6,7 +6,10 @@ mod assets;
 mod authored_renderer;
 #[path = "viewport_world/canonicalize.rs"]
 mod canonicalize;
-#[cfg(feature = "editor-package-acacia-navigation3d")]
+#[cfg(any(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 #[path = "viewport_world/navigation.rs"]
 mod navigation;
 #[path = "viewport_world/pipeline.rs"]

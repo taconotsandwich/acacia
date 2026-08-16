@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use acacia_navigation::NavMeshQuery;
+use acacia_navigation_core::NavMeshQuery;
 
 use crate::scenario::reviewed_navigation::oracle::{
     observe_public_query, qualify_reviewed_graph, reviewed_two_route_mesh,

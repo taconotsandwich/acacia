@@ -8,7 +8,7 @@ use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation3d::{
-    NavBvh, NavMeshAgent3D, NavigationPlugin, NavigationWorld, OffMeshLink, OffMeshLinkTraversal,
+    NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld, OffMeshLink, OffMeshLinkTraversal,
 };
 use glam::{Quat, Vec3};
 
@@ -89,7 +89,7 @@ fn make_test_app() -> App {
         delta_secs: FIXED_DT,
         in_fixed_update: false,
     });
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     app
 }
 

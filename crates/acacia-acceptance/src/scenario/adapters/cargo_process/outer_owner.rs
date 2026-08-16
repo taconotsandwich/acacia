@@ -39,14 +39,14 @@ impl RetainedOuterProcessOwner {
                 linux_parent_pid,
                 linux_owner_is_acacia_dev,
             )?;
-            return Ok(Self {
+            Ok(Self {
                 boundary,
                 token,
                 validate_runtime: true,
                 process_pid,
                 process_group,
                 marker_owner_pid,
-            });
+            })
         }
         #[cfg(not(target_os = "linux"))]
         {

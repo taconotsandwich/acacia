@@ -10,8 +10,8 @@ pub(super) fn bake(
         feature = "editor-package-acacia-navigation3d"
     ))]
     {
-        use acacia_navigation::agent_type::AgentType;
-        use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
+        use acacia_navigation_core::agent_type::AgentType;
+        use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
         use glam::Vec3;
 
         if vertices.is_empty() || indices.is_empty() {

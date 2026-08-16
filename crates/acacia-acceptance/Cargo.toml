@@ -30,7 +30,7 @@ acacia-input = { path = "../acacia-input", default-features = false, features = 
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
-acacia-navigation = { path = "../acacia-navigation" }
+acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }

@@ -37,10 +37,16 @@ tokio = { workspace = true, default-features = false, features = ["rt", "sync", 
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+criterion.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
+
+[[bench]]
+name = "navigation_hot_paths"
+harness = false
 
 [[test]]
 name = "ffi"

@@ -1,6 +1,7 @@
+use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::system::param::Query;
-use acacia_ecs::{Active, LocalTransform2D};
+use acacia_ecs::system::param::{Query, Res};
+use acacia_ecs::{Active, FixedTimestep, LocalTransform2D};
 use acacia_navigation_core::rvo::RvoSimulation;
 use glam::Vec2;
 
@@ -15,6 +16,23 @@ pub type RvoAgentQuery2D<'w> = Query<
     ),
     Active,
 >;
+
+/// Integrate 2D transforms after the shared RVO simulation step.
+pub fn rvo_system(
+    agents: RvoAgentQuery2D<'_>,
+    rvo: Res<RvoSimulation>,
+    time: Res<Time>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
+) {
+    let dt = fixed_timestep
+        .as_ref()
+        .map(|timestep| timestep.fixed_delta_secs)
+        .filter(|delta| *delta > 0.0)
+        .unwrap_or_else(|| time.delta_secs())
+        .max(0.0);
+
+    integrate_rvo_agents_2d(agents, &rvo, dt);
+}
 
 pub fn integrate_rvo_agents_2d(mut agents: RvoAgentQuery2D<'_>, rvo: &RvoSimulation, dt: f32) {
     for (entity, agent, transform) in agents.iter_mut() {

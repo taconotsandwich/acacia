@@ -2,15 +2,15 @@ use std::sync::Arc;
 
 use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_core::Entity;
-use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::bake::{
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::bake::{
     rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings,
 };
-use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::obstacle::{ObstacleShape3D, ObstacleVolume};
-use acacia_navigation::query::NavMeshQuery;
-use acacia_navigation::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::{
+use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::obstacle::{ObstacleShape3D, ObstacleVolume};
+use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation_core::{
     AgentType, NavBvh, NavMeshBuilder, NavigationWorld, RvoAgentParams, RvoSimulation,
 };
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
@@ -334,6 +334,9 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
+    if !std::env::args().any(|argument| argument == "--bench") {
+        return;
+    }
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["3d-minimal"])
         .expect("3d-minimal sample must be valid before navigation benchmarks run");
     let sample_seed = samples.workload_seed("3d-minimal").unwrap();

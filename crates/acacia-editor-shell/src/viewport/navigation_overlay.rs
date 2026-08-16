@@ -21,7 +21,7 @@ impl ViewportRenderer {
             if let Some(config) = self
                 .app
                 .world
-                .get_resource_mut::<acacia_navigation::NavDebugConfig>()
+                .get_resource_mut::<acacia_navigation_core::NavDebugConfig>()
             {
                 config.enabled = enabled;
             }

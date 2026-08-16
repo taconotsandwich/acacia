@@ -1,16 +1,57 @@
 //! Shared dynamic-obstacle reset and carving coordination.
 
-use acacia_core::Entity;
-use acacia_ecs::system::param::ResMut;
+use acacia_core::{Entity, Resource};
+use acacia_ecs::system::param::{Res, ResMut};
 
 use crate::obstacle::{ObservedNavigationObstacle, ObstacleVolume};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
 
-/// Clear static RVO walls before dimension-owned obstacle collectors rebuild
-/// them for the current tick.
-pub fn reset_navigation_obstacles_system(mut rvo: ResMut<RvoSimulation>) {
+/// Owned observations accumulated by every installed dimension for one tick.
+#[derive(Default)]
+pub struct NavigationObstacleObservations {
+    obstacles: Vec<Box<dyn ObservedNavigationObstacle + Send + Sync>>,
+}
+
+impl Resource for NavigationObstacleObservations {}
+
+impl NavigationObstacleObservations {
+    pub fn append<T>(&mut self, obstacles: Vec<T>)
+    where
+        T: ObservedNavigationObstacle + Send + Sync + 'static,
+    {
+        self.obstacles.extend(obstacles.into_iter().map(|obstacle| {
+            Box::new(obstacle) as Box<dyn ObservedNavigationObstacle + Send + Sync>
+        }));
+    }
+
+    fn clear(&mut self) {
+        self.obstacles.clear();
+    }
+
+    fn as_refs(&self) -> Vec<&dyn ObservedNavigationObstacle> {
+        self.obstacles
+            .iter()
+            .map(|obstacle| obstacle.as_ref() as &dyn ObservedNavigationObstacle)
+            .collect()
+    }
+}
+
+/// Clear the previous tick before dimension-owned obstacle collectors rebuild it.
+pub fn reset_navigation_obstacles_system(
+    mut observations: ResMut<NavigationObstacleObservations>,
+    mut rvo: ResMut<RvoSimulation>,
+) {
+    observations.clear();
     rvo.clear_static_obstacles();
+}
+
+/// Apply every installed dimension's observations in one carving pass.
+pub fn apply_navigation_obstacles_system(
+    observations: Res<NavigationObstacleObservations>,
+    mut nav_world: ResMut<NavigationWorld>,
+) {
+    update_nav_mesh_obstacles(&observations.as_refs(), &mut nav_world);
 }
 
 /// Apply movement invalidation and carving for observations from any dimension.

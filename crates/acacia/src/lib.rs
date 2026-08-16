@@ -83,9 +83,9 @@ pub use acacia_collections as collections;
 #[cfg(feature = "acacia-http")]
 pub use acacia_http as http;
 #[cfg(feature = "acacia-navigation2d")]
-pub use acacia_navigation as navigation2d;
+pub use acacia_navigation2d as navigation2d;
 #[cfg(feature = "acacia-navigation3d")]
-pub use acacia_navigation as navigation3d;
+pub use acacia_navigation3d as navigation3d;
 #[cfg(feature = "acacia-net")]
 pub use acacia_net as net;
 #[cfg(feature = "acacia-storage")]

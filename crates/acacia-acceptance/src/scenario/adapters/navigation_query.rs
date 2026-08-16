@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_navigation::{NavMesh, NavMeshQuery};
+use acacia_navigation_core::{NavMesh, NavMeshQuery};
 
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,

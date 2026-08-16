@@ -1,11 +1,11 @@
-//! FFI surface for [`acacia_navigation::bake::NavMeshBuilder`]. Lets C#
+//! FFI surface for [`acacia_navigation_core::bake::NavMeshBuilder`]. Lets C#
 //! callers stage non-trivial bake input (multiple surfaces, obstacles, area
 //! modifiers, off-mesh links) and then drive the existing
 //! [`NavMeshBuilder::bake`] / [`NavMeshBuilder::bake_tiled`] pipelines.
 //!
 //! Builder instances are tracked in a process-global registry keyed by an
 //! opaque non-zero `u64` handle, mirroring the tiled-navmesh
-//! handle-registry convention in `acacia_navigation::ffi`. The
+//! handle-registry convention in `acacia_navigation_core::ffi`. The
 //! registry uses a [`Mutex`]; lookups are short-lived so contention is
 //! negligible. Each entry owns the builder by value -- builders are cheap
 //! enough that `Clone` is acceptable, but the C# side never sees the

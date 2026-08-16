@@ -43,7 +43,10 @@ pub use node_descriptors::{
 pub use obstacle::{ObstacleShape3D, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
-pub use plugin::{NavigationPlugin, NavigationPluginError};
+pub use plugin::{
+    register_navigation3d_components, register_navigation3d_node_descriptors, NavigationPlugin3D,
+    NavigationPluginError,
+};
 pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
 pub use resources::{bake_all_from_world, NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};

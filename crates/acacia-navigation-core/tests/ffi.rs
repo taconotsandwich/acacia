@@ -23,7 +23,7 @@ mod world;
 fn domain_table_registers_every_no_mangle_export() {
     let source_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let unregistered = unregistered_domain_ffi_exports(&source_root, &DOMAIN_FFI_EXPORTS)
-        .expect("the acacia-navigation sources are readable");
+        .expect("the acacia-navigation-core sources are readable");
     assert!(
         unregistered.is_empty(),
         "unregistered navigation FFI exports: {unregistered:?}"

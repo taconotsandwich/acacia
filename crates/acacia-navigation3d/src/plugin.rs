@@ -8,6 +8,8 @@ use acacia_navigation_core::{
 };
 use acacia_node::NodeComponentRegistry;
 
+pub use acacia_navigation_core::NavigationPluginError;
+
 use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};
 use crate::node_descriptors::{
     register_nav_mesh_agent_3d_descriptor, register_nav_mesh_area_modifier_descriptor,
@@ -19,19 +21,10 @@ use crate::systems::{
     nav_debug_draw_3d, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system,
 };
 
-/// Errors reported while installing 3D navigation descriptors.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum NavigationPluginError {
-    #[error(
-        "NodeComponentRegistry is missing; add NodePlugin before NavigationPlugin to enable navigation component serialization"
-    )]
-    MissingNodeComponentRegistry,
-}
-
 struct Navigation3DSystemsRegistered;
 
 /// Engine plugin that installs the 3D navigation runtime.
-pub struct NavigationPlugin;
+pub struct NavigationPlugin3D;
 
 /// Register every 3D navigation component with the ECS world.
 pub fn register_navigation3d_components(app: &mut App) {
@@ -55,7 +48,7 @@ pub fn register_navigation3d_node_descriptors(registry: &mut NodeComponentRegist
     register_off_mesh_link_descriptor(registry);
 }
 
-impl NavigationPlugin {
+impl NavigationPlugin3D {
     pub fn try_register_node_components(app: &mut App) -> Result<(), NavigationPluginError> {
         if app.world.get_resource::<NodeComponentRegistry>().is_none() {
             app.world.insert_resource(NodeComponentRegistry::new());
@@ -69,7 +62,7 @@ impl NavigationPlugin {
     }
 }
 
-impl Plugin for NavigationPlugin {
+impl Plugin for NavigationPlugin3D {
     fn build(&self, app: &mut App) {
         if !app
             .schedule

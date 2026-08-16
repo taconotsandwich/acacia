@@ -10,6 +10,7 @@ authoring = [
     "acacia-api-desc/authoring",
     "acacia-app/authoring",
     "acacia-binary/authoring",
+    "acacia-navigation-core/authoring",
     "acacia-node/authoring",
     "dep:serde_json",
 ]
@@ -32,6 +33,10 @@ glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, optional = true }
 smallvec = { workspace = true, features = ["serde"] }
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-navigation3d = { path = "../acacia-navigation3d" }
 
 [[test]]
 name = "ffi"

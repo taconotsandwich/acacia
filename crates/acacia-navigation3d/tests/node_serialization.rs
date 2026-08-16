@@ -6,7 +6,7 @@ use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin, ObstacleShape3D,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationPlugin3D, ObstacleShape3D,
     OffMeshLink,
 };
 use acacia_node::{
@@ -19,7 +19,7 @@ use uuid::Uuid;
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     app
 }
 

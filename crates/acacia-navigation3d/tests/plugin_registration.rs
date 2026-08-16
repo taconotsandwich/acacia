@@ -1,4 +1,4 @@
-//! NavigationPlugin integration tests: verifies resource installation,
+//! NavigationPlugin3D integration tests: verifies resource installation,
 //! component registration, and that the three foundation systems are scheduled
 //! without panicking. Set-ordering introspection is not exposed by the
 //! schedule, so we verify ordering indirectly by running `app.update()`
@@ -7,7 +7,7 @@
 use acacia_app::App;
 use acacia_core::ComponentTypeId;
 use acacia_navigation3d::{
-    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationConfig, NavigationPlugin,
+    NavMeshAgent3D, NavMeshObstacle3D, NavMeshSurface3D, NavigationConfig, NavigationPlugin3D,
     NavigationWorld, OffMeshLink, OffMeshLinkTraversal, RvoSimulation,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -16,7 +16,7 @@ fn make_app() -> App {
     let mut app = App::new();
     // Time is required because the foundation systems take `Res<Time>`.
     app.add_resource(acacia_app::Time::new());
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     app
 }
 
@@ -123,13 +123,13 @@ fn plugin_registers_off_mesh_link_event() {
 
 #[test]
 fn plugin_registers_navigation_node_descriptors() {
-    // NavigationPlugin must register descriptors with the NodeComponentRegistry
-    // when it is available. The order NodePlugin -> NavigationPlugin and the
+    // NavigationPlugin3D must register descriptors with the NodeComponentRegistry
+    // when it is available. The order NodePlugin -> NavigationPlugin3D and the
     // reverse must both work (the plugin lazily creates the registry).
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
     app.add_plugin(NodePlugin);
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     let registry = app.world.resource::<NodeComponentRegistry>();
     for name in [
         "NavMeshSurface3D",
@@ -146,15 +146,15 @@ fn plugin_registers_navigation_node_descriptors() {
 
 #[test]
 fn navigation_plugin_lazily_creates_node_registry() {
-    // Adding NavigationPlugin without NodePlugin must still register
-    // descriptors (NavigationPlugin creates the registry on demand, mirroring
+    // Adding NavigationPlugin3D without NodePlugin must still register
+    // descriptors (NavigationPlugin3D creates the registry on demand, mirroring
     // the physics-plugin convention).
     let mut app = App::new();
     app.add_resource(acacia_app::Time::new());
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     let registry = app
         .world
         .get_resource::<NodeComponentRegistry>()
-        .expect("NavigationPlugin should create NodeComponentRegistry lazily");
+        .expect("NavigationPlugin3D should create NodeComponentRegistry lazily");
     assert!(registry.get_by_name("NavMeshAgent3D").is_some());
 }

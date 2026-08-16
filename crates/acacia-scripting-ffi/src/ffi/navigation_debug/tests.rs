@@ -1,7 +1,7 @@
 use acacia_ecs::World;
-use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::{
     NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavigationWorld,
 };
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};

@@ -1,6 +1,6 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
-use acacia_navigation::{
+use acacia_navigation_core::{
     navmesh::{NavMesh, NavMeshPolygon},
     query::NavMeshQuery,
     NavBvh,

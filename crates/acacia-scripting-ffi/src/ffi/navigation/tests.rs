@@ -2,9 +2,11 @@ use std::time::{Duration, Instant};
 
 use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform2D;
-use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent2D, NavMeshAgent3D, NavigationWorld, PathHandle};
+use acacia_navigation2d::NavMeshAgent2D;
+use acacia_navigation3d::NavMeshAgent3D;
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::{NavBvh, NavigationWorld, PathHandle};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 

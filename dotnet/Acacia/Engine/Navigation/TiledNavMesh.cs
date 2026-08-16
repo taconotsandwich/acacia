@@ -411,7 +411,7 @@ public sealed class TiledNavMesh : IDisposable
 
 /// <summary>
 /// Negative status codes returned by the <c>acacia_tiled_nav_*</c> FFI.
-/// Mirrors the constants in <c>crates/acacia-navigation/src/ffi.rs</c>.
+/// Mirrors the constants in <c>crates/acacia-navigation-core/src/ffi.rs</c>.
 /// </summary>
 internal static class NavigationErrorCodes
 {
@@ -422,7 +422,7 @@ internal static class NavigationErrorCodes
 
 /// <summary>
 /// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
-/// <c>acacia_navigation::StreamingTickResult</c>: tiles loaded, tiles
+/// <c>acacia_navigation_core::StreamingTickResult</c>: tiles loaded, tiles
 /// unloaded, tiles still pending after the tick, tiles whose load failed
 /// (the source returned an error or the bytes did not decode), and the
 /// budget-conflict signal <see cref="ExcessInRange"/>.
@@ -478,7 +478,7 @@ public readonly struct StreamingTickResult
 /// <summary>
 /// Exponential-backoff retry behaviour applied to transient
 /// <c>TileSource</c> failures. Mirrors
-/// <c>acacia_navigation::TileRetryPolicy</c>.
+/// <c>acacia_navigation_core::TileRetryPolicy</c>.
 /// </summary>
 /// <remarks>
 /// Each failure increments the per-tile attempt counter; while

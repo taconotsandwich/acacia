@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acacia_ecs::{Phase, Res, ResMut, Resource};
-use acacia_navigation::{
+use acacia_navigation_core::{
     NavBvh, NavDebugConfig, NavDebugFlags, NavMesh, NavMeshPolygon, NavigationWorld,
 };
 use acacia_render::ImmediateDrawQueue;
@@ -121,7 +121,7 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     let debug = renderer
         .app
         .world
-        .resource::<acacia_navigation::NavDebugDrawBuffer>();
+        .resource::<acacia_navigation_core::NavDebugDrawBuffer>();
     assert_eq!(debug.triangles.len(), 2);
     assert_eq!(debug.lines.len(), 4);
     let captured = renderer.app.world.resource::<CapturedNavigationQueue>();

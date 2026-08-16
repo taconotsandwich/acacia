@@ -7,7 +7,7 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
-use acacia_navigation::NavigationConfig;
+use acacia_navigation_core::NavigationConfig;
 use acacia_physics2d::PhysicsConfig2D;
 use acacia_physics3d::PhysicsConfig3D;
 use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
@@ -324,9 +324,9 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
-    // NavigationPlugin registers NavigationConfig only in the editor
-    // (crates/acacia-editor-manifest/src/lib.rs); no player registers it, so a
-    // built player of either role could never decode a navigation settings file.
+    // The dimension navigation plugins register NavigationConfig only in editor
+    // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
+    // so a built player of either role could never decode a navigation settings file.
     ProviderOwnedSettings {
         key: <NavigationConfig as SettingsProvider>::KEY,
         client_packages: &[],

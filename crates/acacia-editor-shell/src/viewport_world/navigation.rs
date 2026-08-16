@@ -1,6 +1,10 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::{Phase, Res, ResMut};
-use acacia_navigation::{DebugArc, DebugPoint, NavDebugDrawBuffer, NavigationPlugin};
+#[cfg(feature = "editor-package-acacia-navigation2d")]
+use acacia_navigation2d::NavigationPlugin2D;
+#[cfg(feature = "editor-package-acacia-navigation3d")]
+use acacia_navigation3d::NavigationPlugin3D;
+use acacia_navigation_core::{DebugArc, DebugPoint, NavDebugDrawBuffer};
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
 
@@ -25,7 +29,10 @@ impl Plugin for NavigationEditorOverlayPlugin {
             return;
         }
 
-        app.add_plugin(NavigationPlugin);
+        #[cfg(feature = "editor-package-acacia-navigation2d")]
+        app.add_plugin(NavigationPlugin2D);
+        #[cfg(feature = "editor-package-acacia-navigation3d")]
+        app.add_plugin(NavigationPlugin3D);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "NavigationEditorOverlay",
@@ -146,7 +153,7 @@ fn lifted(position: Vec3) -> [f32; 3] {
 
 #[cfg(test)]
 mod tests {
-    use acacia_navigation::{DebugLine, DebugTri, NavDebugConfig, NavigationWorld};
+    use acacia_navigation_core::{DebugLine, DebugTri, NavDebugConfig, NavigationWorld};
     use acacia_node::NodeComponentRegistry;
     use acacia_render::ImmediateDrawLayer;
 

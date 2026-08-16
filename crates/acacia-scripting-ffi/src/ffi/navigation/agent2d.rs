@@ -1,10 +1,10 @@
 use acacia_ecs::LocalTransform2D;
-use acacia_navigation::NavMeshAgent2D;
+use acacia_navigation2d::NavMeshAgent2D;
 
 use super::*;
 
 unsafe fn write_path2d_into_buffer(
-    path: &acacia_navigation::NavPath3D,
+    path: &acacia_navigation_core::NavPath3D,
     out_waypoints: *mut FfiVec2,
     capacity: u32,
     out_count: *mut u32,

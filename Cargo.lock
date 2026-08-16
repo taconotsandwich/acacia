@@ -43,7 +43,8 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-net",
  "acacia-node",
  "acacia-physics2d",
@@ -88,7 +89,7 @@ dependencies = [
  "acacia-input",
  "acacia-loader",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-net",
  "acacia-node",
  "acacia-paths",
@@ -333,7 +334,9 @@ dependencies = [
  "acacia-light2d",
  "acacia-light3d",
  "acacia-loader",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
@@ -612,7 +615,8 @@ dependencies = [
  "acacia-cloth",
  "acacia-engine-packages",
  "acacia-light2d",
- "acacia-navigation",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -683,7 +687,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-node",
  "acacia-paths",
  "acacia-physics2d",
@@ -753,7 +757,9 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-paths",
  "acacia-physics2d",
@@ -1284,33 +1290,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-navigation"
-version = "0.1.0"
-dependencies = [
- "acacia-api-desc",
- "acacia-app",
- "acacia-benchmark-support",
- "acacia-core",
- "acacia-ecs",
- "acacia-navigation-core",
- "acacia-navigation2d",
- "acacia-navigation3d",
- "acacia-node",
- "criterion",
- "glam 0.30.10",
- "tracing",
-]
-
-[[package]]
 name = "acacia-navigation-core"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
  "acacia-scripting-core",
  "bitflags 2.13.1",
+ "criterion",
  "flume",
  "glam 0.30.10",
  "hashbrown 0.17.1",
@@ -1332,12 +1322,14 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-navigation-core",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-scripting-core",
  "glam 0.30.10",
  "serde",
  "serde_json",
  "smallvec",
+ "tracing",
 ]
 
 [[package]]
@@ -1356,7 +1348,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "thiserror 2.0.19",
  "tracing",
  "uuid",
 ]
@@ -1782,7 +1773,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-net",
  "acacia-node",
  "acacia-physics2d",
@@ -1938,7 +1929,9 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",

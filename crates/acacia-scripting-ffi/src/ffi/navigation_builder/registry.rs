@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation::bake::NavMeshBuilder;
+use acacia_navigation_core::bake::NavMeshBuilder;
 
 /// Process-global registry of active builders, keyed by non-zero `u64`
 /// handle.

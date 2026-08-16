@@ -8,7 +8,7 @@ use acacia_editor::settings_fields::SettingsCategory;
 /// the editable fields.
 ///
 /// Each provider crate is a shell dependency so its `(key, label, schema)` can
-/// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation`
+/// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation-core`
 /// (`NavigationConfig`) are linked solely for their settings categories. Order:
 /// Player first (the most-edited category), then the rest roughly by domain.
 ///
@@ -74,9 +74,9 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
         feature = "editor-package-acacia-navigation3d"
     ))]
     categories.push(SettingsCategory::new(
-        acacia_navigation::NavigationConfig::KEY,
-        acacia_navigation::NavigationConfig::DISPLAY_NAME,
-        acacia_navigation::NavigationConfig::schema(),
+        acacia_navigation_core::NavigationConfig::KEY,
+        acacia_navigation_core::NavigationConfig::DISPLAY_NAME,
+        acacia_navigation_core::NavigationConfig::schema(),
     ));
     categories
 }

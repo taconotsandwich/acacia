@@ -1,5 +1,5 @@
 use acacia_ecs::LocalTransform3D;
-use acacia_navigation::NavMeshAgent3D;
+use acacia_navigation3d::NavMeshAgent3D;
 
 use super::*;
 

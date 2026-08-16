@@ -7,7 +7,7 @@ namespace Acacia.Engine.Navigation;
 /// <summary>
 /// Bitfield selecting which navigation debug visualization layers are drawn
 /// by the editor's nav overlay. Mirrors the Rust
-/// <c>acacia_navigation::NavDebugFlags</c> bitfield. Combine values with
+/// <c>acacia_navigation_core::NavDebugFlags</c> bitfield. Combine values with
 /// <c>|</c>.
 /// </summary>
 [Flags]

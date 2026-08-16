@@ -102,22 +102,21 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
-    // The navigation crate registers all eight descriptors unconditionally under
-    // either dimension package, so a build that decodes them fine only needs one
-    // of the two nav packages enabled (any-of attribution).
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-navigation2d", "acacia-navigation3d"],
+        &["acacia-navigation2d"],
         |registry| {
-            acacia_navigation::register_nav_mesh_surface_3d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_surface_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_agent_3d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_agent_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_obstacle_3d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_obstacle_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_area_modifier_descriptor(registry);
-            acacia_navigation::register_off_mesh_link_descriptor(registry);
+            acacia_navigation2d::register_navigation2d_node_descriptors(registry);
+        },
+    );
+
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &["acacia-navigation3d"],
+        |registry| {
+            acacia_navigation3d::register_navigation3d_node_descriptors(registry);
         },
     );
 
@@ -355,10 +354,8 @@ mod tests {
         assert_eq!(owner_of("Camera3D"), &["acacia-render3d"][..]);
         // The 3D emitter is particles3d only.
         assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);
-        assert_eq!(
-            owner_of("NavMeshAgent3D"),
-            &["acacia-navigation2d", "acacia-navigation3d"][..]
-        );
+        assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
+        assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
         assert_eq!(owner_of("Layers"), &["acacia-core"][..]);
     }
 

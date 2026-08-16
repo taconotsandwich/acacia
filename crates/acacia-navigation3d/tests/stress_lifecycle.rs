@@ -14,7 +14,7 @@ use acacia_navigation3d::area::AREA_WALKABLE;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
 use acacia_navigation3d::{
-    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder, NavigationPlugin, NavigationWorld,
+    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder, NavigationPlugin3D, NavigationWorld,
     RvoSimulation,
 };
 use glam::{Quat, Vec3};
@@ -119,7 +119,7 @@ fn make_app_with_grid() -> App {
         delta_secs: FIXED_DT,
         in_fixed_update: false,
     });
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     let nav = app.world.resource_mut::<NavigationWorld>();
     nav.load_navmesh(0, flat_grid_navmesh(20, 20));
     app
@@ -325,7 +325,7 @@ fn agent_destroyed_mid_path_does_not_leave_dangling_rvo_entry() {
 #[test]
 fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
     // The plugin uses `insert_marker::<NavigationSystemsRegistered>()` (added
-    // by this hardening pass) so a second `add_plugin(NavigationPlugin)` is a
+    // by this hardening pass) so a second `add_plugin(NavigationPlugin3D)` is a
     // no-op for system / event / component registration. Without that guard
     // each system runs twice per tick and the agent doubles its velocity --
     // a silent correctness bug. The assertion below catches it by spawning
@@ -340,8 +340,8 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
         delta_secs: FIXED_DT,
         in_fixed_update: false,
     });
-    app.add_plugin(NavigationPlugin);
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
+    app.add_plugin(NavigationPlugin3D);
     {
         let nav = app.world.resource_mut::<NavigationWorld>();
         nav.load_navmesh(0, flat_grid_navmesh(20, 20));
@@ -375,7 +375,7 @@ fn app_with_navigation_plugin_added_twice_does_not_register_twice() {
 
 #[test]
 fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
-    // NavigationPlugin must lazily create NodeComponentRegistry when it is
+    // NavigationPlugin3D must lazily create NodeComponentRegistry when it is
     // absent. Ticking must not panic.
     let mut app = App::new();
     app.add_resource(Time::new());
@@ -386,7 +386,7 @@ fn app_without_node_plugin_still_runs_navigation_plugin_with_warning() {
         delta_secs: FIXED_DT,
         in_fixed_update: false,
     });
-    app.add_plugin(NavigationPlugin);
+    app.add_plugin(NavigationPlugin3D);
     tick(&mut app, 3);
 }
 

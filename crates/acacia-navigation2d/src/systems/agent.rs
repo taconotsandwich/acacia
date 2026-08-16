@@ -1,9 +1,11 @@
+use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::system::param::Query;
-use acacia_ecs::{Active, GlobalTransform2D};
+use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
 use acacia_navigation_core::path::NavPath3D;
 use acacia_navigation_core::provider::NavigationQueryProvider;
 use acacia_navigation_core::rvo::{RvoAgentParams, RvoSimulation};
+use acacia_navigation_core::NavigationWorld;
 use glam::Vec2;
 
 use crate::NavMeshAgent2D;
@@ -48,6 +50,24 @@ pub type AgentQuery2D<'w> = Query<
     ),
     Active,
 >;
+
+/// Update 2D agent steering before the shared RVO step.
+pub fn nav_mesh_agent_system(
+    agents: AgentQuery2D<'_>,
+    nav_world: Res<NavigationWorld>,
+    mut rvo: ResMut<RvoSimulation>,
+    time: Res<Time>,
+    fixed_timestep: Option<Res<FixedTimestep>>,
+) {
+    let dt = fixed_timestep
+        .as_ref()
+        .map(|timestep| timestep.fixed_delta_secs)
+        .filter(|delta| *delta > 0.0)
+        .unwrap_or_else(|| time.delta_secs())
+        .max(0.0);
+
+    update_nav_mesh_agents_2d(agents, &*nav_world, &mut rvo, dt);
+}
 
 pub fn update_nav_mesh_agents_2d(
     mut agents: AgentQuery2D<'_>,
