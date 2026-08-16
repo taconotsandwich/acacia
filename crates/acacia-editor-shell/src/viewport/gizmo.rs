@@ -204,13 +204,15 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = box_scale;
                     }
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = true;
                     }
                 }
                 None => {
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = false;
                     }
@@ -230,13 +232,15 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = Vec3::splat(scale * 0.16);
                     }
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = true;
                     }
                 }
                 None => {
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = false;
                     }

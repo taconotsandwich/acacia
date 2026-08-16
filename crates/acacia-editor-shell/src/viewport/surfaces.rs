@@ -54,7 +54,11 @@ impl ViewportRenderer {
                     .world
                     .get_component::<LocalTransform3D>(entity)
                     .is_some()
-                || self.app.world.get_component::<MeshFilter3D>(entity).is_some()
+                || self
+                    .app
+                    .world
+                    .get_component::<MeshFilter3D>(entity)
+                    .is_some()
                 || self.app.world.get_component::<Camera3D>(entity).is_some()
         }) || self.has_world_space_canvas3d()
     }
