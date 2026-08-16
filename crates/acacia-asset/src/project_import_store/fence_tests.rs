@@ -1,4 +1,5 @@
 use std::process::{Command, Output};
+use std::sync::{Arc, Barrier};
 
 use super::*;
 use crate::AssetRegistryError;
@@ -34,6 +35,58 @@ fn populated_store_reopens_repeatedly_through_the_authoritative_lock() {
     let second = ProjectImportStore::open(project.path()).expect("second reopen");
 
     assert_eq!(second.generation_sha256(), Some(&first_generation));
+}
+
+#[test]
+fn ordinary_writers_on_different_threads_queue_within_the_process() {
+    let project = tempfile::tempdir().expect("project");
+    let project_root = Arc::new(project.path().to_path_buf());
+    let barrier = Arc::new(Barrier::new(4));
+    let writers = (0..4)
+        .map(|writer_index| {
+            let project_root = Arc::clone(&project_root);
+            let barrier = Arc::clone(&barrier);
+            std::thread::spawn(move || {
+                barrier.wait();
+                let mut write = ProjectImportStore::begin_write(project_root.as_path())?;
+                let asset_path = format!("assets/concurrent-{writer_index}.bin");
+                write
+                    .registry_mut()
+                    .register_authored_source(&asset_path, "TestAsset")?;
+                write.commit()?;
+                Ok::<(), AssetRegistryError>(())
+            })
+        })
+        .collect::<Vec<_>>();
+    let results = writers
+        .into_iter()
+        .map(|writer| writer.join().expect("writer thread did not panic"))
+        .collect::<Vec<_>>();
+
+    for (writer_index, result) in results.into_iter().enumerate() {
+        assert!(
+            result.is_ok(),
+            "writer {writer_index} failed instead of queueing: {result:?}"
+        );
+    }
+    let store = ProjectImportStore::open(project.path()).expect("read final store");
+    for writer_index in 0..4 {
+        let asset_path = format!("assets/concurrent-{writer_index}.bin");
+        assert!(store.registry().lookup_by_path(&asset_path).is_some());
+    }
+}
+
+#[test]
+fn ordinary_writer_is_not_reentrant_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    let first = ProjectImportStore::begin_write(project.path()).expect("first writer");
+
+    assert!(matches!(
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(first);
 }
 
 #[test]
