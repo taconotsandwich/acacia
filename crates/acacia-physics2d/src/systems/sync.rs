@@ -9,7 +9,7 @@ use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
-    BodyType, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
+    BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
     WorldId2D,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
@@ -224,7 +224,7 @@ pub fn physics_sync_2d(
         .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world)));
 
     let static_rigidbody = Rigidbody2D {
-        body_type: BodyType::Static,
+        body_type: BodyType2D::Static,
         ..Rigidbody2D::default()
     };
     for (entity, collider, props, layers, immediate_parent, lt, gt) in &scratch.child_colliders {
@@ -340,7 +340,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         }
 
         let static_rigidbody = Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Rigidbody2D::default()
         };
         for (entity, collider, props, layers, immediate_parent, lt, gt) in &scratch.child_colliders

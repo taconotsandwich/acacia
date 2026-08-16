@@ -18,7 +18,7 @@ use acacia_app::App;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
@@ -122,7 +122,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -199,7 +199,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -285,7 +285,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     app.world.add_component(
         map_entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

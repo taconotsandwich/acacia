@@ -10,7 +10,7 @@ fn make_ball_on_floor(initial_y: f32) -> (App, Entity, Entity) {
     app.world.insert(
         floor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -147,7 +147,7 @@ fn trigger_enter_event_fires_when_overlap_starts() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -245,7 +245,7 @@ fn events_isolated_per_world() {
         app.world.insert(
             floor,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 world,
                 ..Default::default()
             },
@@ -309,7 +309,7 @@ fn trigger_on_disabled_pair_does_not_fire() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

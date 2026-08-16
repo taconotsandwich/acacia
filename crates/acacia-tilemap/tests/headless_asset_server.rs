@@ -9,7 +9,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
-use acacia_physics2d::{BodyType, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Rigidbody2D};
 use acacia_render2d::{
     AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
 };
@@ -196,7 +196,7 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

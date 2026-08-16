@@ -1,11 +1,11 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::*;
 
-pub fn body_type_to_ffi(bt: crate::BodyType) -> FfiBodyType {
+pub fn body_type_to_ffi(bt: crate::BodyType3D) -> FfiBodyType3D {
     match bt {
-        crate::BodyType::Dynamic => FfiBodyType::DYNAMIC,
-        crate::BodyType::Kinematic => FfiBodyType::KINEMATIC,
-        crate::BodyType::Static => FfiBodyType::STATIC,
+        crate::BodyType3D::Dynamic => FfiBodyType3D::DYNAMIC,
+        crate::BodyType3D::Kinematic => FfiBodyType3D::KINEMATIC,
+        crate::BodyType3D::Static => FfiBodyType3D::STATIC,
     }
 }
 
@@ -28,12 +28,12 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
-pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<crate::BodyType, StatusCode> {
+pub fn body_type_from_ffi(bt: FfiBodyType3D) -> Result<crate::BodyType3D, StatusCode> {
     match bt {
-        FfiBodyType::DYNAMIC => Ok(crate::BodyType::Dynamic),
-        FfiBodyType::KINEMATIC => Ok(crate::BodyType::Kinematic),
-        FfiBodyType::STATIC => Ok(crate::BodyType::Static),
-        _ => invalid_conversion("invalid BodyType"),
+        FfiBodyType3D::DYNAMIC => Ok(crate::BodyType3D::Dynamic),
+        FfiBodyType3D::KINEMATIC => Ok(crate::BodyType3D::Kinematic),
+        FfiBodyType3D::STATIC => Ok(crate::BodyType3D::Static),
+        _ => invalid_conversion("invalid BodyType3D"),
     }
 }
 

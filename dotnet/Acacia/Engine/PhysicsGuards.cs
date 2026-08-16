@@ -92,23 +92,33 @@ internal static class PhysicsGuards
         return value;
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    internal static BodyType RequireBodyType(BodyType value, string name) =>
-        value is BodyType.Dynamic or BodyType.Kinematic or BodyType.Static
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+    internal static BodyType3D RequireBodyType3D(BodyType3D value, string name) =>
+        value is BodyType3D.Dynamic or BodyType3D.Kinematic or BodyType3D.Static
             ? value
-            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined BodyType.");
+            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined BodyType3D.");
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-    internal static QueryTriggerMode RequireQueryTriggerMode(QueryTriggerMode value, string name) =>
-        value is QueryTriggerMode.UseGlobal or QueryTriggerMode.Ignore or QueryTriggerMode.Collide or QueryTriggerMode.Only
+    internal static QueryTriggerMode3D RequireQueryTriggerMode3D(QueryTriggerMode3D value, string name) =>
+        value is QueryTriggerMode3D.UseGlobal or QueryTriggerMode3D.Ignore or QueryTriggerMode3D.Collide or QueryTriggerMode3D.Only
             ? value
-            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined QueryTriggerMode.");
+            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined QueryTriggerMode3D.");
+
+    internal static CombineMode3D RequireCombineMode3D(CombineMode3D value, string name) =>
+        value is CombineMode3D.Average or CombineMode3D.Minimum or CombineMode3D.Maximum or CombineMode3D.Multiply
+            ? value
+            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined CombineMode3D.");
 #endif
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
-    internal static QueryTriggerMode RequireQueryTriggerMode2D(QueryTriggerMode value, string name) =>
-        value is QueryTriggerMode.UseGlobal or QueryTriggerMode.Ignore or QueryTriggerMode.Collide
+    internal static BodyType2D RequireBodyType2D(BodyType2D value, string name) =>
+        value is BodyType2D.Dynamic or BodyType2D.Kinematic or BodyType2D.Static
+            ? value
+            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined BodyType2D.");
+
+    internal static QueryTriggerMode2D RequireQueryTriggerMode2D(QueryTriggerMode2D value, string name) =>
+        value is QueryTriggerMode2D.UseGlobal or QueryTriggerMode2D.Ignore or QueryTriggerMode2D.Collide
             ? value
             : throw new ArgumentOutOfRangeException(name, value, $"{name} is not supported by Physics2D.");
 
@@ -121,10 +131,10 @@ internal static class PhysicsGuards
         value is ForceMode2D.Force or ForceMode2D.Impulse
             ? value
             : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined ForceMode2D.");
-#endif
 
-    internal static CombineMode RequireCombineMode(CombineMode value, string name) =>
-        value is CombineMode.Average or CombineMode.Minimum or CombineMode.Maximum or CombineMode.Multiply
+    internal static CombineMode2D RequireCombineMode2D(CombineMode2D value, string name) =>
+        value is CombineMode2D.Average or CombineMode2D.Minimum or CombineMode2D.Maximum or CombineMode2D.Multiply
             ? value
-            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined CombineMode.");
+            : throw new ArgumentOutOfRangeException(name, value, $"{name} is not a defined CombineMode2D.");
+#endif
 }

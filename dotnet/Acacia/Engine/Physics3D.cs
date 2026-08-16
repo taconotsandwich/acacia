@@ -7,7 +7,7 @@ namespace Acacia.Engine;
 public static class Physics3D
 {
     private static bool _debugDraw;
-    private static PhysicsDebugFlags _debugFlags = PhysicsDebugFlags.ColliderShapes;
+    private static PhysicsDebugFlags3D _debugFlags = PhysicsDebugFlags3D.ColliderShapes;
 
     public static Vector3 Gravity
     {
@@ -312,7 +312,7 @@ public static class Physics3D
     }
 
     /// <summary>Set which debug visualization categories are drawn.</summary>
-    public static PhysicsDebugFlags DebugFlags
+    public static PhysicsDebugFlags3D DebugFlags
     {
         get => _debugFlags;
         set
@@ -411,7 +411,7 @@ public static class Physics3D
 
     private static FfiPhysicsQuery ToFfiQuery(PhysicsQuery3D query)
     {
-        QueryTriggerMode triggerMode = PhysicsGuards.RequireQueryTriggerMode(query.Triggers, nameof(query.Triggers));
+        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.Triggers, nameof(query.Triggers));
         return new FfiPhysicsQuery
         {
             LayerMask = query.LayerMaskValue,

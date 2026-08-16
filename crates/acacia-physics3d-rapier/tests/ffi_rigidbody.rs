@@ -15,7 +15,7 @@ use acacia_physics3d::ffi::rigidbody::{
     acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep, acacia_rigidbody3d_wake_up,
 };
 use acacia_physics3d::{
-    BodyType, Collider3D, ColliderProps3D, CollisionMatrix3D, PhysicsConfig3D, PhysicsWorld3D,
+    BodyType3D, Collider3D, ColliderProps3D, CollisionMatrix3D, PhysicsConfig3D, PhysicsWorld3D,
     Rigidbody3D,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
@@ -73,7 +73,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         world,
         e,
         Rigidbody3D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType3D::Kinematic,
             ..Rigidbody3D::default()
         },
         Vec3::ZERO,

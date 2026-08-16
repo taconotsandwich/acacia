@@ -11,7 +11,7 @@ pub mod systems;
 
 pub use backend::PhysicsBackend3D;
 pub use components::{
-    BodyType, CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D,
+    BodyType3D, CharacterController3D, CharacterShape3D, Collider3D, ColliderProps3D,
     CollisionFlags3D, CombineMode3D, Joint3D, JointAxesMask3D, JointMotor3D, JointType3D,
     PhysicsMaterial3D, Rigidbody3D,
 };

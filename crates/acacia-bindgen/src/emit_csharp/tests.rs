@@ -568,7 +568,14 @@ fn ffi_types_are_package_guarded() {
             fields = [{ name = "mask", type = "u64" }]
 
             [[types]]
-            name = "BodyType"
+            name = "BodyType2D"
+            kind = "enum"
+            public = true
+            repr = "u8"
+            variants = ["Dynamic", "Kinematic", "Static"]
+
+            [[types]]
+            name = "BodyType3D"
             kind = "enum"
             public = true
             repr = "u8"
@@ -593,9 +600,12 @@ fn ffi_types_are_package_guarded() {
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiLayers2D"
+    ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\npublic enum BodyType2D : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType3D : byte"
         ));
 }
 

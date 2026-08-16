@@ -106,7 +106,7 @@ fn snapshot_rust_ffi_types() {
             kind = "primitive"
 
             [[types]]
-            name = "BodyType"
+            name = "BodyType3D"
             kind = "enum"
             repr = "u8"
             generate_ffi = true
@@ -133,7 +133,7 @@ fn snapshot_rust_ffi_types() {
                 { name = "mass_override", type = "f32" },
                 { name = "freeze_rotation", type = "BVec3" },
                 { name = "freeze_position", type = "BVec3" },
-                { name = "body_type", type = "BodyType" },
+                { name = "body_type", type = "BodyType3D" },
                 { name = "ccd_enabled", type = "u8" },
                 { name = "has_mass_override", type = "u8" },
             ]

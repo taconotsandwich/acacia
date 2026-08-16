@@ -55,8 +55,8 @@ public partial class ProjectSettingsTests
         Assert.Equal(2.0f, s.sleep_time_threshold);
         Assert.Equal(0.5f, s.default_friction);
         Assert.Equal(0.0f, s.default_restitution);
-        Assert.Equal(CombineMode.Average, s.friction_combine);
-        Assert.Equal(CombineMode.Average, s.restitution_combine);
+        Assert.Equal(CombineMode3D.Average, s.friction_combine);
+        Assert.Equal(CombineMode3D.Average, s.restitution_combine);
     }
 
     [Fact]
@@ -65,8 +65,8 @@ public partial class ProjectSettingsTests
         var s = new PhysicsSettings2D();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
         Assert.Equal(0.1f, s.sleep_linear_threshold);
-        Assert.Equal(CombineMode.Average, s.friction_combine);
-        Assert.Equal(CombineMode.Average, s.restitution_combine);
+        Assert.Equal(CombineMode2D.Average, s.friction_combine);
+        Assert.Equal(CombineMode2D.Average, s.restitution_combine);
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public partial class ProjectSettingsTests
         var physics3d = ProjectSettings.Get<PhysicsSettings3D>();
         var physics2d = ProjectSettings.Get<PhysicsSettings2D>();
 
-        Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
-        Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);
-        Assert.Equal(CombineMode.Minimum, physics2d.friction_combine);
-        Assert.Equal(CombineMode.Maximum, physics2d.restitution_combine);
+        Assert.Equal(CombineMode3D.Maximum, physics3d.friction_combine);
+        Assert.Equal(CombineMode3D.Multiply, physics3d.restitution_combine);
+        Assert.Equal(CombineMode2D.Minimum, physics2d.friction_combine);
+        Assert.Equal(CombineMode2D.Maximum, physics2d.restitution_combine);
     }
 
     [Fact]

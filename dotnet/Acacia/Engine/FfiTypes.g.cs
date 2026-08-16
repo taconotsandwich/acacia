@@ -351,7 +351,7 @@ internal struct ControlValue
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum JointType : byte
+public enum JointType3D : byte
 {
     Fixed = 0,
     Revolute = 1,
@@ -368,7 +368,7 @@ public enum JointType : byte
 internal struct FfiJoint
 {
     public ulong ConnectedEntity;
-    public JointType JointType;
+    public JointType3D JointType;
     public float AnchorAX;
     public float AnchorAY;
     public float AnchorAZ;
@@ -645,8 +645,8 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum BodyType : byte
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+public enum BodyType3D : byte
 {
     Dynamic = 0,
     Kinematic = 1,
@@ -674,9 +674,18 @@ internal struct FfiRigidbody3D
     public float MassOverride;
     public BVec3 FreezeRotation;
     public BVec3 FreezePosition;
-    public BodyType BodyType;
+    public BodyType3D BodyType;
     public byte CcdEnabled;
     public byte HasMassOverride;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+public enum BodyType2D : byte
+{
+    Dynamic = 0,
+    Kinematic = 1,
+    Static = 2,
 }
 
 #endif
@@ -699,7 +708,7 @@ internal struct FfiRigidbody2D
     public float MassOverride;
     public uint WorldId;
     public BVec2 FreezePosition;
-    public BodyType BodyType;
+    public BodyType2D BodyType;
     public byte FreezeRotation;
     public byte CcdEnabled;
     public byte HasMassOverride;

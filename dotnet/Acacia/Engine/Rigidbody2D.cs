@@ -98,10 +98,10 @@ public sealed partial class Rigidbody2D : Component2D
     }
 
     /// <summary>Body type controls how the body responds to forces and constraints.</summary>
-    public BodyType BodyType
+    public BodyType2D BodyType
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.BodyType; } }
-        set { value = PhysicsGuards.RequireBodyType(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireBodyType2D(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>

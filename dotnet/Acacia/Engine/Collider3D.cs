@@ -115,24 +115,24 @@ public abstract partial class Collider3D : Component3D
         }
     }
 
-    public CombineMode FrictionCombine
+    public CombineMode3D FrictionCombine
     {
-        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().FrictionCombine, nameof(FrictionCombine));
+        get => PhysicsGuards.RequireCombineMode3D((CombineMode3D)ReadProps().FrictionCombine, nameof(FrictionCombine));
         set
         {
-            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            value = PhysicsGuards.RequireCombineMode3D(value, nameof(value));
             ColliderProps data = ReadProps();
             data.FrictionCombine = (byte)value;
             WriteProps(data);
         }
     }
 
-    public CombineMode RestitutionCombine
+    public CombineMode3D RestitutionCombine
     {
-        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
+        get => PhysicsGuards.RequireCombineMode3D((CombineMode3D)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
         set
         {
-            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            value = PhysicsGuards.RequireCombineMode3D(value, nameof(value));
             ColliderProps data = ReadProps();
             data.RestitutionCombine = (byte)value;
             WriteProps(data);

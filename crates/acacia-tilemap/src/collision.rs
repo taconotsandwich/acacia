@@ -15,7 +15,7 @@
 //! ## Opt-in
 //!
 //! Generation only runs for tilemap entities that already carry a
-//! [`Rigidbody2D`] — most often `BodyType::Static`. Without a body the system
+//! [`Rigidbody2D`] — most often `BodyType2D::Static`. Without a body the system
 //! is a no-op; the user opts in by attaching one. This avoids surprise physics
 //! behaviour and matches the pattern physics2d's `ChildColliderQuery2D` uses
 //! to resolve children onto a parent body.

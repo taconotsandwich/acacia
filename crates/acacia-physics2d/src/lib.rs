@@ -27,7 +27,7 @@ pub mod systems;
 pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::PhysicsBackend2D;
 pub use components::{
-    BodyType, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
+    BodyType2D, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
     CollisionFlags2D, CombineMode2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,
     JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };

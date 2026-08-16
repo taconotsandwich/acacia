@@ -3,7 +3,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use glam::{UVec2, Vec2};
 
@@ -73,7 +73,7 @@ pub(super) fn def_no_collision() -> TileDef {
 
 pub(super) fn make_static_body() -> Rigidbody2D {
     Rigidbody2D {
-        body_type: BodyType::Static,
+        body_type: BodyType2D::Static,
         ..Default::default()
     }
 }

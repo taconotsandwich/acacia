@@ -35,7 +35,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType2D::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
             angular_damping: 0.2,
@@ -85,7 +85,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .get_component::<Rigidbody2D>(loaded)
         .expect("rigidbody2d should load");
-    assert_eq!(body.body_type, BodyType::Kinematic);
+    assert_eq!(body.body_type, BodyType2D::Kinematic);
     assert_eq!(body.gravity_scale, 0.5);
     assert_eq!(body.linear_damping, 0.1);
     assert_eq!(body.angular_damping, 0.2);

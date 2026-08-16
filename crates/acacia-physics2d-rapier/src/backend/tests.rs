@@ -120,7 +120,7 @@
     fn collect_events_reuses_pair_scratch_sets() {
         let mut w = RapierBackend2D::new();
         let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Rigidbody2D::default()
         };
         let dynamic_rb = Rigidbody2D {

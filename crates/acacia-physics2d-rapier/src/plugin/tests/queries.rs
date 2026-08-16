@@ -12,7 +12,7 @@ fn raycast_hits_closest_collider() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -59,7 +59,7 @@ fn raycast_respects_max_distance() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -89,7 +89,7 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -117,7 +117,7 @@ fn raycast_ignore_entity_skips_self() {
     app.world.insert(
         inner,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -128,7 +128,7 @@ fn raycast_ignore_entity_skips_self() {
     app.world.insert(
         outer,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -159,7 +159,7 @@ fn shapecast_circle_finds_first_obstacle() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -198,7 +198,7 @@ fn overlap_circle_finds_overlapping_bodies() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -212,7 +212,7 @@ fn overlap_circle_finds_overlapping_bodies() {
     app.world.insert(
         far,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -241,7 +241,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.world.insert(
         inner,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -252,7 +252,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.world.insert(
         outer,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -274,7 +274,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -333,7 +333,7 @@ fn bodies_on_disabled_pair_do_not_collide() {
     app.world.insert(
         floor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -395,7 +395,7 @@ fn query_layer_filter_excludes_wrong_layer() {
     app.world.insert(
         on_one,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -408,7 +408,7 @@ fn query_layer_filter_excludes_wrong_layer() {
     app.world.insert(
         on_two,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

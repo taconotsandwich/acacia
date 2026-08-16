@@ -13,7 +13,7 @@ use acacia_scripting_core::script_commands;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 use glam::Vec2;
 
-use crate::components::{BodyType, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
+use crate::components::{BodyType2D, ColliderProps2D, Interpolation2D, Rigidbody2D, WorldId2D};
 
 // ---------------------------------------------------------------------------
 // FFI-safe value types for this domain
@@ -176,20 +176,20 @@ pub(super) fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> 
     Ok(value)
 }
 
-fn body_type_from_u8(value: u8) -> Result<BodyType, StatusCode> {
+fn body_type_from_u8(value: u8) -> Result<BodyType2D, StatusCode> {
     match value {
-        0 => Ok(BodyType::Dynamic),
-        1 => Ok(BodyType::Kinematic),
-        2 => Ok(BodyType::Static),
+        0 => Ok(BodyType2D::Dynamic),
+        1 => Ok(BodyType2D::Kinematic),
+        2 => Ok(BodyType2D::Static),
         _ => invalid_ffi("invalid BodyType2D"),
     }
 }
 
-fn body_type_to_u8(value: BodyType) -> u8 {
+fn body_type_to_u8(value: BodyType2D) -> u8 {
     match value {
-        BodyType::Dynamic => 0,
-        BodyType::Kinematic => 1,
-        BodyType::Static => 2,
+        BodyType2D::Dynamic => 0,
+        BodyType2D::Kinematic => 1,
+        BodyType2D::Static => 2,
     }
 }
 

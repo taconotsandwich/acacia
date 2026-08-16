@@ -18,7 +18,7 @@ use smallvec::SmallVec;
 
 use acacia_physics2d::backend::PhysicsBackend2D;
 use acacia_physics2d::components::{
-    BodyType, Collider2D, ColliderProps2D, CombineMode2D, Joint2D, JointType2D, Rigidbody2D,
+    BodyType2D, Collider2D, ColliderProps2D, CombineMode2D, Joint2D, JointType2D, Rigidbody2D,
 };
 use acacia_physics2d::events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, TriggerEvent2D, TriggerEventKind2D,

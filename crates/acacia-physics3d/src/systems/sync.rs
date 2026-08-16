@@ -8,7 +8,7 @@ use acacia_ecs::tags::CollisionMatrices;
 use acacia_ecs::{Active, GlobalTransform3D};
 
 use crate::components::Collider3D as EcsCollider;
-use crate::components::{BodyType, ColliderProps3D, Rigidbody3D};
+use crate::components::{BodyType3D, ColliderProps3D, Rigidbody3D};
 use crate::layers::{CollisionMatrix3D, Layers3D};
 use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 
@@ -175,7 +175,7 @@ pub fn physics_sync(
     }
 
     let static_rigidbody = Rigidbody3D {
-        body_type: BodyType::Static,
+        body_type: BodyType3D::Static,
         ..Rigidbody3D::default()
     };
 

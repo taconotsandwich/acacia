@@ -370,13 +370,13 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiCapsuleCollider"
         | "FfiCylinderCollider"
         | "FfiConeCollider"
-        | "JointType"
+        | "JointType3D"
         | "FfiJoint"
         | "FfiPhysicsQuery"
         | "FfiRaycastHit"
         | "BVec3"
+        | "BodyType3D"
         | "FfiRigidbody3D" => Some("acacia-physics3d"),
-        "BodyType" => Some("internal-physics"),
         "FfiLayers2D"
         | "FfiColliderProps2D"
         | "FfiCircleCollider2D"
@@ -388,6 +388,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiPhysicsQuery2D"
         | "FfiRaycastHit2D"
         | "BVec2"
+        | "BodyType2D"
         | "FfiRigidbody2D" => Some("acacia-physics2d"),
         "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => {
             Some("acacia-input")

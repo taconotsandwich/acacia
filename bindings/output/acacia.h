@@ -276,18 +276,18 @@ typedef struct acacia_control_value {
     int32_t payload_len;
 } acacia_control_value;
 
-typedef uint8_t acacia_joint_type;
-#define ACACIA_JOINT_TYPE_FIXED 0
-#define ACACIA_JOINT_TYPE_REVOLUTE 1
-#define ACACIA_JOINT_TYPE_PRISMATIC 2
-#define ACACIA_JOINT_TYPE_SPHERICAL 3
-#define ACACIA_JOINT_TYPE_GENERIC 4
-#define ACACIA_JOINT_TYPE_ROPE 5
-#define ACACIA_JOINT_TYPE_SPRING 6
+typedef uint8_t acacia_joint_type3_d;
+#define ACACIA_JOINT_TYPE3_D_FIXED 0
+#define ACACIA_JOINT_TYPE3_D_REVOLUTE 1
+#define ACACIA_JOINT_TYPE3_D_PRISMATIC 2
+#define ACACIA_JOINT_TYPE3_D_SPHERICAL 3
+#define ACACIA_JOINT_TYPE3_D_GENERIC 4
+#define ACACIA_JOINT_TYPE3_D_ROPE 5
+#define ACACIA_JOINT_TYPE3_D_SPRING 6
 
 typedef struct acacia_joint {
     uint64_t connected_entity;
-    acacia_joint_type joint_type;
+    acacia_joint_type3_d joint_type;
     float anchor_a_x;
     float anchor_a_y;
     float anchor_a_z;
@@ -564,10 +564,10 @@ typedef struct acacia_raycast_hit2_d_ffi {
     uint64_t entity;
 } acacia_raycast_hit2_d_ffi;
 
-typedef uint8_t acacia_body_type;
-#define ACACIA_BODY_TYPE_DYNAMIC 0
-#define ACACIA_BODY_TYPE_KINEMATIC 1
-#define ACACIA_BODY_TYPE_STATIC 2
+typedef uint8_t acacia_body_type3_d;
+#define ACACIA_BODY_TYPE3_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE3_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE3_D_STATIC 2
 
 typedef struct acacia_b_vec3 {
     uint8_t x;
@@ -582,10 +582,15 @@ typedef struct acacia_rigidbody3_d {
     float mass_override;
     acacia_b_vec3 freeze_rotation;
     acacia_b_vec3 freeze_position;
-    acacia_body_type body_type;
+    acacia_body_type3_d body_type;
     uint8_t ccd_enabled;
     uint8_t has_mass_override;
 } acacia_rigidbody3_d;
+
+typedef uint8_t acacia_body_type2_d;
+#define ACACIA_BODY_TYPE2_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE2_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE2_D_STATIC 2
 
 typedef struct acacia_b_vec2 {
     uint8_t x;
@@ -599,7 +604,7 @@ typedef struct acacia_rigidbody2_d {
     float mass_override;
     uint32_t world_id;
     acacia_b_vec2 freeze_position;
-    acacia_body_type body_type;
+    acacia_body_type2_d body_type;
     uint8_t freeze_rotation;
     uint8_t ccd_enabled;
     uint8_t has_mass_override;

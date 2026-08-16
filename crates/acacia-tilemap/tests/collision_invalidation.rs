@@ -5,7 +5,7 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, Projection, TileCell, TileCollision, TileData, TileDef,
@@ -70,7 +70,7 @@ fn spawn_tilemap(
     world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

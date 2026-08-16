@@ -13,7 +13,7 @@ use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_node::NodePlugin;
 use acacia_physics2d::{
-    BodyType, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
+    BodyType2D, CharacterController2D, CharacterMotionBuffer2D, CharacterShape2D, Collider2D,
     ColliderProps2D, CollisionEvent2D, CollisionEventKind2D, CollisionMatrix2D, CombineMode2D,
     ForceBuffer2D, ForceMode2D, Interpolation2D, Joint2D, JointBreakEvent2D, JointType2D, Layers2D,
     PhysicsMaterial2D, PhysicsWorlds2D, PrevGlobalTransform2D, Rigidbody2D, TriggerEvent2D,
@@ -68,7 +68,7 @@ fn make_dynamic(gravity_scale: f32) -> Rigidbody2D {
 
 fn make_static() -> Rigidbody2D {
     Rigidbody2D {
-        body_type: BodyType::Static,
+        body_type: BodyType2D::Static,
         ..Rigidbody2D::default()
     }
 }

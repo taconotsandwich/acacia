@@ -38,7 +38,7 @@ fn writeback_local_space_under_parent() {
     app.world.insert(
         parent,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );

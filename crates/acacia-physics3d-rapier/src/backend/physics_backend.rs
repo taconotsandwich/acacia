@@ -45,9 +45,9 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic = matches!(collider_shape, EcsCollider::TriMesh { .. })
-                    && rb.body_type != BodyType::Static;
+                    && rb.body_type != BodyType3D::Static;
 
-                if is_heightfield && rb.body_type != BodyType::Static {
+                if is_heightfield && rb.body_type != BodyType3D::Static {
                     tracing::error!(
                         "Heightfield colliders require a Static body (entity {:?})",
                         entity

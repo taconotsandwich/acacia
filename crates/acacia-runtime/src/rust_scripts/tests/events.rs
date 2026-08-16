@@ -14,7 +14,7 @@ use acacia_ecs::{Component, Entity, LocalTransform3D, World};
 use acacia_physics3d::events::{
     CollisionEvent3D, ContactPoint3D, JointBrokenEvent3D, TriggerEvent3D, TriggerEventKind3D,
 };
-use acacia_physics3d::{BodyType, Collider3D, Rigidbody3D};
+use acacia_physics3d::{BodyType3D, Collider3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_scripting_core::glam::Vec3;
 use acacia_scripting_core::PendingScriptFields;
@@ -306,7 +306,7 @@ fn a_script_in_a_plugin_dylib_responds_to_a_real_physics_collision() {
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType::Static,
+            body_type: BodyType3D::Static,
             ..Rigidbody3D::default()
         },
     );

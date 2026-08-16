@@ -37,6 +37,17 @@ public readonly struct PhysicsOverlap2D
     }
 }
 
+/// <summary>Controls whether 2D physics queries include trigger colliders.</summary>
+public enum QueryTriggerMode2D : byte
+{
+    /// <summary>Use the global physics setting.</summary>
+    UseGlobal = 0,
+    /// <summary>Ignore trigger colliders.</summary>
+    Ignore = 1,
+    /// <summary>Include trigger and non-trigger colliders.</summary>
+    Collide = 2,
+}
+
 /// <summary>
 /// Filter for 2D physics queries.
 /// </summary>
@@ -45,7 +56,7 @@ public readonly struct PhysicsOverlap2D
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQuery2D(
     LayerMask? Layers = null,
-    QueryTriggerMode Triggers = QueryTriggerMode.UseGlobal,
+    QueryTriggerMode2D Triggers = QueryTriggerMode2D.UseGlobal,
     Node? Ignore = null)
 {
     internal uint LayerMaskValue => Layers?.Value ?? uint.MaxValue;
@@ -578,7 +589,7 @@ public static class Physics2D
 
     private static FfiPhysicsQuery2D ToFfiQuery(PhysicsQuery2D query)
     {
-        QueryTriggerMode triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.Triggers, nameof(query.Triggers));
+        QueryTriggerMode2D triggerMode = PhysicsGuards.RequireQueryTriggerMode2D(query.Triggers, nameof(query.Triggers));
         return new FfiPhysicsQuery2D
         {
             LayerMask = query.LayerMaskValue,

@@ -97,7 +97,7 @@ fn sample_rigidbody(gravity_scale: f32) -> FfiRigidbody3D {
         mass_override: 0.0,
         freeze_rotation: crate::types::FfiBVec3 { x: 0, y: 0, z: 0 },
         freeze_position: crate::types::FfiBVec3 { x: 0, y: 0, z: 0 },
-        body_type: crate::types::FfiBodyType::DYNAMIC,
+        body_type: crate::types::FfiBodyType3D::DYNAMIC,
         ccd_enabled: 0,
         has_mass_override: 0,
     }

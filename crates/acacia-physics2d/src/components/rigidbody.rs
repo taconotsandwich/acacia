@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// Body type for a 2D rigid body. Matches spec section 3 line 105-111.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum BodyType {
+pub enum BodyType2D {
     #[default]
     Dynamic,
     Kinematic,
@@ -47,7 +47,7 @@ pub enum ForceMode2D {
 /// (`world`, `interpolation`) — see plan deviations §5 and §7.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 pub struct Rigidbody2D {
-    pub body_type: BodyType,
+    pub body_type: BodyType2D,
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,
@@ -68,7 +68,7 @@ pub struct Rigidbody2D {
 impl Default for Rigidbody2D {
     fn default() -> Self {
         Self {
-            body_type: BodyType::Dynamic,
+            body_type: BodyType2D::Dynamic,
             gravity_scale: 1.0,
             linear_damping: 0.0,
             angular_damping: 0.05,
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn rigidbody_defaults_match_spec() {
         let rb = Rigidbody2D::default();
-        assert_eq!(rb.body_type, BodyType::Dynamic);
+        assert_eq!(rb.body_type, BodyType2D::Dynamic);
         assert_eq!(rb.gravity_scale, 1.0);
         assert_eq!(rb.linear_damping, 0.0);
         assert_eq!(rb.angular_damping, 0.05);
@@ -113,13 +113,13 @@ mod tests {
 
     #[test]
     fn body_type_default_is_dynamic() {
-        assert_eq!(BodyType::default(), BodyType::Dynamic);
+        assert_eq!(BodyType2D::default(), BodyType2D::Dynamic);
     }
 
     #[test]
     fn rigidbody_serde_round_trip() {
         let rb = Rigidbody2D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType2D::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
             angular_damping: 0.2,
@@ -142,11 +142,11 @@ mod tests {
 
     #[test]
     fn body_type_serializes_lowercase() {
-        let s = serde_json::to_string(&BodyType::Dynamic).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Dynamic).unwrap();
         assert_eq!(s, "\"dynamic\"");
-        let s = serde_json::to_string(&BodyType::Kinematic).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Kinematic).unwrap();
         assert_eq!(s, "\"kinematic\"");
-        let s = serde_json::to_string(&BodyType::Static).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Static).unwrap();
         assert_eq!(s, "\"static\"");
     }
 

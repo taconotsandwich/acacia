@@ -12,7 +12,7 @@ fn make_ball_on_floor(initial_y: f32) -> (App, acacia_core::Entity, acacia_core:
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType::Static,
+            body_type: BodyType3D::Static,
             ..Rigidbody3D::default()
         },
     );
@@ -79,7 +79,7 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
     app.world.insert(
         sensor,
         Rigidbody3D {
-            body_type: BodyType::Static,
+            body_type: BodyType3D::Static,
             ..Rigidbody3D::default()
         },
     );

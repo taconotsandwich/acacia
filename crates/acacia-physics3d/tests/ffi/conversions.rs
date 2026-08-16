@@ -4,12 +4,16 @@
 use acacia_physics3d::ffi::conversions::{
     body_type_from_ffi, body_type_to_ffi, rigidbody_from_ffi, rigidbody_to_ffi,
 };
-use acacia_physics3d::{BodyType, Rigidbody3D};
-use acacia_scripting_core::{FfiBodyType, StatusCode};
+use acacia_physics3d::{BodyType3D, Rigidbody3D};
+use acacia_scripting_core::{FfiBodyType3D, StatusCode};
 
 #[test]
 fn body_type_round_trip() {
-    for bt in [BodyType::Dynamic, BodyType::Kinematic, BodyType::Static] {
+    for bt in [
+        BodyType3D::Dynamic,
+        BodyType3D::Kinematic,
+        BodyType3D::Static,
+    ] {
         let ffi = body_type_to_ffi(bt);
         let back = body_type_from_ffi(ffi).unwrap();
         assert_eq!(bt, back);
@@ -19,7 +23,7 @@ fn body_type_round_trip() {
 #[test]
 fn body_type_rejects_invalid_ffi_value() {
     assert_eq!(
-        body_type_from_ffi(FfiBodyType(255)).unwrap_err(),
+        body_type_from_ffi(FfiBodyType3D(255)).unwrap_err(),
         StatusCode::InvalidArgument
     );
 }
@@ -27,7 +31,7 @@ fn body_type_rejects_invalid_ffi_value() {
 #[test]
 fn rigidbody_round_trip() {
     let rb = Rigidbody3D {
-        body_type: BodyType::Kinematic,
+        body_type: BodyType3D::Kinematic,
         gravity_scale: 2.5,
         linear_damping: 0.1,
         angular_damping: 0.05,
@@ -71,7 +75,7 @@ fn rigidbody_rejects_invalid_ffi_values() {
     );
 
     ffi = rigidbody_to_ffi(Rigidbody3D::default());
-    ffi.body_type = FfiBodyType(255);
+    ffi.body_type = FfiBodyType3D(255);
     assert_eq!(
         rigidbody_from_ffi(ffi).unwrap_err(),
         StatusCode::InvalidArgument

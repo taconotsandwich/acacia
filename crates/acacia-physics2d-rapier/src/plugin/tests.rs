@@ -7,7 +7,7 @@ use glam::{BVec2, Vec2};
 
 use acacia_physics2d::app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 use acacia_physics2d::components::{
-    BodyType, Collider2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
+    BodyType2D, Collider2D, ForceMode2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
     WorldId2D,
 };
 use acacia_physics2d::events::{

@@ -2,7 +2,7 @@
 //! `crates/acacia-physics/src/components/joint.rs` for the 2D world.
 //!
 //! Differences from 3D:
-//! - No `JointAxesMask` / `JointType::Generic` / `JointType::Spherical` —
+//! - No `JointAxesMask` / `JointType3D::Generic` / `JointType3D::Spherical` —
 //!   2D has only one rotational degree of freedom, so the Generic free-axis
 //!   matrix and the spherical (swing/twist) variant don't apply.
 //! - `Revolute` has no `axis` parameter — 2D revolute pins two bodies around a
@@ -44,7 +44,7 @@ impl Default for JointMotor2D {
     }
 }
 
-/// 2D joint shape + per-variant configuration. Mirrors the 3D `JointType` minus
+/// 2D joint shape + per-variant configuration. Mirrors the 3D `JointType3D` minus
 /// `Spherical` and `Generic` (not meaningful in 2D).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum JointType2D {

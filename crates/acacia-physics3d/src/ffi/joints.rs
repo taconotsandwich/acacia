@@ -2,7 +2,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands;
 use acacia_scripting_core::StatusCode;
-use acacia_scripting_core::{FfiEntity, FfiJoint, FfiJointType};
+use acacia_scripting_core::{FfiEntity, FfiJoint, FfiJointType3D};
 
 fn write_joint(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: FfiJoint) {
     world.add_component(entity, ffi_to_joint(data));
@@ -164,15 +164,15 @@ pub unsafe extern "C" fn acacia_joint_remove(entity: FfiEntity) -> StatusCode {
     }
 }
 
-fn joint_type_to_ffi(jt: &crate::JointType3D) -> FfiJointType {
+fn joint_type_to_ffi(jt: &crate::JointType3D) -> FfiJointType3D {
     match jt {
-        crate::JointType3D::Fixed => FfiJointType::FIXED,
-        crate::JointType3D::Revolute { .. } => FfiJointType::REVOLUTE,
-        crate::JointType3D::Prismatic { .. } => FfiJointType::PRISMATIC,
-        crate::JointType3D::Spherical { .. } => FfiJointType::SPHERICAL,
-        crate::JointType3D::Generic { .. } => FfiJointType::GENERIC,
-        crate::JointType3D::Rope { .. } => FfiJointType::ROPE,
-        crate::JointType3D::Spring { .. } => FfiJointType::SPRING,
+        crate::JointType3D::Fixed => FfiJointType3D::FIXED,
+        crate::JointType3D::Revolute { .. } => FfiJointType3D::REVOLUTE,
+        crate::JointType3D::Prismatic { .. } => FfiJointType3D::PRISMATIC,
+        crate::JointType3D::Spherical { .. } => FfiJointType3D::SPHERICAL,
+        crate::JointType3D::Generic { .. } => FfiJointType3D::GENERIC,
+        crate::JointType3D::Rope { .. } => FfiJointType3D::ROPE,
+        crate::JointType3D::Spring { .. } => FfiJointType3D::SPRING,
     }
 }
 
@@ -277,7 +277,7 @@ fn joint_to_ffi(joint: &crate::Joint3D) -> FfiJoint {
 }
 
 fn ffi_to_joint(ffi: FfiJoint) -> crate::Joint3D {
-    let joint_type = if ffi.joint_type == FfiJointType::REVOLUTE {
+    let joint_type = if ffi.joint_type == FfiJointType3D::REVOLUTE {
         crate::JointType3D::Revolute {
             axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
             limits: if ffi.has_limits != 0 {
@@ -296,7 +296,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> crate::Joint3D {
                 None
             },
         }
-    } else if ffi.joint_type == FfiJointType::PRISMATIC {
+    } else if ffi.joint_type == FfiJointType3D::PRISMATIC {
         crate::JointType3D::Prismatic {
             axis: glam::Vec3::new(ffi.axis_x, ffi.axis_y, ffi.axis_z),
             limits: if ffi.has_limits != 0 {
@@ -315,7 +315,7 @@ fn ffi_to_joint(ffi: FfiJoint) -> crate::Joint3D {
                 None
             },
         }
-    } else if ffi.joint_type == FfiJointType::SPHERICAL {
+    } else if ffi.joint_type == FfiJointType3D::SPHERICAL {
         crate::JointType3D::Spherical {
             swing_limit: if ffi.has_limits != 0 {
                 Some(ffi.max_limit)
@@ -324,19 +324,19 @@ fn ffi_to_joint(ffi: FfiJoint) -> crate::Joint3D {
             },
             twist_limits: None,
         }
-    } else if ffi.joint_type == FfiJointType::GENERIC {
+    } else if ffi.joint_type == FfiJointType3D::GENERIC {
         crate::JointType3D::Generic {
             locked_axes: crate::JointAxesMask3D::empty(),
             linear_limits: [None; 3],
             angular_limits: [None; 3],
             motors: [None, None, None, None, None, None],
         }
-    } else if ffi.joint_type == FfiJointType::ROPE {
+    } else if ffi.joint_type == FfiJointType3D::ROPE {
         crate::JointType3D::Rope {
             min_distance: ffi.min_limit,
             max_distance: ffi.max_limit,
         }
-    } else if ffi.joint_type == FfiJointType::SPRING {
+    } else if ffi.joint_type == FfiJointType3D::SPRING {
         crate::JointType3D::Spring {
             rest_length: ffi.min_limit,
             stiffness: ffi.stiffness,

@@ -279,8 +279,9 @@ mod tests {
     }
 
     #[test]
-    fn ffi_body_type_size() {
-        assert_eq!(mem::size_of::<FfiBodyType>(), 1);
+    fn ffi_body_type_sizes() {
+        assert_eq!(mem::size_of::<FfiBodyType2D>(), 1);
+        assert_eq!(mem::size_of::<FfiBodyType3D>(), 1);
     }
 
     #[test]

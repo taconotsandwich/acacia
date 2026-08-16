@@ -102,7 +102,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
     }
 
-    public BodyType BodyType
+    public BodyType3D BodyType
     {
         get
         {
@@ -110,7 +110,7 @@ public sealed partial class Rigidbody3D : Component3D
         }
         set
         {
-            value = PhysicsGuards.RequireBodyType(value, nameof(value));
+            value = PhysicsGuards.RequireBodyType3D(value, nameof(value));
             unsafe { FfiRigidbody3D data; NativeMethods.acacia_rigidbody3d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody3d_set(Entity.Inner, (nint)(&data)); }
         }
     }

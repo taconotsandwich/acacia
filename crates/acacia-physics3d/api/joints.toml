@@ -1,5 +1,5 @@
 [[types]]
-name = "JointType"
+name = "JointType3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -13,7 +13,7 @@ generate_ffi = true
 csharp_name = "FfiJoint"
 fields = [
     { name = "connected_entity", type = "u64" },
-    { name = "joint_type", type = "JointType" },
+    { name = "joint_type", type = "JointType3D" },
     { name = "anchor_a_x", type = "f32" },
     { name = "anchor_a_y", type = "f32" },
     { name = "anchor_a_z", type = "f32" },
