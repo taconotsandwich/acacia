@@ -62,7 +62,7 @@ impl Importer for ImageImporter {
                 Ok(analysis)
             }
             ImageAssetKind::Terrain => {
-                #[cfg(feature = "acacia-terrain")]
+                #[cfg(feature = "acacia-terrain3d")]
                 {
                     let inputs = crate::terrain_data_importer::terrain_input_paths(
                         Path::new(request.source_path()),
@@ -70,10 +70,10 @@ impl Importer for ImageImporter {
                     );
                     Ok(analysis.with_source_inputs(inputs)?)
                 }
-                #[cfg(not(feature = "acacia-terrain"))]
+                #[cfg(not(feature = "acacia-terrain3d"))]
                 {
                     Err(AssetRegistryError::Import(
-                        "image asset_kind 'terrain' requires package acacia-terrain".to_string(),
+                        "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
                     ))
                 }
             }
@@ -84,17 +84,17 @@ impl Importer for ImageImporter {
         let settings = decode_image_import_settings(ctx.settings())?;
         match settings.asset_kind {
             ImageAssetKind::Terrain => {
-                #[cfg(feature = "acacia-terrain")]
+                #[cfg(feature = "acacia-terrain3d")]
                 {
                     return crate::terrain_data_importer::import_terrain_source_image(
                         ctx,
                         &settings.terrain,
                     );
                 }
-                #[cfg(not(feature = "acacia-terrain"))]
+                #[cfg(not(feature = "acacia-terrain3d"))]
                 {
                     return Err(AssetRegistryError::Import(
-                        "image asset_kind 'terrain' requires package acacia-terrain".to_string(),
+                        "image asset_kind 'terrain' requires package acacia-terrain3d".to_string(),
                     ));
                 }
             }

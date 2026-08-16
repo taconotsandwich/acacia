@@ -47,7 +47,7 @@ mod sprite_atlas_importer;
 #[cfg(all(feature = "acacia-rendering2d", any(test, feature = "import-worker")))]
 mod sprite_sheet_importer;
 pub mod systems;
-#[cfg(all(feature = "acacia-terrain", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;
 #[cfg(test)]
 pub(crate) mod test_support;

@@ -83,16 +83,6 @@ acacia-tilemap = [
     "dep:acacia-tilemap",
     "acacia-tilemap/render",
 ]
-acacia-light2d = [
-    "acacia-rendering2d",
-    "dep:acacia-light2d",
-    "acacia-render2d/lighting-2d",
-]
-acacia-terrain = [
-    "acacia-rendering3d",
-    "dep:acacia-terrain-runtime",
-    "acacia-terrain-runtime/runtime-render",
-]
 acacia-ui = [
     "acacia-window",
     "dep:acacia-ui",
@@ -157,7 +147,7 @@ acacia-timeline = [
 ]
 acacia-cameras = [
     "acacia-core",
-    "acacia-tween",
+    "acacia-tweening",
 ]
 acacia-navigation2d = [
     "acacia-core",
@@ -182,17 +172,9 @@ acacia-navigation3d = [
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
 ]
-acacia-net = [
-    "acacia-core",
-    "dep:acacia-net",
-]
 acacia-http = [
     "acacia-core",
     "dep:acacia-http",
-]
-acacia-storage = [
-    "acacia-core",
-    "dep:acacia-storage",
 ]
 acacia-behavior = [
     "acacia-core",
@@ -222,10 +204,6 @@ acacia-compute = [
     "acacia-rendering",
     "acacia-gpu/compute",
     "acacia-shader/compute",
-]
-acacia-tween = [
-    "acacia-core",
-    "dep:acacia-tween",
 ]
 acacia-rendering = [
     "acacia-core",
@@ -262,6 +240,28 @@ acacia-rendering3d = [
     "acacia-tween?/dimension-3d",
     "acacia-ui?/dimension-3d",
     "acacia-animation3d?/runtime-render",
+]
+acacia-lighting2d = [
+    "acacia-rendering2d",
+    "dep:acacia-light2d",
+    "acacia-render2d/lighting-2d",
+]
+acacia-terrain3d = [
+    "acacia-rendering3d",
+    "dep:acacia-terrain-runtime",
+    "acacia-terrain-runtime/runtime-render",
+]
+acacia-tweening = [
+    "acacia-core",
+    "dep:acacia-tween",
+]
+acacia-networking = [
+    "acacia-core",
+    "dep:acacia-net",
+]
+acacia-persistence = [
+    "acacia-core",
+    "dep:acacia-storage",
 ]
 
 [dev-dependencies]

@@ -7,8 +7,8 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
 
     #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
     if config.has_package("acacia-rendering2d") {
-        #[cfg(feature = "acacia-light2d")]
-        if config.has_package("acacia-light2d") {
+        #[cfg(feature = "acacia-lighting2d")]
+        if config.has_package("acacia-lighting2d") {
             app.add_plugin(acacia_light2d::LightPlugin2D);
         }
         app.add_plugin(acacia_render2d::RenderPlugin2D);

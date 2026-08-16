@@ -40,7 +40,7 @@ fields = [
 name = "acacia_net_session_status"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "out_status", type = "*mut FfiSessionStatus", web_single_value = true },
 ]
@@ -49,13 +49,13 @@ params = [
 name = "acacia_net_ecs_ir_message_type_id"
 returns = "u64"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 
 [[functions]]
 name = "acacia_net_ecs_ir_set_session"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "role", type = "u8" },
     { name = "generation", type = "u64" },
@@ -65,21 +65,21 @@ params = [
 name = "acacia_net_ecs_ir_peer_connected"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [{ name = "peer", type = "u64" }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_peer_disconnected"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [{ name = "peer", type = "u64" }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_disconnect_lease"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "out_lease", type = "*mut FfiReplicationBridgeDisconnectLease", web_single_value = true },
 ]
@@ -88,7 +88,7 @@ params = [
 name = "acacia_net_ecs_ir_disconnect_complete"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "request_id", type = "u64" },
     { name = "accepted", type = "u8" },
@@ -98,7 +98,7 @@ params = [
 name = "acacia_net_ecs_ir_push_inbound"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "peer", type = "u64" },
     { name = "payload_ptr", type = "*const u8" },
@@ -109,14 +109,14 @@ params = [
 name = "acacia_net_ecs_ir_outbound_next_len"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [{ name = "out_len", type = "*mut i32", web_single_value = true }]
 
 [[functions]]
 name = "acacia_net_ecs_ir_outbound_lease"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "out_lease", type = "*mut FfiReplicationBridgeLease", web_single_value = true },
     { name = "payload_ptr", type = "*mut u8" },
@@ -127,7 +127,7 @@ params = [
 name = "acacia_net_ecs_ir_outbound_complete"
 returns = "u32"
 skip_csharp = true
-package = "acacia-net"
+package = "acacia-networking"
 params = [
     { name = "lease_id", type = "u64" },
     { name = "accepted", type = "u8" },

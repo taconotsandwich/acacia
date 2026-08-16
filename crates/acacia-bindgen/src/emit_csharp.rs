@@ -186,8 +186,8 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-physics3d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
         ),
-        "acacia-light2d" => Some(
-            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D",
+        "acacia-lighting2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D",
         ),
         "acacia-rendering2d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D",
@@ -225,20 +225,20 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-compute" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE")
         }
-        "acacia-terrain" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN")
+        "acacia-terrain3d" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D")
         }
         "acacia-cameras" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS")
         }
-        "acacia-tween" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEEN")
+        "acacia-tweening" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING")
         }
-        "acacia-net" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET")
+        "acacia-networking" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING")
         }
-        "acacia-storage" => {
-            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE")
+        "acacia-persistence" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE")
         }
         "acacia-collections" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS")
@@ -302,7 +302,7 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         "SpriteRenderer2D" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
         "Tilemap" => Some("acacia-tilemap"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            Some("acacia-light2d")
+            Some("acacia-lighting2d")
         }
         "ParticleEmitter" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
         "ParticleEmitter2D" => Some("acacia-particles2d"),
@@ -397,7 +397,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         }
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleEmitter" => Some("acacia-particles"),
-        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tween"),
+        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiRenderMode" | "FfiCanvasScaleMode" | "FfiCanvasScreenMatchMode" | "FfiUiCanvas" => {
             Some("acacia-ui")
         }

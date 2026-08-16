@@ -27,7 +27,7 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         &["internal-server-tilemap"]
     );
     assert_eq!(
-        server_runtime_cargo_features_for_package("acacia-terrain"),
+        server_runtime_cargo_features_for_package("acacia-terrain3d"),
         &["internal-server-terrain"]
     );
     assert_eq!(
@@ -46,7 +46,7 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         "acacia-input",
         "acacia-rendering",
         "acacia-rendering2d",
-        "acacia-light2d",
+        "acacia-lighting2d",
         "acacia-rendering3d",
         "acacia-ui",
         "acacia-audio",
@@ -192,7 +192,7 @@ fn tilemap_is_opt_in_and_depends_on_render2d() {
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-rendering2d"));
     assert!(!resolved.contains("acacia-tilemap"));
-    assert!(!resolved.contains("acacia-light2d"));
+    assert!(!resolved.contains("acacia-lighting2d"));
 
     let shared_features = runtime_cargo_features_for_package("acacia-rendering");
     assert!(shared_features.contains(&"acacia-rendering"));
@@ -211,13 +211,13 @@ fn tilemap_is_opt_in_and_depends_on_render2d() {
 
 #[test]
 fn light2d_package_is_opt_in_and_depends_on_render2d() {
-    let resolved = resolve_engine_packages(["acacia-light2d"]).unwrap();
+    let resolved = resolve_engine_packages(["acacia-lighting2d"]).unwrap();
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-rendering2d"));
-    assert!(resolved.contains("acacia-light2d"));
+    assert!(resolved.contains("acacia-lighting2d"));
     assert_eq!(
-        runtime_cargo_features_for_package("acacia-light2d"),
-        ["acacia-light2d"]
+        runtime_cargo_features_for_package("acacia-lighting2d"),
+        ["acacia-lighting2d"]
     );
 }
 

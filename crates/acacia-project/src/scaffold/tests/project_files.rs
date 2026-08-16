@@ -360,7 +360,7 @@ fn settings_files_have_type_field() {
             "acacia-physics3d",
             "acacia-input",
             "acacia-audio",
-            "acacia-terrain",
+            "acacia-terrain3d",
         ],
     );
 

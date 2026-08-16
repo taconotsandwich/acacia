@@ -393,7 +393,7 @@ fn terrain_editor_exports_require_the_authoring_feature() {
         )));
     }
     assert!(output.contains(
-        "#[cfg(feature = \"acacia-terrain\")]\n        fn acacia_terrain_try_sample_height();"
+        "#[cfg(feature = \"acacia-terrain3d\")]\n        fn acacia_terrain_try_sample_height();"
     ));
     assert!(!output.contains(
         "#[cfg(feature = \"internal-terrain-authoring\")]\n        fn acacia_terrain_try_sample_height();"

@@ -114,8 +114,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-audio") {
         _app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
-    #[cfg(feature = "editor-package-acacia-tween")]
-    if packages.contains("acacia-tween") {
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    if packages.contains("acacia-tweening") {
         _app.add_plugin(acacia_tween::TweenPlugin::default());
     }
     #[cfg(feature = "editor-package-acacia-ui")]
@@ -188,8 +188,8 @@ pub(super) fn configure_play_persistence(
         ))
     })?;
     let _ = (&manifest, &packages, user_paths);
-    #[cfg(feature = "editor-package-acacia-storage")]
-    if packages.contains("acacia-storage") {
+    #[cfg(feature = "editor-package-acacia-persistence")]
+    if packages.contains("acacia-persistence") {
         let user_paths = match user_paths {
             Some(paths) => paths.clone(),
             None => AcaciaPaths::discover().map_err(|err| {

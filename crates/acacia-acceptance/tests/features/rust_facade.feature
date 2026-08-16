@@ -59,8 +59,8 @@ Feature: Rust facade consumption
     Examples:
       | case_id       | feature              | prerequisites                       |
       | tilemap       | acacia-tilemap       | acacia-core,acacia-rendering,acacia-rendering2d                                              |
-      | light2d       | acacia-light2d       | acacia-core,acacia-rendering,acacia-rendering2d                                              |
-      | terrain       | acacia-terrain       | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
+      | light2d       | acacia-lighting2d    | acacia-core,acacia-rendering,acacia-rendering2d                                              |
+      | terrain       | acacia-terrain3d     | acacia-core,acacia-post,acacia-rendering,acacia-rendering3d                                  |
       | cloth         | acacia-cloth         | acacia-core,acacia-physics3d,acacia-post,acacia-rendering,acacia-rendering3d                 |
       | graph         | acacia-graph         | acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window                         |
       | video         | acacia-video         | acacia-audio,acacia-core,acacia-input,acacia-rendering,acacia-ui,acacia-window            |

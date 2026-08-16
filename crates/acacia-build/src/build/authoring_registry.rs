@@ -123,7 +123,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-terrain"],
+        &["acacia-terrain3d"],
         |registry| {
             acacia_terrain::register_terrain_descriptor(registry);
         },
@@ -162,7 +162,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-light2d"],
+        &["acacia-lighting2d"],
         |registry| {
             acacia_light2d::node_descriptors::register_ambient_light2d_descriptor(registry);
             acacia_light2d::node_descriptors::register_directional_light2d_descriptor(registry);
@@ -350,7 +350,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("'{name}' must be attributed to a package"))
         };
         // 2D lights are their own package, not render2d.
-        assert_eq!(owner_of("PointLight2D"), &["acacia-light2d"][..]);
+        assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
         assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
         // The 3D emitter is particles3d only.
         assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);

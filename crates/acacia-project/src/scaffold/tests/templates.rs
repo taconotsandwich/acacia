@@ -272,7 +272,7 @@ fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
         "acacia-input".to_string(),
         "acacia-rendering2d".to_string(),
         "acacia-ui".to_string(),
-        "acacia-tween".to_string(),
+        "acacia-tweening".to_string(),
         "acacia-cameras".to_string(),
         "acacia-platform-macos".to_string(),
     ];
@@ -311,7 +311,7 @@ fn package_driven_scaffold_uses_transitive_renderer_sample() {
     let dir = tempfile::tempdir().unwrap();
 
     for (package, sample_id) in [
-        ("acacia-light2d", "2d-minimal"),
+        ("acacia-lighting2d", "2d-minimal"),
         ("acacia-particles3d", "3d-minimal"),
     ] {
         let project_path = dir.path().join(package);

@@ -2,7 +2,7 @@
 mod sprite;
 #[cfg(feature = "acacia-rendering2d")]
 mod sprite_sheet;
-#[cfg(feature = "acacia-terrain")]
+#[cfg(feature = "acacia-terrain3d")]
 mod terrain;
 
 #[cfg(feature = "import-worker-fixtures")]

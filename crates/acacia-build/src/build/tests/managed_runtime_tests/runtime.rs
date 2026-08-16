@@ -44,7 +44,11 @@ fn step4_compile_runtime_uses_rustc_only_for_ios() {
 #[test]
 fn runtime_build_receipt_records_exact_locked_cargo_input() {
     let dir = tempfile::tempdir().unwrap();
-    write_runtime_build_receipt(dir.path(), "build", Some("acacia-core,acacia-net,server"))
+    write_runtime_build_receipt(
+        dir.path(),
+        "build",
+        Some("acacia-core,acacia-networking,server"),
+    )
         .unwrap();
 
     let encoded = std::fs::read_to_string(dir.path().join(RUNTIME_BUILD_RECEIPT)).unwrap();
@@ -57,7 +61,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
             subcommand: "build".to_string(),
             locked: true,
             default_features: false,
-            cargo_features: Some("acacia-core,acacia-net,server".to_string()),
+            cargo_features: Some("acacia-core,acacia-networking,server".to_string()),
         }
     );
 
@@ -256,12 +260,12 @@ fn server_runtime_uses_shared_host_target_only_for_matching_architecture() {
 #[test]
 fn server_runtime_features_replace_presentation_with_simulation_data() {
     let packages = acacia_engine_packages::resolve_engine_packages([
-        "acacia-light2d",
+        "acacia-lighting2d",
         "acacia-tilemap",
         "acacia-ui",
         "acacia-timeline",
         "acacia-physics2d",
-        "acacia-net",
+        "acacia-networking",
     ])
     .unwrap();
 
@@ -272,12 +276,12 @@ fn server_runtime_features_replace_presentation_with_simulation_data() {
     assert!(features.contains(&"internal-server-tilemap".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
     assert!(features.contains(&"acacia-animation3d".to_string()));
-    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(features.contains(&"acacia-networking".to_string()));
     for excluded in [
         "acacia-input",
         "acacia-rendering",
         "acacia-rendering2d",
-        "acacia-light2d",
+        "acacia-lighting2d",
         "acacia-ui",
         "acacia-audio",
         "acacia-window",
@@ -306,7 +310,7 @@ fn http_package_keeps_native_server_code_out_of_client_builds() {
 fn dedicated_server_keeps_explicit_csharp_scripting() {
     let packages = acacia_engine_packages::resolve_engine_packages([
         "acacia-script-cs",
-        "acacia-net",
+        "acacia-networking",
         "acacia-http",
     ])
     .unwrap();
@@ -315,14 +319,14 @@ fn dedicated_server_keeps_explicit_csharp_scripting() {
 
     assert!(features.contains(&"server".to_string()));
     assert!(features.contains(&"scripting".to_string()));
-    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(features.contains(&"acacia-networking".to_string()));
     assert!(features.contains(&"internal-server-http".to_string()));
 }
 
 #[test]
 fn server_runtime_features_keep_terrain_and_cloth_simulation() {
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-terrain", "acacia-cloth"])
+        acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d", "acacia-cloth"])
             .unwrap();
 
     let features = runtime_cargo_features_for_build(&packages, true, TargetPlatform::Linux);
@@ -332,7 +336,7 @@ fn server_runtime_features_keep_terrain_and_cloth_simulation() {
     assert!(features.contains(&"acacia-physics3d".to_string()));
     assert!(!features.contains(&"acacia-rendering".to_string()));
     assert!(!features.contains(&"acacia-rendering3d".to_string()));
-    assert!(!features.contains(&"acacia-terrain".to_string()));
+    assert!(!features.contains(&"acacia-terrain3d".to_string()));
     assert!(!features.contains(&"acacia-cloth".to_string()));
 }
 
@@ -388,7 +392,7 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
         "acacia-ui",
         "acacia-audio",
         "acacia-physics2d",
-        "acacia-net",
+        "acacia-networking",
     ])
     .unwrap();
 
@@ -396,7 +400,7 @@ fn headless_managed_defines_match_native_runtime_package_filter() {
     let defines = managed_engine_package_defines_for_build(&packages, true);
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(!defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW"));
@@ -410,7 +414,7 @@ fn desktop_managed_defines_match_native_runtime_package_filter() {
         "acacia-ui",
         "acacia-audio",
         "acacia-physics2d",
-        "acacia-net",
+        "acacia-networking",
     ])
     .unwrap();
 
@@ -548,7 +552,7 @@ fn headless_runtime_features_drop_client_only_packages() {
         "acacia-ui",
         "acacia-audio",
         "acacia-physics2d",
-        "acacia-net",
+        "acacia-networking",
     ])
     .unwrap();
 
@@ -557,7 +561,7 @@ fn headless_runtime_features_drop_client_only_packages() {
     assert!(features.contains(&"server".to_string()));
     assert!(features.contains(&"acacia-core".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
-    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(features.contains(&"acacia-networking".to_string()));
     for excluded in [
         "acacia-input",
         "acacia-rendering",

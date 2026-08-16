@@ -327,7 +327,7 @@ fn package_filtered_manifest_requires_explicit_terrain_package() {
     component(&manifest, "Camera3D");
     assert!(component_opt(&manifest, "Terrain").is_none());
 
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Terrain");
@@ -472,7 +472,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 }
 
 /// Spot-check the corrected attributions against the build-side authoring
-/// provenance: the 2D lights belong to `acacia-light2d` (not `acacia-rendering2d`),
+/// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
 /// `GraphView` to `acacia-graph`, and `Layers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
@@ -484,8 +484,8 @@ fn spot_check_component_package_attributions() {
     ] {
         assert_eq!(
             component_package_id(light),
-            "acacia-light2d",
-            "{light} belongs to acacia-light2d"
+            "acacia-lighting2d",
+            "{light} belongs to acacia-lighting2d"
         );
     }
     assert_eq!(component_package_id("GraphView"), "acacia-graph");

@@ -150,8 +150,8 @@ impl PrerequisiteCase {
     pub(super) const fn feature(self) -> &'static str {
         match self {
             Self::Tilemap => "acacia-tilemap",
-            Self::Light2d => "acacia-light2d",
-            Self::Terrain => "acacia-terrain",
+            Self::Light2d => "acacia-lighting2d",
+            Self::Terrain => "acacia-terrain3d",
             Self::Cloth => "acacia-cloth",
             Self::Graph => "acacia-graph",
             Self::Video => "acacia-video",

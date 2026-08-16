@@ -349,7 +349,7 @@ mod tests {
             "3d-minimal fixture no longer enables acacia-rendering3d"
         );
         let enabled = format!(
-            "{render3d_entry}  \"acacia-terrain\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"
+            "{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"
         );
         fs::write(
             manifest_path,

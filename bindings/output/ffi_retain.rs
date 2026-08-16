@@ -744,9 +744,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_joint_set();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
-        #[cfg(feature = "acacia-light2d")]
+        #[cfg(feature = "acacia-lighting2d")]
         fn acacia_light2d_get();
-        #[cfg(feature = "acacia-light2d")]
+        #[cfg(feature = "acacia-lighting2d")]
         fn acacia_light2d_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_light_get();
@@ -1030,27 +1030,27 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_nav_world_register_tiled();
         #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_unregister_tiled();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_complete();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_disconnect_lease();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_message_type_id();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_outbound_complete();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_outbound_lease();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_outbound_next_len();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_peer_connected();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_peer_disconnected();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_push_inbound();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_ecs_ir_set_session();
-        #[cfg(feature = "acacia-net")]
+        #[cfg(feature = "acacia-networking")]
         fn acacia_net_session_status();
         fn acacia_node_asset_instantiate();
         fn acacia_node_asset_load_ref();
@@ -1089,11 +1089,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_load_is_ready();
         fn acacia_node_load_progress();
         fn acacia_node_unload();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_options_load();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_options_reset();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
         #[cfg(feature = "internal-particles")]
         fn acacia_particle_collision_events_read();
@@ -1310,31 +1310,31 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_rigidbody3d_sleep();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_wake_up();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_async_dispose();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_async_is_complete();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_async_take();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_delete();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_delete_async();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_exists();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_exists_async();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_list_slots();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_list_slots_async();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_read();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_read_async();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_write();
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         fn acacia_save_write_async();
         fn acacia_script_attach();
         fn acacia_script_collect_handles();
@@ -1350,11 +1350,11 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_set_execution_order();
         fn acacia_script_set_lifecycle_descriptor();
         fn acacia_script_set_required_components();
-        #[cfg(feature = "acacia-light2d")]
+        #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster2d_clear();
-        #[cfg(feature = "acacia-light2d")]
+        #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster2d_get();
-        #[cfg(feature = "acacia-light2d")]
+        #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster2d_set();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_skeleton_bone_count();
@@ -1388,7 +1388,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sphere_collider_get();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_sphere_collider_set();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_create_tile();
         #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_add_height();
@@ -1402,33 +1402,33 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_terrain_editor_set_hole();
         #[cfg(feature = "internal-terrain-authoring")]
         fn acacia_terrain_editor_smooth();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_grid_size();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_height_range();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_layer_count();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_tile_state();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_get_tile_world_size();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_is_hole();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_raycast();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_read_heights();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_release_tile();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_sample_normal();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_sample_splat();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_try_sample_height();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_update_tile();
-        #[cfg(feature = "acacia-terrain")]
+        #[cfg(feature = "acacia-terrain3d")]
         fn acacia_terrain_write_heights();
         fn acacia_text_asset_text();
         #[cfg(feature = "acacia-rendering")]
@@ -1538,47 +1538,47 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_trail_renderer3d_set_time();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_trimesh_collider_set();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_active_count();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_complete();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_color();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_float();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_position();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_rotation();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_scale();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_create_uniform_scale();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_debug_list();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_drain_completions();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_init();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_is_active();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_kill();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_kill_all_for_entity();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_pause();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_resume();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_delay();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_ease();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_from();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_loops();
-        #[cfg(feature = "acacia-tween")]
+        #[cfg(feature = "acacia-tweening")]
         fn acacia_tween_set_on_complete();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_add();
@@ -2396,9 +2396,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_joint_set as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
-    #[cfg(feature = "acacia-light2d")]
+    #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_light2d_get as *const () as usize);
-    #[cfg(feature = "acacia-light2d")]
+    #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_light_get as *const () as usize);
@@ -2682,27 +2682,27 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_nav_world_register_tiled as *const () as usize);
     #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_complete as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_disconnect_lease as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_message_type_id as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_outbound_complete as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_outbound_lease as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_outbound_next_len as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_peer_connected as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_peer_disconnected as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_push_inbound as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_ecs_ir_set_session as *const () as usize);
-    #[cfg(feature = "acacia-net")]
+    #[cfg(feature = "acacia-networking")]
     black_box(acacia_net_session_status as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
     black_box(acacia_node_asset_load_ref as *const () as usize);
@@ -2741,11 +2741,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_load_is_ready as *const () as usize);
     black_box(acacia_node_load_progress as *const () as usize);
     black_box(acacia_node_unload as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_load as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_reset as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
     #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_collision_events_read as *const () as usize);
@@ -2962,31 +2962,31 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_rigidbody3d_sleep as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_wake_up as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_async_dispose as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_async_is_complete as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_async_take as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_delete as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_delete_async as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_exists as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_exists_async as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_list_slots as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_list_slots_async as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_read as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_read_async as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_write as *const () as usize);
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     black_box(acacia_save_write_async as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
     black_box(acacia_script_collect_handles as *const () as usize);
@@ -3002,11 +3002,11 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_lifecycle_descriptor as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);
-    #[cfg(feature = "acacia-light2d")]
+    #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster2d_clear as *const () as usize);
-    #[cfg(feature = "acacia-light2d")]
+    #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster2d_get as *const () as usize);
-    #[cfg(feature = "acacia-light2d")]
+    #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster2d_set as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_skeleton_bone_count as *const () as usize);
@@ -3040,7 +3040,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sphere_collider_get as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_sphere_collider_set as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_create_tile as *const () as usize);
     #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_add_height as *const () as usize);
@@ -3054,33 +3054,33 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_terrain_editor_set_hole as *const () as usize);
     #[cfg(feature = "internal-terrain-authoring")]
     black_box(acacia_terrain_editor_smooth as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_grid_size as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_height_range as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_layer_count as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_tile_state as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_get_tile_world_size as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_is_hole as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_raycast as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_read_heights as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_release_tile as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_sample_normal as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_sample_splat as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_try_sample_height as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_update_tile as *const () as usize);
-    #[cfg(feature = "acacia-terrain")]
+    #[cfg(feature = "acacia-terrain3d")]
     black_box(acacia_terrain_write_heights as *const () as usize);
     black_box(acacia_text_asset_text as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -3190,47 +3190,47 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_trail_renderer3d_set_time as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_trimesh_collider_set as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_active_count as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_complete as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_color as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_float as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_position as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_rotation as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_scale as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_create_uniform_scale as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_debug_list as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_drain_completions as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_init as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_is_active as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_kill as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_kill_all_for_entity as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_pause as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_resume as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_delay as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_ease as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_from as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_loops as *const () as usize);
-    #[cfg(feature = "acacia-tween")]
+    #[cfg(feature = "acacia-tweening")]
     black_box(acacia_tween_set_on_complete as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_add as *const () as usize);

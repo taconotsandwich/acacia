@@ -25,7 +25,7 @@ pub mod input;
 pub mod layer;
 #[cfg(feature = "acacia-rendering3d")]
 pub mod light;
-#[cfg(feature = "acacia-light2d")]
+#[cfg(feature = "acacia-lighting2d")]
 pub mod light2d;
 #[cfg(feature = "acacia-rendering3d")]
 pub mod material;
@@ -45,7 +45,7 @@ pub mod node_asset;
 pub mod particle_emitter;
 #[cfg(feature = "internal-particles")]
 pub mod particle_events;
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 pub mod persistence;
 pub mod profiler;
 #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]

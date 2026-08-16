@@ -64,7 +64,7 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-light2d"],
+        enabled_by_any: &["acacia-lighting2d"],
         registry: (
             "acacia-render2d/light2d",
             acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
@@ -75,15 +75,15 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         registry: ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-light2d"],
+        enabled_by_any: &["acacia-lighting2d"],
         registry: (
-            "acacia-light2d",
+            "acacia-lighting2d",
             acacia_light2d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-terrain"],
-        registry: ("acacia-terrain", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+        enabled_by_any: &["acacia-terrain3d"],
+        registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
         enabled_by_any: &["acacia-ui"],
@@ -190,8 +190,8 @@ mod tests {
             "acacia-tilemap",
             "acacia-rendering3d",
             "acacia-post",
-            "acacia-light2d",
-            "acacia-terrain",
+            "acacia-lighting2d",
+            "acacia-terrain3d",
             "acacia-ui",
             "acacia-particles2d",
             "acacia-particles3d",

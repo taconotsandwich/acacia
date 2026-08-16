@@ -82,7 +82,7 @@ name = "network-game"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physics2d", "acacia-net"]
+enabled = ["acacia-lighting2d", "acacia-tilemap", "acacia-timeline", "acacia-physics2d", "acacia-networking"]
 "#,
     )
     .unwrap();
@@ -91,7 +91,7 @@ enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physic
     let server =
         BuildContext::new_server(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
-    assert!(client.engine_packages.contains("acacia-light2d"));
+    assert!(client.engine_packages.contains("acacia-lighting2d"));
     assert!(client.engine_packages.contains("acacia-timeline"));
     assert_eq!(server.engine_packages, client.engine_packages);
 
@@ -100,14 +100,14 @@ enabled = ["acacia-light2d", "acacia-tilemap", "acacia-timeline", "acacia-physic
     assert!(features.contains(&"internal-server-tilemap".to_string()));
     assert!(features.contains(&"acacia-physics2d".to_string()));
     assert!(features.contains(&"acacia-animation3d".to_string()));
-    assert!(features.contains(&"acacia-net".to_string()));
+    assert!(features.contains(&"acacia-networking".to_string()));
     assert!(!features.contains(&"acacia-rendering".to_string()));
     assert!(!features.contains(&"acacia-rendering2d".to_string()));
     assert!(!features.contains(&"acacia-audio".to_string()));
     assert!(!features.contains(&"acacia-timeline".to_string()));
 
     let defines = acacia_engine_packages::managed_engine_package_defines(&server.engine_packages);
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NET"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO"));
 

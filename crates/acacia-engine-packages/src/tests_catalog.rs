@@ -1,11 +1,11 @@
 #[test]
 fn terrain_is_its_own_3d_render_package() {
-    let resolved = resolve_engine_packages(["acacia-terrain"]).unwrap();
+    let resolved = resolve_engine_packages(["acacia-terrain3d"]).unwrap();
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-rendering3d"));
-    assert!(resolved.contains("acacia-terrain"));
-    let features = runtime_cargo_features_for_package("acacia-terrain");
-    assert_eq!(features, ["acacia-terrain"]);
+    assert!(resolved.contains("acacia-terrain3d"));
+    let features = runtime_cargo_features_for_package("acacia-terrain3d");
+    assert_eq!(features, ["acacia-terrain3d"]);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(!core.packages.contains("acacia-input"));
     assert!(!core.packages.contains("acacia-rendering"));
     assert!(!core.packages.contains("acacia-window"));
-    assert!(!core.packages.contains("acacia-storage"));
+    assert!(!core.packages.contains("acacia-persistence"));
     assert!(!core.packages.contains("acacia-ui"));
     assert!(!core.packages.contains("acacia-rendering2d"));
     assert!(!core.packages.contains("acacia-rendering3d"));
@@ -185,7 +185,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(three_d.packages.contains("acacia-import-gltf"));
     assert!(!three_d.packages.contains("acacia-import-fbx"));
     assert!(!three_d.packages.contains("acacia-import-obj"));
-    assert!(three_d.packages.contains("acacia-terrain"));
+    assert!(three_d.packages.contains("acacia-terrain3d"));
     assert!(!three_d.packages.contains("acacia-rendering2d"));
     let two_d_leaks = three_d
         .packages

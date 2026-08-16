@@ -6,7 +6,7 @@ use crate::managed_scripts::load_managed_scripts;
 use crate::managed_scripts::load_native_plugins;
 #[cfg(feature = "native-plugin-embedded")]
 use crate::managed_scripts::register_embedded_native_plugins;
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "acacia-rendering")]
 use crate::world_boot::apply_project_renderer_merge;
@@ -73,7 +73,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         }
     }
 
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     if let Err(err) = configure_persistence(app, &config) {
         StartupFailure::record(app, err);
         return;

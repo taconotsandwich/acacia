@@ -212,7 +212,7 @@ const HEADLESS_RUNTIME_FEATURE_EXCLUSIONS: &[&str] = &[
     "acacia-ui",
     "acacia-audio",
     "acacia-video",
-    "acacia-terrain",
+    "acacia-terrain3d",
     "acacia-cloth",
     "acacia-particles2d",
     "acacia-particles3d",

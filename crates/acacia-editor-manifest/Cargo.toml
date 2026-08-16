@@ -22,10 +22,10 @@ default = [
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
-    "editor-package-acacia-light2d",
+    "editor-package-acacia-lighting2d",
     "editor-package-acacia-post",
     "editor-package-acacia-rendering3d",
-    "editor-package-acacia-terrain",
+    "editor-package-acacia-terrain3d",
     "editor-package-acacia-ui",
     "editor-package-acacia-audio",
     "editor-package-acacia-graph",
@@ -35,13 +35,13 @@ default = [
     "editor-package-acacia-cloth",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
-    "editor-package-acacia-tween",
+    "editor-package-acacia-tweening",
     "editor-package-acacia-cameras",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
-    "editor-package-acacia-net",
+    "editor-package-acacia-networking",
     "editor-package-acacia-http",
-    "editor-package-acacia-storage",
+    "editor-package-acacia-persistence",
     "editor-package-acacia-behavior",
     "editor-package-acacia-collections",
     "editor-package-acacia-particles2d",
@@ -51,12 +51,6 @@ editor-package-acacia-input = []
 editor-package-acacia-import-aseprite = [
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-tilemap",
-]
-editor-package-acacia-terrain = [
-    "editor-package-acacia-rendering3d",
-    "dep:acacia-terrain",
-    "acacia-terrain/authoring",
-    "acacia-terrain/runtime-render",
 ]
 editor-package-acacia-ui = [
     "editor-package-acacia-window",
@@ -102,7 +96,7 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
 ]
-editor-package-acacia-cameras = ["editor-package-acacia-tween"]
+editor-package-acacia-cameras = ["editor-package-acacia-tweening"]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation2d",
     "acacia-navigation2d/authoring",
@@ -111,7 +105,6 @@ editor-package-acacia-navigation3d = [
     "dep:acacia-navigation3d",
     "acacia-navigation3d/authoring",
 ]
-editor-package-acacia-storage = []
 editor-package-acacia-behavior = []
 editor-package-acacia-particles2d = [
     "editor-package-acacia-rendering2d",
@@ -125,14 +118,8 @@ editor-package-acacia-particles3d = [
     "acacia-vfx/authoring",
     "acacia-vfx/particles3d",
 ]
-editor-package-acacia-net = []
 editor-package-acacia-collections = []
 editor-package-acacia-editor = []
-editor-package-acacia-light2d = [
-    "editor-package-acacia-rendering2d",
-    "dep:acacia-light2d",
-    "acacia-light2d/authoring",
-]
 editor-package-acacia-window = [
     "editor-package-acacia-input",
     "editor-package-acacia-rendering",
@@ -146,7 +133,6 @@ editor-package-acacia-tilemap = [
 ]
 editor-package-acacia-compute = ["editor-package-acacia-rendering"]
 editor-package-acacia-post = ["editor-package-acacia-rendering"]
-editor-package-acacia-tween = []
 editor-package-acacia-rendering = [
     "dep:acacia-render",
     "acacia-render/authoring",
@@ -164,6 +150,20 @@ editor-package-acacia-rendering3d = [
     "dep:acacia-render3d",
     "acacia-render3d/authoring",
 ]
+editor-package-acacia-lighting2d = [
+    "editor-package-acacia-rendering2d",
+    "dep:acacia-light2d",
+    "acacia-light2d/authoring",
+]
+editor-package-acacia-terrain3d = [
+    "editor-package-acacia-rendering3d",
+    "dep:acacia-terrain",
+    "acacia-terrain/authoring",
+    "acacia-terrain/runtime-render",
+]
+editor-package-acacia-tweening = []
+editor-package-acacia-networking = []
+editor-package-acacia-persistence = []
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

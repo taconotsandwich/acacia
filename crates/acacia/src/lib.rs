@@ -28,10 +28,10 @@ pub use acacia_graph_view_ui as graph;
 pub use acacia_image as image;
 #[cfg(feature = "acacia-input")]
 pub use acacia_input as input;
-#[cfg(feature = "acacia-light2d")]
-pub use acacia_light2d as light2d;
+#[cfg(feature = "acacia-lighting2d")]
+pub use acacia_light2d as lighting2d;
 #[cfg(feature = "acacia-rendering3d")]
-pub use acacia_light3d as light3d;
+pub use acacia_light3d as lighting3d;
 #[cfg(feature = "acacia-rendering3d")]
 pub use acacia_line as line;
 #[cfg(feature = "acacia-rendering3d")]
@@ -89,11 +89,11 @@ pub use acacia_navigation_core as navigation;
 pub use acacia_navigation2d as navigation2d;
 #[cfg(feature = "acacia-navigation3d")]
 pub use acacia_navigation3d as navigation3d;
-#[cfg(feature = "acacia-net")]
-pub use acacia_net as net;
-#[cfg(feature = "acacia-storage")]
-pub use acacia_storage as storage;
-#[cfg(feature = "acacia-terrain")]
-pub use acacia_terrain_runtime as terrain;
-#[cfg(feature = "acacia-tween")]
-pub use acacia_tween as tween;
+#[cfg(feature = "acacia-networking")]
+pub use acacia_net as networking;
+#[cfg(feature = "acacia-persistence")]
+pub use acacia_storage as persistence;
+#[cfg(feature = "acacia-terrain3d")]
+pub use acacia_terrain_runtime as terrain3d;
+#[cfg(feature = "acacia-tweening")]
+pub use acacia_tween as tweening;

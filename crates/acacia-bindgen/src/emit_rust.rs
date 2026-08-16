@@ -401,19 +401,19 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-video");
     }
     if name.starts_with("acacia_save") || name.starts_with("acacia_options") {
-        return Some("acacia-storage");
+        return Some("acacia-persistence");
     }
     if name.starts_with("acacia_tween") {
-        return Some("acacia-tween");
+        return Some("acacia-tweening");
     }
     if name.starts_with("acacia_tilemap") {
         return Some("acacia-tilemap");
     }
     if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
-        return Some("acacia-light2d");
+        return Some("acacia-lighting2d");
     }
     if name.starts_with("acacia_terrain") {
-        return Some("acacia-terrain");
+        return Some("acacia-terrain3d");
     }
     if name.starts_with("acacia_collections") {
         return Some("acacia-collections");

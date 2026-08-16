@@ -8,7 +8,7 @@ mod fetch;
 #[path = "web/managed.rs"]
 mod managed;
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
@@ -145,7 +145,7 @@ async fn build_web_app(
             plugins::tail::add_2d_tail_plugins(app, &config);
         }
         apply_project_name(app, &config);
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         configure_persistence(app, &config).map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
         let settings_report =

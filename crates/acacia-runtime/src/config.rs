@@ -80,14 +80,14 @@ pub(crate) struct RuntimeConfig {
     /// package is enabled.
     #[cfg_attr(not(feature = "acacia-rendering2d"), allow(dead_code))]
     pub(crate) y_sort_scale: Option<f32>,
-    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
     pub(crate) max_save_slots: u32,
-    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
     pub(crate) persistence_encryption: String,
-    #[cfg_attr(not(feature = "acacia-storage"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
     pub(crate) persistence_integrity: String,
     #[cfg_attr(
-        any(target_arch = "wasm32", not(feature = "acacia-storage")),
+        any(target_arch = "wasm32", not(feature = "acacia-persistence")),
         allow(dead_code)
     )]
     pub(crate) persistence_secret_key_env: Option<String>,
@@ -159,9 +159,9 @@ impl RuntimeConfig {
                 "acacia-physics3d".to_string(),
                 "acacia-audio".to_string(),
                 "acacia-animation3d".to_string(),
-                "acacia-tween".to_string(),
+                "acacia-tweening".to_string(),
                 "acacia-cameras".to_string(),
-                "acacia-storage".to_string(),
+                "acacia-persistence".to_string(),
             ],
             ..Self::default()
         }

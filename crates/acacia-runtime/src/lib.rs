@@ -77,7 +77,7 @@ mod pending_script_diagnostics;
     )
 ))]
 mod pending_scripts;
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 mod persistence;
 mod plugins;
 #[cfg(not(target_arch = "wasm32"))]

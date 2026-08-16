@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_defaults_to_disabled() {
     let config = RuntimeConfig::default();
@@ -8,7 +8,7 @@ fn persistence_protection_defaults_to_disabled() {
     assert!(protection.is_none());
 }
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_requires_configured_secret() {
     let config = RuntimeConfig {
@@ -22,7 +22,7 @@ fn persistence_protection_requires_configured_secret() {
     assert!(err.to_string().contains("is not set"));
 }
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_accepts_env_secret() {
     std::env::set_var("ACACIA_TEST_PRESENT_SAVE_KEY", "test-secret");
@@ -38,7 +38,7 @@ fn persistence_protection_accepts_env_secret() {
     std::env::remove_var("ACACIA_TEST_PRESENT_SAVE_KEY");
 }
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn persistence_protection_rejects_noncanonical_tokens() {
     let config = RuntimeConfig {

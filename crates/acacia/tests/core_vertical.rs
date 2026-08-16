@@ -3,7 +3,7 @@ use acacia::audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSett
 use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
-use acacia::light3d::DirectionalLight3D;
+use acacia::lighting3d::DirectionalLight3D;
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
 use acacia::math::Uuid;

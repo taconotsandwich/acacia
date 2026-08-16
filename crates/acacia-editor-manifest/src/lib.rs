@@ -29,7 +29,7 @@ use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
-#[cfg(feature = "editor-package-acacia-light2d")]
+#[cfg(feature = "editor-package-acacia-lighting2d")]
 use acacia_light2d::LightPlugin2D;
 #[cfg(feature = "editor-package-acacia-navigation2d")]
 use acacia_navigation2d::NavigationPlugin2D;
@@ -44,7 +44,7 @@ use acacia_physics3d_rapier::PhysicsPlugin3D;
 use acacia_render2d::SpritePlugin;
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_render3d::RenderPlugin3D;
-#[cfg(feature = "editor-package-acacia-terrain")]
+#[cfg(feature = "editor-package-acacia-terrain3d")]
 use acacia_terrain::TerrainPlugin;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
@@ -91,7 +91,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     ))]
     app.add_plugin(VfxPlugin);
     // Heightmap terrain (Terrain).
-    #[cfg(feature = "editor-package-acacia-terrain")]
+    #[cfg(feature = "editor-package-acacia-terrain3d")]
     app.add_plugin(TerrainPlugin);
     #[cfg(feature = "editor-package-acacia-navigation2d")]
     app.add_plugin(NavigationPlugin2D);
@@ -124,7 +124,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     app.add_plugin(TilemapPlugin);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
-    #[cfg(feature = "editor-package-acacia-light2d")]
+    #[cfg(feature = "editor-package-acacia-lighting2d")]
     app.add_plugin(LightPlugin2D);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
     // UI resources and registers the UICanvas descriptor without requiring a
@@ -220,7 +220,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TilemapColliderChild" => "acacia-tilemap",
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            "acacia-light2d"
+            "acacia-lighting2d"
         }
 
         "NavMeshSurface3D"
@@ -234,7 +234,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TerrainTile"
         | "TerrainCollider"
         | "TerrainGpuStorage"
-        | "TerrainStreamingSource" => "acacia-terrain",
+        | "TerrainStreamingSource" => "acacia-terrain3d",
         "Cloth3D" | "ClothMeshOutput" => "acacia-cloth",
 
         "ParticleEmitter" => "acacia-particles3d",

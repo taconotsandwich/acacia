@@ -38,7 +38,7 @@ acacia-animation3d = [
 ]
 acacia-cameras = [
     "acacia-core",
-    "acacia-tween",
+    "acacia-tweening",
     "acacia-scripting-ffi/acacia-cameras",
 ]
 acacia-timeline = [
@@ -55,10 +55,6 @@ acacia-navigation3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-navigation3d",
 ]
-acacia-terrain = [
-    "acacia-rendering3d",
-    "acacia-scripting-ffi/acacia-terrain",
-]
 internal-particles = ["acacia-scripting-ffi/internal-particles"]
 acacia-particles2d = [
     "acacia-rendering2d",
@@ -73,10 +69,6 @@ acacia-video = [
     "acacia-audio",
     "acacia-scripting-ffi/acacia-video",
 ]
-acacia-storage = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-storage",
-]
 acacia-behavior = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-behavior",
@@ -85,18 +77,10 @@ acacia-collections = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-collections",
 ]
-acacia-net = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-net",
-]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
     "acacia-scripting-ffi/acacia-cloth",
-]
-acacia-light2d = [
-    "acacia-rendering2d",
-    "acacia-scripting-ffi/acacia-light2d",
 ]
 acacia-window = [
     "acacia-input",
@@ -125,10 +109,6 @@ acacia-post = [
     "acacia-rendering",
     "acacia-scripting-ffi/acacia-post",
 ]
-acacia-tween = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-tween",
-]
 acacia-rendering = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-rendering",
@@ -141,6 +121,26 @@ acacia-rendering3d = [
     "acacia-rendering",
     "acacia-post",
     "acacia-scripting-ffi/acacia-rendering3d",
+]
+acacia-lighting2d = [
+    "acacia-rendering2d",
+    "acacia-scripting-ffi/acacia-lighting2d",
+]
+acacia-terrain3d = [
+    "acacia-rendering3d",
+    "acacia-scripting-ffi/acacia-terrain3d",
+]
+acacia-tweening = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-tweening",
+]
+acacia-networking = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-networking",
+]
+acacia-persistence = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-persistence",
 ]
 
 [dependencies]

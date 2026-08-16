@@ -262,7 +262,7 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
     let project_dir = dir.path();
     std::fs::write(
         project_dir.join("acacia.toml"),
-        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain\"]\n",
+        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain3d\"]\n",
     )
     .unwrap();
     write_settings_file(

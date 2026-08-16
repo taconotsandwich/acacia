@@ -7,7 +7,7 @@ fn package_driven_scaffold_with_no_rendering_packages_uses_core_world() {
         &project_path,
         "package-driven-empty",
         PackageScaffoldOptions {
-            engine_packages: vec!["acacia-storage".to_string()],
+            engine_packages: vec!["acacia-persistence".to_string()],
             skip_git_init: true,
             ..Default::default()
         },

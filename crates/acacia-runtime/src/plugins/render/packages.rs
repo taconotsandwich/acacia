@@ -13,8 +13,8 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_line::LinePlugin);
     }
-    #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
-    if config.has_package("acacia-terrain") {
+    #[cfg(all(feature = "acacia-terrain3d", not(feature = "server")))]
+    if config.has_package("acacia-terrain3d") {
         app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin);
     }
     #[cfg(all(
@@ -63,7 +63,7 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     not(feature = "server")
 ))]
 fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
-    if !config.is_2d_only() || config.has_package("acacia-light2d") {
+    if !config.is_2d_only() || config.has_package("acacia-lighting2d") {
         return;
     }
     let Some(pipeline) = app

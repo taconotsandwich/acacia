@@ -62,7 +62,7 @@ acacia-animation3d = [
 ]
 acacia-cameras = [
     "acacia-core",
-    "acacia-tween",
+    "acacia-tweening",
 ]
 acacia-timeline = [
     "acacia-animation3d",
@@ -81,7 +81,6 @@ acacia-navigation3d = [
     "dep:acacia-navigation3d",
     "dimension-3d",
 ]
-acacia-terrain = ["acacia-rendering3d"]
 internal-particles = ["dep:acacia-vfx", "acacia-rendering"]
 acacia-particles2d = [
     "acacia-rendering2d",
@@ -98,10 +97,6 @@ acacia-video = [
     "acacia-audio",
     "dep:acacia-video",
 ]
-acacia-storage = [
-    "acacia-core",
-    "dep:acacia-storage",
-]
 acacia-behavior = [
     "acacia-core",
     "dep:acacia-behavior",
@@ -110,17 +105,11 @@ acacia-collections = [
     "acacia-core",
     "dep:acacia-collections",
 ]
-acacia-net = ["acacia-core"]
 acacia-cloth = [
     "acacia-rendering3d",
     "acacia-physics3d",
     "dep:acacia-cloth",
     "acacia-cloth/runtime-render",
-]
-acacia-light2d = [
-    "acacia-rendering2d",
-    "dep:acacia-light2d",
-    "acacia-render2d/lighting-2d",
 ]
 acacia-window = [
     "acacia-input",
@@ -144,7 +133,6 @@ acacia-post = [
     "acacia-rendering",
     "dep:acacia-post",
 ]
-acacia-tween = ["acacia-core"]
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-gpu",
@@ -168,6 +156,18 @@ acacia-rendering3d = [
     "acacia-post/post3d",
     "dep:acacia-render3d",
     "dimension-3d",
+]
+acacia-lighting2d = [
+    "acacia-rendering2d",
+    "dep:acacia-light2d",
+    "acacia-render2d/lighting-2d",
+]
+acacia-terrain3d = ["acacia-rendering3d"]
+acacia-tweening = ["acacia-core"]
+acacia-networking = ["acacia-core"]
+acacia-persistence = [
+    "acacia-core",
+    "dep:acacia-storage",
 ]
 
 [dependencies]
