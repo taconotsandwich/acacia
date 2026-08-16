@@ -1,4 +1,4 @@
-//! `NodeComponentDescriptor` registration for `SpriteRenderer2D`.
+//! `NodeComponentDescriptor` registration for `SpriteRenderer`.
 //!
 //! value representation: individual scalar fields per the project convention.
 //! Flag bits are serialized as four `Bool` fields (`Visible`, `FlipX`,
@@ -13,25 +13,25 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec2;
 
 use crate::renderer::{
-    SpriteRenderer2D, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
+    SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
     FLAG_VISIBLE,
 };
 use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_field};
 use crate::sprite_asset::Sprite;
 
-const SCHEMA_NAME: &str = "SpriteRenderer2D";
-const DESCRIPTOR_KEY: &str = "acacia.render2d.SpriteRenderer2D";
+const SCHEMA_NAME: &str = "SpriteRenderer";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.SpriteRenderer";
 
 pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }
 
-    let type_id = ComponentTypeId::of::<SpriteRenderer2D>();
+    let type_id = ComponentTypeId::of::<SpriteRenderer>();
 
     #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(r) = world.get_component::<SpriteRenderer2D>(entity) else {
+        let Some(r) = world.get_component::<SpriteRenderer>(entity) else {
             return Ok(None);
         };
         let mut t = acacia_binary::Table::new();
@@ -139,7 +139,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             Handle::<Sprite>::new(sprite_id)
         };
 
-        let renderer = SpriteRenderer2D {
+        let renderer = SpriteRenderer {
             sprite,
             pivot,
             color,
@@ -270,13 +270,13 @@ mod tests {
     #[test]
     fn descriptor_round_trips() {
         let mut world = World::new();
-        world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+        world.register_component::<SpriteRenderer>("SpriteRenderer");
         let mut registry = NodeComponentRegistry::new();
         register_sprite_renderer_descriptor(&mut registry);
 
         let sprite_id = AssetId::new();
         let e = world.spawn();
-        let r = SpriteRenderer2D::new(Handle::<Sprite>::new(sprite_id))
+        let r = SpriteRenderer::new(Handle::<Sprite>::new(sprite_id))
             .with_color([0.25, 0.5, 0.75, 0.8])
             .with_flip(true, false)
             .with_sort_layer(2)
@@ -292,7 +292,7 @@ mod tests {
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-        let r2 = world.get_component::<SpriteRenderer2D>(loaded).unwrap();
+        let r2 = world.get_component::<SpriteRenderer>(loaded).unwrap();
         assert_eq!(r2.sprite.id(), sprite_id);
         assert_eq!(r2.color, [0.25, 0.5, 0.75, 0.8]);
         assert!(r2.flip_x());

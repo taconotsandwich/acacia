@@ -143,7 +143,7 @@ impl ViewportRenderer {
                 }
             }
 
-            for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer2D>() {
+            for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer>() {
                 stats.sprite_renderers += 1;
                 let id = renderer.sprite.id();
                 if server.is_some_and(|server| server.has_catalog_entry(id)) {

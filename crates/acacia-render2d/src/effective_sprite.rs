@@ -1,5 +1,5 @@
 //! Registry through which a package that owns 2D animation overrides the
-//! sprite a `SpriteRenderer2D` entity draws this frame.
+//! sprite a `SpriteRenderer` entity draws this frame.
 //!
 //! The collect step and the atlas upload bridge both need the *effective*
 //! sprite, not the authored one. The component that supplies it
@@ -8,7 +8,7 @@
 //! downward as a static callback instead of `acacia-render2d` naming the
 //! component. Same shape as [`crate::render_feature::RenderDrawRegistry2D`].
 //!
-//! The authored `SpriteRenderer2D::sprite` is never mutated: a contributor
+//! The authored `SpriteRenderer::sprite` is never mutated: a contributor
 //! returning `None` (or no contributor at all) leaves the authored handle in
 //! place, so editor preview and gameplay scripts still read the authored
 //! frame.
@@ -20,7 +20,7 @@ use acacia_loader::Handle;
 use crate::sprite_asset::Sprite;
 
 /// Resolves the sprite `entity` draws this frame. `None` falls back to the
-/// authored `SpriteRenderer2D::sprite`.
+/// authored `SpriteRenderer::sprite`.
 pub type ResolveEffectiveSprite = fn(&World, Entity) -> Option<Handle<Sprite>>;
 
 /// One package's effective-sprite override.
@@ -150,7 +150,7 @@ mod tests {
         let mut registry = EffectiveSpriteRegistry::new();
         let contributor = EffectiveSpriteContributor::new(
             "test",
-            ComponentTypeId::of::<crate::renderer::SpriteRenderer2D>(),
+            ComponentTypeId::of::<crate::renderer::SpriteRenderer>(),
             resolve_nothing,
         );
         registry.register(contributor);

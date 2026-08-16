@@ -178,8 +178,8 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
-        registry.get_by_name("SpriteRenderer2D").is_some(),
-        "2D editor play must preserve authored SpriteRenderer2D components"
+        registry.get_by_name("SpriteRenderer").is_some(),
+        "2D editor play must preserve authored SpriteRenderer components"
     );
     assert!(
         registry.get_by_name("Tilemap").is_none(),
@@ -209,7 +209,7 @@ enabled = ["acacia-tilemap"]
     RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
-    assert!(registry.get_by_name("SpriteRenderer2D").is_some());
+    assert!(registry.get_by_name("SpriteRenderer").is_some());
     assert!(registry.get_by_name("Tilemap").is_some());
 }
 

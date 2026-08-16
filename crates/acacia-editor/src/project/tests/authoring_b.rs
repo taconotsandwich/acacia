@@ -43,7 +43,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     assert_eq!(view.direction, "forward");
     assert_eq!(view.clip_kind, "AnimationClip2D");
     assert_eq!(view.lanes.len(), 1);
-    assert_eq!(view.lanes[0].group, "SpriteRenderer2D");
+    assert_eq!(view.lanes[0].group, "SpriteRenderer");
     assert_eq!(view.lanes[0].name, "Sprite");
     assert_eq!(view.lanes[0].keys.len(), 2);
     assert_eq!(

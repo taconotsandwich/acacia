@@ -268,8 +268,8 @@ fn managed_component_kinds_are_package_guarded() {
         r#"
             [[managed_components]]
             id = 11
-            name = "Cloth3D"
-            csharp_type = "Cloth3D"
+            name = "Cloth"
+            csharp_type = "Cloth"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
@@ -296,8 +296,8 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 55
-            name = "SpriteRenderer2D"
-            csharp_type = "SpriteRenderer2D"
+            name = "SpriteRenderer"
+            csharp_type = "SpriteRenderer"
             rust_probe = "false"
             csharp_bases = ["Component", "Renderer", "Renderer2D"]
 
@@ -349,7 +349,7 @@ fn managed_component_kinds_are_package_guarded() {
     let (_, content) = &files[0];
 
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n        RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);\n#endif"

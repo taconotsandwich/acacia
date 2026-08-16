@@ -67,7 +67,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     for (entity, sprite_renderer) in renderer
         .app
         .world
-        .iter_all_instances::<acacia_render2d::SpriteRenderer2D>()
+        .iter_all_instances::<acacia_render2d::SpriteRenderer>()
     {
         if !sprite_renderer.is_visible() || !renderer.entity_to_node.contains_key(&entity) {
             continue;
@@ -184,7 +184,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
 fn resolve_pick_sprite(
     renderer: &ViewportRenderer,
     entity: Entity,
-    sprite_renderer: &acacia_render2d::SpriteRenderer2D,
+    sprite_renderer: &acacia_render2d::SpriteRenderer,
 ) -> Option<std::sync::Arc<acacia_render2d::Sprite>> {
     let handle = renderer
         .app

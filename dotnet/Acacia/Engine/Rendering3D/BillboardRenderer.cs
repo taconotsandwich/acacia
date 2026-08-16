@@ -4,9 +4,9 @@ using Acacia.Engine.Rendering;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Renders a single camera-facing quad from the owning node transform.</summary>
-public sealed partial class BillboardRenderer3D : Renderer3D
+public sealed partial class BillboardRenderer : Renderer3D
 {
-    internal BillboardRenderer3D(EntityRef entity) : base(entity) { }
+    internal BillboardRenderer(EntityRef entity) : base(entity) { }
 
     public override bool Enabled
     {
@@ -101,7 +101,7 @@ public sealed partial class BillboardRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native BillboardRenderer3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native BillboardRenderer call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -109,6 +109,6 @@ public sealed partial class BillboardRenderer3D : Renderer3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native BillboardRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native BillboardRenderer {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

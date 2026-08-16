@@ -9,7 +9,7 @@ use crate::camera2d::{active_camera2d_background, Camera2D, PixelsPerUnit, Scree
 use crate::camera_selection::{active_camera2d_with_transform, compare_camera2d_candidates};
 use crate::parallax::{parallax_offset_system, ParallaxOffset};
 use crate::render_feature::collect_sprites;
-use crate::renderer::SpriteRenderer2D;
+use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricSort, ParallaxLayer, YSort};
 use crate::sprite_asset::{Sprite, TextureAtlas};
 use crate::view_uniform::active_sprite_view_data;
@@ -46,7 +46,7 @@ fn equal_priority_camera_fixture() -> CameraFixture {
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<DifferentCameraArchetype>("DifferentCameraArchetype");
-    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
     world.register_component::<ParallaxLayer>("ParallaxLayer");
     world.register_component::<YSort>("YSort");
@@ -148,7 +148,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     assert_eq!(view.entity, Some(lower));
 
     let sprite = world.spawn();
-    world.add_component(sprite, SpriteRenderer2D::new(loaded_sprite()));
+    world.add_component(sprite, SpriteRenderer::new(loaded_sprite()));
     world.add_component(sprite, transform(lower_position));
     assert_eq!(collect_sprites(&world).sprites.len(), 1);
 

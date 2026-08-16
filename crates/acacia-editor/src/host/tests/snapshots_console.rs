@@ -90,7 +90,7 @@ fn headless_snapshot_reports_validation_diagnostics() {
     state.set_component_manifest(DescriptorManifest::new());
     let mut node = Node::new("player", "Player");
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
@@ -119,7 +119,7 @@ fn console_route_filters_validation_diagnostics() {
     state.report_info("Editor ready", "editor");
     let mut node = Node::new("player", "Player");
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
@@ -131,7 +131,7 @@ fn console_route_filters_validation_diagnostics() {
             object([
                 ("minimumLevel", "Warn".into()),
                 ("category", "validation".into()),
-                ("search", "SpriteRenderer2D".into()),
+                ("search", "SpriteRenderer".into()),
             ]),
         ),
     );
@@ -143,7 +143,7 @@ fn console_route_filters_validation_diagnostics() {
     assert_eq!(entries.len(), 1);
     assert_eq!(string_field(&entries[0], "level"), "Warn");
     assert_eq!(string_field(&entries[0], "source"), "validation");
-    assert!(string_field(&entries[0], "message").contains("SpriteRenderer2D"));
+    assert!(string_field(&entries[0], "message").contains("SpriteRenderer"));
 }
 
 #[test]

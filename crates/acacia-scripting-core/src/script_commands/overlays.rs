@@ -138,7 +138,7 @@ pub struct PendingCamera2D {
     pub clear_mode: u8,
 }
 
-/// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
+/// Per-entity pending `SpriteRenderer` writes for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-2d")]
 pub struct PendingSpriteRenderer {
@@ -163,7 +163,7 @@ pub struct PendingMeshRenderer {
     pub color: Option<[f32; 4]>,
 }
 
-/// Per-entity pending `Decal3D` write for the currently-dispatching script.
+/// Per-entity pending `Decal` write for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-3d")]
 pub struct PendingDecal {
@@ -174,7 +174,7 @@ pub struct PendingDecal {
     pub enabled: u8,
 }
 
-/// Per-entity pending `BillboardRenderer3D` write for the
+/// Per-entity pending `BillboardRenderer` write for the
 /// currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-3d")]

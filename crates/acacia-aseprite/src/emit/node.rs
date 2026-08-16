@@ -34,7 +34,7 @@ pub(super) fn emit_primary(
     let root_id = stable_node_id(ctx.asset_id(), "root");
     let mut root_components = Table::new();
     let (sprite_key, sprite_payload) = component_payload(
-        "acacia.render2d.SpriteRenderer2D",
+        "acacia.render2d.SpriteRenderer",
         &[
             (
                 "Sprite",

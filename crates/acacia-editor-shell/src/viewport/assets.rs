@@ -100,7 +100,7 @@ struct ViewportAssetRefs {
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     let mut refs = ViewportAssetRefs::default();
-    for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer2D>() {
+    for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer>() {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
     }
     for (_, animator) in world.iter_all_instances::<acacia_animation2d::Animator2D>() {

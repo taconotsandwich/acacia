@@ -8,7 +8,7 @@
 //!
 //! Instead we keep a side-table resource [`SpriteAtlasTextures`] mapped from
 //! `AssetId(TextureAtlas) → TextureHandle`. Each frame an exclusive
-//! `Phase::PreRender` system walks every entity with a `SpriteRenderer2D`,
+//! `Phase::PreRender` system walks every entity with a `SpriteRenderer`,
 //! resolves the atlas's [`Handle<Image>`], and uploads pending images to the
 //! [`TextureStore`] as `Rgba8UnormSrgb`. The collect step in
 //! `render_feature::collect_sprites` reads through the resource as a fallback
@@ -31,7 +31,7 @@ use crate::effective_sprite::{
     resolve_effective_sprite, select_for_table, snapshot_into, EffectiveSpriteContributor,
 };
 use crate::frame_prep::SpriteNormalMapBindings;
-use crate::renderer::SpriteRenderer2D;
+use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::Sprite;
 
 /// Side-table cache mapping `AssetId(TextureAtlas)` to the GPU texture handle
@@ -256,7 +256,7 @@ fn canonical_handle<T: acacia_core::Asset + 'static>(
     }
 }
 
-/// `Phase::PreRender` system: walk every entity with a `SpriteRenderer2D`,
+/// `Phase::PreRender` system: walk every entity with a `SpriteRenderer`,
 /// resolve each sprite's atlas, and upload its image to the GPU if not
 /// already cached. Idempotent — once an atlas has a `TextureHandle` in the
 /// cache, subsequent frames skip the upload.
@@ -277,7 +277,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // To observe load completion we have to resolve each dependency through
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
-    let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
+    let renderer_tid = TypedComponentTypeId::<SpriteRenderer>::of();
     let mut scratch = world
         .remove_resource::<SpriteAtlasUploadScratch>()
         .unwrap_or_default();

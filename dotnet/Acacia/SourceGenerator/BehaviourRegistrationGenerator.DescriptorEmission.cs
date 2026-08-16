@@ -317,10 +317,10 @@ namespace Acacia.SourceGenerator
                     return "acacia.render3d.MeshRenderer3D";
                 case "SkinnedMeshRenderer3D":
                     return "acacia.render3d.SkinnedMeshRenderer3D";
-                case "BillboardRenderer3D":
-                    return "acacia.render3d.BillboardRenderer3D";
-                case "Decal3D":
-                    return "acacia.render3d.Decal3D";
+                case "BillboardRenderer":
+                    return "acacia.render3d.BillboardRenderer";
+                case "Decal":
+                    return "acacia.render3d.Decal";
                 case "ParticleSystem3D":
                 case "ParticleSystemRenderer3D":
                     return "acacia.particles3d.ParticleSystem3D";
@@ -340,12 +340,12 @@ namespace Acacia.SourceGenerator
                     return "acacia.animation.Animator3D";
                 case "Camera2D":
                     return "acacia.render2d.Camera2D";
-                case "SpriteRenderer2D":
-                    return "acacia.render2d.SpriteRenderer2D";
+                case "SpriteRenderer":
+                    return "acacia.render2d.SpriteRenderer";
                 case "Animator2D":
                     return "acacia.animation.Animator2D";
-                case "Cloth3D":
-                    return "acacia.cloth.Cloth3D";
+                case "Cloth":
+                    return "acacia.cloth.Cloth";
                 case "BoxCollider3D":
                 case "SphereCollider3D":
                 case "CapsuleCollider3D":

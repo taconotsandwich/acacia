@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn sync_system_adds_mesh_output_component() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn sync_system_updates_existing_mesh_output() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(
@@ -366,7 +366,7 @@ mod tests {
     #[test]
     fn sync_system_removes_output_when_cloth_is_removed() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(

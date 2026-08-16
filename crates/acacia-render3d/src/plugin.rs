@@ -131,10 +131,10 @@ fn install_render3d_domain(app: &mut App) {
     app.world
         .register_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
-        .register_component::<BillboardRenderer>("BillboardRenderer3D");
+        .register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
         .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
-    app.world.register_component::<Decal>("Decal3D");
+    app.world.register_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 

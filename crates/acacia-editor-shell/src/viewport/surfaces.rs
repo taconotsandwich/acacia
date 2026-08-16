@@ -18,7 +18,7 @@ impl ViewportRenderer {
             || !self
                 .app
                 .world
-                .iter_all_instances::<acacia_render2d::SpriteRenderer2D>()
+                .iter_all_instances::<acacia_render2d::SpriteRenderer>()
                 .is_empty()
             || self.has_tilemap_surface()
             || self.has_world_space_canvas2d()

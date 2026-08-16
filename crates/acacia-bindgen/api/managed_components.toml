@@ -73,8 +73,8 @@ rust_probe = "world.get_component::<acacia_physics3d::CharacterController3D>(ent
 
 [[managed_components]]
 id = 11
-name = "Cloth3D"
-csharp_type = "Cloth3D"
+name = "Cloth"
+csharp_type = "Cloth"
 rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
 
 [[managed_components]]
@@ -124,10 +124,10 @@ rust_probe = "world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_
 
 [[managed_components]]
 id = 32
-name = "SpriteRenderer2D"
-csharp_type = "global::Acacia.Engine.Rendering2D.SpriteRenderer2D"
+name = "SpriteRenderer"
+csharp_type = "global::Acacia.Engine.Rendering2D.SpriteRenderer"
 csharp_bases = ["Renderer", "Renderer2D"]
-rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 31
@@ -286,8 +286,8 @@ rust_probe = "world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_so
 
 [[managed_components]]
 id = 28
-name = "Decal3D"
-csharp_type = "global::Acacia.Engine.Rendering3D.Decal3D"
+name = "Decal"
+csharp_type = "global::Acacia.Engine.Rendering3D.Decal"
 rust_probe = "world.get_component::<acacia_render3d::Decal>(entity).is_some()"
 
 [[managed_components]]
@@ -299,8 +299,8 @@ rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(enti
 
 [[managed_components]]
 id = 30
-name = "BillboardRenderer3D"
-csharp_type = "global::Acacia.Engine.Rendering3D.BillboardRenderer3D"
+name = "BillboardRenderer"
+csharp_type = "global::Acacia.Engine.Rendering3D.BillboardRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()"
 

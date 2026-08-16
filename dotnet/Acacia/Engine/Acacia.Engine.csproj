@@ -138,7 +138,7 @@
     <Compile Remove="Animation2D/Animator2D.cs" />
     <Compile Remove="Cameras2D/**/*.cs" />
     <Compile Remove="Rendering/Sprite.cs" />
-    <Compile Remove="Rendering2D/SpriteRenderer2D.cs" />
+    <Compile Remove="Rendering2D/SpriteRenderer.cs" />
     <Compile Remove="SpriteRendererNativeMethods.cs" />
     <Compile Remove="Rendering/TextureAtlas.cs" />
   </ItemGroup>
@@ -155,9 +155,9 @@
     <Compile Remove="Rendering3D/AcaciaRenderPipeline.BuiltInFeatures3D.cs" />
     <Compile Remove="Rendering3D/AcaciaRenderPipeline.RendererTypes3D.cs" />
     <Compile Remove="Rendering/AssetServerRender3DAssets.cs" />
-    <Compile Remove="Rendering3D/BillboardRenderer3D.cs" />
+    <Compile Remove="Rendering3D/BillboardRenderer.cs" />
     <Compile Remove="Cameras3D/**/*.cs" />
-    <Compile Remove="Rendering3D/Decal3D.cs" />
+    <Compile Remove="Rendering3D/Decal.cs" />
     <Compile Remove="Lighting3D/**/*.cs" />
     <Compile Remove="Rendering3D/LineRenderer3D.cs" />
     <Compile Remove="Rendering/LitMaterial.cs" />
@@ -272,7 +272,7 @@
     <Compile Remove="Networking/QuicTls.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))">
-    <Compile Remove="Cloth3D.cs" />
+    <Compile Remove="Cloth.cs" />
     <Compile Remove="ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup>

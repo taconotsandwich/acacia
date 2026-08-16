@@ -20,8 +20,8 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "MeshFilter3D" => "acacia.render3d.MeshFilter3D".to_string(),
         "MeshRenderer3D" => "acacia.render3d.MeshRenderer3D".to_string(),
         "SkinnedMeshRenderer3D" => "acacia.render3d.SkinnedMeshRenderer3D".to_string(),
-        "BillboardRenderer3D" => "acacia.render3d.BillboardRenderer3D".to_string(),
-        "Decal3D" => "acacia.render3d.Decal3D".to_string(),
+        "BillboardRenderer" => "acacia.render3d.BillboardRenderer".to_string(),
+        "Decal" => "acacia.render3d.Decal".to_string(),
         "ParticleSystem3D" => "acacia.particles3d.ParticleSystem3D".to_string(),
         "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D".to_string(),
         "DirectionalLight3D" => "acacia.render3d.DirectionalLight3D".to_string(),
@@ -31,13 +31,13 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "TrailRenderer3D" => "acacia.render3d.TrailRenderer3D".to_string(),
         "Animator3D" => "acacia.animation.Animator3D".to_string(),
         "Camera2D" => "acacia.render2d.Camera2D".to_string(),
-        "SpriteRenderer2D" => "acacia.render2d.SpriteRenderer2D".to_string(),
+        "SpriteRenderer" => "acacia.render2d.SpriteRenderer".to_string(),
         "Animator2D" => "acacia.animation.Animator2D".to_string(),
         "YSort" => "acacia.render2d.YSort".to_string(),
         "IsometricSort" => "acacia.render2d.IsometricSort".to_string(),
         "ParallaxLayer" => "acacia.render2d.ParallaxLayer".to_string(),
         "Tilemap2D" => "acacia.render2d.Tilemap2D".to_string(),
-        "Cloth3D" => "acacia.cloth.Cloth3D".to_string(),
+        "Cloth" => "acacia.cloth.Cloth".to_string(),
         "BoxCollider3D"
         | "SphereCollider3D"
         | "CapsuleCollider3D"

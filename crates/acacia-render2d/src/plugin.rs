@@ -1,5 +1,5 @@
 //! `SpritePlugin` registers the 2D foundation + the renderer components:
-//! transforms, Camera2D, sort markers, SpriteRenderer2D, ParallaxOffset, the
+//! transforms, Camera2D, sort markers, SpriteRenderer, ParallaxOffset, the
 //! parallax system, the importer-emitted asset loaders, and all `.node`
 //! descriptors. The animation domain (`Animator2D`, its clip loader and tick)
 //! is `acacia-animation2d`'s `AnimationPlugin2D`.
@@ -19,7 +19,7 @@ use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::SpriteLoader;
 use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
-use crate::renderer::SpriteRenderer2D;
+use crate::renderer::SpriteRenderer;
 use crate::sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort, YSortScale,
 };
@@ -48,7 +48,7 @@ impl Plugin for SpritePlugin {
         app.world
             .register_component::<ParallaxOffset>("ParallaxOffset");
         app.world
-            .register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+            .register_component::<SpriteRenderer>("SpriteRenderer");
 
         // Node-file descriptor registration (silently no-op when the
         // NodeComponentRegistry resource isn't present — e.g., headless tests

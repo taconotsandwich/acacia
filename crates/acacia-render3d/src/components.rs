@@ -121,7 +121,7 @@ pub struct BillboardRenderer {
 
 impl Component for BillboardRenderer {
     fn name() -> &'static str {
-        "BillboardRenderer3D"
+        "BillboardRenderer"
     }
 }
 
@@ -298,7 +298,7 @@ mod tests {
     fn component_names_match_3d_public_api() {
         assert_eq!(MeshFilter3D::name(), "MeshFilter3D");
         assert_eq!(MeshRenderer3D::name(), "MeshRenderer3D");
-        assert_eq!(BillboardRenderer::name(), "BillboardRenderer3D");
+        assert_eq!(BillboardRenderer::name(), "BillboardRenderer");
     }
 
     #[test]

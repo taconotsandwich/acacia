@@ -56,7 +56,7 @@ fn builtin_manifest_contains_new_subsystem_components() {
         "ParticleSystem3D",
         "ParticleSystem2D",
         "Terrain3D",
-        "Cloth3D",
+        "Cloth",
         "NavMeshSurface3D",
         "NavMeshAgent3D",
         "NavMeshObstacle3D",
@@ -85,7 +85,7 @@ fn builtin_manifest_contains_2d_components() {
     // component. The category drives the Add Component picker grouping.
     let expected: &[(&str, ComponentCategory)] = &[
         // Sprite (rendering).
-        ("SpriteRenderer2D", ComponentCategory::Rendering),
+        ("SpriteRenderer", ComponentCategory::Rendering),
         ("Camera2D", ComponentCategory::Rendering),
         ("Animator2D", ComponentCategory::Rendering),
         ("YSort", ComponentCategory::Rendering),
@@ -166,7 +166,7 @@ fn manifest_types_2d_asset_ref_fields() {
 
     let expected: &[(&str, &str, &str)] = &[
         ("Animator2D", "Clip", "AnimationClip2D"),
-        ("SpriteRenderer2D", "Sprite", "Sprite"),
+        ("SpriteRenderer", "Sprite", "Sprite"),
         ("Tilemap2D", "Tileset", "Tileset"),
         ("Tilemap2D", "TileData", "TileData"),
         ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
@@ -191,7 +191,7 @@ fn manifest_types_2d_asset_ref_fields() {
 }
 
 /// Sanity-check the harvested defaults for the two preset-backing 2D
-/// components. A fresh `SpriteRenderer2D` must arrive visible with a unit
+/// components. A fresh `SpriteRenderer` must arrive visible with a unit
 /// tint and a centered pivot (not all-zero / invisible), and a fresh
 /// `Camera2D` must arrive enabled at unit zoom. This guards that the
 /// `default_fn` harvest threads real defaults through for the 2D family the
@@ -200,11 +200,11 @@ fn manifest_types_2d_asset_ref_fields() {
 fn sprite_and_camera_2d_defaults_are_sane() {
     let manifest = build_builtin_manifest();
 
-    let sprite = component(&manifest, "SpriteRenderer2D");
+    let sprite = component(&manifest, "SpriteRenderer");
     assert_eq!(
         field(sprite, "Visible").default_value,
         Some(DescriptorValue::new(true)),
-        "a fresh SpriteRenderer2D must be Visible"
+        "a fresh SpriteRenderer must be Visible"
     );
     assert_eq!(
         field(sprite, "UseAssetPivot").default_value,
@@ -214,14 +214,14 @@ fn sprite_and_camera_2d_defaults_are_sane() {
         assert_eq!(
             field(sprite, channel).default_value,
             Some(DescriptorValue::new(1.0_f64)),
-            "SpriteRenderer2D.{channel} should default to a unit (white, opaque) tint"
+            "SpriteRenderer.{channel} should default to a unit (white, opaque) tint"
         );
     }
     for axis in ["PivotX", "PivotY"] {
         assert_eq!(
             field(sprite, axis).default_value,
             Some(DescriptorValue::new(0.5_f64)),
-            "SpriteRenderer2D.{axis} should default to a centered pivot"
+            "SpriteRenderer.{axis} should default to a centered pivot"
         );
     }
 
@@ -251,7 +251,7 @@ fn builtin_manifest_carries_component_dimensions() {
 
     let expected: &[(&str, ComponentDimension)] = &[
         // 2D renderers / physics / lights require a 2D node.
-        ("SpriteRenderer2D", ComponentDimension::Requires2D),
+        ("SpriteRenderer", ComponentDimension::Requires2D),
         ("Tilemap2D", ComponentDimension::Requires2D),
         ("TilemapAnimator", ComponentDimension::Requires2D),
         ("Camera2D", ComponentDimension::Requires2D),
@@ -290,7 +290,7 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer2D").is_none());
+    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 }
 
@@ -302,7 +302,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera2D");
-    component(&manifest, "SpriteRenderer2D");
+    component(&manifest, "SpriteRenderer");
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
@@ -316,7 +316,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     component(&manifest, "MeshRenderer3D");
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer2D").is_none());
+    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
 }
 
 #[test]
@@ -339,12 +339,12 @@ fn package_filtered_manifest_requires_explicit_cloth_package() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    assert!(component_opt(&manifest, "Cloth3D").is_none());
+    assert!(component_opt(&manifest, "Cloth").is_none());
 
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-cloth"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "Cloth3D");
+    component(&manifest, "Cloth");
     component(&manifest, "MeshRenderer3D");
     component(&manifest, "Rigidbody3D");
 }
@@ -399,8 +399,8 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
         (
-            "Cloth3D",
-            "acacia.cloth.Cloth3D",
+            "Cloth",
+            "acacia.cloth.Cloth",
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
     ] {

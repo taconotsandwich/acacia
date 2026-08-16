@@ -1,4 +1,4 @@
-//! FFI exports for the `Cloth3D` component this crate owns.
+//! FFI exports for the `Cloth` component this crate owns.
 //!
 //! Scripts tune the solver -- stiffness, damping, friction, gravity, collision
 //! distances, substep count and the per-vertex skinning coefficients -- and

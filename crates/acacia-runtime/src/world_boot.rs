@@ -108,8 +108,8 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render2d.Camera2D",
     },
     PresentationComponent {
-        name: "SpriteRenderer2D",
-        descriptor_key: "acacia.render2d.SpriteRenderer2D",
+        name: "SpriteRenderer",
+        descriptor_key: "acacia.render2d.SpriteRenderer",
     },
     PresentationComponent {
         name: "Animator2D",
@@ -156,16 +156,16 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render3d.MeshRenderer3D",
     },
     PresentationComponent {
-        name: "BillboardRenderer3D",
-        descriptor_key: "acacia.render3d.BillboardRenderer3D",
+        name: "BillboardRenderer",
+        descriptor_key: "acacia.render3d.BillboardRenderer",
     },
     PresentationComponent {
         name: "SkinnedMeshRenderer3D",
         descriptor_key: "acacia.render3d.SkinnedMeshRenderer3D",
     },
     PresentationComponent {
-        name: "Decal3D",
-        descriptor_key: "acacia.render3d.Decal3D",
+        name: "Decal",
+        descriptor_key: "acacia.render3d.Decal",
     },
     PresentationComponent {
         name: "DirectionalLight3D",

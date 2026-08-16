@@ -35,7 +35,7 @@ ui-integration = ["render", "dep:acacia-ui"]
 # The sprite renderer domain's C ABI for the managed bridge. Off for the plain
 # rlib consumers; acacia-runtime turns it on with the acacia-rendering2d package so
 # the exports reach the program image the managed side resolves `acacia_ffi`
-# against. Requires `render`, which is where `SpriteRenderer2D` and its flag
+# against. Requires `render`, which is where `SpriteRenderer` and its flag
 # constants live, and `acacia-scripting-core/dimension-2d`, which is the gate on
 # the sprite-renderer overlay the deferred setters record into.
 ffi = [

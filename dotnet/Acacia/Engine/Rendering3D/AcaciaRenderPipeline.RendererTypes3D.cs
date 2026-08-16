@@ -5,7 +5,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine.Rendering3D;
 
 /// <summary>Rendering path used by an <see cref="AcaciaRendererAsset3D"/>.</summary>
-public enum AcaciaRendererPath3D
+public enum AcaciaRendererPath
 {
     Forward = 0,
     ForwardPlus = 1,
@@ -18,9 +18,9 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     [Group("Renderer")]
     [InspectorName("Rendering Path")]
     [InspectorOrder(0)]
-    internal AcaciaRendererPath3D rendering_path = AcaciaRendererPath3D.Forward;
+    internal AcaciaRendererPath rendering_path = AcaciaRendererPath.Forward;
 
-    public AcaciaRendererPath3D RenderingPath
+    public AcaciaRendererPath RenderingPath
     {
         get => rendering_path;
         set
@@ -35,20 +35,20 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         rendering_path switch
         {
-            AcaciaRendererPath3D.Forward => new[]
+            AcaciaRendererPath.Forward => new[]
             {
                 AcaciaRenderFeatureIds.OpaqueUnlit,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Composite,
             },
-            AcaciaRendererPath3D.ForwardPlus => new[]
+            AcaciaRendererPath.ForwardPlus => new[]
             {
                 AcaciaRenderFeatureIds.ForwardPlusLighting,
                 AcaciaRenderFeatureIds.OpaqueUnlit,
                 AcaciaRenderFeatureIds.Tonemap,
                 AcaciaRenderFeatureIds.Composite,
             },
-            AcaciaRendererPath3D.Deferred => new[]
+            AcaciaRendererPath.Deferred => new[]
             {
                 AcaciaRenderFeatureIds.GBuffer,
                 AcaciaRenderFeatureIds.DeferredLighting,
@@ -59,17 +59,17 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
         };
 
     internal static byte[] CreateForwardDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(AcaciaRendererPath3D.Forward, includeUi);
+        CreateDefaultConfigPayload(AcaciaRendererPath.Forward, includeUi);
 
     internal static byte[] CreateForwardPlusDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(AcaciaRendererPath3D.ForwardPlus, includeUi);
+        CreateDefaultConfigPayload(AcaciaRendererPath.ForwardPlus, includeUi);
 
     internal static byte[] CreateDeferredDefaultConfigPayload(bool includeUi = true) =>
-        CreateDefaultConfigPayload(AcaciaRendererPath3D.Deferred, includeUi);
+        CreateDefaultConfigPayload(AcaciaRendererPath.Deferred, includeUi);
 
     protected override void ValidateRendererSettings(List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
-        if (!Enum.IsDefined(typeof(AcaciaRendererPath3D), rendering_path))
+        if (!Enum.IsDefined(typeof(AcaciaRendererPath), rendering_path))
         {
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
@@ -100,7 +100,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     }
 
     private static byte[] CreateDefaultConfigPayload(
-        AcaciaRendererPath3D renderingPath,
+        AcaciaRendererPath renderingPath,
         bool includeUi)
     {
         var renderer = new AcaciaRendererAsset3D { rendering_path = renderingPath };
@@ -125,7 +125,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
                 ("filter_radius", 1),
                 ("cascade_split_lambda", 0.5f),
                 ("quality", 1)));
-        if (renderingPath == AcaciaRendererPath3D.ForwardPlus)
+        if (renderingPath == AcaciaRendererPath.ForwardPlus)
         {
             AddDefaultFeature(
                 features,
@@ -135,7 +135,7 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
                     ("cluster_count_z", 24),
                     ("max_lights_per_cluster", 64)));
         }
-        if (renderingPath == AcaciaRendererPath3D.Deferred)
+        if (renderingPath == AcaciaRendererPath.Deferred)
         {
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.GBuffer);
             AddDefaultFeature(features, AcaciaRenderFeatureIdValues.DeferredLighting);

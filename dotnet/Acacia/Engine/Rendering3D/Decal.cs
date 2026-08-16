@@ -14,9 +14,9 @@ public enum DecalChannels : byte
 }
 
 /// <summary>Projects a material decal from the owning node transform.</summary>
-public sealed partial class Decal3D : Component3D
+public sealed partial class Decal : Component3D
 {
-    internal Decal3D(EntityRef entity)
+    internal Decal(EntityRef entity)
     {
         Entity = entity;
         Transform3D = Transform3D.For(entity.Inner);
@@ -77,7 +77,7 @@ public sealed partial class Decal3D : Component3D
         {
             var channels = (DecalChannels)ReadData().Channels;
             if ((channels & ~DecalChannels.All) != 0)
-                throw new InvalidOperationException("Native Decal3D returned unsupported channel flags.");
+                throw new InvalidOperationException("Native Decal returned unsupported channel flags.");
             return channels;
         }
         set
@@ -105,7 +105,7 @@ public sealed partial class Decal3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Decal3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native Decal call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -113,6 +113,6 @@ public sealed partial class Decal3D : Component3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native Decal3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native Decal {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

@@ -190,8 +190,8 @@ public partial class ProjectSettingsTests
     {
         var s = new AcaciaRendererAsset3D();
 
-        Assert.Equal(AcaciaRendererPath3D.Forward, s.rendering_path);
-        Assert.Equal(AcaciaRendererPath3D.Forward, s.RenderingPath);
+        Assert.Equal(AcaciaRendererPath.Forward, s.rendering_path);
+        Assert.Equal(AcaciaRendererPath.Forward, s.RenderingPath);
         Assert.Equal(1.0f, s.render_scale, 5);
         Assert.Equal(1.0f, s.RenderScale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
@@ -214,7 +214,7 @@ public partial class ProjectSettingsTests
         var tonemapId = AssetId.New();
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.Deferred,
+            RenderingPath = AcaciaRendererPath.Deferred,
             RenderScale = 0.5f,
             HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
             LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
@@ -226,7 +226,7 @@ public partial class ProjectSettingsTests
             AssetRef<AcaciaRendererFeatureAsset>.From(gbufferId),
             AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId));
 
-        Assert.Equal(AcaciaRendererPath3D.Deferred, s.rendering_path);
+        Assert.Equal(AcaciaRendererPath.Deferred, s.rendering_path);
         Assert.Equal(0.5f, s.render_scale, 5);
         Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
         Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
@@ -262,11 +262,11 @@ public partial class ProjectSettingsTests
     }
 
     [Theory]
-    [InlineData(AcaciaRendererPath3D.Forward, 0)]
-    [InlineData(AcaciaRendererPath3D.ForwardPlus, 1)]
-    [InlineData(AcaciaRendererPath3D.Deferred, 2)]
+    [InlineData(AcaciaRendererPath.Forward, 0)]
+    [InlineData(AcaciaRendererPath.ForwardPlus, 1)]
+    [InlineData(AcaciaRendererPath.Deferred, 2)]
     public void AcaciaRendererAsset3D_PipelineConfigPayloadEmitsRenderingPath(
-        AcaciaRendererPath3D path, int expected)
+        AcaciaRendererPath path, int expected)
     {
         var s = new AcaciaRendererAsset3D { RenderingPath = path };
 

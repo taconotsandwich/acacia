@@ -287,7 +287,7 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "SphericalJoint3D"
         | "RopeJoint3D"
         | "SpringJoint3D" => Some("acacia-physics3d"),
-        "Cloth3D" => Some("acacia-cloth"),
+        "Cloth" => Some("acacia-cloth"),
         "Camera3D"
         | "DirectionalLight3D"
         | "PointLight3D"
@@ -296,10 +296,10 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "TrailRenderer3D"
         | "MeshRenderer3D"
         | "MeshFilter3D"
-        | "Decal3D"
+        | "Decal"
         | "SkinnedMeshRenderer3D"
-        | "BillboardRenderer3D" => Some("acacia-rendering3d"),
-        "SpriteRenderer2D" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
+        | "BillboardRenderer" => Some("acacia-rendering3d"),
+        "SpriteRenderer" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")

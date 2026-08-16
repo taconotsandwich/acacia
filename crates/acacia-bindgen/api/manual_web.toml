@@ -223,7 +223,7 @@ skip_csharp = true
 params = [{ name = "bus_id", type = "u32" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_set_flip_x"
+name = "acacia_render2d_sprite_renderer_set_flip_x"
 returns = "StatusCode"
 skip_csharp = true
 params = [
@@ -232,13 +232,13 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_get_flip_x"
+name = "acacia_render2d_sprite_renderer_get_flip_x"
 returns = "u8"
 skip_csharp = true
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_set_flip_y"
+name = "acacia_render2d_sprite_renderer_set_flip_y"
 returns = "StatusCode"
 skip_csharp = true
 params = [
@@ -247,13 +247,13 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_get_flip_y"
+name = "acacia_render2d_sprite_renderer_get_flip_y"
 returns = "u8"
 skip_csharp = true
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_set_visible"
+name = "acacia_render2d_sprite_renderer_set_visible"
 returns = "StatusCode"
 skip_csharp = true
 params = [
@@ -262,13 +262,13 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_get_visible"
+name = "acacia_render2d_sprite_renderer_get_visible"
 returns = "u8"
 skip_csharp = true
 params = [{ name = "entity", type = "Entity" }]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_set_sorting_order"
+name = "acacia_render2d_sprite_renderer_set_sorting_order"
 returns = "StatusCode"
 skip_csharp = true
 params = [
@@ -277,7 +277,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_get_sorting_order"
+name = "acacia_render2d_sprite_renderer_get_sorting_order"
 returns = "i32"
 skip_csharp = true
 params = [{ name = "entity", type = "Entity" }]

@@ -16252,49 +16252,49 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_set_sprite")]
+    /// <summary>Replace the Sprite handle on an entity's SpriteRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer2d_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_render2d_sprite_renderer_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr)
+    internal static StatusCode acacia_render2d_sprite_renderer_set_sprite(Entity entity, IntPtr asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+            return acacia_render2d_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+            return acacia_render2d_sprite_renderer_set_sprite_native(entity, asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer2d_set_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_set_sprite", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_get_sprite")]
+    /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer_get_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render2d_sprite_renderer2d_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_render2d_sprite_renderer_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_render2d_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_render2d_sprite_renderer_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_render2d_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_render2d_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_render2d_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_render2d_sprite_renderer_get_sprite_native(entity, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer2d_get_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer_get_sprite", __ffiStart);
         }
     }
 

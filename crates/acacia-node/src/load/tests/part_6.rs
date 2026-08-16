@@ -274,7 +274,7 @@ fields = 1
 fn short_component_alias_is_rejected() {
     let mut registry = NodeComponentRegistry::new();
     registry.register_with_fields::<Speed>(
-        "SpriteRenderer2D",
+        "ParticleSystem2D",
         vec![acacia_api_desc::field_descriptor!("value", "Value", FieldType::F32)],
     );
 
@@ -300,14 +300,14 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.SpriteRenderer]
+[node.components.ParticleSystem]
 value = 3.5
 "#;
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
         result,
-        Err(NodeError::UnknownComponent(component)) if component == "SpriteRenderer"
+        Err(NodeError::UnknownComponent(component)) if component == "ParticleSystem"
     ));
     assert_eq!(world.alive_count(), 0);
 }

@@ -146,7 +146,7 @@ fn log_rows_include_derived_validation_diagnostics() {
     state.report_info("Editor ready", "editor");
     let mut node = node("player", "Player", None, 0);
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
@@ -167,7 +167,7 @@ fn log_rows_include_derived_validation_diagnostics() {
     assert_eq!(row.index, 1);
     assert_eq!(row.level.as_str(), "Warn");
     assert_eq!(row.source.as_str(), "validation");
-    assert!(row.detail.as_str().contains("SpriteRenderer2D"));
+    assert!(row.detail.as_str().contains("SpriteRenderer"));
 }
 
 #[test]

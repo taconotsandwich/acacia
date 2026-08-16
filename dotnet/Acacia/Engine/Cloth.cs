@@ -5,12 +5,12 @@ using System.Numerics;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Cloth3D simulation component providing Position-Based Dynamics (PBD) cloth
+/// Cloth simulation component providing Position-Based Dynamics (PBD) cloth
 /// solving for fabric, capes, flags, banners, and soft-body deformation.
 /// </summary>
-public sealed class Cloth3D : Component3D
+public sealed class Cloth : Component3D
 {
-    internal Cloth3D(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
+    internal Cloth(EntityRef entity) { Entity = entity; Transform3D = Transform3D.For(entity.Inner); }
 
     /// <summary>Stretch constraint stiffness (0..1). Default 1.0.</summary>
     [Range(0f, 1f)]
@@ -248,6 +248,6 @@ public sealed class Cloth3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native Cloth3D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native Cloth call failed", status));
     }
 }

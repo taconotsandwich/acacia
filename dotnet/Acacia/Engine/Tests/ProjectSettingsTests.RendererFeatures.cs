@@ -83,7 +83,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
+            RenderingPath = AcaciaRendererPath.ForwardPlus,
             feature_assets = new[] { forwardPlusId.ToString(), opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -113,12 +113,12 @@ public partial class ProjectSettingsTests
 
         var missing = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
+            RenderingPath = AcaciaRendererPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
         var wrongOrder = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.ForwardPlus,
+            RenderingPath = AcaciaRendererPath.ForwardPlus,
             feature_assets = new[] { opaqueId.ToString(), tonemapId.ToString(), compositeId.ToString(), forwardPlusId.ToString() },
         };
 
@@ -141,7 +141,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.Deferred,
+            RenderingPath = AcaciaRendererPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -161,7 +161,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
         var s = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.Deferred,
+            RenderingPath = AcaciaRendererPath.Deferred,
             feature_assets = new[] { bloomId.ToString() },
         };
 
@@ -314,7 +314,7 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaCompositeFeature\"\norder = 3");
         var s = new AcaciaRendererAsset3D
         {
-            rendering_path = AcaciaRendererPath3D.Deferred,
+            rendering_path = AcaciaRendererPath.Deferred,
             feature_assets = new[] { gbufferId.ToString(), lightingId.ToString(), tonemapId.ToString(), compositeId.ToString() },
         };
 
@@ -391,7 +391,7 @@ public partial class ProjectSettingsTests
 
         var valid = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.Deferred,
+            RenderingPath = AcaciaRendererPath.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), decalId.ToString(),
@@ -403,7 +403,7 @@ public partial class ProjectSettingsTests
 
         var invalid = new AcaciaRendererAsset3D
         {
-            RenderingPath = AcaciaRendererPath3D.Deferred,
+            RenderingPath = AcaciaRendererPath.Deferred,
             feature_assets = new[]
             {
                 gbufferId.ToString(), depthCopyId.ToString(), deferredId.ToString(),

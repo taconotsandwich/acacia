@@ -181,14 +181,14 @@ public class ComponentDiscoveryTests
     {
         Type[] enabledTypes =
         {
-            typeof(SpriteRenderer2D),
+            typeof(SpriteRenderer),
             typeof(LineRenderer3D),
             typeof(TrailRenderer3D),
             typeof(MeshRenderer3D),
             typeof(SkinnedMeshRenderer3D),
-            typeof(BillboardRenderer3D),
+            typeof(BillboardRenderer),
             typeof(ParticleSystemRenderer3D),
-            typeof(Decal3D),
+            typeof(Decal),
             typeof(global::Acacia.Engine.Lighting2D.PointLight2D),
             typeof(global::Acacia.Engine.Lighting2D.DirectionalLight2D),
             typeof(global::Acacia.Engine.Lighting2D.AmbientLight2D),

@@ -21,7 +21,7 @@ internal enum ManagedComponentKind : uint
     MeshCollider3D = 8,
     HeightfieldCollider3D = 9,
     CharacterController3D = 10,
-    Cloth3D = 11,
+    Cloth = 11,
     Camera3D = 12,
     DirectionalLight3D = 13,
     PointLight3D = 14,
@@ -38,11 +38,11 @@ internal enum ManagedComponentKind : uint
     RopeJoint3D = 25,
     SpringJoint3D = 26,
     MeshFilter3D = 27,
-    Decal3D = 28,
+    Decal = 28,
     SkinnedMeshRenderer3D = 29,
-    BillboardRenderer3D = 30,
+    BillboardRenderer = 30,
     ParticleSystem3D = 31,
-    SpriteRenderer2D = 32,
+    SpriteRenderer = 32,
     Transform3D = 33,
     Camera2D = 34,
     Rigidbody2D = 35,
@@ -149,7 +149,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<CharacterController3D>(ManagedComponentKind.CharacterController3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);
+        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Cameras3D.Camera3D>(ManagedComponentKind.Camera3D);
@@ -200,19 +200,19 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.MeshFilter3D>(ManagedComponentKind.MeshFilter3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        RegisterNativeKind<global::Acacia.Engine.Rendering3D.Decal3D>(ManagedComponentKind.Decal3D);
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.Decal>(ManagedComponentKind.Decal);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        RegisterNativeKind<global::Acacia.Engine.Rendering3D.BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.BillboardRenderer>(ManagedComponentKind.BillboardRenderer);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-        RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
+        RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteRenderer>(ManagedComponentKind.SpriteRenderer);
 #endif
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
@@ -393,7 +393,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.CharacterController3D => new CharacterController3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-            ManagedComponentKind.Cloth3D => new Cloth3D(entityRef),
+            ManagedComponentKind.Cloth => new Cloth(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.Camera3D => new global::Acacia.Engine.Cameras3D.Camera3D(entityRef),
@@ -444,19 +444,19 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.MeshFilter3D => new global::Acacia.Engine.Rendering3D.MeshFilter3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.Decal3D => new global::Acacia.Engine.Rendering3D.Decal3D(entityRef),
+            ManagedComponentKind.Decal => new global::Acacia.Engine.Rendering3D.Decal(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.SkinnedMeshRenderer3D => new global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.BillboardRenderer3D => new global::Acacia.Engine.Rendering3D.BillboardRenderer3D(entityRef),
+            ManagedComponentKind.BillboardRenderer => new global::Acacia.Engine.Rendering3D.BillboardRenderer(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
             ManagedComponentKind.ParticleSystem3D => new global::Acacia.Engine.Particles3D.ParticleSystem3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-            ManagedComponentKind.SpriteRenderer2D => new global::Acacia.Engine.Rendering2D.SpriteRenderer2D(entityRef),
+            ManagedComponentKind.SpriteRenderer => new global::Acacia.Engine.Rendering2D.SpriteRenderer(entityRef),
 #endif
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D

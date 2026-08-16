@@ -70,8 +70,7 @@ impl std::ops::BitOr for DecalChannels {
 /// the GBuffer's albedo and/or normal channels.
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
-    key = "acacia.render3d.Decal3D",
-    name = "Decal3D",
+    key = "acacia.render3d.Decal",
     category = Rendering,
     dimension = Requires3D
 )]
@@ -92,7 +91,7 @@ pub struct Decal {
 
 impl Component for Decal {
     fn name() -> &'static str {
-        "Decal3D"
+        "Decal"
     }
 }
 
@@ -114,7 +113,7 @@ mod tests {
 
     #[test]
     fn decal_component_name_matches_3d_public_api() {
-        assert_eq!(Decal::name(), "Decal3D");
+        assert_eq!(Decal::name(), "Decal");
     }
 
     #[test]

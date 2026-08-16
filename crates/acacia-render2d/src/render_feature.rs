@@ -1,6 +1,6 @@
 //! CPU collection and the single extensible 2D painter-ordered render pass.
 //!
-//! The collect step iterates all entities with `SpriteRenderer2D +
+//! The collect step iterates all entities with `SpriteRenderer +
 //! GlobalTransform2D`, culls against the active `Camera2D` viewport, resolves
 //! the effective sprite (via a registered `EffectiveSpriteContributor` such as
 //! `acacia-animation2d`'s animator override, if present), applies the
@@ -45,7 +45,7 @@ use crate::instance::{
 };
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
-use crate::renderer::SpriteRenderer2D;
+use crate::renderer::SpriteRenderer;
 use crate::sort::{IsometricProjection, IsometricSort, YSort, YSortScale};
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
@@ -94,7 +94,7 @@ pub struct CollectedFrame {
 }
 
 struct Candidate {
-    renderer: SpriteRenderer2D,
+    renderer: SpriteRenderer,
     effective_sprite: Handle<Sprite>,
     entity: Entity,
     position: Vec2,
@@ -120,7 +120,7 @@ pub(crate) struct SpriteCollectScratch {
 ///    viewport rect.
 /// 2. Build a `(AssetId → atlas_index)` map across the frame, ordered by
 ///    sorted `AssetId` for determinism. Caps at 16M atlases per frame.
-/// 3. For each entity with `SpriteRenderer2D + GlobalTransform2D + Sprite loaded`:
+/// 3. For each entity with `SpriteRenderer + GlobalTransform2D + Sprite loaded`:
 ///    a. Compute effective world position (with `ParallaxOffset` if present).
 ///    b. Cull against the viewport using sprite bounds.
 ///    c. Resolve effective sprite handle (via a registered override if present).
@@ -148,7 +148,7 @@ pub(crate) fn collect_sprites_into(
     snapshot_into(world, &mut scratch.sprite_overrides);
 
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
-    let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
+    let renderer_tid = TypedComponentTypeId::<SpriteRenderer>::of();
 
     let screen = world
         .get_resource::<ScreenSize>()
@@ -431,7 +431,7 @@ pub(crate) fn collect_sprites_into(
 /// into the scale factor so the quad's `[0, 1]²` corners map to a `world_w
 /// × world_h` rectangle around the pivot.
 fn build_instance(
-    renderer: &SpriteRenderer2D,
+    renderer: &SpriteRenderer,
     position: Vec2,
     rotation: f32,
     scale: Vec2,

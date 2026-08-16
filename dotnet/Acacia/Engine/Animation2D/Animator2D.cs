@@ -8,7 +8,7 @@ namespace Acacia.Engine.Animation2D;
 /// </summary>
 /// <remarks>
 /// The native tick system advances playback every frame and the 2D render
-/// feature overrides the entity's <see cref="SpriteRenderer2D"/> sprite at draw
+/// feature overrides the entity's <see cref="SpriteRenderer"/> sprite at draw
 /// time, so binding a clip with <see cref="Play"/> is all a script needs to do
 /// to start animation. The authored renderer sprite is not mutated.
 /// </remarks>

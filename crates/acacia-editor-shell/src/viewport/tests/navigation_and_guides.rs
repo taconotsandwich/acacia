@@ -78,7 +78,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
 fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(Some("sprite".to_string()));
     r.configure_editor_camera_2d();

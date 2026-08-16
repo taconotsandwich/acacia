@@ -109,7 +109,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
     // Collider2D — idempotent either way, but keeping physics ahead matches the
     // normal install order). `LightPlugin2D` is independent.
-    // Sprite (SpriteRenderer2D / Camera2D / YSort / IsometricSort /
+    // Sprite (SpriteRenderer / Camera2D / YSort / IsometricSort /
     // ParallaxLayer) plus the 2D animation domain (Animator2D).
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(SpritePlugin);
@@ -173,15 +173,15 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
         "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
 
-        "Camera2D" | "SpriteRenderer2D" | "Animator2D" | "YSort" | "IsometricSort"
+        "Camera2D" | "SpriteRenderer" | "Animator2D" | "YSort" | "IsometricSort"
         | "ParallaxLayer" => "acacia-rendering2d",
 
         "Camera3D"
         | "MeshFilter3D"
         | "MeshRenderer3D"
         | "SkinnedMeshRenderer3D"
-        | "BillboardRenderer3D"
-        | "Decal3D"
+        | "BillboardRenderer"
+        | "Decal"
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
@@ -233,7 +233,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "TerrainCollider"
         | "TerrainGpuStorage"
         | "TerrainStreamingSource" => "acacia-terrain3d",
-        "Cloth3D" | "ClothMeshOutput" => "acacia-cloth",
+        "Cloth" | "ClothMeshOutput" => "acacia-cloth",
 
         "ParticleSystem3D" => "acacia-particles3d",
         "ParticleSystem2D" => "acacia-particles2d",
@@ -261,12 +261,12 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// INVARIANT: every entry must be `(component_name, field_name, asset_type)`
 /// where `field_name` commits an asset id (a `parse_asset_id_field` value), so
 /// the picker's kind-filtered asset list and the field's value domain agree.
-/// `SpriteRenderer2D.Sprite` is included: its serialized value is the sprite
+/// `SpriteRenderer.Sprite` is included: its serialized value is the sprite
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
 /// `Sprite` assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Clip", "AnimationClip2D"),
-    ("SpriteRenderer2D", "Sprite", "Sprite"),
+    ("SpriteRenderer", "Sprite", "Sprite"),
     ("Tilemap2D", "Tileset", "Tileset"),
     ("Tilemap2D", "TileData", "TileData"),
     ("TilemapAnimator", "Clip", "TilemapAnimationClip"),

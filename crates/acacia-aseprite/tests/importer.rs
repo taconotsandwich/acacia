@@ -289,7 +289,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
         .find(|node| node.parent.is_none())
         .unwrap();
     assert_eq!(root.transform_2d.as_ref().unwrap().scale, [2.0, 1.0]);
-    assert!(has_component(root, "acacia.render2d.SpriteRenderer2D"));
+    assert!(has_component(root, "acacia.render2d.SpriteRenderer"));
     assert!(has_component(root, "acacia.animation.Animator2D"));
     assert!(!has_component(root, "acacia.render2d.Tilemap2D"));
     assert!(!has_component(root, "acacia.core.Disabled"));

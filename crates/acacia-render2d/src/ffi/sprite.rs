@@ -3,11 +3,11 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands::push_world_command;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::SpriteRenderer2D;
+use crate::SpriteRenderer;
 
 use super::{asset_id_from_ptr, copy_uuid_bytes, write_sprite_renderer_sprite};
 
-/// Replace the `Sprite` handle on an entity's `SpriteRenderer2D` component.
+/// Replace the `Sprite` handle on an entity's `SpriteRenderer` component.
 ///
 /// The sprite id is resolved through the world's
 /// [`AssetServer`](acacia_loader::AssetServer) so the new
@@ -18,7 +18,7 @@ use super::{asset_id_from_ptr, copy_uuid_bytes, write_sprite_renderer_sprite};
 ///
 /// `asset_id_ptr` must point to 16 valid UUID bytes in RFC 4122 byte order.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_set_sprite(
+pub unsafe extern "C" fn acacia_render2d_sprite_renderer_set_sprite(
     entity: FfiEntity,
     asset_id_ptr: *const u8,
 ) -> StatusCode {
@@ -43,8 +43,8 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_set_sprite(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<SpriteRenderer2D>(e).is_none() {
-            set_last_error("entity has no SpriteRenderer2D");
+        if world.get_component::<SpriteRenderer>(e).is_none() {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         }
 
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_set_sprite(
 ///
 /// `out_asset_id_ptr` must point to at least 16 writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_get_sprite(
+pub unsafe extern "C" fn acacia_render2d_sprite_renderer_get_sprite(
     entity: FfiEntity,
     out_asset_id_ptr: *mut u8,
 ) -> StatusCode {
@@ -81,8 +81,8 @@ pub unsafe extern "C" fn acacia_render2d_sprite_renderer2d_get_sprite(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
         if acacia_scripting_core::script_commands::is_deferred() {

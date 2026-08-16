@@ -87,9 +87,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void BillboardRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    public void BillboardRenderer_RejectsEmptyMaterialBeforeNativeCall()
     {
-        var renderer = new BillboardRenderer3D(TestEntity(92));
+        var renderer = new BillboardRenderer(TestEntity(92));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Material = AssetRef<MaterialAsset>.Empty);
@@ -161,9 +161,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Cloth3D_RejectsInvalidManagedInputsBeforeNativeCall()
+    public void Cloth_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var cloth = new Cloth3D(TestEntity(124));
+        var cloth = new Cloth(TestEntity(124));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.StretchStiffness = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.BendStiffness = float.NaN);
@@ -214,7 +214,7 @@ public class RenderingApiValidationTests
         var renderer = new AcaciaRendererAsset3D();
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (AcaciaRendererPath3D)255);
+            () => renderer.RenderingPath = (AcaciaRendererPath)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -259,13 +259,13 @@ public class RenderingApiValidationTests
             (typeof(UnlitMaterial), "Acacia.Engine.Rendering"),
             (typeof(AcaciaRendererAsset2D), "Acacia.Engine.Rendering2D"),
             (typeof(AcaciaRenderFeature2D), "Acacia.Engine.Rendering2D"),
-            (typeof(SpriteRenderer2D), "Acacia.Engine.Rendering2D"),
+            (typeof(SpriteRenderer), "Acacia.Engine.Rendering2D"),
             (typeof(AcaciaShadowFeature), "Acacia.Engine.Rendering3D"),
-            (typeof(AcaciaRendererPath3D), "Acacia.Engine.Rendering3D"),
+            (typeof(AcaciaRendererPath), "Acacia.Engine.Rendering3D"),
             (typeof(AcaciaRendererAsset3D), "Acacia.Engine.Rendering3D"),
-            (typeof(BillboardRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(BillboardRenderer), "Acacia.Engine.Rendering3D"),
             (typeof(DecalChannels), "Acacia.Engine.Rendering3D"),
-            (typeof(Decal3D), "Acacia.Engine.Rendering3D"),
+            (typeof(Decal), "Acacia.Engine.Rendering3D"),
             (typeof(LineRenderer3D), "Acacia.Engine.Rendering3D"),
             (typeof(LineAlignment), "Acacia.Engine.Rendering3D"),
             (typeof(TextureMode), "Acacia.Engine.Rendering3D"),
@@ -371,9 +371,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void BillboardRenderer3D_RejectsInvalidSizeBeforeNativeCall()
+    public void BillboardRenderer_RejectsInvalidSizeBeforeNativeCall()
     {
-        var billboard = new BillboardRenderer3D(TestEntity(40));
+        var billboard = new BillboardRenderer(TestEntity(40));
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => billboard.Size = new Vector2(-1.0f, 1.0f));
@@ -382,9 +382,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Decal3D_RejectsUnknownChannelFlagsBeforeNativeCall()
+    public void Decal_RejectsUnknownChannelFlagsBeforeNativeCall()
     {
-        var decal = new Decal3D(TestEntity(50));
+        var decal = new Decal(TestEntity(50));
 
         Assert.Throws<ArgumentException>(
             () => decal.Material = AssetRef<MaterialAsset>.Empty);
@@ -539,9 +539,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void SpriteRenderer2D_RejectsEmptySpriteBeforeNativeCall()
+    public void SpriteRenderer_RejectsEmptySpriteBeforeNativeCall()
     {
-        var renderer = new SpriteRenderer2D(TestEntity(80));
+        var renderer = new SpriteRenderer(TestEntity(80));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Sprite = AssetRef<Sprite>.Empty);

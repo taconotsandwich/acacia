@@ -61,7 +61,7 @@ impl Claim {
 
 type Entry = (&'static str, Claim);
 
-/// Claims for the authored fields of the `Cloth3D` component.
+/// Claims for the authored fields of the `Cloth` component.
 const CLOTH_CLAIMS: &[Entry] = &[
     ("bend_constraints", Claim::Consumed("solver::simulate solves them each substep through constraint::solve_bend_constraints")),
     ("bend_stiffness", Claim::Consumed("solver::simulate hands it to constraint::solve_bend_constraints as the correction share")),
@@ -80,7 +80,7 @@ const CLOTH_CLAIMS: &[Entry] = &[
     ("world_collision_distance", Claim::Consumed("solver::simulate carries it into ContactParams as the collider skin thickness")),
 ];
 
-/// Claims for the authored fields of one entry of `Cloth3D::coefficients`.
+/// Claims for the authored fields of one entry of `Cloth::coefficients`.
 const COEFFICIENT_CLAIMS: &[Entry] = &[
     ("collision_sphere_distance", Claim::Consumed("collision::vertex_collision_radius holds the vertex that much further off every body collider")),
     ("max_distance", Claim::Consumed("generate::vertex_inv_mass pins a vertex whose max_distance is zero")),
@@ -137,26 +137,24 @@ fn registered_component_surfaces() -> Vec<Surface> {
 /// is a component that was registered without being brought into this ledger.
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
-        "Cloth3D" => document_keys(&ClothData::default(), subject),
+        "Cloth" => document_keys(&ClothData::default(), subject),
         other => panic!(
             "the consumption ledger has no authored document for the registered component `{other}`"
         ),
     }
 }
 
-/// The fields the `Cloth3D` descriptor declares inside an array-of-table field,
+/// The fields the `Cloth` descriptor declares inside an array-of-table field,
 /// so a nested editor-visible field is claimed too.
 fn nested_table_fields(field_name: &str) -> BTreeSet<String> {
     let registry = registry();
-    let descriptor = registry
-        .get_by_name("Cloth3D")
-        .expect("Cloth3D is registered");
+    let descriptor = registry.get_by_name("Cloth").expect("Cloth is registered");
     let field = descriptor
         .component_descriptor
         .fields
         .iter()
         .find(|field| field.name == field_name)
-        .unwrap_or_else(|| panic!("Cloth3D declares a `{field_name}` field"));
+        .unwrap_or_else(|| panic!("Cloth declares a `{field_name}` field"));
     let desc::FieldType::Array { element } = &field.ty else {
         panic!("`{field_name}` must author an array");
     };

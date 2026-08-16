@@ -50,7 +50,7 @@ pub(super) fn spawn_sprite_node(
     r: &mut ViewportRenderer,
     id: &str,
     position: Vec2,
-    renderer: acacia_render2d::SpriteRenderer2D,
+    renderer: acacia_render2d::SpriteRenderer,
 ) -> Entity {
     let entity = r.app.world.spawn();
     r.app.world.add_component(

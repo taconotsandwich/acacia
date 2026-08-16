@@ -21,8 +21,8 @@ mod cases {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<BillboardRenderer>("BillboardRenderer3D");
-        world.register_component::<Decal>("Decal3D");
+        world.register_component::<BillboardRenderer>("BillboardRenderer");
+        world.register_component::<Decal>("Decal");
         world.register_component::<MeshFilter3D>("MeshFilter3D");
         world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         #[cfg(feature = "acacia-animation3d")]

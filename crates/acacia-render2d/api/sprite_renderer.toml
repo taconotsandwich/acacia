@@ -1,17 +1,17 @@
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_set_sprite"
+name = "acacia_render2d_sprite_renderer_set_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "asset_id_ptr", type = "*const u8" },
 ]
-doc = "Replace the Sprite handle on an entity's SpriteRenderer2D component."
+doc = "Replace the Sprite handle on an entity's SpriteRenderer component."
 
 [[functions]]
-name = "acacia_render2d_sprite_renderer2d_get_sprite"
+name = "acacia_render2d_sprite_renderer_get_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out_asset_id_ptr", type = "*mut u8" },
 ]
-doc = "Read the current Sprite asset id from an entity's SpriteRenderer2D component."
+doc = "Read the current Sprite asset id from an entity's SpriteRenderer component."

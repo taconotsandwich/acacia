@@ -167,7 +167,7 @@ mod tests {
 
     fn cloth_world() -> World {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
         world
     }

@@ -13,9 +13,7 @@ use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::{
     AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas,
 };
-use acacia_render2d::{
-    collect_sprites, Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer2D,
-};
+use acacia_render2d::{collect_sprites, Camera2D, Rect2, ScreenSize, SpritePlugin, SpriteRenderer};
 use glam::Vec2;
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
@@ -102,7 +100,7 @@ fn collect_clones_animator_resolved_sprite() {
 
     let entity = app.world.spawn();
     app.world
-        .add_component(entity, SpriteRenderer2D::new(authored.clone()));
+        .add_component(entity, SpriteRenderer::new(authored.clone()));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, Animator2D::new(one_frame_clip(animated)));
@@ -110,7 +108,7 @@ fn collect_clones_animator_resolved_sprite() {
     let frame = collect_sprites(&app.world);
     assert_eq!(frame.sprites.len(), 1);
     // The renderer's authored sprite is preserved.
-    let renderer = app.world.get_component::<SpriteRenderer2D>(entity).unwrap();
+    let renderer = app.world.get_component::<SpriteRenderer>(entity).unwrap();
     assert_eq!(renderer.sprite.id(), authored.id());
 }
 
@@ -132,7 +130,7 @@ fn collect_uses_animator_override_for_collected_atlas() {
 
     let entity = app.world.spawn();
     app.world
-        .add_component(entity, SpriteRenderer2D::new(authored));
+        .add_component(entity, SpriteRenderer::new(authored));
     app.world.add_component(entity, make_global(Vec2::ZERO));
     app.world
         .add_component(entity, Animator2D::new(one_frame_clip(animated)));
