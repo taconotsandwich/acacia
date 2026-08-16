@@ -707,7 +707,7 @@ internal struct FfiRigidbody2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEEN
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
 {
@@ -718,7 +718,7 @@ internal struct FfiTweenCompleted
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEEN
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenDebugInfo
 {

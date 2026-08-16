@@ -231,6 +231,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-camera" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA")
         }
+        "acacia-tween" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEEN")
+        }
         "acacia-net" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET")
         }
@@ -394,7 +397,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         }
         "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
         "FfiParticleEmitter" => Some("acacia-particles"),
-        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-camera"),
+        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-tween"),
         "FfiRenderMode" | "FfiCanvasScaleMode" | "FfiCanvasScreenMatchMode" | "FfiUiCanvas" => {
             Some("acacia-ui")
         }

@@ -1538,47 +1538,47 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_trail_renderer3d_set_time();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_trimesh_collider_set();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_active_count();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_complete();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_color();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_float();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_position();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_rotation();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_scale();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_create_uniform_scale();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_debug_list();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_drain_completions();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_init();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_is_active();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_kill();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_kill_all_for_entity();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_pause();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_resume();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_set_delay();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_set_ease();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_set_from();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_set_loops();
-        #[cfg(feature = "acacia-camera")]
+        #[cfg(feature = "acacia-tween")]
         fn acacia_tween_set_on_complete();
         #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_add();
@@ -3190,47 +3190,47 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_trail_renderer3d_set_time as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_trimesh_collider_set as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_active_count as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_complete as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_color as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_float as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_position as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_rotation as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_scale as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_create_uniform_scale as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_debug_list as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_drain_completions as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_init as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_is_active as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_kill as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_kill_all_for_entity as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_pause as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_resume as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_set_delay as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_set_ease as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_set_from as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_set_loops as *const () as usize);
-    #[cfg(feature = "acacia-camera")]
+    #[cfg(feature = "acacia-tween")]
     black_box(acacia_tween_set_on_complete as *const () as usize);
     #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_add as *const () as usize);

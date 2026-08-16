@@ -404,7 +404,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("acacia-storage");
     }
     if name.starts_with("acacia_tween") {
-        return Some("acacia-camera");
+        return Some("acacia-tween");
     }
     if name.starts_with("acacia_tilemap") {
         return Some("acacia-tilemap");
