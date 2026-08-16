@@ -108,6 +108,7 @@ fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfac
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-animation3d");
+    session.reload_package_refresh_state().unwrap();
     let relative_path = "assets/animations/move.acaciadata";
     let source = project_dir.join(relative_path);
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
