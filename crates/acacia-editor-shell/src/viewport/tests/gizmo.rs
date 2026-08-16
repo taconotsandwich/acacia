@@ -86,7 +86,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
         assert!(
             !r.app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled
         );
@@ -99,7 +99,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
         assert!(
             r.app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled
         );
@@ -134,7 +134,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
         assert!(
             !r.app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled,
             "the gizmo must not draw for a transform-less general node"
@@ -168,7 +168,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
         assert!(
             r.app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled
         );
@@ -183,7 +183,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
         assert!(
             !r.app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled
         );
@@ -272,14 +272,14 @@ fn ground_grid_is_built_and_always_visible() {
     let carries_grid = r
         .app
         .world
-        .get_component::<MeshFilter>(r.grid_entity)
+        .get_component::<MeshFilter3D>(r.grid_entity)
         .and_then(|filter| filter.mesh.get())
         .is_some_and(|mesh| mesh.positions.len() == grid.positions.len());
     assert!(carries_grid, "grid entity should carry the grid mesh");
     assert!(
         r.app
             .world
-            .get_component::<MeshRenderer>(r.grid_entity)
+            .get_component::<MeshRenderer3D>(r.grid_entity)
             .unwrap()
             .enabled,
         "grid is always visible"

@@ -139,7 +139,7 @@ fn is_bindless_material_compatible(material: &UnlitMaterial) -> bool {
 /// uploaded for this entity this frame. Mirrors `resolve_lod_gpu_mesh`'s
 /// selection (LOD slot, then primary fallback) without mutating the store.
 pub(crate) fn cached_lod_gpu_mesh(
-    mesh_filter: &MeshFilter,
+    mesh_filter: &MeshFilter3D,
     level: u8,
     mesh_gpu_store: &MeshGpuStore,
 ) -> Option<GpuMesh> {
@@ -415,7 +415,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
 
     let entities: Vec<_> = world.all_entities().collect();
     for entity in entities {
-        let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+        let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
         };
         if !renderer.enabled || !visibility.test(entity.index()) {
@@ -443,11 +443,11 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 return None;
             }
             let transform = world.get_component::<GlobalTransform3D>(entity)?;
-            let mesh_filter = world.get_component::<MeshFilter>(entity)?;
+            let mesh_filter = world.get_component::<MeshFilter3D>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
             if world
-                .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
                 .is_some()
             {
                 return None;

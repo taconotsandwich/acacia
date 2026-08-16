@@ -56,13 +56,13 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
-            let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
+            let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
                 continue;
             };
-            let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+            let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                 continue;
             };
-            if world.get_component::<SkinnedMeshRenderer>(entity).is_some() {
+            if world.get_component::<SkinnedMeshRenderer3D>(entity).is_some() {
                 continue;
             }
             if !renderer.enabled || !visibility.test(entity.index()) {
@@ -186,13 +186,13 @@ pub(super) fn collect_draw_lists_for_camera(
                 let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
                     continue;
                 };
-                let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
+                let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
                     continue;
                 };
-                let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+                let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                     continue;
                 };
-                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer>(entity)
+                let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity)
                 else {
                     continue;
                 };

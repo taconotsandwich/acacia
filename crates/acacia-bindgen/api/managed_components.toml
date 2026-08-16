@@ -120,7 +120,7 @@ id = 18
 name = "MeshRenderer3D"
 csharp_type = "global::Acacia.Engine.Rendering3D.MeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()"
 
 [[managed_components]]
 id = 32
@@ -282,7 +282,7 @@ rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity),
 id = 27
 name = "MeshFilter3D"
 csharp_type = "global::Acacia.Engine.Rendering3D.MeshFilter3D"
-rust_probe = "world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()"
 
 [[managed_components]]
 id = 28
@@ -295,7 +295,7 @@ id = 29
 name = "SkinnedMeshRenderer3D"
 csharp_type = "global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()"
 
 [[managed_components]]
 id = 30

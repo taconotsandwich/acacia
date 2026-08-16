@@ -101,7 +101,7 @@ pub fn vfx_budget_begin_frame(
 // emitter's own bounding sphere against its frustum, rather than reading the
 // render crates' `VisibilityBitset`/`VisibilityBitset2D`: those are written
 // per *renderable* entity (`frustum_cull_system` only visits entities with a
-// `MeshFilter`), so an emitter's bit is never set and testing it would report
+// `MeshFilter3D`), so an emitter's bit is never set and testing it would report
 // every emitter off-screen. The camera-selection rule here is deliberately the
 // same one `frustum_cull_system` uses, so an emitter is culled against the very
 // camera the mesh renderers are culled against. See `simulate/culling.rs`.

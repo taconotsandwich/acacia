@@ -2,7 +2,7 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, BoundingBox, Mesh, VertexFormat};
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use glam::{Quat, Vec3};
 
 pub(super) const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
@@ -34,14 +34,14 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
     let grid_entity = app.world.spawn();
     app.world.add_component(
         grid_entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: grid_mesh,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         grid_entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material: grid_material,
             ..Default::default()
         },

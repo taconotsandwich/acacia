@@ -10647,7 +10647,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer.</summary>
+    /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_matrices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_matrices_native(Entity entity, IntPtr matrices, uint matrix_count);
@@ -10671,7 +10671,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read the skin matrix count from a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_matrix_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count_native(Entity entity, IntPtr out_count);
@@ -10695,7 +10695,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
+    /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr influences, uint influence_count);
@@ -10719,7 +10719,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read the skin influence count from a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count_native(Entity entity, IntPtr out_count);
@@ -10743,7 +10743,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
+    /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, float weight);
@@ -10767,7 +10767,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight);
@@ -10791,7 +10791,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer.</summary>
+    /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_blend_shape_weights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(Entity entity);
@@ -10815,7 +10815,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read the blend shape target count from a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count_native(Entity entity, IntPtr out_count);
@@ -10887,7 +10887,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer.</summary>
+    /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(Entity entity, uint index, float weight);
@@ -10911,7 +10911,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer.</summary>
+    /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(Entity entity, uint index, IntPtr out_weight);

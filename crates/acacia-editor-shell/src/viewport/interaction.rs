@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::{Camera3D, Projection};
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
@@ -50,7 +50,7 @@ impl ViewportRenderer {
         let candidates: Vec<(Entity, [f32; 3], [f32; 3])> = self
             .app
             .world
-            .iter_all_instances::<MeshFilter>()
+            .iter_all_instances::<MeshFilter3D>()
             .iter()
             .filter_map(|(entity, filter)| {
                 // The gizmo axis-handles and the ground grid carry meshes too;

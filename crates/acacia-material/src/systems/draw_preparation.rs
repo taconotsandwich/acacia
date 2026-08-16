@@ -146,9 +146,9 @@ pub(super) fn prepare_material_draw(
 /// Resolve the GPU mesh for `mesh_filter` at the selected LOD `level`,
 /// uploading on demand. Falls back to the primary mesh when the selected LOD
 /// mesh asset is not yet loaded/uploaded (the no-LOD case already resolves to
-/// the primary via `MeshFilter::lod_mesh`).
+/// the primary via `MeshFilter3D::lod_mesh`).
 pub(super) fn resolve_lod_gpu_mesh(
-    mesh_filter: &MeshFilter,
+    mesh_filter: &MeshFilter3D,
     level: u8,
     mesh_gpu_store: &mut MeshGpuStore,
     gpu: &GpuDevice,

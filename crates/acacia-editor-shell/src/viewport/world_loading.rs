@@ -9,7 +9,7 @@ use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::PlayUiDocumentSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
 use glam::Vec3;
 
@@ -299,7 +299,7 @@ impl ViewportRenderer {
             .filter(|entity| {
                 self.app
                     .world
-                    .get_component::<MeshFilter>(**entity)
+                    .get_component::<MeshFilter3D>(**entity)
                     .and_then(|filter| filter.mesh.get())
                     .is_some()
             })
@@ -319,7 +319,7 @@ impl ViewportRenderer {
             let Some(mesh) = self
                 .app
                 .world
-                .get_component::<MeshFilter>(entity)
+                .get_component::<MeshFilter3D>(entity)
                 .and_then(|filter| filter.mesh.get())
             else {
                 continue;

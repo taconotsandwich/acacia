@@ -108,7 +108,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let loaded: Vec<usize> = renderer
         .app
         .world
-        .iter_all_instances::<MeshFilter>()
+        .iter_all_instances::<MeshFilter3D>()
         .iter()
         .filter_map(|(_, filter)| filter.mesh.get().map(|mesh| mesh.positions.len()))
         .collect();
@@ -162,7 +162,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
                 renderer
                     .app
                     .world
-                    .get_component::<MeshFilter>(*entity)
+                    .get_component::<MeshFilter3D>(*entity)
                     .and_then(|filter| filter.mesh.get())
                     .map(|mesh| mesh.vertex_count())
             })
@@ -237,7 +237,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
                 renderer
                     .app
                     .world
-                    .get_component::<MeshFilter>(*entity)
+                    .get_component::<MeshFilter3D>(*entity)
                     .and_then(|filter| filter.lod_meshes.first())
                     .and_then(Handle::get)
                     .map(|mesh| mesh.vertex_count())
@@ -366,7 +366,7 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     let grid_material = renderer
         .app
         .world
-        .get_component::<MeshRenderer>(renderer.grid_entity)
+        .get_component::<MeshRenderer3D>(renderer.grid_entity)
         .unwrap()
         .material;
     let color = |renderer: &ViewportRenderer| {

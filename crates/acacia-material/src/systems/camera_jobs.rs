@@ -204,7 +204,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
-        let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
+        let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
             continue;
         };
         let entity_layers = world

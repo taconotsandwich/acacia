@@ -71,13 +71,13 @@
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out, mr);
-        assert!(world.get_component::<MeshRenderer>(e).is_none());
+        assert!(world.get_component::<MeshRenderer3D>(e).is_none());
 
         end_script_overlay();
         exit_deferred();
         crate::domain_commands::flush_domain_commands(&mut world);
 
-        let live = world.get_component::<MeshRenderer>(e).unwrap();
+        let live = world.get_component::<MeshRenderer3D>(e).unwrap();
         assert_eq!(*live.material.0.uuid().as_bytes(), *material.as_bytes());
         assert_eq!(live.sort_order, 9);
 

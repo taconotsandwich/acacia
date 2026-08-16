@@ -62,7 +62,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
             renderer
                 .app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled,
             "gizmo should be visible for the initial selection"
@@ -81,7 +81,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
             renderer
                 .app
                 .world
-                .get_component::<MeshRenderer>(e)
+                .get_component::<MeshRenderer3D>(e)
                 .unwrap()
                 .enabled,
             "gizmo must stay visible immediately after a reload_world transform edit"

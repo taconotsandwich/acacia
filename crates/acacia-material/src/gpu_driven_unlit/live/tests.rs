@@ -69,16 +69,16 @@ fn vertex_overridden_entity_stays_on_legacy_unlit_path() {
 
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<MeshFilter>("MeshFilter3D");
-    world.register_component::<MeshRenderer>("MeshRenderer3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
 
-    let renderer = MeshRenderer::default();
+    let renderer = MeshRenderer3D::default();
     let material_id = renderer.material;
     let entity = world.spawn();
     world.add_component(entity, GlobalTransform3D::identity());
     world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: mesh_handle,
             lod_meshes: Vec::new(),
         },

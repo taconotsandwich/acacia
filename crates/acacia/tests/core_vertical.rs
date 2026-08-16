@@ -13,7 +13,7 @@ use acacia::physics3d::{
     Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
 };
 use acacia::rendering::{RenderGraph, RenderPipeline};
-use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, RenderPlugin3D};
+use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
 // Authoring-only round-trip helpers: the facade surface has no `authoring`
 // feature, so the save/load symbols come from the dev-dep built with it.
 use acacia_node::{load_node_into_world, save_world_node, to_toml_string};
@@ -40,14 +40,14 @@ fn spawn_vertical_entity(
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: Handle::<Mesh>::new(mesh_id),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material: MaterialId(material_id),
             enabled: true,
             sort_layer: 1,
@@ -112,7 +112,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.is_alive(camera));
     assert!(app
         .world
-        .get_component::<MeshRenderer>(renderable)
+        .get_component::<MeshRenderer3D>(renderable)
         .is_some());
     assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
     assert!(app
@@ -165,12 +165,12 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .is_some());
     let loaded_filter = loaded_app
         .world
-        .get_component::<MeshFilter>(loaded)
+        .get_component::<MeshFilter3D>(loaded)
         .expect("mesh filter should load");
     assert_eq!(loaded_filter.mesh.id(), mesh_id);
     let loaded_renderer = loaded_app
         .world
-        .get_component::<MeshRenderer>(loaded)
+        .get_component::<MeshRenderer3D>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material_id);
     assert_eq!(loaded_renderer.sort_layer, 1);

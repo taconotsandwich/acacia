@@ -270,7 +270,7 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     handle.set_loaded(cube_mesh());
     renderer.app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: handle,
             lod_meshes: Vec::new(),
         },

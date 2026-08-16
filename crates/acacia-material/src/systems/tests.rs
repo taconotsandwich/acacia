@@ -457,7 +457,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     let mut buffers = BufferStore::new();
     let mut store = MeshGpuStore::new();
 
-    let multi_lod = MeshFilter {
+    let multi_lod = MeshFilter3D {
         mesh: loaded_mesh_handle(3),
         lod_meshes: vec![
             loaded_mesh_handle(30),
@@ -485,7 +485,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
 
     // Common case: no LOD meshes authored -> primary mesh at any level.
-    let no_lod = MeshFilter {
+    let no_lod = MeshFilter3D {
         mesh: loaded_mesh_handle(12),
         lod_meshes: Vec::new(),
     };
@@ -499,7 +499,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
     loading.set_loading();
-    let pending_lod = MeshFilter {
+    let pending_lod = MeshFilter3D {
         mesh: loaded_mesh_handle(7),
         lod_meshes: vec![loading],
     };

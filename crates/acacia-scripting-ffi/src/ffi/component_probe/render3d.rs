@@ -45,13 +45,13 @@ pub(super) fn exists(
         18 => gated_component_exists!(
             feature = "acacia-rendering3d",
             world
-                .get_component::<acacia_render3d::MeshRenderer>(entity)
+                .get_component::<acacia_render3d::MeshRenderer3D>(entity)
                 .is_some()
         ),
         27 => gated_component_exists!(
             feature = "acacia-rendering3d",
             world
-                .get_component::<acacia_render3d::MeshFilter>(entity)
+                .get_component::<acacia_render3d::MeshFilter3D>(entity)
                 .is_some()
         ),
         28 => gated_component_exists!(
@@ -63,7 +63,7 @@ pub(super) fn exists(
         29 => gated_component_exists!(
             feature = "acacia-rendering3d",
             world
-                .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
                 .is_some()
         ),
         30 => gated_component_exists!(

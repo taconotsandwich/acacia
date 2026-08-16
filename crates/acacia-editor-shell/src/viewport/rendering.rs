@@ -1,7 +1,7 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_render::CameraClearMode;
-use acacia_render3d::components::MeshRenderer;
+use acacia_render3d::components::MeshRenderer3D;
 use acacia_render3d::{Camera3D, Projection};
 
 use super::camera::{RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
@@ -233,17 +233,17 @@ impl ViewportRenderer {
         if let Some(renderer) = self
             .app
             .world
-            .get_component_mut::<MeshRenderer>(self.grid_entity)
+            .get_component_mut::<MeshRenderer3D>(self.grid_entity)
         {
             renderer.enabled = grid_visible;
         }
         for entity in self.gizmo_axes {
-            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity) {
+            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity) {
                 renderer.enabled = false;
             }
         }
         for entity in self.gizmo_tips {
-            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity) {
+            if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer3D>(entity) {
                 renderer.enabled = false;
             }
         }

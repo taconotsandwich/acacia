@@ -24,19 +24,18 @@ impl Default for SkinInfluence {
 
 /// Marks an entity as a skinned mesh and carries CPU skinning inputs.
 ///
-/// Mesh asset selection still comes from `MeshFilter`; material, visibility,
-/// sorting, and shadow flags still come from the companion `MeshRenderer`.
+/// Mesh asset selection still comes from `MeshFilter3D`; material, visibility,
+/// sorting, and shadow flags still come from the companion `MeshRenderer3D`.
 ///
 /// Every field is a per-frame skinning input the animation systems recompute,
 /// so the component authors as a bare marker: its authored table is empty.
 #[derive(Debug, Clone, Default, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.SkinnedMeshRenderer3D",
-    name = "SkinnedMeshRenderer3D",
     category = Rendering,
     dimension = Requires3D
 )]
-pub struct SkinnedMeshRenderer {
+pub struct SkinnedMeshRenderer3D {
     #[node_component(skip)]
     pub skin_matrices: Vec<Mat4>,
     #[node_component(skip)]
@@ -47,13 +46,13 @@ pub struct SkinnedMeshRenderer {
     pub morph_normal_deltas: Vec<[f32; 3]>,
 }
 
-impl Component for SkinnedMeshRenderer {
+impl Component for SkinnedMeshRenderer3D {
     fn name() -> &'static str {
         "SkinnedMeshRenderer3D"
     }
 }
 
-impl SkinnedMeshRenderer {
+impl SkinnedMeshRenderer3D {
     pub fn build_vertex_bytes(&self, mesh: &Mesh) -> Option<Vec<u8>> {
         let vertex_count = mesh.positions.len();
         if self.skin_matrices.is_empty() || self.influences.len() != vertex_count {
@@ -355,8 +354,8 @@ mod tests {
         f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
     }
 
-    fn renderer() -> SkinnedMeshRenderer {
-        SkinnedMeshRenderer {
+    fn renderer() -> SkinnedMeshRenderer3D {
+        SkinnedMeshRenderer3D {
             skin_matrices: vec![Mat4::from_translation(Vec3::new(2.0, 0.0, 0.0))],
             influences: vec![
                 SkinInfluence {
@@ -372,7 +371,7 @@ mod tests {
 
     #[test]
     fn component_name_matches_public_api() {
-        assert_eq!(SkinnedMeshRenderer::name(), "SkinnedMeshRenderer3D");
+        assert_eq!(SkinnedMeshRenderer3D::name(), "SkinnedMeshRenderer3D");
     }
 
     #[test]

@@ -16,7 +16,7 @@ use crate::camera3d::{
 };
 use crate::camera_serde::register_camera_descriptor;
 use crate::camera_source3d::camera3d_sources_into;
-use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
+use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
@@ -27,7 +27,7 @@ use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor,
     register_skinned_mesh_renderer_descriptor,
 };
-use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
+use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
 use crate::visibility::VisibilityBitset;
 
@@ -127,13 +127,13 @@ fn install_render3d_domain(app: &mut App) {
     }
 
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world.register_component::<MeshFilter>("MeshFilter3D");
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
-        .register_component::<MeshRenderer>("MeshRenderer3D");
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
         .register_component::<BillboardRenderer>("BillboardRenderer3D");
     app.world
-        .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     app.world.register_component::<Decal>("Decal3D");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
@@ -184,7 +184,7 @@ fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
-    meshes: Query<&MeshFilter>,
+    meshes: Query<&MeshFilter3D>,
 ) {
     let Some(mut tick) = tick else {
         return;
@@ -271,7 +271,7 @@ mod tests {
             let entity = app.world.spawn();
             app.world.insert(
                 entity,
-                MeshFilter {
+                MeshFilter3D {
                     mesh: Handle::<Mesh>::new(AssetId::new()),
                     lod_meshes: vec![
                         Handle::<Mesh>::new(AssetId::new()),
@@ -316,14 +316,14 @@ mod tests {
         app.world.add_component(entity, Camera3D::default());
         app.world.add_component(
             entity,
-            MeshFilter {
+            MeshFilter3D {
                 mesh: Handle::<Mesh>::new(mesh),
                 lod_meshes: Vec::new(),
             },
         );
         app.world.add_component(
             entity,
-            MeshRenderer {
+            MeshRenderer3D {
                 material: MaterialId(material),
                 enabled: false,
                 sort_layer: 2,
@@ -398,12 +398,12 @@ mod tests {
         assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
         let loaded_filter = loaded_app
             .world
-            .get_component::<MeshFilter>(loaded)
+            .get_component::<MeshFilter3D>(loaded)
             .expect("mesh filter should load");
         assert_eq!(loaded_filter.mesh.id(), mesh);
         let loaded_renderer = loaded_app
             .world
-            .get_component::<MeshRenderer>(loaded)
+            .get_component::<MeshRenderer3D>(loaded)
             .expect("mesh renderer should load");
         assert_eq!(loaded_renderer.material.0, material);
         assert!(!loaded_renderer.enabled);

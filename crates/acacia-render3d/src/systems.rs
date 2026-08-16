@@ -6,17 +6,17 @@ use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
 
 use crate::camera3d::Camera3D;
-use crate::components::MeshFilter;
+use crate::components::MeshFilter3D;
 use crate::visibility::{bounding_sphere, VisibilityBitset};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///
-/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter` starts
+/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter3D` starts
 /// with an unloaded handle containing that ID; this pass replaces it with the
 /// server-owned handle so culling and GPU upload can observe the loaded mesh.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
+    mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>,
 ) {
     let Some(server) = server else {
         return;
@@ -53,7 +53,7 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 /// written to the `VisibilityBitset` resource -- one bit per entity index.
 pub fn frustum_cull_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
-    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>), Active>,
+    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&Layers>), Active>,
     mut visibility: ResMut<VisibilityBitset>,
 ) {
     let Some((camera, cam_transform)) = cameras

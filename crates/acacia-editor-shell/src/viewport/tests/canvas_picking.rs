@@ -70,7 +70,7 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     handle.set_loaded(cube_mesh());
     r.app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: handle,
             lod_meshes: Vec::new(),
         },

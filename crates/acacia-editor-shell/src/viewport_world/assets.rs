@@ -4,7 +4,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 
 #[cfg(feature = "editor-package-acacia-animation3d")]
 #[path = "assets/animation.rs"]
@@ -22,7 +22,7 @@ pub fn hydrate_mesh_assets(
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let pending: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<MeshFilter>()
+        .iter_all_instances::<MeshFilter3D>()
         .iter()
         .filter_map(|(entity, filter)| {
             let id = filter.mesh.id();
@@ -40,7 +40,7 @@ pub fn hydrate_mesh_assets(
             continue;
         };
         let lod_meshes = hydrate_lod_handles(asset_id, &mesh, &resolve);
-        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
+        if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
             if replace_mesh_handle(&mut filter.mesh, asset_id, mesh) {
                 loaded += 1;
             }
@@ -56,7 +56,7 @@ pub fn rehydrate_mesh_assets(
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let targets: Vec<(Entity, AssetId, bool)> = world
-        .iter_all_instances::<MeshFilter>()
+        .iter_all_instances::<MeshFilter3D>()
         .iter()
         .filter_map(|(entity, filter)| {
             let base_id = filter.mesh.id();
@@ -88,11 +88,11 @@ pub fn rehydrate_mesh_assets(
             Some(Some(mesh)) => Some(mesh),
             Some(None) => None,
             None => world
-                .get_component::<MeshFilter>(entity)
+                .get_component::<MeshFilter3D>(entity)
                 .and_then(|filter| filter.mesh.get())
                 .map(|mesh| (*mesh).clone()),
         };
-        let Some(filter) = world.get_component_mut::<MeshFilter>(entity) else {
+        let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) else {
             continue;
         };
         let Some(mesh) = base_mesh else {
@@ -121,7 +121,7 @@ pub fn rehydrate_mesh_assets(
 
 pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usize {
     let targets: Vec<(Entity, bool, Vec<usize>)> = world
-        .iter_all_instances::<MeshFilter>()
+        .iter_all_instances::<MeshFilter3D>()
         .iter()
         .filter_map(|(entity, filter)| {
             let base_removed = removed.contains(&filter.mesh.id());
@@ -136,7 +136,7 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
         .collect();
     let mut removed_handles = 0;
     for (entity, base_removed, lods) in targets {
-        if let Some(filter) = world.get_component_mut::<MeshFilter>(entity) {
+        if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
             if base_removed {
                 filter.mesh.set_missing();
                 removed_handles += 1;
@@ -261,11 +261,11 @@ mod tests {
         ]));
 
         let mut world = World::new();
-        world.register_component::<MeshFilter>("MeshFilter3D");
+        world.register_component::<MeshFilter3D>("MeshFilter3D");
         let entity = world.spawn();
         world.add_component(
             entity,
-            MeshFilter {
+            MeshFilter3D {
                 mesh: Handle::new(base_id),
                 lod_meshes: Vec::new(),
             },
@@ -275,7 +275,7 @@ mod tests {
             hydrate_mesh_assets(&mut world, |id| cache.borrow().get(&id).cloned()),
             1
         );
-        let filter = world.get_component::<MeshFilter>(entity).unwrap();
+        let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
         assert_eq!(filter.lod_meshes.len(), 1);
         assert_eq!(filter.lod_meshes[0].id(), lod_id);
         assert_eq!(
@@ -292,7 +292,7 @@ mod tests {
             1
         );
 
-        let filter = world.get_component::<MeshFilter>(entity).unwrap();
+        let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
         assert_eq!(filter.lod_meshes.len(), 1);
         assert_eq!(
             filter.lod_meshes[0].get().unwrap().vertex_count(),

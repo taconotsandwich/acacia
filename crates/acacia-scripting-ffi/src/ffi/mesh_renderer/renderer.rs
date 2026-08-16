@@ -1,7 +1,7 @@
 use super::common::{
     ffi_from_pending_mesh_renderer, validate_mesh_renderer, write_mesh_renderer, FfiMeshRenderer,
 };
-use acacia_render3d::MeshRenderer;
+use acacia_render3d::MeshRenderer3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -26,7 +26,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
             return StatusCode::EntityDead;
         }
         let live = world
-            .get_component::<MeshRenderer>(e)
+            .get_component::<MeshRenderer3D>(e)
             .cloned()
             .map(FfiMeshRenderer::from);
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
 
 /// # Safety
 ///
-/// World pointer must be set. Entity must be alive with a MeshRenderer component.
+/// World pointer must be set. Entity must be alive with a MeshRenderer3D component.
 /// This mutates the shared material asset immediately rather than the renderer
 /// component. Scripts that need per-entity color should assign a distinct
 /// material before changing color.
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set_color(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let material = match world.get_component::<MeshRenderer>(e) {
+        let material = match world.get_component::<MeshRenderer3D>(e) {
             Some(mr) => mr.material,
             None => {
                 set_last_error("entity has no MeshRenderer");

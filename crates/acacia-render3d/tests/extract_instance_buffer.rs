@@ -9,8 +9,8 @@ use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
 use acacia_loader::Handle;
 use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 use acacia_render3d::{
-    extract_instance_buffer_system, InstanceBuffer, LodCrossfade, LodIndex, MaterialId, MeshFilter,
-    MeshRenderer, VisibilityBitset,
+    extract_instance_buffer_system, InstanceBuffer, LodCrossfade, LodIndex, MaterialId,
+    MeshFilter3D, MeshRenderer3D, VisibilityBitset,
 };
 use glam::{Quat, Vec3};
 
@@ -39,8 +39,8 @@ fn make_unit_mesh_handle() -> Handle<Mesh> {
 fn make_world() -> World {
     let mut world = World::new();
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<MeshFilter>("MeshFilter");
-    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.register_component::<MeshFilter3D>("MeshFilter");
+    world.register_component::<MeshRenderer3D>("MeshRenderer");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
     world.insert_resource(VisibilityBitset::new());
@@ -66,14 +66,14 @@ fn spawn_renderable(
     );
     world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material: MaterialId(AssetId::new()),
             ..Default::default()
         },

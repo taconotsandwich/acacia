@@ -184,7 +184,7 @@ pub struct ViewportRenderer {
     project_root: Option<PathBuf>,
     /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
     /// `new` and kept out of `world_entities` so they survive `reload_world` like
-    /// the editor camera. Hidden (MeshRenderer disabled) until a node is selected.
+    /// the editor camera. Hidden (MeshRenderer3D disabled) until a node is selected.
     gizmo_axes: [Entity; 3],
     /// Small endpoint caps for the gizmo axes so the handles read as arrows
     /// instead of only stretched boxes.

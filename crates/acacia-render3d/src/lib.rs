@@ -29,7 +29,7 @@ pub use camera3d::{
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera_source3d::{camera3d_render_source, camera3d_sources_into};
-pub use components::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer};
+pub use components::{BillboardRenderer, MaterialId, MeshFilter3D, MeshRenderer3D};
 pub use decal::{Decal, DecalChannels};
 pub use gpu_cull::{GpuCullFeature, MultiBatchArgs, MultiBatchCull, TwoPhaseCull};
 pub use gpu_mesh::{
@@ -51,7 +51,7 @@ pub use node_descriptors::{
     register_skinned_mesh_renderer_descriptor,
 };
 pub use plugin::RenderPlugin3D;
-pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer};
+pub use skinned_mesh::{SkinInfluence, SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
 pub use skybox::Skybox;
 pub use systems::frustum_cull_system;
 pub use visibility::{bounding_sphere, VisibilityBitset};

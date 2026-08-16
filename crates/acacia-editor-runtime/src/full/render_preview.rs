@@ -9,7 +9,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_mesh::{cube_mesh, Mesh};
 #[cfg(feature = "editor-package-acacia-rendering3d")]
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 
 #[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
@@ -45,20 +45,20 @@ pub(super) fn inject_placeholder_geometry(world: &mut World) {
     placeholder.set_loaded(cube_mesh());
 
     let renderers: Vec<(Entity, MaterialId)> = world
-        .iter_all_instances::<MeshRenderer>()
+        .iter_all_instances::<MeshRenderer3D>()
         .iter()
         .map(|(entity, renderer)| (*entity, renderer.material))
         .collect();
 
     for (entity, material) in renderers {
         let needs_mesh = world
-            .get_component::<MeshFilter>(entity)
+            .get_component::<MeshFilter3D>(entity)
             .map(|filter| filter.mesh.get().is_none())
             .unwrap_or(true);
         if needs_mesh {
             world.add_component(
                 entity,
-                MeshFilter {
+                MeshFilter3D {
                     mesh: placeholder.clone(),
                     lod_meshes: Vec::new(),
                 },

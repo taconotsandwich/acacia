@@ -40,11 +40,10 @@ impl DescriptorField for MaterialId {
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.MeshFilter3D",
-    name = "MeshFilter3D",
     category = Rendering,
     dimension = Requires3D
 )]
-pub struct MeshFilter {
+pub struct MeshFilter3D {
     #[node_component(rename = "Mesh")]
     pub mesh: Handle<Mesh>,
     /// LOD mesh alternatives, ordered highest to lowest detail.
@@ -54,13 +53,13 @@ pub struct MeshFilter {
     pub lod_meshes: Vec<Handle<Mesh>>,
 }
 
-impl Component for MeshFilter {
+impl Component for MeshFilter3D {
     fn name() -> &'static str {
         "MeshFilter3D"
     }
 }
 
-impl MeshFilter {
+impl MeshFilter3D {
     /// Resolve the mesh handle for a selected LOD `level`.
     ///
     /// `level` indexes `lod_meshes` directly, matching the range
@@ -76,11 +75,10 @@ impl MeshFilter {
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.MeshRenderer3D",
-    name = "MeshRenderer3D",
     category = Rendering,
     dimension = Requires3D
 )]
-pub struct MeshRenderer {
+pub struct MeshRenderer3D {
     #[node_component(rename = "Material")]
     pub material: MaterialId,
     #[node_component(rename = "Enabled", default = true)]
@@ -93,13 +91,13 @@ pub struct MeshRenderer {
     pub casts_shadows: bool,
 }
 
-impl Component for MeshRenderer {
+impl Component for MeshRenderer3D {
     fn name() -> &'static str {
         "MeshRenderer3D"
     }
 }
 
-impl Default for MeshRenderer {
+impl Default for MeshRenderer3D {
     fn default() -> Self {
         Self {
             material: MaterialId(AssetId::new()),
@@ -263,7 +261,7 @@ mod tests {
 
     #[test]
     fn lod_mesh_selects_indexed_lod_when_in_range() {
-        let filter = MeshFilter {
+        let filter = MeshFilter3D {
             mesh: mesh_handle_with_indices(3),
             lod_meshes: vec![
                 mesh_handle_with_indices(30),
@@ -278,7 +276,7 @@ mod tests {
 
     #[test]
     fn lod_mesh_falls_back_to_primary_when_empty() {
-        let filter = MeshFilter {
+        let filter = MeshFilter3D {
             mesh: mesh_handle_with_indices(3),
             lod_meshes: Vec::new(),
         };
@@ -288,7 +286,7 @@ mod tests {
 
     #[test]
     fn lod_mesh_falls_back_to_primary_when_out_of_range() {
-        let filter = MeshFilter {
+        let filter = MeshFilter3D {
             mesh: mesh_handle_with_indices(3),
             lod_meshes: vec![mesh_handle_with_indices(30)],
         };
@@ -298,8 +296,8 @@ mod tests {
 
     #[test]
     fn component_names_match_3d_public_api() {
-        assert_eq!(MeshFilter::name(), "MeshFilter3D");
-        assert_eq!(MeshRenderer::name(), "MeshRenderer3D");
+        assert_eq!(MeshFilter3D::name(), "MeshFilter3D");
+        assert_eq!(MeshRenderer3D::name(), "MeshRenderer3D");
         assert_eq!(BillboardRenderer::name(), "BillboardRenderer3D");
     }
 

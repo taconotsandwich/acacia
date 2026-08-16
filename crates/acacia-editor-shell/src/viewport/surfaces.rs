@@ -1,7 +1,7 @@
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
 
 #[path = "surfaces/editor_2d.rs"]
@@ -54,7 +54,7 @@ impl ViewportRenderer {
                     .world
                     .get_component::<LocalTransform3D>(entity)
                     .is_some()
-                || self.app.world.get_component::<MeshFilter>(entity).is_some()
+                || self.app.world.get_component::<MeshFilter3D>(entity).is_some()
                 || self.app.world.get_component::<Camera3D>(entity).is_some()
         }) || self.has_world_space_canvas3d()
     }

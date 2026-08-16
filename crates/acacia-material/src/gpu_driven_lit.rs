@@ -53,7 +53,7 @@ use acacia_mesh::VertexFormat;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderPipeline;
-use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::lod::LodIndex;
 use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
@@ -481,7 +481,7 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
 
     let entities: Vec<_> = world.all_entities().collect();
     for entity in entities {
-        let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
+        let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
             continue;
         };
         if !renderer.enabled || !visibility.test(entity.index()) {
@@ -509,11 +509,11 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
                 return None;
             }
             let transform = world.get_component::<GlobalTransform3D>(entity)?;
-            let mesh_filter = world.get_component::<MeshFilter>(entity)?;
+            let mesh_filter = world.get_component::<MeshFilter3D>(entity)?;
             // Skinned entities draw with a per-entity vertex override; never
             // batch them.
             if world
-                .get_component::<acacia_render3d::SkinnedMeshRenderer>(entity)
+                .get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity)
                 .is_some()
             {
                 return None;

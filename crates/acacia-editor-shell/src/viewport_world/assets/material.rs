@@ -8,7 +8,7 @@ use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
 };
-use acacia_render3d::components::{MaterialId, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshRenderer3D};
 
 #[derive(Default)]
 struct DirectHydratedMaterialIds {
@@ -44,7 +44,7 @@ pub fn hydrate_material_assets(
     };
 
     let pending: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<MeshRenderer>()
+        .iter_all_instances::<MeshRenderer3D>()
         .iter()
         .filter_map(|(entity, renderer)| {
             let id = renderer.material.0;
@@ -249,12 +249,12 @@ mod tests {
 
     fn world_with_material_renderer(material_id: AssetId) -> World {
         let mut world = World::new();
-        world.register_component::<MeshRenderer>("MeshRenderer3D");
+        world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         world.insert_resource(MaterialStore::new());
         let entity = world.spawn();
         world.add_component(
             entity,
-            MeshRenderer {
+            MeshRenderer3D {
                 material: MaterialId(material_id),
                 ..Default::default()
             },

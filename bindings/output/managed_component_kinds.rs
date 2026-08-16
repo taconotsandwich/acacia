@@ -38,7 +38,7 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         15 => Some(world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()),
         16 => Some(world.get_component::<acacia_line::LineRendererData>(entity).is_some()),
         17 => Some(world.get_component::<acacia_line::TrailRendererData>(entity).is_some()),
-        18 => Some(world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()),
+        18 => Some(world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()),
         19 => Some(world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()),
         20 => Some(world.get_component::<acacia_ui::UICanvas>(entity).is_some()),
         21 => Some(matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Fixed, .. }))),
@@ -47,9 +47,9 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         24 => Some(matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spherical { .. }, .. }))),
         25 => Some(matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Rope { .. }, .. }))),
         26 => Some(matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spring { .. }, .. }))),
-        27 => Some(world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()),
+        27 => Some(world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()),
         28 => Some(world.get_component::<acacia_render3d::Decal>(entity).is_some()),
-        29 => Some(world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()),
+        29 => Some(world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()),
         30 => Some(world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()),
         31 => Some(world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()),
         32 => Some(world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()),
@@ -111,7 +111,7 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()) { return Some(15); }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { return Some(16); }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { return Some(17); }
-    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { return Some(18); }
+    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()) { return Some(18); }
     if managed_component_kind_in_category(19, category) && (world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()) { return Some(19); }
     if managed_component_kind_in_category(20, category) && (world.get_component::<acacia_ui::UICanvas>(entity).is_some()) { return Some(20); }
     if managed_component_kind_in_category(21, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Fixed, .. }))) { return Some(21); }
@@ -120,9 +120,9 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(24, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spherical { .. }, .. }))) { return Some(24); }
     if managed_component_kind_in_category(25, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Rope { .. }, .. }))) { return Some(25); }
     if managed_component_kind_in_category(26, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spring { .. }, .. }))) { return Some(26); }
-    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()) { return Some(27); }
+    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()) { return Some(27); }
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { return Some(28); }
-    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()) { return Some(29); }
+    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { return Some(29); }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { return Some(30); }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { return Some(31); }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { return Some(32); }
@@ -184,7 +184,7 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(19, category) && (world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(20, category) && (world.get_component::<acacia_ui::UICanvas>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(21, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Fixed, .. }))) { count += 1; }
@@ -193,9 +193,9 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(24, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spherical { .. }, .. }))) { count += 1; }
     if managed_component_kind_in_category(25, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Rope { .. }, .. }))) { count += 1; }
     if managed_component_kind_in_category(26, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spring { .. }, .. }))) { count += 1; }
-    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { count += 1; }
@@ -257,7 +257,7 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(15, category) && (world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()) { if current == index { return Some(15); } current += 1; }
     if managed_component_kind_in_category(16, category) && (world.get_component::<acacia_line::LineRendererData>(entity).is_some()) { if current == index { return Some(16); } current += 1; }
     if managed_component_kind_in_category(17, category) && (world.get_component::<acacia_line::TrailRendererData>(entity).is_some()) { if current == index { return Some(17); } current += 1; }
-    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()) { if current == index { return Some(18); } current += 1; }
+    if managed_component_kind_in_category(18, category) && (world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()) { if current == index { return Some(18); } current += 1; }
     if managed_component_kind_in_category(19, category) && (world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_some()) { if current == index { return Some(19); } current += 1; }
     if managed_component_kind_in_category(20, category) && (world.get_component::<acacia_ui::UICanvas>(entity).is_some()) { if current == index { return Some(20); } current += 1; }
     if managed_component_kind_in_category(21, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Fixed, .. }))) { if current == index { return Some(21); } current += 1; }
@@ -266,9 +266,9 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(24, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spherical { .. }, .. }))) { if current == index { return Some(24); } current += 1; }
     if managed_component_kind_in_category(25, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Rope { .. }, .. }))) { if current == index { return Some(25); } current += 1; }
     if managed_component_kind_in_category(26, category) && (matches!(world.get_component::<acacia_physics3d::Joint3D>(entity), Some(acacia_physics3d::Joint3D { joint_type: acacia_physics3d::JointType3D::Spring { .. }, .. }))) { if current == index { return Some(26); } current += 1; }
-    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()) { if current == index { return Some(27); } current += 1; }
+    if managed_component_kind_in_category(27, category) && (world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()) { if current == index { return Some(27); } current += 1; }
     if managed_component_kind_in_category(28, category) && (world.get_component::<acacia_render3d::Decal>(entity).is_some()) { if current == index { return Some(28); } current += 1; }
-    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()) { if current == index { return Some(29); } current += 1; }
+    if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()) { if current == index { return Some(29); } current += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()) { if current == index { return Some(30); } current += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { if current == index { return Some(31); } current += 1; }
     if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { if current == index { return Some(32); } current += 1; }
