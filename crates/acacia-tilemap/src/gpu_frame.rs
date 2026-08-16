@@ -317,7 +317,6 @@ impl GpuUploadBuffer {
                 label: Some(label),
                 size: capacity,
                 usage: self.usage,
-                mapped_at_creation: false,
             })?);
             self.capacity = capacity;
             self.buffer_revision += 1;

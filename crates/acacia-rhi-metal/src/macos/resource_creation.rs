@@ -1,6 +1,12 @@
 use std::sync::Arc;
 
 use acacia_rhi::{
+    validation::{
+        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
+        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
+        validate_texture_descriptor, validate_texture_view, BoundBufferSizes, DynamicBinding,
+    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType,
     BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages, MemoryIntent, ObjectHandle,
@@ -21,7 +27,6 @@ use crate::{
 };
 
 use super::{
-    binding_validation::*,
     device::MetalDevice,
     formats::{metal_pixel_format, metal_view_pixel_format},
     resource_validation::*,
@@ -41,7 +46,7 @@ fn validate_shader_identity(descriptor: &ShaderDescriptor, abi: &MetalBackendAbi
             reason: "shader package, artifact, and interface digests must be nonzero".to_string(),
         });
     }
-    if descriptor.interface_digest != abi.interface_digest {
+    if descriptor.interface_digest != abi.shader.interface_digest {
         return Err(RhiError::ShaderRejected {
             reason: "Metal ABI was built for a different shader interface digest".to_string(),
         });
@@ -71,12 +76,21 @@ fn validate_metal_target(target: MetalTarget) -> RhiResult<()> {
     Ok(())
 }
 
+struct BufferBindingMetadata {
+    handle: BufferHandle,
+    binding: u32,
+    base_offset: u64,
+    binding_size: u64,
+    buffer_size: u64,
+    alignment: Option<u64>,
+}
+
 impl MetalDevice {
     pub(crate) fn create_buffer_impl(
         &self,
         descriptor: &BufferDescriptor,
     ) -> RhiResult<BufferHandle> {
-        validate_buffer_descriptor(descriptor, self.info.capabilities.limits.max_buffer_size)?;
+        validate_buffer_descriptor(descriptor, &self.info.capabilities)?;
         let address_space = self.info.address_space.value().copied();
         let options = buffer_resource_options(descriptor.memory, address_space);
         let value = self
@@ -90,7 +104,7 @@ impl MetalDevice {
         }
         Ok(self.buffers.lock().insert(NativeBuffer {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -129,7 +143,7 @@ impl MetalDevice {
         }
         Ok(self.textures.lock().insert(NativeTexture {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             surface_frame: None,
         }))
     }
@@ -140,23 +154,21 @@ impl MetalDevice {
         descriptor: &TextureViewDescriptor,
     ) -> RhiResult<TextureViewHandle> {
         let source = self.textures.lock().get(texture)?.clone();
-        validate_texture_view_descriptor(&source.descriptor, descriptor)?;
-        let format = view_format(source.descriptor.format, descriptor);
-        let dimension = descriptor
-            .dimension
-            .unwrap_or_else(|| default_view_dimension(&source.descriptor));
-        let mip_count = descriptor
-            .mip_level_count
-            .unwrap_or(source.descriptor.mip_level_count - descriptor.base_mip_level);
-        let layers = texture_view_layers(&source.descriptor, descriptor);
+        let validated = validate_texture_view(descriptor, &source.descriptor)?;
         let value = unsafe {
             source
                 .value
                 .newTextureViewWithPixelFormat_textureType_levels_slices(
-                    metal_view_pixel_format(format, descriptor.aspect),
-                    view_texture_type(dimension, source.descriptor.sample_count),
-                    NSRange::new(descriptor.base_mip_level as usize, mip_count as usize),
-                    NSRange::new(descriptor.base_array_layer as usize, layers as usize),
+                    metal_view_pixel_format(validated.format, descriptor.aspect),
+                    view_texture_type(validated.dimension, source.descriptor.sample_count),
+                    NSRange::new(
+                        descriptor.base_mip_level as usize,
+                        validated.mip_level_count as usize,
+                    ),
+                    NSRange::new(
+                        descriptor.base_array_layer as usize,
+                        validated.array_layer_count as usize,
+                    ),
                 )
         }
         .ok_or_else(|| RhiError::InvalidDescriptor {
@@ -167,17 +179,18 @@ impl MetalDevice {
         if let Some(label) = descriptor.label.as_deref() {
             value.setLabel(Some(&NSString::from_str(label)));
         }
-        let width = (source.descriptor.size.width >> descriptor.base_mip_level).max(1);
-        let height = (source.descriptor.size.height >> descriptor.base_mip_level).max(1);
         Ok(self.texture_views.lock().insert(NativeTextureView {
             value,
             texture,
-            descriptor: source.descriptor,
-            format,
-            dimension,
+            descriptor: Arc::new(descriptor.clone()),
+            texture_descriptor: source.descriptor,
+            format: validated.format,
+            dimension: validated.dimension,
             aspect: descriptor.aspect,
-            width,
-            height,
+            base_mip_level: descriptor.base_mip_level,
+            mip_level_count: validated.mip_level_count,
+            base_array_layer: descriptor.base_array_layer,
+            array_layer_count: validated.array_layer_count,
         }))
     }
 
@@ -185,7 +198,7 @@ impl MetalDevice {
         &self,
         descriptor: &SamplerDescriptor,
     ) -> RhiResult<SamplerHandle> {
-        validate_sampler_descriptor(descriptor)?;
+        validate_sampler_descriptor(descriptor, &self.info.capabilities)?;
         let native = MTLSamplerDescriptor::new();
         native.setMinFilter(min_mag_filter(descriptor.min_filter));
         native.setMagFilter(min_mag_filter(descriptor.mag_filter));
@@ -224,7 +237,7 @@ impl MetalDevice {
             })?;
         Ok(self.samplers.lock().insert(NativeSampler {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -264,7 +277,7 @@ impl MetalDevice {
         }
         Ok(self.shaders.lock().insert(NativeShader {
             library,
-            entry_points: Arc::from(abi.entry_points),
+            entry_points: Arc::from(abi.shader.entry_points),
         }))
     }
 
@@ -277,7 +290,7 @@ impl MetalDevice {
             .bind_group_layouts
             .lock()
             .insert(NativeBindGroupLayout {
-                descriptor: descriptor.clone(),
+                descriptor: Arc::new(descriptor.clone()),
             }))
     }
 
@@ -285,20 +298,58 @@ impl MetalDevice {
         &self,
         descriptor: &BindGroupDescriptor,
     ) -> RhiResult<BindGroupHandle> {
+        ensure_unique_bindings(
+            descriptor.entries.iter().map(|entry| entry.binding),
+            "bind group",
+        )?;
         let layout = self
             .bind_group_layouts
             .lock()
             .get(descriptor.layout)?
             .clone();
-        validate_bind_group_entries(&layout.descriptor, &descriptor.entries)?;
-        let entries = descriptor
+        validate_bind_group_shape(descriptor, &layout.descriptor)?;
+        let resolved = descriptor
             .entries
             .iter()
             .map(|entry| self.resolve_binding(entry, &layout))
             .collect::<RhiResult<Vec<_>>>()?;
+        let mut buffers = Vec::new();
+        let mut dynamic_bindings = Vec::new();
+        let mut buffer_sizes = Vec::new();
+        for (_, metadata) in &resolved {
+            let Some(metadata) = metadata else {
+                continue;
+            };
+            buffers.push(metadata.handle);
+            buffer_sizes.push(BoundBufferSizes {
+                binding: metadata.binding,
+                sizes: vec![metadata.binding_size],
+            });
+            if let Some(alignment) = metadata.alignment {
+                dynamic_bindings.push(DynamicBinding {
+                    binding: metadata.binding,
+                    base_offset: metadata.base_offset,
+                    binding_size: metadata.binding_size,
+                    buffer_size: metadata.buffer_size,
+                    alignment,
+                });
+            }
+        }
+        buffers.sort_unstable_by_key(|handle| handle.to_bits());
+        buffers.dedup();
+        dynamic_bindings.sort_unstable_by_key(|binding| binding.binding);
+        buffer_sizes.sort_unstable_by_key(|binding| binding.binding);
+        let native_entries = resolved
+            .into_iter()
+            .map(|(entry, _)| entry)
+            .collect::<Vec<_>>();
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
-            layout,
-            entries: Arc::from(entries),
+            layout: descriptor.layout,
+            native_entries: Arc::from(native_entries),
+            entries: Arc::from(descriptor.entries.as_slice()),
+            buffers,
+            dynamic_bindings,
+            buffer_sizes,
         }))
     }
 
@@ -306,22 +357,16 @@ impl MetalDevice {
         &self,
         entry: &BindGroupEntry,
         layout: &NativeBindGroupLayout,
-    ) -> RhiResult<NativeBinding> {
+    ) -> RhiResult<(NativeBinding, Option<BufferBindingMetadata>)> {
         let layout_entry = layout
             .descriptor
             .entries
             .iter()
             .find(|value| value.binding == entry.binding)
             .expect("bind group structure was validated");
-        let resource = match (&layout_entry.ty, &entry.resource) {
-            (
-                BindingType::Buffer {
-                    ty,
-                    min_binding_size,
-                    ..
-                },
-                BindingResource::Buffer(binding),
-            ) => {
+        let mut buffer_metadata = None;
+        let resource = match &entry.resource {
+            BindingResource::Buffer(binding) => {
                 let buffer = self.buffers.lock().get(binding.buffer)?.clone();
                 let size = binding
                     .size
@@ -331,122 +376,99 @@ impl MetalDevice {
                     .checked_add(size)
                     .is_none_or(|end| end > buffer.descriptor.size)
                     || size == 0
-                    || min_binding_size.is_some_and(|minimum| size < minimum)
                 {
                     return Err(RhiError::InvalidDescriptor {
                         object: "bind group",
                         reason: format!("binding {} buffer range is invalid", entry.binding),
                     });
                 }
-                let (usage, alignment, maximum) = match ty {
-                    BufferBindingType::Uniform => (
-                        BufferUsages::UNIFORM,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_uniform_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .max_uniform_buffer_binding_size,
-                    ),
-                    BufferBindingType::Storage { .. } => (
-                        BufferUsages::STORAGE,
-                        self.info
-                            .capabilities
-                            .limits
-                            .min_storage_buffer_offset_alignment,
-                        self.info
-                            .capabilities
-                            .limits
-                            .max_storage_buffer_binding_size,
-                    ),
+                validate_buffer_binding(
+                    layout_entry,
+                    &buffer.descriptor,
+                    binding.offset,
+                    size,
+                    &self.info.capabilities,
+                )?;
+                let alignment = match layout_entry.ty {
+                    BindingType::Buffer {
+                        ty,
+                        has_dynamic_offset: true,
+                        ..
+                    } => Some(u64::from(match ty {
+                        BufferBindingType::Uniform => {
+                            self.info
+                                .capabilities
+                                .limits
+                                .min_uniform_buffer_offset_alignment
+                        }
+                        BufferBindingType::Storage { .. } => {
+                            self.info
+                                .capabilities
+                                .limits
+                                .min_storage_buffer_offset_alignment
+                        }
+                    })),
+                    _ => None,
                 };
-                if !buffer.descriptor.usage.contains(usage)
-                    || !binding.offset.is_multiple_of(u64::from(alignment))
-                    || size > maximum
-                {
-                    return Err(RhiError::UsageMismatch {
-                        reason: format!(
-                            "binding {} buffer usage, alignment, or size is incompatible",
-                            entry.binding
-                        ),
-                    });
-                }
+                buffer_metadata = Some(BufferBindingMetadata {
+                    handle: binding.buffer,
+                    binding: entry.binding,
+                    base_offset: binding.offset,
+                    binding_size: size,
+                    buffer_size: buffer.descriptor.size,
+                    alignment,
+                });
                 NativeBindingResource::Buffer {
                     value: buffer.value,
                     offset: binding.offset,
                     size,
                 }
             }
-            (BindingType::Sampler(ty), BindingResource::Sampler(handle)) => {
+            BindingResource::Sampler(handle) => {
                 let sampler = self.samplers.lock().get(*handle)?.clone();
-                validate_sampler_binding(*ty, &sampler.descriptor)?;
+                validate_sampler_binding(layout_entry, &sampler.descriptor)?;
                 NativeBindingResource::Sampler(sampler.value)
             }
-            (
-                BindingType::Texture {
-                    sample_type,
-                    view_dimension,
-                    multisampled,
-                },
-                BindingResource::TextureView(handle),
-            ) => {
+            BindingResource::TextureView(handle) => {
                 let view = self.texture_views.lock().get(*handle)?.clone();
-                validate_sampled_texture_binding(
-                    &view,
-                    *sample_type,
-                    *view_dimension,
-                    *multisampled,
+                validate_texture_binding(
+                    layout_entry,
+                    &view.texture_descriptor,
+                    view.format,
+                    view.dimension,
+                    view.aspect,
+                    view.mip_level_count,
                     &self.info.capabilities,
                 )?;
                 NativeBindingResource::Texture(view.value)
             }
-            (
-                BindingType::StorageTexture {
-                    access,
-                    format,
-                    view_dimension,
-                },
-                BindingResource::TextureView(handle),
-            ) => {
-                let view = self.texture_views.lock().get(*handle)?.clone();
-                validate_storage_texture_binding(
-                    &view,
-                    *access,
-                    *format,
-                    *view_dimension,
-                    &self.info.capabilities,
-                )?;
-                NativeBindingResource::Texture(view.value)
-            }
-            _ => {
+            BindingResource::BufferArray(_)
+            | BindingResource::SamplerArray(_)
+            | BindingResource::TextureViewArray(_) => {
                 return Err(RhiError::InvalidDescriptor {
                     object: "bind group",
-                    reason: format!("binding {} has the wrong resource class", entry.binding),
-                })
+                    reason: format!("binding {} is a resource array", entry.binding),
+                });
             }
         };
-        Ok(NativeBinding {
-            binding: entry.binding,
-            resource,
-        })
+        Ok((
+            NativeBinding {
+                binding: entry.binding,
+                resource,
+            },
+            buffer_metadata,
+        ))
     }
 
     pub(crate) fn create_query_set_impl(
         &self,
         descriptor: &QuerySetDescriptor,
     ) -> RhiResult<QuerySetHandle> {
-        if descriptor.count == 0 {
-            return Err(RhiError::InvalidDescriptor {
-                object: "query set",
-                reason: "query count must be nonzero".to_string(),
-            });
-        }
+        validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
         if descriptor.ty != QueryType::Occlusion {
-            return Err(RhiError::Unsupported {
-                operation: "Metal timestamp query sets are not advertised by this backend",
-            });
+            unreachable!(
+                "core validation rejects Metal timestamp query sets without TIMESTAMP_QUERY"
+            );
         }
         let size = u64::from(descriptor.count).checked_mul(8).ok_or_else(|| {
             RhiError::InvalidDescriptor {
@@ -462,16 +484,16 @@ impl MetalDevice {
             })?;
         let buffer = NativeBuffer {
             value,
-            descriptor: BufferDescriptor {
+            descriptor: Arc::new(BufferDescriptor {
                 label: descriptor.label.clone(),
                 size,
                 usage: BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC,
                 memory: MemoryIntent::CpuReadback,
-            },
+            }),
         };
         Ok(self.query_sets.lock().insert(NativeQuerySet {
             buffer,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 

@@ -9,7 +9,6 @@ pub struct BufferDescriptor<'a> {
     pub label: Option<&'a str>,
     pub size: u64,
     pub usage: BufferUsages,
-    pub mapped_at_creation: bool,
 }
 
 impl BufferDescriptor<'_> {
@@ -17,8 +16,6 @@ impl BufferDescriptor<'_> {
         let memory = memory.unwrap_or_else(|| {
             if self.usage.contains(BufferUsages::MAP_READ) {
                 MemoryIntent::CpuReadback
-            } else if self.usage.contains(BufferUsages::MAP_WRITE) || self.mapped_at_creation {
-                MemoryIntent::CpuWriteOften
             } else {
                 MemoryIntent::GpuOnly
             }

@@ -110,7 +110,6 @@ fn ordered_packet_burst_keeps_explicit_submission_order() {
             label: Some("ordered packet stress target"),
             size: 4,
             usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })
         .expect("create packet stress buffer");
     let packets = (0..256_u32)

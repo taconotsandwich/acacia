@@ -1,3 +1,4 @@
+mod ash;
 mod metadata;
 mod metal;
 
@@ -6,10 +7,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use acacia_gpu::ShaderArtifactPackage;
-use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor};
-use acacia_rhi_wgpu::{
-    encode_wgpu_backend_abi, WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap,
+use acacia_rhi::{
+    ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
 };
+use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuOverrideMap};
 use acacia_shader::{ComposedVariant, ShaderAsset, ShaderLibrary};
 use sha2::{Digest, Sha256};
 
@@ -24,15 +25,17 @@ use metal::compile_metal_variants;
 pub enum ShaderBackend {
     Wgpu,
     Metal,
+    Ash,
 }
 
 impl ShaderBackend {
-    pub const ALL: &'static [Self] = &[Self::Wgpu, Self::Metal];
+    pub const ALL: &'static [Self] = &[Self::Wgpu, Self::Metal, Self::Ash];
 
     pub const fn name(self) -> &'static str {
         match self {
             Self::Wgpu => "wgpu",
             Self::Metal => "metal",
+            Self::Ash => "ash",
         }
     }
 }
@@ -205,6 +208,15 @@ fn build_prepared_shader_library(
         if requested.contains(&ShaderBackend::Wgpu) {
             artifacts.push(wgpu_artifact(variant)?);
         }
+        if requested.contains(&ShaderBackend::Ash) {
+            let ash = ash::compile_ash_variant(variant).map_err(ShaderLibraryBuildError::new)?;
+            artifacts.push(artifact(
+                BackendId::VULKAN,
+                ArtifactFormatId::SPIR_V,
+                ash.payload,
+                ash.backend_abi,
+            ));
+        }
         if let Some(metal) = &metal {
             artifacts.push(artifact(
                 BackendId::METAL,
@@ -246,10 +258,11 @@ fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibra
     let entry_points = variant
         .entries
         .iter()
-        .map(|entry| WgpuEntryPointAbi {
+        .map(|entry| ShaderAbiEntry {
             id: entry.id,
             stage: entry.stage,
-            emitted_name: entry.name.clone(),
+            emitted_symbol: entry.name.clone(),
+            extension: (),
         })
         .collect();
     let overrides = variant
@@ -261,8 +274,10 @@ fn wgpu_artifact(variant: &PreparedVariant) -> Result<BuiltArtifact, ShaderLibra
         })
         .collect();
     let abi = WgpuBackendAbi {
-        interface_digest: variant.interface_digest,
-        entry_points,
+        shader: ShaderAbiCore {
+            interface_digest: variant.interface_digest,
+            entry_points,
+        },
         overrides,
         immediate_data_size: variant.immediate_data_size,
         immediate_stages: variant.immediate_stages,
@@ -598,8 +613,8 @@ fn main() {
         assert!(!metal.artifact.payload.is_empty());
         assert!(package.artifact(BackendId::WGPU).is_none());
         let abi = acacia_rhi_metal::decode_metal_backend_abi(&metal.artifact.backend_abi).unwrap();
-        assert_eq!(abi.entry_points.len(), 1);
-        assert_eq!(abi.entry_points[0].bindings.len(), 1);
+        assert_eq!(abi.shader.entry_points.len(), 1);
+        assert_eq!(abi.shader.entry_points[0].extension.bindings.len(), 1);
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use acacia_rhi::{ShaderEntryPointId, ShaderStage, ShaderStages};
+use acacia_rhi::{ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages};
 
-use super::{WgpuAbiError, WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap};
+use super::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 
 const MAGIC: &[u8; 4] = b"WGPA";
 const MAJOR: u16 = 1;
@@ -19,14 +19,14 @@ pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiE
     writer.u16(MINOR);
     writer.u16(WGPU_API_MAJOR);
     writer.u16(0);
-    writer.bytes(&abi.interface_digest);
-    writer.count(abi.entry_points.len(), "entry point count")?;
-    for entry in &abi.entry_points {
+    writer.bytes(&abi.shader.interface_digest);
+    writer.count(abi.shader.entry_points.len(), "entry point count")?;
+    for entry in &abi.shader.entry_points {
         writer.u64(entry.id.namespace());
         writer.u64(entry.id.local());
         writer.u8(stage_tag(entry.stage));
         writer.bytes(&[0; 3]);
-        writer.string(&entry.emitted_name, "entry point emitted name")?;
+        writer.string(&entry.emitted_symbol, "entry point emitted name")?;
     }
     writer.count(abi.overrides.len(), "override count")?;
     for mapping in &abi.overrides {
@@ -68,11 +68,12 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
             .ok_or_else(|| WgpuAbiError::new("wgpu ABI entry point ID is zero"))?;
         let stage = decode_stage(reader.u8("entry stage")?)?;
         reader.zero(3, "entry reserved field")?;
-        let emitted_name = reader.string("entry point emitted name")?;
-        entry_points.push(WgpuEntryPointAbi {
+        let emitted_symbol = reader.string("entry point emitted name")?;
+        entry_points.push(ShaderAbiEntry {
             id,
             stage,
-            emitted_name,
+            emitted_symbol,
+            extension: (),
         });
     }
     let override_count = reader.count("override count")?;
@@ -91,8 +92,10 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
         return Err(WgpuAbiError::new("trailing bytes after wgpu ABI"));
     }
     let abi = WgpuBackendAbi {
-        interface_digest,
-        entry_points,
+        shader: ShaderAbiCore {
+            interface_digest,
+            entry_points,
+        },
         overrides,
         immediate_data_size,
         immediate_stages,
@@ -102,17 +105,9 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
 }
 
 fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
-    if abi.interface_digest == [0; 32] {
-        return Err(WgpuAbiError::new("wgpu ABI interface digest is zero"));
-    }
-    if abi.entry_points.is_empty() {
-        return Err(WgpuAbiError::new("wgpu ABI contains no entry points"));
-    }
-    if !strictly_sorted_by(&abi.entry_points, |entry| entry.id) {
-        return Err(WgpuAbiError::new(
-            "wgpu ABI entry points are not in canonical logical ID order",
-        ));
-    }
+    abi.shader
+        .validate_common()
+        .map_err(|error| WgpuAbiError::new(error.to_string()))?;
     if !strictly_sorted_by(&abi.overrides, |mapping| mapping.logical_id) {
         return Err(WgpuAbiError::new(
             "wgpu ABI overrides are not in canonical logical ID order",
@@ -120,13 +115,11 @@ fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
     }
     let mut emitted_names = BTreeSet::new();
     let mut present_stages = ShaderStages::empty();
-    for entry in &abi.entry_points {
-        validate_name(&entry.emitted_name, "entry point emitted name")?;
-        if !emitted_names.insert(entry.emitted_name.as_str()) {
-            return Err(WgpuAbiError::new(
-                "wgpu ABI contains a duplicate emitted name",
-            ));
-        }
+    for entry in &abi.shader.entry_points {
+        validate_name(&entry.emitted_symbol, "entry point emitted name")?;
+        // Uniqueness among entry points is already guaranteed by `validate_common`; the set is
+        // seeded here so an override cannot collide with an entry point symbol.
+        emitted_names.insert(entry.emitted_symbol.as_str());
         present_stages |= stage_bits(entry.stage);
     }
     for mapping in &abi.overrides {
@@ -139,7 +132,7 @@ fn validate(abi: &WgpuBackendAbi) -> Result<(), WgpuAbiError> {
     }
     if !abi
         .immediate_data_size
-        .is_multiple_of(wgpu::IMMEDIATE_DATA_ALIGNMENT)
+        .is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT)
         || (abi.immediate_data_size == 0) != abi.immediate_stages.is_empty()
         || !present_stages.contains(abi.immediate_stages)
     {
@@ -320,19 +313,23 @@ mod tests {
 
     fn fixture() -> WgpuBackendAbi {
         WgpuBackendAbi {
-            interface_digest: [7; 32],
-            entry_points: vec![
-                WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(1, 2).unwrap(),
-                    stage: ShaderStage::Vertex,
-                    emitted_name: "vertex_main".to_string(),
-                },
-                WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(1, 3).unwrap(),
-                    stage: ShaderStage::Compute,
-                    emitted_name: "compute_main".to_string(),
-                },
-            ],
+            shader: ShaderAbiCore {
+                interface_digest: [7; 32],
+                entry_points: vec![
+                    ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(1, 2).unwrap(),
+                        stage: ShaderStage::Vertex,
+                        emitted_symbol: "vertex_main".to_string(),
+                        extension: (),
+                    },
+                    ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(1, 3).unwrap(),
+                        stage: ShaderStage::Compute,
+                        emitted_symbol: "compute_main".to_string(),
+                        extension: (),
+                    },
+                ],
+            },
             overrides: vec![
                 WgpuOverrideMap {
                     logical_id: 0,
@@ -373,13 +370,13 @@ mod tests {
     #[test]
     fn encoder_rejects_noncanonical_and_inconsistent_abi() {
         let mut abi = fixture();
-        abi.entry_points.reverse();
+        abi.shader.entry_points.reverse();
         assert!(encode_wgpu_backend_abi(&abi).is_err());
         let mut abi = fixture();
         abi.immediate_stages = ShaderStages::FRAGMENT;
         assert!(encode_wgpu_backend_abi(&abi).is_err());
         let mut abi = fixture();
-        abi.entry_points.clear();
+        abi.shader.entry_points.clear();
         assert!(encode_wgpu_backend_abi(&abi).is_err());
     }
 
@@ -394,7 +391,7 @@ mod tests {
             "9starts_with_digit",
         ] {
             let mut abi = fixture();
-            abi.entry_points[0].emitted_name = name.to_string();
+            abi.shader.entry_points[0].emitted_symbol = name.to_string();
             assert!(encode_wgpu_backend_abi(&abi).is_err(), "accepted {name:?}");
         }
     }

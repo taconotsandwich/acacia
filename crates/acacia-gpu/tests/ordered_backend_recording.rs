@@ -15,7 +15,6 @@ fn linked_backend_preserves_concurrently_recorded_packet_order() {
             label: Some("ordered concurrent recording target"),
             size: 4,
             usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })
         .expect("recording target buffer"),
     );
@@ -98,7 +97,6 @@ fn submit_marker(gpu: &GpuDevice, index: u32) -> acacia_rhi::SubmissionId {
             label: Some("parallel submission target"),
             size: 4,
             usage: BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })
         .expect("parallel submission target buffer");
     encoder.write_buffer(&buffer, 0, &index.to_le_bytes());

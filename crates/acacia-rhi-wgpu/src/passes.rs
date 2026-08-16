@@ -1,8 +1,8 @@
 use std::num::NonZeroU32;
 
 use acacia_rhi::{
-    AttachmentOps, Color, ComputePassPacket, LoadOp, MemoryIntent, RenderCommand, RenderPassPacket,
-    RhiError, RhiResult, StoreOp, TimestampWrites,
+    AttachmentOps, Color, ComputePassPacket, LoadOp, RenderPassPacket, RhiError, RhiResult,
+    StoreOp, TimestampWrites,
 };
 
 use crate::{
@@ -26,19 +26,10 @@ pub(crate) fn encode_render(
             attachment
                 .map(|attachment| {
                     let view = owner.texture_views.lock().get_cloned(attachment.view)?;
-                    validate_attachment_lifetime(
-                        owner,
-                        &view,
-                        attachment.ops.load,
-                        attachment.ops.store,
-                    )?;
                     let resolve = attachment
                         .resolve_target
                         .map(|handle| owner.texture_views.lock().get_cloned(handle))
                         .transpose()?;
-                    if let Some(resolve) = &resolve {
-                        validate_resolve_target(owner, resolve)?;
-                    }
                     Ok::<_, RhiError>(PreparedColor {
                         view,
                         resolve,
@@ -67,12 +58,6 @@ pub(crate) fn encode_render(
         .depth_stencil_attachment
         .map(|attachment| {
             let view = owner.texture_views.lock().get_cloned(attachment.view)?;
-            if let Some(ops) = attachment.depth_ops {
-                validate_attachment_lifetime(owner, &view, ops.load, ops.store)?;
-            }
-            if let Some(ops) = attachment.stencil_ops {
-                validate_attachment_lifetime(owner, &view, ops.load, ops.store)?;
-            }
             Ok::<_, RhiError>(PreparedDepth {
                 view,
                 depth_ops: attachment.depth_ops,
@@ -90,7 +75,6 @@ pub(crate) fn encode_render(
         .occlusion_query_set
         .map(|handle| owner.query_sets.lock().get_cloned(handle))
         .transpose()?;
-    validate_occlusion_queries(occlusion.as_ref(), &packet.commands)?;
     let commands = resolve_render_commands(owner, packet.commands)?;
     let native_depth = depth
         .as_ref()
@@ -166,74 +150,11 @@ fn resolve_timestamps(
     writes: TimestampWrites,
 ) -> RhiResult<PreparedTimestamps> {
     let query = owner.query_sets.lock().get_cloned(writes.query_set)?;
-    if query.descriptor.ty != acacia_rhi::QueryType::Timestamp {
-        return Err(invalid(
-            "timestamp writes reference a non-timestamp query set",
-        ));
-    }
-    for index in [writes.beginning_of_pass, writes.end_of_pass]
-        .into_iter()
-        .flatten()
-    {
-        if index >= query.descriptor.count {
-            return Err(invalid("timestamp query index is out of bounds"));
-        }
-    }
     Ok(PreparedTimestamps {
         query,
         beginning: writes.beginning_of_pass,
         end: writes.end_of_pass,
     })
-}
-
-fn validate_occlusion_queries(
-    query: Option<&NativeQuerySet>,
-    commands: &[RenderCommand],
-) -> RhiResult<()> {
-    let Some(query) = query else {
-        return Ok(());
-    };
-    if query.descriptor.ty != acacia_rhi::QueryType::Occlusion {
-        return Err(invalid(
-            "render pass occlusion queries require an occlusion query set",
-        ));
-    }
-    for index in commands.iter().filter_map(|command| match command {
-        RenderCommand::BeginOcclusionQuery(index) => Some(*index),
-        _ => None,
-    }) {
-        if index >= query.descriptor.count {
-            return Err(invalid("occlusion query index is out of bounds"));
-        }
-    }
-    Ok(())
-}
-
-fn validate_attachment_lifetime<T: Copy>(
-    owner: &WgpuDevice,
-    view: &NativeTextureView,
-    load: LoadOp<T>,
-    store: StoreOp,
-) -> RhiResult<()> {
-    let texture = owner.textures.lock().get_cloned(view.texture)?;
-    if texture.descriptor.memory == MemoryIntent::TransientAttachment
-        && (!matches!(load, LoadOp::Clear(_)) || store != StoreOp::Discard)
-    {
-        return Err(RhiError::UsageMismatch {
-            reason: "transient attachments require clear-load and discard-store operations".into(),
-        });
-    }
-    Ok(())
-}
-
-fn validate_resolve_target(owner: &WgpuDevice, view: &NativeTextureView) -> RhiResult<()> {
-    let texture = owner.textures.lock().get_cloned(view.texture)?;
-    if texture.descriptor.memory == MemoryIntent::TransientAttachment {
-        return Err(RhiError::UsageMismatch {
-            reason: "a transient attachment cannot be a resolve target".into(),
-        });
-    }
-    Ok(())
 }
 
 fn color_operations(value: AttachmentOps<Color>) -> wgpu::Operations<wgpu::Color> {
@@ -265,12 +186,5 @@ fn store_op(value: StoreOp) -> wgpu::StoreOp {
     match value {
         StoreOp::Store => wgpu::StoreOp::Store,
         StoreOp::Discard => wgpu::StoreOp::Discard,
-    }
-}
-
-fn invalid(reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object: "compiled frame",
-        reason: reason.into(),
     }
 }

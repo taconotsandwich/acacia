@@ -2,7 +2,7 @@ mod codec;
 
 use std::{error::Error, fmt};
 
-use acacia_rhi::{PipelineConstant, ShaderEntryPointId, ShaderStage};
+use acacia_rhi::{PipelineConstant, ShaderAbi};
 
 pub use codec::decode_metal_backend_abi;
 #[cfg(any(feature = "authoring", test))]
@@ -63,12 +63,16 @@ pub struct MetalSizedBinding {
     pub binding: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MetalBufferBindingRequirement {
+    pub group: u32,
+    pub binding: u32,
+    pub minimum_size: u64,
+}
+
 #[derive(Debug, Clone, PartialEq)]
-pub struct MetalEntryPointAbi {
-    pub id: ShaderEntryPointId,
-    pub entry_point: String,
-    pub function_name: String,
-    pub stage: ShaderStage,
+pub struct MetalEntryPointExtension {
+    pub logical_entry_point: String,
     pub workgroup_size: Option<[u32; 3]>,
     pub workgroup_memory_size: u32,
     pub threadgroup_memory_lengths: Vec<u32>,
@@ -77,6 +81,7 @@ pub struct MetalEntryPointAbi {
     pub immediates_buffer_slot: Option<u16>,
     pub bindings: Vec<MetalBindingMap>,
     pub sized_bindings: Vec<MetalSizedBinding>,
+    pub buffer_binding_requirements: Vec<MetalBufferBindingRequirement>,
     pub function_constant_ids: Vec<u32>,
     /// Logical constants already specialized into this metallib symbol.
     /// Pipeline creation must still provide the same values so a backend swap
@@ -87,6 +92,5 @@ pub struct MetalEntryPointAbi {
 #[derive(Debug, Clone, PartialEq)]
 pub struct MetalBackendAbi {
     pub target: MetalTarget,
-    pub interface_digest: [u8; 32],
-    pub entry_points: Vec<MetalEntryPointAbi>,
+    pub shader: ShaderAbi<MetalEntryPointExtension>,
 }

@@ -95,7 +95,6 @@ impl VfxViewBuffer {
             label: Some("acacia.particles.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         #[cfg(feature = "particles3d")]
         let bind_group_3d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -111,7 +110,6 @@ impl VfxViewBuffer {
             label: Some("acacia.particles.view_uniform_2d"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         #[cfg(feature = "particles2d")]
         let bind_group_2d = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {

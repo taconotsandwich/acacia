@@ -370,13 +370,10 @@ pub(crate) fn remains_deferred(retire_after: Option<SubmissionId>, completed: u6
 mod tests {
     use std::collections::HashSet;
 
-    use acacia_rhi::{ObjectKind, SubmissionId};
+    use acacia_rhi::{table::Table, ObjectKind, SubmissionId};
     use parking_lot::Mutex;
 
-    use crate::{
-        lifecycle::{remains_deferred, reserve_readback_handle},
-        table::Table,
-    };
+    use crate::lifecycle::{remains_deferred, reserve_readback_handle};
 
     #[test]
     fn deferred_retirement_boundary_is_inclusive() {

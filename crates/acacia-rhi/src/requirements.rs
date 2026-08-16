@@ -3,6 +3,8 @@ use crate::{
     TextureUsages,
 };
 
+mod policy;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GraphicsLimitRequirements {
     pub max_texture_dimension_1d: u32,
@@ -104,54 +106,7 @@ impl GraphicsLimitRequirements {
 
     #[must_use]
     pub fn is_satisfied_by(&self, supported: &GraphicsLimits) -> bool {
-        macro_rules! maximum {
-            ($($field:ident),+ $(,)?) => {
-                $(self.$field <= supported.$field)&&+
-            };
-        }
-        maximum!(
-            max_texture_dimension_1d,
-            max_texture_dimension_2d,
-            max_texture_dimension_3d,
-            max_texture_array_layers,
-            max_bind_groups,
-            max_bindings_per_bind_group,
-            max_binding_array_elements_per_shader_stage,
-            max_binding_array_sampler_elements_per_shader_stage,
-            max_sampled_textures_per_shader_stage,
-            max_samplers_per_shader_stage,
-            max_storage_buffers_per_shader_stage,
-            max_storage_textures_per_shader_stage,
-            max_uniform_buffers_per_shader_stage,
-            max_dynamic_uniform_buffers_per_pipeline_layout,
-            max_dynamic_storage_buffers_per_pipeline_layout,
-            max_uniform_buffer_binding_size,
-            max_storage_buffer_binding_size,
-            max_buffer_size,
-            max_vertex_buffers,
-            max_vertex_attributes,
-            max_vertex_buffer_array_stride,
-            max_inter_stage_shader_components,
-            max_inter_stage_shader_variables,
-            max_color_attachments,
-            max_color_attachment_bytes_per_sample,
-            max_compute_workgroup_storage_size,
-            max_compute_invocations_per_workgroup,
-            max_compute_workgroups_per_dimension,
-            max_immediate_data_size,
-            max_non_sampler_bindings,
-            max_multiview_view_count,
-        ) && self
-            .max_compute_workgroup_size
-            .iter()
-            .zip(supported.max_compute_workgroup_size)
-            .all(|(required, supported)| *required <= supported)
-            && self
-                .min_uniform_buffer_offset_alignment
-                .is_none_or(|required| supported.min_uniform_buffer_offset_alignment <= required)
-            && self
-                .min_storage_buffer_offset_alignment
-                .is_none_or(|required| supported.min_storage_buffer_offset_alignment <= required)
+        policy::validate_limits(self, supported).is_ok()
     }
 }
 
@@ -200,16 +155,8 @@ impl GraphicsRequirements {
     }
 
     #[must_use]
-    pub fn is_satisfied_by(&self, capabilities: &GraphicsCapabilities) -> bool {
-        capabilities.features.contains(self.features)
-            && self.limits.is_satisfied_by(&capabilities.limits)
-            && self.formats.iter().all(|required| {
-                capabilities.formats.iter().any(|supported| {
-                    supported.format == required.format
-                        && supported.allowed_usages.contains(required.required_usages)
-                        && supported.features.contains(required.required_features)
-                })
-            })
+    pub fn is_satisfied_by(&self, supported: &GraphicsCapabilities) -> bool {
+        self.validate_against(supported).is_ok()
     }
 }
 

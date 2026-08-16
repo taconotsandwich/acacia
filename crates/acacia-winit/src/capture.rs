@@ -104,7 +104,6 @@ impl FrameCapture {
                 label: Some("acacia_frame_capture_staging"),
                 size: readback_size,
                 usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             },
             Some(MemoryIntent::CpuReadback),
         )?;

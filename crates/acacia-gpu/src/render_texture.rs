@@ -152,6 +152,12 @@ impl RenderTextureRegistry {
         let color_texture = match rt.color_texture {
             Some(color_texture) => color_texture,
             None => {
+                // A multisampled texture cannot take part in a buffer-texture
+                // copy, so it must not ask for the copy usages.
+                let mut usage = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
+                if rt.sample_count == 1 {
+                    usage |= TextureUsages::COPY_SRC | TextureUsages::COPY_DST;
+                }
                 let color_texture = textures.create(
                     gpu,
                     &TextureDescriptor {
@@ -162,10 +168,7 @@ impl RenderTextureRegistry {
                             depth_or_array_layers: 1,
                         },
                         format: rt.format.color_format(),
-                        usage: TextureUsages::RENDER_ATTACHMENT
-                            | TextureUsages::TEXTURE_BINDING
-                            | TextureUsages::COPY_SRC
-                            | TextureUsages::COPY_DST,
+                        usage,
                         mip_level_count: 1,
                         sample_count: rt.sample_count,
                         dimension: TextureDimension::D2,
@@ -274,6 +277,25 @@ mod tests {
         assert!(textures.view(target.color_texture).is_ok());
         assert!(reg.destroy_with_gpu_textures(h, &mut textures));
         assert!(textures.view(target.color_texture).is_err());
+    }
+
+    #[test]
+    fn multisampled_render_texture_omits_the_copy_usages() {
+        let Some(gpu) = crate::test_helpers::try_init_gpu() else {
+            return;
+        };
+        let mut reg = RenderTextureRegistry::new();
+        let mut textures = TextureStore::new();
+        let handle = reg.create(64, 32, RenderTextureFormat::Default).unwrap();
+        reg.get_mut(handle).unwrap().sample_count = 4;
+
+        let target = reg.ensure_gpu_target(handle, &gpu, &mut textures).unwrap();
+        let usage = textures.usage(target.color_texture).unwrap();
+        assert_eq!(textures.sample_count(target.color_texture).unwrap(), 4);
+        assert!(usage.contains(TextureUsages::RENDER_ATTACHMENT));
+        assert!(!usage.intersects(TextureUsages::COPY_SRC | TextureUsages::COPY_DST));
+
+        assert!(reg.destroy_with_gpu_textures(handle, &mut textures));
     }
 
     #[test]

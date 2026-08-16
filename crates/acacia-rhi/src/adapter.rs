@@ -14,6 +14,9 @@ pub struct BackendId(u64);
 impl BackendId {
     pub const WGPU: Self = Self(u64::from_be_bytes(*b"WGPU\0\0\0\0"));
     pub const METAL: Self = Self(u64::from_be_bytes(*b"METAL\0\0\0"));
+    /// Names the graphics API, not the crate that speaks it: an artifact tagged
+    /// this way is SPIR-V for Vulkan, whoever loads it.
+    pub const VULKAN: Self = Self(u64::from_be_bytes(*b"VULKAN\0\0"));
 
     #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
@@ -42,12 +45,20 @@ pub enum DeviceClass {
     Unknown,
 }
 
+/// Describes the relationship between an adapter's CPU and GPU address spaces.
+///
+/// This is a descriptive fact about the adapter, not an allocation instruction. Core validation
+/// must not branch on it to decide resource placement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AddressSpace {
+    /// The CPU and GPU use a unified address space.
     Unified,
+    /// The CPU and GPU use separate address spaces.
     Separate,
+    /// The adapter exposes a mixture of unified and separate address spaces.
     Mixed,
+    /// The relationship between the CPU and GPU address spaces is unknown.
     Unknown,
 }
 
@@ -185,6 +196,93 @@ bitflags! {
         const ADDRESS_MODE_CLAMP_TO_BORDER = 1 << 24;
         const DUAL_SOURCE_BLENDING = 1 << 25;
     }
+}
+
+pub const GRAPHICS_FEATURE_NAMES: [(GraphicsFeatures, &str); 26] = [
+    (GraphicsFeatures::TIMESTAMP_QUERY, "TIMESTAMP_QUERY"),
+    (
+        GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS,
+        "TIMESTAMP_QUERY_INSIDE_ENCODERS",
+    ),
+    (GraphicsFeatures::MULTIVIEW, "MULTIVIEW"),
+    (
+        GraphicsFeatures::INDIRECT_FIRST_INSTANCE,
+        "INDIRECT_FIRST_INSTANCE",
+    ),
+    (GraphicsFeatures::MULTI_DRAW_INDIRECT, "MULTI_DRAW_INDIRECT"),
+    (
+        GraphicsFeatures::MULTI_DRAW_INDIRECT_COUNT,
+        "MULTI_DRAW_INDIRECT_COUNT",
+    ),
+    (
+        GraphicsFeatures::TEXTURE_BINDING_ARRAY,
+        "TEXTURE_BINDING_ARRAY",
+    ),
+    (
+        GraphicsFeatures::BUFFER_BINDING_ARRAY,
+        "BUFFER_BINDING_ARRAY",
+    ),
+    (
+        GraphicsFeatures::STORAGE_RESOURCE_BINDING_ARRAY,
+        "STORAGE_RESOURCE_BINDING_ARRAY",
+    ),
+    (
+        GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY,
+        "PARTIALLY_BOUND_BINDING_ARRAY",
+    ),
+    (
+        GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX,
+        "SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX",
+    ),
+    (
+        GraphicsFeatures::UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX,
+        "UNIFORM_BUFFER_STORAGE_TEXTURE_NON_UNIFORM_INDEX",
+    ),
+    (GraphicsFeatures::DEPTH_CLIP_CONTROL, "DEPTH_CLIP_CONTROL"),
+    (GraphicsFeatures::IMMEDIATE_DATA, "IMMEDIATE_DATA"),
+    (
+        GraphicsFeatures::TEXTURE_COMPRESSION_BC,
+        "TEXTURE_COMPRESSION_BC",
+    ),
+    (
+        GraphicsFeatures::TEXTURE_COMPRESSION_ETC2,
+        "TEXTURE_COMPRESSION_ETC2",
+    ),
+    (
+        GraphicsFeatures::TEXTURE_COMPRESSION_ASTC,
+        "TEXTURE_COMPRESSION_ASTC",
+    ),
+    (GraphicsFeatures::SHADER_F16, "SHADER_F16"),
+    (GraphicsFeatures::FLOAT32_FILTERABLE, "FLOAT32_FILTERABLE"),
+    (
+        GraphicsFeatures::TEXTURE_FORMAT_16BIT_NORM,
+        "TEXTURE_FORMAT_16BIT_NORM",
+    ),
+    (GraphicsFeatures::CUBE_ARRAY_TEXTURES, "CUBE_ARRAY_TEXTURES"),
+    (GraphicsFeatures::COMPARISON_SAMPLERS, "COMPARISON_SAMPLERS"),
+    (
+        GraphicsFeatures::TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES,
+        "TEXTURE_ADAPTER_SPECIFIC_FORMAT_FEATURES",
+    ),
+    (
+        GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_ZERO,
+        "ADDRESS_MODE_CLAMP_TO_ZERO",
+    ),
+    (
+        GraphicsFeatures::ADDRESS_MODE_CLAMP_TO_BORDER,
+        "ADDRESS_MODE_CLAMP_TO_BORDER",
+    ),
+    (
+        GraphicsFeatures::DUAL_SOURCE_BLENDING,
+        "DUAL_SOURCE_BLENDING",
+    ),
+];
+
+#[must_use]
+pub fn first_graphics_feature_name(features: GraphicsFeatures) -> Option<&'static str> {
+    GRAPHICS_FEATURE_NAMES
+        .into_iter()
+        .find_map(|(feature, name)| features.contains(feature).then_some(name))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -326,13 +424,32 @@ impl Default for AdapterSelection {
 
 #[cfg(test)]
 mod tests {
-    use super::{AddressSpace, BackendId, DeviceClass, Fact, FactQuality};
+    use std::collections::BTreeSet;
+
+    use super::{
+        AddressSpace, BackendId, DeviceClass, Fact, FactQuality, GraphicsFeatures,
+        GRAPHICS_FEATURE_NAMES,
+    };
+
+    #[test]
+    fn graphics_feature_names_cover_every_declared_bit_exactly_once() {
+        let mut covered = GraphicsFeatures::empty();
+        for (feature, _) in GRAPHICS_FEATURE_NAMES {
+            assert_eq!(feature.bits().count_ones(), 1);
+            assert!(!covered.intersects(feature));
+            covered |= feature;
+        }
+        assert_eq!(covered, GraphicsFeatures::all());
+    }
 
     #[test]
     fn backend_ids_are_stable_and_nonzero() {
-        assert_ne!(BackendId::WGPU.get(), 0);
-        assert_ne!(BackendId::METAL.get(), 0);
-        assert_ne!(BackendId::WGPU, BackendId::METAL);
+        let ids = [BackendId::WGPU, BackendId::METAL, BackendId::VULKAN];
+        for id in ids {
+            assert_ne!(id.get(), 0);
+        }
+        let distinct = ids.iter().map(|id| id.get()).collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), ids.len());
     }
 
     #[test]

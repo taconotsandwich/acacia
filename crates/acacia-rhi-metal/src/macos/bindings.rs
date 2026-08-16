@@ -1,10 +1,10 @@
 use std::{collections::HashMap, ffi::c_void, ptr::NonNull};
 
-use acacia_rhi::{BindingType, RhiError, RhiResult, ShaderStage};
+use acacia_rhi::{RhiError, RhiResult, ShaderAbiEntry, ShaderStage};
 use objc2::runtime::ProtocolObject;
-use objc2_metal::{MTLBuffer, MTLComputeCommandEncoder, MTLRenderCommandEncoder};
+use objc2_metal::{MTLComputeCommandEncoder, MTLRenderCommandEncoder};
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::resources::{NativeBindGroup, NativeBindingResource};
 
@@ -15,94 +15,23 @@ pub(crate) struct BoundGroup {
 }
 
 impl BoundGroup {
-    pub(crate) fn new(
-        group: NativeBindGroup,
-        dynamic_offsets: &[u32],
-        uniform_alignment: u32,
-        storage_alignment: u32,
-    ) -> RhiResult<Self> {
-        let mut dynamic_entries: Vec<_> = group
-            .layout
-            .descriptor
-            .entries
-            .iter()
-            .filter_map(|entry| match entry.ty {
-                BindingType::Buffer {
-                    ty,
-                    has_dynamic_offset: true,
-                    ..
-                } => Some((entry.binding, ty)),
-                _ => None,
-            })
-            .collect();
-        dynamic_entries.sort_unstable_by_key(|(binding, _)| *binding);
-        if dynamic_entries.len() != dynamic_offsets.len() {
-            return Err(RhiError::InvalidDescriptor {
-                object: "bind group command",
-                reason: format!(
-                    "expected {} dynamic offsets, received {}",
-                    dynamic_entries.len(),
-                    dynamic_offsets.len()
-                ),
-            });
+    pub(crate) fn new(group: NativeBindGroup, dynamic_offsets: &[u32]) -> Self {
+        let mut resolved = HashMap::with_capacity(group.dynamic_bindings.len());
+        for (binding, offset) in group.dynamic_bindings.iter().zip(dynamic_offsets) {
+            resolved.insert(binding.binding, u64::from(*offset));
         }
-        let mut resolved = HashMap::with_capacity(dynamic_entries.len());
-        for ((binding, ty), offset) in dynamic_entries
-            .into_iter()
-            .zip(dynamic_offsets.iter().copied())
-        {
-            let alignment = match ty {
-                acacia_rhi::BufferBindingType::Uniform => uniform_alignment,
-                acacia_rhi::BufferBindingType::Storage { .. } => storage_alignment,
-            };
-            if offset % alignment != 0 {
-                return Err(RhiError::InvalidDescriptor {
-                    object: "bind group command",
-                    reason: format!(
-                        "dynamic offset for binding {binding} is not {alignment}-byte aligned"
-                    ),
-                });
-            }
-            resolved.insert(binding, u64::from(offset));
-        }
-        for entry in group.entries.iter() {
-            if let NativeBindingResource::Buffer {
-                value,
-                offset,
-                size,
-            } = &entry.resource
-            {
-                let dynamic = resolved.get(&entry.binding).copied().unwrap_or(0);
-                if offset
-                    .checked_add(dynamic)
-                    .and_then(|value| value.checked_add(*size))
-                    .is_none_or(|end| end > value.length() as u64)
-                {
-                    return Err(RhiError::InvalidDescriptor {
-                        object: "bind group command",
-                        reason: format!(
-                            "dynamic offset moves binding {} out of bounds",
-                            entry.binding
-                        ),
-                    });
-                }
-            }
-        }
-        Ok(Self {
+        Self {
             group,
             dynamic_offsets: resolved,
-        })
+        }
     }
 
-    fn entry(&self, binding: u32) -> RhiResult<&super::resources::NativeBinding> {
+    fn entry(&self, binding: u32) -> &super::resources::NativeBinding {
         self.group
-            .entries
+            .native_entries
             .iter()
             .find(|entry| entry.binding == binding)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
-                object: "bind group command",
-                reason: format!("bound group has no binding {binding}"),
-            })
+            .expect("bind group creation validates binding entries")
     }
 
     fn buffer_offset(&self, binding: u32, base: u64) -> u64 {
@@ -112,7 +41,7 @@ impl BoundGroup {
 
 pub(crate) fn bind_render_resources(
     encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     groups: &[Option<BoundGroup>],
     immediate_data: &[u8],
 ) -> RhiResult<()> {
@@ -122,9 +51,9 @@ pub(crate) fn bind_render_resources(
             reason: "non-render ABI used by a render encoder".to_string(),
         });
     }
-    for mapping in &abi.bindings {
-        let group = required_group(groups, mapping.group)?;
-        let entry = group.entry(mapping.binding)?;
+    for mapping in &abi.extension.bindings {
+        let group = required_group(groups, mapping.group);
+        let entry = group.entry(mapping.binding);
         match (
             &entry.resource,
             mapping.buffer,
@@ -175,7 +104,7 @@ pub(crate) fn bind_render_resources(
         }
     }
     let sizes = sizes_data(abi, groups)?;
-    if let Some(slot) = abi.sizes_buffer_slot {
+    if let Some(slot) = abi.extension.sizes_buffer_slot {
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
@@ -196,17 +125,22 @@ pub(crate) fn bind_render_resources(
 
 fn bind_render_immediates(
     encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     data: &[u8],
 ) -> RhiResult<()> {
-    let Some(slot) = abi.immediates_buffer_slot else {
+    let Some(slot) = abi.extension.immediates_buffer_slot else {
         return if data.is_empty() {
             Ok(())
         } else {
             Err(immediate_size_error(abi, data.len()))
         };
     };
-    if data.len() != abi.immediate_data_size.expect("validated Metal ABI") as usize {
+    if data.len()
+        != abi
+            .extension
+            .immediate_data_size
+            .expect("validated Metal ABI") as usize
+    {
         return Err(immediate_size_error(abi, data.len()));
     }
     let pointer = NonNull::new(data.as_ptr().cast_mut())
@@ -228,7 +162,7 @@ fn bind_render_immediates(
 
 pub(crate) fn bind_compute_resources(
     encoder: &ProtocolObject<dyn MTLComputeCommandEncoder>,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     groups: &[Option<BoundGroup>],
     immediate_data: &[u8],
 ) -> RhiResult<()> {
@@ -238,9 +172,9 @@ pub(crate) fn bind_compute_resources(
             reason: "non-compute ABI used by a compute encoder".to_string(),
         });
     }
-    for mapping in &abi.bindings {
-        let group = required_group(groups, mapping.group)?;
-        let entry = group.entry(mapping.binding)?;
+    for mapping in &abi.extension.bindings {
+        let group = required_group(groups, mapping.group);
+        let entry = group.entry(mapping.binding);
         match (
             &entry.resource,
             mapping.buffer,
@@ -264,7 +198,7 @@ pub(crate) fn bind_compute_resources(
         }
     }
     let sizes = sizes_data(abi, groups)?;
-    if let Some(slot) = abi.sizes_buffer_slot {
+    if let Some(slot) = abi.extension.sizes_buffer_slot {
         let pointer = NonNull::new(sizes.as_ptr().cast_mut())
             .expect("sizes metadata is nonempty")
             .cast::<c_void>();
@@ -272,8 +206,13 @@ pub(crate) fn bind_compute_resources(
             encoder.setBytes_length_atIndex(pointer, sizes.len() * 4, slot as usize);
         }
     }
-    if let Some(slot) = abi.immediates_buffer_slot {
-        if immediate_data.len() != abi.immediate_data_size.expect("validated Metal ABI") as usize {
+    if let Some(slot) = abi.extension.immediates_buffer_slot {
+        if immediate_data.len()
+            != abi
+                .extension
+                .immediate_data_size
+                .expect("validated Metal ABI") as usize
+        {
             return Err(immediate_size_error(abi, immediate_data.len()));
         }
         let pointer = NonNull::new(immediate_data.as_ptr().cast_mut())
@@ -285,7 +224,13 @@ pub(crate) fn bind_compute_resources(
     } else if !immediate_data.is_empty() {
         return Err(immediate_size_error(abi, immediate_data.len()));
     }
-    for (index, length) in abi.threadgroup_memory_lengths.iter().copied().enumerate() {
+    for (index, length) in abi
+        .extension
+        .threadgroup_memory_lengths
+        .iter()
+        .copied()
+        .enumerate()
+    {
         unsafe {
             encoder.setThreadgroupMemoryLength_atIndex(length as usize, index);
         }
@@ -293,12 +238,16 @@ pub(crate) fn bind_compute_resources(
     Ok(())
 }
 
-fn sizes_data(abi: &MetalEntryPointAbi, groups: &[Option<BoundGroup>]) -> RhiResult<Vec<u32>> {
-    abi.sized_bindings
+fn sizes_data(
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
+    groups: &[Option<BoundGroup>],
+) -> RhiResult<Vec<u32>> {
+    abi.extension
+        .sized_bindings
         .iter()
         .map(|sized| {
-            let group = required_group(groups, sized.group)?;
-            match &group.entry(sized.binding)?.resource {
+            let group = required_group(groups, sized.group);
+            match &group.entry(sized.binding).resource {
                 NativeBindingResource::Buffer { size, .. } => {
                     u32::try_from(*size).map_err(|_| RhiError::InvalidDescriptor {
                         object: "bind group command",
@@ -314,57 +263,43 @@ fn sizes_data(abi: &MetalEntryPointAbi, groups: &[Option<BoundGroup>]) -> RhiRes
         .collect()
 }
 
-fn required_group(groups: &[Option<BoundGroup>], group: u32) -> RhiResult<&BoundGroup> {
+fn required_group(groups: &[Option<BoundGroup>], group: u32) -> &BoundGroup {
     groups
         .get(group as usize)
         .and_then(Option::as_ref)
-        .ok_or_else(|| RhiError::InvalidDescriptor {
-            object: "draw or dispatch command",
-            reason: format!("required bind group {group} is not bound"),
-        })
+        .expect("core validation requires shader bind groups")
 }
 
-fn abi_resource_mismatch(abi: &MetalEntryPointAbi, group: u32, binding: u32) -> RhiError {
+fn abi_resource_mismatch(
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
+    group: u32,
+    binding: u32,
+) -> RhiError {
     RhiError::ShaderRejected {
         reason: format!(
             "entry point '{}' Metal ABI disagrees with resource class at ({group}, {binding})",
-            abi.entry_point
+            abi.extension.logical_entry_point
         ),
     }
 }
 
-fn immediate_size_error(abi: &MetalEntryPointAbi, actual: usize) -> RhiError {
+fn immediate_size_error(abi: &ShaderAbiEntry<MetalEntryPointExtension>, actual: usize) -> RhiError {
     RhiError::InvalidDescriptor {
         object: "immediate data",
         reason: format!(
             "entry point '{}' expects {:?} immediate bytes, state has {actual}",
-            abi.entry_point, abi.immediate_data_size
+            abi.extension.logical_entry_point, abi.extension.immediate_data_size
         ),
     }
 }
 
-pub(crate) fn write_immediate_data(
-    data: &mut Vec<u8>,
-    maximum_size: u32,
-    offset: u32,
-    source: &[u8],
-) -> RhiResult<()> {
-    let end =
-        offset
-            .checked_add(source.len() as u32)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
-                object: "immediate data",
-                reason: "write range overflowed".to_string(),
-            })?;
-    if !offset.is_multiple_of(4) || !source.len().is_multiple_of(4) || end > maximum_size {
-        return Err(RhiError::InvalidDescriptor {
-            object: "immediate data",
-            reason: "write must be four-byte aligned and inside the device limit".to_string(),
-        });
-    }
-    data.resize(data.len().max(end as usize), 0);
-    data[offset as usize..end as usize].copy_from_slice(source);
-    Ok(())
+pub(crate) fn write_immediate_data(data: &mut Vec<u8>, offset: u32, source: &[u8]) {
+    let offset = offset as usize;
+    let end = offset
+        .checked_add(source.len())
+        .expect("core validation bounds immediate data writes");
+    data.resize(data.len().max(end), 0);
+    data[offset..end].copy_from_slice(source);
 }
 
 #[cfg(test)]
@@ -374,7 +309,7 @@ mod tests {
     #[test]
     fn immediate_writes_preserve_unwritten_bytes() {
         let mut data = Vec::new();
-        write_immediate_data(&mut data, 12, 4, &[1, 2, 3, 4]).unwrap();
+        write_immediate_data(&mut data, 4, &[1, 2, 3, 4]);
         assert_eq!(data, [0, 0, 0, 0, 1, 2, 3, 4]);
     }
 }

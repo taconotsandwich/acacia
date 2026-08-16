@@ -1,4 +1,4 @@
-use std::ptr;
+use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
     BufferReadback, BufferUsages, MemoryIntent, PollMode, RhiDevice, RhiError, RhiFuture,
@@ -92,6 +92,13 @@ impl MetalDevice {
         }
         match source.value.storageMode() {
             MTLStorageMode::Shared => {
+                let progress = self.poll(PollMode::Poll)?;
+                if let Some(wait_for) = progress
+                    .latest_submitted
+                    .filter(|latest| *latest > request.after)
+                {
+                    self.poll(PollMode::WaitFor(wait_for))?;
+                }
                 return Ok(copy_buffer_bytes(&source, request.range.start, size));
             }
             MTLStorageMode::Managed => {
@@ -138,12 +145,12 @@ impl MetalDevice {
             })?;
         let destination = NativeBuffer {
             value,
-            descriptor: acacia_rhi::BufferDescriptor {
+            descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                 label: Some("Metal readback staging".to_string()),
                 size,
                 usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
                 memory: MemoryIntent::CpuReadback,
-            },
+            }),
         };
         let command_buffer = self.serialized(|| {
             let command_buffer =
@@ -260,3 +267,7 @@ fn check_command_buffer(
         })
     }
 }
+
+#[cfg(test)]
+#[path = "submission_tests.rs"]
+mod tests;

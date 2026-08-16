@@ -531,7 +531,6 @@ fn dispatch_emitter(
         label: Some("acacia.particles.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
         usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
     })?;
 
     // Bake the effect's over-lifetime curves/gradients into the LUT uniform and
@@ -544,7 +543,6 @@ fn dispatch_emitter(
         label: Some("acacia.particles.gpu.sim_luts"),
         size: std::mem::size_of::<OverLifetimeLuts>() as u64,
         usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
     })?;
 
     let Some(sim_pipeline) = pipelines.sim_pipelines.get(&step.variant) else {

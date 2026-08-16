@@ -282,7 +282,6 @@ fn draw_terrain_passes(
             label: Some("acacia.terrain.frame_uniform"),
             size: std::mem::size_of::<TerrainFrameUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         }) {
             Ok(buffer) => buffer,
             Err(error) => {
@@ -322,7 +321,6 @@ fn draw_terrain_passes(
             label: Some("acacia.terrain.ring_uniform"),
             size: ring_buffer_size,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         }) {
             Ok(buffer) => buffer,
             Err(error) => {
@@ -349,7 +347,6 @@ fn draw_terrain_passes(
             label: Some("acacia.terrain.layer_params_uniform"),
             size: std::mem::size_of::<LayerParamsUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         }) {
             Ok(buffer) => buffer,
             Err(error) => {

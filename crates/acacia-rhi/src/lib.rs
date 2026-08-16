@@ -5,6 +5,7 @@
 //! engine services on these values, while backend crates translate them to a
 //! concrete API.
 
+pub mod access;
 pub mod adapter;
 pub mod backend;
 pub mod binding;
@@ -16,12 +17,20 @@ pub mod requirements;
 pub mod resource;
 pub mod shader;
 pub mod surface;
-mod validation;
+#[doc(hidden)]
+pub mod table;
+#[doc(hidden)]
+pub mod validation;
 
+pub use access::{
+    collect_access_plan, AccessPlan, BufferAccess, BufferRange, BufferUse, CommandPosition,
+    CommandSite, SubmissionCatalog, TextureAccess, TextureSubresourceRange, TextureUse,
+};
 pub use adapter::{
-    AdapterInfo, AdapterSelection, AddressSpace, BackendId, DeviceClass, DevicePreference, Fact,
-    FactQuality, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryHeapInfo,
-    MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo, SoftwareAdapterPolicy,
+    first_graphics_feature_name, AdapterInfo, AdapterSelection, AddressSpace, BackendId,
+    DeviceClass, DevicePreference, Fact, FactQuality, GraphicsCapabilities, GraphicsFeatures,
+    GraphicsLimits, MemoryHeapInfo, MemoryPropertyFlags, PowerClass, QueueCapabilities, QueueInfo,
+    SoftwareAdapterPolicy, GRAPHICS_FEATURE_NAMES,
 };
 pub use backend::{
     AdapterRequest, BufferReadback, DeviceDescriptor, OpenedDevice, PollMode, RhiBackendFactory,
@@ -56,12 +65,16 @@ pub use requirements::{GraphicsLimitRequirements, GraphicsRequirements, TextureF
 pub use resource::{
     AddressMode, AstcBlock, AstcChannel, BufferDescriptor, BufferUsages, Color, CompareFunction,
     Extent3d, FilterMode, MemoryIntent, MipmapFilterMode, Origin3d, SamplerBorderColor,
-    SamplerDescriptor, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
-    TextureFormatCapabilities, TextureFormatFeatures, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension,
+    SamplerDescriptor, TextureAspect, TextureCopySide, TextureDescriptor, TextureDimension,
+    TextureFormat, TextureFormatCapabilities, TextureFormatFamily, TextureFormatFeatures,
+    TextureSampleClass, TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    COPY_BUFFER_ALIGNMENT, COPY_BYTES_PER_ROW_ALIGNMENT, IMMEDIATE_DATA_ALIGNMENT,
+    INDIRECT_BUFFER_OFFSET_ALIGNMENT, QUERY_RESOLVE_BUFFER_ALIGNMENT,
+    VERTEX_BUFFER_OFFSET_ALIGNMENT,
 };
 pub use shader::{
-    ArtifactFormatId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+    ArtifactFormatId, ShaderAbi, ShaderAbiCore, ShaderAbiEntry, ShaderAbiValidationError,
+    ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
 pub use surface::{
     CompositeAlphaMode, PresentMode, SharedSurfaceTarget, SurfaceCapabilities,

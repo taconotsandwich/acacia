@@ -1,4 +1,6 @@
-use acacia_rhi::{FrameOperation, OrderedSubmission, RhiError, RhiResult, SubmissionId};
+use acacia_rhi::{
+    collect_access_plan, FrameOperation, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+};
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
 
@@ -11,7 +13,9 @@ impl MetalDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
         self.reap_completed()?;
-        submission.validate(&self.info.capabilities)?;
+        submission.validate(&self.info.capabilities, self)?;
+        // The discarded plan keeps the access walk honest until a backend consumes it.
+        collect_access_plan(&submission, self)?;
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -22,26 +26,19 @@ impl MetalDevice {
             command_buffer.setLabel(Some(&NSString::from_str(label)));
         }
         let mut staging = Vec::<NativeBuffer>::new();
-        let mut operation_index = 0;
         for command_packet in &submission.packets {
             for operation in &command_packet.operations {
                 match operation {
                     FrameOperation::Transfer(packet) => {
-                        self.encode_transfer(
-                            &command_buffer,
-                            packet,
-                            operation_index,
-                            &mut staging,
-                        )?;
+                        self.encode_transfer(&command_buffer, packet, &mut staging)?;
                     }
                     FrameOperation::Compute(packet) => {
-                        self.encode_compute(&command_buffer, packet, operation_index)?;
+                        self.encode_compute(&command_buffer, packet)?;
                     }
                     FrameOperation::Render(packet) => {
-                        self.encode_render(&command_buffer, packet, operation_index)?;
+                        self.encode_render(&command_buffer, packet)?;
                     }
                 }
-                operation_index += 1;
             }
         }
         let id = {

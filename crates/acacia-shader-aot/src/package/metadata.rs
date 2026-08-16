@@ -28,9 +28,15 @@ pub(super) struct PreparedVariant {
 pub(super) struct EntryMetadata {
     pub used_bindings: Vec<naga::ResourceBinding>,
     pub sized_bindings: Vec<naga::ResourceBinding>,
+    pub buffer_binding_requirements: Vec<EntryBufferBindingRequirement>,
     pub uses_immediate: bool,
     pub workgroup_size: Option<[u32; 3]>,
     pub workgroup_memory_size: u32,
+}
+
+pub(super) struct EntryBufferBindingRequirement {
+    pub binding: naga::ResourceBinding,
+    pub minimum_size: u64,
 }
 
 pub(super) fn prepare_variants(
@@ -120,6 +126,7 @@ fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVa
         let entry_info = info.get_entry_point(index);
         let mut used_bindings = Vec::new();
         let mut sized_bindings = Vec::new();
+        let mut buffer_binding_requirements = Vec::new();
         let mut uses_immediate = false;
         let mut workgroup_memory_size = 0u32;
         for (handle, variable) in module.global_variables.iter() {
@@ -130,6 +137,19 @@ fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVa
                 used_bindings.push(binding);
                 if needs_array_length(variable.ty, &module.types) {
                     sized_bindings.push(binding);
+                }
+                if matches!(
+                    variable.space,
+                    naga::AddressSpace::Uniform | naga::AddressSpace::Storage { .. }
+                ) {
+                    let ty = match module.types[variable.ty].inner {
+                        naga::TypeInner::BindingArray { base, .. } => base,
+                        _ => variable.ty,
+                    };
+                    buffer_binding_requirements.push(EntryBufferBindingRequirement {
+                        binding,
+                        minimum_size: u64::from(module.types[ty].inner.size(module.to_ctx())),
+                    });
                 }
             }
             match variable.space {
@@ -147,9 +167,12 @@ fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVa
             }
         }
         used_bindings.sort_by_key(|binding| (binding.group, binding.binding));
+        buffer_binding_requirements
+            .sort_by_key(|requirement| (requirement.binding.group, requirement.binding.binding));
         entry_metadata.push(EntryMetadata {
             used_bindings,
             sized_bindings,
+            buffer_binding_requirements,
             uses_immediate,
             workgroup_size: (stage == ShaderStage::Compute).then_some(entry.workgroup_size),
             workgroup_memory_size,

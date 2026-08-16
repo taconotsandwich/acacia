@@ -32,7 +32,6 @@ impl BufferStore {
                 label: Some(desc.label),
                 size: desc.size,
                 usage: desc.usage,
-                mapped_at_creation: false,
             })
             .expect("validated Acacia buffer descriptor");
         self.slots.insert(buffer)

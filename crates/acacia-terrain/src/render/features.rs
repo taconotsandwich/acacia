@@ -132,7 +132,6 @@ pub(super) fn build_cascade_view_bind_group(
         label: Some("acacia.terrain.shadow.cascade_view_proj"),
         size: std::mem::size_of::<crate::pipeline::ViewUniform>() as u64,
         usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
     })?;
     context.write_buffer(&buffer, 0, bytemuck::bytes_of(&view_uniform));
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {

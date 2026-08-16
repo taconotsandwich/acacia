@@ -1,11 +1,11 @@
 use super::*;
-#[cfg(not(target_os = "macos"))]
-use acacia_rhi::ShaderStages;
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
 };
 #[cfg(not(target_os = "macos"))]
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuEntryPointAbi};
+use acacia_rhi::{ShaderAbi, ShaderAbiEntry, ShaderStages};
+#[cfg(not(target_os = "macos"))]
+use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
 
 #[allow(clippy::too_many_arguments)]
 fn baked_compute_package(
@@ -30,15 +30,18 @@ fn baked_compute_package(
     #[cfg(not(target_os = "macos"))]
     let artifact = {
         let abi = WgpuBackendAbi {
-            interface_digest,
-            entry_points: entries
-                .iter()
-                .map(|entry| WgpuEntryPointAbi {
-                    id: entry.id,
-                    stage: entry.stage,
-                    emitted_name: entry.name.clone(),
-                })
-                .collect(),
+            shader: ShaderAbi {
+                interface_digest,
+                entry_points: entries
+                    .iter()
+                    .map(|entry| ShaderAbiEntry {
+                        id: entry.id,
+                        stage: entry.stage,
+                        emitted_symbol: entry.name.clone(),
+                        extension: (),
+                    })
+                    .collect(),
+            },
             overrides: Vec::new(),
             immediate_data_size: 0,
             immediate_stages: ShaderStages::empty(),

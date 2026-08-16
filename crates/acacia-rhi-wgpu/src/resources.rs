@@ -1,9 +1,16 @@
 use std::{
     borrow::Cow,
     num::{NonZeroU32, NonZeroU64},
+    sync::Arc,
 };
 
 use acacia_rhi::{
+    validation::{
+        ensure_unique_bindings, validate_bind_group_layout, validate_bind_group_shape,
+        validate_buffer_binding, validate_buffer_descriptor, validate_query_set_descriptor,
+        validate_sampler_binding, validate_sampler_descriptor, validate_texture_binding,
+        validate_texture_descriptor, validate_texture_view, BoundBufferSizes,
+    },
     ArtifactFormatId, BackendId, BindGroupDescriptor, BindGroupEntry, BindGroupHandle,
     BindGroupLayoutDescriptor, BindGroupLayoutHandle, BindingResource, BindingType, BufferBinding,
     BufferDescriptor, BufferHandle, MemoryIntent, QuerySetDescriptor, QuerySetHandle, QueryType,
@@ -13,22 +20,14 @@ use acacia_rhi::{
 
 use crate::{
     binding_map::{address_mode, binding_type, border_color, filter_mode, mipmap_filter_mode},
-    binding_validation::{
-        validate_bind_group_layout, validate_buffer_binding, validate_sampler_binding,
-        validate_texture_binding,
-    },
     descriptor_map::{compare_function, extent, shader_stages},
     device::{
-        NativeBindGroup, NativeBindGroupLayout, NativeBoundBufferSizes, NativeBuffer,
-        NativeQuerySet, NativeSampler, NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
+        NativeBindGroup, NativeBindGroupLayout, NativeBuffer, NativeQuerySet, NativeSampler,
+        NativeShader, NativeTexture, NativeTextureView, WgpuDevice,
     },
     formats::{
         buffer_usages, texture_aspect, texture_dimension, texture_format, texture_usages,
         texture_view_dimension,
-    },
-    resource_validation::{
-        ensure_unique_bindings, validate_bind_group_shape, validate_buffer_descriptor,
-        validate_sampler_descriptor, validate_texture_descriptor, validate_texture_view,
     },
     shader_artifact::{enabled_naga_capabilities, validate_shader_artifact},
 };
@@ -52,7 +51,7 @@ impl WgpuDevice {
         });
         Ok(self.buffers.lock().insert(NativeBuffer {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -83,7 +82,7 @@ impl WgpuDevice {
             .formats
             .iter()
             .find(|capabilities| capabilities.format == descriptor.format)
-            .ok_or_else(|| invalid("texture", "texture format is unavailable"))?;
+            .expect("texture format was validated against advertised capabilities");
         if descriptor.usage.contains(TextureUsages::STORAGE_BINDING)
             && self
                 .device
@@ -96,12 +95,6 @@ impl WgpuDevice {
             usage |= wgpu::TextureUsages::STORAGE_ATOMIC;
         }
         if descriptor.memory == MemoryIntent::TransientAttachment {
-            if descriptor.usage != TextureUsages::RENDER_ATTACHMENT {
-                return Err(invalid(
-                    "texture",
-                    "transient attachments may only use RENDER_ATTACHMENT",
-                ));
-            }
             usage |= wgpu::TextureUsages::TRANSIENT;
         }
         let view_formats: Vec<_> = descriptor
@@ -122,7 +115,7 @@ impl WgpuDevice {
         });
         Ok(self.textures.lock().insert(NativeTexture {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             surface_frame: None,
         }))
     }
@@ -162,7 +155,7 @@ impl WgpuDevice {
         Ok(self.texture_views.lock().insert(NativeTextureView {
             value,
             texture,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
             format: validated.format,
             dimension: validated.dimension,
             mip_level_count: validated.mip_level_count,
@@ -175,7 +168,7 @@ impl WgpuDevice {
         descriptor: &SamplerDescriptor,
     ) -> RhiResult<SamplerHandle> {
         self.check_lost()?;
-        validate_sampler_descriptor(descriptor, self.info.capabilities.features)?;
+        validate_sampler_descriptor(descriptor, &self.info.capabilities)?;
         let value = self.device.create_sampler(&wgpu::SamplerDescriptor {
             label: descriptor.label.as_deref(),
             address_mode_u: address_mode(descriptor.address_mode_u),
@@ -192,7 +185,7 @@ impl WgpuDevice {
         });
         Ok(self.samplers.lock().insert(NativeSampler {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -244,10 +237,6 @@ impl WgpuDevice {
         descriptor: &BindGroupLayoutDescriptor,
     ) -> RhiResult<BindGroupLayoutHandle> {
         self.check_lost()?;
-        ensure_unique_bindings(
-            descriptor.entries.iter().map(|entry| entry.binding),
-            "bind group layout",
-        )?;
         validate_bind_group_layout(descriptor, &self.info.capabilities)?;
         let entries: RhiResult<Vec<_>> = descriptor
             .entries
@@ -257,16 +246,9 @@ impl WgpuDevice {
                     binding: entry.binding,
                     visibility: shader_stages(entry.visibility),
                     ty: binding_type(entry.ty)?,
-                    count: match entry.count {
-                        Some(0) => {
-                            return Err(invalid(
-                                "bind group layout",
-                                "binding array count is zero",
-                            ));
-                        }
-                        Some(count) => NonZeroU32::new(count),
-                        None => None,
-                    },
+                    count: entry.count.map(|count| {
+                        NonZeroU32::new(count).expect("binding array count was validated")
+                    }),
                 })
             })
             .collect();
@@ -281,7 +263,7 @@ impl WgpuDevice {
             .lock()
             .insert(NativeBindGroupLayout {
                 value,
-                descriptor: descriptor.clone(),
+                descriptor: Arc::new(descriptor.clone()),
             }))
     }
 
@@ -308,12 +290,7 @@ impl WgpuDevice {
                     .entries
                     .iter()
                     .find(|expected| expected.binding == entry.binding)
-                    .ok_or_else(|| {
-                        invalid(
-                            "bind group",
-                            format!("binding {} is absent from its layout", entry.binding),
-                        )
-                    })?;
+                    .expect("bind group shape was validated");
                 self.prepare_entry(entry, expected)
             })
             .collect();
@@ -356,14 +333,9 @@ impl WgpuDevice {
                 .entries
                 .iter()
                 .position(|entry| entry.binding == layout_entry.binding)
-                .ok_or_else(|| {
-                    invalid(
-                        "bind group",
-                        format!("binding {} is absent", layout_entry.binding),
-                    )
-                })?;
+                .expect("bind group shape was validated");
             if let Some(sizes) = prepared[index].buffer_sizes() {
-                buffer_sizes.push(NativeBoundBufferSizes {
+                buffer_sizes.push(BoundBufferSizes {
                     binding: layout_entry.binding,
                     sizes,
                 });
@@ -390,6 +362,7 @@ impl WgpuDevice {
         Ok(self.bind_groups.lock().insert(NativeBindGroup {
             value,
             layout: descriptor.layout,
+            entries: Arc::from(descriptor.entries.as_slice()),
             buffers,
             dynamic_bindings,
             buffer_sizes,
@@ -401,7 +374,10 @@ impl WgpuDevice {
         descriptor: &QuerySetDescriptor,
     ) -> RhiResult<QuerySetHandle> {
         self.check_lost()?;
-        if descriptor.count == 0 || descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
+        validate_query_set_descriptor(descriptor, &self.info.capabilities)?;
+        // The upper bound stays native: wgpu publishes one, Metal advertises no
+        // equivalent, and the RHI has no limit to carry it.
+        if descriptor.count > wgpu::QUERY_SET_MAX_QUERIES {
             return Err(invalid(
                 "query set",
                 format!(
@@ -409,17 +385,6 @@ impl WgpuDevice {
                     wgpu::QUERY_SET_MAX_QUERIES
                 ),
             ));
-        }
-        if descriptor.ty == QueryType::Timestamp
-            && !self
-                .info
-                .capabilities
-                .features
-                .contains(acacia_rhi::GraphicsFeatures::TIMESTAMP_QUERY)
-        {
-            return Err(RhiError::RequiredFeatureMissing {
-                feature: "TIMESTAMP_QUERY",
-            });
         }
         let ty = match descriptor.ty {
             QueryType::Occlusion => wgpu::QueryType::Occlusion,
@@ -432,7 +397,7 @@ impl WgpuDevice {
         });
         Ok(self.query_sets.lock().insert(NativeQuerySet {
             value,
-            descriptor: descriptor.clone(),
+            descriptor: Arc::new(descriptor.clone()),
         }))
     }
 
@@ -525,7 +490,15 @@ impl WgpuDevice {
     ) -> RhiResult<NativeTextureView> {
         let view = self.texture_views.lock().get_cloned(handle)?;
         let texture = self.textures.lock().get_cloned(view.texture)?;
-        validate_texture_binding(expected, &view, &texture, self.device.features())?;
+        validate_texture_binding(
+            expected,
+            &texture.descriptor,
+            view.format,
+            view.dimension,
+            view.descriptor.aspect,
+            view.mip_level_count,
+            &self.info.capabilities,
+        )?;
         Ok(view)
     }
 }

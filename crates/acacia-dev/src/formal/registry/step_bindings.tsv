@@ -154,6 +154,7 @@ breadth.e10.acacia-render2d.shader	formal.breadth.e10.acacia-render2d.shader
 breadth.e10.acacia-render3d	formal.breadth.e10.acacia-render3d
 breadth.e10.acacia-render3d.shader	formal.breadth.e10.acacia-render3d.shader
 breadth.e10.acacia-rhi	formal.breadth.e10.acacia-rhi
+breadth.e10.acacia-rhi-ash	formal.breadth.e10.acacia-rhi-ash
 breadth.e10.acacia-rhi-metal	formal.breadth.e10.acacia-rhi-metal
 breadth.e10.acacia-rhi-wgpu	formal.breadth.e10.acacia-rhi-wgpu
 breadth.e10.acacia-shader	formal.breadth.e10.acacia-shader

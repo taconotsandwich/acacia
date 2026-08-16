@@ -258,7 +258,6 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
                     size: size_bytes,
                     usage: acacia_gpu::api::BufferUsages::VERTEX
                         | acacia_gpu::api::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
                 })
             };
             let Ok(new_buffer) = new_buffer else {

@@ -201,7 +201,7 @@ impl WgpuDevice {
             current_surface_texture(surface.owned.surface.get_current_texture())?;
         let texture = self.textures.lock().insert(NativeTexture {
             value: native_frame.texture.clone(),
-            descriptor: TextureDescriptor {
+            descriptor: Arc::new(TextureDescriptor {
                 label: Some("surface frame".into()),
                 size: Extent3d {
                     width: configuration.width,
@@ -215,7 +215,7 @@ impl WgpuDevice {
                 usage: configuration.usage,
                 memory: MemoryIntent::GpuOnly,
                 view_formats: configuration.view_formats.clone(),
-            },
+            }),
             surface_frame: None,
         });
         let token = self.surface_frames.lock().insert(NativeSurfaceFrame {
@@ -350,9 +350,7 @@ fn surface_backend_error(code: &'static str, error: impl std::fmt::Display) -> R
 
 #[cfg(test)]
 mod tests {
-    use acacia_rhi::{ObjectKind, SurfaceFrameHandle};
-
-    use crate::table::Table;
+    use acacia_rhi::{table::Table, ObjectKind, SurfaceFrameHandle};
 
     #[test]
     fn surface_frame_token_is_move_only_at_the_table_boundary() {

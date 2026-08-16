@@ -5,10 +5,10 @@ use std::sync::Arc;
 use acacia_gpu::{GpuDevice, ShaderArtifactPackage, ShaderEntryPoint, ShaderModuleStore};
 use acacia_gpu_test_support::GpuTestHarness;
 use acacia_rhi::{
-    ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
-    ShaderStages,
+    ArtifactFormatId, BackendId, ShaderAbi, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
+    ShaderEntryPointId, ShaderStage, ShaderStages,
 };
-use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuEntryPointAbi};
+use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
 
 use super::{ShaderLibrary, ShaderVariantCache, VariantKey};
 
@@ -34,12 +34,15 @@ fn package(namespace: u64) -> ShaderArtifactPackage {
     let id = ShaderEntryPointId::new(namespace, 1).unwrap();
     let interface_digest = [3; 32];
     let abi = WgpuBackendAbi {
-        interface_digest,
-        entry_points: vec![WgpuEntryPointAbi {
-            id,
-            stage: ShaderStage::Vertex,
-            emitted_name: "vs_main".to_string(),
-        }],
+        shader: ShaderAbi {
+            interface_digest,
+            entry_points: vec![ShaderAbiEntry {
+                id,
+                stage: ShaderStage::Vertex,
+                emitted_symbol: "vs_main".to_string(),
+                extension: (),
+            }],
+        },
         overrides: Vec::new(),
         immediate_data_size: 0,
         immediate_stages: ShaderStages::empty(),

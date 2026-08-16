@@ -1,9 +1,8 @@
-use std::ptr;
+use std::{ptr, sync::Arc};
 
 use acacia_rhi::{
-    BufferUsages, Extent3d, MemoryIntent, QueryType, RhiError, RhiResult, TextureAspect,
-    TextureCopyView, TextureDimension, TextureFormat, TextureUsages, TransferCommand,
-    TransferPacket,
+    BufferUsages, Extent3d, MemoryIntent, RhiError, RhiResult, TextureAspect, TextureCopyView,
+    TextureDimension, TextureFormat, TransferCommand, TransferPacket,
 };
 use objc2::runtime::ProtocolObject;
 use objc2_foundation::{NSRange, NSString};
@@ -12,17 +11,13 @@ use objc2_metal::{
     MTLDevice, MTLOrigin, MTLResource, MTLResourceOptions, MTLSize,
 };
 
-use super::{
-    device::MetalDevice, resource_validation::aspect_is_compatible, resources::NativeBuffer,
-    transfer_formats::*, transfer_layout::*,
-};
+use super::{device::MetalDevice, resources::NativeBuffer, transfer_layout::*};
 
 impl MetalDevice {
     pub(crate) fn encode_transfer(
         &self,
         command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
         packet: &TransferPacket,
-        operation: usize,
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
         let encoder = command_buffer
@@ -33,19 +28,21 @@ impl MetalDevice {
         if let Some(label) = packet.label.as_deref() {
             encoder.setLabel(Some(&NSString::from_str(label)));
         }
-        for (command_index, command) in packet.commands.iter().enumerate() {
-            self.encode_transfer_command(&encoder, command, operation, command_index, staging)?;
+        for command in &packet.commands {
+            self.encode_transfer_command(&encoder, command, staging)?;
         }
         encoder.endEncoding();
         Ok(())
     }
 
+    /// Encodes one already-validated transfer command.
+    ///
+    /// `OrderedSubmission::validate` has proved every handle, usage, alignment
+    /// and range before this runs, so the work here is native translation.
     fn encode_transfer_command(
         &self,
         encoder: &ProtocolObject<dyn MTLBlitCommandEncoder>,
         command: &TransferCommand,
-        operation: usize,
-        command_index: usize,
         staging: &mut Vec<NativeBuffer>,
     ) -> RhiResult<()> {
         match command {
@@ -55,8 +52,6 @@ impl MetalDevice {
                 data,
             } => {
                 let destination = self.buffers.lock().get(*buffer)?.clone();
-                require_buffer_usage(&destination, BufferUsages::COPY_DST, "write buffer")?;
-                require_buffer_range(&destination, *offset, data.len() as u64)?;
                 if !data.is_empty() {
                     let source = self.make_staging_buffer(data, "RHI write-buffer staging")?;
                     unsafe {
@@ -78,15 +73,7 @@ impl MetalDevice {
                 data,
             } => {
                 let texture = self.textures.lock().get(destination.texture)?.clone();
-                require_texture_usage(&texture, TextureUsages::COPY_DST, "write texture")?;
-                let copy = texture_copy_layout(
-                    &texture.descriptor,
-                    *destination,
-                    *layout,
-                    *size,
-                    data.len() as u64,
-                    false,
-                )?;
+                let copy = texture_copy_layout(&texture.descriptor, *destination, *layout, *size)?;
                 let (upload, copy) = repack_texture_upload(data, copy)?;
                 let source = self.make_staging_buffer(&upload, "RHI write-texture staging")?;
                 encode_buffer_to_texture(encoder, &source.value, &texture, copy)?;
@@ -101,14 +88,6 @@ impl MetalDevice {
             } => {
                 let source = self.buffers.lock().get(*source)?.clone();
                 let destination = self.buffers.lock().get(*destination)?.clone();
-                require_buffer_usage(&source, BufferUsages::COPY_SRC, "buffer copy source")?;
-                require_buffer_usage(
-                    &destination,
-                    BufferUsages::COPY_DST,
-                    "buffer copy destination",
-                )?;
-                require_buffer_range(&source, *source_offset, *size)?;
-                require_buffer_range(&destination, *destination_offset, *size)?;
                 unsafe {
                     encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                         &source.value,
@@ -126,21 +105,8 @@ impl MetalDevice {
             } => {
                 let buffer = self.buffers.lock().get(source.buffer)?.clone();
                 let texture = self.textures.lock().get(destination.texture)?.clone();
-                require_buffer_usage(&buffer, BufferUsages::COPY_SRC, "texture copy source")?;
-                require_texture_usage(
-                    &texture,
-                    TextureUsages::COPY_DST,
-                    "texture copy destination",
-                )?;
-                let copy = texture_copy_layout(
-                    &texture.descriptor,
-                    *destination,
-                    source.layout,
-                    *size,
-                    buffer.descriptor.size,
-                    true,
-                )?;
-                require_buffer_copy_range(&buffer, copy)?;
+                let copy =
+                    texture_copy_layout(&texture.descriptor, *destination, source.layout, *size)?;
                 encode_buffer_to_texture(encoder, &buffer.value, &texture, copy)?;
             }
             TransferCommand::CopyTextureToBuffer {
@@ -150,17 +116,8 @@ impl MetalDevice {
             } => {
                 let texture = self.textures.lock().get(source.texture)?.clone();
                 let buffer = self.buffers.lock().get(destination.buffer)?.clone();
-                require_texture_usage(&texture, TextureUsages::COPY_SRC, "texture copy source")?;
-                require_buffer_usage(&buffer, BufferUsages::COPY_DST, "texture copy destination")?;
-                let copy = texture_copy_layout(
-                    &texture.descriptor,
-                    *source,
-                    destination.layout,
-                    *size,
-                    buffer.descriptor.size,
-                    true,
-                )?;
-                require_buffer_copy_range(&buffer, copy)?;
+                let copy =
+                    texture_copy_layout(&texture.descriptor, *source, destination.layout, *size)?;
                 encode_texture_to_buffer(encoder, &texture, &buffer.value, copy)?;
             }
             TransferCommand::CopyTextureToTexture {
@@ -170,30 +127,20 @@ impl MetalDevice {
             } => {
                 let source_texture = self.textures.lock().get(source.texture)?.clone();
                 let destination_texture = self.textures.lock().get(destination.texture)?.clone();
-                require_texture_usage(
-                    &source_texture,
-                    TextureUsages::COPY_SRC,
-                    "texture copy source",
-                )?;
-                require_texture_usage(
-                    &destination_texture,
-                    TextureUsages::COPY_DST,
-                    "texture copy destination",
-                )?;
-                validate_texture_to_texture(
-                    &source_texture,
+                let encoded = texture_to_texture_extent(
+                    &source_texture.descriptor,
                     *source,
-                    &destination_texture,
+                    &destination_texture.descriptor,
                     *destination,
                     *size,
-                )?;
+                );
                 encode_texture_to_texture(
                     encoder,
                     &source_texture,
                     *source,
                     &destination_texture,
                     *destination,
-                    *size,
+                    encoded,
                 );
             }
             TransferCommand::ClearBuffer {
@@ -202,9 +149,7 @@ impl MetalDevice {
                 size,
             } => {
                 let buffer = self.buffers.lock().get(*buffer)?.clone();
-                require_buffer_usage(&buffer, BufferUsages::COPY_DST, "clear buffer")?;
                 let size = size.unwrap_or(buffer.descriptor.size.saturating_sub(*offset));
-                require_buffer_range(&buffer, *offset, size)?;
                 encoder.fillBuffer_range_value(
                     &buffer.value,
                     NSRange::new(*offset as usize, size as usize),
@@ -219,39 +164,21 @@ impl MetalDevice {
                 destination_offset,
             } => {
                 let query = self.query_sets.lock().get(*query_set)?.clone();
-                if query.descriptor.ty != QueryType::Occlusion
-                    || first_query
-                        .checked_add(*query_count)
-                        .is_none_or(|end| end > query.descriptor.count)
-                {
-                    return Err(invalid(
-                        operation,
-                        command_index,
-                        "query range is out of bounds",
-                    ));
-                }
                 let destination = self.buffers.lock().get(*destination)?.clone();
-                require_buffer_usage(
-                    &destination,
-                    BufferUsages::QUERY_RESOLVE,
-                    "query resolve destination",
-                )?;
-                let size = u64::from(*query_count) * 8;
-                require_buffer_range(&destination, *destination_offset, size)?;
                 unsafe {
                     encoder.copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size(
                         &query.buffer.value,
                         *first_query as usize * 8,
                         &destination.value,
                         *destination_offset as usize,
-                        size as usize,
+                        u64::from(*query_count) as usize * 8,
                     );
                 }
             }
             TransferCommand::WriteTimestamp { .. } => {
-                return Err(RhiError::Unsupported {
-                    operation: "Metal timestamp writes are not advertised",
-                });
+                unreachable!(
+                    "core validation rejects Metal timestamp writes without TIMESTAMP_QUERY"
+                );
             }
         }
         Ok(())
@@ -280,12 +207,12 @@ impl MetalDevice {
         value.setLabel(Some(&NSString::from_str(label)));
         Ok(NativeBuffer {
             value,
-            descriptor: acacia_rhi::BufferDescriptor {
+            descriptor: Arc::new(acacia_rhi::BufferDescriptor {
                 label: Some(label.to_string()),
                 size: data.len() as u64,
                 usage: BufferUsages::COPY_SRC,
                 memory: MemoryIntent::CpuWriteOnce,
-            },
+            }),
         })
     }
 }
@@ -365,146 +292,43 @@ fn encode_texture_to_texture(
     }
 }
 
-pub(super) fn validate_texture_copy_extent(
+/// The extent Metal's blit encoder must actually be handed.
+///
+/// The portable contract addresses padded blocks, and both sides of the copy
+/// were bounded against that padded extent during validation. Metal wants the
+/// logical texels, so each side is clamped and the smaller region wins.
+fn texture_to_texture_extent(
+    source: &acacia_rhi::TextureDescriptor,
+    source_view: TextureCopyView,
+    destination: &acacia_rhi::TextureDescriptor,
+    destination_view: TextureCopyView,
+    size: Extent3d,
+) -> Extent3d {
+    let source_extent = logical_copy_extent(source, source_view, size);
+    let destination_extent = logical_copy_extent(destination, destination_view, size);
+    Extent3d {
+        width: source_extent.width.min(destination_extent.width),
+        height: source_extent.height.min(destination_extent.height),
+        depth_or_array_layers: source_extent
+            .depth_or_array_layers
+            .min(destination_extent.depth_or_array_layers),
+    }
+}
+
+fn logical_copy_extent(
     descriptor: &acacia_rhi::TextureDescriptor,
     view: TextureCopyView,
     size: Extent3d,
-) -> RhiResult<()> {
-    if view.mip_level >= descriptor.mip_level_count {
-        return Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "mip level is out of bounds".to_string(),
-        });
-    }
-    if descriptor.sample_count != 1 || !aspect_is_compatible(descriptor.format, view.aspect) {
-        return Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "texture sample count or copy aspect is unsupported".to_string(),
-        });
-    }
+) -> Extent3d {
     let width = (descriptor.size.width >> view.mip_level).max(1);
     let height = (descriptor.size.height >> view.mip_level).max(1);
-    let depth = if descriptor.dimension == TextureDimension::D3 {
-        (descriptor.size.depth_or_array_layers >> view.mip_level).max(1)
-    } else {
-        descriptor.size.depth_or_array_layers
-    };
-    let (block_width, block_height, _) = copy_block_info(descriptor.format, view.aspect)?;
-    let reaches_right_edge = view.origin.x.checked_add(size.width) == Some(width);
-    let reaches_bottom_edge = view.origin.y.checked_add(size.height) == Some(height);
-    if !view.origin.x.is_multiple_of(block_width)
-        || !view.origin.y.is_multiple_of(block_height)
-        || !size.width.is_multiple_of(block_width) && !reaches_right_edge
-        || !size.height.is_multiple_of(block_height) && !reaches_bottom_edge
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "compressed copy origin or extent is not block-aligned".to_string(),
-        });
+    Extent3d {
+        width: size.width.min(width.saturating_sub(view.origin.x).max(1)),
+        height: size.height.min(height.saturating_sub(view.origin.y).max(1)),
+        depth_or_array_layers: size.depth_or_array_layers,
     }
-    if view
-        .origin
-        .x
-        .checked_add(size.width)
-        .is_none_or(|end| end > width)
-        || view
-            .origin
-            .y
-            .checked_add(size.height)
-            .is_none_or(|end| end > height)
-        || view
-            .origin
-            .z
-            .checked_add(size.depth_or_array_layers)
-            .is_none_or(|end| end > depth)
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "copy extent is out of bounds".to_string(),
-        });
-    }
-    Ok(())
 }
 
-fn validate_texture_to_texture(
-    source: &super::resources::NativeTexture,
-    source_view: TextureCopyView,
-    destination: &super::resources::NativeTexture,
-    destination_view: TextureCopyView,
-    size: Extent3d,
-) -> RhiResult<()> {
-    validate_texture_copy_extent(&source.descriptor, source_view, size)?;
-    validate_texture_copy_extent(&destination.descriptor, destination_view, size)?;
-    if source.descriptor.format != destination.descriptor.format
-        || source.descriptor.sample_count != destination.descriptor.sample_count
-        || source_view.aspect != TextureAspect::All
-        || destination_view.aspect != TextureAspect::All
-    {
-        return Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "texture-to-texture copies require equal formats/sample counts and all aspects"
-                .to_string(),
-        });
-    }
-    Ok(())
-}
-
-fn require_buffer_copy_range(buffer: &NativeBuffer, copy: TextureBufferCopy) -> RhiResult<()> {
-    if copy.required_end <= buffer.descriptor.size {
-        Ok(())
-    } else {
-        Err(RhiError::InvalidDescriptor {
-            object: "texture copy",
-            reason: "buffer range is out of bounds".to_string(),
-        })
-    }
-}
-fn require_buffer_range(buffer: &NativeBuffer, offset: u64, size: u64) -> RhiResult<()> {
-    if offset
-        .checked_add(size)
-        .is_some_and(|end| end <= buffer.descriptor.size)
-    {
-        Ok(())
-    } else {
-        Err(RhiError::InvalidDescriptor {
-            object: "buffer operation",
-            reason: "buffer range is out of bounds".to_string(),
-        })
-    }
-}
-fn require_buffer_usage(
-    buffer: &NativeBuffer,
-    usage: BufferUsages,
-    operation: &'static str,
-) -> RhiResult<()> {
-    if buffer.descriptor.usage.contains(usage) {
-        Ok(())
-    } else {
-        Err(RhiError::UsageMismatch {
-            reason: format!("{operation} requires {usage:?}"),
-        })
-    }
-}
-fn require_texture_usage(
-    texture: &super::resources::NativeTexture,
-    usage: TextureUsages,
-    operation: &'static str,
-) -> RhiResult<()> {
-    if texture.descriptor.usage.contains(usage) {
-        Ok(())
-    } else {
-        Err(RhiError::UsageMismatch {
-            reason: format!("{operation} requires {usage:?}"),
-        })
-    }
-}
-fn invalid(operation: usize, command: usize, reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidCommand {
-        operation,
-        command: Some(command),
-        reason: reason.into(),
-    }
-}
 fn blit_option(format: TextureFormat, aspect: TextureAspect) -> MTLBlitOption {
     match (format, aspect) {
         (

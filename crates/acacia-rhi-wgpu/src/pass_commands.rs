@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use acacia_rhi::{BufferSlice, ComputeCommand, RenderCommand, RhiError, RhiResult};
+use acacia_rhi::{BufferSlice, ComputeCommand, RenderCommand, RhiResult};
 
 use crate::{
     device::{
@@ -269,7 +269,7 @@ fn resolve_render_command(
             dynamic_offsets,
         } => ResolvedRenderCommand::SetBindGroup {
             index,
-            bind_group: resolve_bind_group(owner, bind_group, dynamic_offsets.len())?,
+            bind_group: resolve_bind_group(owner, bind_group)?,
             dynamic_offsets,
         },
         RenderCommand::SetVertexBuffer { slot, slice } => ResolvedRenderCommand::SetVertexBuffer {
@@ -406,7 +406,7 @@ fn resolve_compute_command(
             dynamic_offsets,
         } => ResolvedComputeCommand::SetBindGroup {
             index,
-            bind_group: resolve_bind_group(owner, bind_group, dynamic_offsets.len())?,
+            bind_group: resolve_bind_group(owner, bind_group)?,
             dynamic_offsets,
         },
         ComputeCommand::SetImmediateData { offset, data } => {
@@ -428,13 +428,9 @@ fn resolve_slice(owner: &WgpuDevice, slice: BufferSlice) -> RhiResult<PreparedSl
         Some(size) => slice
             .offset
             .checked_add(size)
-            .ok_or_else(|| invalid("buffer slice range overflows"))?,
+            .expect("core validation rejects overflowing buffer slices"),
         None => buffer.descriptor.size,
     };
-    if slice.offset >= buffer.descriptor.size || end <= slice.offset || end > buffer.descriptor.size
-    {
-        return Err(invalid("buffer slice is out of bounds"));
-    }
     Ok(PreparedSlice {
         buffer,
         range: slice.offset..end,
@@ -445,31 +441,14 @@ fn indirect_buffer(
     owner: &WgpuDevice,
     handle: acacia_rhi::BufferHandle,
 ) -> RhiResult<NativeBuffer> {
-    let buffer = owner.buffers.lock().get_cloned(handle)?;
-    if !buffer
-        .descriptor
-        .usage
-        .contains(acacia_rhi::BufferUsages::INDIRECT)
-    {
-        return Err(RhiError::UsageMismatch {
-            reason: "indirect command buffer lacks INDIRECT usage".into(),
-        });
-    }
-    Ok(buffer)
+    owner.buffers.lock().get_cloned(handle)
 }
 
 fn resolve_bind_group(
     owner: &WgpuDevice,
     handle: acacia_rhi::BindGroupHandle,
-    dynamic_offset_count: usize,
 ) -> RhiResult<NativeBindGroup> {
-    let bind_group = owner.bind_groups.lock().get_cloned(handle)?;
-    if bind_group.dynamic_bindings.len() != dynamic_offset_count {
-        return Err(invalid(
-            "dynamic offset count differs from the bind group layout",
-        ));
-    }
-    Ok(bind_group)
+    owner.bind_groups.lock().get_cloned(handle)
 }
 
 fn color_value(value: acacia_rhi::Color) -> wgpu::Color {
@@ -478,12 +457,5 @@ fn color_value(value: acacia_rhi::Color) -> wgpu::Color {
         g: value.g,
         b: value.b,
         a: value.a,
-    }
-}
-
-fn invalid(reason: impl Into<String>) -> RhiError {
-    RhiError::InvalidDescriptor {
-        object: "compiled frame",
-        reason: reason.into(),
     }
 }

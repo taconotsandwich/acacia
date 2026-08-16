@@ -44,7 +44,6 @@ impl SpriteViewBuffer {
             label: Some("acacia.render2d.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.view_bg"),
@@ -160,9 +159,8 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     // Phase 2: pick the active 2D camera and build the shared view data.
     let Some((current_view, uniform)) = active_sprite_view_data(world, &screen, &ppu) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
-        // never been written and reads as all-zeros (the wgpu buffer was
-        // allocated without `mapped_at_creation`); subsequent frames keep
-        // whatever VP the last camera frame produced. The render feature
+        // never received an initial upload and reads as all-zeros. Later frames
+        // keep whatever VP the last camera frame produced. The render feature
         // independently skips drawing without an active camera, so a stale
         // / zero matrix never hits a draw.
         world.remove_resource::<CurrentRenderView>();

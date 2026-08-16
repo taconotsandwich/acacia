@@ -154,6 +154,7 @@ formal.breadth.e10.acacia-render2d.shader	breadth	macos-aarch64
 formal.breadth.e10.acacia-render3d	breadth	macos-aarch64
 formal.breadth.e10.acacia-render3d.shader	breadth	macos-aarch64
 formal.breadth.e10.acacia-rhi	breadth	macos-aarch64
+formal.breadth.e10.acacia-rhi-ash	breadth	macos-aarch64
 formal.breadth.e10.acacia-rhi-metal	breadth	macos-aarch64
 formal.breadth.e10.acacia-rhi-wgpu	breadth	macos-aarch64
 formal.breadth.e10.acacia-shader	breadth	macos-aarch64

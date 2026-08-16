@@ -147,7 +147,6 @@ impl TerrainRenderResources {
             label: Some("acacia.terrain.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
             usage: acacia_gpu::api::BufferUsages::UNIFORM | acacia_gpu::api::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })?;
         let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.terrain.view_bg"),

@@ -22,7 +22,6 @@ pub fn read_texture_rgba8(gpu: &GpuDevice, texture: &Texture, width: u32, height
             label: Some("read texture rgba8"),
             size: u64::from(padded_row_bytes) * u64::from(height),
             usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         })
         .expect("create texture readback buffer");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {

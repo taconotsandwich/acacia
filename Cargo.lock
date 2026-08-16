@@ -1634,6 +1634,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-rhi-ash"
+version = "0.1.0"
+dependencies = [
+ "acacia-rhi",
+ "ash",
+ "naga",
+ "raw-window-handle",
+ "spirv",
+]
+
+[[package]]
 name = "acacia-rhi-metal"
 version = "0.1.0"
 dependencies = [
@@ -1909,6 +1920,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-rhi",
+ "acacia-rhi-ash",
  "acacia-rhi-metal",
  "acacia-rhi-wgpu",
  "acacia-shader",
@@ -1920,6 +1932,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "spirv",
  "tempfile",
 ]
 
@@ -4670,6 +4683,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "fixedbitset"
+version = "0.5.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
+
+[[package]]
 name = "flate2"
 version = "1.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5454,6 +5473,8 @@ version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 dependencies = [
+ "allocator-api2",
+ "equivalent",
  "foldhash 0.1.5",
 ]
 
@@ -7034,6 +7055,7 @@ dependencies = [
  "log",
  "num-traits",
  "once_cell",
+ "petgraph",
  "rustc-hash 1.1.0",
  "spirv",
  "thiserror 2.0.19",
@@ -8042,6 +8064,17 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "petgraph"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a98c6720655620a521dcc722d0ad66cd8afd5d86e34a89ef691c50b7b24de06"
+dependencies = [
+ "fixedbitset",
+ "hashbrown 0.15.5",
+ "indexmap",
+]
 
 [[package]]
 name = "phf"

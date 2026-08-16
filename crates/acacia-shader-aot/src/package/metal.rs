@@ -2,9 +2,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Arc;
 
+use acacia_rhi::{ShaderAbi, ShaderAbiEntry};
 use acacia_rhi_metal::{
-    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalEntryPointAbi,
-    MetalSizedBinding, MetalTarget, MetalTargetEnvironment, MetalTargetPlatform,
+    encode_metal_backend_abi, MetalBackendAbi, MetalBindingMap, MetalBufferBindingRequirement,
+    MetalEntryPointExtension, MetalSizedBinding, MetalTarget, MetalTargetEnvironment,
+    MetalTargetPlatform,
 };
 
 use crate::emit::backends::{assign_msl_resource_slots, emit_msl};
@@ -129,30 +131,42 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
                 binding: binding.binding,
             })
             .collect::<Vec<_>>();
-        entry_points.push(MetalEntryPointAbi {
+        let buffer_binding_requirements = metadata
+            .buffer_binding_requirements
+            .iter()
+            .map(|requirement| MetalBufferBindingRequirement {
+                group: requirement.binding.group,
+                binding: requirement.binding.binding,
+                minimum_size: requirement.minimum_size,
+            })
+            .collect();
+        entry_points.push(ShaderAbiEntry {
             id: logical.id,
-            entry_point: logical.name.clone(),
-            function_name: emitted.emitted_name.clone(),
             stage: logical.stage,
-            workgroup_size: metadata.workgroup_size,
-            workgroup_memory_size: metadata.workgroup_memory_size,
-            threadgroup_memory_lengths: Vec::new(),
-            immediate_data_size: metadata
-                .uses_immediate
-                .then_some(variant.immediate_data_size),
-            sizes_buffer_slot: (!sized_bindings.is_empty())
-                .then_some(resources.sizes_buffer)
-                .flatten()
-                .map(u16::from),
-            immediates_buffer_slot: metadata
-                .uses_immediate
-                .then_some(resources.immediates_buffer)
-                .flatten()
-                .map(u16::from),
-            bindings,
-            sized_bindings,
-            function_constant_ids: Vec::new(),
-            baked_constants: Vec::new(),
+            emitted_symbol: emitted.emitted_name.clone(),
+            extension: MetalEntryPointExtension {
+                logical_entry_point: logical.name.clone(),
+                workgroup_size: metadata.workgroup_size,
+                workgroup_memory_size: metadata.workgroup_memory_size,
+                threadgroup_memory_lengths: Vec::new(),
+                immediate_data_size: metadata
+                    .uses_immediate
+                    .then_some(variant.immediate_data_size),
+                sizes_buffer_slot: (!sized_bindings.is_empty())
+                    .then_some(resources.sizes_buffer)
+                    .flatten()
+                    .map(u16::from),
+                immediates_buffer_slot: metadata
+                    .uses_immediate
+                    .then_some(resources.immediates_buffer)
+                    .flatten()
+                    .map(u16::from),
+                bindings,
+                sized_bindings,
+                buffer_binding_requirements,
+                function_constant_ids: Vec::new(),
+                baked_constants: Vec::new(),
+            },
         });
     }
     entry_points.sort_by_key(|entry| entry.id);
@@ -164,8 +178,10 @@ fn emit_variant(variant: &PreparedVariant) -> Result<(Vec<u8>, MetalBackendAbi),
                 environment: MetalTargetEnvironment::Native,
                 minimum_os_version: [12, 0, 0],
             },
-            interface_digest: variant.interface_digest,
-            entry_points,
+            shader: ShaderAbi {
+                interface_digest: variant.interface_digest,
+                entry_points,
+            },
         },
     ))
 }

@@ -565,7 +565,6 @@ fn create_buffer(
         label: Some(label),
         size: size.max(4) as u64,
         usage,
-        mapped_at_creation: false,
     })
 }
 

@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use acacia_rhi::{
-    PipelineConstant, PipelineConstantValue, RhiError, RhiResult, ShaderEntryPointId, ShaderStage,
-    ShaderStages,
+    GraphicsCapabilities, PipelineConstant, PipelineConstantValue, RhiError, RhiResult,
+    ShaderEntryPointId, ShaderStage, ShaderStages,
 };
 
 use crate::{shader_artifact::ShaderMetadata, shader_reflection::ShaderEntryInterface};
@@ -43,6 +43,7 @@ pub(crate) fn prepare_shader_stage(
 ) -> RhiResult<PreparedShaderStage> {
     let entry_index = metadata
         .abi
+        .shader
         .entry_points
         .binary_search_by_key(&entry_point, |entry| entry.id)
         .map_err(|_| {
@@ -55,7 +56,7 @@ pub(crate) fn prepare_shader_stage(
                 ),
             )
         })?;
-    let entry = &metadata.abi.entry_points[entry_index];
+    let entry = &metadata.abi.shader.entry_points[entry_index];
     if entry.stage != expected_stage {
         return Err(invalid(
             object,
@@ -106,7 +107,7 @@ pub(crate) fn prepare_shader_stage(
         constant_values.push(constant_value(constant.value));
     }
     Ok(PreparedShaderStage {
-        entry_point: entry.emitted_name.clone(),
+        entry_point: entry.emitted_symbol.clone(),
         interface: metadata.entry_interfaces[entry_index].clone(),
         constant_names,
         constant_values,
@@ -116,10 +117,10 @@ pub(crate) fn prepare_shader_stage(
 pub(crate) fn validate_immediate_size(
     object: &'static str,
     requested: u32,
-    limit: u32,
+    capabilities: &GraphicsCapabilities,
     stages: &[(&ShaderMetadata, ShaderStage)],
 ) -> RhiResult<u32> {
-    if !requested.is_multiple_of(wgpu::IMMEDIATE_DATA_ALIGNMENT) {
+    if !requested.is_multiple_of(acacia_rhi::IMMEDIATE_DATA_ALIGNMENT) {
         return Err(invalid(
             object,
             "immediate data size is not four-byte aligned",
@@ -150,11 +151,11 @@ pub(crate) fn validate_immediate_size(
             ),
         ));
     }
-    if requested > limit {
+    if requested > capabilities.limits.max_immediate_data_size {
         return Err(RhiError::LimitExceeded {
             name: "max_immediate_data_size",
             required: u64::from(requested),
-            supported: u64::from(limit),
+            supported: u64::from(capabilities.limits.max_immediate_data_size),
         });
     }
     Ok(requested)
@@ -202,20 +203,26 @@ fn invalid(object: &'static str, reason: impl Into<String>) -> RhiError {
 
 #[cfg(test)]
 mod tests {
-    use acacia_rhi::{PipelineConstantType, ShaderEntryPointId};
+    use acacia_rhi::{
+        Fact, GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, PipelineConstantType,
+        ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId,
+    };
 
     use super::*;
-    use crate::{WgpuBackendAbi, WgpuEntryPointAbi, WgpuOverrideMap};
+    use crate::{WgpuBackendAbi, WgpuOverrideMap};
 
     fn metadata() -> ShaderMetadata {
         ShaderMetadata {
             abi: WgpuBackendAbi {
-                interface_digest: [1; 32],
-                entry_points: vec![WgpuEntryPointAbi {
-                    id: ShaderEntryPointId::new(2, 3).unwrap(),
-                    stage: ShaderStage::Compute,
-                    emitted_name: "emitted_compute".to_string(),
-                }],
+                shader: ShaderAbiCore {
+                    interface_digest: [1; 32],
+                    entry_points: vec![ShaderAbiEntry {
+                        id: ShaderEntryPointId::new(2, 3).unwrap(),
+                        stage: ShaderStage::Compute,
+                        emitted_symbol: "emitted_compute".to_string(),
+                        extension: (),
+                    }],
+                },
                 overrides: vec![WgpuOverrideMap {
                     logical_id: 7,
                     emitted_name: "emitted_count".to_string(),
@@ -228,7 +235,20 @@ mod tests {
                 bindings: Vec::new(),
                 sampling_pairs: Vec::new(),
                 workgroup_size: [1, 1, 1],
+                workgroup_memory_size: 0,
             }],
+        }
+    }
+
+    fn capabilities(max_immediate_data_size: u32) -> GraphicsCapabilities {
+        GraphicsCapabilities {
+            features: GraphicsFeatures::empty(),
+            limits: GraphicsLimits {
+                max_immediate_data_size,
+                ..GraphicsLimits::default()
+            },
+            formats: Vec::new(),
+            timestamp_period_picoseconds: Fact::unavailable(),
         }
     }
 
@@ -297,11 +317,12 @@ mod tests {
     #[test]
     fn immediate_size_is_derived_from_selected_stages() {
         let metadata = metadata();
+        let capabilities = capabilities(128);
         assert_eq!(
             validate_immediate_size(
                 "compute pipeline",
                 16,
-                128,
+                &capabilities,
                 &[(&metadata, ShaderStage::Compute)]
             )
             .unwrap(),
@@ -310,7 +331,7 @@ mod tests {
         assert!(validate_immediate_size(
             "compute pipeline",
             0,
-            128,
+            &capabilities,
             &[(&metadata, ShaderStage::Compute)]
         )
         .is_err());
@@ -318,12 +339,34 @@ mod tests {
             validate_immediate_size(
                 "render pipeline",
                 0,
-                128,
+                &capabilities,
                 &[(&metadata, ShaderStage::Vertex)]
             )
             .unwrap(),
             0
         );
+    }
+
+    #[test]
+    fn immediate_data_limit_uses_capabilities_and_the_typed_error() {
+        // Old wgpu: typed limit from a scalar native maximum; old Metal: ABI-shaped InvalidDescriptor for the declared-limit excess.
+        let metadata = metadata();
+        let capabilities = capabilities(8);
+        let error = validate_immediate_size(
+            "compute pipeline",
+            16,
+            &capabilities,
+            &[(&metadata, ShaderStage::Compute)],
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            RhiError::LimitExceeded {
+                name: "max_immediate_data_size",
+                required: 16,
+                supported: 8,
+            }
+        ));
     }
 
     #[test]

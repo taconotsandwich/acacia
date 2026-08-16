@@ -87,7 +87,6 @@ pub(super) fn start_texture_readback(
             label: Some("editor_viewport_async_readback"),
             size: readback_size,
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
         },
         Some(MemoryIntent::CpuReadback),
     )?;

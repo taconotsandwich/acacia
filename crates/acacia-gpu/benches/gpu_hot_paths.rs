@@ -29,7 +29,6 @@ impl FrameFixture {
                 label: Some("benchmark ordered transfer"),
                 size: 4,
                 usage: BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })
             .expect("create benchmark transfer buffer");
         let color_texture = gpu

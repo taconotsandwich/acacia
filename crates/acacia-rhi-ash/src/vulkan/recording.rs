@@ -1,0 +1,250 @@
+use std::{cmp::Ordering, sync::Arc};
+
+use acacia_rhi::{
+    CommandPosition, CommandSite, ComputeCommand, FrameOperation, OrderedSubmission,
+    RenderPassPacket, RhiResult, TransferCommand,
+};
+use ash::vk;
+
+use super::{
+    barriers::{render_operation_flags, BarrierBatch, BarrierSchedule},
+    compute::ComputeRecorder,
+    device::VulkanDevice,
+    error::backend_error,
+    queries::reset_written_queries,
+    render::RenderRecorder,
+    submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
+    transfer::TransferRecorder,
+};
+
+struct PositionedCommand<'a> {
+    position: CommandPosition,
+    command: SubmissionCommand<'a>,
+}
+
+#[derive(Clone, Copy)]
+enum SubmissionCommand<'a> {
+    Transfer(&'a TransferCommand),
+    Compute {
+        operation: usize,
+        command: &'a ComputeCommand,
+    },
+    Render(&'a RenderPassPacket),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum StreamEvent {
+    Barrier(usize),
+    Command(usize),
+}
+
+pub(super) struct PositionStream<'a> {
+    barriers: &'a [CommandPosition],
+    commands: &'a [CommandPosition],
+    barrier_index: usize,
+    command_index: usize,
+}
+
+impl<'a> PositionStream<'a> {
+    pub fn new(barriers: &'a [CommandPosition], commands: &'a [CommandPosition]) -> Self {
+        Self {
+            barriers,
+            commands,
+            barrier_index: 0,
+            command_index: 0,
+        }
+    }
+}
+
+impl Iterator for PositionStream<'_> {
+    type Item = StreamEvent;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match (
+            self.barriers.get(self.barrier_index),
+            self.commands.get(self.command_index),
+        ) {
+            (None, None) => None,
+            (Some(_), None) => {
+                let index = self.barrier_index;
+                self.barrier_index += 1;
+                Some(StreamEvent::Barrier(index))
+            }
+            (None, Some(_)) => {
+                let index = self.command_index;
+                self.command_index += 1;
+                Some(StreamEvent::Command(index))
+            }
+            (Some(barrier), Some(command)) => {
+                if compare_positions(*barrier, *command).is_le() {
+                    let index = self.barrier_index;
+                    self.barrier_index += 1;
+                    Some(StreamEvent::Barrier(index))
+                } else {
+                    let index = self.command_index;
+                    self.command_index += 1;
+                    Some(StreamEvent::Command(index))
+                }
+            }
+        }
+    }
+}
+
+pub(super) fn record_submission(
+    device: &VulkanDevice,
+    submission: &OrderedSubmission,
+    schedule: &BarrierSchedule,
+) -> RhiResult<RecordedSubmission> {
+    let commands = positioned_commands(submission);
+    let render_operations = render_operation_flags(submission);
+    let barrier_positions: Vec<_> = schedule
+        .batches
+        .iter()
+        .map(|batch| {
+            barrier_recording_position(batch.position, render_operations[batch.position.operation])
+        })
+        .collect();
+    let command_positions: Vec<_> = commands.iter().map(|command| command.position).collect();
+    let command_pool =
+        OwnedCommandPool::new(Arc::clone(&device.owner), device.owner.queue_family_index())?;
+    let command_buffer = command_pool.allocate_primary()?;
+    let begin_info =
+        vk::CommandBufferBeginInfo::default().flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
+    // SAFETY: command_buffer is a fresh primary buffer from the live, externally synchronized
+    // per-submission pool and begin_info contains no dangling pointers.
+    unsafe {
+        device
+            .owner
+            .raw()
+            .begin_command_buffer(command_buffer, &begin_info)
+    }
+    .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
+
+    let mut resources = RecordingResources::default();
+    reset_written_queries(
+        device,
+        command_buffer,
+        commands.iter().filter_map(|command| match command.command {
+            SubmissionCommand::Transfer(command) => Some(command),
+            SubmissionCommand::Compute { .. } | SubmissionCommand::Render(_) => None,
+        }),
+        &mut resources,
+    )?;
+    let mut compute = ComputeRecorder::new(device, command_buffer);
+    for event in PositionStream::new(&barrier_positions, &command_positions) {
+        match event {
+            StreamEvent::Barrier(index) => {
+                record_barrier(device, command_buffer, &schedule.batches[index]);
+            }
+            StreamEvent::Command(index) => match commands[index].command {
+                SubmissionCommand::Transfer(command) => {
+                    TransferRecorder::new(device, command_buffer, &mut resources)
+                        .record(command)?;
+                }
+                SubmissionCommand::Compute { operation, command } => {
+                    compute.record(&mut resources, operation, command)?;
+                }
+                SubmissionCommand::Render(packet) => {
+                    RenderRecorder::new(device, command_buffer, &mut resources).record(packet)?;
+                }
+            },
+        }
+    }
+    // SAFETY: recording began successfully, every referenced resource is retained, and no call
+    // has invalidated command_buffer or its pool.
+    unsafe { device.owner.raw().end_command_buffer(command_buffer) }
+        .map_err(|error| backend_error("failed to end Vulkan command buffer", error))?;
+    Ok(RecordedSubmission::new(
+        command_pool,
+        command_buffer,
+        resources,
+    ))
+}
+
+fn positioned_commands(submission: &OrderedSubmission) -> Vec<PositionedCommand<'_>> {
+    let mut commands = Vec::new();
+    let mut operation = 0;
+    for packet in &submission.packets {
+        for frame_operation in &packet.operations {
+            match frame_operation {
+                FrameOperation::Transfer(transfer) => {
+                    commands.extend(transfer.commands.iter().enumerate().map(
+                        |(command_index, command)| PositionedCommand {
+                            position: CommandPosition {
+                                operation,
+                                site: CommandSite::Command(command_index),
+                            },
+                            command: SubmissionCommand::Transfer(command),
+                        },
+                    ));
+                }
+                FrameOperation::Compute(compute) => {
+                    commands.extend(compute.commands.iter().enumerate().map(
+                        |(command_index, command)| PositionedCommand {
+                            position: CommandPosition {
+                                operation,
+                                site: CommandSite::Command(command_index),
+                            },
+                            command: SubmissionCommand::Compute { operation, command },
+                        },
+                    ));
+                }
+                FrameOperation::Render(render) => commands.push(PositionedCommand {
+                    position: CommandPosition {
+                        operation,
+                        site: CommandSite::PassBegin,
+                    },
+                    command: SubmissionCommand::Render(render),
+                }),
+            }
+            operation += 1;
+        }
+    }
+    commands
+}
+
+pub(super) fn barrier_recording_position(
+    position: CommandPosition,
+    render_operation: bool,
+) -> CommandPosition {
+    if !render_operation {
+        return position;
+    }
+    // Submission validation rejects the unsafe case where a batch orders two commands within this
+    // pass. The remaining batches can be placed before dynamic rendering; this may make an external
+    // producer wait sooner, but cannot move a barrier ahead of an in-pass command it must order.
+    CommandPosition {
+        operation: position.operation,
+        site: CommandSite::PassBegin,
+    }
+}
+
+fn record_barrier(device: &VulkanDevice, command_buffer: vk::CommandBuffer, batch: &BarrierBatch) {
+    // SAFETY: every barrier contains live native handles resolved while api_gate prevents resource
+    // destruction, and source/destination stages are merged from the validated access plan.
+    unsafe {
+        device.owner.raw().cmd_pipeline_barrier(
+            command_buffer,
+            batch.source_stages,
+            batch.destination_stages,
+            vk::DependencyFlags::empty(),
+            &[],
+            &batch.buffers,
+            &batch.images,
+        );
+    }
+}
+
+fn compare_positions(left: CommandPosition, right: CommandPosition) -> Ordering {
+    left.operation
+        .cmp(&right.operation)
+        .then_with(|| site_key(left.site).cmp(&site_key(right.site)))
+}
+
+fn site_key(site: CommandSite) -> (u8, usize) {
+    match site {
+        CommandSite::PassBegin => (0, 0),
+        CommandSite::Command(command) => (1, command),
+        CommandSite::PassEnd => (2, 0),
+    }
+}

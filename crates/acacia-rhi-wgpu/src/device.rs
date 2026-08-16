@@ -4,7 +4,9 @@ use std::{
 };
 
 use acacia_rhi::{
-    AdapterInfo, BindGroupDescriptor, BindGroupHandle, BindGroupLayoutDescriptor,
+    table::Table,
+    validation::{BoundBufferSizes, DynamicBinding, ShaderBindingRequirement},
+    AdapterInfo, BindGroupDescriptor, BindGroupEntry, BindGroupHandle, BindGroupLayoutDescriptor,
     BindGroupLayoutHandle, BufferDescriptor, BufferHandle, BufferReadback,
     ComputePipelineDescriptor, ComputePipelineHandle, ObjectHandle, ObjectKind, OrderedSubmission,
     PollMode, QuerySetDescriptor, QuerySetHandle, RenderPipelineDescriptor, RenderPipelineHandle,
@@ -15,20 +17,18 @@ use acacia_rhi::{
 };
 use parking_lot::Mutex;
 
-use crate::{
-    pipeline_bindings::PipelineBindingRequirement, shader_artifact::ShaderMetadata, table::Table,
-};
+use crate::shader_artifact::ShaderMetadata;
 
 #[derive(Clone)]
 pub(crate) struct NativeBuffer {
     pub(crate) value: wgpu::Buffer,
-    pub(crate) descriptor: BufferDescriptor,
+    pub(crate) descriptor: Arc<BufferDescriptor>,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeTexture {
     pub(crate) value: wgpu::Texture,
-    pub(crate) descriptor: TextureDescriptor,
+    pub(crate) descriptor: Arc<TextureDescriptor>,
     pub(crate) surface_frame: Option<SurfaceFrameHandle>,
 }
 
@@ -36,7 +36,7 @@ pub(crate) struct NativeTexture {
 pub(crate) struct NativeTextureView {
     pub(crate) value: wgpu::TextureView,
     pub(crate) texture: TextureHandle,
-    pub(crate) descriptor: TextureViewDescriptor,
+    pub(crate) descriptor: Arc<TextureViewDescriptor>,
     pub(crate) format: TextureFormat,
     pub(crate) dimension: TextureViewDimension,
     pub(crate) mip_level_count: u32,
@@ -46,43 +46,31 @@ pub(crate) struct NativeTextureView {
 #[derive(Clone)]
 pub(crate) struct NativeSampler {
     pub(crate) value: wgpu::Sampler,
-    pub(crate) descriptor: SamplerDescriptor,
+    pub(crate) descriptor: Arc<SamplerDescriptor>,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeBindGroupLayout {
     pub(crate) value: wgpu::BindGroupLayout,
-    pub(crate) descriptor: BindGroupLayoutDescriptor,
+    pub(crate) descriptor: Arc<BindGroupLayoutDescriptor>,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeQuerySet {
     pub(crate) value: wgpu::QuerySet,
-    pub(crate) descriptor: QuerySetDescriptor,
+    pub(crate) descriptor: Arc<QuerySetDescriptor>,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeBindGroup {
     pub(crate) value: wgpu::BindGroup,
     pub(crate) layout: BindGroupLayoutHandle,
+    /// The descriptor's own entries, kept verbatim. Validation never needed them; the access
+    /// walk does, because a `BindGroupHandle` alone does not say which textures it names.
+    pub(crate) entries: Arc<[BindGroupEntry]>,
     pub(crate) buffers: Vec<BufferHandle>,
-    pub(crate) dynamic_bindings: Vec<NativeDynamicBinding>,
-    pub(crate) buffer_sizes: Vec<NativeBoundBufferSizes>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NativeDynamicBinding {
-    pub(crate) binding: u32,
-    pub(crate) base_offset: u64,
-    pub(crate) binding_size: u64,
-    pub(crate) buffer_size: u64,
-    pub(crate) alignment: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct NativeBoundBufferSizes {
-    pub(crate) binding: u32,
-    pub(crate) sizes: Vec<u64>,
+    pub(crate) dynamic_bindings: Vec<DynamicBinding>,
+    pub(crate) buffer_sizes: Vec<BoundBufferSizes>,
 }
 
 #[derive(Clone)]
@@ -93,21 +81,20 @@ pub(crate) struct NativeShader {
 
 #[derive(Clone)]
 pub(crate) struct NativePipelineLayoutMetadata {
-    pub(crate) bind_group_layouts: Vec<BindGroupLayoutHandle>,
-    pub(crate) binding_requirements: Vec<PipelineBindingRequirement>,
-    pub(crate) immediate_size: u32,
+    pub(crate) binding_requirements: Arc<[ShaderBindingRequirement]>,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeRenderPipeline {
     pub(crate) value: wgpu::RenderPipeline,
-    pub(crate) descriptor: RenderPipelineDescriptor,
+    pub(crate) descriptor: Arc<RenderPipelineDescriptor>,
     pub(crate) layout: NativePipelineLayoutMetadata,
 }
 
 #[derive(Clone)]
 pub(crate) struct NativeComputePipeline {
     pub(crate) value: wgpu::ComputePipeline,
+    pub(crate) descriptor: Arc<ComputePipelineDescriptor>,
     pub(crate) layout: NativePipelineLayoutMetadata,
 }
 

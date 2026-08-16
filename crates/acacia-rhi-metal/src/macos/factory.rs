@@ -6,10 +6,7 @@ use acacia_rhi::{
 };
 use objc2_metal::{MTLCopyAllDevices, MTLDevice};
 
-use super::{
-    capabilities::{adapter_info, validate_device_request},
-    device::MetalDevice,
-};
+use super::{capabilities::adapter_info, device::MetalDevice};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MetalBackendFactory;
@@ -50,7 +47,11 @@ impl RhiBackendFactory for MetalBackendFactory {
                 },
             )?;
             let info = adapter_info(request.adapter_index, &device);
-            validate_device_request(&request.device.requirements, &info.capabilities)?;
+            let requirements = request.device.requirements.normalized_for_device_request(
+                request.device.optional_features,
+                &info.capabilities,
+            );
+            requirements.validate_against(&info.capabilities)?;
             let queue =
                 device
                     .newCommandQueue()

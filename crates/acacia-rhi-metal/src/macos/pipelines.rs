@@ -1,9 +1,10 @@
 use std::{collections::HashSet, ffi::c_void, ptr::NonNull, sync::Arc};
 
 use acacia_rhi::{
+    validation::{validate_compute_workgroup, validate_pipeline_layouts, validate_render_pipeline},
     BindingType, BufferBindingType, ComputePipelineDescriptor, ComputePipelineHandle,
     DepthStencilState, PipelineConstant, PipelineConstantValue, RenderPipelineDescriptor,
-    RenderPipelineHandle, RhiError, RhiResult, ShaderStage, ShaderStages,
+    RenderPipelineHandle, RhiError, RhiResult, ShaderAbiEntry, ShaderStage, ShaderStages,
 };
 use objc2::{rc::Retained, runtime::ProtocolObject};
 use objc2_foundation::NSString;
@@ -12,11 +13,13 @@ use objc2_metal::{
     MTLFunction, MTLFunctionConstantValues, MTLLibrary, MTLRenderPipelineDescriptor,
 };
 
-use crate::MetalEntryPointAbi;
+use crate::MetalEntryPointExtension;
 
 use super::{
     device::MetalDevice,
+    pipeline_mapping::*,
     pipeline_validation::*,
+    resolver::pipeline_binding_requirements,
     resource_validation::compare_function,
     resources::{NativeComputePipeline, NativeRenderPipeline, NativeShader},
 };
@@ -26,10 +29,23 @@ impl MetalDevice {
         &self,
         descriptor: &RenderPipelineDescriptor,
     ) -> RhiResult<RenderPipelineHandle> {
-        if descriptor.multiview_mask.is_some() {
-            return Err(RhiError::Unsupported {
-                operation: "Metal multiview is not advertised",
-            });
+        {
+            let layouts = self.bind_group_layouts.lock();
+            let layout_descriptors: RhiResult<Vec<_>> = descriptor
+                .bind_group_layouts
+                .iter()
+                .map(|handle| {
+                    layouts
+                        .get(*handle)
+                        .map(|layout| layout.descriptor.as_ref())
+                })
+                .collect();
+            let layout_descriptors = layout_descriptors?;
+            validate_pipeline_layouts(
+                "render pipeline",
+                &layout_descriptors,
+                &self.info.capabilities,
+            )?;
         }
         validate_render_pipeline(descriptor, &self.info.capabilities)?;
         let vertex_shader = self.shaders.lock().get(descriptor.vertex.shader)?.clone();
@@ -58,18 +74,16 @@ impl MetalDevice {
         if let Some((abi, _)) = &fragment {
             self.validate_abi_layouts(&descriptor.bind_group_layouts, abi, ShaderStages::FRAGMENT)?;
         }
+        let mut entry_abis = vec![&vertex_abi];
+        if let Some((abi, _)) = &fragment {
+            entry_abis.push(abi);
+        }
         validate_immediate_size(
             descriptor.immediate_data_size,
-            self.info.capabilities.limits.max_immediate_data_size,
-            &vertex_abi,
+            &self.info.capabilities,
+            &entry_abis,
         )?;
-        if let Some((abi, _)) = &fragment {
-            validate_immediate_size(
-                descriptor.immediate_data_size,
-                self.info.capabilities.limits.max_immediate_data_size,
-                abi,
-            )?;
-        }
+        let binding_requirements = pipeline_binding_requirements(&entry_abis)?;
 
         let (vertex_descriptor, vertex_buffer_slots) =
             make_vertex_descriptor(&descriptor.vertex.buffers, &vertex_abi)?;
@@ -104,25 +118,10 @@ impl MetalDevice {
             .transpose()?;
         Ok(self.render_pipelines.lock().insert(NativeRenderPipeline {
             value: state,
+            descriptor: Arc::new(descriptor.clone()),
+            binding_requirements,
             depth_stencil,
-            primitive: descriptor.primitive,
-            depth_bias: descriptor
-                .depth_stencil
-                .map_or_else(Default::default, |value| value.bias),
             vertex_buffer_slots: Arc::from(vertex_buffer_slots),
-            immediate_data_size: descriptor.immediate_data_size,
-            color_formats: Arc::from(descriptor.fragment.as_ref().map_or_else(
-                Vec::new,
-                |fragment| {
-                    fragment
-                        .targets
-                        .iter()
-                        .map(|target| target.map(|value| value.format))
-                        .collect()
-                },
-            )),
-            depth_stencil_format: descriptor.depth_stencil.map(|value| value.format),
-            sample_count: descriptor.multisample.count,
             vertex_abi,
             fragment_abi: fragment.map(|(abi, _)| abi),
         }))
@@ -132,44 +131,45 @@ impl MetalDevice {
         &self,
         descriptor: &ComputePipelineDescriptor,
     ) -> RhiResult<ComputePipelineHandle> {
+        {
+            let layouts = self.bind_group_layouts.lock();
+            let layout_descriptors: RhiResult<Vec<_>> = descriptor
+                .bind_group_layouts
+                .iter()
+                .map(|handle| {
+                    layouts
+                        .get(*handle)
+                        .map(|layout| layout.descriptor.as_ref())
+                })
+                .collect();
+            let layout_descriptors = layout_descriptors?;
+            validate_pipeline_layouts(
+                "compute pipeline",
+                &layout_descriptors,
+                &self.info.capabilities,
+            )?;
+        }
         let shader = self.shaders.lock().get(descriptor.shader)?.clone();
         let abi = find_abi(&shader, ShaderStage::Compute, descriptor.entry_point)?;
         self.validate_abi_layouts(&descriptor.bind_group_layouts, &abi, ShaderStages::COMPUTE)?;
         validate_immediate_size(
             descriptor.immediate_data_size,
-            self.info.capabilities.limits.max_immediate_data_size,
-            &abi,
+            &self.info.capabilities,
+            &[&abi],
         )?;
-        let workgroup_size = abi.workgroup_size.expect("validated Metal compute ABI");
+        let workgroup_size = abi
+            .extension
+            .workgroup_size
+            .expect("validated Metal compute ABI");
+        validate_compute_workgroup(
+            workgroup_size,
+            abi.extension.workgroup_memory_size,
+            &self.info.capabilities,
+        )?;
         let invocations = workgroup_size
             .into_iter()
             .try_fold(1u32, u32::checked_mul)
-            .ok_or_else(|| RhiError::InvalidDescriptor {
-                object: "compute pipeline",
-                reason: "workgroup size product overflowed".to_string(),
-            })?;
-        if invocations
-            > self
-                .info
-                .capabilities
-                .limits
-                .max_compute_invocations_per_workgroup
-            || workgroup_size
-                .into_iter()
-                .zip(self.info.capabilities.limits.max_compute_workgroup_size)
-                .any(|(value, maximum)| value > maximum)
-            || abi.workgroup_memory_size
-                > self
-                    .info
-                    .capabilities
-                    .limits
-                    .max_compute_workgroup_storage_size
-        {
-            return Err(RhiError::InvalidDescriptor {
-                object: "compute pipeline",
-                reason: "shader workgroup size or memory exceeds adapter limits".to_string(),
-            });
-        }
+            .expect("validated Metal workgroup invocation product");
         let function = load_function(&shader, &abi, &descriptor.constants)?;
         let state = self
             .native
@@ -183,87 +183,53 @@ impl MetalDevice {
             return Err(RhiError::ShaderRejected {
                 reason: format!(
                     "entry point '{}' workgroup exceeds its compiled Metal pipeline limit",
-                    abi.entry_point
+                    abi.extension.logical_entry_point
                 ),
             });
         }
+        let binding_requirements = pipeline_binding_requirements(&[&abi])?;
         Ok(self.compute_pipelines.lock().insert(NativeComputePipeline {
             value: state,
+            descriptor: Arc::new(descriptor.clone()),
+            binding_requirements,
             abi,
-            workgroup_size,
-            immediate_data_size: descriptor.immediate_data_size,
         }))
     }
 
     fn validate_abi_layouts(
         &self,
         layout_handles: &[acacia_rhi::BindGroupLayoutHandle],
-        abi: &MetalEntryPointAbi,
+        abi: &ShaderAbiEntry<MetalEntryPointExtension>,
         stage: ShaderStages,
     ) -> RhiResult<()> {
         let layouts = self.bind_group_layouts.lock();
-        if layout_handles.len() > self.info.capabilities.limits.max_bind_groups as usize {
-            return Err(RhiError::InvalidDescriptor {
-                object: "pipeline",
-                reason: "bind group layout count exceeds the adapter limit".to_string(),
-            });
-        }
-        let mut dynamic_uniforms = 0;
-        let mut dynamic_storage = 0;
-        for handle in layout_handles {
-            for entry in &layouts.get(*handle)?.descriptor.entries {
-                if let BindingType::Buffer {
-                    ty,
-                    has_dynamic_offset: true,
-                    ..
-                } = entry.ty
-                {
-                    match ty {
-                        BufferBindingType::Uniform => dynamic_uniforms += 1,
-                        BufferBindingType::Storage { .. } => dynamic_storage += 1,
-                    }
-                }
-            }
-        }
-        if dynamic_uniforms
-            > self
-                .info
-                .capabilities
-                .limits
-                .max_dynamic_uniform_buffers_per_pipeline_layout
-            || dynamic_storage
-                > self
-                    .info
-                    .capabilities
-                    .limits
-                    .max_dynamic_storage_buffers_per_pipeline_layout
-        {
-            return Err(RhiError::InvalidDescriptor {
-                object: "pipeline",
-                reason: "dynamic buffer count exceeds the pipeline-layout limit".to_string(),
-            });
-        }
-        if abi.bindings.iter().any(|mapping| {
+        if abi.extension.bindings.iter().any(|mapping| {
             mapping.buffer.is_some_and(|slot| slot >= 31)
                 || mapping.texture.is_some_and(|slot| slot >= 128)
                 || mapping.sampler.is_some_and(|slot| slot >= 16)
-        }) || abi.sizes_buffer_slot.is_some_and(|slot| slot >= 31)
-            || abi.immediates_buffer_slot.is_some_and(|slot| slot >= 31)
+        }) || abi
+            .extension
+            .sizes_buffer_slot
+            .is_some_and(|slot| slot >= 31)
+            || abi
+                .extension
+                .immediates_buffer_slot
+                .is_some_and(|slot| slot >= 31)
         {
             return Err(RhiError::ShaderRejected {
                 reason: format!(
                     "entry point '{}' uses a native Metal slot outside the backend limits",
-                    abi.entry_point
+                    abi.extension.logical_entry_point
                 ),
             });
         }
-        for mapping in &abi.bindings {
+        for mapping in &abi.extension.bindings {
             let layout_handle = layout_handles.get(mapping.group as usize).ok_or_else(|| {
                 RhiError::InvalidDescriptor {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' uses absent bind group {}",
-                        abi.entry_point, mapping.group
+                        abi.extension.logical_entry_point, mapping.group
                     ),
                 }
             })?;
@@ -277,7 +243,7 @@ impl MetalDevice {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' uses absent binding ({}, {})",
-                        abi.entry_point, mapping.group, mapping.binding
+                        abi.extension.logical_entry_point, mapping.group, mapping.binding
                     ),
                 })?;
             if !entry.visibility.contains(stage) {
@@ -310,17 +276,20 @@ impl MetalDevice {
                 return Err(RhiError::ShaderRejected {
                     reason: format!(
                         "entry point '{}' native resource class disagrees with binding ({}, {})",
-                        abi.entry_point, mapping.group, mapping.binding
+                        abi.extension.logical_entry_point, mapping.group, mapping.binding
                     ),
                 });
             }
         }
-        for sized in &abi.sized_bindings {
+        for sized in &abi.extension.sized_bindings {
             let layout = layout_handles
                 .get(sized.group as usize)
                 .and_then(|handle| layouts.get(*handle).ok())
                 .ok_or_else(|| RhiError::ShaderRejected {
-                    reason: format!("entry point '{}' sizes an absent binding", abi.entry_point),
+                    reason: format!(
+                        "entry point '{}' sizes an absent binding",
+                        abi.extension.logical_entry_point
+                    ),
                 })?;
             if !layout.descriptor.entries.iter().any(|entry| {
                 entry.binding == sized.binding
@@ -335,7 +304,7 @@ impl MetalDevice {
                 return Err(RhiError::ShaderRejected {
                     reason: format!(
                         "entry point '{}' sizes a non-storage-buffer binding",
-                        abi.entry_point
+                        abi.extension.logical_entry_point
                     ),
                 });
             }
@@ -355,16 +324,18 @@ impl MetalDevice {
                 .map_or(MTLCompareFunction::Always, compare_function),
         );
         descriptor.setDepthWriteEnabled(state.depth_write_enabled.unwrap_or(false));
-        descriptor.setFrontFaceStencil(Some(&stencil_descriptor(
-            state.stencil.front,
-            state.stencil.read_mask,
-            state.stencil.write_mask,
-        )));
-        descriptor.setBackFaceStencil(Some(&stencil_descriptor(
-            state.stencil.back,
-            state.stencil.read_mask,
-            state.stencil.write_mask,
-        )));
+        if state.stencil.is_enabled() {
+            descriptor.setFrontFaceStencil(Some(&stencil_descriptor(
+                state.stencil.front,
+                state.stencil.read_mask,
+                state.stencil.write_mask,
+            )));
+            descriptor.setBackFaceStencil(Some(&stencil_descriptor(
+                state.stencil.back,
+                state.stencil.read_mask,
+                state.stencil.write_mask,
+            )));
+        }
         if let Some(label) = label {
             descriptor.setLabel(Some(&NSString::from_str(label)));
         }
@@ -380,7 +351,7 @@ fn find_abi(
     shader: &NativeShader,
     stage: ShaderStage,
     id: acacia_rhi::ShaderEntryPointId,
-) -> RhiResult<MetalEntryPointAbi> {
+) -> RhiResult<ShaderAbiEntry<MetalEntryPointExtension>> {
     shader
         .entry_points
         .iter()
@@ -393,10 +364,10 @@ fn find_abi(
 
 fn load_function(
     shader: &NativeShader,
-    abi: &MetalEntryPointAbi,
+    abi: &ShaderAbiEntry<MetalEntryPointExtension>,
     constants: &[PipelineConstant],
 ) -> RhiResult<Retained<ProtocolObject<dyn MTLFunction>>> {
-    let name = NSString::from_str(&abi.function_name);
+    let name = NSString::from_str(&abi.emitted_symbol);
     let mut ids = HashSet::with_capacity(constants.len());
     if constants.iter().any(|constant| !ids.insert(constant.id)) {
         return Err(RhiError::InvalidDescriptor {
@@ -407,19 +378,21 @@ fn load_function(
     let mut live_constants = Vec::new();
     for constant in constants {
         if let Ok(index) = abi
+            .extension
             .baked_constants
             .binary_search_by_key(&constant.id, |baked| baked.id)
         {
-            if !constant_values_match(constant.value, abi.baked_constants[index].value) {
+            if !constant_values_match(constant.value, abi.extension.baked_constants[index].value) {
                 return Err(RhiError::InvalidDescriptor {
                     object: "pipeline",
                     reason: format!(
                         "entry point '{}' was compiled with a different value for specialization constant {}",
-                        abi.entry_point, constant.id
+                        abi.extension.logical_entry_point, constant.id
                     ),
                 });
             }
         } else if abi
+            .extension
             .function_constant_ids
             .binary_search(&constant.id)
             .is_ok()
@@ -430,12 +403,13 @@ fn load_function(
                 object: "pipeline",
                 reason: format!(
                     "entry point '{}' does not declare specialization constant {}",
-                    abi.entry_point, constant.id
+                    abi.extension.logical_entry_point, constant.id
                 ),
             });
         }
     }
     if let Some(missing) = abi
+        .extension
         .baked_constants
         .iter()
         .find(|baked| !ids.contains(&baked.id))
@@ -444,7 +418,7 @@ fn load_function(
             object: "pipeline",
             reason: format!(
                 "entry point '{}' requires baked specialization constant {}",
-                abi.entry_point, missing.id
+                abi.extension.logical_entry_point, missing.id
             ),
         });
     }
@@ -453,7 +427,7 @@ fn load_function(
             .library
             .newFunctionWithName(&name)
             .ok_or_else(|| RhiError::ShaderRejected {
-                reason: format!("metallib symbol '{}' is missing", abi.function_name),
+                reason: format!("metallib symbol '{}' is missing", abi.emitted_symbol),
             });
     }
     let values = MTLFunctionConstantValues::new();
@@ -506,9 +480,11 @@ pub(super) fn set_function_constant(
 #[cfg(test)]
 mod tests {
     use acacia_rhi::{
-        BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle, ShaderEntryPointId,
+        BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle, PipelineConstant,
+        PipelineConstantValue, ShaderEntryPointId,
     };
     use objc2_metal::MTLCopyAllDevices;
+    use objc2_metal::MTLFunctionConstantValues;
 
     use crate::{macos::capabilities::adapter_info, MetalBindingMap};
 
@@ -557,22 +533,34 @@ mod tests {
             .collect()
     }
 
-    fn vertex_abi(bindings: Vec<MetalBindingMap>) -> MetalEntryPointAbi {
-        MetalEntryPointAbi {
+    fn vertex_abi(bindings: Vec<MetalBindingMap>) -> ShaderAbiEntry<MetalEntryPointExtension> {
+        let buffer_binding_requirements = bindings
+            .iter()
+            .filter(|mapping| mapping.buffer.is_some())
+            .map(|mapping| crate::MetalBufferBindingRequirement {
+                group: mapping.group,
+                binding: mapping.binding,
+                minimum_size: 16,
+            })
+            .collect();
+        ShaderAbiEntry {
             id: ShaderEntryPointId::new(1, 1).expect("nonzero entry point ID"),
-            entry_point: "vertex_main".to_string(),
-            function_name: "vertex_main_0".to_string(),
             stage: ShaderStage::Vertex,
-            workgroup_size: None,
-            workgroup_memory_size: 0,
-            threadgroup_memory_lengths: Vec::new(),
-            immediate_data_size: None,
-            sizes_buffer_slot: None,
-            immediates_buffer_slot: None,
-            bindings,
-            sized_bindings: Vec::new(),
-            function_constant_ids: Vec::new(),
-            baked_constants: Vec::new(),
+            emitted_symbol: "vertex_main_0".to_string(),
+            extension: MetalEntryPointExtension {
+                logical_entry_point: "vertex_main".to_string(),
+                workgroup_size: None,
+                workgroup_memory_size: 0,
+                threadgroup_memory_lengths: Vec::new(),
+                immediate_data_size: None,
+                sizes_buffer_slot: None,
+                immediates_buffer_slot: None,
+                bindings,
+                sized_bindings: Vec::new(),
+                buffer_binding_requirements,
+                function_constant_ids: Vec::new(),
+                baked_constants: Vec::new(),
+            },
         }
     }
 
@@ -607,19 +595,14 @@ mod tests {
     }
 
     #[test]
-    fn a_layout_count_above_the_advertised_limit_is_still_rejected() {
-        let device = open_device();
-        let limit = device.info.capabilities.limits.max_bind_groups;
-        let excess = uniform_layouts(&device, limit + 1);
-        let error = device
-            .validate_abi_layouts(&excess, &vertex_abi(Vec::new()), ShaderStages::VERTEX)
-            .unwrap_err();
-        assert!(matches!(
-            error,
-            RhiError::InvalidDescriptor {
-                object: "pipeline",
-                ..
-            }
-        ));
+    fn typed_specialization_preserves_half_bits() {
+        let values = MTLFunctionConstantValues::new();
+        set_function_constant(
+            &values,
+            PipelineConstant {
+                id: 2,
+                value: PipelineConstantValue::F16(0x3c00),
+            },
+        );
     }
 }

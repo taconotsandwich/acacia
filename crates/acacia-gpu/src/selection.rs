@@ -124,9 +124,7 @@ impl BackendProvider {
                         });
                         continue;
                     }
-                    if let Some(outcome) =
-                        rejection_reason(&adapter, &requirements.required, selection)
-                    {
+                    if let Some(outcome) = rejection_reason(&adapter, &requirements, selection) {
                         diagnostics.attempts.push(SelectionAttempt {
                             backend: self.descriptor.clone(),
                             adapter: Some(adapter),
@@ -259,7 +257,7 @@ pub struct SelectedDevice {
 
 fn rejection_reason(
     adapter: &AdapterInfo,
-    requirements: &GraphicsRequirements,
+    requirements: &BackendRequirements,
     selection: AdapterSelection,
 ) -> Option<SelectionOutcome> {
     let is_software = adapter.device_class == DeviceClass::Software;
@@ -270,7 +268,10 @@ fn rejection_reason(
     if rejected_by_software {
         return Some(SelectionOutcome::RejectedBySoftwarePolicy);
     }
-    if !requirements.is_satisfied_by(&adapter.capabilities) {
+    let selected = requirements
+        .required
+        .normalized_for_device_request(requirements.optional_features, &adapter.capabilities);
+    if !selected.is_satisfied_by(&adapter.capabilities) {
         return Some(SelectionOutcome::MissingRequirements);
     }
     None

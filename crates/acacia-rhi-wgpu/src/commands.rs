@@ -1,8 +1,9 @@
 use std::sync::atomic::Ordering;
 
 use acacia_rhi::{
-    BufferDataLayout, BufferTextureCopyView, FrameOperation, OrderedSubmission, RhiError,
-    RhiResult, SubmissionId, TextureCopyView, TransferCommand, TransferPacket,
+    collect_access_plan, BufferDataLayout, BufferTextureCopyView, FrameOperation,
+    OrderedSubmission, RhiError, RhiResult, SubmissionId, TextureCopyView, TransferCommand,
+    TransferPacket,
 };
 
 use crate::{
@@ -15,8 +16,9 @@ use crate::{
 impl WgpuDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
-        submission.validate(&self.info.capabilities)?;
-        self.preflight_submission(&submission)?;
+        submission.validate(&self.info.capabilities, self)?;
+        // The discarded plan keeps the access walk honest until a backend consumes it.
+        collect_access_plan(&submission, self)?;
         let mut submissions = self.submissions.lock();
         let mut stream = EncoderStream::new(&self.device, &self.queue, submission.label.as_deref());
         for command_packet in submission.packets {

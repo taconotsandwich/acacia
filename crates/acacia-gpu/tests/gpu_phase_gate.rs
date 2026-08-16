@@ -80,7 +80,6 @@ fn mapped_staging_buffer_reads_without_a_second_copy() {
                 label: Some("phase gate mapped staging"),
                 size: 16,
                 usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             },
             Some(MemoryIntent::CpuReadback),
         )
@@ -113,7 +112,6 @@ fn mapped_staging_buffer_uses_the_latest_submission_when_unspecified() {
                 label: Some("latest-submission readback staging"),
                 size: 16,
                 usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             },
             Some(MemoryIntent::CpuReadback),
         )

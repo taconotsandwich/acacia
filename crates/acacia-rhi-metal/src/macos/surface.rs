@@ -16,7 +16,6 @@ use raw_window_handle::RawWindowHandle;
 use super::{
     device::MetalDevice,
     formats::metal_pixel_format,
-    resource_validation::is_view_format_compatible,
     resources::{
         DeferredObject, DeferredResource, NativeSurface, NativeSurfaceFrame, NativeSurfaceState,
         NativeTexture,
@@ -120,7 +119,8 @@ impl MetalDevice {
         }
         if configuration.view_formats.iter().any(|format| {
             !capabilities.formats.contains(format)
-                || !is_view_format_compatible(configuration.format, *format)
+                || configuration.format == *format
+                || configuration.format.view_family() != format.view_family()
         }) {
             return Err(RhiError::InvalidDescriptor {
                 object: "surface configuration",
@@ -185,7 +185,7 @@ impl MetalDevice {
         };
         let texture = self.textures.lock().insert(NativeTexture {
             value,
-            descriptor: texture_descriptor,
+            descriptor: Arc::new(texture_descriptor),
             surface_frame: None,
         });
         let token = self.surface_frames.lock().insert(NativeSurfaceFrame {

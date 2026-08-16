@@ -32,7 +32,6 @@ impl TimestampQueryPool {
                 label: Some("timestamp resolve"),
                 size: buffer_size,
                 usage: BufferUsages::QUERY_RESOLVE | BufferUsages::COPY_SRC,
-                mapped_at_creation: false,
             })
             .ok()?;
         let readback_buffer = gpu
@@ -40,7 +39,6 @@ impl TimestampQueryPool {
                 label: Some("timestamp readback"),
                 size: buffer_size,
                 usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
             })
             .ok()?;
         Some(Self {

@@ -33,7 +33,7 @@ pub(crate) fn validate_shader_artifact(
     }
     let abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi)
         .map_err(|error| rejected(error.to_string()))?;
-    if abi.interface_digest != descriptor.interface_digest {
+    if abi.shader.interface_digest != descriptor.interface_digest {
         return Err(rejected(
             "wgpu ABI interface digest does not match the shader descriptor",
         ));
@@ -135,10 +135,10 @@ pub(crate) fn enabled_naga_capabilities(
 }
 
 fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResult<()> {
-    if abi.entry_points.len() != module.entry_points.len() {
+    if abi.shader.entry_points.len() != module.entry_points.len() {
         return Err(rejected(format!(
             "wgpu ABI declares {} entry points, but WGSL contains {}",
-            abi.entry_points.len(),
+            abi.shader.entry_points.len(),
             module.entry_points.len()
         )));
     }
@@ -147,17 +147,17 @@ fn validate_entry_points(abi: &WgpuBackendAbi, module: &naga::Module) -> RhiResu
         .iter()
         .map(|entry| (entry.name.as_str(), entry.stage))
         .collect();
-    for entry in &abi.entry_points {
-        let Some(stage) = module_entries.get(entry.emitted_name.as_str()) else {
+    for entry in &abi.shader.entry_points {
+        let Some(stage) = module_entries.get(entry.emitted_symbol.as_str()) else {
             return Err(rejected(format!(
                 "wgpu ABI entry point '{}' is absent from WGSL",
-                entry.emitted_name
+                entry.emitted_symbol
             )));
         };
         if shader_stage(*stage)? != entry.stage {
             return Err(rejected(format!(
                 "wgpu ABI stage for entry point '{}' does not match WGSL",
-                entry.emitted_name
+                entry.emitted_symbol
             )));
         }
     }
@@ -248,7 +248,7 @@ fn validate_immediate_data(
 }
 
 fn align_immediate_size(size: u32) -> RhiResult<u32> {
-    let alignment = wgpu::IMMEDIATE_DATA_ALIGNMENT;
+    let alignment = acacia_rhi::IMMEDIATE_DATA_ALIGNMENT;
     size.checked_add(alignment - 1)
         .map(|value| value / alignment * alignment)
         .ok_or_else(|| rejected("WGSL immediate-data size overflows u32"))
@@ -294,11 +294,12 @@ fn rejected(reason: impl Into<String>) -> RhiError {
 #[cfg(test)]
 mod tests {
     use acacia_rhi::{
-        ArtifactFormatId, BackendId, ShaderArtifact, ShaderEntryPointId, ShaderStage,
+        ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact,
+        ShaderEntryPointId, ShaderStage,
     };
 
     use super::*;
-    use crate::{encode_wgpu_backend_abi, WgpuEntryPointAbi, WgpuOverrideMap};
+    use crate::{encode_wgpu_backend_abi, WgpuOverrideMap};
 
     const SOURCE: &str = r#"
 override emitted_scale: f32 = 1.0;
@@ -326,12 +327,15 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
     fn fixture_descriptor() -> ShaderDescriptor {
         let interface_digest = [9; 32];
         let abi = WgpuBackendAbi {
-            interface_digest,
-            entry_points: vec![WgpuEntryPointAbi {
-                id: ShaderEntryPointId::new(1, 1).unwrap(),
-                stage: ShaderStage::Vertex,
-                emitted_name: "emitted_vertex".to_string(),
-            }],
+            shader: ShaderAbiCore {
+                interface_digest,
+                entry_points: vec![ShaderAbiEntry {
+                    id: ShaderEntryPointId::new(1, 1).unwrap(),
+                    stage: ShaderStage::Vertex,
+                    emitted_symbol: "emitted_vertex".to_string(),
+                    extension: (),
+                }],
+            },
             overrides: vec![WgpuOverrideMap {
                 logical_id: 12,
                 emitted_name: "emitted_scale".to_string(),
@@ -414,7 +418,7 @@ fn emitted_vertex() -> @builtin(position) vec4<f32> {
 
         let mut descriptor = fixture_descriptor();
         let mut abi = decode_wgpu_backend_abi(&descriptor.artifact.backend_abi).unwrap();
-        abi.entry_points[0].stage = ShaderStage::Fragment;
+        abi.shader.entry_points[0].stage = ShaderStage::Fragment;
         descriptor.artifact.backend_abi = encode_wgpu_backend_abi(&abi).unwrap().into();
         assert!(validate(&descriptor, SOURCE).is_err());
     }
