@@ -7,16 +7,16 @@ use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleEmitter2D;
+use acacia_vfx::emitter::ParticleSystem2D;
 #[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::{ParticleBackend, ParticleEmitter};
+use acacia_vfx::emitter::{ParticleBackend, ParticleSystem3D};
 
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "acacia-particles3d")]
-    world.register_component::<ParticleEmitter>("ParticleEmitter");
+    world.register_component::<ParticleSystem3D>("ParticleSystem3D");
     #[cfg(feature = "acacia-particles2d")]
-    world.register_component::<ParticleEmitter2D>("ParticleEmitter2D");
+    world.register_component::<ParticleSystem2D>("ParticleSystem2D");
     world
 }
 
@@ -111,9 +111,7 @@ fn round_trip_2d_authored_fields_and_state() {
     assert_eq!(acacia_particle_emitter_2d_emit(entity, 5), StatusCode::Ok);
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        let emitter = world
-            .get_component::<ParticleEmitter2D>(e)
-            .expect("emitter");
+        let emitter = world.get_component::<ParticleSystem2D>(e).expect("emitter");
         assert_eq!(
             emitter.pending_emit(),
             5,
@@ -207,7 +205,7 @@ fn emit_queues_and_clear_resets() {
     assert_eq!(acacia_particle_emitter_emit(entity, 5), StatusCode::Ok);
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        let emitter = world.get_component::<ParticleEmitter>(e).expect("emitter");
+        let emitter = world.get_component::<ParticleSystem3D>(e).expect("emitter");
         assert_eq!(emitter.pending_emit(), 5);
     });
 
@@ -220,7 +218,7 @@ fn emit_queues_and_clear_resets() {
     assert_eq!(acacia_particle_emitter_clear(entity), StatusCode::Ok);
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        let emitter = world.get_component::<ParticleEmitter>(e).expect("emitter");
+        let emitter = world.get_component::<ParticleSystem3D>(e).expect("emitter");
         assert_eq!(emitter.pending_emit(), 0);
     });
 
@@ -253,7 +251,7 @@ fn set_preserves_runtime_state() {
     );
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
-        let emitter = world.get_component::<ParticleEmitter>(e).expect("emitter");
+        let emitter = world.get_component::<ParticleSystem3D>(e).expect("emitter");
         assert_eq!(emitter.seed, 99);
         // Pending emission survived the authored-field update.
         assert_eq!(emitter.pending_emit(), 3);
@@ -352,7 +350,7 @@ fn from_ffi_roundtrips_via_component() {
         backend: 1,
         auto_play: 1,
     };
-    let emitter: ParticleEmitter = ffi.into();
+    let emitter: ParticleSystem3D = ffi.into();
     assert_eq!(emitter.effect.id(), id);
     assert_eq!(emitter.seed, 7);
     assert_eq!(emitter.max_particles, 64);
@@ -377,7 +375,7 @@ fn from_ffi_auto_play_false_starts_not_playing() {
         backend: 0,
         auto_play: 0,
     };
-    let emitter: ParticleEmitter = ffi.into();
+    let emitter: ParticleSystem3D = ffi.into();
     assert!(!emitter.auto_play);
     assert!(!emitter.is_playing());
     assert_eq!(emitter.state(), acacia_vfx::EmitterState::Stopped);

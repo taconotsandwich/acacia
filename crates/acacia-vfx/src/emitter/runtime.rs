@@ -1,4 +1,4 @@
-/// Result of [`ParticleEmitter::gpu_spawn_step`] (and the 2D analogue): the
+/// Result of [`ParticleSystem3D::gpu_spawn_step`] (and the 2D analogue): the
 /// CPU-computed inputs the GPU spawn/simulate kernels need this frame.
 ///
 /// Bundles the spawn count with the emitter transform/velocity and timeline so
@@ -33,8 +33,8 @@ const fn default_true() -> bool {
 #[cfg(feature = "particles3d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec3>`] and runs in the 3D particle phases.
-    ParticleEmitter, Vec3, "3D",
-    shadow = ParticleEmitterAuthored = "ParticleEmitterAuthored",
+    ParticleSystem3D, Vec3, "3D",
+    shadow = ParticleSystem3DAuthored = "ParticleSystem3DAuthored",
     shape_method = to_shape_3d,
     modifiers_method = modifiers_3d,
     sampler = crate::simulate::sample_shape_3d,
@@ -43,7 +43,7 @@ define_emitter! {
 
 #[cfg(feature = "particles3d")]
 define_emitter_sub_emitters! {
-    ParticleEmitter, Vec3,
+    ParticleSystem3D, Vec3,
     shape_method = to_shape_3d,
     modifiers_method = modifiers_3d,
     sampler = crate::simulate::sample_shape_3d,
@@ -54,8 +54,8 @@ define_emitter_sub_emitters! {
 #[cfg(feature = "particles2d")]
 define_emitter! {
     /// Owns a [`ParticleBuffer<Vec2>`] and runs in the 2D particle phases.
-    ParticleEmitter2D, Vec2, "2D",
-    shadow = ParticleEmitter2DAuthored = "ParticleEmitter2DAuthored",
+    ParticleSystem2D, Vec2, "2D",
+    shadow = ParticleSystem2DAuthored = "ParticleSystem2DAuthored",
     shape_method = to_shape_2d,
     modifiers_method = modifiers_2d,
     sampler = crate::simulate::sample_shape_2d,
@@ -64,7 +64,7 @@ define_emitter! {
 
 #[cfg(feature = "particles2d")]
 define_emitter_sub_emitters! {
-    ParticleEmitter2D, Vec2,
+    ParticleSystem2D, Vec2,
     shape_method = to_shape_2d,
     modifiers_method = modifiers_2d,
     sampler = crate::simulate::sample_shape_2d,

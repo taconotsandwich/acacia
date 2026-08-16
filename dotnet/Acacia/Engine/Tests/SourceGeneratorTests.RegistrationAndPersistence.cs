@@ -149,8 +149,8 @@ public partial class SourceGeneratorTests
                 public sealed class GameTag : Component {}
                 public sealed class Disabled : Component {}
                 public sealed class DisabledByParent : Component {}
-                public sealed class ParticleEmitter : Component {}
-                public sealed class ParticleEmitter2D : Component {}
+                public sealed class ParticleSystem3D : Component {}
+                public sealed class ParticleSystem2D : Component {}
                 public sealed class SpriteRenderer : Component {}
                 public sealed class Tilemap : Component {}
                 public sealed class ColliderProps : Component {}
@@ -169,8 +169,8 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(GameTag))]
                 [RequireComponent(typeof(Disabled))]
                 [RequireComponent(typeof(DisabledByParent))]
-                [RequireComponent(typeof(ParticleEmitter))]
-                [RequireComponent(typeof(ParticleEmitter2D))]
+                [RequireComponent(typeof(ParticleSystem3D))]
+                [RequireComponent(typeof(ParticleSystem2D))]
                 [RequireComponent(typeof(SpriteRenderer))]
                 [RequireComponent(typeof(Tilemap))]
                 [RequireComponent(typeof(ColliderProps))]
@@ -216,8 +216,8 @@ public partial class SourceGeneratorTests
             "GameTag",
             "Disabled",
             "DisabledByParent",
-            "ParticleEmitter",
-            "ParticleEmitter2D",
+            "ParticleSystem3D",
+            "ParticleSystem2D",
             "SpriteRenderer",
             "Tilemap",
             "ColliderProps3D",

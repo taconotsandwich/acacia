@@ -76,9 +76,9 @@ macro_rules! release_sub_emitters {
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
     #[cfg(feature = "particles3d")]
-    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+    emitters_3d: Query<'_, (&'static ParticleSystem3D, &'static GlobalTransform3D), Active>,
     #[cfg(feature = "particles2d")]
-    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D), Active>,
+    emitters_2d: Query<'_, (&'static ParticleSystem2D, &'static GlobalTransform2D), Active>,
 ) {
     let Some(mut budget) = budget else {
         return;
@@ -151,7 +151,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// and is never culled.
 #[cfg(feature = "particles3d")]
 pub fn particle_simulate_3d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
+    mut emitters: Query<'_, (&'static mut ParticleSystem3D, &'static GlobalTransform3D), Active>,
     cameras: Query<'_, (&'static Camera3D, &'static GlobalTransform3D), Active>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-3d")] physics: Option<Res<'_, PhysicsWorld3D>>,
@@ -231,7 +231,7 @@ pub fn particle_simulate_3d(
 /// viewport rectangle.
 #[cfg(feature = "particles2d")]
 pub fn particle_simulate_2d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
+    mut emitters: Query<'_, (&'static mut ParticleSystem2D, &'static GlobalTransform2D), Active>,
     (cameras, screen, ppu): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,

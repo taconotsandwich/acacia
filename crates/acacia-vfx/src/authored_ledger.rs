@@ -263,9 +263,9 @@ fn registered_component_surfaces() -> Vec<Surface> {
 fn component_document_keys(subject: &str) -> BTreeSet<String> {
     match subject {
         #[cfg(feature = "particles3d")]
-        "ParticleEmitter" => document_keys(&crate::ParticleEmitter::default(), subject),
+        "ParticleSystem3D" => document_keys(&crate::ParticleSystem3D::default(), subject),
         #[cfg(feature = "particles2d")]
-        "ParticleEmitter2D" => document_keys(&crate::ParticleEmitter2D::default(), subject),
+        "ParticleSystem2D" => document_keys(&crate::ParticleSystem2D::default(), subject),
         other => panic!(
             "the consumption ledger has no authored document for the registered component `{other}`"
         ),

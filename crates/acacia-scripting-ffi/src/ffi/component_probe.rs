@@ -260,10 +260,10 @@ mod tests {
     #[test]
     fn generated_probe_exposes_particle_renderer_facade() {
         let mut world = World::new();
-        world.register_component::<acacia_vfx::emitter::ParticleEmitter>("ParticleEmitter");
+        world.register_component::<acacia_vfx::emitter::ParticleSystem3D>("ParticleSystem3D");
 
         let entity = world.spawn();
-        world.add_component(entity, acacia_vfx::emitter::ParticleEmitter::default());
+        world.add_component(entity, acacia_vfx::emitter::ParticleSystem3D::default());
 
         assert_eq!(
             managed_component_exists(&world, entity, PARTICLE_EMITTER_KIND),

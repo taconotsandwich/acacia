@@ -33,9 +33,9 @@
 //! The generic simulate core cannot name the concrete `Event` type for both
 //! dimensions, so captured events are drained into per-emitter runtime buffers
 //! (see
-//! [`ParticleEmitter::take_death_events`](crate::emitter::ParticleEmitter::take_death_events)
+//! [`ParticleSystem3D::take_death_events`](crate::emitter::ParticleSystem3D::take_death_events)
 //! and
-//! [`ParticleEmitter::take_collision_events`](crate::emitter::ParticleEmitter::take_collision_events)).
+//! [`ParticleSystem3D::take_collision_events`](crate::emitter::ParticleSystem3D::take_collision_events)).
 //! The ECS systems ([`particle_simulate_3d`](crate::simulate::particle_simulate_3d) /
 //! [`particle_simulate_2d`](crate::simulate::particle_simulate_2d)) then forward
 //! those buffers into event writers, so both the in-place buffers and the engine

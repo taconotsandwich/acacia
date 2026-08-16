@@ -293,8 +293,8 @@ mod tests {
             "Rigidbody2D",
             "Cloth3D",
             "PointLight2D",
-            "ParticleEmitter",
-            "ParticleEmitter2D",
+            "ParticleSystem3D",
+            "ParticleSystem2D",
         ] {
             let descriptor = registry
                 .get_by_name(name)
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
         assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
         // The 3D emitter is particles3d only.
-        assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);
+        assert_eq!(owner_of("ParticleSystem3D"), &["acacia-particles3d"][..]);
         assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
         assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
         assert_eq!(owner_of("Layers"), &["acacia-core"][..]);

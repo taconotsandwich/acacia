@@ -11,7 +11,7 @@ namespace Acacia.Engine.Particles3D;
 /// <see cref="ParticleRenderMode"/>, <see cref="ParticleSortMode"/>, texture, and
 /// soft-particle distance on the referenced <see cref="ParticleEffect"/> asset.
 /// This component is therefore a renderer facade over the same native
-/// <c>ParticleEmitter</c> component exposed by <see cref="ParticleSystem3D"/>.
+/// <c>ParticleSystem3D</c> component exposed by <see cref="ParticleSystem3D"/>.
 /// </remarks>
 public sealed partial class ParticleSystemRenderer3D : Renderer3D
 {

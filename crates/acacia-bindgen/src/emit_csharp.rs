@@ -304,8 +304,8 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }
-        "ParticleEmitter" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
-        "ParticleEmitter2D" => Some("acacia-particles2d"),
+        "ParticleSystem3D" | "ParticleSystemRenderer3D" => Some("acacia-particles3d"),
+        "ParticleSystem2D" => Some("acacia-particles2d"),
         "Rigidbody2D"
         | "CharacterController2D"
         | "Layers2D"

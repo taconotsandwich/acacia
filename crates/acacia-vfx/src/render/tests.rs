@@ -350,11 +350,11 @@ mod tests {
         // The upload walk must tolerate an emitter whose effect has not loaded
         // yet (or has no asset server at all) and simply ask for nothing.
         let mut world = World::new();
-        world.register_component::<ParticleEmitter>("ParticleEmitter");
+        world.register_component::<ParticleSystem3D>("ParticleSystem3D");
         let entity = world.spawn();
         world.add_component(
             entity,
-            ParticleEmitter::from_ref(AssetRef::new(AssetId::new())),
+            ParticleSystem3D::from_ref(AssetRef::new(AssetId::new())),
         );
         let mut wanted = vec![AssetId::new()];
         collect_authored_texture_ids(&world, &mut wanted);

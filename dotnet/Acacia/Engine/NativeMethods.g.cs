@@ -13595,7 +13595,7 @@ internal static partial class NativeMethods
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Read the ParticleEmitter component from an entity.</summary>
+    /// <summary>Read the ParticleSystem3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_get_native(Entity entity, IntPtr @out);
@@ -13619,7 +13619,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Write the ParticleEmitter component on an entity.</summary>
+    /// <summary>Write the ParticleSystem3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_set_native(Entity entity, IntPtr data);
@@ -13643,7 +13643,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Transition a ParticleEmitter to the playing state.</summary>
+    /// <summary>Transition a ParticleSystem3D to the playing state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_play_native(Entity entity);
@@ -13667,7 +13667,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Pause a ParticleEmitter, retaining its live particles.</summary>
+    /// <summary>Pause a ParticleSystem3D, retaining its live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_pause_native(Entity entity);
@@ -13691,7 +13691,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Stop a ParticleEmitter and clear all live particles.</summary>
+    /// <summary>Stop a ParticleSystem3D and clear all live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_stop_native(Entity entity);
@@ -13715,7 +13715,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Clear particles, reset playback time, and start a ParticleEmitter playing again.</summary>
+    /// <summary>Clear particles, reset playback time, and start a ParticleSystem3D playing again.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_restart_native(Entity entity);
@@ -13739,7 +13739,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Queue particles to spawn from a ParticleEmitter on the next simulate step.</summary>
+    /// <summary>Queue particles to spawn from a ParticleSystem3D on the next simulate step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_emit_native(Entity entity, uint count);
@@ -13763,7 +13763,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Clear all live particles from a ParticleEmitter.</summary>
+    /// <summary>Clear all live particles from a ParticleSystem3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_clear_native(Entity entity);
@@ -13787,7 +13787,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Read whether a ParticleEmitter is currently playing.</summary>
+    /// <summary>Read whether a ParticleSystem3D is currently playing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_is_playing_native(Entity entity, IntPtr out_playing);
@@ -13811,7 +13811,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-    /// <summary>Read the live particle count from a ParticleEmitter.</summary>
+    /// <summary>Read the live particle count from a ParticleSystem3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_get_particle_count_native(Entity entity, IntPtr out_count);
@@ -13835,7 +13835,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Read the ParticleEmitter2D component from an entity.</summary>
+    /// <summary>Read the ParticleSystem2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_get_native(Entity entity, IntPtr @out);
@@ -13859,7 +13859,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Write the ParticleEmitter2D component on an entity.</summary>
+    /// <summary>Write the ParticleSystem2D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_set_native(Entity entity, IntPtr data);
@@ -13883,7 +13883,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Transition a ParticleEmitter2D to the playing state.</summary>
+    /// <summary>Transition a ParticleSystem2D to the playing state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_play_native(Entity entity);
@@ -13907,7 +13907,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Pause a ParticleEmitter2D, retaining its live particles.</summary>
+    /// <summary>Pause a ParticleSystem2D, retaining its live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_pause_native(Entity entity);
@@ -13931,7 +13931,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Stop a ParticleEmitter2D and clear all live particles.</summary>
+    /// <summary>Stop a ParticleSystem2D and clear all live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_stop_native(Entity entity);
@@ -13955,7 +13955,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Clear particles, reset playback time, and start a ParticleEmitter2D playing again.</summary>
+    /// <summary>Clear particles, reset playback time, and start a ParticleSystem2D playing again.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_restart_native(Entity entity);
@@ -13979,7 +13979,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Queue particles to spawn from a ParticleEmitter2D on the next simulate step.</summary>
+    /// <summary>Queue particles to spawn from a ParticleSystem2D on the next simulate step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_emit_native(Entity entity, uint count);
@@ -14003,7 +14003,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Clear all live particles from a ParticleEmitter2D.</summary>
+    /// <summary>Clear all live particles from a ParticleSystem2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_clear_native(Entity entity);
@@ -14027,7 +14027,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Read whether a ParticleEmitter2D is currently playing.</summary>
+    /// <summary>Read whether a ParticleSystem2D is currently playing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_is_playing_native(Entity entity, IntPtr out_playing);
@@ -14051,7 +14051,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-    /// <summary>Read the live particle count from a ParticleEmitter2D.</summary>
+    /// <summary>Read the live particle count from a ParticleSystem2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_particle_emitter_2d_get_particle_count_native(Entity entity, IntPtr out_count);

@@ -119,7 +119,7 @@ fn compact_bind_group_layout(gpu: &GpuDevice) -> Result<acacia_gpu::api::BindGro
 // Effect resolution (shared shape with render.rs)
 // ---------------------------------------------------------------------------
 
-fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
+fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> ParticleEffect {
     let id = emitter.effect.id();
     if !emitter.effect.is_nil() {
         if let Some(server) = world.get_resource::<AssetServer>() {
@@ -240,7 +240,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         .get_resource::<acacia_app::Time>()
         .map_or(0.0, |t| t.delta_secs());
 
-    let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+    let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     // Snapshot the entity list so we can take the emitter component mutably later.
     let mut gpu_entities: Vec<Entity> = Vec::new();
     for table in world.archetypes().tables_iter() {
@@ -264,7 +264,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     // emitter is never spawn-stepped here, so the handover is lossless.
     let mut fall_back_to_cpu: Vec<Entity> = Vec::new();
     for entity in gpu_entities {
-        let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+        let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
             continue;
         };
         if emitter.backend != ParticleBackend::Gpu || emitter.state() == EmitterState::Stopped {
@@ -377,7 +377,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
     for &i in &gpu_confirmed {
         let p = &pending[i];
         let step = {
-            let Some(emitter) = world.get_component_mut::<ParticleEmitter>(p.entity) else {
+            let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(p.entity) else {
                 continue;
             };
             emitter.gpu_spawn_step(&p.effect, dt, p.world_pos, None, true, budget.as_mut())
@@ -433,7 +433,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
 /// skipped by this system entirely.
 fn apply_cpu_fallbacks(world: &mut World, entities: Vec<Entity>) {
     for entity in entities {
-        if let Some(emitter) = world.get_component_mut::<ParticleEmitter>(entity) {
+        if let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(entity) {
             emitter.backend = ParticleBackend::Cpu;
         }
     }

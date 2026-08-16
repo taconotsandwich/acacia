@@ -41,7 +41,7 @@ internal enum ManagedComponentKind : uint
     Decal3D = 28,
     SkinnedMeshRenderer3D = 29,
     BillboardRenderer3D = 30,
-    ParticleEmitter = 31,
+    ParticleSystem3D = 31,
     SpriteRenderer2D = 32,
     Transform3D = 33,
     Camera2D = 34,
@@ -69,7 +69,7 @@ internal enum ManagedComponentKind : uint
     NavMeshAgent3D = 56,
     NavMeshSurface3D = 57,
     NavMeshObstacle3D = 58,
-    ParticleEmitter2D = 59,
+    ParticleSystem2D = 59,
     ParticleSystemRenderer3D = 60,
     Tilemap = 61,
     NavMeshAgent2D = 62,
@@ -209,7 +209,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-        RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);
+        RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
@@ -289,7 +289,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-        RegisterNativeKind<global::Acacia.Engine.Particles2D.ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
+        RegisterNativeKind<global::Acacia.Engine.Particles2D.ParticleSystem2D>(ManagedComponentKind.ParticleSystem2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
@@ -453,7 +453,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.BillboardRenderer3D => new global::Acacia.Engine.Rendering3D.BillboardRenderer3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-            ManagedComponentKind.ParticleEmitter => new global::Acacia.Engine.Particles3D.ParticleSystem3D(entityRef),
+            ManagedComponentKind.ParticleSystem3D => new global::Acacia.Engine.Particles3D.ParticleSystem3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
             ManagedComponentKind.SpriteRenderer2D => new global::Acacia.Engine.Rendering2D.SpriteRenderer2D(entityRef),
@@ -533,7 +533,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.NavMeshObstacle3D => new global::Acacia.Engine.Navigation3D.NavMeshObstacle3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-            ManagedComponentKind.ParticleEmitter2D => new global::Acacia.Engine.Particles2D.ParticleSystem2D(entityRef),
+            ManagedComponentKind.ParticleSystem2D => new global::Acacia.Engine.Particles2D.ParticleSystem2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
             ManagedComponentKind.ParticleSystemRenderer3D => new global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D(entityRef),

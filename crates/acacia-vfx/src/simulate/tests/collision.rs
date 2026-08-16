@@ -80,8 +80,8 @@ fn colliding_effect(velocity: f32, collision: CollisionConfig) -> ParticleEffect
 
 /// Spawn one particle at `+Y` moving straight down at `speed`, then step it far
 /// enough to cross the `y = 0` plane. Returns the emitter after the step.
-fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> ParticleEmitter {
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+fn drop_onto_plane(effect: &ParticleEffect, provider: &dyn CollisionProvider) -> ParticleSystem3D {
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     // The point shape emits along a random unit direction, so aim the particle
     // by rotating every spawned direction onto -Y.
@@ -136,7 +136,7 @@ fn zero_bounce_cancels_the_normal_component_and_keeps_the_slide() {
         },
     );
     let provider = PlaneProvider::new(Vec3::Y);
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     // Aim down and to the right: the +X half must survive the contact.
     let aim = |v: Vec3| Vec3::new(v.length(), -v.length(), 0.0);
@@ -406,7 +406,7 @@ fn a_ribbon_records_the_bounced_position() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn the_response_applies_to_two_dimensional_emitters() {
-    use crate::emitter::ParticleEmitter2D;
+    use crate::emitter::ParticleSystem2D;
 
     let effect = colliding_effect(
         2.0,
@@ -416,7 +416,7 @@ fn the_response_applies_to_two_dimensional_emitters() {
         },
     );
     let provider = PlaneProvider::new(Vec3::Y);
-    let mut emitter = ParticleEmitter2D::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 100;
     let aim = |v: Vec2| Vec2::new(0.0, -v.length());
     emitter.simulate_step_with_collision(

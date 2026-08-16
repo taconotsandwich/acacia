@@ -3,7 +3,7 @@ using Acacia.Engine.Particles;
 namespace Acacia.Engine.Particles3D;
 
 /// <summary>
-/// A 3D particle emitter (the <c>acacia-vfx</c> <c>ParticleEmitter</c> component).
+/// A 3D particle emitter (the <c>acacia-vfx</c> <c>ParticleSystem3D</c> component).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -76,7 +76,7 @@ public sealed partial class ParticleSystem3D : Component3D
         {
             uint count = ReadData().MaxParticles;
             if (count > int.MaxValue)
-                throw new InvalidOperationException("Native ParticleEmitter returned a MaxParticles value outside the managed range.");
+                throw new InvalidOperationException("Native ParticleSystem3D returned a MaxParticles value outside the managed range.");
             return (int)count;
         }
         set
@@ -151,7 +151,7 @@ public sealed partial class ParticleSystem3D : Component3D
                 uint count;
                 ThrowIfFailed(NativeMethods.acacia_particle_emitter_get_particle_count(Entity.Inner, (nint)(&count)));
                 if (count > int.MaxValue)
-                    throw new InvalidOperationException("Native ParticleEmitter returned a ParticleCount value outside the managed range.");
+                    throw new InvalidOperationException("Native ParticleSystem3D returned a ParticleCount value outside the managed range.");
                 return (int)count;
             }
         }
@@ -202,7 +202,7 @@ public sealed partial class ParticleSystem3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleEmitter call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleSystem3D call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -210,6 +210,6 @@ public sealed partial class ParticleSystem3D : Component3D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native ParticleEmitter {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native ParticleSystem3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

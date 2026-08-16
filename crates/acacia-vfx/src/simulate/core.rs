@@ -7,7 +7,7 @@
 /// (`ParticleSystem::update`) used — which keeps a recovered hitch to at most
 /// one second of catch-up rather than an unbounded jump.
 ///
-/// `pub(crate)` so the GPU spawn path (`ParticleEmitter::gpu_spawn_step`) applies
+/// `pub(crate)` so the GPU spawn path (`ParticleSystem3D::gpu_spawn_step`) applies
 /// the same finite-check + clamp + skip-on-`dt<=0` guard, keeping the GPU spawn
 /// timeline identical to the CPU one (and making the first dt==0 frame a no-op so
 /// a `time:0` burst fires exactly once).

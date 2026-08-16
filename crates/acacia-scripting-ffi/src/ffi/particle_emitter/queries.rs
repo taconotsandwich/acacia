@@ -1,10 +1,10 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_component_or_report;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-#[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleEmitter;
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleEmitter2D;
+use acacia_vfx::emitter::ParticleSystem2D;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_vfx::emitter::ParticleSystem3D;
 
 /// # Safety
 ///
@@ -21,10 +21,14 @@ pub unsafe extern "C" fn acacia_particle_emitter_is_playing(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
-        unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
-        StatusCode::Ok
-    })
+    read_component_or_report::<ParticleSystem3D, _>(
+        e,
+        "entity has no ParticleSystem3D",
+        |emitter| {
+            unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
+            StatusCode::Ok
+        },
+    )
     .unwrap_or_else(|status| status)
 }
 
@@ -43,9 +47,9 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_is_playing(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter2D, _>(
+    read_component_or_report::<ParticleSystem2D, _>(
         e,
-        "entity has no ParticleEmitter2D",
+        "entity has no ParticleSystem2D",
         |emitter| {
             unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
             StatusCode::Ok
@@ -69,10 +73,14 @@ pub unsafe extern "C" fn acacia_particle_emitter_get_particle_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
-        unsafe { *out_count = emitter.particle_count() };
-        StatusCode::Ok
-    })
+    read_component_or_report::<ParticleSystem3D, _>(
+        e,
+        "entity has no ParticleSystem3D",
+        |emitter| {
+            unsafe { *out_count = emitter.particle_count() };
+            StatusCode::Ok
+        },
+    )
     .unwrap_or_else(|status| status)
 }
 
@@ -91,9 +99,9 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_get_particle_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter2D, _>(
+    read_component_or_report::<ParticleSystem2D, _>(
         e,
-        "entity has no ParticleEmitter2D",
+        "entity has no ParticleSystem2D",
         |emitter| {
             unsafe { *out_count = emitter.particle_count() };
             StatusCode::Ok

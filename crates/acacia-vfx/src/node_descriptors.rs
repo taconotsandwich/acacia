@@ -36,10 +36,10 @@ macro_rules! enum_field {
     };
 }
 
-#[cfg(feature = "particles3d")]
-use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
 
 /// Register node descriptors for both particle emitter components.
 ///
@@ -54,29 +54,29 @@ pub fn register_emitter_descriptors(registry: &mut NodeComponentRegistry) {
     register_particle_emitter_2d_descriptor(registry);
 }
 
-/// Register the [`ParticleEmitter`] (3D) node descriptor under the key
+/// Register the [`ParticleSystem3D`] (3D) node descriptor under the key
 /// `acacia.particles3d.ParticleSystem3D`.
 #[cfg(feature = "particles3d")]
 pub fn register_particle_emitter_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("ParticleEmitter").is_some() {
+    if registry.get_by_name("ParticleSystem3D").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<ParticleEmitter>(
-        "ParticleEmitter",
-        vfx_descriptor("ParticleEmitter", "Particle Emitter", emitter_fields()),
+    registry.register_with_default_component_descriptor::<ParticleSystem3D>(
+        "ParticleSystem3D",
+        vfx_descriptor("ParticleSystem3D", "Particle Emitter", emitter_fields()),
     );
 }
 
-/// Register the [`ParticleEmitter2D`] node descriptor under the key
+/// Register the [`ParticleSystem2D`] node descriptor under the key
 /// `acacia.particles2d.ParticleSystem2D`.
 #[cfg(feature = "particles2d")]
 pub fn register_particle_emitter_2d_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("ParticleEmitter2D").is_some() {
+    if registry.get_by_name("ParticleSystem2D").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<ParticleEmitter2D>(
-        "ParticleEmitter2D",
-        vfx_descriptor("ParticleEmitter2D", "Particle Emitter 2D", emitter_fields()),
+    registry.register_with_default_component_descriptor::<ParticleSystem2D>(
+        "ParticleSystem2D",
+        vfx_descriptor("ParticleSystem2D", "Particle Emitter 2D", emitter_fields()),
     );
 }
 
@@ -100,7 +100,7 @@ fn vfx_descriptor(
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
     // A particle emitter spawns into world space, so it requires a node of its
-    // dimension. `ParticleEmitter` is 3D; `ParticleEmitter2D` is 2D.
+    // dimension. `ParticleSystem3D` is 3D; `ParticleSystem2D` is 2D.
     let dimension = if name.ends_with("2D") {
         desc::ComponentDimension::Requires2D
     } else {
@@ -170,11 +170,11 @@ mod tests {
         let d3 = registry
             .get_by_descriptor_key(&key_3d)
             .expect("3D emitter descriptor resolves by acacia.particles3d.ParticleSystem3D");
-        assert_eq!(d3.name, "ParticleEmitter");
+        assert_eq!(d3.name, "ParticleSystem3D");
         let d2 = registry
             .get_by_descriptor_key(&key_2d)
             .expect("2D emitter descriptor resolves by acacia.particles2d.ParticleSystem2D");
-        assert_eq!(d2.name, "ParticleEmitter2D");
+        assert_eq!(d2.name, "ParticleSystem2D");
     }
 
     #[test]
@@ -182,7 +182,7 @@ mod tests {
         let mut registry = NodeComponentRegistry::new();
         register_emitter_descriptors(&mut registry);
 
-        let descriptor = registry.get_by_name("ParticleEmitter").unwrap();
+        let descriptor = registry.get_by_name("ParticleSystem3D").unwrap();
         let names: Vec<&str> = descriptor
             .component_descriptor
             .fields
@@ -203,7 +203,7 @@ mod tests {
         register_emitter_descriptors(&mut registry);
         // Re-running must not panic or duplicate.
         register_emitter_descriptors(&mut registry);
-        assert!(registry.get_by_name("ParticleEmitter").is_some());
-        assert!(registry.get_by_name("ParticleEmitter2D").is_some());
+        assert!(registry.get_by_name("ParticleSystem3D").is_some());
+        assert!(registry.get_by_name("ParticleSystem2D").is_some());
     }
 }

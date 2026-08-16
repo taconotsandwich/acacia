@@ -29,7 +29,7 @@ pub struct VfxGpuRenderFeature;
 /// default 1x1 white — when the entity has no emitter component, its effect has
 /// not resolved, or the effect authored no texture.
 fn gpu_emitter_texture(world: &World, entity: Entity) -> Option<AssetId> {
-    let emitter = world.get_component::<ParticleEmitter>(entity)?;
+    let emitter = world.get_component::<ParticleSystem3D>(entity)?;
     resolve_effect_texture(world, emitter.effect)
 }
 

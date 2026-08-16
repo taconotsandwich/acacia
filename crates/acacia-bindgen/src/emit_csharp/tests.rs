@@ -310,14 +310,14 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 77
-            name = "ParticleEmitter"
+            name = "ParticleSystem3D"
             csharp_type = "ParticleSystem3D"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 78
-            name = "ParticleEmitter2D"
+            name = "ParticleSystem2D"
             csharp_type = "ParticleSystem2D"
             rust_probe = "false"
             csharp_bases = ["Component"]
@@ -365,10 +365,10 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleSystem2D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"

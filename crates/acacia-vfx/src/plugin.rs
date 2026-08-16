@@ -32,10 +32,10 @@ use acacia_node::NodeComponentRegistry;
 use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
-#[cfg(feature = "particles3d")]
-use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
 use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
@@ -70,10 +70,10 @@ impl Plugin for VfxPlugin {
         // Emitter component registration (mirrors acacia-render / acacia-render2d).
         #[cfg(feature = "particles3d")]
         app.world
-            .register_component::<ParticleEmitter>("ParticleEmitter");
+            .register_component::<ParticleSystem3D>("ParticleSystem3D");
         #[cfg(feature = "particles2d")]
         app.world
-            .register_component::<ParticleEmitter2D>("ParticleEmitter2D");
+            .register_component::<ParticleSystem2D>("ParticleSystem2D");
 
         // Node serialization descriptors so emitters resolve under their stable
         // keys (acacia.particles3d.ParticleSystem3D / acacia.particles2d.ParticleSystem2D) when
@@ -198,9 +198,9 @@ mod tests {
         assert!(app.world.get_resource::<AssetServer>().is_some());
         // Components are registered (spawning + adding them does not panic).
         let e = app.world.spawn();
-        app.world.add_component(e, ParticleEmitter::default());
-        app.world.add_component(e, ParticleEmitter2D::default());
-        assert!(app.world.get_component::<ParticleEmitter>(e).is_some());
+        app.world.add_component(e, ParticleSystem3D::default());
+        app.world.add_component(e, ParticleSystem2D::default());
+        assert!(app.world.get_component::<ParticleSystem3D>(e).is_some());
     }
 
     #[test]
@@ -249,14 +249,14 @@ mod tests {
         let key = DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap();
         let descriptor = registry
             .get_by_descriptor_key(&key)
-            .expect("ParticleEmitter resolves by acacia.particles3d.ParticleSystem3D");
-        assert_eq!(descriptor.name, "ParticleEmitter");
-        assert!(registry.get_by_name("ParticleEmitter2D").is_some());
+            .expect("ParticleSystem3D resolves by acacia.particles3d.ParticleSystem3D");
+        assert_eq!(descriptor.name, "ParticleSystem3D");
+        assert!(registry.get_by_name("ParticleSystem2D").is_some());
     }
 
     #[test]
     fn plugin_emitter_node_round_trip_preserves_authored_fields() {
-        // A ParticleEmitter saved to a node file and loaded back must preserve
+        // A ParticleSystem3D saved to a node file and loaded back must preserve
         // its authored fields, and `auto_play = false` must rebuild a non-playing
         // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
         // shadow (mirrors acacia-render's node round-trip test).
@@ -279,7 +279,7 @@ mod tests {
         app.world.add_component(entity, NodeDimension::D3);
         app.world
             .add_component(entity, LocalTransform3D::identity());
-        let mut emitter = ParticleEmitter::from_ref(AssetRef::new(effect));
+        let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(effect));
         emitter.backend = ParticleBackend::Gpu;
         emitter.seed = 1234;
         emitter.max_particles = 777;
@@ -313,7 +313,7 @@ mod tests {
 
         let parsed = loaded_app
             .world
-            .get_component::<ParticleEmitter>(loaded)
+            .get_component::<ParticleSystem3D>(loaded)
             .expect("emitter should load");
         assert_eq!(parsed.effect.id(), effect);
         assert_eq!(parsed.backend, ParticleBackend::Gpu);

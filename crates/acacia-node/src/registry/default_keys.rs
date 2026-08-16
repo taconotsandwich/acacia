@@ -22,10 +22,8 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "SkinnedMeshRenderer3D" => "acacia.render3d.SkinnedMeshRenderer3D".to_string(),
         "BillboardRenderer3D" => "acacia.render3d.BillboardRenderer3D".to_string(),
         "Decal3D" => "acacia.render3d.Decal3D".to_string(),
-        "ParticleSystem3D" | "ParticleEmitter" => "acacia.particles3d.ParticleSystem3D".to_string(),
-        "ParticleSystem2D" | "ParticleEmitter2D" => {
-            "acacia.particles2d.ParticleSystem2D".to_string()
-        }
+        "ParticleSystem3D" => "acacia.particles3d.ParticleSystem3D".to_string(),
+        "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D".to_string(),
         "DirectionalLight3D" => "acacia.render3d.DirectionalLight3D".to_string(),
         "PointLight3D" => "acacia.render3d.PointLight3D".to_string(),
         "SpotLight3D" => "acacia.render3d.SpotLight3D".to_string(),

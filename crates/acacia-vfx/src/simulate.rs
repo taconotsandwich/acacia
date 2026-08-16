@@ -67,10 +67,10 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::{ParticleEffect, RenderMode};
-#[cfg(feature = "particles3d")]
-use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
 use crate::emitter::{EmitterState, ParticleBackend};
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,

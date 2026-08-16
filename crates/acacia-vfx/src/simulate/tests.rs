@@ -2,12 +2,12 @@
 mod tests {
     use super::*;
     use crate::effect::{Burst, EmitterShapeDesc, ModifierDesc};
-    use crate::emitter::ParticleEmitter;
+    use crate::emitter::ParticleSystem3D;
     use acacia_core::{AssetId, Entity};
     use acacia_loader::Handle;
 
     /// Step the helper directly via the emitter's `simulate_step` (no World).
-    fn step_3d(emitter: &mut ParticleEmitter, effect: &ParticleEffect, dt: f32, pos: Vec3) {
+    fn step_3d(emitter: &mut ParticleSystem3D, effect: &ParticleEffect, dt: f32, pos: Vec3) {
         emitter.simulate_step(effect, dt, pos, |v| v);
     }
 

@@ -2,7 +2,7 @@ use super::*;
 use acacia_core::AssetId;
 
 use crate::effect::{Burst, EmitterShapeDesc, SubEmitterEventDesc};
-use crate::emitter::{ParticleBackend, ParticleEmitter};
+use crate::emitter::{ParticleBackend, ParticleSystem3D};
 use crate::events::CollisionProvider;
 
 const STEP: f32 = 0.016;
@@ -79,7 +79,7 @@ fn birth_trigger_releases_child_particles_at_the_birth_site() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     assert_eq!(emitter.particle_count(), 2, "parent burst spawned");
@@ -109,7 +109,7 @@ fn death_trigger_releases_children_without_publishing_death_events() {
     parent.lifetime_range = (0.001, 0.001);
     assert!(!parent.events.death, "death events stay opt-in");
     let child = child_effect();
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     assert_eq!(emitter.particle_count(), 0, "both parent particles expired");
@@ -134,7 +134,7 @@ fn collision_trigger_releases_children_at_the_contact_point() {
         normal: Vec3::X,
     };
     let provider: &dyn CollisionProvider = &hit;
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step_with_collision(
         &parent,
@@ -170,7 +170,7 @@ fn one_effect_can_author_several_children_on_different_events() {
     );
     parent.lifetime_range = (0.001, 0.001);
     let child = child_effect();
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     emitter.simulate_sub_emitters(&parent, &[Some(&child), Some(&child)], STEP);
@@ -189,7 +189,7 @@ fn released_children_are_capped_by_the_child_effects_max_particles() {
     let parent = parent_effect(4, vec![sub(SubEmitterEventDesc::Birth, child_id, 10)]);
     let mut child = child_effect();
     child.max_particles = 7;
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
@@ -207,7 +207,7 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
     // A child that outlives one step but not two.
     child.lifetime_range = (0.02, 0.02);
     child.speed_range = (2.0, 2.0);
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
@@ -233,7 +233,7 @@ fn released_children_keep_simulating_after_the_parent_particle_is_gone() {
 fn an_unresolved_child_effect_releases_nothing() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     // Still loading: one authored entry, no resolved effect.
@@ -250,7 +250,7 @@ fn a_gpu_backed_emitter_releases_nothing_on_the_cpu() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     // Capture births on the CPU, then hand the emitter to the GPU backend.
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
@@ -265,7 +265,7 @@ fn stopping_the_emitter_clears_released_children() {
     let child_id = child_ref();
     let parent = parent_effect(2, vec![sub(SubEmitterEventDesc::Birth, child_id, 3)]);
     let child = child_effect();
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
@@ -279,7 +279,7 @@ fn stopping_the_emitter_clears_released_children() {
 #[test]
 fn an_effect_without_sub_emitters_captures_nothing() {
     let parent = parent_effect(2, Vec::new());
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
 
@@ -304,7 +304,7 @@ fn a_childs_own_sub_emitters_are_not_released() {
     let mut child = child_effect();
     // The child authors children of its own; the chain stops before them.
     child.sub_emitters = vec![sub(SubEmitterEventDesc::Birth, grandchild_id, 5)];
-    let mut emitter = ParticleEmitter::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem3D::from_ref(AssetRef::nil());
 
     emitter.simulate_step(&parent, STEP, ORIGIN, |v| v);
     emitter.simulate_sub_emitters(&parent, &[Some(&child)], STEP);
@@ -328,13 +328,13 @@ fn a_childs_own_sub_emitters_are_not_released() {
 #[cfg(feature = "particles2d")]
 #[test]
 fn a_2d_emitter_releases_children_the_same_way() {
-    use crate::emitter::ParticleEmitter2D;
+    use crate::emitter::ParticleSystem2D;
     use glam::Vec2;
 
     let child_id = child_ref();
     let parent = parent_effect(3, vec![sub(SubEmitterEventDesc::Birth, child_id, 2)]);
     let child = child_effect();
-    let mut emitter = ParticleEmitter2D::from_ref(AssetRef::nil());
+    let mut emitter = ParticleSystem2D::from_ref(AssetRef::nil());
     let origin = Vec2::new(4.0, -1.0);
 
     emitter.simulate_step(&parent, STEP, origin, |v| v);

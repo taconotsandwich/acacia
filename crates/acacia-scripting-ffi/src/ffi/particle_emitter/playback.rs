@@ -1,32 +1,36 @@
 use acacia_scripting_core::ffi::access::write_component_or_report;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-#[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleEmitter;
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleEmitter2D;
+use acacia_vfx::emitter::ParticleSystem2D;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_vfx::emitter::ParticleSystem3D;
 
 #[cfg(feature = "acacia-particles3d")]
 fn with_emitter_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut ParticleEmitter),
+    F: FnOnce(&mut ParticleSystem3D),
 {
     let e = acacia_core::Entity::from(entity);
-    write_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
-        f(emitter);
-        StatusCode::Ok
-    })
+    write_component_or_report::<ParticleSystem3D, _>(
+        e,
+        "entity has no ParticleSystem3D",
+        |emitter| {
+            f(emitter);
+            StatusCode::Ok
+        },
+    )
     .unwrap_or_else(|status| status)
 }
 
 #[cfg(feature = "acacia-particles2d")]
 fn with_emitter2d_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
-    F: FnOnce(&mut ParticleEmitter2D),
+    F: FnOnce(&mut ParticleSystem2D),
 {
     let e = acacia_core::Entity::from(entity);
-    write_component_or_report::<ParticleEmitter2D, _>(
+    write_component_or_report::<ParticleSystem2D, _>(
         e,
-        "entity has no ParticleEmitter2D",
+        "entity has no ParticleSystem2D",
         |emitter| {
             f(emitter);
             StatusCode::Ok

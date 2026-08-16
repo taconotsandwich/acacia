@@ -3,7 +3,7 @@ using Acacia.Engine.Particles;
 namespace Acacia.Engine.Particles2D;
 
 /// <summary>
-/// A 2D particle emitter (the <c>acacia-vfx</c> <c>ParticleEmitter2D</c> component).
+/// A 2D particle emitter (the <c>acacia-vfx</c> <c>ParticleSystem2D</c> component).
 /// </summary>
 /// <remarks>
 /// Emitter behavior lives on the referenced <see cref="ParticleEffect"/> asset;
@@ -72,7 +72,7 @@ public sealed partial class ParticleSystem2D : Component2D
         {
             uint count = ReadData().MaxParticles;
             if (count > int.MaxValue)
-                throw new InvalidOperationException("Native ParticleEmitter2D returned a MaxParticles value outside the managed range.");
+                throw new InvalidOperationException("Native ParticleSystem2D returned a MaxParticles value outside the managed range.");
             return (int)count;
         }
         set
@@ -147,7 +147,7 @@ public sealed partial class ParticleSystem2D : Component2D
                 uint count;
                 ThrowIfFailed(NativeMethods.acacia_particle_emitter_2d_get_particle_count(Entity.Inner, (nint)(&count)));
                 if (count > int.MaxValue)
-                    throw new InvalidOperationException("Native ParticleEmitter2D returned a ParticleCount value outside the managed range.");
+                    throw new InvalidOperationException("Native ParticleSystem2D returned a ParticleCount value outside the managed range.");
                 return (int)count;
             }
         }
@@ -198,7 +198,7 @@ public sealed partial class ParticleSystem2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleEmitter2D call failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleSystem2D call failed", status));
     }
 
     private static bool ReadBoolByte(byte value, string propertyName) => value switch
@@ -206,6 +206,6 @@ public sealed partial class ParticleSystem2D : Component2D
         0 => false,
         1 => true,
         _ => throw new InvalidOperationException(
-            NativeErrors.Describe($"Native ParticleEmitter2D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+            NativeErrors.Describe($"Native ParticleSystem2D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
     };
 }

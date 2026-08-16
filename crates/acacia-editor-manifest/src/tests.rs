@@ -53,8 +53,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
         .collect();
 
     for expected in [
-        "ParticleEmitter",
-        "ParticleEmitter2D",
+        "ParticleSystem3D",
+        "ParticleSystem2D",
         "Terrain",
         "Cloth3D",
         "NavMeshSurface3D",
@@ -257,13 +257,13 @@ fn builtin_manifest_carries_component_dimensions() {
         ("Camera2D", ComponentDimension::Requires2D),
         ("Rigidbody2D", ComponentDimension::Requires2D),
         ("PointLight2D", ComponentDimension::Requires2D),
-        ("ParticleEmitter2D", ComponentDimension::Requires2D),
+        ("ParticleSystem2D", ComponentDimension::Requires2D),
         // 3D renderers / physics / lights require a 3D node.
         ("MeshRenderer3D", ComponentDimension::Requires3D),
         ("Camera3D", ComponentDimension::Requires3D),
         ("DirectionalLight3D", ComponentDimension::Requires3D),
         ("Rigidbody3D", ComponentDimension::Requires3D),
-        ("ParticleEmitter", ComponentDimension::Requires3D),
+        ("ParticleSystem3D", ComponentDimension::Requires3D),
         ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
@@ -389,7 +389,7 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
         (
-            "ParticleEmitter2D",
+            "ParticleSystem2D",
             "acacia.particles2d.ParticleSystem2D",
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
