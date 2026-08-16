@@ -10,7 +10,7 @@
 use std::any::TypeId;
 use std::sync::Arc;
 
-use acacia_ecs::{Access, Event, Resource, UnsafeWorldCell, World};
+use acacia_ecs::{Access, Event, Resource, World, WorldAccess};
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::{ScriptCtx, ScriptSeams};
@@ -180,19 +180,20 @@ fn event_seam_is_looked_up_at_most_once_per_type() {
 /// `world` and `access` must outlive the returned context.
 unsafe fn declared_ctx(world: &mut World, access: &Access, seams: &ScriptSeams) -> ScriptCtx {
     let entity = world.spawn();
-    let cell = unsafe { UnsafeWorldCell::new_raw(world as *mut World) };
     unsafe {
-        ScriptCtx::new_declared(
-            entity,
-            0.0,
-            0.0,
-            0.0,
-            cell,
-            access,
-            seams,
-            "test_game::Reader",
-            Callback::Update,
-        )
+        WorldAccess::with_raw(world as *mut World, |cell| {
+            ScriptCtx::new_declared(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                cell,
+                access,
+                seams,
+                "test_game::Reader",
+                Callback::Update,
+            )
+        })
     }
 }
 

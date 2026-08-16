@@ -14,6 +14,8 @@ fn setup_node_world() -> World {
     world
 }
 
+struct UnclonableNodeComponent;
+
 /// Create a 3D node through the FFI export under test, asserting it succeeds.
 fn create_3d_node_ffi() -> FfiEntity {
     acacia_node_create_with_dimension(acacia_node::NodeDimension::D3.as_u8())
@@ -25,7 +27,7 @@ fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
     world.set_parent(child, root);
 
     let node_id = uuid::Uuid::new_v4();
-    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
     world.add_component(root, LoadedNodeOwner(node_id));
     world.add_component(child, LoadedNodeOwner(node_id));
     world
@@ -385,6 +387,46 @@ fn node_clone_strips_loaded_owner_from_clone() {
     assert!(world
         .get_component::<LoadedNodeOwner>(cloned_child)
         .is_none());
+}
+
+#[test]
+fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
+    let mut world = setup_node_world();
+    world.register_component::<UnclonableNodeComponent>("UnclonableNodeComponent");
+    let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+    world.add_component(child, UnclonableNodeComponent);
+    world.set_parent(child, source);
+    let before_entities = world.all_entities().collect::<Vec<_>>();
+    let before_epoch = world.structural_epoch();
+    assert!(set_world_ptr(&mut world as *mut World));
+
+    let mut out = FfiEntity(0);
+    let status = unsafe {
+        acacia_node_clone(
+            FfiEntity::from(source),
+            FfiEntity(0),
+            0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0,
+            &mut out as *mut FfiEntity,
+        )
+    };
+    let error = acacia_scripting_core::error_buffer::peek_last_error();
+    clear_world_ptr();
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(out, FfiEntity(0));
+    assert!(error.contains("UnclonableNodeComponent"));
+    assert!(error.contains("World::register_clonable_component"));
+    assert_eq!(world.all_entities().collect::<Vec<_>>(), before_entities);
+    assert_eq!(world.structural_epoch(), before_epoch);
 }
 
 fn clone_under(source: FfiEntity, parent: FfiEntity) -> (StatusCode, FfiEntity) {

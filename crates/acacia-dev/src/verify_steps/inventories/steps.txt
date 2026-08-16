@@ -657,6 +657,17 @@ warnings::tests::warning_inventories_partition_the_workspace
 acceptance_artifacts::tests::artifact_commands_reject_positional_arguments
 acceptance_artifacts::tests::locked_wasm_bindgen_requires_one_exact_version
 acceptance_catalog::tests::complete_catalog_command_requires_every_exact_path_once_and_in_order
+bench::baseline::comparison::tests::spread_above_regression_threshold_but_within_bound_is_gated
+bench::baseline::comparison::tests::spread_exclusion_does_not_prevent_another_case_from_being_gated
+bench::baseline::tests::confidence_interval_half_width_is_percentage_of_median
+bench::baseline::tests::criterion_estimates_are_indexed_by_leaf_basename
+bench::baseline::tests::delta_percentage_is_negative_for_an_improvement
+bench::baseline::tests::missing_case_errors_name_the_case_and_recovery
+bench::baseline::tests::old_schemas_tell_user_to_rerecord
+bench::baseline::tests::one_measurement_has_zero_spread
+bench::baseline::tests::record_merges_with_an_existing_baseline
+bench::baseline::tests::repeated_measurements_select_the_minimum_and_compute_spread
+bench::baseline::tests::threshold_boundary_is_not_a_regression
 bench::bundle_size::comparison::tests::comparison_emits_deterministic_byte_and_percent_deltas
 bench::bundle_size::comparison::tests::comparison_rejects_ambiguous_and_malformed_inputs
 bench::bundle_size::comparison::tests::percent_delta_handles_new_and_removed_rows
@@ -681,6 +692,7 @@ bench::bundle_size::tests::retained_workdir_must_be_new_and_absolute
 bench::bundle_size::tests::validate_cases_rejects_registry_drift
 bench::options::tests::help_flags_short_circuit_benchmark_parsing
 bench::options::tests::parses_set_and_unavailability_constraints
+bench::options::tests::repeat_requires_a_baseline_and_is_bounded
 bench::registry::managed_discovery::tests::managed_cases_reject_hidden_parameter_expansion
 bench::registry::managed_discovery::tests::managed_sample_contract_requires_exact_retained_seed_inputs
 bench::registry::managed_discovery::tests::repository_discovery_rejects_unregistered_sources_projects_and_cases

@@ -20,13 +20,13 @@ use std::collections::HashSet;
 
 use acacia_app::{App, Plugin};
 use acacia_core::ComponentTypeId;
-use acacia_ecs::{Phase, World};
+use acacia_ecs::{Phase, Resource, World};
 
 use crate::authority::baseline::ValidationBaseline;
 use crate::authority::defaults::register_default_validators;
 use crate::authority::owner::{NetworkAuthorityScope, NetworkOwner};
 use crate::authority::validator::{
-    ValidationRunResult, ValidationStats, ValidatorContext, ValidatorRegistry,
+    ValidationRunResult, ValidationStats, ValidatorContext, ValidatorRegistry, ValidatorRunFn,
 };
 use crate::core::net::ConnectionId;
 
@@ -37,6 +37,14 @@ pub const NET_VALIDATE_SET: &str = "net_validate";
 
 /// Default authority tick dt when no `Time` resource is registered. 60Hz.
 const DEFAULT_DT: f32 = 1.0 / 60.0;
+
+#[derive(Default)]
+struct ValidationScratch {
+    owned: Vec<(acacia_core::Entity, ConnectionId)>,
+    runners: Vec<(ComponentTypeId, ValidatorRunFn)>,
+}
+
+impl Resource for ValidationScratch {}
 
 /// Engine plugin that installs the authority pipeline.
 ///
@@ -125,7 +133,7 @@ impl Plugin for AuthorityPlugin {
             app.add_resource(ValidationStats::default());
         }
 
-        // Component registrations. Without these, `World::iter_component_by_id`
+        // Component registrations. Without these, `World::iter_component`
         // for `NetworkOwner` returns nothing.
         app.world.register_component::<NetworkOwner>("NetworkOwner");
         app.world
@@ -190,11 +198,8 @@ pub fn net_authority_handle_disconnect(world: &mut World) {
     }
     let lost_set: std::collections::HashSet<ConnectionId> = lost.into_iter().collect();
     // Snapshot the (entity, owner) tuples to avoid borrow-checker conflicts.
-    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
     let mut affected: Vec<acacia_core::Entity> = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
-        // SAFETY: pointer is valid for the lifetime of the shared world borrow.
-        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
+    for (entity, owner) in world.iter_component::<NetworkOwner>() {
         if lost_set.contains(&owner.0) {
             affected.push(entity);
         }
@@ -223,22 +228,23 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         passes: 1,
         ..ValidationStats::default()
     };
+    let mut scratch = world
+        .resources_mut()
+        .remove::<ValidationScratch>()
+        .unwrap_or_default();
 
     // Step 1: collect (entity, owner) tuples up front. We cannot iterate
     // components AND mutate them in the same borrow, so we snapshot
     // entity identity into a buffer.
-    let owner_tid = ComponentTypeId::of::<NetworkOwner>();
-    let mut owned: Vec<(acacia_core::Entity, ConnectionId)> = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(owner_tid) {
-        // Safety: the world has registered NetworkOwner as a component;
-        // each column row points to a valid `NetworkOwner` for the
-        // duration of the shared borrow on world.
-        let owner: &NetworkOwner = unsafe { &*(ptr as *const NetworkOwner) };
-        owned.push((entity, owner.0));
-    }
-    pass_stats.owned_entities_seen = owned.len() as u64;
-    if owned.is_empty() {
-        merge_validation_stats(world, pass_stats);
+    scratch.owned.clear();
+    scratch.owned.extend(
+        world
+            .iter_component::<NetworkOwner>()
+            .map(|(entity, owner)| (entity, owner.0)),
+    );
+    pass_stats.owned_entities_seen = scratch.owned.len() as u64;
+    if scratch.owned.is_empty() {
+        finish_validation_pass(world, scratch, pass_stats);
         return;
     }
 
@@ -246,22 +252,22 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
     // cheap to clone. We deduplicate by ComponentTypeId so a single
     // (entity, T) tuple is validated once per tick even if the registry
     // receives duplicates (shouldn't happen, but defensive).
-    let runners = {
+    scratch.runners.clear();
+    {
         let reg = world.resource::<ValidatorRegistry>();
         let mut seen = HashSet::new();
-        reg.runners
-            .iter()
-            .filter_map(|(cid, runner)| {
+        scratch
+            .runners
+            .extend(reg.runners.iter().filter_map(|(cid, runner)| {
                 if seen.insert(*cid) {
                     Some((*cid, runner.clone()))
                 } else {
                     None
                 }
-            })
-            .collect::<Vec<_>>()
-    };
-    if runners.is_empty() {
-        merge_validation_stats(world, pass_stats);
+            }));
+    }
+    if scratch.runners.is_empty() {
+        finish_validation_pass(world, scratch, pass_stats);
         return;
     }
 
@@ -278,7 +284,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         .resources_mut()
         .remove::<ValidationBaseline>()
         .unwrap_or_default();
-    for (entity, owner) in owned.iter().copied() {
+    for (entity, owner) in scratch.owned.iter().copied() {
         let ctx = ValidatorContext {
             dt,
             max_speed,
@@ -287,7 +293,7 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
             owner,
             baseline: &baseline,
         };
-        for (_cid, runner) in runners.iter() {
+        for (_cid, runner) in scratch.runners.iter() {
             pass_stats.validator_invocations += 1;
             match runner(world, entity, &ctx) {
                 ValidationRunResult::MissingComponent => pass_stats.missing_components += 1,
@@ -299,6 +305,15 @@ fn run_validation(world: &mut World, dt: f32, max_speed: f32, max_velocity: f32,
         }
     }
     world.resources_mut().insert(baseline);
+    finish_validation_pass(world, scratch, pass_stats);
+}
+
+fn finish_validation_pass(
+    world: &mut World,
+    scratch: ValidationScratch,
+    pass_stats: ValidationStats,
+) {
+    world.resources_mut().insert(scratch);
     merge_validation_stats(world, pass_stats);
 }
 

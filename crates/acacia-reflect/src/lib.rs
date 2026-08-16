@@ -1,6 +1,6 @@
 pub mod component;
 
 pub use component::{
-    ComponentInfo, ComponentRegistry, ComponentTypeId, RemovalPolicy, RequiredComponent,
-    TypedComponentTypeId,
+    CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, RemovalPolicy,
+    RequiredComponent, TypedComponentTypeId,
 };

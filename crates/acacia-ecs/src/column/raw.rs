@@ -1,12 +1,24 @@
+//! Storage for dynamically registered component columns.
+//!
+//! The allocation stays raw because its layout is known only at runtime, so
+//! safe Rust cannot express an allocation for a potentially over-aligned type.
+//! The registered clone and drop glue perform typed accesses that require the
+//! allocation to preserve that runtime alignment.
+
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
+use std::any::Any;
+use std::mem::MaybeUninit;
 use std::ptr::{self, NonNull};
+use std::slice;
+
+use acacia_core::{CloneFn, ComponentTypeId, DropFn};
+
+use super::{sealed, ComponentColumn};
 
 /// Type-erased, contiguous, properly-aligned growable array.
 ///
-/// `BlobVec` is the column storage backing archetype tables. It stores
-/// elements of a single type whose layout and drop glue are provided at
-/// construction time, allowing the ECS to work with components without
-/// monomorphising storage.
+/// Statically registered archetype and multi-instance columns use crate-private
+/// typed storage instead.
 ///
 /// # Safety invariants
 ///
@@ -19,46 +31,49 @@ use std::ptr::{self, NonNull};
 ///   multiple of `item_layout.align()`.
 /// - Elements at indices `0..len` are fully initialised and may have
 ///   `drop_fn` called on them.
-pub struct BlobVec {
+pub(crate) struct RawColumn {
+    type_id: ComponentTypeId,
     item_layout: Layout,
     item_stride: usize,
-    drop_fn: Option<unsafe fn(*mut u8)>,
-    /// Optional clone function. Given a pointer to a source value, writes a
-    /// clone of it to the destination pointer. Both pointers point to exactly
-    /// `item_layout.size()` bytes. Required for `clone_from()`.
-    clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+    drop_fn: Option<DropFn>,
+    /// Optional clone glue, called only through [`CloneFn::call`] on one
+    /// element's bytes. Required for `clone_from()`.
+    clone_fn: Option<CloneFn>,
     data: NonNull<u8>,
     capacity: usize,
     len: usize,
 }
 
-// SAFETY: BlobVec owns its allocation exclusively; no shared mutable access.
-unsafe impl Send for BlobVec {}
+// SAFETY: RawColumn exclusively owns its allocation. Every safe typed storage
+// path requires the represented type to be Send + 'static, while type-erased
+// registration and raw insertion carry the same obligation in their safety
+// contracts. Moving a RawColumn therefore moves only Send values.
+unsafe impl Send for RawColumn {}
 
-// SAFETY: Shared references to BlobVec only yield shared references to the
-// contained bytes; no interior mutability is exposed.
-unsafe impl Sync for BlobVec {}
+// SAFETY: Every safe typed storage path requires the represented type to be
+// Sync + 'static, while type-erased registration and raw insertion carry the same
+// obligation in their safety contracts. Shared methods expose no safe mutable
+// element access; dereferencing their raw pointers remains unsafe.
+unsafe impl Sync for RawColumn {}
 
-impl BlobVec {
-    /// Create a new, empty `BlobVec` for elements with the given `item_layout`,
+impl RawColumn {
+    /// Create a new, empty raw column for elements with the given `item_layout`,
     /// optional `drop_fn`, and optional `clone_fn`.
     ///
-    /// `drop_fn` must, when called with a pointer to a live element, drop that
-    /// element in place without deallocating the pointed-to memory.
-    ///
-    /// `clone_fn`, when provided, must copy a clone of the value at `src` into
-    /// the uninitialised memory at `dst`. Both pointers refer to exactly
-    /// `item_layout.size()` bytes.
-    pub fn new(
+    /// The glue carries `item_layout` and is called only through
+    /// [`DropFn::call`] / [`CloneFn::call`] on one element's bytes.
+    pub(crate) fn new(
+        type_id: ComponentTypeId,
         item_layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
     ) -> Self {
         let item_stride = item_layout.pad_to_align().size();
         if item_layout.size() == 0 {
             // ZST: use a properly aligned dangling pointer; capacity is
             // conceptually unbounded because pushes never allocate.
             Self {
+                type_id,
                 item_layout,
                 item_stride,
                 drop_fn,
@@ -71,6 +86,7 @@ impl BlobVec {
             }
         } else {
             Self {
+                type_id,
                 item_layout,
                 item_stride,
                 drop_fn,
@@ -82,55 +98,29 @@ impl BlobVec {
         }
     }
 
-    /// Return the stored `clone_fn`, if any.
-    #[inline]
-    pub fn clone_fn(&self) -> Option<unsafe fn(*const u8, *mut u8)> {
-        self.clone_fn
-    }
-
-    /// Produce a deep clone of this `BlobVec` by invoking `clone_fn` on every
+    /// Produce a deep clone of this column by invoking `clone_fn` on every
     /// element.
     ///
     /// # Panics
     ///
     /// Panics if `clone_fn` was not provided at construction time.
-    pub fn clone_from(&self) -> Self {
-        let clone_fn = self
-            .clone_fn
-            .expect("BlobVec::clone_from requires clone_fn to be set");
+    pub(crate) fn clone_from(&self) -> Self {
+        assert!(
+            self.clone_fn.is_some(),
+            "RawColumn::clone_from requires clone_fn to be set"
+        );
 
-        let mut new_vec = Self::new(self.item_layout, self.drop_fn, self.clone_fn);
-
-        if self.item_layout.size() == 0 {
-            for _ in 0..self.len {
-                // SAFETY: the dangling pointers are aligned for this ZST, and
-                // `clone_fn` owns any type-specific clone semantics.
-                unsafe {
-                    clone_fn(self.data.as_ptr(), new_vec.data.as_ptr());
-                }
-                new_vec.len += 1;
-            }
-            return new_vec;
-        }
-
+        let mut new_vec = Self::new(
+            self.type_id,
+            self.item_layout,
+            self.drop_fn.clone(),
+            self.clone_fn.clone(),
+        );
         for i in 0..self.len {
-            if new_vec.len == new_vec.capacity {
-                new_vec.grow(next_capacity(new_vec.capacity));
-            }
-            // SAFETY:
-            // - `src` points to a fully initialised element at index `i`.
-            // - `dst` points to uninitialised memory inside a live allocation
-            //   (capacity was just ensured above).
-            // - `clone_fn` is guaranteed by the caller (via construction) to
-            //   write a valid clone into `dst`.
-            unsafe {
-                let src = self.ptr_at(i);
-                let dst = new_vec.ptr_at_mut(new_vec.len);
-                clone_fn(src, dst);
-            }
-            new_vec.len += 1;
+            // SAFETY: Existing elements satisfy this vector's representation
+            // invariant, and the new vector carries the same valid metadata.
+            unsafe { new_vec.push_clone(self.ptr_at(i)) };
         }
-
         new_vec
     }
 
@@ -139,9 +129,15 @@ impl BlobVec {
     /// # Safety
     ///
     /// `ptr` must point to a valid, fully-initialised value whose type matches
-    /// the layout this `BlobVec` was constructed with. It must remain valid if
-    /// this call grows the allocation and must not point into this `BlobVec`.
-    pub unsafe fn push(&mut self, ptr: *const u8) {
+    /// the layout this column was constructed with. It must remain valid if
+    /// this call grows the allocation and must not point into this column.
+    /// The represented concrete type must be `Send + Sync + 'static`, and this
+    /// column's layout, drop function, and clone function must all be valid
+    /// for that same type and remain callable for every stored value's lifetime.
+    /// For a non-`Copy` representation, ownership transfers into this column;
+    /// the source must not be accessed or dropped after success or unwind and
+    /// must not alias another owned value.
+    pub(crate) unsafe fn push(&mut self, ptr: *const u8) {
         if self.item_layout.size() == 0 {
             // ZST: no data to copy, just record the presence.
             self.len += 1;
@@ -160,21 +156,77 @@ impl BlobVec {
         self.len += 1;
     }
 
+    /// Push an independently cloned element using this vector's `clone_fn`.
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must point to a valid, fully initialized value whose type matches
+    /// this vector's layout. It must remain valid if this call grows the
+    /// allocation and must not point into this column. The represented type
+    /// must be `Send + Sync + 'static`, and the layout, drop function, and clone
+    /// function must all be valid for it and remain callable for every stored
+    /// value's lifetime. The clone function must initialize one independently
+    /// owned value in its destination.
+    pub(crate) unsafe fn push_clone(&mut self, ptr: *const u8) {
+        assert!(
+            self.clone_fn.is_some(),
+            "RawColumn::push_clone requires clone_fn to be set"
+        );
+
+        if self.item_layout.size() == 0 {
+            let clone_fn = self
+                .clone_fn
+                .as_ref()
+                .expect("clone_fn presence was checked above");
+            // SAFETY: the caller provides one live, aligned source value and
+            // `data` is an aligned dangling pointer for the destination ZST.
+            unsafe {
+                clone_fn.call(
+                    slice::from_raw_parts(ptr, 0),
+                    slice::from_raw_parts_mut(self.data.as_ptr().cast::<MaybeUninit<u8>>(), 0),
+                )
+            };
+            self.len += 1;
+            return;
+        }
+
+        if self.len == self.capacity {
+            self.grow(next_capacity(self.capacity));
+        }
+
+        let dst = self.ptr_at_mut(self.len);
+        let clone_fn = self
+            .clone_fn
+            .as_ref()
+            .expect("clone_fn presence was checked above");
+        let size = self.item_layout.size();
+        // SAFETY: the caller provides one live, aligned source value; `dst` is
+        // fresh aligned storage for the same registered representation, and
+        // the source does not point into this column.
+        unsafe {
+            clone_fn.call(
+                slice::from_raw_parts(ptr, size),
+                slice::from_raw_parts_mut(dst.cast::<MaybeUninit<u8>>(), size),
+            )
+        };
+        self.len += 1;
+    }
+
     /// Remove the element at `index` by filling the gap with the last element,
     /// then dropping the removed value after it is outside the live range.
     ///
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn swap_remove(&mut self, index: usize) {
+    pub(crate) fn swap_remove(&mut self, index: usize) {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
             self.len -= 1;
-            if let Some(drop_fn) = self.drop_fn {
+            if let Some(drop_fn) = &self.drop_fn {
                 // SAFETY: `data` is an aligned dangling pointer for this ZST,
                 // and one logical element was just removed from the live range.
-                unsafe { drop_fn(self.data.as_ptr()) };
+                unsafe { drop_fn.call(slice::from_raw_parts_mut(self.data.as_ptr(), 0)) };
             }
             return;
         }
@@ -192,11 +244,12 @@ impl BlobVec {
         }
 
         self.len = last;
-        if let Some(drop_fn) = self.drop_fn {
-            let removed = self.ptr_at_mut(last);
+        let removed = self.ptr_at_mut(last);
+        if let Some(drop_fn) = &self.drop_fn {
+            let size = self.item_layout.size();
             // SAFETY: `removed` holds the removed value immediately beyond the
             // live range, so a panicking destructor cannot leave it live.
-            unsafe { drop_fn(removed) };
+            unsafe { drop_fn.call(slice::from_raw_parts_mut(removed, size)) };
         }
     }
 
@@ -207,7 +260,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn swap_remove_forget(&mut self, index: usize) {
+    pub(crate) fn swap_remove_forget(&mut self, index: usize) {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -235,7 +288,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn get(&self, index: usize) -> *const u8 {
+    pub(crate) fn get(&self, index: usize) -> *const u8 {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -251,7 +304,7 @@ impl BlobVec {
     /// # Panics
     ///
     /// Panics if `index >= self.len()`.
-    pub fn get_mut(&mut self, index: usize) -> *mut u8 {
+    pub(crate) fn get_mut(&mut self, index: usize) -> *mut u8 {
         assert!(index < self.len, "index out of bounds");
 
         if self.item_layout.size() == 0 {
@@ -263,31 +316,32 @@ impl BlobVec {
 
     /// Return the number of elements currently stored.
     #[inline]
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.len
     }
 
     /// Return `true` if no elements are stored.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// Return a raw pointer to the base of the contiguous data array.
     #[inline]
-    pub fn data_ptr(&self) -> *const u8 {
+    pub(crate) fn data_ptr(&self) -> *const u8 {
         self.data.as_ptr()
     }
 
     /// Return the byte size of a single element.
     #[inline]
-    pub fn item_size(&self) -> usize {
+    pub(crate) fn item_size(&self) -> usize {
         self.item_layout.size()
     }
 
     /// Return the padded byte stride between adjacent elements.
     #[inline]
-    pub fn item_stride(&self) -> usize {
+    #[cfg(test)]
+    pub(crate) fn item_stride(&self) -> usize {
         self.item_stride
     }
 
@@ -327,7 +381,7 @@ impl BlobVec {
     /// `realloc`, because `realloc` does not guarantee alignment for
     /// over-aligned types.
     fn grow(&mut self, new_capacity: usize) {
-        debug_assert!(self.item_layout.size() > 0, "grow called on ZST BlobVec");
+        debug_assert!(self.item_layout.size() > 0, "grow called on ZST RawColumn");
         debug_assert!(new_capacity > self.capacity);
 
         let new_layout = array_layout(self.item_layout, self.item_stride, new_capacity);
@@ -362,7 +416,76 @@ impl BlobVec {
     }
 }
 
-impl Drop for BlobVec {
+impl sealed::Sealed for RawColumn {}
+
+impl ComponentColumn for RawColumn {
+    fn component_type_id(&self) -> ComponentTypeId {
+        self.type_id
+    }
+
+    fn len(&self) -> usize {
+        RawColumn::len(self)
+    }
+
+    fn is_empty(&self) -> bool {
+        RawColumn::is_empty(self)
+    }
+
+    fn data_ptr(&self) -> *const u8 {
+        RawColumn::data_ptr(self)
+    }
+
+    fn item_size(&self) -> usize {
+        RawColumn::item_size(self)
+    }
+
+    fn get(&self, index: usize) -> *const u8 {
+        RawColumn::get(self, index)
+    }
+
+    fn get_mut(&mut self, index: usize) -> *mut u8 {
+        RawColumn::get_mut(self, index)
+    }
+
+    fn contains_element_ptr(&self, ptr: *const u8) -> bool {
+        RawColumn::contains_element_ptr(self, ptr)
+    }
+
+    fn swap_remove(&mut self, index: usize) {
+        RawColumn::swap_remove(self, index);
+    }
+
+    fn swap_remove_forget(&mut self, index: usize) {
+        RawColumn::swap_remove_forget(self, index);
+    }
+
+    fn move_to(&mut self, index: usize, destination: &mut dyn ComponentColumn) {
+        assert_eq!(
+            self.component_type_id(),
+            destination.component_type_id(),
+            "cannot move between component columns with different type ids"
+        );
+        let destination = destination
+            .as_any_mut()
+            .downcast_mut::<Self>()
+            .expect("matching raw component id resolved to a different column type");
+        let value = self.get(index);
+        // SAFETY: equal registered ids guarantee identical representation and
+        // glue; the source row is forgotten immediately after the push.
+        unsafe { destination.push(value) };
+        self.swap_remove_forget(index);
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+impl Drop for RawColumn {
     fn drop(&mut self) {
         let was_panicking = std::thread::panicking();
         let live_len = std::mem::replace(&mut self.len, 0);
@@ -370,14 +493,14 @@ impl Drop for BlobVec {
 
         // Remove every element from the live range before invoking user drop
         // glue, then complete the remaining drops even if one unwinds.
-        if let Some(drop_fn) = self.drop_fn {
+        if let Some(drop_fn) = self.drop_fn.take() {
             if self.item_layout.size() == 0 {
                 for _ in 0..live_len {
                     // SAFETY: `data` is an aligned dangling pointer for this
                     // ZST, and each removed logical element is dropped once.
                     let result =
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-                            drop_fn(self.data.as_ptr());
+                            drop_fn.call(slice::from_raw_parts_mut(self.data.as_ptr(), 0));
                         }));
                     if first_panic.is_none() {
                         first_panic = result.err();
@@ -386,11 +509,12 @@ impl Drop for BlobVec {
             } else {
                 for i in 0..live_len {
                     let ptr = self.ptr_at_mut(i);
+                    let size = self.item_layout.size();
                     // SAFETY: element `i` was live and initialised before the
                     // state-first length reset and is dropped exactly once.
                     let result =
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-                            drop_fn(ptr);
+                            drop_fn.call(slice::from_raw_parts_mut(ptr, size));
                         }));
                     if first_panic.is_none() {
                         first_panic = result.err();
@@ -424,18 +548,20 @@ impl Drop for BlobVec {
 fn array_layout(element: Layout, stride: usize, count: usize) -> Layout {
     let size = stride
         .checked_mul(count)
-        .expect("BlobVec allocation size overflow");
-    Layout::from_size_align(size, element.align()).expect("BlobVec allocation layout overflow")
+        .expect("RawColumn allocation size overflow");
+    Layout::from_size_align(size, element.align()).expect("RawColumn allocation layout overflow")
 }
 
 fn next_capacity(capacity: usize) -> usize {
     if capacity == 0 {
         4
     } else {
-        capacity.checked_mul(2).expect("BlobVec capacity overflow")
+        capacity
+            .checked_mul(2)
+            .expect("RawColumn capacity overflow")
     }
 }
 
 #[cfg(test)]
-#[path = "blob_vec/tests.rs"]
+#[path = "raw/tests.rs"]
 mod split_tests;

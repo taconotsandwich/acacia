@@ -88,7 +88,7 @@ pub fn run_native_despawn_teardown(
     // below (`CoreCommand` apply checks `is_entity_retiring`), so teardown never
     // re-enters the in-progress despawn. Mirrors the managed observer.
     with_script_entity_retiring(world, entity, |world| {
-        if script_commands::is_deferred() {
+        if script_commands::is_deferred_for(world as *mut World) {
             // Ambient deferred window already open (e.g. a runner's command flush
             // re-entered despawn): fire directly and let the outer owner flush.
             fire_native_entity_teardown(world, registry, entity);
@@ -97,9 +97,10 @@ pub fn run_native_despawn_teardown(
             // expiry, or a direct destroy): open our own, fire, close it, then
             // flush. The flush may despawn further entities and re-enter this
             // observer, so it must run in a clean, non-deferred context.
-            let scope = DeferredScope::enter();
+            // SAFETY: `world` remains live and exclusive through teardown.
+            let scope = unsafe { DeferredScope::enter_raw(world as *mut World) };
             fire_native_entity_teardown(world, registry, entity);
-            drop(scope);
+            scope.commit();
             script_commands::flush_core_commands(world);
         }
     });

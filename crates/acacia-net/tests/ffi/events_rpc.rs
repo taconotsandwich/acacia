@@ -32,9 +32,7 @@ fn drain_events_observes_connected() {
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
         let mut events = [FfiNetEvent::default(); 4];
         let mut count: i32 = 0;
-        let st = unsafe {
-            ffi::acacia_net_drain_events(events.as_mut_ptr(), events.len() as i32, &mut count)
-        };
+        let st = call_drain_events(&mut events, &mut count);
         assert_eq!(st, StatusCode::Ok as u32);
         for ev in &events[..count as usize] {
             if ev.kind == FfiNetEventKind::Connected as u8 {
@@ -83,9 +81,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
     loop {
         let mut records = [FfiNetEvent::default(); 7];
         let mut count = 0;
-        let status = unsafe {
-            ffi::acacia_net_drain_events(records.as_mut_ptr(), records.len() as i32, &mut count)
-        };
+        let status = call_drain_events(&mut records, &mut count);
         assert_eq!(status, StatusCode::Ok as u32);
         if count == 0 {
             break;
@@ -106,7 +102,7 @@ fn event_burst_drains_destructively_without_duplicates_or_lost_detail() {
     assert_eq!(details.len(), BURST);
 
     let mut count = -1;
-    let status = unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), 0, &mut count) };
+    let status = call_drain_events(&mut [], &mut count);
     assert_eq!(status, StatusCode::Ok as u32);
     assert_eq!(count, 0, "fully drained events must never repeat");
     clear_world_ptr();
@@ -135,19 +131,14 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
     set_world_ptr(&mut server.world as *mut acacia_ecs::World);
 
     let mut snapshot = FfiSessionStatus::default();
-    assert_eq!(
-        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
     assert_eq!(snapshot.engine_events_dropped, 0);
     assert_eq!(snapshot.ffi_events_dropped, EXTRA as u64);
 
     let mut records = vec![FfiNetEvent::default(); FFI_NET_EVENT_QUEUE_CAPACITY];
     let mut count = 0;
     assert_eq!(
-        unsafe {
-            ffi::acacia_net_drain_events(records.as_mut_ptr(), records.len() as i32, &mut count)
-        },
+        call_drain_events(&mut records, &mut count),
         StatusCode::Ok as u32
     );
     assert_eq!(count as usize, FFI_NET_EVENT_QUEUE_CAPACITY);
@@ -161,16 +152,13 @@ fn ffi_event_queue_overflow_is_counted_and_resets_on_restart() {
         .unwrap();
     server.update();
     set_world_ptr(&mut server.world as *mut acacia_ecs::World);
-    assert_eq!(
-        unsafe { ffi::acacia_net_session_status(&mut snapshot) },
-        StatusCode::Ok as u32
-    );
+    assert_eq!(call_session_status(&mut snapshot), StatusCode::Ok as u32);
     assert_eq!(snapshot.engine_events_dropped, 0);
     assert_eq!(snapshot.ffi_events_dropped, 0);
 
     count = -1;
     assert_eq!(
-        unsafe { ffi::acacia_net_drain_events(std::ptr::null_mut(), 0, &mut count) },
+        call_drain_events(&mut [], &mut count),
         StatusCode::Ok as u32
     );
     assert_eq!(count, 0, "restart must clear prior-generation events");
@@ -255,9 +243,7 @@ fn rpc_send_single_round_trip() {
 
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
     // target_kind = 0 (Single)
-    let st = unsafe {
-        ffi::acacia_net_rpc_send(type_id, 0, conn.0, payload.as_ptr(), payload.len() as i32)
-    };
+    let st = call_rpc_send(type_id, 0, conn.0, &payload);
     assert_eq!(
         st,
         StatusCode::Ok as u32,
@@ -274,7 +260,7 @@ fn rpc_send_single_round_trip() {
 
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
         let mut len_out: i32 = 0;
-        let st = unsafe { ffi::acacia_net_inbox_len(type_id, &mut len_out) };
+        let st = call_inbox_len(type_id, &mut len_out);
         assert_eq!(st, StatusCode::Ok as u32);
         if len_out > 0 {
             let mut records = [FfiRawIncoming {
@@ -288,17 +274,13 @@ fn rpc_send_single_round_trip() {
             let mut payload_buf = [0u8; 1024];
             let mut count: i32 = 0;
             let mut payload_used: i32 = 0;
-            let st = unsafe {
-                ffi::acacia_net_inbox_drain(
-                    type_id,
-                    records.as_mut_ptr(),
-                    records.len() as i32,
-                    payload_buf.as_mut_ptr(),
-                    payload_buf.len() as i32,
-                    &mut count,
-                    &mut payload_used,
-                )
-            };
+            let st = call_inbox_drain(
+                type_id,
+                &mut records,
+                &mut payload_buf,
+                &mut count,
+                &mut payload_used,
+            );
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 1);
             let rec = records[0];
@@ -321,16 +303,10 @@ fn rpc_send_single_round_trip() {
 fn rpc_send_owner_and_others_are_invalid_ffi_targets() {
     let fabric = LoopbackFabric::new();
     let _app = boot_app(2521, &fabric);
-    let st = unsafe {
-        ffi::acacia_net_rpc_send(0, 2 /* Owner */, 0, std::ptr::null(), 0)
-    };
+    let st = call_rpc_send(0, 2 /* Owner */, 0, &[]);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
-    let st = unsafe {
-        ffi::acacia_net_rpc_send(0, 3 /* Others */, 0, std::ptr::null(), 0)
-    };
+    let st = call_rpc_send(0, 3 /* Others */, 0, &[]);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
-    let st = unsafe {
-        ffi::acacia_net_rpc_send(0, 99 /* invalid */, 0, std::ptr::null(), 0)
-    };
+    let st = call_rpc_send(0, 99 /* invalid */, 0, &[]);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
 }

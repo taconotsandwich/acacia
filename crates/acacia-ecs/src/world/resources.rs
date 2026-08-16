@@ -114,15 +114,11 @@ impl World {
         type_id: ComponentTypeId,
         read: ChangeRead,
     ) -> Option<ComponentChange> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let table = self.archetypes.get(archetype_id);
         if !table.has_component(type_id) {
             return None;
         }
-        let row = meta.row as usize;
         let added = table.row_added_since(type_id, row, read);
         let changed = table.row_changed_since(type_id, row, read);
         Some(ComponentChange {

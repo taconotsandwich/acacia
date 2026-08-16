@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::access;
-use crate::script_commands::{is_deferred, CoreCommand};
+use crate::script_commands::{is_deferred, CommandStatusScope, CoreCommand};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiEntity};
 
@@ -62,37 +62,39 @@ pub unsafe extern "C" fn acacia_entity_create_batch(
 /// In deferred mode the despawn is buffered and applied during flush.
 #[no_mangle]
 pub extern "C" fn acacia_entity_destroy(entity: FfiEntity) -> StatusCode {
-    tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
-    let e = acacia_core::Entity::from(entity);
-    match access::read_world(|world| {
-        (
-            world.is_alive(e),
-            crate::script_teardown::is_entity_retiring(world, e),
-        )
-    }) {
-        Some((false, _)) => {
-            set_last_error("entity is not alive");
-            StatusCode::EntityDead
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
-        Some((true, true)) => StatusCode::Ok,
-        Some((true, false)) if is_deferred() => {
-            access::enqueue(CoreCommand::Despawn(e));
-            StatusCode::Ok
-        }
-        // Immediate despawn. Managed script teardown fires via the World despawn
-        // observer, inside `despawn`, before the entity's storage is removed.
-        Some((true, false)) => match access::despawn_entity(e) {
-            Ok(true) => StatusCode::Ok,
-            _ => {
+    CommandStatusScope::capture(|| {
+        tracing::trace!("acacia_entity_destroy called entity={:?}", entity);
+        let e = acacia_core::Entity::from(entity);
+        match access::read_world(|world| {
+            (
+                world.is_alive(e),
+                crate::script_teardown::is_entity_retiring(world, e),
+            )
+        }) {
+            Some((false, _)) => {
                 set_last_error("entity is not alive");
                 StatusCode::EntityDead
             }
-        },
-    }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+            Some((true, true)) => StatusCode::Ok,
+            Some((true, false)) if is_deferred() => {
+                access::enqueue(CoreCommand::Despawn(e));
+                StatusCode::Ok
+            }
+            // Immediate despawn. Managed script teardown fires via the World despawn
+            // observer, inside `despawn`, before the entity's storage is removed.
+            Some((true, false)) => match access::despawn_entity(e) {
+                Ok(true) => StatusCode::Ok,
+                _ => {
+                    set_last_error("entity is not alive");
+                    StatusCode::EntityDead
+                }
+            },
+        }
+    })
 }
 
 /// Despawn a batch of entities.
@@ -136,21 +138,23 @@ pub unsafe extern "C" fn acacia_entity_destroy_batch(
         let mut first_error = StatusCode::Ok;
         for (i, entity) in entities.iter().copied().enumerate() {
             let entity = acacia_core::Entity::from(entity);
-            let status = if !world.is_alive(entity) {
-                set_last_error("entity is not alive");
-                StatusCode::EntityDead
-            } else if crate::script_teardown::is_entity_retiring(world, entity) {
-                StatusCode::Ok
-            } else if is_deferred() {
-                access::enqueue(CoreCommand::Despawn(entity));
-                StatusCode::Ok
-            } else if world.despawn(entity) {
-                // Managed script teardown fires via the World despawn observer.
-                StatusCode::Ok
-            } else {
-                set_last_error("entity is not alive");
-                StatusCode::EntityDead
-            };
+            let status = CommandStatusScope::capture(|| {
+                if !world.is_alive(entity) {
+                    set_last_error("entity is not alive");
+                    StatusCode::EntityDead
+                } else if crate::script_teardown::is_entity_retiring(world, entity) {
+                    StatusCode::Ok
+                } else if is_deferred() {
+                    access::enqueue(CoreCommand::Despawn(entity));
+                    StatusCode::Ok
+                } else if world.despawn(entity) {
+                    // Managed script teardown fires via the World despawn observer.
+                    StatusCode::Ok
+                } else {
+                    set_last_error("entity is not alive");
+                    StatusCode::EntityDead
+                }
+            });
 
             if let Some(statuses) = status_slice.as_mut() {
                 statuses[i] = status;

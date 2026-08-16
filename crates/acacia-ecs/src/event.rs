@@ -1,6 +1,7 @@
 use std::any::{Any, TypeId};
-use std::cell::UnsafeCell;
 use std::collections::HashMap;
+
+use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
 /// Marker trait for event types.
 pub trait Event: Send + Sync + 'static {}
@@ -67,10 +68,10 @@ impl<E: Event> ErasedEventQueue for EventQueue<E> {
 
 /// Collection of all event queues, keyed by event TypeId.
 ///
-/// Each queue is wrapped in `UnsafeCell` so that the parallel scheduler can
-/// hand out references to different event types simultaneously.
+/// Each queue has an independent checked borrow so that the parallel scheduler
+/// can project different event types simultaneously.
 pub struct Events {
-    queues: HashMap<TypeId, UnsafeCell<Box<dyn ErasedEventQueue>>>,
+    queues: HashMap<TypeId, BorrowCell<Box<dyn ErasedEventQueue>>>,
 }
 
 impl Events {
@@ -83,35 +84,19 @@ impl Events {
     /// Register a new event type. No-op if already registered.
     pub fn register<E: Event>(&mut self) {
         let type_id = TypeId::of::<E>();
-        self.queues
-            .entry(type_id)
-            .or_insert_with(|| UnsafeCell::new(Box::new(EventQueue::<E>::new())));
+        self.queues.entry(type_id).or_insert_with(|| {
+            BorrowCell::new_named(Box::new(EventQueue::<E>::new()), std::any::type_name::<E>())
+        });
     }
 
     /// Send an event. Panics if the event type was not registered.
     pub fn send<E: Event>(&mut self, event: E) {
-        // SAFETY: we hold &mut self, so no other alias exists.
-        unsafe { self.send_unchecked(event) }
-    }
-
-    /// Read events of the given type from the front buffer.
-    pub fn read<E: Event>(&self) -> Option<&[E]> {
-        // SAFETY: we hold &self, so no mutable alias exists.
-        unsafe { self.read_unchecked::<E>() }
-    }
-
-    /// Send an event without requiring `&mut self`.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no other reference to this event type's queue exists.
-    pub unsafe fn send_unchecked<E: Event>(&self, event: E) {
         let type_id = TypeId::of::<E>();
-        let cell = self
+        let queue = self
             .queues
-            .get(&type_id)
-            .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()));
-        let queue = &mut *cell.get();
+            .get_mut(&type_id)
+            .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()))
+            .get_mut();
         queue
             .as_any_mut()
             .downcast_mut::<EventQueue<E>>()
@@ -119,21 +104,47 @@ impl Events {
             .send(event);
     }
 
-    /// Read events without requiring exclusive access.
-    ///
-    /// # Safety
-    ///
-    /// The caller must ensure no mutable reference to this event type's queue exists.
-    pub unsafe fn read_unchecked<E: Event>(&self) -> Option<&[E]> {
-        let type_id = TypeId::of::<E>();
-        self.queues.get(&type_id).map(|cell| {
-            let queue = &*cell.get();
+    /// Read events of the given type from the front buffer. Panics if the queue
+    /// is exclusively borrowed through [`send_queue`](Self::send_queue) at the
+    /// time of the read.
+    pub fn read<E: Event>(&self) -> Option<&[E]> {
+        self.queues.get(&TypeId::of::<E>()).map(|cell| {
+            let queue = cell.get();
             queue
                 .as_any()
                 .downcast_ref::<EventQueue<E>>()
                 .expect("type mismatch")
                 .read()
         })
+    }
+
+    /// Acquire a checked event writer without requiring `&mut self`.
+    pub fn send_queue<E: Event>(&self) -> BorrowMut<'_, EventQueue<E>> {
+        let type_id = TypeId::of::<E>();
+        let cell = self
+            .queues
+            .get(&type_id)
+            .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()));
+        cell.borrow_mut()
+            .filter_map(|queue| queue.as_any_mut().downcast_mut::<EventQueue<E>>())
+            .expect("type mismatch")
+    }
+
+    /// Acquire a checked event reader without requiring exclusive access.
+    pub fn read_queue<E: Event>(&self) -> Option<Borrow<'_, [E]>> {
+        let type_id = TypeId::of::<E>();
+        self.queues
+            .get(&type_id)
+            .map(BorrowCell::borrow)
+            .map(|queue| {
+                queue.map(|queue| {
+                    queue
+                        .as_any()
+                        .downcast_ref::<EventQueue<E>>()
+                        .expect("type mismatch")
+                        .read()
+                })
+            })
     }
 
     /// Swap all event queues (front = back, clear old front).
@@ -150,11 +161,14 @@ impl Default for Events {
     }
 }
 
-// SAFETY: All event queue values implement `Event: Send + Sync` and
-// `ErasedEventQueue: Send + Sync`. The UnsafeCell is only accessed through
-// methods that enforce aliasing rules.
-unsafe impl Send for Events {}
-unsafe impl Sync for Events {}
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assertions() {
+        assert_send_sync::<Events>();
+    }
+};
 
 #[cfg(test)]
 mod tests {
@@ -215,6 +229,24 @@ mod tests {
         let mut events = Events::new();
         events.register::<Damage>();
         assert!(events.read::<Damage>().unwrap().is_empty());
+    }
+
+    #[test]
+    #[should_panic(expected = "Damage")]
+    fn read_refuses_a_live_send_queue() {
+        let mut events = Events::new();
+        events.register::<Damage>();
+        let _writer = events.send_queue::<Damage>();
+        let _ = events.read::<Damage>();
+    }
+
+    #[test]
+    #[should_panic(expected = "Damage")]
+    fn conflicting_event_borrow_panics_with_type_name() {
+        let mut events = Events::new();
+        events.register::<Damage>();
+        let _read = events.read_queue::<Damage>().unwrap();
+        let _write = events.send_queue::<Damage>();
     }
 
     #[test]

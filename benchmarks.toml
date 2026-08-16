@@ -28,11 +28,29 @@ cases = [
 ]
 
 [[targets]]
+id = "ecs-schedule"
+owner = "core"
+runner = "cargo-criterion"
+package = "acacia-ecs"
+bench = "schedule_bench"
+samples = ["core"]
+cases = [
+  "ecs.phase-executor.declared.1",
+  "ecs.phase-executor.declared.4",
+  "ecs.phase-executor.declared.16",
+  "ecs.phase-executor.barriers.1",
+  "ecs.phase-executor.barriers.4",
+  "ecs.phase-executor.barriers.16",
+  "ecs.phase-executor.exclusive-only.16",
+]
+
+[[targets]]
 id = "transform-scale"
 owner = "core"
 runner = "cargo-criterion"
 package = "acacia-ecs"
 bench = "transform_scale"
+features = ["dimension-2d", "dimension-3d"]
 samples = ["2d-minimal", "3d-minimal"]
 cases = [
   "transform.deep-chain-8192.2d",
@@ -90,6 +108,24 @@ package = "acacia-net"
 bench = "replication_sparse"
 samples = ["core"]
 cases = ["network.replication-sparse.16k-entities-32-changed"]
+
+[[targets]]
+id = "network-replication-delta"
+owner = "network"
+runner = "cargo-criterion"
+package = "acacia-net"
+bench = "replication_delta_dense"
+samples = ["core"]
+cases = ["network.replication-delta-encode.16k-dense"]
+
+[[targets]]
+id = "network-authority-validation"
+owner = "network"
+runner = "cargo-criterion"
+package = "acacia-net"
+bench = "authority_validation"
+samples = ["core"]
+cases = ["network.authority-validation.16k-owned"]
 
 [[targets]]
 id = "network-replay-cache"
@@ -220,18 +256,23 @@ cases = [
 
 [[sets]]
 id = "all"
-expected_count = 91
+expected_count = 100
 sets = ["core", "network", "scripting-cs", "scripting-rs", "tilemap", "terrain", "build"]
 
 [[sets]]
 id = "core"
-expected_count = 32
-targets = ["ecs-core", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
+expected_count = 39
+targets = ["ecs-core", "ecs-schedule", "transform-scale", "navigation-hot-paths", "gpu-hot-paths", "package-resolver"]
 
 [[sets]]
 id = "network"
-expected_count = 3
-targets = ["network-replication", "network-replay-cache"]
+expected_count = 5
+targets = [
+  "network-replication",
+  "network-replication-delta",
+  "network-authority-validation",
+  "network-replay-cache",
+]
 
 [[sets]]
 id = "scripting-cs"

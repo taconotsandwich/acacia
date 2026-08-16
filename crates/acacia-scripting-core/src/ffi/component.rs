@@ -1,6 +1,6 @@
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
-use crate::script_commands::{is_deferred, CoreCommand};
+use crate::script_commands::{is_deferred, CoreCommand, DeferredComponentValue};
 use crate::status::StatusCode;
 use crate::types::{FfiBool, FfiComponentTypeId, FfiEntity};
 
@@ -36,7 +36,11 @@ pub extern "C" fn acacia_entity_has_component(
 /// # Safety
 ///
 /// `data` must point to `data_len` bytes of valid, properly-initialized
-/// component data matching the layout registered for `type_id`.
+/// component data matching the layout registered for `type_id`. A value with
+/// drop glue must already be in [`std::mem::ManuallyDrop`] or have otherwise
+/// had its ownership relinquished, and it must not alias another owned value.
+/// The caller may reclaim ownership after a non-`Ok` return, but not after
+/// success or unwind.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_entity_add_component(
     entity: FfiEntity,
@@ -61,11 +65,11 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                access::enqueue(CoreCommand::InsertComponentById {
-                    entity: e,
-                    component_id: cid,
-                    data: bytes,
-                });
+                // SAFETY: The caller guarantees these bytes are the complete,
+                // valid registered representation, has transferred ownership,
+                // and holds no other owned alias.
+                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                access::enqueue(CoreCommand::InsertComponentById { entity: e, value });
                 return StatusCode::Ok;
             }
             Ok(false) => {
@@ -218,7 +222,11 @@ pub extern "C" fn acacia_entity_remove_component(
 ///
 /// # Safety
 ///
-/// `data` must point to `data_len` bytes of valid component data.
+/// `data` must point to `data_len` bytes of valid component data matching the
+/// layout registered for `type_id`. A value with drop glue must already be in
+/// [`std::mem::ManuallyDrop`] or have otherwise had its ownership relinquished,
+/// and it must not alias another owned value. The caller may reclaim ownership
+/// after a non-`Ok` return, but not after success or unwind.
 /// `out_index` must be a valid, writable pointer.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_entity_add_instance(
@@ -239,11 +247,11 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                access::enqueue(CoreCommand::AddInstanceById {
-                    entity: e,
-                    component_id: cid,
-                    data: bytes,
-                });
+                // SAFETY: The caller guarantees these bytes are the complete,
+                // valid registered representation, has transferred ownership,
+                // and holds no other owned alias.
+                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                access::enqueue(CoreCommand::AddInstanceById { entity: e, value });
                 unsafe { *out_index = -1 };
                 return StatusCode::Ok;
             }

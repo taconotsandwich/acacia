@@ -8,9 +8,7 @@ fn message_type_id_round_trips_through_ffi() {
     let type_name = "ProbeMsg";
     let path = format!("{module_path}::{type_name}");
     let mut out: u64 = 0;
-    let st = unsafe {
-        ffi::acacia_net_message_type_id_from_path(path.as_ptr(), path.len() as i32, &mut out)
-    };
+    let st = call_message_type_id_from_path(path.as_bytes(), &mut out);
     assert_eq!(st, StatusCode::Ok as u32);
     assert_eq!(out, ProbeMsg::type_id().raw());
 }
@@ -19,9 +17,7 @@ fn message_type_id_round_trips_through_ffi() {
 fn message_type_id_rejects_bad_utf8() {
     let bad = [0xff, 0xfe, 0xfd];
     let mut out: u64 = 0;
-    let st = unsafe {
-        ffi::acacia_net_message_type_id_from_path(bad.as_ptr(), bad.len() as i32, &mut out)
-    };
+    let st = call_message_type_id_from_path(&bad, &mut out);
     assert_eq!(st, StatusCode::InvalidArgument as u32);
     assert!(read_error().contains("UTF-8"));
 }
@@ -30,14 +26,8 @@ fn message_type_id_rejects_bad_utf8() {
 fn ffi_rejects_payload_above_application_ceiling_before_reading_pointer() {
     clear_world_ptr();
     let oversized = acacia_net::MAX_APPLICATION_PAYLOAD_BYTES + 1;
-    let status = unsafe {
-        ffi::acacia_net_broadcast_bytes(
-            1,
-            ChannelKind::ReliableOrdered as u8,
-            std::ptr::null(),
-            oversized as i32,
-        )
-    };
+    let status =
+        call_broadcast_oversized_without_payload(1, ChannelKind::ReliableOrdered as u8, oversized);
     assert_eq!(status, net_status::FrameTooLarge);
     acacia_clear_error();
 }
@@ -53,7 +43,7 @@ fn net_missing_when_plugin_not_installed() {
     set_world_ptr(&mut app.world as *mut acacia_ecs::World);
     let mut buf = [0u64; 4];
     let mut count: i32 = 0;
-    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    let st = call_connections(&mut buf, &mut count);
     assert_eq!(st, net_status::NetMissing);
     clear_world_ptr();
     acacia_clear_error();
@@ -64,7 +54,7 @@ fn world_unavailable_when_pointer_not_set() {
     clear_world_ptr();
     let mut buf = [0u64; 4];
     let mut count: i32 = 0;
-    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    let st = call_connections(&mut buf, &mut count);
     assert_eq!(st, net_status::WorldUnavailable);
     acacia_clear_error();
 }
@@ -117,7 +107,7 @@ fn connections_snapshot_via_ffi() {
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
     let mut buf = [0u64; 4];
     let mut count: i32 = 0;
-    let st = unsafe { ffi::acacia_net_connections(buf.as_mut_ptr(), buf.len() as i32, &mut count) };
+    let st = call_connections(&mut buf, &mut count);
     assert_eq!(st, StatusCode::Ok as u32);
     assert!(count >= 1, "expected at least one connection, got {count}");
     clear_world_ptr();
@@ -183,15 +173,7 @@ fn send_recv_raw_bytes_round_trip() {
 
     // Send via the FFI.
     set_world_ptr(&mut client.world as *mut acacia_ecs::World);
-    let st = unsafe {
-        ffi::acacia_net_send_bytes(
-            conn.0,
-            type_id,
-            channel,
-            payload.as_ptr(),
-            payload.len() as i32,
-        )
-    };
+    let st = call_send_bytes(conn.0, type_id, channel, &payload);
     assert_eq!(st, StatusCode::Ok as u32);
     clear_world_ptr();
 
@@ -203,12 +185,11 @@ fn send_recv_raw_bytes_round_trip() {
 
         set_world_ptr(&mut server.world as *mut acacia_ecs::World);
         let mut len_out: i32 = 0;
-        let st = unsafe { ffi::acacia_net_inbox_len(type_id, &mut len_out) };
+        let st = call_inbox_len(type_id, &mut len_out);
         assert_eq!(st, StatusCode::Ok as u32);
         if len_out > 0 {
             let mut next_payload_len = 0;
-            let st =
-                unsafe { ffi::acacia_net_inbox_next_payload_len(type_id, &mut next_payload_len) };
+            let st = call_inbox_next_payload_len(type_id, &mut next_payload_len);
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(next_payload_len as usize, payload.len());
             assert!(next_payload_len > 2_048);
@@ -224,39 +205,30 @@ fn send_recv_raw_bytes_round_trip() {
             let mut undersized_payload_buf = [0u8; 2_048];
             let mut count: i32 = 0;
             let mut payload_used: i32 = 0;
-            let st = unsafe {
-                ffi::acacia_net_inbox_drain(
-                    type_id,
-                    records.as_mut_ptr(),
-                    records.len() as i32,
-                    undersized_payload_buf.as_mut_ptr(),
-                    undersized_payload_buf.len() as i32,
-                    &mut count,
-                    &mut payload_used,
-                )
-            };
+            let st = call_inbox_drain(
+                type_id,
+                &mut records,
+                &mut undersized_payload_buf,
+                &mut count,
+                &mut payload_used,
+            );
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 0);
             assert_eq!(payload_used, 0);
 
             let mut still_queued_len = 0;
-            let st =
-                unsafe { ffi::acacia_net_inbox_next_payload_len(type_id, &mut still_queued_len) };
+            let st = call_inbox_next_payload_len(type_id, &mut still_queued_len);
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(still_queued_len, next_payload_len);
 
             let mut payload_buf = vec![0u8; next_payload_len as usize];
-            let st = unsafe {
-                ffi::acacia_net_inbox_drain(
-                    type_id,
-                    records.as_mut_ptr(),
-                    records.len() as i32,
-                    payload_buf.as_mut_ptr(),
-                    payload_buf.len() as i32,
-                    &mut count,
-                    &mut payload_used,
-                )
-            };
+            let st = call_inbox_drain(
+                type_id,
+                &mut records,
+                &mut payload_buf,
+                &mut count,
+                &mut payload_used,
+            );
             assert_eq!(st, StatusCode::Ok as u32);
             assert_eq!(count, 1);
             assert_eq!(payload_used, next_payload_len);

@@ -5,15 +5,20 @@ use std::sync::{
 };
 use std::{
     io::Read,
-    path::{Path, PathBuf},
+    path::Path,
     process::{Command, Stdio},
     time::Duration,
 };
 
-use acacia_project::scaffold::{
-    bundled_template_presets, create_project, ScaffoldOptions, TemplatePreset,
+use acacia_project::{
+    manifest::GraphicsSoftwareAdapterPolicy,
+    scaffold::{bundled_template_presets, TemplatePreset},
 };
 use wait_timeout::ChildExt;
+
+mod staging;
+
+use staging::stage_inspection_project;
 
 const INSPECT_TIMEOUT: Duration = Duration::from_secs(15);
 const INSPECT_USAGE: &str = "just inspect [all|core|2d-minimal|3d-minimal|rust-minimal]";
@@ -24,7 +29,11 @@ enum InspectRequest {
     Run(String),
 }
 
-pub(super) fn inspect(args: Vec<String>) -> Result<(), String> {
+pub(super) fn inspect(
+    args: Vec<String>,
+    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    import_fixture_worker: Option<&Path>,
+) -> Result<(), String> {
     let selector = match parse_inspect_request(&args)? {
         InspectRequest::Help => {
             print_inspect_help();
@@ -38,7 +47,12 @@ pub(super) fn inspect(args: Vec<String>) -> Result<(), String> {
     let mut failures = Vec::new();
 
     for id in &ids {
-        match inspect_sample(&executable, id) {
+        match inspect_sample(
+            &executable,
+            id,
+            software_adapter_policy,
+            import_fixture_worker,
+        ) {
             Ok(()) => println!("PASS {id}"),
             Err(err) => {
                 println!("FAIL {id}: {err}");
@@ -75,45 +89,14 @@ fn print_inspect_help() {
     println!("Stage and inspect canonical sample projects in isolated child processes.");
 }
 
-fn inspect_sample(executable: &Path, id: &str) -> Result<(), String> {
-    let (_staging, project) = stage_inspection_project(id)?;
-    inspect_child(executable, id, &project)
-}
-
-fn stage_inspection_project(id: &str) -> Result<(tempfile::TempDir, PathBuf), String> {
-    let staging = tempfile::tempdir()
-        .map_err(|err| format!("create isolated inspector project for {id}: {err}"))?;
-    let project = staging.path().join(id);
-    create_project(
-        &project,
-        id,
-        ScaffoldOptions {
-            force: false,
-            template_id: id.to_string(),
-            skip_git_init: true,
-            engine_paths: None,
-        },
-    )
-    .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    build_staged_native_plugins(id, &project)?;
-    Ok((staging, project))
-}
-
-/// Compile whatever native plugin crates the staged sample declares.
-///
-/// A sample whose gameplay lives in a Rust plugin cannot be inspected until its
-/// dylib exists - the editor refuses to enter play without it - and the staging
-/// directory is a fresh temporary copy every run, so there is never a prebuilt
-/// artifact to inherit. This runs in the parent process on purpose: it is a cold
-/// cargo build, far longer than the child inspector's timeout, and charging it to
-/// the child would turn a slow compile into a spurious inspection failure.
-/// Samples that declare no plugins do not pay for this.
-fn build_staged_native_plugins(id: &str, project: &Path) -> Result<(), String> {
-    let manifest = acacia_project::manifest::ProjectManifest::load(project)
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    acacia_project::native_plugins::build_runtime_plugin_dylibs(project, &manifest, &|| false)
-        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
-    Ok(())
+fn inspect_sample(
+    executable: &Path,
+    id: &str,
+    software_adapter_policy: GraphicsSoftwareAdapterPolicy,
+    import_fixture_worker: Option<&Path>,
+) -> Result<(), String> {
+    let (_staging, project) = stage_inspection_project(id, software_adapter_policy)?;
+    inspect_child(executable, id, &project, import_fixture_worker)
 }
 
 pub(super) fn inspect_one(args: Vec<String>) -> Result<(), String> {
@@ -140,7 +123,12 @@ fn select_ids(selector: &str, presets: &[TemplatePreset]) -> Result<Vec<String>,
     }
 }
 
-fn inspect_child(executable: &Path, id: &str, project: &Path) -> Result<(), String> {
+fn inspect_child(
+    executable: &Path,
+    id: &str,
+    project: &Path,
+    import_fixture_worker: Option<&Path>,
+) -> Result<(), String> {
     let signals = InspectionSignalScope::install()?;
     let mut command = Command::new(executable);
     command
@@ -148,6 +136,9 @@ fn inspect_child(executable: &Path, id: &str, project: &Path) -> Result<(), Stri
         .arg(project)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if let Some(worker) = import_fixture_worker {
+        command.env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", worker);
+    }
     isolate_process_group(&mut command);
     let mut child = command
         .spawn()
@@ -338,6 +329,7 @@ mod tests {
     use super::*;
     #[cfg(target_os = "linux")]
     use std::{
+        path::PathBuf,
         process::{Child, Stdio},
         thread,
         time::Instant,
@@ -391,7 +383,8 @@ mod tests {
         let source_store = acacia_asset::ProjectImportStore::open(&source).unwrap();
         let source_generation = source_store.generation_sha256().unwrap().to_owned();
         let source_registry = source_store.registry().to_toml().unwrap();
-        let (_staging, project) = stage_inspection_project("core").unwrap();
+        let (_staging, project) =
+            stage_inspection_project("core", GraphicsSoftwareAdapterPolicy::Forbid).unwrap();
 
         assert_ne!(
             std::fs::canonicalize(&source).unwrap(),

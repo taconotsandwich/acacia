@@ -206,7 +206,7 @@ impl ReferenceFixture {
         TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
         TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
         self.world.insert_resource(ScriptDispatcher {
-            dispatch_packet: Some(teardown_dispatch),
+            dispatch_packet: Some(teardown_dispatch()),
         });
         self.world.insert_resource(ScriptStorageEpoch::default());
         self.world

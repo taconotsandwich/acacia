@@ -11,8 +11,10 @@ impl World {
     ///
     /// Panics if the entity is not alive or if the component type has not been
     /// registered.
-    pub fn add_component<T: 'static>(&mut self, entity: Entity, value: T) {
-        assert!(self.is_alive(entity), "entity is not alive");
+    pub fn add_component<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) {
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (archetype_id, row) = location.expect("entity location checked above");
 
         let type_id = ComponentTypeId::of::<T>();
         assert!(
@@ -20,20 +22,18 @@ impl World {
             "component type not registered"
         );
 
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
-
         // If the archetype already has this component, overwrite in-place.
         if self.archetypes.get(archetype_id).has_component(type_id) {
             let change = self.change_clock.next();
             let table = self.archetypes.get_mut(archetype_id);
-            let col = table.get_column_mut(type_id).expect("column must exist");
-            let dst = col.get_mut(row);
-            // SAFETY: dst points to a valid, initialised T in the column.
+            let destination = table
+                .typed_slice_mut_by_id::<T>(type_id)
+                .expect("typed add resolved to a non-typed component column")
+                .get_mut(row)
+                .expect("component row is out of bounds");
             // Install the replacement before running the old destructor so an
             // unwind always leaves a live value in world storage.
-            let old = unsafe { ptr::replace(dst as *mut T, value) };
+            let old = std::mem::replace(destination, value);
             table.mark_changed(type_id, row, change);
             drop(old);
             return;
@@ -65,14 +65,19 @@ impl World {
             extra_components.iter().map(|(tid, _)| *tid).collect();
         let target_id = self.find_or_create_add_target(archetype_id, &all_new_types, true);
 
-        self.move_entity_to_archetype(
-            entity,
-            archetype_id,
-            row as u32,
-            target_id,
-            &extra_components,
-            Some(self.change_clock.next()),
-        );
+        // SAFETY: `T` is Send + Sync and every required default was installed
+        // through a contract-preserving registry path. The local values and
+        // buffers remain alive throughout the move.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                archetype_id,
+                row as u32,
+                target_id,
+                &extra_components,
+                Some(self.change_clock.next()),
+            );
+        }
 
         // We copied the bytes out of `value` manually; prevent double-drop.
         std::mem::forget(value);
@@ -99,7 +104,9 @@ impl World {
         entity: Entity,
         components: &[BundleComponent],
     ) -> SmallVec<[ComponentTypeId; 16]> {
-        assert!(self.is_alive(entity), "entity is not alive");
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (old_archetype_id, old_row) = location.expect("entity location checked above");
         assert!(!components.is_empty(), "bundle must not be empty");
 
         for (index, component) in components.iter().enumerate() {
@@ -115,9 +122,6 @@ impl World {
             );
         }
 
-        let meta = self.entities[entity.index() as usize];
-        let old_archetype_id = meta.archetype_id;
-        let old_row = meta.row;
         let old_types: Vec<ComponentTypeId> = self
             .archetypes
             .get(old_archetype_id)
@@ -164,17 +168,19 @@ impl World {
         // A bundle containing only existing component types is a set of
         // in-place overwrites and does not invalidate unrelated pointers.
         if new_types.is_empty() {
-            assert_ne!(old_row, u32::MAX, "reserved entity has no component row");
+            assert_ne!(
+                old_row,
+                u32::MAX as usize,
+                "reserved entity has no component row"
+            );
             let change = self.change_clock.next();
-            let replaced = unsafe {
-                self.replace_existing_bundle_components(
-                    old_archetype_id,
-                    old_row,
-                    &old_types,
-                    components,
-                    change,
-                )
-            };
+            let replaced = self.replace_existing_bundle_components(
+                old_archetype_id,
+                old_row as u32,
+                &old_types,
+                components,
+                change,
+            );
             drop(replaced);
             return hook_types;
         }
@@ -228,42 +234,45 @@ impl World {
         // carries their original Added cursor and this new Changed cursor into
         // the destination archetype instead of misclassifying replacements as
         // newly added components.
-        let replaced = if old_row == u32::MAX {
+        let replaced = if old_row == u32::MAX as usize {
             SmallVec::new()
         } else {
-            unsafe {
-                self.replace_existing_bundle_components(
-                    old_archetype_id,
-                    old_row,
-                    &old_types,
-                    components,
-                    change,
-                )
-            }
+            self.replace_existing_bundle_components(
+                old_archetype_id,
+                old_row as u32,
+                &old_types,
+                components,
+                change,
+            )
         };
 
-        self.move_entity_to_archetype(
-            entity,
-            old_archetype_id,
-            old_row,
-            target_id,
-            &extra_components,
-            Some(change),
-        );
+        // SAFETY: the unsafe bundle contract covers explicit values, and
+        // required defaults come from contract-preserving registry paths. All
+        // source storage remains alive throughout the move.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                old_archetype_id,
+                old_row as u32,
+                target_id,
+                &extra_components,
+                Some(change),
+            );
+        }
 
         drop(replaced);
 
         hook_types
     }
 
-    unsafe fn replace_existing_bundle_components(
+    fn replace_existing_bundle_components(
         &mut self,
         archetype_id: ArchetypeId,
         row: u32,
         existing_types: &[ComponentTypeId],
         components: &[BundleComponent],
         change: ChangeCursor,
-    ) -> SmallVec<[BlobVec; 8]> {
+    ) -> SmallVec<[OwnedErasedValue; 8]> {
         let mut replaced = SmallVec::new();
         for component in components {
             if !existing_types.contains(&component.type_id) {
@@ -275,25 +284,23 @@ impl World {
                 .get(component.type_id)
                 .expect("registered component");
             let layout = info.layout;
-            let drop_fn = info.drop_fn;
+            let drop_fn = info.drop_fn.clone();
             let table = self.archetypes.get_mut(archetype_id);
-            let destination = table
-                .get_column_mut(component.type_id)
-                .expect("component column must exist")
-                .get_mut(row as usize);
-
             let staged = drop_fn.map(|drop_fn| {
-                let mut old = BlobVec::new(layout, Some(drop_fn), None);
-                unsafe { old.push(destination) };
-                old
+                let source = table
+                    .get_owned_column(component.type_id)
+                    .expect("component column must exist")
+                    .row(row as usize);
+                OwnedErasedValue::from_bytes(layout, Some(drop_fn), None, source)
             });
-            unsafe {
-                ptr::copy_nonoverlapping(component.data, destination, layout.size());
-            }
+            let (column, changes) = table
+                .column_and_changes_mut(component.type_id)
+                .expect("component column must exist");
+            column.write_row(row as usize, component.as_bytes());
             if let Some(old) = staged {
                 replaced.push(old);
             }
-            table.mark_changed(component.type_id, row as usize, change);
+            changes.mark_changed(row as usize, change);
         }
         replaced
     }
@@ -307,15 +314,11 @@ impl World {
     /// Remove a component from an entity. Returns true if the component was
     /// present and removed.
     pub fn remove_component<T: 'static>(&mut self, entity: Entity) -> bool {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return false;
-        }
+        };
 
         let type_id = ComponentTypeId::of::<T>();
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-        let row = meta.row as usize;
 
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return false;
@@ -333,27 +336,12 @@ impl World {
                 cached
             } else {
                 let old_types = self.archetypes.get(archetype_id).component_types().to_vec();
-                let infos: Vec<(ComponentTypeId, ComponentInfo)> = old_types
+                let retained_types: Vec<ComponentTypeId> = old_types
                     .iter()
                     .filter(|tid| **tid != type_id)
-                    .map(|tid| {
-                        let src = self.component_registry.get(*tid).expect("registered");
-                        (
-                            *tid,
-                            ComponentInfo {
-                                type_id: src.type_id,
-                                layout: src.layout,
-                                drop_fn: src.drop_fn,
-                                clone_fn: src.clone_fn,
-                                name: src.name,
-                                required_components: Vec::new(),
-                            },
-                        )
-                    })
+                    .copied()
                     .collect();
-                let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
-                    infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-                let target = self.archetypes.get_or_insert(&refs);
+                let target = self.archetypes.get_or_insert(&retained_types);
                 self.archetypes
                     .cache_remove_edge(archetype_id, type_id, target);
                 target
@@ -361,7 +349,7 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
+        self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         if !self.is_alive(entity) || self.has_component_by_id(entity, type_id) {
@@ -400,44 +388,24 @@ impl World {
         entity: Entity,
         type_id: ComponentTypeId,
     ) -> Option<&T> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
-        let col = table.get_column(type_id)?;
-        let ptr = col.get(meta.row as usize);
-        // SAFETY: the BlobVec owns the data, which is valid and initialised as
-        // T. The returned reference borrows &self so the data cannot be moved
-        // or freed while the reference is live.
-        Some(unsafe { &*(ptr as *const T) })
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let table = self.archetypes.get(archetype_id);
+        table.typed_slice_by_id::<T>(type_id)?.get(row)
     }
 
     /// Get an exclusive reference to a component on an entity.
     pub fn get_component_mut<T: 'static>(&mut self, entity: Entity) -> Option<&mut T> {
-        if !self.is_alive(entity) {
-            return None;
-        }
-
+        let (archetype_id, row) = self.entity_location(entity)?;
         let type_id = ComponentTypeId::of::<T>();
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return None;
         }
         let change = self.change_clock.next();
-        let table = self.archetypes.get_mut(meta.archetype_id);
-        table.mark_changed(type_id, meta.row as usize, change);
-        let col = table
-            .get_column_mut(type_id)
-            .expect("component column was checked above");
-        let ptr = col.get_mut(meta.row as usize);
-        // SAFETY: same reasoning as get_component; we hold &mut self so
-        // exclusive access is guaranteed.
-        Some(unsafe { &mut *(ptr as *mut T) })
+        let table = self.archetypes.get_mut(archetype_id);
+        table.mark_changed(type_id, row, change);
+        table
+            .typed_slice_mut_by_id::<T>(type_id)
+            .expect("typed get resolved to a non-typed component column")
+            .get_mut(row)
     }
 }

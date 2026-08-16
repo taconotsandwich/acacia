@@ -5,7 +5,7 @@ fn command_batches_share_one_queue_entry() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entities = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut commands = Commands::new(&mut queue, cell);
         commands.spawn_batch((0..8).map(|hp| (Health { hp }, BundleMarker)))
     };
@@ -25,7 +25,7 @@ fn insert_remove_and_despawn_batches_apply_in_order() {
     let mut queue = CommandQueue::new();
 
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut commands = Commands::new(&mut queue, cell);
         commands.insert_batch(
             entities
@@ -39,7 +39,7 @@ fn insert_remove_and_despawn_batches_apply_in_order() {
     assert!(queue.apply(&mut world));
 
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut commands = Commands::new(&mut queue, cell);
         commands.remove_batch::<Health, _>(entities.iter().copied());
         commands.despawn_batch(entities.iter().copied());
@@ -55,7 +55,7 @@ fn commands_execute_in_order() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.insert(e, Health { hp: 100 });
         cmds.insert(
@@ -84,7 +84,7 @@ fn spawn_then_insert_via_commands() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.insert(e, Health { hp: 75 });
@@ -169,7 +169,7 @@ fn bundle_single_component() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.spawn((Velocity {
             x: 1.0,
@@ -194,7 +194,7 @@ fn spawn_then_despawn_same_entity() {
     let mut world = World::new();
     let mut queue = CommandQueue::new();
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.despawn(e);
@@ -210,7 +210,7 @@ fn despawn_delayed_registers_pending() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 1.0);
     }
@@ -231,7 +231,7 @@ fn despawn_delayed_zero_despawns_on_first_tick() {
     let e = world.spawn();
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 0.0);
     }
@@ -248,7 +248,7 @@ fn despawn_delayed_dead_entity_is_noop() {
     world.despawn(e);
     let mut queue = CommandQueue::new();
     {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         cmds.despawn_delayed(e, 0.1);
     }

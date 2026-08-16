@@ -7,10 +7,53 @@ impl World {
 
     /// Clone a single entity without its children. Copies authored component
     /// data while leaving hierarchy edges and inherited activity to the caller.
-    pub(crate) fn clone_single_entity(&mut self, source: Entity) -> Entity {
+    pub(crate) fn clone_single_entity(
+        &mut self,
+        source: Entity,
+        component_type_ids: &[ComponentTypeId],
+    ) -> Entity {
         let cloned = self.spawn();
-        self.clone_components_onto(source, cloned);
+        self.clone_components_onto(source, cloned, component_type_ids);
         cloned
+    }
+
+    pub(crate) fn cloned_component_type_ids(&self, source: Entity) -> Vec<ComponentTypeId> {
+        use crate::disable::DisabledByParent;
+        use crate::hierarchy::{Children, Parent};
+
+        let parent_type_id = ComponentTypeId::of::<Parent>();
+        let children_type_id = ComponentTypeId::of::<Children>();
+        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
+        let (archetype_id, _) = self
+            .entity_location(source)
+            .expect("source entity is not alive");
+        let archetype = self.archetypes.get(archetype_id);
+
+        archetype
+            .component_types()
+            .iter()
+            .copied()
+            .filter(|type_id| {
+                *type_id != parent_type_id
+                    && *type_id != children_type_id
+                    && *type_id != disabled_by_parent_type_id
+            })
+            .filter(|type_id| self.component_registry.get(*type_id).is_some())
+            .filter(|type_id| archetype.get_column(*type_id).is_some())
+            .collect()
+    }
+
+    pub(crate) fn unclonable_component_name(
+        &self,
+        component_type_ids: &[ComponentTypeId],
+    ) -> Option<&'static str> {
+        component_type_ids.iter().copied().find_map(|type_id| {
+            let info = self
+                .component_registry
+                .get(type_id)
+                .expect("clone component selector only returns registered components");
+            info.clone_fn.is_none().then_some(info.name)
+        })
     }
 
     /// Copy `source`'s authored component data onto the already-alive `cloned`
@@ -22,67 +65,48 @@ impl World {
     /// `add_component_by_id` calls below materialize it into its archetype, so a
     /// caller that reserved an id up front (deferred instantiate) can have a
     /// prototype cloned onto that exact id.
-    pub(crate) fn clone_components_onto(&mut self, source: Entity, cloned: Entity) {
-        use crate::disable::DisabledByParent;
-        use crate::hierarchy::{Children, Parent};
-
-        let parent_type_id = ComponentTypeId::of::<Parent>();
-        let children_type_id = ComponentTypeId::of::<Children>();
-        let disabled_by_parent_type_id = ComponentTypeId::of::<DisabledByParent>();
-
-        // Get the archetype's component types for the source entity.
-        let meta = self.entities[source.index() as usize];
-        let component_types: Vec<ComponentTypeId> = self
-            .archetypes
-            .get(meta.archetype_id)
-            .component_types()
-            .to_vec();
-
-        for type_id in component_types {
-            // Skip hierarchy components — they'll be rebuilt.
-            if type_id == parent_type_id
-                || type_id == children_type_id
-                || type_id == disabled_by_parent_type_id
-            {
-                continue;
-            }
-
-            let info = match self.component_registry.get(type_id) {
-                Some(i) => i,
-                None => continue,
+    pub(crate) fn clone_components_onto(
+        &mut self,
+        source: Entity,
+        cloned: Entity,
+        component_type_ids: &[ComponentTypeId],
+    ) {
+        for &type_id in component_type_ids {
+            let (layout, clone_fn, drop_fn, name) = {
+                let info = self
+                    .component_registry
+                    .get(type_id)
+                    .expect("clone component selector only returns registered components");
+                (
+                    info.layout,
+                    info.clone_fn.clone(),
+                    info.drop_fn.clone(),
+                    info.name,
+                )
             };
-            let size = info.layout.size();
-            let clone_fn = info.clone_fn;
-
-            // Read source bytes into a temporary buffer. When the component has
-            // clone glue this produces an independent deep copy (its own heap
-            // allocations); otherwise it is a shallow byte copy that aliases the
-            // source (correct for POD, unsound for un-glued heap-owning types --
-            // the scripting layer supplies glue for its own components).
-            let mut buf = vec![0u8; size];
-            let src_meta = self.entities[source.index() as usize];
-            let src_table = self.archetypes.get(src_meta.archetype_id);
-            if let Some(col) = src_table.get_column(type_id) {
-                let src_ptr = col.get(src_meta.row as usize);
-                if let Some(f) = clone_fn {
-                    unsafe { f(src_ptr, buf.as_mut_ptr()) };
-                } else {
-                    unsafe { ptr::copy_nonoverlapping(src_ptr, buf.as_mut_ptr(), size) };
-                }
-            } else {
+            let (source_archetype_id, source_row) = self
+                .entity_location(source)
+                .expect("source entity is not alive");
+            let src_table = self.archetypes.get(source_archetype_id);
+            let Some(source_column) = src_table.get_owned_column(type_id) else {
                 continue;
-            }
+            };
+            let source_bytes = source_column.row(source_row);
 
-            // `add_component_by_id` byte-copies `buf` into the clone's column,
-            // which becomes the owner of whatever the bytes point at (the cloned
-            // heap for a glued type, or the aliased source heap otherwise). `buf`
-            // is left holding a stale shallow copy of those same bytes, so it
-            // must NOT run the component's drop glue -- doing so would free the
-            // allocation the column now owns. Being a plain `Vec<u8>`, `buf`
-            // frees only its own byte buffer when it drops here, which is exactly
-            // the move-out semantics we want.
-            unsafe {
-                let _ = self.add_component_by_id(cloned, type_id, buf.as_ptr(), size);
+            match clone_fn {
+                Some(clone_fn) => {
+                    let staged = OwnedErasedValue::clone_from_bytes(
+                        layout,
+                        drop_fn,
+                        clone_fn,
+                        source_bytes,
+                    );
+                    let _ = self.add_owned_component_by_id(cloned, type_id, staged);
+                }
+                None => panic!(
+                    "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",
+                    name
+                ),
             }
         }
 
@@ -117,6 +141,7 @@ impl World {
             entities: self.entities.clone(),
             free_list: self.free_list.clone(),
             alive_count: self.alive_count,
+            next_index: AtomicU32::new(self.next_index.load(Ordering::Relaxed)),
             entity_ids: self.entity_ids.clone(),
             id_to_entity: self.id_to_entity.clone(),
             archetypes: self.archetypes.clone_deep(),

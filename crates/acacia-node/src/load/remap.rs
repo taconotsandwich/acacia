@@ -60,40 +60,48 @@ pub fn read_node_file(path: &Path) -> Result<String, NodeError> {
 
 /// Sort nodes topologically: parents before children, siblings by order.
 pub(crate) fn topological_sort(nodes: &[NodeData]) -> Vec<&NodeData> {
-    let uuid_set: HashMap<Uuid, &NodeData> = nodes.iter().map(|n| (n.id, n)).collect();
+    bfs_index_order(nodes)
+        .into_iter()
+        .map(|index| &nodes[index])
+        .collect()
+}
 
-    let mut roots: Vec<&NodeData> = Vec::new();
-    let mut children_map: HashMap<Uuid, Vec<&NodeData>> = HashMap::new();
+/// Return the positions of nodes reached by a breadth-first parent/child walk.
+pub(crate) fn bfs_index_order(nodes: &[NodeData]) -> Vec<usize> {
+    let uuid_set: HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
 
-    for node in nodes {
+    let mut roots = Vec::new();
+    let mut children_map: HashMap<Uuid, Vec<usize>> = HashMap::new();
+
+    for (index, node) in nodes.iter().enumerate() {
         match node.parent {
-            Some(parent_uuid) if uuid_set.contains_key(&parent_uuid) => {
-                children_map.entry(parent_uuid).or_default().push(node);
+            Some(parent_uuid) if uuid_set.contains(&parent_uuid) => {
+                children_map.entry(parent_uuid).or_default().push(index);
             }
             _ => {
-                roots.push(node);
+                roots.push(index);
             }
         }
     }
 
     // Sort siblings by order.
-    roots.sort_by_key(|n| n.order);
+    roots.sort_by_key(|&index| nodes[index].order);
     for children in children_map.values_mut() {
-        children.sort_by_key(|n| n.order);
+        children.sort_by_key(|&index| nodes[index].order);
     }
 
     // BFS to produce topological order.
     let mut result = Vec::with_capacity(nodes.len());
     let mut queue = std::collections::VecDeque::new();
 
-    for root in &roots {
-        queue.push_back(*root);
+    for &root in &roots {
+        queue.push_back(root);
     }
 
-    while let Some(node) = queue.pop_front() {
-        result.push(node);
-        if let Some(children) = children_map.get(&node.id) {
-            for child in children {
+    while let Some(index) = queue.pop_front() {
+        result.push(index);
+        if let Some(children) = children_map.get(&nodes[index].id) {
+            for &child in children {
                 queue.push_back(child);
             }
         }

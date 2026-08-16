@@ -7,7 +7,7 @@ use acacia_ecs::resource::Resource;
 use acacia_ecs::schedule::{Phase, Schedule};
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::world::World;
-use acacia_ecs::world_cell::UnsafeWorldCell;
+use acacia_ecs::world_access::WorldAccess;
 
 // ---------------------------------------------------------------------------
 // Test 6: query_state_archetype_list_snapshot
@@ -187,7 +187,7 @@ fn spawn_invisible_until_flush() {
     let mut queue = CommandQueue::new();
 
     let entity = {
-        let cell = unsafe { UnsafeWorldCell::new(&mut world) };
+        let cell = WorldAccess::from_world(&mut world);
         let mut cmds = Commands::new(&mut queue, cell);
         let e = cmds.spawn_empty();
         cmds.insert(

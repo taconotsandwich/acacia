@@ -24,7 +24,7 @@ fn cloning_inherited_disabled_child_as_root_resets_derived_state() {
 #[test]
 fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation() {
     let mut world = setup_world();
-    world.register_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
     let source_transform = LocalTransform3D {
         position: glam::Vec3::new(1.0, 2.0, 3.0),
         rotation: glam::Quat::from_rotation_x(0.25),

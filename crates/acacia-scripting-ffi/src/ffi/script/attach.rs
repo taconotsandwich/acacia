@@ -1,6 +1,7 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::ActiveManagedDispatchSerial;
+use acacia_scripting_core::script_commands::CommandStatusScope;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::script_teardown::is_script_entity_retiring;
@@ -309,29 +310,31 @@ pub extern "C" fn acacia_script_attach(
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
 ) -> StatusCode {
-    tracing::trace!(
-        "acacia_script_attach called entity={:?} type_id={:?}",
-        entity,
-        type_id
-    );
-    let (world, dispatch) = match with_world_mut(|world| {
-        attach_script_storage(world, entity, type_id, gc_handle)
-            .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
-    }) {
-        Some(Ok(staged)) => staged,
-        Some(Err(status)) => return status,
-        None => {
-            set_last_error("no world pointer set");
-            return StatusCode::InternalError;
-        }
-    };
+    CommandStatusScope::capture(|| {
+        tracing::trace!(
+            "acacia_script_attach called entity={:?} type_id={:?}",
+            entity,
+            type_id
+        );
+        let (world, dispatch) = match with_world_mut(|world| {
+            attach_script_storage(world, entity, type_id, gc_handle)
+                .map(|dispatch| (world as *mut acacia_ecs::World, dispatch))
+        }) {
+            Some(Ok(staged)) => staged,
+            Some(Err(status)) => return status,
+            None => {
+                set_last_error("no world pointer set");
+                return StatusCode::InternalError;
+            }
+        };
 
-    match batch::finish_staged_attachments(
-        unsafe { &mut *world },
-        vec![dispatch],
-        batch::AttachPanicCleanup::ReleaseManaged,
-    ) {
-        Ok(()) => StatusCode::Ok,
-        Err(status) => status,
-    }
+        match batch::finish_staged_attachments(
+            unsafe { &mut *world },
+            vec![dispatch],
+            batch::AttachPanicCleanup::ReleaseManaged,
+        ) {
+            Ok(()) => StatusCode::Ok,
+            Err(status) => status,
+        }
+    })
 }

@@ -172,6 +172,13 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-ecs",
+        target: "schedule_bench",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-ecs benchmark `schedule_bench` is excluded from correctness evidence because Criterion timing output carries no correctness oracle and no libtest identity ledger for scheduler execution, so a zero Cargo exit cannot qualify it as correctness evidence.",
+    },
+    ExclusionRow {
+        package: "acacia-ecs",
         target: "transform_scale",
         target_kind: "bench",
         target_class: "benchmark",
@@ -197,6 +204,20 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-navigation benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
+        target: "authority_validation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-net benchmark `authority_validation` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-net",
+        target: "replication_delta_dense",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: "acacia-net benchmark `replication_delta_dense` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-net",

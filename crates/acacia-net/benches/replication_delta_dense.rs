@@ -1,0 +1,195 @@
+#[cfg(not(target_arch = "wasm32"))]
+use std::hint::black_box;
+#[cfg(not(target_arch = "wasm32"))]
+use std::net::SocketAddr;
+
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_app::App;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_ecs::Component;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_net::core::plugin::TransportChoice;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_net::core::transport::loopback::LoopbackFabric;
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_net::replication::{
+    NetworkEntityMappings, NetworkEntityRegistry, ReplicationAcks, ReplicationPlugin,
+};
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_net::{NetPlugin, NetworkSession, Replicated};
+#[cfg(not(target_arch = "wasm32"))]
+use criterion::{criterion_group, criterion_main, Criterion};
+#[cfg(not(target_arch = "wasm32"))]
+use serde::{Deserialize, Serialize};
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Clone, PartialEq, Component, Replicated, Serialize, Deserialize)]
+struct StressState {
+    value: u64,
+    generation: u64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn addr(port: u16) -> SocketAddr {
+    format!("127.0.0.1:{port}").parse().unwrap()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn server(fabric: &LoopbackFabric) -> App {
+    let mut app = App::new();
+    let net = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(7460),
+        })
+        .same_thread();
+    let replication = ReplicationPlugin::server(&net);
+    replication.replicate::<StressState>();
+    app.add_plugin(net);
+    app.add_plugin(replication);
+    app.world
+        .resource::<NetworkSession>()
+        .start_server(addr(7460))
+        .expect("start server");
+    app.run_once();
+    app
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn client(fabric: &LoopbackFabric) -> App {
+    let mut app = App::new();
+    let net = NetPlugin::new()
+        .transport(TransportChoice::Loopback {
+            fabric: fabric.clone(),
+            local: addr(7461),
+        })
+        .same_thread();
+    let replication = ReplicationPlugin::client(&net);
+    replication.replicate::<StressState>();
+    app.add_plugin(net);
+    app.add_plugin(replication);
+    app.run_once();
+    app
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn pump_until(
+    server: &mut App,
+    client: &mut App,
+    limit: usize,
+    condition: impl Fn(&App, &App) -> bool,
+) -> bool {
+    for _ in 0..limit {
+        server.update();
+        client.update();
+        if condition(server, client) {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn bench_dense_delta_replication(c: &mut Criterion) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
+        .expect("core sample must be valid before network benchmarks run");
+    let sample_seed = samples.workload_seed("core").unwrap();
+    const ENTITY_COUNT: usize = 16_384;
+
+    let fabric = LoopbackFabric::new();
+    let mut server = server(&fabric);
+    let mut client = client(&fabric);
+    client
+        .world
+        .resource::<NetworkSession>()
+        .connect(addr(7460))
+        .unwrap();
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        50,
+        |server, _client| {
+            !server
+                .world
+                .resource::<NetworkSession>()
+                .connections()
+                .is_empty()
+        }
+    ));
+
+    let mut entities = Vec::with_capacity(ENTITY_COUNT);
+    for index in 0..ENTITY_COUNT {
+        let entity = server.world.spawn();
+        server.world.insert(
+            entity,
+            StressState {
+                value: sample_seed.wrapping_add(index as u64),
+                generation: 0,
+            },
+        );
+        entities.push(entity);
+    }
+
+    let connection = server.world.resource::<NetworkSession>().connections()[0];
+    assert!(pump_until(
+        &mut server,
+        &mut client,
+        256,
+        |server, _client| {
+            server
+                .world
+                .resource::<ReplicationAcks>()
+                .get(connection)
+                .is_some_and(|state| {
+                    state.baselines.len() == ENTITY_COUNT && state.pending_records().is_empty()
+                })
+        }
+    ));
+    let client_peer = client.world.resource::<NetworkSession>().connections()[0];
+    let probe_entity = {
+        let network_id = server
+            .world
+            .resource::<NetworkEntityRegistry>()
+            .id_for(entities[0])
+            .expect("replicated server entity must have a network identity");
+        client
+            .world
+            .resource::<NetworkEntityMappings>()
+            .resolve(client_peer, network_id)
+            .expect("acknowledged entity must have a client mapping")
+    };
+
+    let mut generation = 0u64;
+    acacia_benchmark_support::criterion_case!(
+        c,
+        "network.replication-delta-encode.16k-dense",
+        |b| {
+            b.iter(|| {
+                generation += 1;
+                for entity in &entities {
+                    server
+                        .world
+                        .get_component_mut::<StressState>(*entity)
+                        .unwrap()
+                        .generation = generation;
+                }
+                server.update();
+                client.update();
+                black_box(
+                    client
+                        .world
+                        .get_component::<StressState>(probe_entity)
+                        .map(|state| state.generation),
+                );
+            });
+        },
+    );
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+criterion_group!(benches, bench_dense_delta_replication);
+#[cfg(not(target_arch = "wasm32"))]
+criterion_main!(benches);
+
+#[cfg(target_arch = "wasm32")]
+fn main() {}

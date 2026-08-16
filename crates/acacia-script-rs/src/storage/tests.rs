@@ -13,7 +13,7 @@ use super::*;
 use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
 
 /// A no-callback record for `T` built from the crate's real production thunks.
-fn record<T: Default + Clone>(name: &'static str) -> ScriptRecord {
+fn record<T: Default + Clone + Send + Sync + 'static>(name: &'static str) -> ScriptRecord {
     use crate::__private::{deserialize_thunk, make_record, EMPTY_ACCESS, EMPTY_FIELDS};
     make_record::<T>(
         name,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::world_access::WorldAccess;
 
 #[test]
 fn spawn_returns_valid_entity() {
@@ -359,6 +360,60 @@ fn flush_reserved_entity_double_call_is_noop() {
     world.flush_reserved_entity(e);
     assert!(world.is_alive(e));
     assert_eq!(world.alive_count(), 1);
+}
+
+#[test]
+fn pending_shared_reservation_is_visible_to_entity_readers() {
+    let mut world = World::new();
+    let entity = {
+        let cell = WorldAccess::from_world(&mut world);
+        cell.reserve_entity()
+    };
+
+    assert!(world.entities.is_empty());
+    assert!(world.is_alive(entity));
+    assert_eq!(world.alive_count(), 1);
+    assert_eq!(world.all_entities().collect::<Vec<_>>(), vec![entity]);
+}
+
+#[test]
+fn pending_shared_reservation_flushes_like_mutable_reservation() {
+    let mut shared_world = World::new();
+    let shared_entity = {
+        let cell = WorldAccess::from_world(&mut shared_world);
+        cell.reserve_entity()
+    };
+    shared_world.flush_reserved_entity(shared_entity);
+
+    let mut mutable_world = World::new();
+    let mutable_entity = mutable_world.reserve_entity();
+    mutable_world.flush_reserved_entity(mutable_entity);
+
+    assert_eq!(shared_entity, mutable_entity);
+    assert_eq!(shared_world.alive_count(), mutable_world.alive_count());
+    assert_eq!(shared_world.entities.len(), mutable_world.entities.len());
+    let shared_meta = shared_world.entities[shared_entity.index() as usize];
+    let mutable_meta = mutable_world.entities[mutable_entity.index() as usize];
+    assert_eq!(shared_meta.generation, mutable_meta.generation);
+    assert_eq!(shared_meta.alive, mutable_meta.alive);
+    assert_eq!(shared_meta.archetype_id, mutable_meta.archetype_id);
+    assert_eq!(shared_meta.row, mutable_meta.row);
+}
+
+#[test]
+fn shared_reservation_does_not_recycle_freed_index() {
+    let mut world = World::new();
+    let freed = world.spawn();
+    assert!(world.despawn(freed));
+
+    let shared = {
+        let cell = WorldAccess::from_world(&mut world);
+        cell.reserve_entity()
+    };
+
+    assert_ne!(shared.index(), freed.index());
+    let recycled = world.reserve_entity();
+    assert_eq!(recycled.index(), freed.index());
 }
 
 #[test]

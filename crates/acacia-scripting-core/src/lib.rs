@@ -11,7 +11,6 @@ pub mod dispatch;
 pub mod domain_ffi;
 #[cfg(feature = "managed-data")]
 pub mod dynamic_script_fields;
-#[cfg(feature = "managed")]
 pub mod error_buffer;
 #[cfg(feature = "managed")]
 pub mod ffi;

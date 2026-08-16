@@ -23,6 +23,8 @@
 //! app.add_plugin(InterestPlugin::new(tracker));
 //! ```
 
+use std::sync::Mutex;
+
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 
@@ -40,30 +42,27 @@ use crate::interest::tracker::InterestTracker;
 /// never overlap; this avoids the structural Stacked-Borrows violation
 /// the prior raw-pointer "split-borrow" pattern had.
 pub struct InterestPlugin {
-    tracker: Option<InterestTracker>,
+    tracker: Mutex<Option<InterestTracker>>,
 }
 
 impl InterestPlugin {
     /// Construct with a pre-configured [`InterestTracker`].
     pub fn new(tracker: InterestTracker) -> Self {
         Self {
-            tracker: Some(tracker),
+            tracker: Mutex::new(Some(tracker)),
         }
     }
 }
 
 impl Plugin for InterestPlugin {
     fn build(&self, app: &mut App) {
-        // This is called exactly once; we take the tracker out of the Option.
-        // Plugin::build takes `&self`, so we use the same pattern as NetPlugin:
-        // wrap the field in an Option behind a Mutex; here we use a raw cast
-        // (consistent with the existing pattern used elsewhere). It's safe
-        // because `Plugin::build` is called exactly once by `App::add_plugin`.
-        let tracker = unsafe {
-            let ptr =
-                &self.tracker as *const Option<InterestTracker> as *mut Option<InterestTracker>;
-            (*ptr).take().expect("InterestPlugin::build called twice")
-        };
+        // Take ownership of the tracker when the plugin builds.
+        let tracker = self
+            .tracker
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .expect("InterestPlugin::build called twice");
 
         app.add_resource(tracker);
 

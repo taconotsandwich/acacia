@@ -23,7 +23,7 @@ pub(super) fn with_dispatch_scope<R>(
                 .expect("managed lifecycle dispatch could not enter its world context"),
         ),
     };
-    let deferred_guard = DeferredDispatchGuard::enter();
+    let deferred_guard = DeferredDispatchGuard::enter(world);
     let result = callback(world);
     drop(deferred_guard);
     drop(world_guard);

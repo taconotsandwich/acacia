@@ -87,7 +87,7 @@ fn load_parsed(
         // 2D gets LocalTransform2D, general gets none (a general node carries no
         // transform of any kind, forever).
         let dimension = dims[&node.id];
-        world.register_component::<NodeDimension>("NodeDimension");
+        world.register_clonable_component::<NodeDimension>("NodeDimension");
         world.add_component(entity, dimension);
         match dimension {
             NodeDimension::General => {}
@@ -102,7 +102,7 @@ fn load_parsed(
                             return Err(err);
                         }
                     };
-                    world.register_component::<LocalTransform2D>("LocalTransform2D");
+                    world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
                     world.add_component(entity, local_2d);
                 }
                 #[cfg(not(feature = "dimension-2d"))]
@@ -121,7 +121,7 @@ fn load_parsed(
                             return Err(err);
                         }
                     };
-                    world.register_component::<LocalTransform3D>("LocalTransform3D");
+                    world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
                     world.add_component(entity, local_transform);
                 }
                 #[cfg(not(feature = "dimension-3d"))]

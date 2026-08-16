@@ -17,6 +17,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::managed_dispatch::{dispatch_controls, DispatchControlBatch};
+use acacia_scripting_core::script_commands;
 use acacia_scripting_core::script_teardown::{
     collect_entity_script_teardown, fire_entity_reference_teardown, is_script_entity_retiring,
     with_script_entity_retiring, ScriptTeardownObserverInstalled,
@@ -76,6 +77,7 @@ pub fn install_script_teardown_observer(world: &mut World) {
 fn run_despawn_teardown(world: &mut World, entity: Entity) {
     let entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     with_script_entity_retiring(world, entity, |world| {
+        let ambient_deferred = script_commands::is_deferred_for(world as *mut World);
         let different_world_is_active = world_ptr::has_active_world_ptr()
             && !world_ptr::is_active_world_ptr(world as *const World);
         if different_world_is_active
@@ -93,14 +95,14 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
         match world_ptr::enter_world_ptr(world as *mut World) {
             Some(guard) => {
                 {
-                    let _deferred = DeferredDispatchGuard::enter();
+                    let _deferred = DeferredDispatchGuard::enter(world);
                     run_entity_teardown_payload(world, entity, entity_bits, &mut failure);
                     preserve_first_panic(&mut failure, || {
                         super::index::remove_indexed_entity(world, entity, revisions_before);
                     });
                 }
                 drop(guard);
-                if failure.is_none() {
+                if failure.is_none() && !ambient_deferred {
                     preserve_first_panic(&mut failure, || {
                         super::sequential::flush_script_commands(world);
                     });

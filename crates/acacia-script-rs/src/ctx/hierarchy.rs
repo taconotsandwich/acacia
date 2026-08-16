@@ -8,7 +8,7 @@
 //! case-sensitive first match over `Name`-bearing entities. The engine has no
 //! hierarchical *path* lookup, so "path-or-name" reduces to a name.
 
-use acacia_ecs::{Children, Entity, Name, Parent};
+use acacia_ecs::{Children, Entity, Name, Parent, WorldAccess};
 
 use super::ScriptCtx;
 use crate::reference::NodeRef;
@@ -34,13 +34,20 @@ impl ScriptCtx {
             return None;
         }
         match self.declared_view() {
-            None => self
-                .whole_world_ref("resolve_node")
-                .lookup_by_id(node_ref.uuid()),
+            None => {
+                // SAFETY: exclusive callback dispatch freezes structural maps.
+                unsafe {
+                    WorldAccess::with_raw(self.world_ptr(), |world| {
+                        world.lookup_by_id(node_ref.uuid())
+                    })
+                }
+            }
             // SAFETY: the authored-id map is frozen for this parallel window under
             // the node's widened `world_structural_allocation_read`; the cell
             // wraps the live world and forms no `&World`.
-            Some(view) => unsafe { view.cell.lookup_by_id(node_ref.uuid()) },
+            Some(view) => unsafe {
+                WorldAccess::with_raw(view.world, |world| world.lookup_by_id(node_ref.uuid()))
+            },
         }
     }
 
@@ -77,18 +84,27 @@ impl ScriptCtx {
     pub fn find_node(&self, name: &str) -> Option<Entity> {
         let id = self.resolve::<Name>()?;
         match self.declared_view() {
-            None => {
-                let world = self.whole_world_ref("find_node");
-                world.all_entities().find(|&entity| {
+            None => unsafe {
+                WorldAccess::with_raw(self.world_ptr(), |world| {
                     world
-                        .get_component_ptr_by_id(entity, id)
-                        // SAFETY: `id` is the `Name` column (module seam); `ptr`
-                        // addresses a live `Name` element for `entity`, valid
-                        // while the shared world borrow is held.
-                        .is_some_and(|ptr| unsafe { (*ptr.cast::<Name>()).0.as_str() == name })
+                        .archetypes()
+                        .tables_iter()
+                        .filter(|table| table.has_component(id))
+                        .flat_map(|table| {
+                            table
+                                .entities()
+                                .iter()
+                                .enumerate()
+                                .filter_map(|(row, entity)| {
+                                    let ptr = table.column_raw_parts(id)?.0;
+                                    let value = &*ptr.cast::<Name>().add(row);
+                                    (value.0 == name).then_some(*entity)
+                                })
+                        })
+                        .min_by_key(|entity| entity.index())
                 })
-            }
-            // SAFETY: `self.cell` wraps the live world and `id` is the host `Name`
+            },
+            // SAFETY: the view points to the live world and `id` is the host `Name`
             // column; `find_named` gates `read(Name)` before touching it.
             Some(view) => unsafe { view.find_named(id, name) },
         }

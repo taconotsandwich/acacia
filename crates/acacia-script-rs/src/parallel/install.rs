@@ -80,7 +80,6 @@ fn make_node(
     access: Access,
     started: StartedSet,
     disabled_cid: ComponentTypeId,
-    dbp_cid: ComponentTypeId,
     allowlists: Allowlists,
 ) -> DeclaredScriptNode {
     let suffix = match stage {
@@ -112,7 +111,6 @@ fn make_node(
         },
         started,
         disabled_cid,
-        dbp_cid,
         allowlists,
         pending: Vec::new(),
         pending_states: Vec::new(),
@@ -181,7 +179,6 @@ pub fn install_declared_script_nodes(
                 node_access.clone(),
                 started.clone(),
                 disabled_cid,
-                dbp_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(
@@ -202,7 +199,6 @@ pub fn install_declared_script_nodes(
                 node_access.clone(),
                 started.clone(),
                 disabled_cid,
-                dbp_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(
@@ -223,7 +219,6 @@ pub fn install_declared_script_nodes(
                 node_access,
                 started,
                 disabled_cid,
-                dbp_cid,
                 allowlists.clone(),
             );
             schedule.upsert_boxed_system(

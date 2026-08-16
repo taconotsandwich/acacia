@@ -12,6 +12,13 @@
 //! The value tree is format-neutral. Authored text is converted before this
 //! boundary, so player builds do not carry TOML's DOM, parser, or writer.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+#[cfg(any(feature = "authoring", test))]
+use alloc::string::String;
+use alloc::string::ToString;
+use alloc::vec::Vec;
+
 use crate::binary_io::{read_bool, read_f64, read_i64, read_str32, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
 use crate::binary_io::{write_bool, write_f64, write_i64, write_str32, write_u16, write_u32};
@@ -177,6 +184,7 @@ fn read_value(bytes: &[u8], pos: &mut usize) -> Result<Value, crate::BinaryError
 mod tests {
     use super::*;
     use crate::Value;
+    use alloc::vec;
 
     fn round_trip(value: &Value) -> Vec<u8> {
         let bytes = encode(value);

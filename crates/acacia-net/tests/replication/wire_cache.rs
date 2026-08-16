@@ -81,7 +81,7 @@ fn replication_wire_rejects_oversize_vec_header() {
 // `ReplicationState` cache-hit behavior.
 //
 // This test asserts the invariant: on a tick where the row's slot
-// tick has not advanced, `encode_full` is not called and the cached
+// tick has not advanced, `encode_full_into` is not called and the cached
 // bytes are reused.
 //
 // Miss count is observed via the `ReplicationState::miss_count`

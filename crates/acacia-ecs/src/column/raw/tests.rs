@@ -12,32 +12,33 @@ mod tests {
         Arc,
     };
 
-    fn blob_vec_for<T: 'static>() -> BlobVec {
-        let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        };
-        BlobVec::new(Layout::new::<T>(), drop_fn, None)
+    use acacia_core::ComponentInfo;
+
+    fn raw_column_for<T: Send + Sync + 'static>() -> RawColumn {
+        let info = ComponentInfo::of::<T>("T");
+        RawColumn::new(
+            ComponentTypeId::of::<T>(),
+            Layout::new::<T>(),
+            info.drop_fn,
+            None,
+        )
     }
 
-    fn cloneable_blob_vec_for<T: Clone + 'static>() -> BlobVec {
-        let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        };
-        let clone_fn: unsafe fn(*const u8, *mut u8) = |src, dst| unsafe {
-            ptr::write(dst as *mut T, (*(src as *const T)).clone());
-        };
-        BlobVec::new(Layout::new::<T>(), drop_fn, Some(clone_fn))
+    fn cloneable_raw_column_for<T: Clone + Send + Sync + 'static>() -> RawColumn {
+        let info = ComponentInfo::of_clone::<T>("T");
+        RawColumn::new(
+            ComponentTypeId::of::<T>(),
+            Layout::new::<T>(),
+            info.drop_fn,
+            info.clone_fn,
+        )
     }
 
-    unsafe fn push_val<T>(vec: &mut BlobVec, val: &T) {
+    unsafe fn push_val<T: Send + Sync>(vec: &mut RawColumn, val: &T) {
         vec.push(val as *const T as *const u8);
     }
 
-    unsafe fn get_val<T: Copy>(vec: &BlobVec, index: usize) -> T {
+    unsafe fn get_val<T: Copy>(vec: &RawColumn, index: usize) -> T {
         let ptr = vec.get(index);
         ptr::read(ptr as *const T)
     }
@@ -46,7 +47,7 @@ mod tests {
 
     #[test]
     fn push_and_get_roundtrip() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
         let values: [u32; 5] = [10, 20, 30, 40, 50];
 
         unsafe {
@@ -64,7 +65,7 @@ mod tests {
 
     #[test]
     fn push_multiple_types_f64() {
-        let mut v = blob_vec_for::<f64>();
+        let mut v = raw_column_for::<f64>();
         let values: [f64; 3] = [1.1, 2.2, 3.3];
 
         unsafe {
@@ -80,7 +81,7 @@ mod tests {
 
     #[test]
     fn push_multiple_types_large_array() {
-        let mut v = blob_vec_for::<[u8; 64]>();
+        let mut v = raw_column_for::<[u8; 64]>();
         let a: [u8; 64] = {
             let mut arr = [0u8; 64];
             for (i, b) in arr.iter_mut().enumerate() {
@@ -102,7 +103,7 @@ mod tests {
 
     #[test]
     fn swap_remove_middle() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
 
         unsafe {
             push_val(&mut v, &1u32);
@@ -120,7 +121,7 @@ mod tests {
 
     #[test]
     fn swap_remove_last() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
 
         unsafe {
             push_val(&mut v, &10u32);
@@ -137,7 +138,7 @@ mod tests {
 
     #[test]
     fn swap_remove_single() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
 
         unsafe {
             push_val(&mut v, &42u32);
@@ -161,7 +162,7 @@ mod tests {
     #[test]
     fn drop_called() {
         let counter = Arc::new(AtomicUsize::new(0));
-        let mut v = blob_vec_for::<DropCounter>();
+        let mut v = raw_column_for::<DropCounter>();
 
         unsafe {
             for _ in 0..5 {
@@ -169,7 +170,7 @@ mod tests {
                     counter: counter.clone(),
                 };
                 push_val(&mut v, &item);
-                // Prevent item's own destructor from running; BlobVec now owns it.
+                // Prevent item's own destructor from running; RawColumn now owns it.
                 std::mem::forget(item);
             }
         }
@@ -184,7 +185,7 @@ mod tests {
     #[test]
     fn drop_on_swap_remove() {
         let counter = Arc::new(AtomicUsize::new(0));
-        let mut v = blob_vec_for::<DropCounter>();
+        let mut v = raw_column_for::<DropCounter>();
 
         unsafe {
             for _ in 0..3 {
@@ -202,7 +203,7 @@ mod tests {
         // Exactly one drop should have fired (the removed element, not the moved one).
         assert_eq!(counter.load(Ordering::SeqCst), 1);
 
-        // Dropping the BlobVec should drop the remaining two elements.
+        // Dropping the RawColumn should drop the remaining two elements.
         drop(v);
         assert_eq!(counter.load(Ordering::SeqCst), 3);
     }
@@ -218,7 +219,7 @@ mod tests {
 
     #[test]
     fn alignment_respected() {
-        let mut v = blob_vec_for::<Align16>();
+        let mut v = raw_column_for::<Align16>();
 
         let values = [
             Align16 { x: 1, y: 2 },
@@ -243,7 +244,7 @@ mod tests {
     #[test]
     fn non_padded_layout_uses_aligned_stride() {
         let layout = Layout::from_size_align(97, 16).unwrap();
-        let mut v = BlobVec::new(layout, None, None);
+        let mut v = RawColumn::new(ComponentTypeId::of::<Align16>(), layout, None, None);
 
         let src_layout = Layout::from_size_align(97, 16).unwrap();
         let src = unsafe { alloc(src_layout) };
@@ -293,7 +294,7 @@ mod tests {
 
     #[test]
     fn zst_support() {
-        let mut v = blob_vec_for::<Zst>();
+        let mut v = raw_column_for::<Zst>();
 
         assert!(v.is_empty());
 
@@ -326,14 +327,14 @@ mod tests {
     #[test]
     fn zst_drop_called_for_each_logical_element() {
         ZST_DROP_COUNT.store(0, Ordering::SeqCst);
-        let mut v = blob_vec_for::<DropZst>();
+        let mut v = raw_column_for::<DropZst>();
 
         unsafe {
-            let zst = DropZst;
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            std::mem::forget(zst);
+            for _ in 0..3 {
+                let zst = DropZst;
+                push_val(&mut v, &zst);
+                std::mem::forget(zst);
+            }
         }
 
         v.swap_remove(1);
@@ -358,13 +359,13 @@ mod tests {
     #[test]
     fn zst_clone_invokes_clone_fn_per_element() {
         ZST_CLONE_COUNT.store(0, Ordering::SeqCst);
-        let mut v = cloneable_blob_vec_for::<CloneZst>();
+        let mut v = cloneable_raw_column_for::<CloneZst>();
 
         unsafe {
-            let zst = CloneZst;
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
-            push_val(&mut v, &zst);
+            for _ in 0..3 {
+                let zst = CloneZst;
+                push_val(&mut v, &zst);
+            }
         }
 
         let cloned = v.clone_from();
@@ -376,7 +377,7 @@ mod tests {
 
     #[test]
     fn swap_remove_forget_moves_last() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
 
         unsafe {
             push_val(&mut v, &1u32);
@@ -398,7 +399,7 @@ mod tests {
     #[test]
     fn swap_remove_forget_does_not_drop() {
         let counter = Arc::new(AtomicUsize::new(0));
-        let mut v = blob_vec_for::<DropCounter>();
+        let mut v = raw_column_for::<DropCounter>();
 
         unsafe {
             for _ in 0..3 {
@@ -414,7 +415,7 @@ mod tests {
         v.swap_remove_forget(0);
         assert_eq!(counter.load(Ordering::SeqCst), 0);
 
-        // Dropping the BlobVec should drop the remaining two elements.
+        // Dropping the RawColumn should drop the remaining two elements.
         drop(v);
         assert_eq!(counter.load(Ordering::SeqCst), 2);
     }
@@ -423,7 +424,7 @@ mod tests {
 
     #[test]
     fn swap_remove_forget_last_element() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
 
         unsafe {
             push_val(&mut v, &1u32);
@@ -444,7 +445,7 @@ mod tests {
 
     #[test]
     fn swap_remove_forget_zst() {
-        let mut v = blob_vec_for::<Zst>();
+        let mut v = raw_column_for::<Zst>();
 
         unsafe {
             let zst = Zst;
@@ -463,7 +464,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "index out of bounds")]
     fn swap_remove_out_of_bounds() {
-        let mut v = blob_vec_for::<u32>();
+        let mut v = raw_column_for::<u32>();
         unsafe {
             push_val(&mut v, &1u32);
             push_val(&mut v, &2u32);
@@ -479,8 +480,13 @@ mod proptest_tests {
     use super::*;
     use proptest::prelude::*;
 
-    fn blob_vec_for_u32() -> BlobVec {
-        BlobVec::new(std::alloc::Layout::new::<u32>(), None, None)
+    fn raw_column_for_u32() -> RawColumn {
+        RawColumn::new(
+            ComponentTypeId::of::<u32>(),
+            std::alloc::Layout::new::<u32>(),
+            None,
+            None,
+        )
     }
 
     proptest! {
@@ -488,7 +494,7 @@ mod proptest_tests {
         fn push_swap_remove_len_lte_capacity(
             ops in proptest::collection::vec(0u8..2, 0..64usize),
         ) {
-            let mut v = blob_vec_for_u32();
+            let mut v = raw_column_for_u32();
             let mut logical_len: usize = 0;
 
             for op in ops {

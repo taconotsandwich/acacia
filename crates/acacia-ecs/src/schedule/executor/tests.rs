@@ -1,7 +1,7 @@
 use super::*;
 use crate::command::Commands;
 use crate::system::function_system::IntoSystem;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     mpsc::sync_channel,
@@ -40,7 +40,7 @@ impl System for LoggingSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, _world: UnsafeWorldCell<'_>) {
+    fn run_shared(&mut self, _world: WorldAccess<'_>) {
         self.log.lock().unwrap().push(self.value);
     }
 
@@ -66,7 +66,7 @@ impl System for InitCountingSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, _world: UnsafeWorldCell<'_>) {
+    fn run_shared(&mut self, _world: WorldAccess<'_>) {
         self.runs.fetch_add(1, Ordering::SeqCst);
     }
 

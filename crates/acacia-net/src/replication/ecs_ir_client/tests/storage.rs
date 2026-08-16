@@ -348,7 +348,7 @@ fn postcommit_epoch_supersedes_teardown_cache_before_the_next_managed_crossing()
     TEARDOWN_FIRST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
     TEARDOWN_LAST_STORAGE_EPOCH.with(|epoch| epoch.set(None));
     fixture.world.insert_resource(ScriptDispatcher {
-        dispatch_packet: Some(teardown_dispatch),
+        dispatch_packet: Some(teardown_dispatch()),
     });
     fixture
         .world

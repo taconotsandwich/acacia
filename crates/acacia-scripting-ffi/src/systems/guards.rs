@@ -6,7 +6,9 @@ thread_local! {
     static SCRIPT_COMMAND_GUARD_DEPTH: Cell<usize> = const { Cell::new(0) };
 }
 
-pub(crate) struct DeferredDispatchGuard;
+pub(crate) struct DeferredDispatchGuard {
+    scope: Option<script_commands::DeferredCommandScope>,
+}
 
 pub(crate) struct ScriptCommandCommitGuard {
     committed: bool,
@@ -49,17 +51,23 @@ impl Drop for ScriptCommandCommitGuard {
 }
 
 impl DeferredDispatchGuard {
-    pub(crate) fn enter() -> Self {
-        script_commands::enter_deferred();
-        Self
+    pub(crate) fn enter(world: &mut acacia_ecs::World) -> Self {
+        // SAFETY: managed dispatch keeps `world` live and exclusive until this
+        // guard drops.
+        let scope = unsafe {
+            script_commands::DeferredCommandScope::enter_raw(world as *mut acacia_ecs::World)
+        };
+        Self { scope: Some(scope) }
     }
 }
 
 impl Drop for DeferredDispatchGuard {
     fn drop(&mut self) {
-        if std::thread::panicking() {
-            super::sequential::discard_script_commands();
+        if !std::thread::panicking() {
+            self.scope
+                .take()
+                .expect("managed deferred dispatch scope missing")
+                .commit();
         }
-        script_commands::exit_deferred();
     }
 }

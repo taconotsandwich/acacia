@@ -10,16 +10,15 @@ use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 // ---------------------------------------------------------------------------
 
 pub fn ui_font_asset_sync_system(world: &mut World) {
-    let Some(server) = world.get_resource::<AssetServer>() else {
-        return;
-    };
-    let server_ptr: *const AssetServer = server;
-
     let loaded_fonts = {
-        let Some(font_assets) = world.get_resource_mut::<UiFontAssets>() else {
+        let resources = world.resources();
+        let Some(server) = resources.borrow::<AssetServer>() else {
             return;
         };
-        let server = unsafe { &*server_ptr };
+        let Some(mut font_assets) = resources.borrow_mut::<UiFontAssets>() else {
+            return;
+        };
+        let font_assets = &mut *font_assets;
 
         if !font_assets.catalog_scanned {
             for asset_id in server.entry_ids_matching(is_font_entry) {
@@ -102,17 +101,14 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// currently-shaped text node has a region in the [`GlyphAtlas`] and up-to-date
 /// UVs. It runs after layout so the shapes it consumes are at final widths.
 pub fn ui_text_shaping_system(world: &mut World) {
-    let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+    let resources = world.resources();
+    let Some(mut font_system) = resources.borrow_mut::<FontSystem>() else {
         return;
     };
-    let font_system_ptr: *mut FontSystem = font_system;
-
-    let Some(atlas) = world.get_resource_mut::<GlyphAtlas>() else {
+    let Some(mut atlas) = resources.borrow_mut::<GlyphAtlas>() else {
         return;
     };
-    let atlas_ptr: *mut GlyphAtlas = atlas;
-
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
 
@@ -133,11 +129,7 @@ pub fn ui_text_shaping_system(world: &mut World) {
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;
             };
-            // SAFETY: FontSystem, GlyphAtlas, and UiDocumentStore are disjoint
-            // resources; nothing else borrows them for the body of this loop.
-            let fs = unsafe { &mut *font_system_ptr };
-            let atlas = unsafe { &mut *atlas_ptr };
-            populate_glyph_uvs(shaped, fs, atlas, font_size);
+            populate_glyph_uvs(shaped, &mut font_system, &mut atlas, font_size);
             if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
                 state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
             }

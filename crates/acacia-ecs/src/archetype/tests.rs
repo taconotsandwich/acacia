@@ -1,13 +1,15 @@
-use std::ptr;
+use std::collections::HashMap;
 
-use acacia_core::{ArchetypeId, ComponentInfo, ComponentTypeId, Entity};
+use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 
 use super::{ArchetypeTable, Archetypes};
 use crate::change_detection::RowChange;
+use crate::column::{ColumnRegistration, TypedColumn};
 
-fn test_info<T: 'static>(name: &'static str) -> (ComponentTypeId, ComponentInfo) {
-    let info = ComponentInfo::of::<T>(name);
-    (info.type_id, info)
+fn test_info<T: Send + Sync + 'static>(
+    _name: &'static str,
+) -> (ComponentTypeId, ColumnRegistration) {
+    (ComponentTypeId::of::<T>(), ColumnRegistration::typed::<T>())
 }
 
 fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
@@ -15,10 +17,6 @@ fn unchanged(ids: &[ComponentTypeId]) -> Vec<(ComponentTypeId, RowChange)> {
         .copied()
         .map(|id| (id, RowChange::default()))
         .collect()
-}
-
-unsafe fn read_val<T: Copy>(ptr: *const u8) -> T {
-    ptr::read(ptr.cast::<T>())
 }
 
 // --- empty_archetype_is_valid ---
@@ -40,11 +38,14 @@ fn empty_archetype_is_valid() {
 fn push_and_read_row() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
+    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
-    let mut table = ArchetypeTable::new(
-        ArchetypeId(1),
-        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-    );
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
+    assert!(table
+        .get_column(u32_tid)
+        .expect("u32 column must exist")
+        .as_any()
+        .is::<TypedColumn<u32>>());
 
     let entity = Entity::new(0, 1);
     let u32_val: u32 = 42;
@@ -65,14 +66,26 @@ fn push_and_read_row() {
     assert_eq!(table.len(), 1);
     assert_eq!(table.entity_at(0), entity);
 
-    let u32_col = table.get_column(u32_tid).expect("u32 column missing");
-    let f32_col = table.get_column(f32_tid).expect("f32 column missing");
-
-    let got_u32 = unsafe { read_val::<u32>(u32_col.get(0)) };
-    let got_f32 = unsafe { read_val::<f32>(f32_col.get(0)) };
+    let got_u32 = table.typed_slice::<u32>().expect("u32 column missing")[0];
+    let got_f32 = table.typed_slice::<f32>().expect("f32 column missing")[0];
 
     assert_eq!(got_u32, 42);
     assert!((got_f32 - 2.72f32).abs() < f32::EPSILON);
+}
+
+#[test]
+#[should_panic(expected = "acacia_ecs::column::OwnedColumn is already borrowed")]
+fn second_exclusive_column_borrow_panics() {
+    let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
+
+    let _first = table
+        .borrow_typed_slice_mut::<u32>()
+        .expect("u32 column missing");
+    let _second = table
+        .borrow_typed_slice_mut::<u32>()
+        .expect("u32 column missing");
 }
 
 // --- swap_remove_preserves_data ---
@@ -80,8 +93,9 @@ fn push_and_read_row() {
 #[test]
 fn swap_remove_preserves_data() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let registrations = HashMap::from([(u32_tid, u32_info)]);
 
-    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
     let e0 = Entity::new(0, 1);
     let e1 = Entity::new(1, 1);
@@ -107,9 +121,9 @@ fn swap_remove_preserves_data() {
     assert_eq!(table.entity_at(0), e0);
     assert_eq!(table.entity_at(1), e2);
 
-    let col = table.get_column(u32_tid).expect("column missing");
-    let v0 = unsafe { read_val::<u32>(col.get(0)) };
-    let v1 = unsafe { read_val::<u32>(col.get(1)) };
+    let column = table.typed_slice::<u32>().expect("column missing");
+    let v0 = column[0];
+    let v1 = column[1];
     assert_eq!(v0, 10);
     assert_eq!(v1, 30);
 }
@@ -119,8 +133,9 @@ fn swap_remove_preserves_data() {
 #[test]
 fn swap_remove_last_no_swap() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
+    let registrations = HashMap::from([(u32_tid, u32_info)]);
 
-    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
     let e0 = Entity::new(0, 1);
     let e1 = Entity::new(1, 1);
@@ -154,11 +169,9 @@ fn swap_remove_last_no_swap() {
 fn all_columns_same_length() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
+    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
-    let mut table = ArchetypeTable::new(
-        ArchetypeId(1),
-        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-    );
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
 
     for i in 0..5u32 {
         let entity = Entity::new(i, 1);
@@ -186,8 +199,10 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
     let mut archetypes = Archetypes::new();
-    let source = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)]);
-    let target = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+    archetypes.register_column(u32_tid, u32_info);
+    archetypes.register_column(f32_tid, f32_info);
+    let source = archetypes.get_or_insert(&[u32_tid, f32_tid]);
+    let target = archetypes.get_or_insert(&[u32_tid]);
 
     for index in 0..3u32 {
         unsafe {
@@ -223,17 +238,33 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     assert_eq!(new_row, 3);
     assert!(archetypes.get(source).is_empty());
     assert_eq!(archetypes.get(target).entity_at(new_row), entity);
-    let retained_column = archetypes
+    let retained = archetypes
         .get(target)
-        .get_column(u32_tid)
+        .typed_slice::<u32>()
         .expect("retained column");
-    assert_eq!(unsafe { read_val::<u32>(retained_column.get(new_row)) }, 99);
+    assert_eq!(retained[new_row], 99);
+}
+
+#[test]
+fn repeated_typed_registration_allocates_nothing() {
+    let type_id = ComponentTypeId::of::<u32>();
+    let mut archetypes = Archetypes::new();
+    archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
+
+    let (_, allocations) = crate::test_alloc::allocations_during(|| {
+        for _ in 0..10_000 {
+            archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
+        }
+    });
+
+    assert_eq!(allocations, 0);
 }
 
 #[test]
 fn change_trackers_follow_live_rows_after_high_water_churn() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
-    let mut table = ArchetypeTable::new(ArchetypeId(1), &[(u32_tid, &u32_info)]);
+    let registrations = HashMap::from([(u32_tid, u32_info)]);
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid], &registrations);
 
     for index in 0..1024u32 {
         let value = index;
@@ -271,9 +302,11 @@ fn archetype_identity_order_independent() {
     let (f32_tid, f32_info) = test_info::<f32>("f32");
 
     let mut archetypes = Archetypes::new();
+    archetypes.register_column(u32_tid, u32_info);
+    archetypes.register_column(f32_tid, f32_info);
 
-    let id_a = archetypes.get_or_insert(&[(u32_tid, &u32_info), (f32_tid, &f32_info)]);
-    let id_b = archetypes.get_or_insert(&[(f32_tid, &f32_info), (u32_tid, &u32_info)]);
+    let id_a = archetypes.get_or_insert(&[u32_tid, f32_tid]);
+    let id_b = archetypes.get_or_insert(&[f32_tid, u32_tid]);
 
     assert_eq!(
         id_a, id_b,
@@ -312,9 +345,10 @@ fn get_or_insert_creates_once() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
 
     let mut archetypes = Archetypes::new();
+    archetypes.register_column(u32_tid, u32_info);
 
-    let id1 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
-    let id2 = archetypes.get_or_insert(&[(u32_tid, &u32_info)]);
+    let id1 = archetypes.get_or_insert(&[u32_tid]);
+    let id2 = archetypes.get_or_insert(&[u32_tid]);
 
     assert_eq!(id1, id2);
     // Empty archetype + one new archetype = 2 total.
@@ -328,11 +362,9 @@ fn get_or_insert_creates_once() {
 fn push_row_wrong_component_count() {
     let (u32_tid, u32_info) = test_info::<u32>("u32");
     let (f32_tid, f32_info) = test_info::<f32>("f32");
+    let registrations = HashMap::from([(u32_tid, u32_info), (f32_tid, f32_info)]);
 
-    let mut table = ArchetypeTable::new(
-        ArchetypeId(1),
-        &[(u32_tid, &u32_info), (f32_tid, &f32_info)],
-    );
+    let mut table = ArchetypeTable::new(ArchetypeId(1), &[u32_tid, f32_tid], &registrations);
 
     let entity = Entity::new(0, 1);
     let u32_val: u32 = 99;

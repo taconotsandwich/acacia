@@ -1,11 +1,121 @@
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use glam::Vec2;
+use std::collections::VecDeque;
 
-use super::CoreCommand;
+use super::{CoreCommand, DeferredCommandScope};
+use crate::status::StatusCode;
+
+struct PendingCommands {
+    world: *mut acacia_ecs::World,
+    commands: VecDeque<CoreCommand>,
+}
+
+impl PendingCommands {
+    fn new(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) -> Self {
+        Self {
+            world,
+            commands: commands.into(),
+        }
+    }
+
+    fn pop_front(&mut self) -> Option<CoreCommand> {
+        self.commands.pop_front()
+    }
+
+    fn extend(&mut self, commands: Vec<CoreCommand>) {
+        self.commands.extend(commands);
+    }
+}
+
+impl Drop for PendingCommands {
+    fn drop(&mut self) {
+        for command in self.commands.drain(..) {
+            if let CoreCommand::CloneRecursiveInto { root, .. } = command {
+                // SAFETY: `apply_core_commands` keeps the world exclusively
+                // borrowed while this queue is live.
+                unsafe {
+                    (*self.world).release_reserved_entity(root);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "managed")]
+fn apply_deferred_component_value(
+    world: &mut acacia_ecs::World,
+    entity: acacia_core::Entity,
+    value: super::DeferredComponentValue,
+    apply: impl FnOnce(
+        &mut acacia_ecs::World,
+        acacia_core::Entity,
+        acacia_core::ComponentTypeId,
+        *const u8,
+        usize,
+    ) -> bool,
+) {
+    let component_id = value.component_id();
+    let taken = if world.is_alive(entity) {
+        let data = value.data();
+        apply(world, entity, component_id, data.as_ptr(), data.len())
+    } else {
+        false
+    };
+
+    if !taken {
+        let Some(info) = world.component_registry().get(component_id) else {
+            return;
+        };
+        let Some(drop_fn) = info.drop_fn.as_ref() else {
+            return;
+        };
+        if value.data().len() != info.layout.size() {
+            // A differently-sized buffer is not a value of this registered
+            // type, so its destructor cannot be run soundly.
+            return;
+        }
+        let layout = info.layout;
+        let allocation_layout =
+            std::alloc::Layout::from_size_align(layout.size().max(1), layout.align())
+                .expect("registered component layout must remain valid");
+        // SAFETY: `allocation_layout` is derived from the valid registered
+        // component layout and has nonzero size.
+        let drop_data = unsafe { std::alloc::alloc(allocation_layout) };
+        if drop_data.is_null() {
+            std::alloc::handle_alloc_error(allocation_layout);
+        }
+        // SAFETY: registration gives the representation `layout`, and
+        // `DeferredComponentValue` contains one complete, valid value for that
+        // registration. `drop_data` is aligned for and large enough to hold it.
+        unsafe {
+            std::ptr::copy_nonoverlapping(value.data().as_ptr(), drop_data, layout.size());
+        }
+        let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            // SAFETY: `drop_data` holds one complete, aligned, owned value of
+            // the registered representation that the world did not take; it is
+            // deallocated, never read, after this call.
+            unsafe { drop_fn.call(std::slice::from_raw_parts_mut(drop_data, layout.size())) };
+        }));
+        // SAFETY: `drop_data` was allocated above with `allocation_layout`, and
+        // the registered drop function does not deallocate component storage.
+        unsafe { std::alloc::dealloc(drop_data, allocation_layout) };
+        if let Err(payload) = drop_result {
+            std::panic::resume_unwind(payload);
+        }
+    }
+}
 
 /// Apply a vector of core commands to the world.
-pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreCommand>) {
-    for cmd in commands {
+pub fn apply_core_commands(
+    world: &mut acacia_ecs::World,
+    commands: Vec<CoreCommand>,
+) -> StatusCode {
+    // SAFETY: `world` remains exclusively borrowed for this function, and the
+    // scope is committed before it returns.
+    let mut scope = unsafe { DeferredCommandScope::enter_raw(world as *mut acacia_ecs::World) };
+    let mut commands = PendingCommands::new(world, commands);
+    let mut first_error = StatusCode::Ok;
+    while let Some(cmd) = commands.pop_front() {
         match cmd {
             #[cfg(feature = "managed")]
             CoreCommand::Despawn(entity) => {
@@ -47,21 +157,19 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
             #[cfg(feature = "managed")]
-            CoreCommand::InsertComponentById {
-                entity,
-                component_id,
-                data,
-            } => {
-                if world.is_alive(entity) {
-                    unsafe {
-                        let _ = world.add_component_by_id(
-                            entity,
-                            component_id,
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
+            CoreCommand::InsertComponentById { entity, value } => {
+                apply_deferred_component_value(
+                    world,
+                    entity,
+                    value,
+                    |world, entity, component_id, data, data_len| {
+                        // SAFETY: the deferred value is the complete, valid,
+                        // independently owned representation registered for
+                        // `component_id`.
+                        unsafe { world.add_component_by_id(entity, component_id, data, data_len) }
+                            .is_ok()
+                    },
+                );
             }
             #[cfg(feature = "managed")]
             CoreCommand::RemoveComponentById {
@@ -81,8 +189,26 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 // Both must still be alive at flush: the prototype may have been
                 // destroyed and the reserved root may have been destroyed by an
                 // earlier command in this same drain.
-                if world.is_alive(source) && world.is_alive(root) {
-                    world.clone_entity_recursive_into(source, root);
+                if world.is_alive(root) && !world.is_alive(source) {
+                    let status = StatusCode::EntityDead;
+                    super::record_command_failure(
+                        status,
+                        format!("cannot clone dead source entity {source:?}"),
+                    );
+                    let _ = world.despawn(root);
+                    if first_error == StatusCode::Ok {
+                        first_error = status;
+                    }
+                } else if world.is_alive(source) && world.is_alive(root) {
+                    let status = super::preflight_recursive_clone(world, source);
+                    if status == StatusCode::Ok {
+                        world.clone_entity_recursive_into(source, root);
+                    } else {
+                        let _ = world.despawn(root);
+                        if first_error == StatusCode::Ok {
+                            first_error = status;
+                        }
+                    }
                 }
             }
             #[cfg(all(feature = "managed", feature = "dimension-3d"))]
@@ -176,21 +302,19 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
             #[cfg(feature = "managed")]
-            CoreCommand::AddInstanceById {
-                entity,
-                component_id,
-                data,
-            } => {
-                if world.is_alive(entity) {
-                    unsafe {
-                        let _ = world.add_instance_by_id(
-                            entity,
-                            component_id,
-                            data.as_ptr(),
-                            data.len(),
-                        );
-                    }
-                }
+            CoreCommand::AddInstanceById { entity, value } => {
+                apply_deferred_component_value(
+                    world,
+                    entity,
+                    value,
+                    |world, entity, component_id, data, data_len| {
+                        // SAFETY: the deferred value is the complete, valid,
+                        // independently owned representation registered for
+                        // `component_id`.
+                        unsafe { world.add_instance_by_id(entity, component_id, data, data_len) }
+                            .is_ok()
+                    },
+                );
             }
             #[cfg(feature = "managed")]
             CoreCommand::RemoveInstanceById {
@@ -203,5 +327,8 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 }
             }
         }
+        commands.extend(scope.take_pending());
     }
+    scope.commit();
+    first_error
 }

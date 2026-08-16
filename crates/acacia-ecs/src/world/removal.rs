@@ -6,24 +6,23 @@ impl World {
         archetype: ArchetypeId,
         row: usize,
         removed_types: &[ComponentTypeId],
-    ) -> SmallVec<[BlobVec; 8]> {
+    ) -> SmallVec<[OwnedErasedValue; 8]> {
         let mut staged = SmallVec::new();
         for &type_id in removed_types {
             let info = self
                 .component_registry
                 .get(type_id)
                 .expect("removed component must be registered");
-            let Some(drop_fn) = info.drop_fn else {
+            let Some(drop_fn) = info.drop_fn.clone() else {
                 continue;
             };
             let source = self
                 .archetypes
                 .get(archetype)
-                .get_column(type_id)
+                .get_owned_column(type_id)
                 .expect("removed component must have a source column")
-                .get(row);
-            let mut value = BlobVec::new(info.layout, Some(drop_fn), None);
-            unsafe { value.push(source) };
+                .row(row);
+            let value = OwnedErasedValue::from_bytes(info.layout, Some(drop_fn), None, source);
             staged.push(value);
         }
         staged
@@ -34,18 +33,17 @@ impl World {
         type_id: ComponentTypeId,
         data: *const u8,
     ) -> bool {
-        self.archetypes.tables_iter().any(|table| {
-            table
-                .get_column(type_id)
-                .is_some_and(|column| column.contains_element_ptr(data))
-        }) || self.multi_instance_map.contains_element_ptr(type_id, data)
+        self.archetypes
+            .tables_iter()
+            .any(|table| table.column_contains_element_ptr(type_id, data))
+            || self.multi_instance_map.contains_element_ptr(type_id, data)
     }
 
     pub(super) fn finish_component_removals(
         &mut self,
         entity: Entity,
         removed_types: &[ComponentTypeId],
-        removed_values: SmallVec<[BlobVec; 8]>,
+        removed_values: SmallVec<[OwnedErasedValue; 8]>,
     ) {
         let base_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             drop(removed_values);
@@ -64,9 +62,9 @@ impl World {
                 if let Err(payload) = hook_result {
                     let remaining = &removed_types[index + 1..];
                     let detached_remaining = self.detach_component_extras(entity, remaining);
-                    drop_blob_without_unwinding(extras_after_hook);
+                    drop_column_without_unwinding(extras_after_hook);
                     for extras in detached_remaining {
-                        drop_blob_without_unwinding(extras);
+                        drop_column_without_unwinding(extras);
                     }
                     std::panic::resume_unwind(payload);
                 }
@@ -77,7 +75,7 @@ impl World {
                     let detached_remaining =
                         self.detach_component_extras(entity, &removed_types[index + 1..]);
                     for extras in detached_remaining {
-                        drop_blob_without_unwinding(extras);
+                        drop_column_without_unwinding(extras);
                     }
                     std::panic::resume_unwind(payload);
                 }
@@ -89,7 +87,7 @@ impl World {
                 let detached_remaining =
                     self.detach_component_extras(entity, &removed_types[index..]);
                 for extras in detached_remaining {
-                    drop_blob_without_unwinding(extras);
+                    drop_column_without_unwinding(extras);
                 }
                 std::panic::resume_unwind(payload);
             }
@@ -100,7 +98,7 @@ impl World {
         &mut self,
         entity: Entity,
         type_ids: &[ComponentTypeId],
-    ) -> SmallVec<[Option<BlobVec>; 8]> {
+    ) -> SmallVec<[Option<OwnedColumn>; 8]> {
         type_ids
             .iter()
             .map(|type_id| self.multi_instance_map.take_extras(entity, *type_id))
@@ -110,13 +108,13 @@ impl World {
     fn cleanup_component_extras(&mut self, entity: Entity, type_ids: &[ComponentTypeId]) {
         let detached = self.detach_component_extras(entity, type_ids);
         for extras in detached {
-            drop_blob_without_unwinding(extras);
+            drop_column_without_unwinding(extras);
         }
     }
 }
 
-fn drop_blob_without_unwinding(blob: Option<BlobVec>) {
-    if let Some(blob) = blob {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(blob)));
+fn drop_column_without_unwinding(column: Option<OwnedColumn>) {
+    if let Some(column) = column {
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
     }
 }

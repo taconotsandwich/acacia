@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 use std::fmt;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
-use acacia_core::Entity;
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
 use smallvec::SmallVec;
 
@@ -12,25 +13,6 @@ use crate::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
-
-struct RecursiveCloneScopeGuard {
-    world: *mut World,
-}
-
-impl RecursiveCloneScopeGuard {
-    fn new(world: &mut World) -> Self {
-        world.begin_recursive_clone_scope();
-        Self { world }
-    }
-}
-
-impl Drop for RecursiveCloneScopeGuard {
-    fn drop(&mut self) {
-        unsafe {
-            (*self.world).end_recursive_clone_scope();
-        }
-    }
-}
 
 /// Marks an entity as a child of another entity.
 #[derive(Component)]
@@ -46,6 +28,19 @@ pub enum SetParentError {
     ParentNotAlive,
     SelfParent,
     Cycle,
+}
+
+/// A component that prevents an entity subtree from being deep-cloned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecursiveCloneBlocker {
+    pub entity: Entity,
+    pub component_name: &'static str,
+}
+
+struct RecursiveClonePlanEntry {
+    source: Entity,
+    parent_index: Option<usize>,
+    component_type_ids: Vec<ComponentTypeId>,
 }
 
 impl fmt::Display for SetParentError {
@@ -235,14 +230,103 @@ impl World {
         }
     }
 
+    fn recursive_clone_plan(&self, source: Entity) -> Option<Vec<RecursiveClonePlanEntry>> {
+        if !self.is_alive(source) {
+            return None;
+        }
+
+        let mut plan = vec![RecursiveClonePlanEntry {
+            source,
+            parent_index: None,
+            component_type_ids: self.cloned_component_type_ids(source),
+        }];
+        let mut visited = HashSet::from([source]);
+        let mut stack: Vec<(Entity, usize)> = self
+            .get_component::<Children>(source)
+            .map(|children| {
+                children
+                    .0
+                    .iter()
+                    .rev()
+                    .copied()
+                    .map(|child| (child, 0))
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        while let Some((entity, parent_index)) = stack.pop() {
+            if !self.is_alive(entity) || !visited.insert(entity) {
+                continue;
+            }
+
+            let entity_index = plan.len();
+            plan.push(RecursiveClonePlanEntry {
+                source: entity,
+                parent_index: Some(parent_index),
+                component_type_ids: self.cloned_component_type_ids(entity),
+            });
+            if let Some(children) = self.get_component::<Children>(entity) {
+                stack.extend(
+                    children
+                        .0
+                        .iter()
+                        .rev()
+                        .copied()
+                        .map(|child| (child, entity_index)),
+                );
+            }
+        }
+
+        Some(plan)
+    }
+
+    fn clone_recursive_descendants_from_plan(
+        &mut self,
+        plan: &[RecursiveClonePlanEntry],
+        cloned_root: Entity,
+    ) {
+        let mut cloned_entities = Vec::with_capacity(plan.len());
+        cloned_entities.push(Some(cloned_root));
+
+        for entry in &plan[1..] {
+            let cloned = entry
+                .parent_index
+                .and_then(|parent_index| cloned_entities[parent_index])
+                .filter(|_| self.is_alive(entry.source))
+                .map(|cloned_parent| {
+                    let cloned_child =
+                        self.clone_single_entity(entry.source, &entry.component_type_ids);
+                    self.set_parent(cloned_child, cloned_parent);
+                    cloned_child
+                });
+            cloned_entities.push(cloned);
+        }
+    }
+
+    /// Return the first component that would prevent a deep clone of `source`'s
+    /// subtree, or `None` when every copied component has registered clone glue.
+    /// Dead source entities also return `None` because cloning them is a no-op.
+    pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
+        self.recursive_clone_plan(source)?
+            .into_iter()
+            .find_map(|entry| {
+                self.unclonable_component_name(&entry.component_type_ids)
+                    .map(|component_name| RecursiveCloneBlocker {
+                        entity: entry.source,
+                        component_name,
+                    })
+            })
+    }
+
     /// Deep-clone an entity and its entire subtree. Returns the root of the
     /// cloned subtree, or `None` if `source` is dead.
     ///
     /// - `parent`: if `Some`, the clone is attached as a child.
     ///
-    /// Component data is cloned via `clone_fn` when available, or raw memcpy
-    /// otherwise. The `Parent` and `Children` components are NOT copied from the
-    /// source — they are rebuilt to reflect the cloned hierarchy.
+    /// Component data is cloned via its registered `clone_fn`; cloning panics
+    /// if a copied component lacks clone glue. The `Parent` and `Children`
+    /// components are NOT copied from the source — they are rebuilt to reflect
+    /// the cloned hierarchy.
     pub fn clone_entity_recursive(
         &mut self,
         source: Entity,
@@ -273,55 +357,36 @@ impl World {
         parent: Option<Entity>,
         update_root: impl FnOnce(&mut World, Entity),
     ) -> Option<Entity> {
-        if !self.is_alive(source) {
-            return None;
-        }
+        let clone_plan = self.recursive_clone_plan(source)?;
 
-        let _scope = RecursiveCloneScopeGuard::new(self);
-        let cloned_root = self.clone_single_entity(source);
+        self.with_recursive_clone_scope(|world| {
+            let cloned_root = world.clone_single_entity(source, &clone_plan[0].component_type_ids);
 
-        update_root(self, cloned_root);
+            update_root(world, cloned_root);
 
-        // Set parent on root clone.
-        if let Some(p) = parent {
-            if self.is_alive(p) {
-                self.set_parent(cloned_root, p);
-            }
-        }
-
-        let mut visited = HashSet::from([source]);
-        let mut stack: Vec<(Entity, Entity)> = self
-            .get_component::<Children>(source)
-            .map(|children| {
-                children
-                    .0
-                    .iter()
-                    .rev()
-                    .copied()
-                    .map(|child| (child, cloned_root))
-                    .collect()
-            })
-            .unwrap_or_default();
-        while let Some((source_child, cloned_parent)) = stack.pop() {
-            if !self.is_alive(source_child) || !visited.insert(source_child) {
-                continue;
+            // Set parent on root clone.
+            if let Some(p) = parent {
+                if world.is_alive(p) {
+                    world.set_parent(cloned_root, p);
+                }
             }
 
-            let cloned_child = self.clone_single_entity(source_child);
-            self.set_parent(cloned_child, cloned_parent);
-            if let Some(children) = self.get_component::<Children>(source_child) {
-                stack.extend(
-                    children
-                        .0
-                        .iter()
-                        .rev()
-                        .copied()
-                        .map(|child| (child, cloned_child)),
-                );
-            }
-        }
+            world.clone_recursive_descendants_from_plan(&clone_plan, cloned_root);
 
-        Some(cloned_root)
+            Some(cloned_root)
+        })
+    }
+
+    /// Run `operation` inside one recursive-clone scope, closing the scope on
+    /// the normal and the panic path alike.
+    fn with_recursive_clone_scope<R>(&mut self, operation: impl FnOnce(&mut World) -> R) -> R {
+        self.begin_recursive_clone_scope();
+        let result = catch_unwind(AssertUnwindSafe(|| operation(self)));
+        self.end_recursive_clone_scope();
+        match result {
+            Ok(result) => result,
+            Err(payload) => resume_unwind(payload),
+        }
     }
 
     /// Deep-clone `source`'s subtree onto a caller-supplied `root` entity,
@@ -342,50 +407,20 @@ impl World {
     /// (hierarchy is rebuilt); attach the clone under a parent with a separate
     /// `set_parent`. Descendants are cloned as fresh entities.
     pub fn clone_entity_recursive_into(&mut self, source: Entity, root: Entity) -> Option<Entity> {
-        if !self.is_alive(source) || !self.is_alive(root) {
+        if !self.is_alive(root) {
             return None;
         }
+        let clone_plan = self.recursive_clone_plan(source)?;
 
-        let _scope = RecursiveCloneScopeGuard::new(self);
+        self.with_recursive_clone_scope(|world| {
+            // Materialize a reserved root into the empty archetype before copying
+            // components onto it; a no-op for an already-materialized entity.
+            world.flush_reserved_entity(root);
+            world.clone_components_onto(source, root, &clone_plan[0].component_type_ids);
+            world.clone_recursive_descendants_from_plan(&clone_plan, root);
 
-        // Materialize a reserved root into the empty archetype before copying
-        // components onto it; a no-op for an already-materialized entity.
-        self.flush_reserved_entity(root);
-        self.clone_components_onto(source, root);
-
-        let mut visited = HashSet::from([source]);
-        let mut stack: Vec<(Entity, Entity)> = self
-            .get_component::<Children>(source)
-            .map(|children| {
-                children
-                    .0
-                    .iter()
-                    .rev()
-                    .copied()
-                    .map(|child| (child, root))
-                    .collect()
-            })
-            .unwrap_or_default();
-        while let Some((source_child, cloned_parent)) = stack.pop() {
-            if !self.is_alive(source_child) || !visited.insert(source_child) {
-                continue;
-            }
-
-            let cloned_child = self.clone_single_entity(source_child);
-            self.set_parent(cloned_child, cloned_parent);
-            if let Some(children) = self.get_component::<Children>(source_child) {
-                stack.extend(
-                    children
-                        .0
-                        .iter()
-                        .rev()
-                        .copied()
-                        .map(|child| (child, cloned_child)),
-                );
-            }
-        }
-
-        Some(root)
+            Some(root)
+        })
     }
 
     /// Despawn `entity` and all of its descendants recursively.

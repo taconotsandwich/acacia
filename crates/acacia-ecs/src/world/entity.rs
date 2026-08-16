@@ -11,6 +11,7 @@ impl World {
             entities: Vec::new(),
             free_list: Vec::new(),
             alive_count: 0,
+            next_index: AtomicU32::new(0),
             entity_ids: HashMap::new(),
             id_to_entity: HashMap::new(),
             archetypes,
@@ -68,6 +69,7 @@ impl World {
 
     /// Allocate a new entity. Recycled slots are reused via LIFO free-list.
     pub fn spawn(&mut self) -> Entity {
+        self.materialize_reserved();
         let entity = if let Some(index) = self.free_list.pop() {
             let meta = &mut self.entities[index as usize];
             // Generation was already bumped by despawn; reuse it.
@@ -76,7 +78,8 @@ impl World {
             meta.row = 0;
             Entity::new(index, meta.generation)
         } else {
-            let index = self.entities.len() as u32;
+            let index = self.next_index.fetch_add(1, Ordering::Relaxed);
+            debug_assert_eq!(index, self.entities.len() as u32);
             let meta = EntityMeta {
                 generation: 1,
                 alive: true,
@@ -88,11 +91,7 @@ impl World {
         };
 
         // Push into the empty archetype with no component data.
-        let row = unsafe {
-            // SAFETY: no component data pointers -- the empty archetype has zero columns.
-            self.archetypes
-                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
-        };
+        let row = self.archetypes.push_empty_row(entity);
         self.entities[entity.index() as usize].row = row as u32;
 
         self.alive_count += 1;
@@ -107,6 +106,7 @@ impl World {
     /// so `is_alive(e)` returns true immediately. Archetype insertion
     /// happens when `flush_reserved_entity` is called.
     pub fn reserve_entity(&mut self) -> Entity {
+        self.materialize_reserved();
         let entity = if let Some(index) = self.free_list.pop() {
             let meta = &mut self.entities[index as usize];
             meta.alive = true;
@@ -114,7 +114,8 @@ impl World {
             meta.row = u32::MAX;
             Entity::new(index, meta.generation)
         } else {
-            let index = self.entities.len() as u32;
+            let index = self.next_index.fetch_add(1, Ordering::Relaxed);
+            debug_assert_eq!(index, self.entities.len() as u32);
             let meta = EntityMeta {
                 generation: 1,
                 alive: true,
@@ -128,46 +129,57 @@ impl World {
         entity
     }
 
-    /// Reserve an entity handle via raw pointer, without creating `&mut World`.
+    /// Release an entity that was reserved but never inserted into an archetype.
     ///
-    /// This accesses only the entity allocator fields (`entities`, `free_list`,
-    /// `alive_count`) through raw pointer field projection, avoiding the creation
-    /// of an intermediate `&mut World` reference.
-    ///
-    /// # Safety
-    ///
-    /// - `ptr` must point to a valid, initialized `World`.
-    /// - The caller must ensure no other reference to the entity allocator
-    ///   fields exists concurrently.
-    pub(crate) unsafe fn reserve_entity_raw(ptr: *mut World) -> Entity {
-        let free_list = &mut (*ptr).free_list;
-        let entities = &mut (*ptr).entities;
-        let alive_count = &mut (*ptr).alive_count;
+    /// This is rollback, not despawn: no component storage exists and despawn
+    /// observers must not see an attachment that was never committed.
+    #[doc(hidden)]
+    pub fn release_reserved_entity(&mut self, entity: Entity) -> bool {
+        self.materialize_reserved();
+        if !self.is_alive(entity) {
+            return false;
+        }
+        let meta = &mut self.entities[entity.index() as usize];
+        if meta.row != u32::MAX {
+            return false;
+        }
+        meta.generation = meta
+            .generation
+            .checked_add(1)
+            .expect("entity generation exhausted");
+        meta.alive = false;
+        meta.archetype_id = ArchetypeId::EMPTY;
+        self.free_list.push(entity.index());
+        self.alive_count -= 1;
+        self.bump_structural_epoch();
+        true
+    }
 
-        let entity = if let Some(index) = free_list.pop() {
-            let meta = &mut entities[index as usize];
-            meta.alive = true;
-            meta.archetype_id = ArchetypeId::EMPTY;
-            meta.row = u32::MAX;
-            Entity::new(index, meta.generation)
-        } else {
-            let index = entities.len() as u32;
-            let meta = EntityMeta {
+    pub(crate) fn reservation_cursor(&self) -> &AtomicU32 {
+        &self.next_index
+    }
+
+    pub(crate) fn materialize_reserved(&mut self) {
+        let target = *self.next_index.get_mut() as usize;
+        if self.entities.len() == target {
+            return;
+        }
+        debug_assert!(self.entities.len() < target);
+        while self.entities.len() < target {
+            self.entities.push(EntityMeta {
                 generation: 1,
                 alive: true,
                 archetype_id: ArchetypeId::EMPTY,
                 row: u32::MAX,
-            };
-            entities.push(meta);
-            Entity::new(index, 1)
-        };
-        *alive_count += 1;
-        entity
+            });
+            self.alive_count += 1;
+        }
     }
 
     /// Insert a previously reserved entity into the empty archetype.
     /// Called during a command flush. No-op if already flushed.
     pub fn flush_reserved_entity(&mut self, entity: Entity) {
+        self.materialize_reserved();
         if !self.is_alive(entity) {
             return;
         }
@@ -175,10 +187,7 @@ impl World {
         if meta.row != u32::MAX {
             return;
         }
-        let row = unsafe {
-            self.archetypes
-                .push_row(ArchetypeId::EMPTY, entity, &[], &[])
-        };
+        let row = self.archetypes.push_empty_row(entity);
         self.entities[entity.index() as usize].row = row as u32;
         // Deferred archetype insertion: the column push may reallocate.
         self.bump_structural_epoch();
@@ -190,17 +199,25 @@ impl World {
     /// fire. Hooks cannot read the despawned entity's component data -- this is
     /// intentional per spec.
     pub fn despawn(&mut self, entity: Entity) -> bool {
+        self.materialize_reserved();
         if !self.is_alive(entity) {
             return false;
         }
         if !self.despawn_in_progress.insert(entity) {
             return false;
         }
-        let _scope = DespawnScopeGuard {
-            world: self,
-            entity,
-        };
+        let result =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.despawn_marked(entity)));
+        self.despawn_in_progress.remove(&entity);
+        match result {
+            Ok(despawned) => despawned,
+            Err(payload) => std::panic::resume_unwind(payload),
+        }
+    }
 
+    /// The body of [`despawn`](Self::despawn) for an entity that is alive and
+    /// already marked in `despawn_in_progress`.
+    fn despawn_marked(&mut self, entity: Entity) -> bool {
         // Fire despawn observers while the entity's component storage is still
         // intact, so an observer (e.g. the scripting layer's script teardown)
         // can read component data before it is removed. This is the single choke
@@ -325,12 +342,7 @@ impl World {
 
     /// Check whether `entity` refers to a currently-alive entity.
     pub fn is_alive(&self, entity: Entity) -> bool {
-        let index = entity.index() as usize;
-        if index >= self.entities.len() {
-            return false;
-        }
-        let meta = self.entities[index];
-        meta.alive && meta.generation == entity.generation()
+        super::dynamic::entity_location_in(&self.entities, &self.next_index, entity).is_some()
     }
 
     pub(crate) fn is_despawning(&self, entity: Entity) -> bool {
@@ -339,11 +351,12 @@ impl World {
 
     /// Return the number of live entities.
     pub fn alive_count(&self) -> u32 {
-        self.alive_count
+        self.alive_count + self.next_index.load(Ordering::Relaxed) - self.entities.len() as u32
     }
 
     /// Iterate over all currently-alive entities.
     pub fn all_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        let pending = self.entities.len() as u32..self.next_index.load(Ordering::Relaxed);
         self.entities
             .iter()
             .enumerate()
@@ -353,6 +366,7 @@ impl World {
                 }
                 Some(Entity::new(index as u32, meta.generation))
             })
+            .chain(pending.map(|index| Entity::new(index, 1)))
     }
 
     // ------------------------------------------------------------------
@@ -394,18 +408,46 @@ impl World {
     // ------------------------------------------------------------------
 
     /// Register a component type. Returns the ComponentTypeId (idempotent).
-    pub fn register_component<T: 'static>(&mut self, name: &'static str) -> ComponentTypeId {
-        self.component_registry.get_or_register::<T>(name)
-    }
-
-    /// Register a `Clone + 'static` component type, storing clone glue so
-    /// that `snapshot()` can deep-clone its columns. Returns the
-    /// `ComponentTypeId` (idempotent).
-    pub fn register_clonable_component<T: Clone + 'static>(
+    pub fn register_component<T: Send + Sync + 'static>(
         &mut self,
         name: &'static str,
     ) -> ComponentTypeId {
-        self.component_registry.get_or_register_clone::<T>(name)
+        let type_id = ComponentTypeId::of::<T>();
+        if let Some(info) = self.component_registry.get(type_id) {
+            assert!(
+                !info.byte_accessible,
+                "typed component registration collided with a dynamic component"
+            );
+            return type_id;
+        }
+
+        let type_id = self.component_registry.register::<T>(name);
+        self.archetypes
+            .register_column(type_id, ColumnRegistration::typed::<T>());
+        type_id
+    }
+
+    /// Register a `Clone + Send + Sync + 'static` component type, storing clone
+    /// glue so that snapshots and recursive entity clones can deep-clone its
+    /// columns. Returns the `ComponentTypeId` (idempotent).
+    pub fn register_clonable_component<T: Clone + Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+    ) -> ComponentTypeId {
+        let type_id = self.component_registry.get_or_register_clone::<T>(name);
+        let registration = if self
+            .component_registry
+            .get(type_id)
+            .expect("component was just registered")
+            .clone_fn
+            .is_some()
+        {
+            ColumnRegistration::typed_clonable::<T>()
+        } else {
+            ColumnRegistration::typed::<T>()
+        };
+        self.archetypes.register_column(type_id, registration);
+        type_id
     }
 
     // ------------------------------------------------------------------
@@ -432,16 +474,18 @@ impl World {
         }
 
         self.deferred_component_hooks = Some(VecDeque::new());
-        let mut guard = ComponentHookDeferralGuard {
-            world: self,
-            armed: true,
-        };
-        let result = operation(self);
+        let result =
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self))) {
+                Ok(result) => result,
+                Err(payload) => {
+                    self.deferred_component_hooks = None;
+                    std::panic::resume_unwind(payload);
+                }
+            };
         let batches = self
             .deferred_component_hooks
             .take()
             .expect("component hook deferral scope disappeared");
-        guard.armed = false;
         for batch in batches {
             self.dispatch_component_hooks(batch.entity, batch.callbacks);
         }

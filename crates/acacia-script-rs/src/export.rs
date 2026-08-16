@@ -130,7 +130,9 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 ///
 /// `T: Clone` is required (alongside `Default`) because the record carries a
 /// deep-clone thunk: the blob column storing `T` is deep-copied, not
-/// bitwise-copied, when a prototype is instantiated.
+/// bitwise-copied, when a prototype is instantiated. `Send + Sync + 'static` is
+/// required because each script instance is stored in lifetime-erased,
+/// thread-safe ECS column storage.
 ///
 /// `deserialize` is passed in rather than derived from `T` so this function
 /// stays free of a `DeserializeFields` bound: the `#[script]` derive supplies
@@ -148,7 +150,7 @@ pub fn scripts_manifest() -> *const ScriptManifest {
 /// start at their neutral values (`0`, none, none); the `#[script]` derive
 /// assigns all three onto the returned record after this call, so hand-built
 /// records (tests, field-less scripts) need not mention them.
-pub fn make_record<T: Default + Clone>(
+pub fn make_record<T: Default + Clone + Send + Sync + 'static>(
     name: &'static str,
     deserialize: DeserializeThunk,
     slots: [OptCallbackThunk; 8],

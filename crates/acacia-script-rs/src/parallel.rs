@@ -34,7 +34,7 @@
 //! Each declared node dispatches inside a [`DeferredScope`], so every structural
 //! command its callbacks issue is buffered - on the *worker thread's* thread-local
 //! queue - and applied later, exactly like the exclusive runner defers. At the end
-//! of its `run_unsafe` the node moves that worker-local queue into its own
+//! of its `run_shared` the node moves that worker-local queue into its own
 //! [`pending`](DeclaredScriptNode) buffer (worker thread-locals are per-thread; the
 //! schedule-thread flush barrier cannot read another thread's queue). At the
 //! barrier the executor calls each declared node's
@@ -69,7 +69,7 @@
 //!
 //! # Soundness
 //!
-//! A declared node reaches the world only through a gated [`UnsafeWorldCell`]
+//! A declared node reaches the world only through a gated [`WorldAccess`]
 //! projection ([`crate::ctx::ScriptCtx`]'s declared arm): it forms no `&World` /
 //! `&mut World`, borrows exactly the declared columns/resources plus the implicit
 //! `&mut self` column, and the scheduler guarantees no conflicting worker runs
@@ -90,18 +90,15 @@ mod install;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use acacia_ecs::{
-    Access, ComponentTypeId, DisabledByParent, Entity, System, UnsafeWorldCell, World,
-};
-use acacia_scripting_core::script_commands::{self, apply_core_commands, CoreCommand};
+use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
+use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
 
 use crate::abi::CallbackThunk;
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
 use crate::ctx::ScriptSeams;
 use crate::invoke::{invoke_callback_declared, DeferredScope, FrameTiming};
 use crate::lifecycle::{
-    apply_state_writes, take_declared_toggles, DeferredStateWrite, NativeScriptStates,
-    StateWriteKind,
+    apply_state_writes, DeclaredToggleScope, DeferredStateWrite, NativeScriptStates, StateWriteKind,
 };
 use crate::mask::Callback;
 use crate::registry::NativeScriptRegistry;
@@ -154,7 +151,7 @@ impl Allowlists {
 /// It is a [`System`] the executor can dispatch concurrently: its
 /// [`access`](System::access) is the script's resolved declared access widened
 /// with the read-only infrastructure the runner itself touches (see
-/// [`build_declared_node_access`]), and its [`run_unsafe`](System::run_unsafe)
+/// [`build_declared_node_access`]), and its [`run_shared`](System::run_shared)
 /// iterates the script's blob column, invoking callbacks over the declared view
 /// only. Every field is `Send + Sync`, so it is a valid `Box<dyn System>`.
 pub struct DeclaredScriptNode {
@@ -181,8 +178,6 @@ pub struct DeclaredScriptNode {
     started: StartedSet,
     /// Host-consistent id of the `Disabled` marker (own-row activeness gate).
     disabled_cid: ComponentTypeId,
-    /// Host-consistent id of the `DisabledByParent` derived flag.
-    dbp_cid: ComponentTypeId,
     /// The host's script-facing allowlists, from which this node rebuilds its
     /// per-pass seams. Owned (`Arc`s) because the node runs on a worker thread
     /// with no access to the shared registry.
@@ -203,7 +198,7 @@ impl System for DeclaredScriptNode {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
         // Fresh per-pass identity seams. `ScriptSeams` is interior-mutable (hence
         // not stored on this `Send + Sync` node); the exclusive runners rebuild it
         // per pass too.
@@ -211,11 +206,9 @@ impl System for DeclaredScriptNode {
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
-        let scope = DeferredScope::enter();
-        // SAFETY: `TimeResource` is declared readable in `self.access` (see
-        // `build_declared_node_access`), so no worker writes it concurrently;
-        // `world` wraps the live world.
-        let timing = unsafe { FrameTiming::read_cell(world) };
+        let scope = DeferredScope::enter_without_write_access(world.world_ptr());
+        let toggles = DeclaredToggleScope::enter();
+        let timing = FrameTiming::read_cell(world);
         match self.stage {
             // SAFETY: `world` wraps the live world and `self.access` is the access
             // the executor is enforcing, so this node is the unique writer of
@@ -228,14 +221,14 @@ impl System for DeclaredScriptNode {
                 self.run_tick(world, &seams, timing)
             },
         }
-        drop(scope);
+        let commands = scope.commit_and_take();
         // Move this worker's buffered commands onto the node: worker thread-locals
         // are per-thread, and the flush barrier runs on the schedule thread, which
         // cannot read this worker's queue.
-        self.pending.extend(script_commands::take_commands());
+        self.pending.extend(commands);
         // Same reasoning for the lifecycle toggles a callback issued: the whole
         // pass ran on this worker, so its queue holds exactly this pass's toggles.
-        self.pending_states.extend(take_declared_toggles());
+        self.pending_states.extend(toggles.commit_and_take());
     }
 
     fn initialize(&mut self, _world: &mut World) {}
@@ -272,7 +265,7 @@ impl DeclaredScriptNode {
     /// declared write column); `seams` is live.
     unsafe fn run_update(
         &self,
-        cell: UnsafeWorldCell<'_>,
+        cell: WorldAccess<'_>,
         seams: &ScriptSeams,
         timing: FrameTiming,
     ) -> Vec<DeferredStateWrite> {
@@ -282,21 +275,19 @@ impl DeclaredScriptNode {
         // before any callback runs. Entities ascending by index - the
         // deterministic order - and the *whole* column, so an instance that just
         // went inactive is still seen and owed its `OnDisable`.
-        // SAFETY: forwarded from this method's contract.
-        let column = unsafe { self.column_entities(cell) };
+        let column = self.column_entities(cell);
         let mut transitions: Vec<(Entity, bool)> = Vec::new();
         let mut active: Vec<Entity> = Vec::new();
         {
-            // SAFETY: `NativeScriptStates` is declared readable in `self.access`
-            // (see `build_declared_node_access`), so no worker writes it during
-            // this parallel window - every writer is world-exclusive or applies at
-            // a barrier; `cell` wraps the live world.
-            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            let states = cell.get_resource::<NativeScriptStates>();
             for &entity in &column {
-                let enabled = states.is_none_or(|s| s.is_enabled(entity, self.cid));
-                // SAFETY: liveness/gate reads are declared; see `is_active`.
-                let effective = enabled && unsafe { self.is_active(cell, entity) };
-                let was = states.is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
+                let enabled = states
+                    .as_ref()
+                    .is_none_or(|s| s.is_enabled(entity, self.cid));
+                let effective = enabled && self.is_active(cell, entity);
+                let was = states
+                    .as_ref()
+                    .is_some_and(|s| s.is_lifecycle_active(entity, self.cid));
                 if effective != was {
                     transitions.push((entity, effective));
                 }
@@ -362,8 +353,7 @@ impl DeclaredScriptNode {
         // Checkpoint - mark every active instance started. Advances tick-only
         // types (which never enter the Start/Update sub-passes) and ensures a
         // just-started instance is `started` before its first `Update` below.
-        // SAFETY: `cell` wraps the live world (used only for liveness pruning).
-        unsafe { self.mark_all_started(cell, &active) };
+        self.mark_all_started(cell, &active);
 
         // Sub-pass 2 - `Update`, over every active instance (all now started).
         if let Some(update) = self.update_thunk {
@@ -395,7 +385,7 @@ impl DeclaredScriptNode {
     /// # Safety
     ///
     /// Same contract as [`Self::run_update`].
-    unsafe fn run_tick(&self, cell: UnsafeWorldCell<'_>, seams: &ScriptSeams, timing: FrameTiming) {
+    unsafe fn run_tick(&self, cell: WorldAccess<'_>, seams: &ScriptSeams, timing: FrameTiming) {
         let Some(tick) = self.tick_thunk else {
             return;
         };
@@ -405,19 +395,20 @@ impl DeclaredScriptNode {
             // An `Update`-stage node never carries a tick thunk.
             DeclaredStage::Update => return,
         };
-        // SAFETY: forwarded from this method's contract.
-        let active = unsafe { self.active_instances(cell) };
+        let active = self.active_instances(cell);
         let started = self.started_snapshot();
         // Resolve the eligible instances under one shared read of the lifecycle
         // table, done with before any callback runs.
         let due: Vec<Entity> = {
-            // SAFETY: `NativeScriptStates` is declared readable in `self.access`;
-            // see the same read in `run_update`.
-            let states = unsafe { cell.get_resource::<NativeScriptStates>() };
+            let states = cell.get_resource::<NativeScriptStates>();
             active
                 .into_iter()
                 .filter(|entity| started.contains(entity))
-                .filter(|&entity| states.is_none_or(|s| s.is_enabled(entity, self.cid)))
+                .filter(|&entity| {
+                    states
+                        .as_ref()
+                        .is_none_or(|s| s.is_enabled(entity, self.cid))
+                })
                 .collect()
         };
         for &entity in &due {
@@ -441,18 +432,9 @@ impl DeclaredScriptNode {
     /// Every instance of `self.cid`, ascending by entity index (the deterministic
     /// per-type dispatch order) - no activity filter, so a hierarchy-inactive
     /// instance is still seen and can be owed an `OnDisable` transition.
-    ///
-    /// # Safety
-    ///
-    /// `cell` wraps the live world; `self.access` declares
-    /// `world_structural_allocation_read`, serializing this node against any
-    /// structural writer, so no table moves under the scan.
-    unsafe fn column_entities(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
+    fn column_entities(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
         let mut entities = Vec::new();
-        // SAFETY: a shared projection of the archetype set, immutable during the
-        // parallel window (declared structural read; a structural writer would be
-        // a serialized world-exclusive system).
-        let archetypes = unsafe { cell.archetypes() };
+        let archetypes = cell.archetypes();
         for table in archetypes.tables_iter() {
             if table.has_component(self.cid) {
                 entities.extend_from_slice(table.entities());
@@ -463,44 +445,27 @@ impl DeclaredScriptNode {
     }
 
     /// The active-in-hierarchy instances of `self.cid`, ascending by entity index.
-    ///
-    /// # Safety
-    ///
-    /// As [`Self::column_entities`], plus `self.access` declares reads of the two
-    /// hierarchy-gate columns.
-    unsafe fn active_instances(&self, cell: UnsafeWorldCell<'_>) -> Vec<Entity> {
-        // SAFETY: forwarded from this method's contract.
-        let mut entities = unsafe { self.column_entities(cell) };
-        // SAFETY: liveness/gate reads are declared; see `is_active`.
-        entities.retain(|&e| unsafe { self.is_active(cell, e) });
+    fn active_instances(&self, cell: WorldAccess<'_>) -> Vec<Entity> {
+        let mut entities = self.column_entities(cell);
+        entities.retain(|&e| self.is_active(cell, e));
         entities
     }
 
     /// Whether `entity` is active in the hierarchy, mirroring
     /// [`acacia_ecs::World::is_active_in_hierarchy`] over the declared cell: alive,
     /// no own `Disabled` marker, and not `DisabledByParent(true)`.
-    ///
-    /// # Safety
-    ///
-    /// `cell` wraps the live world; `self.access` declares `entity_allocator_read`
-    /// and reads of `self.disabled_cid` / `self.dbp_cid`.
-    unsafe fn is_active(&self, cell: UnsafeWorldCell<'_>, entity: Entity) -> bool {
-        // SAFETY: `entity_allocator_read` is declared, serializing against any
-        // allocator writer, so reading the allocator through the cell is sound.
-        if !unsafe { cell.is_alive(entity) } {
+    fn is_active(&self, cell: WorldAccess<'_>, entity: Entity) -> bool {
+        if !cell.is_alive(entity) {
             return false;
         }
-        // SAFETY: `disabled_cid` read is declared.
-        if unsafe { cell.has_component_by_id(entity, self.disabled_cid) } {
+        if cell.has_component_by_id(entity, self.disabled_cid) {
             return false;
         }
-        // SAFETY: `dbp_cid` read is declared; the projected pointer addresses a
-        // live `DisabledByParent` element for `entity` (the module seam guarantees
-        // `dbp_cid` is that column).
-        if let Some(ptr) = unsafe { cell.get_component_ptr_by_id(entity, self.dbp_cid) } {
-            if unsafe { (*ptr.cast::<DisabledByParent>()).0 } {
-                return false;
-            }
+        if cell
+            .get_component::<DisabledByParent>(entity)
+            .is_some_and(|gate| gate.0)
+        {
+            return false;
         }
         true
     }
@@ -524,14 +489,9 @@ impl DeclaredScriptNode {
     /// is no longer alive so a long-lived world does not accumulate dead keys. (A
     /// reincarnated index carries a new generation, so a stale key never
     /// false-matches; pruning only bounds the set.)
-    ///
-    /// # Safety
-    ///
-    /// `cell` wraps the live world; `entity_allocator_read` is declared.
-    unsafe fn mark_all_started(&self, cell: UnsafeWorldCell<'_>, active: &[Entity]) {
+    fn mark_all_started(&self, cell: WorldAccess<'_>, active: &[Entity]) {
         let mut started = self.lock_started();
-        // SAFETY: `entity_allocator_read` is declared (see `is_active`).
-        started.retain(|&e| unsafe { cell.is_alive(e) });
+        started.retain(|&e| cell.is_alive(e));
         started.extend(active.iter().copied());
     }
 

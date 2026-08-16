@@ -35,7 +35,7 @@ use std::any::TypeId;
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
-use acacia_ecs::{Event, UnsafeWorldCell, World};
+use acacia_ecs::{Event, World, WorldAccess};
 
 use super::base_type_name;
 
@@ -43,7 +43,7 @@ use super::base_type_name;
 /// address of the first element and writes the element count to `out_len`, or
 /// `None` when the world has no queue registered for that event type.
 ///
-/// The world is passed as an erased `*mut World` so the signature is
+/// The world is passed as an erased `*const World` so the signature is
 /// pointer-only and identical on both sides of the plugin boundary.
 ///
 /// # Safety
@@ -53,7 +53,7 @@ use super::base_type_name;
 /// pointer's life. The returned pointer is valid for `*out_len` elements of the
 /// event type the accessor was instantiated with.
 pub type EventReadFn =
-    unsafe extern "C" fn(world: *mut c_void, out_len: *mut usize) -> Option<NonNull<u8>>;
+    unsafe extern "C" fn(world: *const c_void, out_len: *mut usize) -> Option<NonNull<u8>>;
 
 /// One exposed event stream's host-side identity: the real host [`TypeId`], the
 /// host's layout for the element type, and the host-instantiated reader a
@@ -101,9 +101,9 @@ impl EventAccessor {
     }
 }
 
-/// Read `E`'s front buffer out of `world` without forming a `&World`, so this is
-/// equally valid under an exclusive borrow and inside a declared parallel
-/// window. Monomorphized wherever [`EventAccessRegistry::register`] is called -
+/// Read `E`'s front buffer through a shared world view, so this is equally valid
+/// from an exclusive context and inside a declared parallel window.
+/// Monomorphized wherever [`EventAccessRegistry::register`] is called -
 /// the host - so the `TypeId::of::<E>()` that reaches the event map is the
 /// host's.
 ///
@@ -111,19 +111,23 @@ impl EventAccessor {
 ///
 /// See [`EventReadFn`].
 unsafe extern "C" fn read_event_stream<E: Event>(
-    world: *mut c_void,
+    world: *const c_void,
     out_len: *mut usize,
 ) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
     // SAFETY: the caller guarantees no mutable reference to this stream is live;
-    // the shared `&Events` projection forms no `&World`.
-    let events = unsafe { cell.events() };
-    // SAFETY: as above - this is a shared read of one queue's front buffer.
-    let slice = unsafe { events.read_unchecked::<E>() }?;
+    // the shared world and `Events` borrows preserve stream-level aliasing.
+    let (ptr, len) = unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .events()
+                .read_queue::<E>()
+                .map(|slice| (NonNull::from(&*slice).cast::<u8>(), slice.len()))
+        })
+    }?;
     // SAFETY: `out_len` addresses one writable `usize` per the contract.
-    unsafe { out_len.write(slice.len()) };
-    Some(NonNull::from(slice).cast::<u8>())
+    unsafe { out_len.write(len) };
+    Some(ptr)
 }
 
 /// The canonical script-facing name of event type `E`: the last `::` segment of

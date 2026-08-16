@@ -7,6 +7,11 @@ pub(crate) const FORMAL_INVENTORY_ARTIFACT: &str =
 pub(crate) fn formal_reachability_steps() -> Vec<Step> {
     [
         (
+            "formal.reachability.ecs-schedule",
+            "compile the reviewed ECS phase executor benchmark configuration",
+            vec!["check", "-p", "acacia-ecs", "--bench", "schedule_bench"],
+        ),
+        (
             "formal.reachability.ecs-transform-scale",
             "compile the reviewed ECS transform benchmark configuration",
             vec![
@@ -17,6 +22,32 @@ pub(crate) fn formal_reachability_steps() -> Vec<Step> {
                 "transform_scale",
                 "--features",
                 "dimension-2d,dimension-3d",
+            ],
+        ),
+        (
+            "formal.reachability.net-authority-validation",
+            "compile the reviewed network authority validation benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--bench",
+                "authority_validation",
+                "--features",
+                "authority",
+            ],
+        ),
+        (
+            "formal.reachability.net-replication-delta-dense",
+            "compile the reviewed dense replication delta benchmark configuration",
+            vec![
+                "check",
+                "-p",
+                "acacia-net",
+                "--bench",
+                "replication_delta_dense",
+                "--features",
+                "replication",
             ],
         ),
         (

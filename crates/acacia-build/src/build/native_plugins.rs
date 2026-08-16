@@ -275,7 +275,10 @@ fn merge_script_reference_fields_from_dylib(
     let manifest: &ScriptManifest = unsafe { &*manifest_ptr };
     let mut native = NativeScriptRegistry::new();
     // SAFETY: the manifest and all of its static slices remain live while the
-    // library handle above is held; registration only reads them.
+    // library handle above is held. The plugin ABI requires every represented
+    // script to be Send + Sync + 'static with matching layout and lifecycle
+    // glue. The registry is dropped before the library and no ECS columns are
+    // created here, so every retained thunk remains callable for its full use.
     unsafe { native.register_manifest(manifest, None) }.map_err(|error| {
         CliError::Other(format!(
             "native Rust-script plugin '{plugin_name}' has invalid metadata: {error}"

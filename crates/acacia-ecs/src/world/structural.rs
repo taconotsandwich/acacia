@@ -9,7 +9,17 @@ impl World {
     ///
     /// `extra_components`: a slice of (type_id, ptr) pairs for components
     /// being added that are NOT in the old archetype.
-    pub(super) fn move_entity_to_archetype(
+    ///
+    /// # Safety
+    ///
+    /// Every pointer in `extra_components` must reference a live, fully
+    /// initialized value of the registered `Send + Sync + 'static` representation for
+    /// its type id, with valid registered layout and glue. Each pointer must
+    /// remain valid for the call and must not alias storage that this move can
+    /// relocate. For non-`Copy` added values, ownership transfers into the new
+    /// archetype; sources must not be accessed or dropped after success or
+    /// unwind and must not alias another owned value.
+    pub(super) unsafe fn move_entity_to_archetype(
         &mut self,
         entity: Entity,
         old_archetype_id: ArchetypeId,
@@ -72,6 +82,34 @@ impl World {
         self.bump_structural_epoch();
     }
 
+    /// Move an entity to an archetype that keeps a subset of its columns.
+    ///
+    /// Columns absent from the target are forgotten, not dropped: the
+    /// removal paths stage those values out first
+    /// (`stage_removed_component_values`) and finish them afterwards
+    /// (`finish_component_removals`).
+    pub(super) fn move_entity_without_data(
+        &mut self,
+        entity: Entity,
+        old_archetype_id: ArchetypeId,
+        old_row: u32,
+        new_archetype_id: ArchetypeId,
+    ) {
+        // SAFETY: no component pointers are supplied, so nothing is read
+        // through one; every retained column is moved by the checked column
+        // ops inside `transfer_row`.
+        unsafe {
+            self.move_entity_to_archetype(
+                entity,
+                old_archetype_id,
+                old_row,
+                new_archetype_id,
+                &[],
+                None,
+            )
+        }
+    }
+
     /// Walk the requirement graph starting from `primary_type_id` and return
     /// the additional requirement edges that need to be added. Does NOT include
     /// the primary. Handles cycles via a visited set seeded with the entity's
@@ -86,8 +124,8 @@ impl World {
         entity: Entity,
         primary_type_id: ComponentTypeId,
     ) -> Vec<ResolvedRequirement> {
-        let meta = self.entities[entity.index() as usize];
-        let current_types = self.archetypes.get(meta.archetype_id).component_types();
+        let (archetype_id, _) = self.entity_location(entity).expect("entity is not alive");
+        let current_types = self.archetypes.get(archetype_id).component_types();
         let present: HashSet<ComponentTypeId> = current_types.iter().copied().collect();
         self.resolve_requirements_from_types(&present, primary_type_id)
     }
@@ -183,26 +221,7 @@ impl World {
             }
         }
 
-        let infos: Vec<(ComponentTypeId, ComponentInfo)> = all_type_ids
-            .iter()
-            .map(|tid| {
-                let src = self.component_registry.get(*tid).expect("registered");
-                (
-                    *tid,
-                    ComponentInfo {
-                        type_id: src.type_id,
-                        layout: src.layout,
-                        drop_fn: src.drop_fn,
-                        clone_fn: src.clone_fn,
-                        name: src.name,
-                        required_components: Vec::new(),
-                    },
-                )
-            })
-            .collect();
-        let refs: Vec<(ComponentTypeId, &ComponentInfo)> =
-            infos.iter().map(|(tid, ci)| (*tid, ci)).collect();
-        let target = self.archetypes.get_or_insert(&refs);
+        let target = self.archetypes.get_or_insert(&all_type_ids);
 
         self.archetypes
             .cache_bundle_add_edge(base_archetype_id, signature, target);
@@ -399,31 +418,7 @@ impl World {
             .copied()
             .filter(|type_id| !removed_types.contains(type_id))
             .collect();
-        let infos: SmallVec<[(ComponentTypeId, ComponentInfo); 16]> = retained_types
-            .iter()
-            .map(|type_id| {
-                let source = self
-                    .component_registry
-                    .get(*type_id)
-                    .expect("registered component");
-                (
-                    *type_id,
-                    ComponentInfo {
-                        type_id: source.type_id,
-                        layout: source.layout,
-                        drop_fn: source.drop_fn,
-                        clone_fn: source.clone_fn,
-                        name: source.name,
-                        required_components: Vec::new(),
-                    },
-                )
-            })
-            .collect();
-        let refs: SmallVec<[(ComponentTypeId, &ComponentInfo); 16]> = infos
-            .iter()
-            .map(|(type_id, info)| (*type_id, info))
-            .collect();
-        let target = self.archetypes.get_or_insert(&refs);
+        let target = self.archetypes.get_or_insert(&retained_types);
         if removed_types.len() == 1 {
             self.archetypes
                 .cache_remove_edge(source, removed_types[0], target);

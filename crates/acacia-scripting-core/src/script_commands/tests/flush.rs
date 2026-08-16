@@ -27,6 +27,80 @@ fn nested_deferred_scopes_exit_independently() {
 }
 
 #[test]
+fn world_bound_scopes_reject_a_different_world() {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let mut first = setup();
+    let mut second = setup();
+    // SAFETY: `first` remains live until the scope drops.
+    let scope = unsafe { DeferredCommandScope::enter_raw(&mut first) };
+
+    let result = catch_unwind(AssertUnwindSafe(|| unsafe {
+        DeferredCommandScope::enter_raw(&mut second)
+    }));
+
+    assert!(result.is_err());
+    scope.commit();
+    assert!(!is_deferred());
+}
+
+#[test]
+fn rollback_releases_reserved_clone_roots_without_despawn_observers() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let mut world = setup();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+    let observer_calls = Arc::new(AtomicUsize::new(0));
+    let observed = Arc::clone(&observer_calls);
+    world.register_despawn_observer(move |_, entity| {
+        if entity == root {
+            observed.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+
+    {
+        // SAFETY: `world` remains live and exclusive until `scope` drops.
+        let _scope = unsafe { DeferredCommandScope::enter_raw(&mut world) };
+        push_command(CoreCommand::CloneRecursiveInto { source, root });
+    }
+
+    assert!(!world.is_alive(root));
+    assert_eq!(observer_calls.load(Ordering::SeqCst), 0);
+    assert!(take_commands().is_empty());
+}
+
+#[test]
+fn apply_unwind_releases_unprocessed_reserved_clone_roots() {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let mut world = setup();
+    let doomed = world.spawn();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+    world.register_despawn_observer(move |_, entity| {
+        if entity == doomed {
+            panic!("injected command application panic");
+        }
+    });
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        apply_core_commands(
+            &mut world,
+            vec![
+                CoreCommand::Despawn(doomed),
+                CoreCommand::CloneRecursiveInto { source, root },
+            ],
+        )
+    }));
+
+    assert!(result.is_err());
+    assert!(!world.is_alive(root));
+    assert!(!is_deferred());
+}
+
+#[test]
 fn push_and_take_commands() {
     let _ = take_commands();
     let entity = Entity::new(0, 1);
@@ -43,17 +117,17 @@ fn push_and_take_commands() {
 #[test]
 fn taking_commands_preserves_queue_capacity() {
     let _ = take_commands();
-    COMMANDS.with(|c| c.borrow_mut().reserve(8));
-    let capacity = COMMANDS.with(|c| c.borrow().capacity());
+    CORE_COMMANDS.with(|buffer| buffer.borrow_mut().commands.reserve(8));
+    let capacity = CORE_COMMANDS.with(|buffer| buffer.borrow().commands.capacity());
 
     push_command(CoreCommand::Despawn(Entity::new(0, 1)));
     let commands = take_commands();
 
     assert_eq!(commands.len(), 1);
-    COMMANDS.with(|c| {
-        let commands = c.borrow();
-        assert!(commands.is_empty());
-        assert_eq!(commands.capacity(), capacity);
+    CORE_COMMANDS.with(|buffer| {
+        let buffer = buffer.borrow();
+        assert!(buffer.commands.is_empty());
+        assert_eq!(buffer.commands.capacity(), capacity);
     });
 }
 
@@ -72,6 +146,22 @@ fn taking_world_commands_preserves_queue_capacity() {
         assert!(commands.is_empty());
         assert_eq!(commands.capacity(), capacity);
     });
+}
+
+#[test]
+fn nested_command_status_scope_does_not_poison_outer_scope() {
+    struct UnclonableComponent;
+
+    let mut world = setup();
+    world.register_component::<UnclonableComponent>("UnclonableComponent");
+    let source = world.spawn();
+    world.add_component(source, UnclonableComponent);
+
+    let outer = CommandStatusScope::enter();
+    let inner_status = CommandStatusScope::capture(|| preflight_recursive_clone(&world, source));
+
+    assert_eq!(inner_status, StatusCode::InvalidArgument);
+    assert_eq!(outer.finish(StatusCode::Ok), StatusCode::Ok);
 }
 
 #[test]
@@ -212,6 +302,30 @@ fn flush_preserves_command_order() {
 }
 
 #[test]
+fn observer_spillover_runs_after_the_existing_fifo_suffix() {
+    let mut world = setup();
+    let doomed = world.spawn();
+    let target = world.spawn();
+    world.register_despawn_observer(move |_, entity| {
+        if entity == doomed {
+            push_command(CoreCommand::SetActive {
+                entity: target,
+                active: true,
+            });
+        }
+    });
+    push_command(CoreCommand::Despawn(doomed));
+    push_command(CoreCommand::SetActive {
+        entity: target,
+        active: false,
+    });
+
+    flush_core_commands(&mut world);
+
+    assert!(world.is_active_in_hierarchy(target));
+}
+
+#[test]
 fn flush_insert_component_by_id() {
     let mut world = setup();
     let entity = world.spawn();
@@ -226,11 +340,10 @@ fn flush_insert_component_by_id() {
     );
 
     let data = vec![1u8, 2, 3, 4];
-    push_command(CoreCommand::InsertComponentById {
-        entity,
-        component_id: comp_id,
-        data,
-    });
+    // SAFETY: `data` is one complete `[u8; 4]` registered above, ownership is
+    // transferred into the token, and no other value owns these bytes.
+    let value = unsafe { DeferredComponentValue::new(comp_id, data) };
+    push_command(CoreCommand::InsertComponentById { entity, value });
 
     assert!(
         !world.has_component_by_id(entity, comp_id),
@@ -285,7 +398,7 @@ fn flush_clone_recursive_into_reserved_root() {
         comp_id,
         std::alloc::Layout::new::<[u8; 4]>(),
         None,
-        None,
+        acacia_core::ComponentInfo::of_clone::<[u8; 4]>("TestComp").clone_fn,
         "TestComp",
     );
 
@@ -319,6 +432,58 @@ fn flush_clone_recursive_into_reserved_root() {
         world.has_component_by_id(root, comp_id),
         "the prototype is cloned onto the reserved root at flush"
     );
+}
+
+#[test]
+fn flush_clone_recursive_into_rejects_nested_unclonable_component() {
+    struct UnclonableComponent;
+
+    let mut world = setup();
+    world.register_component::<UnclonableComponent>("UnclonableComponent");
+    let proto = world.spawn();
+    let child = world.spawn();
+    world.add_component(child, UnclonableComponent);
+    world.set_parent(child, proto);
+    let root = world.reserve_entity();
+    let before_entities = world.all_entities().collect::<Vec<_>>();
+
+    push_command(CoreCommand::CloneRecursiveInto {
+        source: proto,
+        root,
+    });
+    let status = flush_core_commands(&mut world);
+
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert!(
+        !world.is_alive(root),
+        "the rejected reservation is recycled"
+    );
+    assert_eq!(
+        world.all_entities().collect::<Vec<_>>(),
+        before_entities
+            .into_iter()
+            .filter(|entity| *entity != root)
+            .collect::<Vec<_>>()
+    );
+    let error = crate::error_buffer::peek_last_error();
+    assert!(error.contains("UnclonableComponent"));
+    assert!(error.contains("World::register_clonable_component"));
+}
+
+#[test]
+fn flush_clone_recursive_into_recycles_root_when_source_died_earlier() {
+    let mut world = setup();
+    let source = world.spawn();
+    let root = world.reserve_entity();
+
+    push_command(CoreCommand::Despawn(source));
+    push_command(CoreCommand::CloneRecursiveInto { source, root });
+    let status = flush_core_commands(&mut world);
+
+    assert_eq!(status, StatusCode::EntityDead);
+    assert!(!world.is_alive(source));
+    assert!(!world.is_alive(root));
+    assert!(crate::error_buffer::peek_last_error().contains("cannot clone dead source entity"));
 }
 
 #[test]

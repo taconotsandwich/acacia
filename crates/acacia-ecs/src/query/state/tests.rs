@@ -17,16 +17,22 @@ static ADDED_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
 
 struct CountingArchetypes;
 
-unsafe impl QueryFilter for CountingArchetypes {
+impl QueryFilter for CountingArchetypes {
+    type Fetch<'w> = ();
+
     fn matches_archetype(_table: &ArchetypeTable) -> bool {
         ARCHETYPE_CHECKS.fetch_add(1, Ordering::SeqCst);
         true
     }
+
+    fn init_fetch(_table: &ArchetypeTable) -> Self::Fetch<'_> {}
 }
 
 struct CountingChangedHealth;
 
-unsafe impl QueryFilter for CountingChangedHealth {
+impl QueryFilter for CountingChangedHealth {
+    type Fetch<'w> = <Changed<Health> as QueryFilter>::Fetch<'w>;
+
     fn update_access(access: &mut Access) {
         <Changed<Health> as QueryFilter>::update_access(access);
     }
@@ -39,19 +45,25 @@ unsafe impl QueryFilter for CountingChangedHealth {
         true
     }
 
-    fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
-        <Changed<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        <Changed<Health> as QueryFilter>::init_fetch(table)
     }
 
-    fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
+        <Changed<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         CHANGED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Changed<Health> as QueryFilter>::matches_row(table, row, read)
+        <Changed<Health> as QueryFilter>::matches_row(fetch, row, read)
     }
 }
 
 struct CountingAddedHealth;
 
-unsafe impl QueryFilter for CountingAddedHealth {
+impl QueryFilter for CountingAddedHealth {
+    type Fetch<'w> = <Added<Health> as QueryFilter>::Fetch<'w>;
+
     fn update_access(access: &mut Access) {
         <Added<Health> as QueryFilter>::update_access(access);
     }
@@ -64,13 +76,17 @@ unsafe impl QueryFilter for CountingAddedHealth {
         true
     }
 
-    fn matches_chunk(table: &ArchetypeTable, chunk: usize, read: ChangeRead) -> bool {
-        <Added<Health> as QueryFilter>::matches_chunk(table, chunk, read)
+    fn init_fetch(table: &ArchetypeTable) -> Self::Fetch<'_> {
+        <Added<Health> as QueryFilter>::init_fetch(table)
     }
 
-    fn matches_row(table: &ArchetypeTable, row: usize, read: ChangeRead) -> bool {
+    fn matches_chunk(fetch: &Self::Fetch<'_>, chunk: usize, read: ChangeRead) -> bool {
+        <Added<Health> as QueryFilter>::matches_chunk(fetch, chunk, read)
+    }
+
+    fn matches_row(fetch: &Self::Fetch<'_>, row: usize, read: ChangeRead) -> bool {
         ADDED_ROW_CHECKS.fetch_add(1, Ordering::SeqCst);
-        <Added<Health> as QueryFilter>::matches_row(table, row, read)
+        <Added<Health> as QueryFilter>::matches_row(fetch, row, read)
     }
 }
 

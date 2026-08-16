@@ -1,5 +1,5 @@
-use std::cell::UnsafeCell;
 use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
@@ -12,27 +12,6 @@ mod registry;
 mod run;
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
-
-/// A wrapper around `UnsafeCell` that implements `Sync`.
-///
-/// # Safety
-///
-/// The dependency graph guarantees that each cell is accessed by exactly one
-/// thread at a time, so no data races can occur.
-struct SyncCell<T>(UnsafeCell<T>);
-
-unsafe impl<T> Sync for SyncCell<T> {}
-unsafe impl<T: Send> Send for SyncCell<T> {}
-
-impl<T> SyncCell<T> {
-    fn new(value: T) -> Self {
-        Self(UnsafeCell::new(value))
-    }
-
-    fn get(&self) -> *mut T {
-        self.0.get()
-    }
-}
 
 struct SystemEntry {
     system: Box<dyn System>,
@@ -77,6 +56,19 @@ enum NodeRunner {
     World(ExclusiveSystem),
 }
 
+/// Take a node's runner for the duration of one run, flush or initialize.
+/// The executor never runs the same node twice at once, so an unavailable
+/// lock is a scheduling bug, not something to wait for.
+fn lock_runner(node: &ExecutionNode) -> MutexGuard<'_, NodeRunner> {
+    match node.runner.try_lock() {
+        Ok(runner) => runner,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => {
+            panic!("schedule node `{}` is already running", node.set_label)
+        }
+    }
+}
+
 struct ExecutionNode {
     key: Option<ScheduleNodeKey>,
     set_label: String,
@@ -84,7 +76,7 @@ struct ExecutionNode {
     placement: ExecutionPlacement,
     access_mode: AccessMode,
     access: Access,
-    runner: SyncCell<NodeRunner>,
+    runner: Mutex<NodeRunner>,
 }
 
 /// Executor for systems within a single phase.
@@ -98,11 +90,13 @@ pub struct PhaseExecutor {
     parallel: bool,
 }
 
-// SAFETY: Each UnsafeCell<Box<dyn System>> is accessed by exactly one thread
-// at a time, guaranteed by the dependency graph. Systems themselves are
-// Send + Sync.
-unsafe impl Send for PhaseExecutor {}
-unsafe impl Sync for PhaseExecutor {}
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assert_phase_executor() {
+        assert_send_sync::<PhaseExecutor>();
+    }
+};
 
 impl PhaseExecutor {
     pub fn new() -> Self {
@@ -182,7 +176,10 @@ impl PhaseExecutor {
         self.apply_ordering();
 
         for node in &mut self.nodes {
-            let runner = unsafe { &mut *node.runner.get() };
+            let runner = node
+                .runner
+                .get_mut()
+                .unwrap_or_else(PoisonError::into_inner);
             if let NodeRunner::Native(entry) = runner {
                 if !entry.initialized {
                     entry.system.initialize(world);

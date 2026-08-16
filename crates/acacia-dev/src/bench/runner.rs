@@ -9,18 +9,32 @@ use super::registry::{BenchmarkSelection, BenchmarkTarget};
 const SAMPLE_ENV: &str = "ACACIA_BENCH_SAMPLES";
 const UNAVAILABLE_MARKER: &str = "ACACIA_BENCH_UNAVAILABLE:gpu";
 
+pub(super) struct RunReport {
+    pub(super) cases: Vec<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TargetOutcome {
+    Ran,
+    Unavailable,
+}
+
 pub(super) fn run_selection(
     root: &Path,
     selection: &BenchmarkSelection,
     sample_paths: &BTreeMap<String, String>,
     allowed_unavailable: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<RunReport, String> {
+    let mut cases = Vec::new();
     for target in &selection.targets {
         println!("BENCH {} ({} cases)", target.id, target.cases.len());
         let sample_json = target_sample_json(target, sample_paths)?;
-        run_target(root, target, &sample_json, allowed_unavailable)?;
+        let outcome = run_target(root, target, &sample_json, allowed_unavailable)?;
+        if target.runner == "cargo-criterion" && outcome == TargetOutcome::Ran {
+            cases.extend(target.cases.iter().cloned());
+        }
     }
-    Ok(())
+    Ok(RunReport { cases })
 }
 
 fn target_sample_json(
@@ -50,11 +64,14 @@ fn run_target(
     target: &BenchmarkTarget,
     sample_json: &str,
     allowed_unavailable: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<TargetOutcome, String> {
     let mut command = match target.runner.as_str() {
         "cargo-criterion" => cargo_command(target)?,
         "dotnet-bdn" => dotnet_command(target)?,
-        "bundle-size" => return super::bundle_size::run(root, target),
+        "bundle-size" => {
+            super::bundle_size::run(root, target)?;
+            return Ok(TargetOutcome::Ran);
+        }
         other => return Err(format!("unsupported benchmark runner '{other}'")),
     };
     command.current_dir(root).env(SAMPLE_ENV, sample_json);
@@ -65,7 +82,7 @@ fn run_target(
             .status()
             .map_err(|err| format!("start benchmark target '{}': {err}", target.id))?;
         if status.success() {
-            Ok(())
+            Ok(TargetOutcome::Ran)
         } else {
             Err(format!(
                 "benchmark target '{}' failed with {status}",
@@ -119,7 +136,7 @@ fn run_capability_target(
     mut command: Command,
     target: &BenchmarkTarget,
     allowed_unavailable: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<TargetOutcome, String> {
     let output = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -130,12 +147,12 @@ fn run_capability_target(
     print!("{stdout}");
     eprint!("{stderr}");
     if output.status.success() {
-        return Ok(());
+        return Ok(TargetOutcome::Ran);
     }
     let unavailable = stdout.contains(UNAVAILABLE_MARKER) || stderr.contains(UNAVAILABLE_MARKER);
     if unavailable && allowed_unavailable.contains("gpu") {
         println!("UNAVAILABLE {}: gpu", target.id);
-        Ok(())
+        Ok(TargetOutcome::Unavailable)
     } else if unavailable {
         Err(format!(
             "benchmark target '{}' requires gpu; rerun with --allow-unavailable gpu to permit an explicit unavailable result",

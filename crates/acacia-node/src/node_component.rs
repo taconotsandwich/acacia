@@ -27,7 +27,7 @@ pub use field::{expect_table, field_error, DescriptorField};
 pub use group::{encode_group_default, group_key, DescriptorFieldGroup};
 
 /// The descriptor and codecs `#[derive(NodeComponent)]` generates.
-pub trait NodeComponent: Sized + 'static {
+pub trait NodeComponent: Send + Sync + Sized + 'static {
     /// The registry's schema name; the name the ECS registers the component
     /// under and the name decode diagnostics quote.
     const COMPONENT_NAME: &'static str;

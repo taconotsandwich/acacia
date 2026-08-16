@@ -30,17 +30,17 @@ pub type DefaultFn = Arc<dyn Fn() -> Result<acacia_binary::Value, NodeError> + S
 
 #[doc(hidden)]
 #[cfg(any(feature = "authoring", test))]
-pub trait NodeRegistrationComponent: DeserializeOwned + Serialize {}
+pub trait NodeRegistrationComponent: DeserializeOwned + Send + Sync + Serialize {}
 
 #[cfg(any(feature = "authoring", test))]
-impl<T: DeserializeOwned + Serialize> NodeRegistrationComponent for T {}
+impl<T: DeserializeOwned + Send + Sync + Serialize> NodeRegistrationComponent for T {}
 
 #[doc(hidden)]
 #[cfg(not(any(feature = "authoring", test)))]
-pub trait NodeRegistrationComponent: DeserializeOwned {}
+pub trait NodeRegistrationComponent: DeserializeOwned + Send + Sync {}
 
 #[cfg(not(any(feature = "authoring", test)))]
-impl<T: DeserializeOwned> NodeRegistrationComponent for T {}
+impl<T: DeserializeOwned + Send + Sync> NodeRegistrationComponent for T {}
 
 /// The single node registration for a component type.
 ///
@@ -331,7 +331,7 @@ fn component_descriptor(
     descriptor
 }
 
-fn deserialize_for<T: 'static + DeserializeOwned>() -> DeserializeFn {
+fn deserialize_for<T: DeserializeOwned + Send + Sync + 'static>() -> DeserializeFn {
     Arc::new(|world, entity, value| {
         let component: T = acacia_binary::from_value(value.clone()).map_err(|error| {
             NodeError::ComponentDeserialize {

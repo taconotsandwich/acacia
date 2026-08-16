@@ -1,6 +1,6 @@
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
-use acacia_scripting_core::script_commands::{self, CoreCommand};
+use acacia_scripting_core::script_commands::{self, CommandStatusScope, CoreCommand};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
 fn validate_runtime_destroy_node(
@@ -39,25 +39,27 @@ fn destroy_runtime_node(world: &mut acacia_ecs::World, entity: acacia_core::Enti
 /// Destroy a runtime node and its descendants.
 #[no_mangle]
 pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
-    match with_world_mut(|world| {
-        let entity = acacia_core::Entity::from(entity);
-        if crate::systems::is_entity_retiring(world, entity) {
-            return StatusCode::Ok;
-        }
-        let status = validate_runtime_destroy_node(world, entity);
-        if status != StatusCode::Ok {
-            return status;
-        }
+    CommandStatusScope::capture(|| {
+        match with_world_mut(|world| {
+            let entity = acacia_core::Entity::from(entity);
+            if crate::systems::is_entity_retiring(world, entity) {
+                return StatusCode::Ok;
+            }
+            let status = validate_runtime_destroy_node(world, entity);
+            if status != StatusCode::Ok {
+                return status;
+            }
 
-        destroy_runtime_node(world, entity);
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+            destroy_runtime_node(world, entity);
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }
 
 /// Destroy runtime nodes and their descendants in a batch.
@@ -102,14 +104,17 @@ pub unsafe extern "C" fn acacia_node_destroy_batch(
         let mut first_error = StatusCode::Ok;
         for (i, entity) in entities.iter().copied().enumerate() {
             let entity = acacia_core::Entity::from(entity);
-            let status = if crate::systems::is_entity_retiring(world, entity) {
-                StatusCode::Ok
-            } else {
-                validate_runtime_destroy_node(world, entity)
-            };
-            if status == StatusCode::Ok {
-                destroy_runtime_node(world, entity);
-            }
+            let status = CommandStatusScope::capture(|| {
+                let status = if crate::systems::is_entity_retiring(world, entity) {
+                    StatusCode::Ok
+                } else {
+                    validate_runtime_destroy_node(world, entity)
+                };
+                if status == StatusCode::Ok {
+                    destroy_runtime_node(world, entity);
+                }
+                status
+            });
 
             if let Some(statuses) = status_slice.as_mut() {
                 statuses[i] = status;
@@ -138,33 +143,35 @@ pub extern "C" fn acacia_node_destroy_deferred(
         return StatusCode::InvalidArgument;
     }
 
-    match with_world_mut(|world| {
-        let entity = acacia_core::Entity::from(entity);
-        if crate::systems::is_entity_retiring(world, entity) {
-            return StatusCode::Ok;
-        }
-        let status = validate_runtime_destroy_node(world, entity);
-        if status != StatusCode::Ok {
-            return status;
-        }
+    CommandStatusScope::capture(|| {
+        match with_world_mut(|world| {
+            let entity = acacia_core::Entity::from(entity);
+            if crate::systems::is_entity_retiring(world, entity) {
+                return StatusCode::Ok;
+            }
+            let status = validate_runtime_destroy_node(world, entity);
+            if status != StatusCode::Ok {
+                return status;
+            }
 
-        if delay_seconds <= 0.0 {
-            destroy_runtime_node(world, entity);
-            return StatusCode::Ok;
-        }
+            if delay_seconds <= 0.0 {
+                destroy_runtime_node(world, entity);
+                return StatusCode::Ok;
+            }
 
-        let mut entities = vec![entity];
-        entities.extend(world.collect_descendants(entity));
-        for entity in entities {
-            world.push_delayed_destroy(entity, delay_seconds);
-        }
+            let mut entities = vec![entity];
+            entities.extend(world.collect_descendants(entity));
+            for entity in entities {
+                world.push_delayed_destroy(entity, delay_seconds);
+            }
 
-        StatusCode::Ok
-    }) {
-        Some(status) => status,
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
         }
-    }
+    })
 }

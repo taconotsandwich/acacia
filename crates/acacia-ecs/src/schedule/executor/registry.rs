@@ -3,8 +3,8 @@ use crate::system::function_system::System;
 
 use super::super::set::SystemSet;
 use super::{
-    AccessMode, ExclusiveSystem, ExecutionNode, ExecutionPlacement, NodeRunner, PhaseExecutor,
-    ScheduleNodeKey, SyncCell, SystemEntry,
+    AccessMode, ExclusiveSystem, ExecutionNode, ExecutionPlacement, Mutex, NodeRunner,
+    PhaseExecutor, ScheduleNodeKey, SystemEntry,
 };
 
 impl PhaseExecutor {
@@ -161,7 +161,7 @@ impl PhaseExecutor {
             placement,
             access_mode,
             access: Access::new(),
-            runner: SyncCell::new(runner),
+            runner: Mutex::new(runner),
         }
     }
 

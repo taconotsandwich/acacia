@@ -1,5 +1,9 @@
 use std::collections::BTreeMap;
 
+use acacia_project::manifest::GraphicsSoftwareAdapterPolicy;
+
+#[path = "bench/baseline.rs"]
+mod baseline;
 #[path = "bench/bundle_size.rs"]
 mod bundle_size;
 #[path = "bench/options.rs"]
@@ -22,15 +26,46 @@ pub(super) fn bench(args: Vec<String>) -> Result<(), String> {
     let registry = BenchmarkRegistry::load(&root)?;
     let selection = registry.select(&options.set)?;
     let sample_paths = canonical_sample_paths(&selection.samples)?;
+    let software_adapter_policy = if options.allowed_unavailable.contains("gpu") {
+        GraphicsSoftwareAdapterPolicy::Require
+    } else {
+        GraphicsSoftwareAdapterPolicy::Forbid
+    };
+    let import_fixture_worker = if software_adapter_policy == GraphicsSoftwareAdapterPolicy::Require
+    {
+        Some(super::import_artifacts::build_import_fixture_worker(&root)?)
+    } else {
+        None
+    };
     for sample in &selection.samples {
-        super::inspect::inspect(vec![sample.clone()])?;
+        super::inspect::inspect(
+            vec![sample.clone()],
+            software_adapter_policy,
+            import_fixture_worker.as_deref(),
+        )?;
     }
-    runner::run_selection(
-        &root,
-        &selection,
-        &sample_paths,
-        &options.allowed_unavailable,
-    )
+    let mut measurements = baseline::Measurements::default();
+    for _ in 0..options.repeat {
+        let report = runner::run_selection(
+            &root,
+            &selection,
+            &sample_paths,
+            &options.allowed_unavailable,
+        )?;
+        if options.baseline.is_some() {
+            measurements.capture(&root, &report.cases)?;
+        }
+    }
+    if let Some(mode) = options.baseline {
+        baseline::apply(
+            &root,
+            &measurements,
+            mode,
+            options.regression_threshold,
+            options.spread_bound,
+        )?;
+    }
+    Ok(())
 }
 
 pub(super) fn list(args: Vec<String>) -> Result<(), String> {
@@ -58,9 +93,15 @@ pub(super) fn list(args: Vec<String>) -> Result<(), String> {
 }
 
 fn print_bench_help() {
-    println!("just bench [set] [--allow-unavailable gpu]");
+    println!("just bench [set] [--allow-unavailable gpu] [--baseline record|compare]");
+    println!("           [--repeat 1..10] [--regression-threshold percent]");
+    println!("           [--spread-bound percent]");
     println!();
     println!("Run one extendable benchmark set after inspecting its canonical samples.");
+    println!("Record or compare Criterion medians with --baseline.");
+    println!("--repeat defaults to 1 and is valid only with --baseline.");
+    println!("--regression-threshold defaults to 5.0% and requires --baseline compare.");
+    println!("--spread-bound defaults to 15.0% and requires --baseline compare.");
     println!("Sets: all, core, network, scripting-cs, scripting-rs, tilemap, terrain, build");
 }
 

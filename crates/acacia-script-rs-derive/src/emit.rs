@@ -100,18 +100,26 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         // enclosing module namespace.
         const _: () = {
             // `#[script]` requires `Default` (the construct thunk writes
-            // `T::default()`) and `Clone` (the clone thunk deep-copies the blob
-            // column on prototype instantiation); surface a clear error naming the
-            // missing bound rather than a cryptic one from `make_record`.
+            // `T::default()`), `Clone` (the clone thunk deep-copies the blob
+            // column on prototype instantiation), and `Send + Sync + 'static`
+            // (instances live in lifetime-erased, thread-safe ECS columns);
+            // surface a clear error naming a missing bound rather than a cryptic
+            // one from `make_record`.
             const _: fn() = || {
                 fn __assert_default<T: ::core::default::Default>() {}
                 fn __assert_clone<T: ::core::clone::Clone>() {}
+                fn __assert_send<T: ::core::marker::Send>() {}
+                fn __assert_sync<T: ::core::marker::Sync>() {}
+                fn __assert_static<T: 'static>() {}
                 // Each `#[field]`'s type must be a supported authored-field type.
                 // This bound is the compile probe: an unsupported type fails here
                 // with the message from `FieldValue`'s `on_unimplemented`.
                 fn __assert_field<T: ::acacia_script_rs::__private::FieldValue>() {}
                 __assert_default::<#ident>();
                 __assert_clone::<#ident>();
+                __assert_send::<#ident>();
+                __assert_sync::<#ident>();
+                __assert_static::<#ident>();
                 #( __assert_field::<#field_types>(); )*
             };
 

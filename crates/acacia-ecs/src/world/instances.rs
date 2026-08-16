@@ -20,17 +20,16 @@ impl World {
     /// more, the extra instance is stored in a side-table (no archetype change).
     ///
     /// Returns the 0-based instance index of the newly added instance.
-    pub fn add_instance<T: 'static>(&mut self, entity: Entity, value: T) -> usize {
-        assert!(self.is_alive(entity), "entity is not alive");
+    pub fn add_instance<T: Send + Sync + 'static>(&mut self, entity: Entity, value: T) -> usize {
+        let location = self.entity_location(entity);
+        assert!(location.is_some(), "entity is not alive");
+        let (archetype_id, _) = location.expect("entity location checked above");
 
         let base_id = ComponentTypeId::of::<T>();
         assert!(
             self.component_registry.get(base_id).is_some(),
             "component type not registered"
         );
-
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
 
         // If the entity does NOT have the base component yet, use normal add.
         if !self.archetypes.get(archetype_id).has_component(base_id) {
@@ -40,21 +39,12 @@ impl World {
 
         // Entity already has the base component — store extra in side-table.
         // Ensure the type is registered with the multi-instance map.
-        let base_info = self.component_registry.get(base_id).expect("registered");
-        let layout = base_info.layout;
-        let drop_fn = base_info.drop_fn;
-        let clone_fn = base_info.clone_fn;
-        self.multi_instance_map
-            .register(base_id, layout, drop_fn, clone_fn);
+        let registration = self.archetypes.column_registration(base_id).clone();
+        self.multi_instance_map.register(base_id, registration);
 
-        let value_ptr = &value as *const T as *const u8;
-        // SAFETY: value_ptr points to a valid, initialised T whose layout
-        // matches what we registered.
-        let extra_index = unsafe {
-            self.multi_instance_map
-                .push_extra(entity, base_id, value_ptr)
-        };
-        std::mem::forget(value);
+        let extra_index = self
+            .multi_instance_map
+            .push_extra_typed(entity, base_id, value);
 
         // Fire on_add hooks for the base type so hooks see all instances.
         self.fire_on_add_hooks(entity, &[base_id]);
@@ -67,31 +57,32 @@ impl World {
     /// always the base (archetype) instance. Returns an empty vec if the entity
     /// has no `T` at all.
     pub fn get_instances<T: 'static>(&self, entity: Entity) -> Vec<&T> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Vec::new();
-        }
+        };
 
         let base_id = ComponentTypeId::of::<T>();
-        let meta = self.entities[entity.index() as usize];
-        let table = self.archetypes.get(meta.archetype_id);
-        let row = meta.row as usize;
+        let table = self.archetypes.get(archetype_id);
 
         let mut result = Vec::new();
 
         // Base instance from archetype.
-        if let Some(col) = table.get_column(base_id) {
-            let ptr = col.get(row);
-            result.push(unsafe { &*(ptr as *const T) });
-        } else {
+        if !table.has_component(base_id) {
             return Vec::new();
         }
+        let value = table
+            .typed_slice::<T>()
+            .expect("typed multi-instance access resolved to a raw component column")
+            .get(row)
+            .expect("component row is out of bounds");
+        result.push(value);
 
         // Extra instances from side-table.
-        let extra_count = self.multi_instance_map.extra_count(entity, base_id);
-        for i in 0..extra_count {
-            if let Some(ptr) = self.multi_instance_map.get_extra(entity, base_id, i) {
-                result.push(unsafe { &*(ptr as *const T) });
-            }
+        if let Some(values) = self
+            .multi_instance_map
+            .get_typed_extras::<T>(entity, base_id)
+        {
+            result.extend(values);
         }
 
         result
@@ -126,17 +117,24 @@ impl World {
         let base_id = ComponentTypeId::of::<T>();
         let mut result = Vec::new();
 
-        // Collect base instances from archetypes.
-        for (entity, ptr) in self.iter_component_by_id(base_id) {
-            result.push((entity, unsafe { &*(ptr as *const T) }));
+        // Resolve each base column once, then walk its typed slice.
+        for &archetype_id in self.archetypes.active_ids() {
+            let table = self.archetypes.get(archetype_id);
+            if !table.has_component(base_id) {
+                continue;
+            }
+            let values = table
+                .typed_slice::<T>()
+                .expect("typed multi-instance iteration resolved to a raw component column");
+            result.extend(table.entities().iter().copied().zip(values));
         }
 
         // Collect extra instances from side-table.
-        for (entity, blob) in self.multi_instance_map.iter_extras_for_type(base_id) {
-            for i in 0..blob.len() {
-                let ptr = blob.get(i);
-                result.push((entity, unsafe { &*(ptr as *const T) }));
-            }
+        for (entity, values) in self
+            .multi_instance_map
+            .iter_typed_extras_for_type::<T>(base_id)
+        {
+            result.extend(values.iter().map(|value| (entity, value)));
         }
 
         result
@@ -153,8 +151,9 @@ impl World {
     /// # Safety
     ///
     /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data matching the layout registered for `type_id`. A value
-    /// with drop glue must already be in [`std::mem::ManuallyDrop`] (or have
+    /// component data of the representation registered for `type_id`: its
+    /// layout and the drop and clone glue it was registered with. A value with
+    /// drop glue must already be in [`std::mem::ManuallyDrop`] (or have
     /// otherwise had its ownership relinquished) before this call. The caller
     /// may reclaim it after a returned `Err`, but not after success or unwind.
     /// It must not alias another owned value, including one in another world or
@@ -167,9 +166,9 @@ impl World {
         data: *const u8,
         data_len: usize,
     ) -> Result<usize, &'static str> {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, _)) = self.entity_location(entity) else {
             return Err("entity is dead");
-        }
+        };
 
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
@@ -183,32 +182,38 @@ impl World {
             return Err("component data pointer is null");
         }
 
-        let meta = self.entities[entity.index() as usize];
-        let archetype_id = meta.archetype_id;
-
         // If the entity does NOT have the base component yet, use normal add.
         if !self.archetypes.get(archetype_id).has_component(type_id) {
+            // SAFETY: this function carries the same representation and
+            // ownership contract through to the base-component insertion.
             unsafe { self.add_component_by_id(entity, type_id, data, data_len)? };
             return Ok(0);
         }
 
         // Entity already has the base component — store extra in side-table.
         let layout = info.layout;
-        let drop_fn = info.drop_fn;
-        let clone_fn = info.clone_fn;
+        let drop_fn = info.drop_fn.clone();
+        let clone_fn = info.clone_fn.clone();
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }
-        let mut staged_data = BlobVec::new(layout, drop_fn, None);
-        unsafe { staged_data.push(data) };
-        self.multi_instance_map
-            .register(type_id, layout, drop_fn, clone_fn);
-
-        let extra_index = unsafe {
-            self.multi_instance_map
-                .push_extra(entity, type_id, staged_data.data_ptr())
+        // SAFETY: the caller supplies the registered representation; the
+        // checks above validate its size and non-null pointer and reject
+        // same-type world aliases for values with drop glue.
+        let value = unsafe {
+            OwnedErasedValue::from_bytes(
+                layout,
+                drop_fn,
+                clone_fn,
+                std::slice::from_raw_parts(data, layout.size()),
+            )
         };
-        staged_data.swap_remove_forget(0);
+        let registration = self.archetypes.column_registration(type_id).clone();
+        self.multi_instance_map.register(type_id, registration);
+
+        let extra_index = self
+            .multi_instance_map
+            .push_extra_erased(entity, type_id, value);
 
         self.fire_on_add_hooks(entity, &[type_id]);
 
@@ -218,15 +223,10 @@ impl World {
     /// Get the total number of instances of a component on an entity (base + extras).
     /// Returns 0 if the entity is dead or has no such component.
     pub fn get_instance_count_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> usize {
-        if !self.is_alive(entity) {
+        let Some((archetype_id, _)) = self.entity_location(entity) else {
             return 0;
-        }
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
+        };
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
             return 0;
         }
         1 + self.multi_instance_map.extra_count(entity, type_id)
@@ -237,7 +237,9 @@ impl World {
     ///
     /// # Safety
     ///
-    /// `out_buf` must point to at least `buf_len` writable bytes.
+    /// `out_buf` must be non-null and valid for at least `buf_len` writable
+    /// bytes, including when the registered component is zero-sized. It must
+    /// not overlap the selected component value.
     pub unsafe fn get_instance_by_id(
         &self,
         entity: Entity,
@@ -245,36 +247,36 @@ impl World {
         instance_index: usize,
         out_buf: *mut u8,
         buf_len: usize,
-    ) -> Result<(), &'static str> {
-        if !self.is_alive(entity) {
-            return Err("entity is dead");
-        }
+    ) -> Result<(), String> {
+        let Some((archetype_id, row)) = self.entity_location(entity) else {
+            return Err("entity is dead".to_owned());
+        };
         let info = match self.component_registry.get(type_id) {
             Some(i) => i,
-            None => return Err("component type not registered"),
+            None => return Err("component type not registered".to_owned()),
         };
+        if !info.byte_accessible {
+            return Err(format!("component '{}' is not byte-accessible", info.name));
+        }
         let comp_size = info.layout.size();
         if buf_len < comp_size {
-            return Err("buffer too small");
+            return Err("buffer too small".to_owned());
         }
 
-        let meta = self.entities[entity.index() as usize];
-        if !self
-            .archetypes
-            .get(meta.archetype_id)
-            .has_component(type_id)
-        {
-            return Err("component not found");
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
+            return Err("component not found".to_owned());
         }
 
         if instance_index == 0 {
             // Base instance from archetype.
-            let col = self
+            let src_ptr = self
                 .archetypes
-                .get(meta.archetype_id)
-                .get_column(type_id)
-                .ok_or("component not found")?;
-            let src_ptr = col.get(meta.row as usize);
+                .get(archetype_id)
+                .column_ptr_at(type_id, row)
+                .ok_or_else(|| "component not found".to_owned())?;
+            // SAFETY: `src_ptr` is the initialized registered row, `out_buf`
+            // satisfies this function's writable and non-overlap contract, and
+            // the validated buffer length covers `comp_size` bytes.
             unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
             Ok(())
         } else {
@@ -285,10 +287,13 @@ impl World {
                 .get_extra(entity, type_id, extra_idx)
             {
                 Some(src_ptr) => {
+                    // SAFETY: `src_ptr` is the initialized checked extra row,
+                    // `out_buf` satisfies this function's writable and
+                    // non-overlap contract, and its length covers `comp_size`.
                     unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
                     Ok(())
                 }
-                None => Err("instance index out of range"),
+                None => Err("instance index out of range".to_owned()),
             }
         }
     }

@@ -171,7 +171,8 @@ fn clone_single_entity_bumps_epoch() {
         },
     );
     let before = world.structural_epoch();
-    let _cloned = world.clone_single_entity(source);
+    let component_type_ids = world.cloned_component_type_ids(source);
+    let _cloned = world.clone_single_entity(source, &component_type_ids);
     assert!(
         world.structural_epoch() > before,
         "cloning spawns a new entity and populates its columns, so it must bump"

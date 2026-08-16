@@ -6,6 +6,11 @@
 //! and typed arrays. Its distinct magic makes the wrong decoder fail before it
 //! can misread the payload.
 
+use alloc::format;
+use alloc::string::ToString;
+#[cfg(any(feature = "authoring", test))]
+use alloc::vec::Vec;
+
 use crate::binary_io::{read_str32, read_u16};
 #[cfg(any(feature = "authoring", test))]
 use crate::binary_io::{write_str32, write_u16};
@@ -79,6 +84,8 @@ pub fn decode<T: DeserializeOwned>(
 mod tests {
     use super::*;
     use crate::Value;
+    use alloc::string::String;
+    use alloc::vec;
     use serde::Deserialize;
 
     const ASSET_TYPE: &str = "TestAsset";
@@ -137,7 +144,7 @@ mod tests {
         );
         assert_eq!(
             larger_bytes.len() - bytes.len(),
-            EXTRA_SAMPLES * std::mem::size_of::<f32>()
+            EXTRA_SAMPLES * core::mem::size_of::<f32>()
         );
     }
 

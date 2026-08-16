@@ -5,7 +5,9 @@ use crate::core::error::NetError;
 use crate::core::message::MessageTypeId;
 use crate::core::net::{ConnectionId, NetworkSession};
 
-use super::common::{map_net_error, status_invalid, status_ok, with_net};
+use super::common::{
+    map_net_error, slice_arg, status_invalid, status_ok, with_net, write_out, write_out_slice,
+};
 use super::{net_status, FfiChannelKind, FfiRawIncoming};
 
 /// Declare that the local app sends messages with the given
@@ -57,8 +59,10 @@ pub extern "C" fn acacia_net_register_recv(type_id: u64, channel: u8) -> u32 {
 ///
 /// # Safety
 ///
-/// `bytes_ptr` must point to a readable buffer of length `bytes_len`
-/// (or be null if `bytes_len == 0`).
+/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
+/// must be non-null, aligned for `u8`, and address that many initialized bytes
+/// available for shared read access without mutation for this call. When it is
+/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_send_bytes(
     conn: u64,
@@ -81,7 +85,10 @@ pub unsafe extern "C" fn acacia_net_send_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
         net.send_raw(
@@ -125,7 +132,10 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     match with_net(|net| {
         net.broadcast_raw(MessageTypeId(type_id), channel.into(), payload)
@@ -152,9 +162,18 @@ pub unsafe extern "C" fn acacia_net_broadcast_bytes(
 ///
 /// # Safety
 ///
-/// `out_records`/`payload_buf` must each point to a writable buffer of
-/// the corresponding capacity, or be null (capacity must be 0 in that
-/// case). `out_count` and `out_payload_used` must be writable.
+/// `capacity` is a non-negative count of [`FfiRawIncoming`] elements, and
+/// `payload_capacity` is a non-negative byte count. `out_records` may be null
+/// only when `capacity` is zero; otherwise it must be aligned for
+/// [`FfiRawIncoming`] and exclusively writable for `capacity` records for this
+/// call. `payload_buf` may be null only when `payload_capacity` is zero;
+/// otherwise it must be aligned for `u8` and exclusively writable for
+/// `payload_capacity` bytes for this call. Both buffers are out-only and may be
+/// uninitialized.
+///
+/// `out_count` and `out_payload_used` must each be non-null, aligned for `i32`,
+/// and exclusively writable for one `i32` for this call. They are out-only and
+/// may be uninitialized. No pointer is retained after the call.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_drain(
     type_id: u64,
@@ -178,59 +197,64 @@ pub unsafe extern "C" fn acacia_net_inbox_drain(
         return status_invalid("payload_buf null with non-zero capacity");
     }
 
-    match with_net(|net| {
-        let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
-            Some(q) => q,
-            None => {
-                // No inbox registered = no messages to drain. Set
-                // counts to zero and succeed.
-                return Ok(0u32);
-            }
-        };
-        // Pop while we have room in both buffers.
-        let mut q = queue.lock().map_err(|_| {
-            set_last_error("raw inbox queue is poisoned");
-            net_status::Transport
-        })?;
-        let mut wrote_records: i32 = 0;
-        let mut wrote_payload: i32 = 0;
-        while wrote_records < capacity {
-            let Some(needed) = q.front_payload_len() else {
-                break;
-            };
-            if wrote_payload as usize + needed > payload_capacity as usize {
-                break;
-            }
-            let (from, channel, payload) = q.pop_front().expect("checked front");
-            let record = FfiRawIncoming {
-                from: from.0,
-                channel: channel as u8,
-                _pad: [0; 3],
-                payload_offset: wrote_payload as u32,
-                payload_len: payload.len() as u32,
-                _reserved: 0,
-            };
-            unsafe {
-                *out_records.add(wrote_records as usize) = record;
-                if !payload.is_empty() {
-                    std::ptr::copy_nonoverlapping(
-                        payload.as_ptr(),
-                        payload_buf.add(wrote_payload as usize),
-                        payload.len(),
-                    );
+    // SAFETY: The managed output ranges and scalar outputs remain writable for
+    // this call; the checks above enforce non-negative capacities and the
+    // required non-null pointers.
+    unsafe {
+        match with_net(|net| {
+            let queue = match net.runtime().raw_inbox_handle(MessageTypeId(type_id)) {
+                Some(q) => q,
+                None => {
+                    // No inbox registered = no messages to drain. Set
+                    // counts to zero and succeed.
+                    return Ok(0u32);
                 }
+            };
+            // Pop while we have room in both buffers.
+            let mut q = queue.lock().map_err(|_| {
+                set_last_error("raw inbox queue is poisoned");
+                net_status::Transport
+            })?;
+            let mut wrote_records: i32 = 0;
+            let mut wrote_payload: i32 = 0;
+            while wrote_records < capacity {
+                let Some(needed) = q.front_payload_len() else {
+                    break;
+                };
+                if wrote_payload as usize + needed > payload_capacity as usize {
+                    break;
+                }
+                let (from, channel, payload) = q.pop_front().expect("checked front");
+                let record = FfiRawIncoming {
+                    from: from.0,
+                    channel: channel as u8,
+                    _pad: [0; 3],
+                    payload_offset: wrote_payload as u32,
+                    payload_len: payload.len() as u32,
+                    _reserved: 0,
+                };
+                write_out_slice(
+                    out_records,
+                    capacity as usize,
+                    wrote_records as usize,
+                    std::slice::from_ref(&record),
+                );
+                write_out_slice(
+                    payload_buf,
+                    payload_capacity as usize,
+                    wrote_payload as usize,
+                    &payload,
+                );
+                wrote_records += 1;
+                wrote_payload += needed as i32;
             }
-            wrote_records += 1;
-            wrote_payload += needed as i32;
+            write_out(out_count, wrote_records);
+            write_out(out_payload_used, wrote_payload);
+            Ok(0u32)
+        }) {
+            Ok(_) => status_ok(),
+            Err(c) => c,
         }
-        unsafe {
-            *out_count = wrote_records;
-            *out_payload_used = wrote_payload;
-        }
-        Ok(0u32)
-    }) {
-        Ok(_) => status_ok(),
-        Err(c) => c,
     }
 }
 
@@ -244,7 +268,9 @@ fn payph_capacity_invalid(payload_buf: *mut u8, payload_capacity: i32) -> bool {
 ///
 /// # Safety
 ///
-/// `out_len` must point to writable memory for one `i32`.
+/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
+/// one `i32` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
@@ -264,7 +290,9 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
         Ok(len as i32)
     }) {
         Ok(n) => {
-            unsafe { *out_len = n };
+            // SAFETY: The managed scalar output remains writable for this call;
+            // the check above enforces that it is non-null.
+            unsafe { write_out(out_len, n) };
             status_ok()
         }
         Err(c) => c,
@@ -278,7 +306,9 @@ pub unsafe extern "C" fn acacia_net_inbox_len(type_id: u64, out_len: *mut i32) -
 ///
 /// # Safety
 ///
-/// `out_len` must point to writable memory for one `i32`.
+/// `out_len` must be non-null, aligned for `i32`, and exclusively writable for
+/// one `i32` for this call. It is out-only: its prior contents are not read or
+/// dropped, so the storage may be uninitialized. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len: *mut i32) -> u32 {
     if out_len.is_null() {
@@ -299,7 +329,9 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
         Ok(len as i32)
     }) {
         Ok(n) => {
-            unsafe { *out_len = n };
+            // SAFETY: The managed scalar output remains writable for this call;
+            // the check above enforces that it is non-null.
+            unsafe { write_out(out_len, n) };
             status_ok()
         }
         Err(c) => c,
@@ -338,8 +370,10 @@ pub unsafe extern "C" fn acacia_net_inbox_next_payload_len(type_id: u64, out_len
 ///
 /// # Safety
 ///
-/// `bytes_ptr` must point to a readable buffer of length `bytes_len`
-/// (or be null if `bytes_len == 0`).
+/// `bytes_len` is a non-negative byte count. When it is positive, `bytes_ptr`
+/// must be non-null, aligned for `u8`, and address that many initialized bytes
+/// available for shared read access without mutation for this call. When it is
+/// zero, `bytes_ptr` is ignored and may be null. The pointer is not retained.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_net_rpc_send(
     type_id: u64,
@@ -359,7 +393,10 @@ pub unsafe extern "C" fn acacia_net_rpc_send(
     } else if bytes_ptr.is_null() {
         return status_invalid("bytes_ptr is null but bytes_len > 0");
     } else {
-        unsafe { std::slice::from_raw_parts(bytes_ptr, bytes_len as usize) }
+        // SAFETY: The managed input range remains readable for this call; the
+        // checks above enforce a non-negative length and a non-null pointer
+        // when the range is non-empty.
+        unsafe { slice_arg(bytes_ptr, bytes_len as usize) }
     };
     // RPCs always use ReliableOrdered. The C# generator that calls this
     // assumes RPCs preserve issue order; see `RpcTarget` in

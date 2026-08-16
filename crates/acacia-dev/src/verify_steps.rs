@@ -6,7 +6,7 @@ use super::{
     LibtestOutcome, LibtestSelection, LibtestSuite, RequiredCapabilityKind, Step, StepResource,
     UiPlatform,
 };
-pub(crate) use crate::import_artifacts::IMPORT_FIXTURE_WORKER;
+pub(crate) use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
 use crate::managed_artifacts::{
     MANAGED_HTTP_LIBRARY, MANAGED_NET_LIBRARY, MANAGED_RUNTIME_LIBRARY,
 };

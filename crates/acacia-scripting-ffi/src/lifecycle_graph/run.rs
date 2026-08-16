@@ -70,7 +70,7 @@ pub(crate) fn finish_lifecycle_phase(world: &mut World) {
 
 pub(crate) fn abort_lifecycle_dispatch(world: &mut World) {
     abort_deferred_controls(world);
-    let _ = script_commands::take_commands();
+    script_commands::abort_core_commands();
     let _ = crate::domain_commands::take_domain_commands();
     script_commands::clear_world_commands();
 }

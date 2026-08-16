@@ -2,7 +2,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc;
 
 use crate::world::World;
-use crate::world_cell::{clear_debug_access, set_debug_access, UnsafeWorldCell};
+use crate::world_access::{debug_access_scope, WorldAccess};
 
 use super::*;
 
@@ -45,7 +45,7 @@ impl PhaseExecutor {
         for index in 0..self.nodes.len() {
             match self.nodes[index].access_mode {
                 AccessMode::Declared => {
-                    let cell = unsafe { UnsafeWorldCell::new(world) };
+                    let cell = WorldAccess::from_world(world);
                     run_native_node::<PROFILED>(&self.nodes[index], cell, &mut timings);
                 }
                 AccessMode::WorldExclusive => {
@@ -70,77 +70,89 @@ impl PhaseExecutor {
         let mut scheduled = vec![false; node_count];
         let mut completed_count = 0;
         let mut active_workers = 0;
+        let mut flush_start = 0;
         let nodes = &self.nodes;
-        let cell = unsafe { UnsafeWorldCell::new(world) };
-        let (sender, receiver) = mpsc::channel();
 
-        let flush_start = rayon::in_place_scope(move |scope| {
-            let mut flush_start = 0;
-            while completed_count < node_count {
-                let mut schedule_thread_progress = false;
+        while completed_count < node_count {
+            let barrier = {
+                let cell = WorldAccess::from_world(&mut *world);
+                let (sender, receiver) = mpsc::channel();
 
-                for index in 0..node_count {
-                    if scheduled[index] || remaining[index] != 0 {
-                        continue;
+                rayon::in_place_scope(|scope| {
+                    while completed_count < node_count {
+                        let mut schedule_thread_progress = false;
+
+                        for index in 0..node_count {
+                            if scheduled[index] || remaining[index] != 0 {
+                                continue;
+                            }
+
+                            match (nodes[index].access_mode, nodes[index].placement) {
+                                (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
+                                    scheduled[index] = true;
+                                    active_workers += 1;
+                                    spawn_parallel_node(scope, index, nodes, cell, sender.clone());
+                                }
+                                (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
+                                    scheduled[index] = true;
+                                    run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
+                                    complete_node(index, graph, &mut remaining);
+                                    completed_count += 1;
+                                    schedule_thread_progress = true;
+                                    break;
+                                }
+                                (
+                                    AccessMode::WorldExclusive,
+                                    ExecutionPlacement::ScheduleThread,
+                                ) => {
+                                    assert_eq!(
+                                        active_workers, 0,
+                                        "world barrier became ready while worker systems were active"
+                                    );
+                                    scheduled[index] = true;
+                                    return Some(index);
+                                }
+                                (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
+                                    unreachable!(
+                                        "world-exclusive nodes must run on the schedule thread"
+                                    )
+                                }
+                            }
+                        }
+
+                        if schedule_thread_progress {
+                            continue;
+                        }
+                        if active_workers == 0 {
+                            panic!("cycle detected in system dependency graph");
+                        }
+
+                        let completed = receiver
+                            .recv()
+                            .expect("worker completion channel disconnected");
+                        active_workers -= 1;
+                        let completed = match completed {
+                            Ok(index) => index,
+                            Err(payload) => std::panic::resume_unwind(payload),
+                        };
+                        complete_node(completed, graph, &mut remaining);
+                        completed_count += 1;
                     }
+                    None
+                })
+            };
 
-                    match (nodes[index].access_mode, nodes[index].placement) {
-                        (AccessMode::Declared, ExecutionPlacement::AnyWorker) => {
-                            scheduled[index] = true;
-                            active_workers += 1;
-                            spawn_parallel_node(scope, index, nodes, cell, sender.clone());
-                        }
-                        (AccessMode::Declared, ExecutionPlacement::ScheduleThread) => {
-                            scheduled[index] = true;
-                            run_native_node::<false>(&nodes[index], cell, &mut Vec::new());
-                            complete_node(index, graph, &mut remaining);
-                            completed_count += 1;
-                            schedule_thread_progress = true;
-                            break;
-                        }
-                        (AccessMode::WorldExclusive, ExecutionPlacement::ScheduleThread) => {
-                            assert_eq!(
-                                active_workers, 0,
-                                "world barrier became ready while worker systems were active"
-                            );
-                            scheduled[index] = true;
-                            let world = unsafe { cell.world_mut() };
-                            flush_commands_range(nodes, world, flush_start, index);
-                            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
-                            flush_start = index + 1;
-                            complete_node(index, graph, &mut remaining);
-                            completed_count += 1;
-                            schedule_thread_progress = true;
-                            break;
-                        }
-                        (AccessMode::WorldExclusive, ExecutionPlacement::AnyWorker) => {
-                            unreachable!("world-exclusive nodes must run on the schedule thread")
-                        }
-                    }
-                }
+            let Some(index) = barrier else {
+                break;
+            };
+            flush_commands_range(nodes, world, flush_start, index);
+            run_world_node::<false>(&nodes[index], world, &mut Vec::new());
+            flush_start = index + 1;
+            complete_node(index, graph, &mut remaining);
+            completed_count += 1;
+        }
 
-                if schedule_thread_progress {
-                    continue;
-                }
-                if active_workers == 0 {
-                    panic!("cycle detected in system dependency graph");
-                }
-
-                let completed = receiver
-                    .recv()
-                    .expect("worker completion channel disconnected");
-                active_workers -= 1;
-                let completed = match completed {
-                    Ok(index) => index,
-                    Err(payload) => std::panic::resume_unwind(payload),
-                };
-                complete_node(completed, graph, &mut remaining);
-                completed_count += 1;
-            }
-            flush_start
-        });
-
-        flush_commands_range(nodes, unsafe { cell.world_mut() }, flush_start, node_count);
+        flush_commands_range(nodes, world, flush_start, node_count);
     }
 }
 
@@ -154,30 +166,21 @@ fn complete_node(index: usize, graph: &SystemGraph, remaining: &mut [usize]) {
 
 fn run_native_node<const PROFILED: bool>(
     node: &ExecutionNode,
-    cell: UnsafeWorldCell<'_>,
+    cell: WorldAccess<'_>,
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::Declared);
-    let runner = unsafe { &mut *node.runner.get() };
-    let NodeRunner::Native(entry) = runner else {
+    let mut runner = lock_runner(node);
+    let NodeRunner::Native(entry) = &mut *runner else {
         unreachable!("native execution kind must contain a native system");
     };
     let system = &mut entry.system;
     let name = PROFILED.then(|| system.name().to_string());
-    set_debug_access(system.access());
-    let _debug_access = DebugAccessGuard;
+    let _debug_scope = debug_access_scope(&node.access);
     let start = PROFILED.then(std::time::Instant::now);
-    unsafe { system.run_unsafe(cell) };
+    system.run_shared(cell);
     if let (Some(name), Some(start)) = (name, start) {
         timings.push((name, start.elapsed().as_secs_f64() * 1_000_000.0));
-    }
-}
-
-struct DebugAccessGuard;
-
-impl Drop for DebugAccessGuard {
-    fn drop(&mut self) {
-        clear_debug_access();
     }
 }
 
@@ -187,8 +190,8 @@ fn run_world_node<const PROFILED: bool>(
     timings: &mut Vec<(String, f64)>,
 ) {
     debug_assert_eq!(node.access_mode, AccessMode::WorldExclusive);
-    let runner = unsafe { &mut *node.runner.get() };
-    let NodeRunner::World(system) = runner else {
+    let mut runner = lock_runner(node);
+    let NodeRunner::World(system) = &mut *runner else {
         unreachable!("world execution kind must contain a world callback");
     };
     let start = PROFILED.then(std::time::Instant::now);
@@ -209,8 +212,8 @@ fn flush_commands_range(nodes: &[ExecutionNode], world: &mut World, start: usize
     for iteration in 0..8 {
         let mut next_flush_indices = Vec::new();
         for index in flush_indices {
-            let runner = unsafe { &mut *nodes[index].runner.get() };
-            let NodeRunner::Native(entry) = runner else {
+            let mut runner = lock_runner(&nodes[index]);
+            let NodeRunner::Native(entry) = &mut *runner else {
                 continue;
             };
             if entry.system.flush_commands(world) {
@@ -231,7 +234,7 @@ fn spawn_parallel_node<'scope>(
     scope: &rayon::Scope<'scope>,
     index: usize,
     nodes: &'scope [ExecutionNode],
-    cell: UnsafeWorldCell<'scope>,
+    cell: WorldAccess<'scope>,
     sender: mpsc::Sender<std::thread::Result<usize>>,
 ) {
     scope.spawn(move |_| {

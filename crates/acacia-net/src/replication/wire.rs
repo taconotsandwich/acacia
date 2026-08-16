@@ -22,7 +22,7 @@
 //!     entity:    NetworkEntityId,
 //!     type_id:   u64,     // ReplicatedTypeId.raw()
 //!     full:      bool,    // true = full snapshot, false = field-mask delta
-//!     payload:   Vec<u8>, // either encode_full() or encode_delta() output
+//!     payload:   Vec<u8>, // either encode_full_into() or encode_delta() output
 //! }
 //! ReplicationAck { tick: u32 }
 //! ```
@@ -86,7 +86,7 @@ pub struct DeltaEntry {
     /// `true` when `payload` is a full snapshot (no baseline available on the
     /// receiver); `false` when `payload` is a field-mask delta.
     pub full: bool,
-    /// `encode_full` or `encode_delta` output, depending on `full`.
+    /// `encode_full_into` or `encode_delta` output, depending on `full`.
     pub payload: Vec<u8>,
 }
 

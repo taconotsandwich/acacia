@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex};
 use acacia_app::{App, Plugin};
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::world::ComponentHook;
-use acacia_ecs::{ChangeReader, Component, Phase};
+use acacia_ecs::{ChangeReader, Component, Phase, World};
 use serde::{de::DeserializeOwned, Serialize};
 
 use crate::core::channel::ChannelKind;
@@ -41,7 +41,9 @@ pub trait Replicated: Sized + Send + Sync + 'static + Serialize + DeserializeOwn
     fn wire_type_name() -> &'static str;
     fn field_count() -> usize;
     fn field_names() -> &'static [&'static str];
-    fn encode_full(&self) -> Vec<u8>;
+    /// Append the full postcard encoding of `self` to `out`. Callers clear
+    /// `out` first when they want a fresh encoding.
+    fn encode_full_into(&self, out: &mut Vec<u8>);
     fn decode_full(bytes: &[u8]) -> Result<Self, String>;
     /// Encode a per-field delta of `self` vs `baseline`. Returns `None` if
     /// `self == baseline` (no work to send).
@@ -262,17 +264,20 @@ where
     let rust_type_id = ComponentTypeId::of::<T>();
     let type_name = T::wire_type_name();
 
-    // encode_full: ptr -> Vec<u8>
-    let encode_full: crate::replication::registry::EncodeFullFn = Arc::new(|ptr: *const u8| {
-        // SAFETY: ptr points to a valid T as guaranteed by the caller.
-        let val: &T = unsafe { &*(ptr as *const T) };
-        val.encode_full()
-    });
+    // encode_full: (world, entity, out) -> bool
+    let encode_full: crate::replication::registry::EncodeFullFn =
+        Arc::new(|world: &World, entity: Entity, out: &mut Vec<u8>| {
+            let Some(val) = world.get_component::<T>(entity) else {
+                return false;
+            };
+            val.encode_full_into(out);
+            true
+        });
 
-    // encode_delta: (ptr, baseline_bytes) -> Option<Vec<u8>>
+    // encode_delta: (world, entity, baseline_bytes) -> Option<Vec<u8>>
     let encode_delta: crate::replication::registry::EncodeDeltaFn =
-        Arc::new(|ptr: *const u8, baseline_bytes: &[u8]| {
-            let val: &T = unsafe { &*(ptr as *const T) };
+        Arc::new(|world: &World, entity: Entity, baseline_bytes: &[u8]| {
+            let val = world.get_component::<T>(entity)?;
             let baseline = match T::decode_full(baseline_bytes) {
                 Ok(b) => b,
                 Err(e) => {
@@ -302,7 +307,7 @@ where
     });
 
     let prepare_delta: crate::replication::registry::PrepareDeltaFn =
-        Arc::new(|world: &acacia_ecs::World, entity: Entity, bytes: &[u8]| {
+        Arc::new(|world: &World, entity: Entity, bytes: &[u8]| {
             let mut value = world.get_component::<T>(entity).cloned().ok_or_else(|| {
                 format!(
                     "prepare_delta({}): {:?} has no {} component",

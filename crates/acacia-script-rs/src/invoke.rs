@@ -16,34 +16,15 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use acacia_ecs::{Access, ComponentTypeId, Entity, UnsafeWorldCell, World};
-use acacia_scripting_core::script_commands;
+use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
+use acacia_scripting_core::script_commands::DeferredCommandScope;
 use acacia_scripting_core::time::TimeResource;
 
 use crate::abi::CallbackThunk;
 use crate::ctx::{ScriptCtx, ScriptSeams};
 use crate::mask::Callback;
 
-/// RAII guard that opens a deferred-command window on construction and closes it
-/// on drop. While it is held, structural commands a callback issues through its
-/// [`ScriptCtx`] are buffered (not applied); the owning pass flushes them after
-/// the guard drops. Shared by the stage runners and the teardown observer so the
-/// deferral discipline is identical everywhere.
-pub(crate) struct DeferredScope;
-
-impl DeferredScope {
-    /// Open a deferred window.
-    pub(crate) fn enter() -> Self {
-        script_commands::enter_deferred();
-        DeferredScope
-    }
-}
-
-impl Drop for DeferredScope {
-    fn drop(&mut self) {
-        script_commands::exit_deferred();
-    }
-}
+pub(crate) type DeferredScope = DeferredCommandScope;
 
 /// The frame timing a callback observes through its [`ScriptCtx`], read once per
 /// dispatch pass and shared by every callback in it.
@@ -70,14 +51,9 @@ impl FrameTiming {
     /// Read the current timing through a declared-access cell, or zeros when
     /// [`TimeResource`] is absent. The caller must have declared it readable
     /// (the declared runner does); the cell's debug gate enforces that.
-    ///
-    /// # Safety
-    ///
-    /// `cell` must wrap the live world, and the caller must not hold a mutable
-    /// borrow of [`TimeResource`] concurrently.
-    pub(crate) unsafe fn read_cell(cell: UnsafeWorldCell<'_>) -> Self {
-        match unsafe { cell.get_resource::<TimeResource>() } {
-            Some(time) => Self::from_time(time),
+    pub(crate) fn read_cell(cell: WorldAccess<'_>) -> Self {
+        match cell.get_resource::<TimeResource>() {
+            Some(time) => Self::from_time(&time),
             None => Self::default(),
         }
     }
@@ -151,7 +127,7 @@ pub(crate) fn invoke_callback(
 /// script `panic!` so one bad script cannot poison the rest of the pass.
 ///
 /// This is the declared-runner counterpart to [`invoke_callback`]: it forms no
-/// `&mut World`, only the gated `UnsafeWorldCell` projection, so it is sound to
+/// `&mut World`, only the gated `WorldAccess` projection, so it is sound to
 /// run concurrently with any system whose access does not conflict with
 /// `access`. An out-of-view reach through the context panics and is caught here,
 /// exactly like any other script panic. Returns `true` if the callback ran to
@@ -165,7 +141,7 @@ pub(crate) fn invoke_callback(
 /// inside the scheduler's per-node dispatch, which upholds all of the above.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn invoke_callback_declared(
-    cell: UnsafeWorldCell<'_>,
+    cell: WorldAccess<'_>,
     access: &Access,
     seams: &ScriptSeams,
     entity: Entity,

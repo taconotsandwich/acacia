@@ -478,7 +478,7 @@ fn iter_component_by_id_dynamic_registration() {
         comp_id,
         Layout::new::<TestBlob>(),
         None,
-        None,
+        acacia_core::ComponentInfo::of_clone::<TestBlob>("TestBlob").clone_fn,
         "TestBlob",
     );
 
@@ -500,6 +500,17 @@ fn iter_component_by_id_dynamic_registration() {
             .unwrap();
     }
 
+    let table = world
+        .archetypes()
+        .tables_iter()
+        .find(|table| table.has_component(comp_id))
+        .expect("dynamic component table must exist");
+    assert!(table
+        .get_column(comp_id)
+        .expect("dynamic column must exist")
+        .as_any()
+        .is::<crate::column::RawColumn>());
+
     let results: Vec<_> = world.iter_component_by_id(comp_id).collect();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0, e);
@@ -507,6 +518,13 @@ fn iter_component_by_id_dynamic_registration() {
     let read_blob = unsafe { &*(results[0].1 as *const TestBlob) };
     assert_eq!(read_blob.a, 42);
     assert_eq!(read_blob.flag, 1);
+
+    let snapshot = world.snapshot();
+    let snapshot_results: Vec<_> = snapshot.iter_component_by_id(comp_id).collect();
+    assert_eq!(snapshot_results.len(), 1);
+    let snapshot_blob = unsafe { &*snapshot_results[0].1.cast::<TestBlob>() };
+    assert_eq!(snapshot_blob.a, 42);
+    assert_eq!(snapshot_blob.flag, 1);
 }
 
 #[test]

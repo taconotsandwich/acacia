@@ -271,7 +271,10 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
                     .replace(table)
             };
         }
-        TableCommit::Created(table) => world.add_component(entity, table),
+        TableCommit::Created(table) => {
+            ScriptReferenceTable::register(world);
+            world.add_component(entity, table);
+        }
         TableCommit::None => {}
     }
     if changed {

@@ -2,7 +2,7 @@ use std::any::TypeId;
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 use super::*;
 
@@ -27,13 +27,11 @@ impl System for DynamicCounterSystem {
         &self.access
     }
 
-    unsafe fn run_unsafe(&mut self, world: UnsafeWorldCell<'_>) {
-        unsafe {
-            world
-                .get_resource_mut::<Counter>()
-                .expect("counter resource")
-                .value += 1;
-        }
+    fn run_shared(&mut self, world: WorldAccess<'_>) {
+        world
+            .get_resource_mut::<Counter>()
+            .expect("counter resource")
+            .value += 1;
     }
 
     fn initialize(&mut self, _world: &mut World) {}

@@ -461,6 +461,7 @@ dependencies = [
  "syn 2.0.118",
  "tempfile",
  "toml 0.8.23",
+ "toml_edit 0.22.27",
  "wait-timeout",
 ]
 
@@ -1764,6 +1765,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-script-rs-derive",
  "acacia-scripting-core",
+ "acacia-scripting-ffi",
  "linkme",
  "rayon",
  "toml 0.8.23",

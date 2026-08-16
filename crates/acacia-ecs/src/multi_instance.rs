@@ -1,32 +1,25 @@
-use std::alloc::Layout;
 use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::blob_vec::BlobVec;
+use crate::column::{ColumnRegistration, OwnedColumn, TypedColumn};
+use crate::owned_value::OwnedErasedValue;
 
 /// Side-table storage for extra instances of multi-instance engine components.
 ///
 /// The first instance of a component is always stored in the archetype table
 /// (via normal `add_component`), so existing `Query<&T>` and `get_component`
 /// work unchanged. Extra instances (2nd, 3rd, ...) are stored here in
-/// `BlobVec`s, avoiding archetype fragmentation.
+/// separate contiguous columns, avoiding archetype fragmentation.
 #[derive(Default)]
 pub struct MultiInstanceMap {
-    /// (entity, base ComponentTypeId) -> BlobVec of extra instances.
-    storage: HashMap<(Entity, ComponentTypeId), BlobVec>,
+    /// (entity, base ComponentTypeId) -> column of extra instances.
+    storage: HashMap<(Entity, ComponentTypeId), OwnedColumn>,
     /// Per-entity index: entity -> set of base ComponentTypeIds with extras.
     /// Avoids O(N) key scan on despawn.
     entity_index: HashMap<Entity, Vec<ComponentTypeId>>,
-    /// base ComponentTypeId -> (layout, drop_fn, clone_fn) for creating new
-    /// BlobVecs and proper cleanup.
-    registered: HashMap<ComponentTypeId, InstanceLayout>,
-}
-
-struct InstanceLayout {
-    layout: Layout,
-    drop_fn: Option<unsafe fn(*mut u8)>,
-    clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+    /// Base component id -> safe constructor and optional clone operation.
+    registered: HashMap<ComponentTypeId, ColumnRegistration>,
 }
 
 impl MultiInstanceMap {
@@ -39,57 +32,80 @@ impl MultiInstanceMap {
     }
 
     /// Register a component type for multi-instance use. Must be called before
-    /// `push_extra` for that type. Safe to call multiple times (idempotent).
-    pub fn register(
-        &mut self,
-        base_id: ComponentTypeId,
-        layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
-    ) {
-        self.registered.entry(base_id).or_insert(InstanceLayout {
-            layout,
-            drop_fn,
-            clone_fn,
-        });
+    /// inserting extras for that type. Safe to call multiple times (idempotent).
+    pub(crate) fn register(&mut self, base_id: ComponentTypeId, registration: ColumnRegistration) {
+        if let Some(existing) = self.registered.get(&base_id) {
+            assert!(
+                existing.matches(&registration),
+                "multi-instance component changed column kind"
+            );
+            return;
+        }
+        self.registered.insert(base_id, registration);
     }
 
-    /// Push an extra instance for `entity`/`base_id`. Returns the extra index
-    /// (0-based among extras, i.e. the 2nd overall instance is extra 0).
-    ///
-    /// # Safety
-    ///
-    /// `data` must point to a valid, initialised value matching the layout
-    /// registered for `base_id`. It must not point into this map's component
-    /// storage because inserting may grow and relocate the destination.
-    pub unsafe fn push_extra(
+    pub fn push_extra_typed<T: Send + Sync + 'static>(
         &mut self,
         entity: Entity,
         base_id: ComponentTypeId,
-        data: *const u8,
+        value: T,
     ) -> usize {
-        let il = self
+        let registration = self
             .registered
             .get(&base_id)
             .expect("multi-instance type not registered");
-        let blob = self
+        assert!(
+            registration.matches(&ColumnRegistration::typed::<T>()),
+            "multi-instance component registration does not match value type"
+        );
+
+        let column = self
             .storage
             .entry((entity, base_id))
-            .or_insert_with(|| BlobVec::new(il.layout, il.drop_fn, il.clone_fn));
-        unsafe { blob.push(data) };
-        // Update entity index.
+            .or_insert_with(|| registration.create());
+        column.push_typed(value);
         let bases = self.entity_index.entry(entity).or_default();
         if !bases.contains(&base_id) {
             bases.push(base_id);
         }
-        blob.len() - 1
+        column.len() - 1
+    }
+
+    /// Push an owned erased extra for `entity`/`base_id`. Returns the extra
+    /// index (0-based among extras, i.e. the 2nd overall instance is extra 0).
+    pub(crate) fn push_extra_erased(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        value: OwnedErasedValue,
+    ) -> usize {
+        let registration = self
+            .registered
+            .get(&base_id)
+            .expect("multi-instance type not registered");
+        let column = self
+            .storage
+            .entry((entity, base_id))
+            .or_insert_with(|| registration.create());
+        value.transfer(|data| {
+            // SAFETY: `value` was constructed for this `base_id`'s registered
+            // layout and glue, `transfer` released its drop responsibility
+            // before this closure, and its staging allocation is distinct from
+            // the column's storage.
+            unsafe { column.push(data.as_ptr()) };
+        });
+        let bases = self.entity_index.entry(entity).or_default();
+        if !bases.contains(&base_id) {
+            bases.push(base_id);
+        }
+        column.len() - 1
     }
 
     /// Return the number of extra instances for `entity`/`base_id`.
     pub fn extra_count(&self, entity: Entity, base_id: ComponentTypeId) -> usize {
         self.storage
             .get(&(entity, base_id))
-            .map(|b| b.len())
+            .map(|column| column.len())
             .unwrap_or(0)
     }
 
@@ -101,15 +117,31 @@ impl MultiInstanceMap {
         base_id: ComponentTypeId,
         extra_index: usize,
     ) -> Option<*const u8> {
-        let blob = self.storage.get(&(entity, base_id))?;
-        if extra_index >= blob.len() {
+        let column = self.storage.get(&(entity, base_id))?;
+        if extra_index >= column.len() {
             return None;
         }
-        Some(blob.get(extra_index))
+        Some(column.ptr_at(extra_index))
+    }
+
+    pub(crate) fn get_typed_extras<T: 'static>(
+        &self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+    ) -> Option<&[T]> {
+        let column = self.storage.get(&(entity, base_id))?;
+        Some(
+            column
+                .get()
+                .as_any()
+                .downcast_ref::<TypedColumn<T>>()
+                .expect("typed multi-instance access resolved to a raw component column")
+                .as_slice(),
+        )
     }
 
     /// Remove extra instance at `extra_index` (swap-remove). Returns true if
-    /// removed. The BlobVec handles dropping the value.
+    /// removed. The component column handles dropping the value.
     pub fn remove_extra(
         &mut self,
         entity: Entity,
@@ -117,17 +149,17 @@ impl MultiInstanceMap {
         extra_index: usize,
     ) -> bool {
         let (drop_result, became_empty) = {
-            let blob = match self.storage.get_mut(&(entity, base_id)) {
-                Some(b) => b,
+            let column = match self.storage.get_mut(&(entity, base_id)) {
+                Some(column) => column,
                 None => return false,
             };
-            if extra_index >= blob.len() {
+            if extra_index >= column.len() {
                 return false;
             }
             let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                blob.swap_remove(extra_index);
+                column.swap_remove(extra_index);
             }));
-            (drop_result, blob.is_empty())
+            (drop_result, column.is_empty())
         };
         if became_empty {
             self.storage.remove(&(entity, base_id));
@@ -148,7 +180,7 @@ impl MultiInstanceMap {
         &mut self,
         entity: Entity,
         base_id: ComponentTypeId,
-    ) -> Option<BlobVec> {
+    ) -> Option<OwnedColumn> {
         let extras = self.storage.remove(&(entity, base_id))?;
         if let Some(bases) = self.entity_index.get_mut(&entity) {
             bases.retain(|id| *id != base_id);
@@ -160,13 +192,13 @@ impl MultiInstanceMap {
     }
 
     pub(crate) fn contains_element_ptr(&self, base_id: ComponentTypeId, ptr: *const u8) -> bool {
-        self.storage
-            .iter()
-            .any(|((_, stored_id), blob)| *stored_id == base_id && blob.contains_element_ptr(ptr))
+        self.storage.iter().any(|((_, stored_id), column)| {
+            *stored_id == base_id && column.contains_element_ptr(ptr)
+        })
     }
 
-    /// Remove all extra instances for an entity (called on despawn). BlobVec
-    /// drop handles calling drop_fn on each value.
+    /// Remove all extra instances for an entity (called on despawn). Column
+    /// drop handles each stored value.
     pub fn remove_entity(&mut self, entity: Entity) {
         let Some(base_count) = self.entity_index.get(&entity).map(Vec::len) else {
             return;
@@ -177,14 +209,14 @@ impl MultiInstanceMap {
             .remove(&entity)
             .expect("entity index entry was just observed");
         for base_id in bases {
-            if let Some(blob) = self.storage.remove(&(entity, base_id)) {
-                detached.push(blob);
+            if let Some(column) = self.storage.remove(&(entity, base_id)) {
+                detached.push(column);
             }
         }
 
         let mut first_panic = None;
-        for blob in detached {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(blob)));
+        for column in detached {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
             if first_panic.is_none() {
                 first_panic = result.err();
             }
@@ -202,43 +234,43 @@ impl MultiInstanceMap {
             .unwrap_or(&[])
     }
 
-    /// Iterate all entities that have extras for `base_id`, yielding
-    /// `(Entity, &BlobVec)` pairs.
-    pub fn iter_extras_for_type(
+    pub(crate) fn iter_typed_extras_for_type<T: 'static>(
         &self,
         base_id: ComponentTypeId,
-    ) -> impl Iterator<Item = (Entity, &BlobVec)> {
+    ) -> impl Iterator<Item = (Entity, &[T])> {
         self.storage
             .iter()
-            .filter(move |((_, bid), _)| *bid == base_id)
-            .map(|((entity, _), blob)| (*entity, blob))
+            .filter(move |((_, stored_id), _)| *stored_id == base_id)
+            .map(|((entity, _), column)| {
+                let typed = column
+                    .get()
+                    .as_any()
+                    .downcast_ref::<TypedColumn<T>>()
+                    .expect("typed multi-instance iteration resolved to a raw component column");
+                (*entity, typed.as_slice())
+            })
     }
 
     /// Deep-clone all extra instance data. Used by `World::snapshot()`.
     ///
     /// # Panics
     ///
-    /// Panics if any BlobVec was not created with a `clone_fn`.
+    /// Panics if any column was not registered as clonable.
     pub fn clone_deep(&self) -> Self {
         let mut cloned = Self {
             storage: HashMap::new(),
             entity_index: self.entity_index.clone(),
             registered: HashMap::new(),
         };
-        // Clone registered layouts.
-        for (&id, il) in &self.registered {
-            cloned.registered.insert(
-                id,
-                InstanceLayout {
-                    layout: il.layout,
-                    drop_fn: il.drop_fn,
-                    clone_fn: il.clone_fn,
-                },
-            );
-        }
-        // Clone BlobVecs.
-        for (&key, blob) in &self.storage {
-            cloned.storage.insert(key, blob.clone_from());
+        cloned.registered.clone_from(&self.registered);
+        for (&key, column) in &self.storage {
+            let registration = self
+                .registered
+                .get(&key.1)
+                .expect("stored multi-instance column has no registration");
+            cloned
+                .storage
+                .insert(key, registration.clone_column(column));
         }
         cloned
     }
@@ -246,7 +278,9 @@ impl MultiInstanceMap {
 
 #[cfg(test)]
 mod tests {
-    use std::ptr;
+    use std::alloc::Layout;
+
+    use acacia_core::{CloneFn, ComponentInfo, DropFn};
 
     use super::*;
 
@@ -254,17 +288,23 @@ mod tests {
         Entity::new(index, gen)
     }
 
-    fn drop_fn_for<T: 'static>() -> Option<unsafe fn(*mut u8)> {
-        if std::mem::needs_drop::<T>() {
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        }
+    fn drop_fn_for<T: Send + Sync + 'static>() -> Option<DropFn> {
+        ComponentInfo::of::<T>("TestComp").drop_fn
     }
 
+    #[repr(transparent)]
     #[derive(Debug, Clone, Copy, PartialEq)]
     struct TestComp {
         value: u32,
+    }
+
+    fn owned_test_comp(value: TestComp, clone_fn: Option<CloneFn>) -> OwnedErasedValue {
+        OwnedErasedValue::from_bytes(
+            Layout::new::<TestComp>(),
+            None,
+            clone_fn,
+            &value.value.to_ne_bytes(),
+        )
     }
 
     #[test]
@@ -275,22 +315,25 @@ mod tests {
 
         map.register(
             base,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
 
         let a = TestComp { value: 10 };
         let b = TestComp { value: 20 };
-        unsafe {
-            assert_eq!(map.push_extra(e, base, &a as *const _ as *const u8), 0);
-            assert_eq!(map.push_extra(e, base, &b as *const _ as *const u8), 1);
-        }
+        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(a, None)), 0);
+        assert_eq!(map.push_extra_erased(e, base, owned_test_comp(b, None)), 1);
 
         assert_eq!(map.extra_count(e, base), 2);
 
         let ptr0 = map.get_extra(e, base, 0).unwrap();
         let ptr1 = map.get_extra(e, base, 1).unwrap();
+        // SAFETY: the checked indices point to initialized `TestComp` rows in
+        // the column registered above with `Layout::new::<TestComp>()`.
         unsafe {
             assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 10 });
             assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 20 });
@@ -305,9 +348,12 @@ mod tests {
 
         map.register(
             base,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
 
         let vals = [
@@ -315,10 +361,8 @@ mod tests {
             TestComp { value: 2 },
             TestComp { value: 3 },
         ];
-        unsafe {
-            for v in &vals {
-                map.push_extra(e, base, v as *const _ as *const u8);
-            }
+        for v in &vals {
+            map.push_extra_erased(e, base, owned_test_comp(*v, None));
         }
 
         // Remove index 0 (value 1) — value 3 moves to index 0.
@@ -327,6 +371,8 @@ mod tests {
 
         let ptr0 = map.get_extra(e, base, 0).unwrap();
         let ptr1 = map.get_extra(e, base, 1).unwrap();
+        // SAFETY: the checked indices point to initialized `TestComp` rows in
+        // the column registered above with `Layout::new::<TestComp>()`.
         unsafe {
             assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 3 });
             assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 2 });
@@ -341,15 +387,16 @@ mod tests {
 
         map.register(
             base,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
 
         let v = TestComp { value: 42 };
-        unsafe {
-            map.push_extra(e, base, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base, owned_test_comp(v, None));
 
         assert!(map.remove_extra(e, base, 0));
         assert_eq!(map.extra_count(e, base), 0);
@@ -365,22 +412,26 @@ mod tests {
 
         map.register(
             base_a,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base_a,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
         map.register(
             base_b,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base_b,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
 
         let v = TestComp { value: 1 };
-        unsafe {
-            map.push_extra(e, base_a, &v as *const _ as *const u8);
-            map.push_extra(e, base_b, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base_a, owned_test_comp(v, None));
+        map.push_extra_erased(e, base_b, owned_test_comp(v, None));
 
         map.remove_entity(e);
 
@@ -397,15 +448,16 @@ mod tests {
 
         map.register(
             base,
-            Layout::new::<TestComp>(),
-            drop_fn_for::<TestComp>(),
-            None,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                drop_fn_for::<TestComp>(),
+                None,
+            ),
         );
 
         let v = TestComp { value: 1 };
-        unsafe {
-            map.push_extra(e, base, &v as *const _ as *const u8);
-        }
+        map.push_extra_erased(e, base, owned_test_comp(v, None));
 
         assert!(!map.remove_extra(e, base, 5));
     }
@@ -418,6 +470,40 @@ mod tests {
 
         assert_eq!(map.extra_count(e, base), 0);
         assert!(map.get_extra(e, base, 0).is_none());
+    }
+
+    #[test]
+    fn clone_deep_clones_raw_extras() {
+        let mut map = MultiInstanceMap::new();
+        let e = entity(6, 1);
+        let base = ComponentTypeId::next_dynamic();
+        let clone_fn = ComponentInfo::of_clone::<TestComp>("TestComp")
+            .clone_fn
+            .expect("TestComp is Clone");
+        map.register(
+            base,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<TestComp>(),
+                None,
+                Some(clone_fn.clone()),
+            ),
+        );
+
+        let value = TestComp { value: 42 };
+        map.push_extra_erased(e, base, owned_test_comp(value, Some(clone_fn.clone())));
+
+        let cloned = map.clone_deep();
+        assert_eq!(cloned.extra_count(e, base), 1);
+        // SAFETY: the checked cloned row is an initialized `TestComp` produced
+        // by `clone_test_comp` in the correspondingly registered raw column.
+        let cloned_value = unsafe {
+            *cloned
+                .get_extra(e, base, 0)
+                .expect("cloned extra must exist")
+                .cast::<TestComp>()
+        };
+        assert_eq!(cloned_value, value);
     }
 
     #[test]
@@ -436,21 +522,41 @@ mod tests {
 
         let counter = Arc::new(AtomicU32::new(0));
         let mut map = MultiInstanceMap::new();
-        let e = entity(6, 1);
+        let e = entity(7, 1);
         let base = ComponentTypeId::next_dynamic();
 
-        let drop_fn: unsafe fn(*mut u8) =
-            |ptr| unsafe { ptr::drop_in_place(ptr as *mut DropTracker) };
-        map.register(base, Layout::new::<DropTracker>(), Some(drop_fn), None);
+        let drop_fn = ComponentInfo::of::<DropTracker>("DropTracker")
+            .drop_fn
+            .expect("DropTracker needs drop");
+        map.register(
+            base,
+            ColumnRegistration::raw(
+                base,
+                Layout::new::<DropTracker>(),
+                Some(drop_fn.clone()),
+                None,
+            ),
+        );
 
         for _ in 0..3 {
-            let val = DropTracker {
+            let val = std::mem::ManuallyDrop::new(DropTracker {
                 counter: counter.clone(),
-            };
+            });
+            // SAFETY: `val` contains one initialized `DropTracker`, and the
+            // slice spans exactly that representation. `ManuallyDrop` has
+            // already relinquished the source's drop responsibility.
             unsafe {
-                map.push_extra(e, base, &val as *const _ as *const u8);
+                let value = OwnedErasedValue::from_bytes(
+                    Layout::new::<DropTracker>(),
+                    Some(drop_fn.clone()),
+                    None,
+                    std::slice::from_raw_parts(
+                        (&*val as *const DropTracker).cast(),
+                        std::mem::size_of::<DropTracker>(),
+                    ),
+                );
+                map.push_extra_erased(e, base, value);
             }
-            std::mem::forget(val);
         }
 
         assert_eq!(counter.load(Ordering::Relaxed), 0);

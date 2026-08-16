@@ -4,7 +4,7 @@ use acacia_core::Entity;
 
 use crate::component::Component;
 use crate::world::{BundleComponent, World};
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 /// A deferred operation to apply to the World.
 pub trait Command: Send + Sync + 'static {
@@ -30,6 +30,7 @@ impl CommandQueue {
     /// Uses a drop guard to ensure that if a command panics, remaining commands
     /// are preserved in the queue rather than being lost.
     pub fn apply(&mut self, world: &mut World) -> bool {
+        world.materialize_reserved();
         if self.commands.is_empty() {
             return false;
         }
@@ -79,11 +80,23 @@ impl Default for CommandQueue {
 /// Handle for building deferred world mutations inside a system.
 pub struct Commands<'a> {
     queue: &'a mut CommandQueue,
-    world: UnsafeWorldCell<'a>,
+    world: WorldAccess<'a>,
 }
 
 impl<'a> Commands<'a> {
-    pub fn new(queue: &'a mut CommandQueue, world: UnsafeWorldCell<'a>) -> Self {
+    /// Create a deferred command handle.
+    ///
+    /// ```
+    /// use acacia_ecs::command::{CommandQueue, Commands};
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// let mut queue = CommandQueue::new();
+    /// let access = WorldAccess::from_world(&mut world);
+    /// Commands::new(&mut queue, access);
+    /// ```
+    pub fn new(queue: &'a mut CommandQueue, world: WorldAccess<'a>) -> Self {
         Self { queue, world }
     }
 
@@ -92,13 +105,10 @@ impl<'a> Commands<'a> {
         self.queue.push(command);
     }
 
-    /// Reserve an entity handle immediately (allocates index+generation from
-    /// freelist), but defer archetype insertion to flush.
+    /// Reserve a fresh entity handle immediately, but defer archetype insertion
+    /// to flush.
     pub fn spawn_empty(&mut self) -> Entity {
-        // SAFETY: reserve_entity_raw accesses only the entity allocator fields
-        // through raw pointer field projection, never creating `&mut World`.
-        // No other system param touches the entity allocator concurrently.
-        let entity = unsafe { self.world.reserve_entity() };
+        let entity = self.world.reserve_entity();
         self.queue.push(SpawnCommand { entity });
         entity
     }
@@ -107,7 +117,7 @@ impl<'a> Commands<'a> {
     pub fn spawn<B: Bundle + Send + Sync>(&mut self, bundle: B) -> Entity {
         // The bundle insertion can place a reserved entity directly into its
         // final archetype, so it does not need a preceding SpawnCommand.
-        let entity = unsafe { self.world.reserve_entity() };
+        let entity = self.world.reserve_entity();
         self.queue.push(InsertBundleCommand { entity, bundle });
         entity
     }
@@ -123,7 +133,7 @@ impl<'a> Commands<'a> {
         let mut entries = Vec::with_capacity(bundles.len());
         let mut entities = Vec::with_capacity(bundles.len());
         for bundle in bundles {
-            let entity = unsafe { self.world.reserve_entity() };
+            let entity = self.world.reserve_entity();
             entries.push((entity, bundle));
             entities.push(entity);
         }

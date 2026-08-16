@@ -67,7 +67,7 @@ pub struct ConnectionAckState {
     pub last_acked_tick: u32,
     /// Per-(entity, component) baseline bytes. Keyed by Rust
     /// `ComponentTypeId` so the server can resolve the encoder. Bytes are
-    /// the full postcard-serialised form (output of `encode_full`).
+    /// the full postcard-serialised form (output of `encode_full_into`).
     pub baselines: HashMap<(Entity, ComponentTypeId), Arc<[u8]>>,
     /// Latest per-(entity, component) snapshot sent but not yet acked. Once
     /// `last_acked_tick >= record.tick`, it is promoted into `baselines`.

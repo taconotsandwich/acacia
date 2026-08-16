@@ -233,8 +233,30 @@ pub(crate) fn push_declared_toggle(entity: Entity, cid: ComponentTypeId, enabled
     });
 }
 
-/// Drain this worker thread's buffered toggles (the owning node calls this at
-/// the end of its pass, on the same thread the pass ran on).
-pub(crate) fn take_declared_toggles() -> Vec<DeferredStateWrite> {
-    DECLARED_TOGGLES.with_borrow_mut(std::mem::take)
+pub(crate) struct DeclaredToggleScope {
+    checkpoint: usize,
+    committed: bool,
+}
+
+impl DeclaredToggleScope {
+    pub(crate) fn enter() -> Self {
+        Self {
+            checkpoint: DECLARED_TOGGLES.with_borrow(Vec::len),
+            committed: false,
+        }
+    }
+
+    pub(crate) fn commit_and_take(mut self) -> Vec<DeferredStateWrite> {
+        let writes = DECLARED_TOGGLES.with_borrow_mut(|queue| queue.split_off(self.checkpoint));
+        self.committed = true;
+        writes
+    }
+}
+
+impl Drop for DeclaredToggleScope {
+    fn drop(&mut self) {
+        if !self.committed {
+            DECLARED_TOGGLES.with_borrow_mut(|queue| queue.truncate(self.checkpoint));
+        }
+    }
 }

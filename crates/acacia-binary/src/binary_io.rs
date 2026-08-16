@@ -5,6 +5,11 @@
 //! reader advances `pos` on success and returns [`crate::BinaryError::Deserialize`] on a
 //! short or malformed buffer, so a truncated file can never read past its end.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
 // ---------------------------------------------------------------------------
 // Length-prefixed strings (u16 LE length, then UTF-8 bytes)
 // ---------------------------------------------------------------------------
@@ -24,7 +29,7 @@ pub fn read_str<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate::
             "binary io: string extends past end of buffer".to_string(),
         ));
     }
-    let s = std::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
+    let s = core::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
         crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in string: {e}"))
     })?;
     *pos = end;
@@ -53,7 +58,7 @@ pub fn read_str32<'a>(bytes: &'a [u8], pos: &mut usize) -> Result<&'a str, crate
             "binary io: str32 extends past end of buffer".to_string(),
         ));
     }
-    let s = std::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
+    let s = core::str::from_utf8(&bytes[*pos..end]).map_err(|e| {
         crate::BinaryError::Deserialize(format!("binary io: invalid utf-8 in str32: {e}"))
     })?;
     *pos = end;
@@ -291,6 +296,7 @@ pub fn read_str_vec(bytes: &[u8], pos: &mut usize) -> Result<Vec<String>, crate:
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     #[test]
     fn primitive_round_trip() {
@@ -376,12 +382,12 @@ mod tests {
         let mut buf = Vec::new();
         write_f64(&mut buf, 0.0);
         write_f64(&mut buf, -2.5);
-        write_f64(&mut buf, std::f64::consts::PI);
+        write_f64(&mut buf, core::f64::consts::PI);
 
         let mut pos = 0;
         assert_eq!(read_f64(&buf, &mut pos).unwrap(), 0.0);
         assert_eq!(read_f64(&buf, &mut pos).unwrap(), -2.5);
-        assert_eq!(read_f64(&buf, &mut pos).unwrap(), std::f64::consts::PI);
+        assert_eq!(read_f64(&buf, &mut pos).unwrap(), core::f64::consts::PI);
         assert_eq!(pos, buf.len());
     }
 

@@ -71,28 +71,45 @@ mod test_alloc {
 mod formal_safety_tests;
 
 pub mod archetype;
-pub mod blob_vec;
+mod borrow;
+#[forbid(unsafe_code)]
 pub mod change_detection;
+pub mod column;
 pub mod command;
+#[forbid(unsafe_code)]
 pub mod component;
+#[forbid(unsafe_code)]
 pub mod disable;
+#[forbid(unsafe_code)]
 pub mod dynamic;
+#[forbid(unsafe_code)]
 pub mod event;
+// Sealed outside test builds only: the hierarchy tests call the by-id
+// requirement API, whose caller contract the compiler cannot check.
+#[cfg_attr(not(test), forbid(unsafe_code))]
 pub mod hierarchy;
 pub mod multi_instance;
+mod owned_value;
 pub mod query;
+#[forbid(unsafe_code)]
 pub mod resource;
+#[forbid(unsafe_code)]
 pub mod schedule;
+#[forbid(unsafe_code)]
 pub mod system;
+#[forbid(unsafe_code)]
 pub mod tags;
+#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-2d")]
 pub mod transform2d;
+#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-3d")]
 pub mod transform3d;
+#[forbid(unsafe_code)]
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 pub mod world;
-pub mod world_cell;
+pub mod world_access;
 
 pub use acacia_core::Entity;
 // Re-exported so the script crates can name the real component-identity type
@@ -101,12 +118,12 @@ pub use acacia_core::Entity;
 pub use acacia_core::ComponentTypeId;
 // Re-exported alongside `ComponentTypeId` so the script crates can name the host
 // component registry through `acacia_ecs` (their only ECS dependency) - the
-// declared-access parallel runner projects it out of an `UnsafeWorldCell` to
+// declared-access parallel runner projects it out of a `WorldAccess` to
 // resolve component names to ids without forming `&World`.
 pub use acacia_core::ComponentRegistry;
 pub use acacia_derive::Component;
 pub use archetype::{ArchetypeTable, Archetypes};
-pub use blob_vec::BlobVec;
+pub use borrow::{Borrow, BorrowMut};
 pub use change_detection::{ChangeCursor, ChangeRead, ChangeReader, ComponentChange};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
@@ -134,4 +151,4 @@ pub use transform2d::{Affine2D, GlobalTransform2D, LocalTransform2D};
 #[cfg(feature = "dimension-3d")]
 pub use transform3d::{GlobalTransform3D, LocalTransform3D};
 pub use world::World;
-pub use world_cell::UnsafeWorldCell;
+pub use world_access::WorldAccess;

@@ -1,51 +1,14 @@
 use super::writer::*;
+use crate::load::bfs_index_order;
 
 /// Sort nodes in BFS order: roots first, then their children, etc.
 /// Siblings are ordered by the `order` field.
 pub(super) fn topological_sort_nodes(mut nodes: Vec<NodeData>) -> Vec<NodeData> {
-    let uuid_set: std::collections::HashSet<Uuid> = nodes.iter().map(|n| n.id).collect();
-    let mut children_map: HashMap<Uuid, Vec<usize>> = HashMap::new();
-    let mut root_indices: Vec<usize> = Vec::new();
-
-    for (i, node) in nodes.iter().enumerate() {
-        match node.parent {
-            Some(parent_uuid) if uuid_set.contains(&parent_uuid) => {
-                children_map.entry(parent_uuid).or_default().push(i);
-            }
-            _ => {
-                root_indices.push(i);
-            }
-        }
-    }
-
-    // Sort roots and children groups by order field.
-    root_indices.sort_by_key(|&i| nodes[i].order);
-    for children in children_map.values_mut() {
-        children.sort_by_key(|&i| nodes[i].order);
-    }
-
-    // BFS traversal.
-    let mut order: Vec<usize> = Vec::with_capacity(nodes.len());
-    let mut queue = std::collections::VecDeque::new();
-    for &i in &root_indices {
-        queue.push_back(i);
-    }
-    while let Some(i) = queue.pop_front() {
-        order.push(i);
-        if let Some(children) = children_map.get(&nodes[i].id) {
-            for &ci in children {
-                queue.push_back(ci);
-            }
-        }
-    }
+    let order = bfs_index_order(&nodes);
 
     // Reorder nodes by the BFS ordering. Handle any nodes not reached by BFS
     // (shouldn't happen, but be safe).
-    let mut visited = vec![false; nodes.len()];
     let mut result = Vec::with_capacity(nodes.len());
-    for &i in &order {
-        visited[i] = true;
-    }
 
     // We need to extract nodes by index without borrowing issues.
     // Replace nodes with dummies and collect in order.

@@ -21,7 +21,7 @@
 //     that consult NetworkRegistration.SideForMethod(...) at the call site.
 //
 // MessageTypeId computation: xxh3_64 of "{Namespace}::{TypeName}" -- this
-// matches the convention documented in crates/acacia-net/FFI_CONTRACT.md
+// matches the convention documented in crates/acacia-net/src/ffi.rs
 // (the "Convention for C# types" subsection of the MessageTypeId section)
 // and what core/message.rs:MessageTypeId::from_path produces for the Rust
 // derive when its module_path!() matches.
@@ -235,7 +235,8 @@ namespace Acacia.SourceGenerator
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
 
-            // Compute MessageTypeId = xxh3_64("{Namespace}::{TypeName}") per FFI_CONTRACT.md.
+            // Compute MessageTypeId = xxh3_64("{Namespace}::{TypeName}") per
+            // crates/acacia-net/src/ffi.rs.
             string namespacePath = symbol.ContainingNamespace.IsGlobalNamespace
                 ? string.Empty
                 : symbol.ContainingNamespace.ToDisplayString();

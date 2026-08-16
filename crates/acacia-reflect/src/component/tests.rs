@@ -1,6 +1,7 @@
 use super::*;
 
 #[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq)]
 struct Position {
     x: f32,
     y: f32,
@@ -89,6 +90,7 @@ fn registry_get_unknown_returns_none() {
 fn component_info_no_drop_for_copy_type() {
     let info = ComponentInfo::of::<Tag>("Tag");
     assert!(info.drop_fn.is_none(), "Tag needs no drop");
+    assert!(!info.byte_accessible);
 }
 
 #[test]
@@ -136,6 +138,7 @@ fn register_by_id_round_trip() {
     assert_eq!(info.name, "ScriptSlot");
     assert_eq!(info.type_id, id);
     assert_eq!(info.layout, layout);
+    assert!(info.byte_accessible);
 }
 
 #[test]
@@ -157,6 +160,93 @@ fn get_or_register_by_id_is_idempotent() {
     let id2 = reg.get_or_register_by_id(id, layout, None, None, "Bar");
     assert_eq!(id1, id2);
     assert_eq!(reg.infos.len(), 1);
+    assert!(reg.get(id).unwrap().byte_accessible);
+}
+
+#[test]
+#[should_panic(expected = "is not a dynamic id")]
+fn register_by_id_rejects_a_static_id() {
+    let mut reg = ComponentRegistry::new();
+    reg.register_by_id(
+        ComponentTypeId::of::<Position>(),
+        Layout::new::<Position>(),
+        None,
+        None,
+        "Position",
+    );
+}
+
+#[test]
+#[should_panic(expected = "is not a dynamic id")]
+fn register_by_id_rejects_an_unissued_id() {
+    let mut reg = ComponentRegistry::new();
+    reg.register_by_id(
+        ComponentTypeId(usize::MAX),
+        Layout::new::<u64>(),
+        None,
+        None,
+        "Unissued",
+    );
+}
+
+#[test]
+#[should_panic(expected = "built for a different layout")]
+fn register_by_id_rejects_glue_built_for_another_layout() {
+    let mut reg = ComponentRegistry::new();
+    let drop_fn = ComponentInfo::of::<Owned>("Owned").drop_fn;
+    reg.register_by_id(
+        ComponentTypeId::next_dynamic(),
+        Layout::new::<u64>(),
+        drop_fn,
+        None,
+        "Owned",
+    );
+}
+
+#[test]
+#[should_panic(expected = "different layout")]
+fn get_or_register_by_id_rejects_a_different_layout() {
+    let mut reg = ComponentRegistry::new();
+    let id = ComponentTypeId::next_dynamic();
+    reg.register_by_id(id, Layout::new::<u64>(), None, None, "Dynamic");
+    reg.get_or_register_by_id(id, Layout::new::<u8>(), None, None, "Dynamic");
+}
+
+#[test]
+#[should_panic(expected = "does not match its layout")]
+fn drop_glue_call_checks_the_length() {
+    let drop_fn = ComponentInfo::of::<Owned>("Owned")
+        .drop_fn
+        .expect("Owned needs drop glue");
+    let mut bytes = [0_u8; 1];
+    // SAFETY: the length check panics before the glue can observe the bytes as
+    // an `Owned` value.
+    unsafe { drop_fn.call(&mut bytes) };
+}
+
+#[test]
+fn clone_glue_round_trips_a_value() {
+    use std::mem::size_of;
+
+    let clone_fn = ComponentInfo::of_clone::<Position>("Position")
+        .clone_fn
+        .expect("Position is Clone");
+    let source = Position { x: 4.0, y: 9.0 };
+    let mut destination = MaybeUninit::<Position>::uninit();
+    // SAFETY: `source` is one live `Position`; `destination` is one distinct,
+    // aligned `MaybeUninit<Position>` viewed as bytes until the glue writes it,
+    // then read as a `Position` only after the glue returns.
+    let cloned = unsafe {
+        clone_fn.call(
+            std::slice::from_raw_parts((&source as *const Position).cast(), size_of::<Position>()),
+            std::slice::from_raw_parts_mut(
+                destination.as_mut_ptr().cast::<MaybeUninit<u8>>(),
+                size_of::<Position>(),
+            ),
+        );
+        destination.assume_init()
+    };
+    assert_eq!(cloned, source);
 }
 
 // -----------------------------------------------------------------------
@@ -187,7 +277,11 @@ fn add_required_populates_field() {
 fn add_required_by_id_populates_field() {
     let mut info = ComponentInfo::of::<Position>("Camera");
     let transform_id = ComponentTypeId::of::<Transform3D>();
-    info.add_required_by_id(transform_id, "Transform3D", None, RemovalPolicy::Warn);
+    // SAFETY: No default bytes are produced, and the id identifies the
+    // `Send + Sync` `Transform3D` representation.
+    unsafe {
+        info.add_required_by_id(transform_id, "Transform3D", None, RemovalPolicy::Warn);
+    }
 
     assert_eq!(info.required_components.len(), 1);
     assert_eq!(info.required_components[0].type_id, transform_id);
@@ -220,12 +314,17 @@ fn required_by_reverse_map() {
     let transform_id = reg.register::<Transform3D>("Transform3D");
     let camera_id = reg.register::<Position>("Camera");
 
-    reg.get_mut(camera_id).unwrap().add_required_by_id(
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    );
+    // SAFETY: Both ids were registered from `Send + Sync` concrete types and
+    // this requirement does not produce default bytes.
+    unsafe {
+        assert!(reg.add_required_by_id(
+            camera_id,
+            transform_id,
+            "Transform3D",
+            None,
+            RemovalPolicy::Prevent,
+        ));
+    }
     reg.rebuild_required_by();
 
     assert_eq!(reg.required_by(transform_id), &[camera_id]);
@@ -239,18 +338,24 @@ fn required_by_multiple_dependents() {
     let camera_id = reg.register::<Position>("Camera");
     let light_id = reg.register::<Velocity>("Light");
 
-    reg.get_mut(camera_id).unwrap().add_required_by_id(
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    );
-    reg.get_mut(light_id).unwrap().add_required_by_id(
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Prevent,
-    );
+    // SAFETY: All ids were registered from `Send + Sync` concrete types and
+    // these requirements do not produce default bytes.
+    unsafe {
+        assert!(reg.add_required_by_id(
+            camera_id,
+            transform_id,
+            "Transform3D",
+            None,
+            RemovalPolicy::Prevent,
+        ));
+        assert!(reg.add_required_by_id(
+            light_id,
+            transform_id,
+            "Transform3D",
+            None,
+            RemovalPolicy::Prevent,
+        ));
+    }
     reg.rebuild_required_by();
 
     let dependents = reg.required_by(transform_id);
@@ -271,12 +376,17 @@ fn registry_clone_preserves_requirements() {
     let transform_id = reg.register::<Transform3D>("Transform3D");
     let camera_id = reg.register::<Position>("Camera");
 
-    reg.get_mut(camera_id).unwrap().add_required_by_id(
-        transform_id,
-        "Transform3D",
-        None,
-        RemovalPolicy::Cascade,
-    );
+    // SAFETY: Both ids were registered from `Send + Sync` concrete types and
+    // this requirement does not produce default bytes.
+    unsafe {
+        assert!(reg.add_required_by_id(
+            camera_id,
+            transform_id,
+            "Transform3D",
+            None,
+            RemovalPolicy::Cascade,
+        ));
+    }
     reg.rebuild_required_by();
 
     let cloned = reg.clone();

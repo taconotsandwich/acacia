@@ -1,0 +1,425 @@
+use std::sync::atomic::Ordering;
+
+use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
+
+use crate::archetype::Archetypes;
+use crate::borrow::{Borrow, BorrowMut};
+use crate::event::Events;
+use crate::hierarchy::{Children, RecursiveCloneBlocker};
+use crate::resource::{Resource, Resources};
+use crate::world::World;
+
+// ---------------------------------------------------------------------------
+// Debug-mode access validation (cfg'd out in release builds)
+// ---------------------------------------------------------------------------
+
+#[cfg(debug_assertions)]
+use std::any::TypeId;
+
+use crate::query::access::Access;
+
+#[cfg(debug_assertions)]
+use std::cell::RefCell;
+
+#[cfg(debug_assertions)]
+thread_local! {
+    static CURRENT_ACCESS: RefCell<Option<Access>> = const { RefCell::new(None) };
+}
+
+/// A scope that keeps debug access validation tied to its declared access.
+pub struct DebugAccessScope {
+    #[cfg(debug_assertions)]
+    previous: Option<Access>,
+}
+
+/// Enable debug access validation until the returned scope is dropped.
+#[cfg(debug_assertions)]
+#[must_use = "debug access validation ends when the returned scope is dropped"]
+pub fn debug_access_scope(access: &Access) -> DebugAccessScope {
+    let previous = CURRENT_ACCESS.with(|cell| cell.borrow_mut().replace(access.clone()));
+    DebugAccessScope { previous }
+}
+
+#[cfg(debug_assertions)]
+impl Drop for DebugAccessScope {
+    fn drop(&mut self) {
+        CURRENT_ACCESS.with(|cell| {
+            *cell.borrow_mut() = self.previous.take();
+        });
+    }
+}
+
+/// Preserve the debug-build scope API without enabling validation in release builds.
+#[cfg(not(debug_assertions))]
+#[must_use = "debug access validation ends when the returned scope is dropped"]
+pub fn debug_access_scope(_access: &Access) -> DebugAccessScope {
+    DebugAccessScope {}
+}
+
+#[cfg(debug_assertions)]
+fn with_current_access(check: impl FnOnce(&Access)) {
+    CURRENT_ACCESS.with(|cell| {
+        if let Some(access) = cell.borrow().as_ref() {
+            check(access);
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_resource_read<R: Resource>() {
+    with_current_access(|access| {
+        let type_id = TypeId::of::<R>();
+        assert!(
+            access.resource_reads().contains(&type_id)
+                || access.resource_writes().contains(&type_id),
+            "system accessed resource {} for reading but did not declare it in Access",
+            std::any::type_name::<R>(),
+        );
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_resource_write<R: Resource>() {
+    with_current_access(|access| {
+        let type_id = TypeId::of::<R>();
+        assert!(
+            access.resource_writes().contains(&type_id),
+            "system accessed resource {} for writing but did not declare it in Access",
+            std::any::type_name::<R>(),
+        );
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_component_read(type_id: ComponentTypeId) {
+    with_current_access(|access| {
+        assert!(
+            access.component_reads().contains(&type_id)
+                || access.component_writes().contains(&type_id),
+            "system read component id {type_id:?} but did not declare it in Access",
+        );
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_component_write(type_id: ComponentTypeId) {
+    with_current_access(|access| {
+        assert!(
+            access.component_writes().contains(&type_id),
+            "system wrote component id {type_id:?} but did not declare it in Access",
+        );
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_entity_allocator_write() {
+    with_current_access(|access| {
+        assert!(
+            access.writes_entity_allocator(),
+            "system reserved an entity but did not declare entity allocator write access",
+        );
+    });
+}
+
+#[cfg(debug_assertions)]
+fn assert_world_structural_allocation_write() {
+    with_current_access(|access| {
+        assert!(
+            access.writes_world_structural_allocation(),
+            "system reserved an entity but did not declare world structural allocation write access",
+        );
+    });
+}
+
+/// A scheduler-scoped capability for projecting declared world access.
+///
+/// The scheduler guarantees non-aliasing by analyzing the `Access` declared by
+/// each system. Systems use this to extract their parameters without holding
+/// `&mut World` exclusively.
+///
+/// In debug builds, resource access is validated against the system's declared
+/// `Access` via a thread-local. Undeclared accesses will panic.
+///
+/// Systems normally receive this from the scheduler through
+/// [`System::run_shared`](crate::System::run_shared). Exclusive hosts mint one
+/// from `&mut World`, while FFI adapters that hold a raw pointer use the
+/// `WorldAccess::with_raw` constructor.
+#[derive(Copy, Clone)]
+pub struct WorldAccess<'w> {
+    world: &'w World,
+}
+
+impl<'w> WorldAccess<'w> {
+    /// Mint a capability from exclusive world access.
+    ///
+    /// ```
+    /// use acacia_ecs::world::World;
+    /// use acacia_ecs::world_access::WorldAccess;
+    ///
+    /// let mut world = World::new();
+    /// WorldAccess::from_world(&mut world);
+    /// ```
+    pub fn from_world(world: &'w mut World) -> Self {
+        Self { world }
+    }
+
+    /// Run `operation` with a capability scoped to this call.
+    ///
+    /// # Safety
+    ///
+    /// `world` must be valid to form a shared `World` reference for the whole
+    /// call. The caller must also uphold each projection's storage-specific
+    /// aliasing contract and exclude structural mutation while its references
+    /// or pointers remain live.
+    pub unsafe fn with_raw<R>(
+        world: *const World,
+        operation: impl for<'scope> FnOnce(WorldAccess<'scope>) -> R,
+    ) -> R {
+        operation(Self { world: &*world })
+    }
+
+    /// Reserve a fresh entity handle through the world's atomic index cursor.
+    pub fn reserve_entity(&self) -> Entity {
+        #[cfg(debug_assertions)]
+        {
+            assert_entity_allocator_write();
+            assert_world_structural_allocation_write();
+        }
+        let index = self
+            .world
+            .reservation_cursor()
+            .fetch_add(1, Ordering::Relaxed);
+        Entity::new(index, 1)
+    }
+
+    /// Get a shared reference to the archetype storage.
+    pub fn archetypes(&self) -> &'w Archetypes {
+        self.world.archetypes()
+    }
+
+    /// Get a shared reference to a resource, if present.
+    pub fn get_resource<R: Resource>(&self) -> Option<Borrow<'w, R>> {
+        #[cfg(debug_assertions)]
+        assert_resource_read::<R>();
+        self.world.resources().borrow::<R>()
+    }
+
+    /// Get an exclusive reference to a resource, if present.
+    pub fn get_resource_mut<R: Resource>(&self) -> Option<BorrowMut<'w, R>> {
+        #[cfg(debug_assertions)]
+        assert_resource_write::<R>();
+        self.world.resources().borrow_mut::<R>()
+    }
+
+    /// Get a shared reference to the resource storage.
+    pub fn resources(&self) -> &'w Resources {
+        self.world.resources()
+    }
+
+    /// Get a shared reference to the event storage.
+    pub fn events(&self) -> &'w Events {
+        self.world.events()
+    }
+
+    /// Read the world's current change-detection cursor.
+    pub fn change_cursor(&self) -> crate::change_detection::ChangeCursor {
+        self.world.change_cursor()
+    }
+
+    /// Read the change-detection cursor for the next tick.
+    pub fn next_change_cursor(&self) -> crate::change_detection::ChangeCursor {
+        self.world.next_change_cursor()
+    }
+
+    /// The shared `World` pointer this capability wraps.
+    ///
+    /// Safe to obtain because it dereferences nothing. A caller that forms a
+    /// reference from it must keep that reference within the capability's
+    /// lifetime and storage-specific aliasing contract.
+    pub fn world_ptr(&self) -> *const World {
+        self.world as *const World
+    }
+
+    /// Whether `entity` refers to a currently-live entity, reading only the
+    /// entity allocator field.
+    pub fn is_alive(&self, entity: Entity) -> bool {
+        self.world.entity_location(entity).is_some()
+    }
+
+    /// Whether `entity` carries a component of `type_id`.
+    pub fn has_component_by_id(&self, entity: Entity, type_id: ComponentTypeId) -> bool {
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let Some((archetype_id, _)) = self.world.entity_location(entity) else {
+            return false;
+        };
+        self.world
+            .archetypes()
+            .get(archetype_id)
+            .has_component(type_id)
+    }
+
+    /// Shared typed component reference, or `None` if the entity is dead or lacks
+    /// the component. The reference is projected directly from typed column storage.
+    /// returned reference is valid only while no structural mutation runs.
+    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<&'w T> {
+        let type_id = ComponentTypeId::of::<T>();
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.world
+            .archetypes()
+            .get(archetype_id)
+            .typed_slice_by_id::<T>(type_id)?
+            .get(row)
+    }
+
+    /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the
+    /// entity is dead or lacks the column. The entity is located through the
+    /// shared world view and the value through `Archetypes` storage.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared read access to `type_id`, and must not hold
+    /// a mutable reference to that column or the entity allocator concurrently.
+    /// The returned pointer is valid only while no structural mutation runs.
+    pub unsafe fn get_component_ptr_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*const u8> {
+        #[cfg(debug_assertions)]
+        assert_component_read(type_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        self.world
+            .archetypes()
+            .get(archetype_id)
+            .column_ptr_at(type_id, row)
+    }
+
+    /// Exclusive raw pointer to `entity`'s `type_id` component, or `None` if the
+    /// entity is dead or lacks the column. Marks the row changed through the
+    /// column's atomic change trackers (the same `&self` mark path a concurrent
+    /// `Query<&mut T>` fetch uses), so two disjoint declared writers never race
+    /// on the trackers or alias each other's rows.
+    ///
+    /// # Safety
+    ///
+    /// The caller must have declared write access to `type_id`, and must be the
+    /// unique writer of that column for the current dispatch (the scheduler
+    /// guarantees this from the declared `Access`). The returned pointer must
+    /// not alias any reference another system can reach and is valid only while
+    /// no structural mutation runs.
+    pub unsafe fn get_component_ptr_mut_by_id(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*mut u8> {
+        #[cfg(debug_assertions)]
+        assert_component_write(type_id);
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let table = self.world.archetypes().get(archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        // Mark changed through the atomic trackers with a freshly-bumped cursor,
+        // mirroring the exclusive `World::get_component_ptr_mut_by_id` path but
+        // via the shared-`&self` `mark_changed`, which is safe under concurrent
+        // disjoint writers.
+        let cursor = self.next_change_cursor();
+        table.mark_changed(type_id, row, cursor);
+        // SAFETY: declared write access grants this dispatch exclusive access
+        // to the column, and structural mutation is serialized against it.
+        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
+    }
+
+    /// Shared projection of the host component registry for resolving component
+    /// names to ids.
+    pub fn component_registry(&self) -> &'w ComponentRegistry {
+        self.world.component_registry()
+    }
+
+    /// Resolve an authored UUID to its live entity through the world's
+    /// authored-id map. `None` when the UUID is not assigned to any live entity.
+    pub fn lookup_by_id(&self, id: uuid::Uuid) -> Option<Entity> {
+        self.world.lookup_by_id(id)
+    }
+
+    /// Validate a recursive clone using only shared storage projections.
+    pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
+        let archetypes = self.world.archetypes();
+        let registry = self.world.component_registry();
+        let mut visited = std::collections::HashSet::from([source]);
+        let mut stack = vec![source];
+
+        while let Some(entity) = stack.pop() {
+            let Some((archetype_id, row)) = self.world.entity_location(entity) else {
+                continue;
+            };
+            let table = archetypes.get(archetype_id);
+            for &type_id in table.component_types() {
+                if type_id == ComponentTypeId::of::<crate::hierarchy::Parent>()
+                    || type_id == ComponentTypeId::of::<Children>()
+                    || type_id == ComponentTypeId::of::<crate::disable::DisabledByParent>()
+                    || table.get_owned_column(type_id).is_none()
+                {
+                    continue;
+                }
+                let info = registry
+                    .get(type_id)
+                    .expect("archetype component must be registered");
+                if info.clone_fn.is_none() {
+                    return Some(RecursiveCloneBlocker {
+                        entity,
+                        component_name: info.name,
+                    });
+                }
+            }
+
+            let children_id = ComponentTypeId::of::<Children>();
+            if let Some(ptr) = table.column_ptr_at(children_id, row) {
+                let children = unsafe { &*ptr.cast::<Children>() };
+                stack.extend(
+                    children
+                        .0
+                        .iter()
+                        .rev()
+                        .copied()
+                        .filter(|child| visited.insert(*child)),
+                );
+            }
+        }
+
+        None
+    }
+
+    /// Mark and project a mutable component without debug access validation.
+    ///
+    /// # Safety
+    ///
+    /// The caller must exclusively own `type_id`'s column for the projection.
+    pub unsafe fn get_component_ptr_mut_by_id_unchecked(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<*mut u8> {
+        let (archetype_id, row) = self.world.entity_location(entity)?;
+        let table = self.world.archetypes().get(archetype_id);
+        if !table.has_component(type_id) {
+            return None;
+        }
+        let cursor = self.next_change_cursor();
+        table.mark_changed(type_id, row, cursor);
+        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
+    }
+}
+
+/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+const _: fn() = || {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<WorldAccess<'static>>();
+};
+
+#[cfg(test)]
+#[path = "world_access/tests.rs"]
+mod tests;

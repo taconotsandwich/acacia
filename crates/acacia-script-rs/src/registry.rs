@@ -436,9 +436,13 @@ impl NativeScriptRegistry {
     /// span references `field_defaults_len` readable bytes and its
     /// `layout_claims` pointer `layout_claim_count` initialized
     /// [`crate::abi::LayoutClaim`]s, both outliving the call; and the recorded
-    /// thunks are the real ABI thunks. This function only *reads* the
-    /// manifest - it never invokes a thunk - so the thunks need only be
-    /// valid pointers here.
+    /// thunks are the real ABI thunks. Every record's concrete script
+    /// representation must be `Send + Sync + 'static`, and its recorded size,
+    /// alignment, drop thunk, and clone thunk must describe that representation
+    /// exactly. This function retains the thunk pointers: their code must remain
+    /// loaded and callable for the lifetime of this registry, every ECS storage
+    /// column registered from it, and every runner, schedule node, or other
+    /// object derived from those pointers.
     pub unsafe fn register_manifest(
         &mut self,
         manifest: &ScriptManifest,
@@ -509,7 +513,7 @@ impl NativeScriptRegistry {
     /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called
     /// by [`crate::storage::register_script_components`] once it has minted the
     /// script's dynamic id. Errors if no script with `script` is registered.
-    pub fn assign_component_type_id(
+    pub(crate) fn assign_component_type_id(
         &mut self,
         script: ScriptTypeId,
         id: ComponentTypeId,
@@ -527,7 +531,7 @@ impl NativeScriptRegistry {
     /// [`crate::access::resolve_script_access`] once it has validated and mapped
     /// the script's declared name lists. Errors if no script with `script` is
     /// registered.
-    pub fn assign_resolved_access(
+    pub(crate) fn assign_resolved_access(
         &mut self,
         script: ScriptTypeId,
         access: Access,

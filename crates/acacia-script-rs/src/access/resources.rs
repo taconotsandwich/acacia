@@ -8,19 +8,19 @@ use std::any::TypeId;
 use std::collections::HashMap;
 use std::ptr::NonNull;
 
-use acacia_ecs::{Resource, UnsafeWorldCell, World};
+use acacia_ecs::{Resource, World, WorldAccess};
 
 use super::base_type_name;
 
 /// Reads the erased address of resource `R` out of a world, or `None` if it is
-/// absent. The world is passed as an erased `*mut World` so the signature is
+/// absent. The world is passed as an erased `*const World` so the signature is
 /// pointer-only and identical on both sides of the plugin boundary.
 ///
 /// # Safety
 ///
 /// The pointer must address one live [`World`], and the caller must hold no
 /// mutable reference to the same resource for the returned pointer's life.
-pub type ResourceReadFn = unsafe extern "C" fn(world: *mut c_void) -> Option<NonNull<u8>>;
+pub type ResourceReadFn = unsafe extern "C" fn(world: *const c_void) -> Option<NonNull<u8>>;
 
 /// Exclusive counterpart to [`ResourceReadFn`].
 ///
@@ -28,7 +28,7 @@ pub type ResourceReadFn = unsafe extern "C" fn(world: *mut c_void) -> Option<Non
 ///
 /// The pointer must address one live [`World`], and the caller must hold no
 /// other reference to the same resource for the returned pointer's life.
-pub type ResourceWriteFn = unsafe extern "C" fn(world: *mut c_void) -> Option<NonNull<u8>>;
+pub type ResourceWriteFn = unsafe extern "C" fn(world: *const c_void) -> Option<NonNull<u8>>;
 
 /// One exposed resource's host-side identity: the real host [`TypeId`], the
 /// host's layout for the type, and the two host-instantiated accessors a script
@@ -81,8 +81,8 @@ impl ResourceAccessor {
     }
 }
 
-/// Read `R` out of `world` without forming a `&World` or a `&Resources` mutable
-/// borrow, so this is equally valid under an exclusive borrow and inside a
+/// Read `R` through a shared world view and without a `&Resources` mutable
+/// borrow, so this is equally valid from an exclusive context and inside a
 /// declared parallel window. Monomorphized wherever
 /// [`ResourceAccessRegistry::register`] is called - the host - so `TypeId::of::<R>()`
 /// inside the resource map is the host's.
@@ -90,13 +90,17 @@ impl ResourceAccessor {
 /// # Safety
 ///
 /// See [`ResourceReadFn`].
-unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
+unsafe extern "C" fn read_resource<R: Resource>(world: *const c_void) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
-    // SAFETY: the caller guarantees no mutable reference to `R` is live; the
-    // shared `&Resources` projection forms no `&World`.
-    let value = unsafe { cell.resources().get_unchecked::<R>() }?;
-    Some(NonNull::from(value).cast::<u8>())
+    unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .resources()
+                .borrow::<R>()
+                .map(|resource| NonNull::from(&*resource))
+                .map(NonNull::cast)
+        })
+    }
 }
 
 /// Exclusive counterpart to [`read_resource`].
@@ -104,15 +108,21 @@ unsafe extern "C" fn read_resource<R: Resource>(world: *mut c_void) -> Option<No
 /// # Safety
 ///
 /// See [`ResourceWriteFn`].
-unsafe extern "C" fn write_resource<R: Resource>(world: *mut c_void) -> Option<NonNull<u8>> {
+unsafe extern "C" fn write_resource<R: Resource>(world: *const c_void) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
-    let cell = unsafe { UnsafeWorldCell::new_raw(world.cast::<World>()) };
     // SAFETY: the caller guarantees no other reference to `R` is live. The
     // `&Resources` borrow is *shared* on purpose: `Resources` hands out per-slot
     // exclusive references through `&self`, so a concurrent worker holding a
     // different resource is not aliased.
-    let value = unsafe { cell.resources().get_unchecked_mut::<R>() }?;
-    Some(NonNull::from(value).cast::<u8>())
+    unsafe {
+        WorldAccess::with_raw(world.cast::<World>(), |world| {
+            world
+                .resources()
+                .borrow_mut::<R>()
+                .map(|mut resource| NonNull::from(&mut *resource))
+                .map(NonNull::cast)
+        })
+    }
 }
 
 /// The canonical script-facing name of resource type `R` (see

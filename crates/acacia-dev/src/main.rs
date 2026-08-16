@@ -95,7 +95,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "engine-package-sync" => engine_package_sync(args),
         "evidence" => verify::evidence(args),
         "formal-materialize" => formal::materialize(args),
-        "inspect" => inspect::inspect(args),
+        "inspect" => inspect::inspect(
+            args,
+            acacia_project::manifest::GraphicsSoftwareAdapterPolicy::Forbid,
+            None,
+        ),
         "_inspect-one" => inspect::inspect_one(args),
         "line-cap" => line_cap::line_cap(args),
         "machete" => machete::machete(args),

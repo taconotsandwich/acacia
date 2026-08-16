@@ -11,14 +11,14 @@ use crate::query::filter::QueryFilter;
 use crate::query::iter::QueryIter;
 use crate::query::state::QueryState;
 use crate::world::World;
-use crate::world_cell::UnsafeWorldCell;
+use crate::world_access::WorldAccess;
 
 // ---------------------------------------------------------------------------
 // Query<'w, Q, F> -- component query parameter
 // ---------------------------------------------------------------------------
 
 pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
-    world: UnsafeWorldCell<'w>,
+    world: WorldAccess<'w>,
     /// When running inside a system, this holds the cached list of matched
     /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
     /// outside systems set this to `None` and scan active archetypes.
@@ -29,6 +29,7 @@ pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
 }
 
 impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
+    /// Iterate over one matching table in parallel.
     pub(super) fn par_iterate_table(
         table: &crate::archetype::ArchetypeTable,
         read: ChangeRead,
@@ -40,30 +41,40 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         if len == 0 {
             return;
         }
-        let fetch = unsafe { Q::init_fetch(table, write_cursor) };
+        let fetch = Q::init_fetch(table, write_cursor);
+        let filter_fetch = F::init_fetch(table);
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
 
         rayon::scope(|scope| {
+            let mut remaining_fetch = Some(fetch);
             let mut start = 0;
             while start < len {
                 let end = (start + batch_size).min(len);
                 let batch_start = start;
                 let batch_end = end;
-                let fetch_ref = &fetch;
+                let (batch_fetch, rest) = Q::split_fetch(
+                    remaining_fetch
+                        .take()
+                        .expect("parallel query fetch was already consumed"),
+                    batch_end - batch_start,
+                );
+                remaining_fetch = Some(rest);
+                let filter_ref = &filter_fetch;
                 let f_ref = &f;
 
                 scope.spawn(move |_| {
+                    let mut batch_fetch = batch_fetch;
                     let mut row = batch_start;
                     while row < batch_end {
                         let chunk = row / CHANGE_CHUNK_ROWS;
                         let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(batch_end);
 
-                        if F::matches_chunk(table, chunk, read) {
+                        if F::matches_chunk(filter_ref, chunk, read) {
                             for candidate_row in row..chunk_end {
-                                if !F::matches_row(table, candidate_row, read) {
+                                if !F::matches_row(filter_ref, candidate_row, read) {
                                     continue;
                                 }
-                                let item = unsafe { Q::fetch(fetch_ref, candidate_row) };
+                                let item = Q::fetch(&mut batch_fetch, candidate_row);
                                 f_ref(item);
                             }
                         }
@@ -103,10 +114,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     where
         'w: 'q,
     {
-        // SAFETY: the scheduler has verified that our access is non-conflicting.
-        // &mut self guarantees no aliasing between mutable iterators created
-        // from this query value.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
         QueryIter::new(archetypes, matched_archetypes, self.read, self.write_cursor)
     }
@@ -124,7 +132,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         Self::par_iterate_matches(
             archetypes,
             self.matched_archetypes,
@@ -137,8 +145,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
 
 impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     pub fn iter(&self) -> QueryIter<'w, Q, F> {
-        // SAFETY: the scheduler has verified that our access is non-conflicting.
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         QueryIter::new(
             archetypes,
             self.matched_archetypes,
@@ -163,7 +170,7 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        let archetypes = unsafe { self.world.archetypes() };
+        let archetypes = self.world.archetypes();
         Self::par_iterate_matches(
             archetypes,
             self.matched_archetypes,
@@ -182,12 +189,16 @@ pub struct QueryParamState<Q: WorldQuery, F: QueryFilter> {
     pub writes_components: bool,
 }
 
-// SAFETY: QueryParamState only contains QueryState and copyable scalar state.
-unsafe impl<Q: WorldQuery, F: QueryFilter> Send for QueryParamState<Q, F> {}
-unsafe impl<Q: WorldQuery, F: QueryFilter> Sync for QueryParamState<Q, F> {}
+/// Guards field-based auto-trait inference that a manual auto-trait impl would suppress.
+#[allow(dead_code)]
+const _: () = {
+    fn assert_send_sync<T: Send + Sync>() {}
+    fn _assertions<Q: WorldQuery, F: QueryFilter>() {
+        assert_send_sync::<QueryParamState<Q, F>>();
+    }
+};
 
-// SAFETY: Query correctly reports component access via WorldQuery::update_access.
-unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
+impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_, Q, F> {
     type State = QueryParamState<Q, F>;
     type Item<'w> = Query<'w, Q, F>;
 
@@ -208,18 +219,12 @@ unsafe impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Q
         access.merge(&filter_access);
     }
 
-    unsafe fn get_param<'w>(
-        state: &'w mut Self::State,
-        world: UnsafeWorldCell<'w>,
-    ) -> Self::Item<'w> {
-        // SAFETY: we only read archetypes metadata, no component data.
-        state
-            .query_state
-            .update_archetypes(unsafe { world.archetypes() });
-        let through = unsafe { world.change_cursor() };
+    fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
+        state.query_state.update_archetypes(world.archetypes());
+        let through = world.change_cursor();
         let read = ChangeRead::new(state.change_cursor.unwrap_or(ChangeCursor::START), through);
         let write_cursor = if state.writes_components {
-            unsafe { world.next_change_cursor() }
+            world.next_change_cursor()
         } else {
             ChangeCursor::START
         };

@@ -500,7 +500,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
         let extended = text
-            .replacen("expected_count = 91", "expected_count = 92", 1)
+            .replacen("expected_count = 100", "expected_count = 101", 1)
             .replacen(
                 "\"tilemap\", \"terrain\", \"build\"]",
                 "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
@@ -511,7 +511,7 @@ mod tests {
         );
         let registry = BenchmarkRegistry::parse(&extended).unwrap();
         assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-        assert_eq!(registry.select("all").unwrap().case_count(), 92);
+        assert_eq!(registry.select("all").unwrap().case_count(), 101);
     }
 
     #[test]
@@ -544,10 +544,13 @@ mod tests {
         let expected = BTreeMap::from([
             ("bundle-size", Vec::new()),
             ("ecs-core", vec!["core"]),
+            ("ecs-schedule", vec!["core"]),
             ("gpu-hot-paths", vec!["3d-minimal"]),
             ("navigation-hot-paths", vec!["3d-minimal"]),
+            ("network-authority-validation", vec!["core"]),
             ("network-replay-cache", vec!["core"]),
             ("network-replication", vec!["core"]),
+            ("network-replication-delta", vec!["core"]),
             ("package-resolver", vec!["core"]),
             ("scripting-cs-managed", vec!["core"]),
             ("scripting-rs-command-queue", vec!["core"]),

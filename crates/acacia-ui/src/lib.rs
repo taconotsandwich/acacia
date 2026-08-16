@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;

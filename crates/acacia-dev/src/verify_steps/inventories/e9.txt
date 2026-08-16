@@ -223,6 +223,8 @@ node_component::naming::tests::humanize_title_cases_snake_case_wire_names
 # breadth.e9.acacia-derive	acacia-derive	test:derive_contracts
 component_derive_preserves_the_type_name_and_generic_constraints
 # breadth.e9.acacia-ecs	acacia-ecs	doc-tests:acacia_ecs
+crates/acacia-ecs/src/command.rs - command::Commands<'a>::new (line 89)
+crates/acacia-ecs/src/world_access.rs - world_access::WorldAccess<'w>::from_world (line 155)
 # breadth.e9.acacia-ecs	acacia-ecs	lib
 archetype::occupancy::tests::active_ids_track_empty_boundary_and_threshold
 archetype::tests::all_columns_same_length
@@ -234,32 +236,34 @@ archetype::tests::get_or_insert_creates_once
 archetype::tests::graph_edge_caching
 archetype::tests::push_and_read_row
 archetype::tests::push_row_wrong_component_count - should panic
+archetype::tests::repeated_typed_registration_allocates_nothing
+archetype::tests::second_exclusive_column_borrow_panics - should panic
 archetype::tests::swap_remove_last_no_swap
 archetype::tests::swap_remove_preserves_data
-blob_vec::split_tests::proptest_tests::push_swap_remove_len_lte_capacity
-blob_vec::split_tests::tests::alignment_respected
-blob_vec::split_tests::tests::drop_called
-blob_vec::split_tests::tests::drop_on_swap_remove
-blob_vec::split_tests::tests::non_padded_layout_uses_aligned_stride
-blob_vec::split_tests::tests::push_and_get_roundtrip
-blob_vec::split_tests::tests::push_multiple_types_f64
-blob_vec::split_tests::tests::push_multiple_types_large_array
-blob_vec::split_tests::tests::swap_remove_forget_does_not_drop
-blob_vec::split_tests::tests::swap_remove_forget_last_element
-blob_vec::split_tests::tests::swap_remove_forget_moves_last
-blob_vec::split_tests::tests::swap_remove_forget_zst
-blob_vec::split_tests::tests::swap_remove_last
-blob_vec::split_tests::tests::swap_remove_middle
-blob_vec::split_tests::tests::swap_remove_out_of_bounds - should panic
-blob_vec::split_tests::tests::swap_remove_single
-blob_vec::split_tests::tests::zst_clone_invokes_clone_fn_per_element
-blob_vec::split_tests::tests::zst_drop_called_for_each_logical_element
-blob_vec::split_tests::tests::zst_support
 change_detection::tests::added_and_changed_chunk_summaries_are_independent
 change_detection::tests::candidate_chunks_skip_rows_older_than_reader
 change_detection::tests::chunk_summary_is_conservative_past_read_through
 change_detection::tests::readers_commit_independently
 change_detection::tests::trackers_shrink_with_rows
+column::raw::split_tests::proptest_tests::push_swap_remove_len_lte_capacity
+column::raw::split_tests::tests::alignment_respected
+column::raw::split_tests::tests::drop_called
+column::raw::split_tests::tests::drop_on_swap_remove
+column::raw::split_tests::tests::non_padded_layout_uses_aligned_stride
+column::raw::split_tests::tests::push_and_get_roundtrip
+column::raw::split_tests::tests::push_multiple_types_f64
+column::raw::split_tests::tests::push_multiple_types_large_array
+column::raw::split_tests::tests::swap_remove_forget_does_not_drop
+column::raw::split_tests::tests::swap_remove_forget_last_element
+column::raw::split_tests::tests::swap_remove_forget_moves_last
+column::raw::split_tests::tests::swap_remove_forget_zst
+column::raw::split_tests::tests::swap_remove_last
+column::raw::split_tests::tests::swap_remove_middle
+column::raw::split_tests::tests::swap_remove_out_of_bounds - should panic
+column::raw::split_tests::tests::swap_remove_single
+column::raw::split_tests::tests::zst_clone_invokes_clone_fn_per_element
+column::raw::split_tests::tests::zst_drop_called_for_each_logical_element
+column::raw::split_tests::tests::zst_support
 command::tests::basic::bundle_spawn
 command::tests::basic::despawn_via_commands
 command::tests::basic::insert_component_via_commands
@@ -313,10 +317,12 @@ dynamic::tests::remove_returns_data_and_clears
 dynamic::tests::remove_returns_none_for_missing
 dynamic::tests::set_and_get
 dynamic::tests::set_replaces_existing
+event::tests::conflicting_event_borrow_panics_with_type_name - should panic
 event::tests::double_buffer_events_gone_after_second_swap
 event::tests::empty_read_returns_empty_slice
 event::tests::multiple_event_types_coexist
 event::tests::read_before_any_send_returns_empty
+event::tests::read_refuses_a_live_send_queue - should panic
 event::tests::send_swap_read_cycle
 event::tests::unregistered_event_send_panics - should panic
 formal_safety_tests::parallel_spawn_and_zst_transfer_have_exact_ownership_semantics
@@ -345,6 +351,7 @@ hierarchy::tests::set_parent_removes_empty_children
 hierarchy::tests::set_parent_reparent_updates_old
 hierarchy::tests::transform_clone::cloning_inherited_disabled_child_as_root_resets_derived_state
 hierarchy::tests::validate_parent_assignment_reports_invalid_entities_and_self_parenting
+multi_instance::tests::clone_deep_clones_raw_extras
 multi_instance::tests::drop_called_on_remove_entity
 multi_instance::tests::no_extras_returns_zero
 multi_instance::tests::push_and_get_extras
@@ -401,8 +408,11 @@ resource::tests::clone_cloneable_copies_cloneable_resources
 resource::tests::clone_cloneable_empty_is_empty
 resource::tests::clone_cloneable_produces_independent_copy
 resource::tests::clone_cloneable_skips_non_cloneable_resources
+resource::tests::conflicting_resource_borrow_panics_with_type_name - should panic
 resource::tests::contains_true_and_false
+resource::tests::get_after_the_exclusive_borrow_is_released
 resource::tests::get_mut_modifies_in_place
+resource::tests::get_refuses_a_live_exclusive_borrow - should panic
 resource::tests::insert_and_get_resource
 resource::tests::insert_cloneable_get_and_get_mut_work
 resource::tests::insert_cloneable_remove_works
@@ -593,9 +603,12 @@ world::tests::entity::is_alive_true_for_live
 world::tests::entity::multiple_entities_same_archetype
 world::tests::entity::multiple_spawns_unique
 world::tests::entity::overwrite_existing_component
+world::tests::entity::pending_shared_reservation_flushes_like_mutable_reservation
+world::tests::entity::pending_shared_reservation_is_visible_to_entity_readers
 world::tests::entity::remove_component_moves_archetype
 world::tests::entity::reserve_then_flush_then_despawn
 world::tests::entity::reserved_entity_can_receive_component_before_flush
+world::tests::entity::shared_reservation_does_not_recycle_freed_index
 world::tests::entity::spawn_returns_valid_entity
 world::tests::entity::stale_handle_fails
 world::tests::epoch::add_component_inplace_overwrite_does_not_bump
@@ -625,6 +638,7 @@ world::tests::instances::no_archetype_change_for_extras
 world::tests::instances::remove_base_component_cleans_extras
 world::tests::instances::remove_extra_instance
 world::tests::instances::remove_instance_out_of_range
+world::tests::instances::statically_registered_components_reject_byte_reads
 world::tests::lifecycle::despawn_fires_hooks_for_all_components
 world::tests::lifecycle::despawn_fires_on_remove_hooks
 world::tests::lifecycle::despawn_hooks_fire_after_data_dropped
@@ -639,10 +653,14 @@ world::tests::observers::despawn_observer_fires_on_delayed_destroy_tick
 world::tests::observers::despawn_observer_reentrant_despawn_is_safe
 world::tests::observers::despawn_observer_same_entity_reentry_fires_once
 world::tests::observers::despawn_observer_sees_component_before_removal
+world::tests::observers::droppable_component_without_clone_glue_panics_on_recursive_clone - should panic
 world::tests::observers::hook_depth_guard - should panic
 world::tests::observers::keyed_clone_observer_registration_is_idempotent
+world::tests::observers::recursive_clone_blocker_finds_component_on_nested_child
+world::tests::observers::recursive_clone_blocker_reflects_registered_clone_glue
 world::tests::observers::recursive_clone_scope_is_cleared_when_observer_panics
 world::tests::observers::recursive_clone_scope_restores_across_nested_observer_clone
+world::tests::observers::recursive_clone_uses_preflight_column_plan_when_observer_mutates_source
 world::tests::requirements::add_component_by_id_resolves_requirements
 world::tests::requirements::hooks_fire_on_add
 world::tests::requirements::hooks_fire_on_remove
@@ -655,9 +673,12 @@ world::tests::requirements::resolve_requirements_cycle
 world::tests::requirements::resolve_requirements_direct
 world::tests::requirements::resolve_requirements_transitive
 world::tests::requirements::single_transition_with_requirements
-world_cell::tests::reserve_entity_allows_declared_allocator_write_access
-world_cell::tests::reserve_entity_requires_declared_allocator_write_access - should panic
-world_cell::tests::reserve_entity_requires_declared_structural_allocation_write_access - should panic
+world_access::tests::get_component_projects_typed_storage
+world_access::tests::get_component_ptr_mut_projects_mutable_storage
+world_access::tests::inner_debug_access_scope_restores_outer_access - should panic
+world_access::tests::reserve_entity_allows_declared_allocator_write_access
+world_access::tests::reserve_entity_requires_declared_allocator_write_access - should panic
+world_access::tests::reserve_entity_requires_declared_structural_allocation_write_access - should panic
 # breadth.e9.acacia-ecs	acacia-ecs	test:integration
 change_detection::added_filter_reader_isolation
 change_detection::changed_across_multiple_archetypes
@@ -968,6 +989,7 @@ scaffold::tests::world_file_is_valid_toml
 # breadth.e9.acacia-reflect	acacia-reflect	lib
 component::tests::add_required_by_id_populates_field
 component::tests::add_required_populates_field
+component::tests::clone_glue_round_trips_a_value
 component::tests::component_info_correct_layout
 component::tests::component_info_has_drop_for_owned_type
 component::tests::component_info_no_drop_for_copy_type
@@ -977,10 +999,15 @@ component::tests::component_type_id_cache_is_thread_consistent
 component::tests::component_type_id_different_types_different_ids
 component::tests::component_type_id_same_type_same_id
 component::tests::default_fn_writes_correct_bytes
+component::tests::drop_glue_call_checks_the_length - should panic
 component::tests::get_or_register_by_id_is_idempotent
+component::tests::get_or_register_by_id_rejects_a_different_layout - should panic
 component::tests::next_dynamic_does_not_collide_with_of
 component::tests::next_dynamic_returns_unique_ids
 component::tests::register_by_id_panics_on_double - should panic
+component::tests::register_by_id_rejects_a_static_id - should panic
+component::tests::register_by_id_rejects_an_unissued_id - should panic
+component::tests::register_by_id_rejects_glue_built_for_another_layout - should panic
 component::tests::register_by_id_round_trip
 component::tests::registry_clone_preserves_requirements
 component::tests::registry_get_or_register_is_idempotent
