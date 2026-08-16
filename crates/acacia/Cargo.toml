@@ -191,7 +191,7 @@ acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
     "acacia-tween",
 ]

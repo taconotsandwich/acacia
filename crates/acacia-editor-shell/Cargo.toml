@@ -161,7 +161,7 @@ default = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tween",
-    "editor-package-acacia-camera",
+    "editor-package-acacia-cameras",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-net",
@@ -288,11 +288,11 @@ editor-package-acacia-timeline = [
     "acacia-editor-manifest/editor-package-acacia-timeline",
     "acacia-editor-runtime/editor-package-acacia-timeline",
 ]
-editor-package-acacia-camera = [
+editor-package-acacia-cameras = [
     "editor-package-acacia-tween",
-    "acacia-editor?/editor-package-acacia-camera",
-    "acacia-editor-manifest/editor-package-acacia-camera",
-    "acacia-editor-runtime/editor-package-acacia-camera",
+    "acacia-editor?/editor-package-acacia-cameras",
+    "acacia-editor-manifest/editor-package-acacia-cameras",
+    "acacia-editor-runtime/editor-package-acacia-cameras",
 ]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation-core",

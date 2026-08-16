@@ -36,7 +36,7 @@ default = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
     "editor-package-acacia-tween",
-    "editor-package-acacia-camera",
+    "editor-package-acacia-cameras",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
     "editor-package-acacia-net",
@@ -119,7 +119,7 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-animation3d",
     "editor-package-acacia-audio",
 ]
-editor-package-acacia-camera = ["editor-package-acacia-tween"]
+editor-package-acacia-cameras = ["editor-package-acacia-tween"]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation2d",
     "acacia-navigation2d/authoring",

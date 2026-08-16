@@ -10,7 +10,7 @@ packages = [
   "acacia-import-aseprite",
   "acacia-ui",
   "acacia-tween",
-  "acacia-camera",
+  "acacia-cameras",
   "acacia-audio",
   "acacia-physics2d",
   "acacia-navigation2d",

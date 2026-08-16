@@ -84,7 +84,7 @@ acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
     "acacia-tween",
 ]

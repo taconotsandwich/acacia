@@ -80,7 +80,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-animation3d",
         "acacia-timeline",
         "acacia-tween",
-        "acacia-camera",
+        "acacia-cameras",
         "acacia-navigation2d",
         "acacia-navigation3d",
         "acacia-net",

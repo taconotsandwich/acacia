@@ -256,10 +256,10 @@ acacia-animation3d = [
     "acacia-animation3d/runtime",
     "acacia-script-cs?/acacia-animation3d",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
     "acacia-tween",
-    "acacia-script-cs?/acacia-camera",
+    "acacia-script-cs?/acacia-cameras",
 ]
 acacia-timeline = [
     "acacia-animation3d",

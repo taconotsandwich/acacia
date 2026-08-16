@@ -548,23 +548,23 @@ facade_features = ["acacia-tween"]
 facade_feature_entries = ["dep:acacia-tween"]
 
 [[packages]]
-id = "acacia-camera"
+id = "acacia-cameras"
 display_name = "Camera"
 description = "Virtual cameras, follow cameras, camera rigs, blends, priorities, and constraints."
 kind = "optional"
 domain = "feature"
 requires = ["acacia-core", "acacia-tween"]
 crates = []
-runtime_features = ["acacia-camera"]
-server_runtime_features = ["acacia-camera"]
-editor_features = ["editor-package-acacia-camera"]
-runtime_feature_entries = ["acacia-script-cs?/acacia-camera"]
-scripting_feature_entries = ["acacia-scripting-ffi/acacia-camera"]
+runtime_features = ["acacia-cameras"]
+server_runtime_features = ["acacia-cameras"]
+editor_features = ["editor-package-acacia-cameras"]
+runtime_feature_entries = ["acacia-script-cs?/acacia-cameras"]
+scripting_feature_entries = ["acacia-scripting-ffi/acacia-cameras"]
 scripting_ffi_feature_entries = []
-editor_feature_entries = ["acacia-import/acacia-camera"]
-editor_runtime_feature_entries = ["acacia-runtime/acacia-camera"]
-editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-camera", "acacia-editor-manifest/editor-package-acacia-camera", "acacia-editor-runtime/editor-package-acacia-camera"]
-facade_features = ["acacia-camera"]
+editor_feature_entries = ["acacia-import/acacia-cameras"]
+editor_runtime_feature_entries = ["acacia-runtime/acacia-cameras"]
+editor_shell_feature_entries = ["acacia-editor?/editor-package-acacia-cameras", "acacia-editor-manifest/editor-package-acacia-cameras", "acacia-editor-runtime/editor-package-acacia-cameras"]
+facade_features = ["acacia-cameras"]
 facade_feature_entries = []
 
 [[packages]]

@@ -9,7 +9,7 @@ packages = [
   "acacia-import-gltf",
   "acacia-ui",
   "acacia-tween",
-  "acacia-camera",
+  "acacia-cameras",
   "acacia-animation3d",
   "acacia-timeline",
   "acacia-audio",

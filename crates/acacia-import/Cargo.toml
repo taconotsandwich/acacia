@@ -84,7 +84,7 @@ default = [
     "acacia-animation3d",
     "acacia-timeline",
     "acacia-tween",
-    "acacia-camera",
+    "acacia-cameras",
     "acacia-navigation2d",
     "acacia-navigation3d",
     "acacia-net",
@@ -159,7 +159,7 @@ acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
     "acacia-tween",
 ]

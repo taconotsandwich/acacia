@@ -67,7 +67,7 @@ fn runtime_2d_config() -> RuntimeConfig {
         "acacia-audio",
         "acacia-animation3d",
         "acacia-tween",
-        "acacia-camera",
+        "acacia-cameras",
         "acacia-storage",
         "acacia-video",
     ])

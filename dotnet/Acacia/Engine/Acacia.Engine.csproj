@@ -97,7 +97,7 @@
     <Compile Remove="Animation3D/MontageHandle.cs" />
     <Compile Remove="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA'))">
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS'))">
     <Compile Remove="Cameras/AnimationCurve.cs" />
     <Compile Remove="Cameras/CameraChannel.cs" />
     <Compile Remove="Cameras/CinemachineGuards.cs" />

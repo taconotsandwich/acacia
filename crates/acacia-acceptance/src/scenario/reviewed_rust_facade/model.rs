@@ -16,7 +16,7 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-animation3d",
     "acacia-audio",
     "acacia-behavior",
-    "acacia-camera",
+    "acacia-cameras",
     "acacia-cloth",
     "acacia-collections",
     "acacia-compute",

@@ -49,10 +49,10 @@ acacia-animation3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-animation3d",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
     "acacia-tween",
-    "acacia-scripting-ffi/acacia-camera",
+    "acacia-scripting-ffi/acacia-cameras",
 ]
 acacia-timeline = [
     "acacia-animation3d",
