@@ -109,6 +109,7 @@ fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-animation3d");
+    service.reload_importers().unwrap();
 
     let relative_path =
         create_animation_clip_asset(&service, &mut state, "Idle", 2.5, 24.0).unwrap();

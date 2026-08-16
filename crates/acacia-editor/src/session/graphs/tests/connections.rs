@@ -16,6 +16,7 @@ fn shader_graph_creation_seeds_compilable_unlit_nodes() {
         .unwrap()
         .push("acacia-graph");
     std::fs::write(&manifest_path, manifest.to_string()).unwrap();
+    service.reload_package_refresh_state().unwrap();
 
     let (result, asset_id) = service.create_shader_graph("First Shader");
 

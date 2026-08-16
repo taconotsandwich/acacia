@@ -512,6 +512,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
     enable_test_engine_package(&project_dir, "acacia-animation3d");
+    service.reload_importers().unwrap();
 
     let relative_path = "assets/animations/Move.acaciadata";
     let source = project_dir.join(relative_path);
