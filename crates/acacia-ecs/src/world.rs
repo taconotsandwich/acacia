@@ -9,8 +9,8 @@ use smallvec::SmallVec;
 use uuid::Uuid;
 
 use acacia_core::{
-    ArchetypeId, ComponentRegistry, ComponentTypeId, Entity, EntityMeta, RemovalPolicy,
-    TypedComponentTypeId,
+    ArchetypeId, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta,
+    RemovalPolicy, TypedComponentTypeId,
 };
 
 use crate::archetype::Archetypes;
@@ -31,21 +31,6 @@ type HookFn = Arc<dyn Fn(&mut World, Entity) + Send + Sync>;
 /// immediately before the entity's component storage is removed, so observers
 /// can still read the entity's component data. Shares [`HookFn`]'s signature.
 type DespawnObserverFn = HookFn;
-
-struct DespawnScopeGuard {
-    world: *mut World,
-    entity: Entity,
-}
-
-impl Drop for DespawnScopeGuard {
-    fn drop(&mut self) {
-        // SAFETY: the guard is created from the active `World::despawn`
-        // borrow and cannot outlive that call.
-        unsafe {
-            (*self.world).despawn_in_progress.remove(&self.entity);
-        }
-    }
-}
 
 /// Type-erased clone observer. Invoked once per cloned entity at the end of
 /// [`World::clone_single_entity`], receiving `(source, cloned)` after the
@@ -159,63 +144,53 @@ impl ComponentRegistryMut<'_> {
 
     /// Register a dynamically identified component and its raw column factory.
     ///
-    /// # Safety
+    /// # Panics
     ///
-    /// The caller must uphold [`ComponentRegistry::register_by_id`]'s complete
-    /// representation and glue contract.
-    pub unsafe fn register_by_id(
+    /// See [`ComponentRegistry::register_by_id`].
+    pub fn register_by_id(
         &mut self,
         type_id: ComponentTypeId,
         layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
         name: &'static str,
     ) -> ComponentTypeId {
-        // SAFETY: the caller supplies the registry representation contract.
-        unsafe {
-            self.registry
-                .register_by_id(type_id, layout, drop_fn, clone_fn, name)
-        };
-        self.archetypes.register_column(
-            type_id,
-            ColumnRegistration::raw(type_id, layout, drop_fn, clone_fn),
-        );
+        let registration =
+            ColumnRegistration::raw(type_id, layout, drop_fn.clone(), clone_fn.clone());
+        self.registry
+            .register_by_id(type_id, layout, drop_fn, clone_fn, name);
+        self.archetypes.register_column(type_id, registration);
         type_id
     }
 
     /// Register a dynamic component if absent and record its raw factory.
     ///
-    /// # Safety
+    /// # Panics
     ///
-    /// The caller must uphold
-    /// [`ComponentRegistry::get_or_register_by_id`]'s complete contract.
-    pub unsafe fn get_or_register_by_id(
+    /// See [`ComponentRegistry::get_or_register_by_id`].
+    pub fn get_or_register_by_id(
         &mut self,
         type_id: ComponentTypeId,
         layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
         name: &'static str,
     ) -> ComponentTypeId {
-        // SAFETY: the caller supplies the registry representation contract.
-        let registered = unsafe {
-            self.registry
-                .get_or_register_by_id(type_id, layout, drop_fn, clone_fn, name)
-        };
-        assert!(
-            self.registry
-                .get(registered)
-                .expect("component was just registered")
-                .byte_accessible,
-            "dynamic registration collided with a statically typed component"
-        );
+        let registered = self
+            .registry
+            .get_or_register_by_id(type_id, layout, drop_fn, clone_fn, name);
         let info = self
             .registry
             .get(registered)
             .expect("component was just registered");
         self.archetypes.register_column(
             registered,
-            ColumnRegistration::raw(registered, info.layout, info.drop_fn, info.clone_fn),
+            ColumnRegistration::raw(
+                registered,
+                info.layout,
+                info.drop_fn.clone(),
+                info.clone_fn.clone(),
+            ),
         );
         registered
     }
@@ -271,23 +246,6 @@ pub struct ComponentHook {
 struct DeferredComponentHookBatch {
     entity: Entity,
     callbacks: Vec<HookFn>,
-}
-
-struct ComponentHookDeferralGuard {
-    world: *mut World,
-    armed: bool,
-}
-
-impl Drop for ComponentHookDeferralGuard {
-    fn drop(&mut self) {
-        if self.armed {
-            // SAFETY: the guard cannot outlive the exclusive `World` borrow
-            // used to create it, and only resets transaction-local state.
-            unsafe {
-                (*self.world).deferred_component_hooks = None;
-            }
-        }
-    }
 }
 
 pub struct World {
@@ -370,6 +328,7 @@ pub struct World {
 mod clone;
 mod component;
 mod dynamic;
+#[forbid(unsafe_code)]
 mod entity;
 mod instances;
 #[forbid(unsafe_code)]

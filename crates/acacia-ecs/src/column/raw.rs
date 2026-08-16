@@ -7,12 +7,13 @@
 
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
 use std::any::Any;
+use std::mem::MaybeUninit;
 use std::ptr::{self, NonNull};
+use std::slice;
 
-use acacia_core::ComponentTypeId;
+use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use super::{sealed, ComponentColumn};
-use crate::owned_value::{CloneFn, DropFn};
 
 /// Type-erased, contiguous, properly-aligned growable array.
 ///
@@ -35,9 +36,8 @@ pub(crate) struct RawColumn {
     item_layout: Layout,
     item_stride: usize,
     drop_fn: Option<DropFn>,
-    /// Optional clone function. Given a pointer to a source value, writes a
-    /// clone of it to the destination pointer. Both pointers point to exactly
-    /// `item_layout.size()` bytes. Required for `clone_from()`.
+    /// Optional clone glue, called only through [`CloneFn::call`] on one
+    /// element's bytes. Required for `clone_from()`.
     clone_fn: Option<CloneFn>,
     data: NonNull<u8>,
     capacity: usize,
@@ -60,12 +60,8 @@ impl RawColumn {
     /// Create a new, empty raw column for elements with the given `item_layout`,
     /// optional `drop_fn`, and optional `clone_fn`.
     ///
-    /// `drop_fn` must, when called with a pointer to a live element, drop that
-    /// element in place without deallocating the pointed-to memory.
-    ///
-    /// `clone_fn`, when provided, must copy a clone of the value at `src` into
-    /// the uninitialised memory at `dst`. Both pointers refer to exactly
-    /// `item_layout.size()` bytes.
+    /// The glue carries `item_layout` and is called only through
+    /// [`DropFn::call`] / [`CloneFn::call`] on one element's bytes.
     pub(crate) fn new(
         type_id: ComponentTypeId,
         item_layout: Layout,
@@ -109,10 +105,17 @@ impl RawColumn {
     ///
     /// Panics if `clone_fn` was not provided at construction time.
     pub(crate) fn clone_from(&self) -> Self {
-        self.clone_fn
-            .expect("RawColumn::clone_from requires clone_fn to be set");
+        assert!(
+            self.clone_fn.is_some(),
+            "RawColumn::clone_from requires clone_fn to be set"
+        );
 
-        let mut new_vec = Self::new(self.type_id, self.item_layout, self.drop_fn, self.clone_fn);
+        let mut new_vec = Self::new(
+            self.type_id,
+            self.item_layout,
+            self.drop_fn.clone(),
+            self.clone_fn.clone(),
+        );
         for i in 0..self.len {
             // SAFETY: Existing elements satisfy this vector's representation
             // invariant, and the new vector carries the same valid metadata.
@@ -165,12 +168,24 @@ impl RawColumn {
     /// value's lifetime. The clone function must initialize one independently
     /// owned value in its destination.
     pub(crate) unsafe fn push_clone(&mut self, ptr: *const u8) {
-        let clone_fn = self
-            .clone_fn
-            .expect("RawColumn::push_clone requires clone_fn to be set");
+        assert!(
+            self.clone_fn.is_some(),
+            "RawColumn::push_clone requires clone_fn to be set"
+        );
 
         if self.item_layout.size() == 0 {
-            unsafe { clone_fn(ptr, self.data.as_ptr()) };
+            let clone_fn = self
+                .clone_fn
+                .as_ref()
+                .expect("clone_fn presence was checked above");
+            // SAFETY: the caller provides one live, aligned source value and
+            // `data` is an aligned dangling pointer for the destination ZST.
+            unsafe {
+                clone_fn.call(
+                    slice::from_raw_parts(ptr, 0),
+                    slice::from_raw_parts_mut(self.data.as_ptr().cast::<MaybeUninit<u8>>(), 0),
+                )
+            };
             self.len += 1;
             return;
         }
@@ -180,7 +195,20 @@ impl RawColumn {
         }
 
         let dst = self.ptr_at_mut(self.len);
-        unsafe { clone_fn(ptr, dst) };
+        let clone_fn = self
+            .clone_fn
+            .as_ref()
+            .expect("clone_fn presence was checked above");
+        let size = self.item_layout.size();
+        // SAFETY: the caller provides one live, aligned source value; `dst` is
+        // fresh aligned storage for the same registered representation, and
+        // the source does not point into this column.
+        unsafe {
+            clone_fn.call(
+                slice::from_raw_parts(ptr, size),
+                slice::from_raw_parts_mut(dst.cast::<MaybeUninit<u8>>(), size),
+            )
+        };
         self.len += 1;
     }
 
@@ -195,10 +223,10 @@ impl RawColumn {
 
         if self.item_layout.size() == 0 {
             self.len -= 1;
-            if let Some(drop_fn) = self.drop_fn {
+            if let Some(drop_fn) = &self.drop_fn {
                 // SAFETY: `data` is an aligned dangling pointer for this ZST,
                 // and one logical element was just removed from the live range.
-                unsafe { drop_fn(self.data.as_ptr()) };
+                unsafe { drop_fn.call(slice::from_raw_parts_mut(self.data.as_ptr(), 0)) };
             }
             return;
         }
@@ -216,11 +244,12 @@ impl RawColumn {
         }
 
         self.len = last;
-        if let Some(drop_fn) = self.drop_fn {
-            let removed = self.ptr_at_mut(last);
+        let removed = self.ptr_at_mut(last);
+        if let Some(drop_fn) = &self.drop_fn {
+            let size = self.item_layout.size();
             // SAFETY: `removed` holds the removed value immediately beyond the
             // live range, so a panicking destructor cannot leave it live.
-            unsafe { drop_fn(removed) };
+            unsafe { drop_fn.call(slice::from_raw_parts_mut(removed, size)) };
         }
     }
 
@@ -464,14 +493,14 @@ impl Drop for RawColumn {
 
         // Remove every element from the live range before invoking user drop
         // glue, then complete the remaining drops even if one unwinds.
-        if let Some(drop_fn) = self.drop_fn {
+        if let Some(drop_fn) = self.drop_fn.take() {
             if self.item_layout.size() == 0 {
                 for _ in 0..live_len {
                     // SAFETY: `data` is an aligned dangling pointer for this
                     // ZST, and each removed logical element is dropped once.
                     let result =
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-                            drop_fn(self.data.as_ptr());
+                            drop_fn.call(slice::from_raw_parts_mut(self.data.as_ptr(), 0));
                         }));
                     if first_panic.is_none() {
                         first_panic = result.err();
@@ -480,11 +509,12 @@ impl Drop for RawColumn {
             } else {
                 for i in 0..live_len {
                     let ptr = self.ptr_at_mut(i);
+                    let size = self.item_layout.size();
                     // SAFETY: element `i` was live and initialised before the
                     // state-first length reset and is dropped exactly once.
                     let result =
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-                            drop_fn(ptr);
+                            drop_fn.call(slice::from_raw_parts_mut(ptr, size));
                         }));
                     if first_panic.is_none() {
                         first_panic = result.err();

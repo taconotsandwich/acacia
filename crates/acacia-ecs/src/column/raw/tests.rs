@@ -12,34 +12,25 @@ mod tests {
         Arc,
     };
 
+    use acacia_core::ComponentInfo;
+
     fn raw_column_for<T: Send + Sync + 'static>() -> RawColumn {
-        let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        };
+        let info = ComponentInfo::of::<T>("T");
         RawColumn::new(
             ComponentTypeId::of::<T>(),
             Layout::new::<T>(),
-            drop_fn,
+            info.drop_fn,
             None,
         )
     }
 
     fn cloneable_raw_column_for<T: Clone + Send + Sync + 'static>() -> RawColumn {
-        let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
-            Some(|ptr: *mut u8| unsafe { ptr::drop_in_place(ptr as *mut T) })
-        } else {
-            None
-        };
-        let clone_fn: unsafe fn(*const u8, *mut u8) = |src, dst| unsafe {
-            ptr::write(dst as *mut T, (*(src as *const T)).clone());
-        };
+        let info = ComponentInfo::of_clone::<T>("T");
         RawColumn::new(
             ComponentTypeId::of::<T>(),
             Layout::new::<T>(),
-            drop_fn,
-            Some(clone_fn),
+            info.drop_fn,
+            info.clone_fn,
         )
     }
 

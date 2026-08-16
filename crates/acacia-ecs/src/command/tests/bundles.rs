@@ -36,8 +36,7 @@ fn deferred_bundle_skips_empty_archetype_transition() {
     let mut queue = CommandQueue::new();
     let entity = {
         let cell = WorldAccess::from_world(&mut world);
-        // SAFETY: this bundle scope alone uses `world` and its allocator until `commands` drops.
-        let mut commands = unsafe { Commands::new(&mut queue, cell) };
+        let mut commands = Commands::new(&mut queue, cell);
         commands.spawn((Health { hp: 90 }, BundleMarker))
     };
 

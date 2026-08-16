@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::fmt;
+use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
@@ -12,27 +13,6 @@ use crate::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use crate::transform3d::LocalTransform3D;
 use crate::world::World;
-
-struct RecursiveCloneScopeGuard {
-    world: *mut World,
-}
-
-impl RecursiveCloneScopeGuard {
-    fn new(world: &mut World) -> Self {
-        world.begin_recursive_clone_scope();
-        Self { world }
-    }
-}
-
-impl Drop for RecursiveCloneScopeGuard {
-    fn drop(&mut self) {
-        // SAFETY: the guard is created from the active exclusive world borrow
-        // and cannot outlive the recursive-clone operation.
-        unsafe {
-            (*self.world).end_recursive_clone_scope();
-        }
-    }
-}
 
 /// Marks an entity as a child of another entity.
 #[derive(Component)]
@@ -379,21 +359,34 @@ impl World {
     ) -> Option<Entity> {
         let clone_plan = self.recursive_clone_plan(source)?;
 
-        let _scope = RecursiveCloneScopeGuard::new(self);
-        let cloned_root = self.clone_single_entity(source, &clone_plan[0].component_type_ids);
+        self.with_recursive_clone_scope(|world| {
+            let cloned_root = world.clone_single_entity(source, &clone_plan[0].component_type_ids);
 
-        update_root(self, cloned_root);
+            update_root(world, cloned_root);
 
-        // Set parent on root clone.
-        if let Some(p) = parent {
-            if self.is_alive(p) {
-                self.set_parent(cloned_root, p);
+            // Set parent on root clone.
+            if let Some(p) = parent {
+                if world.is_alive(p) {
+                    world.set_parent(cloned_root, p);
+                }
             }
+
+            world.clone_recursive_descendants_from_plan(&clone_plan, cloned_root);
+
+            Some(cloned_root)
+        })
+    }
+
+    /// Run `operation` inside one recursive-clone scope, closing the scope on
+    /// the normal and the panic path alike.
+    fn with_recursive_clone_scope<R>(&mut self, operation: impl FnOnce(&mut World) -> R) -> R {
+        self.begin_recursive_clone_scope();
+        let result = catch_unwind(AssertUnwindSafe(|| operation(self)));
+        self.end_recursive_clone_scope();
+        match result {
+            Ok(result) => result,
+            Err(payload) => resume_unwind(payload),
         }
-
-        self.clone_recursive_descendants_from_plan(&clone_plan, cloned_root);
-
-        Some(cloned_root)
     }
 
     /// Deep-clone `source`'s subtree onto a caller-supplied `root` entity,
@@ -419,15 +412,15 @@ impl World {
         }
         let clone_plan = self.recursive_clone_plan(source)?;
 
-        let _scope = RecursiveCloneScopeGuard::new(self);
+        self.with_recursive_clone_scope(|world| {
+            // Materialize a reserved root into the empty archetype before copying
+            // components onto it; a no-op for an already-materialized entity.
+            world.flush_reserved_entity(root);
+            world.clone_components_onto(source, root, &clone_plan[0].component_type_ids);
+            world.clone_recursive_descendants_from_plan(&clone_plan, root);
 
-        // Materialize a reserved root into the empty archetype before copying
-        // components onto it; a no-op for an already-materialized entity.
-        self.flush_reserved_entity(root);
-        self.clone_components_onto(source, root, &clone_plan[0].component_type_ids);
-        self.clone_recursive_descendants_from_plan(&clone_plan, root);
-
-        Some(root)
+            Some(root)
+        })
     }
 
     /// Despawn `entity` and all of its descendants recursively.

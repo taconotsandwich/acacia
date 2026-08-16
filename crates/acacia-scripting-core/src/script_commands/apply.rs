@@ -66,7 +66,7 @@ fn apply_deferred_component_value(
         let Some(info) = world.component_registry().get(component_id) else {
             return;
         };
-        let Some(drop_fn) = info.drop_fn else {
+        let Some(drop_fn) = info.drop_fn.as_ref() else {
             return;
         };
         if value.data().len() != info.layout.size() {
@@ -91,11 +91,10 @@ fn apply_deferred_component_value(
             std::ptr::copy_nonoverlapping(value.data().as_ptr(), drop_data, layout.size());
         }
         let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            // SAFETY: `drop_data` now contains the complete, aligned, owned
-            // representation described by the registration. The world did not
-            // take it, and the registered drop function drops exactly one value
-            // in place without deallocating its storage.
-            unsafe { drop_fn(drop_data) };
+            // SAFETY: `drop_data` holds one complete, aligned, owned value of
+            // the registered representation that the world did not take; it is
+            // deallocated, never read, after this call.
+            unsafe { drop_fn.call(std::slice::from_raw_parts_mut(drop_data, layout.size())) };
         }));
         // SAFETY: `drop_data` was allocated above with `allocation_layout`, and
         // the registered drop function does not deallocate component storage.

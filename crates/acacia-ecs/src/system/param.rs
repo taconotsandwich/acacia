@@ -32,7 +32,6 @@ pub trait SystemParam {
     fn advance_change_cursors(_state: &mut Self::State, _cursor: ChangeCursor) {}
 }
 
-#[forbid(unsafe_code)]
 mod query;
 pub use query::{Query, QueryParamState};
 
@@ -197,9 +196,7 @@ impl SystemParam for Commands<'_> {
     }
 
     fn get_param<'w>(state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
-        // SAFETY: `update_access` declares an entity allocator write, and this
-        // function's caller guarantees that declared access is unaliased for `'w`.
-        unsafe { Commands::new(&mut state.queue, world) }
+        Commands::new(&mut state.queue, world)
     }
 
     fn flush(state: &mut Self::State, world: &mut World) -> bool {

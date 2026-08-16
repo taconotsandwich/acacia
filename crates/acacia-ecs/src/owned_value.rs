@@ -1,8 +1,8 @@
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
+use std::mem::MaybeUninit;
 use std::ptr::NonNull;
 
-pub(crate) type DropFn = unsafe fn(*mut u8);
-pub(crate) type CloneFn = unsafe fn(*const u8, *mut u8);
+use acacia_core::{CloneFn, DropFn};
 
 /// One owned, type-erased value in correctly aligned storage.
 pub(crate) struct OwnedErasedValue {
@@ -47,11 +47,21 @@ impl OwnedErasedValue {
         );
 
         let mut value = Self::allocate(layout, drop_fn, Some(clone_fn));
-        let clone_fn = value.clone_fn.expect("clone constructor stores clone glue");
-        // SAFETY: registry glue matches the row representation. `source` is a
-        // live column row allocated with the registered layout, so it has the
-        // registered alignment, and `value` provides aligned destination storage.
-        unsafe { clone_fn(source.as_ptr(), value.data.as_ptr()) };
+        let clone_fn = value
+            .clone_fn
+            .as_ref()
+            .expect("clone constructor stores clone glue");
+        // SAFETY: `source` is one live value of the registered representation
+        // (the caller's contract), `value.data` is fresh aligned storage of the
+        // same layout that this owner treats as live once `initialized` is set,
+        // and the two allocations cannot overlap.
+        unsafe {
+            let destination = std::slice::from_raw_parts_mut(
+                value.data.as_ptr().cast::<MaybeUninit<u8>>(),
+                layout.size(),
+            );
+            clone_fn.call(source, destination);
+        }
         value.initialized = true;
         value
     }
@@ -84,8 +94,8 @@ impl OwnedErasedValue {
         transfer: impl FnOnce(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
         let layout = self.layout;
-        let drop_fn = self.drop_fn;
-        let clone_fn = self.clone_fn;
+        let drop_fn = self.drop_fn.clone();
+        let clone_fn = self.clone_fn.clone();
         let mut result = None;
         let mut restored = None;
         self.transfer(|data| {
@@ -123,11 +133,12 @@ impl Drop for OwnedErasedValue {
     fn drop(&mut self) {
         let was_panicking = std::thread::panicking();
         let drop_result = if self.initialized {
-            self.drop_fn.map(|drop_fn| {
+            self.drop_fn.take().map(|drop_fn| {
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    // SAFETY: an initialized owner contains one live value for
-                    // the registered layout and glue.
-                    unsafe { drop_fn(self.data.as_ptr()) };
+                    // SAFETY: an initialized owner holds one live value of the
+                    // registered layout, and it is never used again after this
+                    // drop.
+                    unsafe { drop_fn.call(self.as_bytes_mut()) }
                 }))
             })
         } else {

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
+use std::mem::MaybeUninit;
 use std::ptr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -87,6 +88,17 @@ impl ComponentTypeId {
     pub fn next_dynamic() -> ComponentTypeId {
         ComponentTypeId(NEXT_COMPONENT_ID.fetch_add(1, Ordering::Relaxed))
     }
+
+    /// Whether this id was issued by [`Self::next_dynamic`].
+    ///
+    /// Ids issued by [`Self::of`] belong to a Rust type and are never dynamic;
+    /// ids the counter has not issued yet are not dynamic either.
+    pub fn is_dynamic(self) -> bool {
+        let map = type_id_map()
+            .lock()
+            .expect("component type id map poisoned");
+        self.0 < NEXT_COMPONENT_ID.load(Ordering::Relaxed) && !map.values().any(|id| *id == self)
+    }
 }
 
 /// A typed handle to a component's process-local type id.
@@ -155,6 +167,139 @@ impl<T: 'static> Ord for TypedComponentTypeId<T> {
 }
 
 // ---------------------------------------------------------------------------
+// Component glue
+// ---------------------------------------------------------------------------
+
+/// Drop glue for one component representation.
+///
+/// The glue receives the bytes of exactly one live value of the layout it was
+/// built for and drops that value in place without freeing the storage.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct DropFn {
+    layout: Layout,
+    glue: Arc<dyn Fn(&mut [u8]) + Send + Sync>,
+}
+
+impl DropFn {
+    /// Build drop glue for values of `layout`.
+    ///
+    /// This is safe to call with any closure: [`DropFn::call`] hands the glue
+    /// bytes its caller has already declared dead, so glue that does nothing
+    /// leaks the value and glue that writes to the bytes writes to a value
+    /// that is never used again.
+    pub fn new(layout: Layout, glue: impl Fn(&mut [u8]) + Send + Sync + 'static) -> Self {
+        Self {
+            layout,
+            glue: Arc::new(glue),
+        }
+    }
+
+    /// The layout of the values this glue drops.
+    pub fn layout(&self) -> Layout {
+        self.layout
+    }
+
+    /// Drop the value stored in `bytes` in place.
+    ///
+    /// # Safety
+    ///
+    /// `bytes` must hold exactly one live value of the representation this
+    /// glue was built for, and the caller must never use those bytes as that
+    /// value again.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `bytes.len()` differs from the layout size or `bytes` is not
+    /// aligned for the layout.
+    pub unsafe fn call(&self, bytes: &mut [u8]) {
+        assert_eq!(
+            bytes.len(),
+            self.layout.size(),
+            "drop glue received a byte length that does not match its layout"
+        );
+        assert!(
+            bytes.as_ptr().addr().is_multiple_of(self.layout.align()),
+            "drop glue received misaligned bytes"
+        );
+        (self.glue)(bytes);
+    }
+}
+
+/// Clone glue for one component representation.
+///
+/// The glue reads exactly one live value from its source and writes exactly
+/// one fully initialized, independently owned clone into its destination.
+#[derive(Clone)]
+#[allow(clippy::type_complexity)]
+pub struct CloneFn {
+    layout: Layout,
+    glue: Arc<dyn Fn(&[u8], &mut [MaybeUninit<u8>]) + Send + Sync>,
+}
+
+impl CloneFn {
+    /// Build clone glue for values of `layout`.
+    ///
+    /// # Safety
+    ///
+    /// Given a source holding one live value of `layout`'s representation and a
+    /// destination of the same length, `glue` must write exactly one fully
+    /// initialized, independently owned clone of that value into the
+    /// destination and must not read the destination before writing it.
+    pub unsafe fn new(
+        layout: Layout,
+        glue: impl Fn(&[u8], &mut [MaybeUninit<u8>]) + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            layout,
+            glue: Arc::new(glue),
+        }
+    }
+
+    /// The layout of the values this glue clones.
+    pub fn layout(&self) -> Layout {
+        self.layout
+    }
+
+    /// Clone the value stored in `source` into `destination`.
+    ///
+    /// # Safety
+    ///
+    /// `source` must hold exactly one live value of the representation this
+    /// glue was built for; `destination` must be storage the caller owns and
+    /// may treat as one live value of that representation afterwards; the two
+    /// must not overlap.
+    ///
+    /// # Panics
+    ///
+    /// Panics if either length differs from the layout size or either slice is
+    /// not aligned for the layout.
+    pub unsafe fn call(&self, source: &[u8], destination: &mut [MaybeUninit<u8>]) {
+        let size = self.layout.size();
+        let align = self.layout.align();
+        assert_eq!(
+            source.len(),
+            size,
+            "clone glue received a source length that does not match its layout"
+        );
+        assert_eq!(
+            destination.len(),
+            size,
+            "clone glue received a destination length that does not match its layout"
+        );
+        assert!(
+            source.as_ptr().addr().is_multiple_of(align),
+            "clone glue received a misaligned source"
+        );
+        assert!(
+            destination.as_ptr().addr().is_multiple_of(align),
+            "clone glue received a misaligned destination"
+        );
+        (self.glue)(source, destination);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Requirement & hook types
 // ---------------------------------------------------------------------------
 
@@ -171,6 +316,7 @@ pub enum RemovalPolicy {
 
 /// A component that must be present alongside another.
 #[allow(clippy::type_complexity)]
+#[derive(Clone)]
 pub struct RequiredComponent {
     pub type_id: ComponentTypeId,
     pub name: &'static str,
@@ -186,17 +332,16 @@ pub struct RequiredComponent {
 
 /// Metadata about a single component type: memory layout, drop glue, clone
 /// glue, and a human-readable name.
+#[derive(Clone)]
 pub struct ComponentInfo {
     pub type_id: ComponentTypeId,
     pub layout: Layout,
-    /// Raw drop function for the component. `None` when `T: !Drop` (i.e.,
-    /// `std::mem::needs_drop::<T>()` returns `false`).
-    pub drop_fn: Option<unsafe fn(*mut u8)>,
-    /// Optional clone function. Given a pointer to a source value, writes a
-    /// clone into the destination pointer. Both pointers cover
-    /// `layout.size()` bytes. Set via `with_clone_fn` or
-    /// `ComponentInfo::of_clone`.
-    pub clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+    /// Drop glue carrying its layout. `None` when `T: !Drop`; when present it
+    /// is called only through [`DropFn::call`].
+    pub drop_fn: Option<DropFn>,
+    /// Optional clone glue carrying its layout, called only through
+    /// [`CloneFn::call`].
+    pub clone_fn: Option<CloneFn>,
     pub name: &'static str,
     /// Whether callers may copy this component's complete byte representation.
     /// This is enabled only for components registered through the dynamic path.
@@ -210,11 +355,14 @@ impl ComponentInfo {
     ///
     /// `clone_fn` is set to `None`; use `of_clone` when `T: Clone`.
     pub fn of<T: Send + Sync + 'static>(name: &'static str) -> Self {
-        let drop_fn: Option<unsafe fn(*mut u8)> = if std::mem::needs_drop::<T>() {
-            Some(|ptr| unsafe { ptr::drop_in_place::<T>(ptr.cast::<T>()) })
-        } else {
-            None
-        };
+        let drop_fn = std::mem::needs_drop::<T>().then(|| {
+            DropFn::new(Layout::new::<T>(), |bytes| {
+                // SAFETY: `call` checked the length and alignment against `T`'s
+                // layout, and its contract makes `bytes` one live `T` that is
+                // never used as a `T` again.
+                unsafe { ptr::drop_in_place(bytes.as_mut_ptr().cast::<T>()) }
+            })
+        });
 
         ComponentInfo {
             type_id: ComponentTypeId::of::<T>(),
@@ -232,9 +380,14 @@ impl ComponentInfo {
     /// Identical to `of` but also fills in `clone_fn`.
     pub fn of_clone<T: Clone + Send + Sync + 'static>(name: &'static str) -> Self {
         let mut info = Self::of::<T>(name);
-        info.clone_fn = Some(|src, dst| unsafe {
-            let cloned = (*src.cast::<T>()).clone();
-            ptr::write(dst.cast::<T>(), cloned);
+        // SAFETY: the glue reads one live `T` from the checked source and writes
+        // exactly one clone into the checked destination, so it satisfies
+        // `CloneFn::new`'s contract; the closure body runs inside this block.
+        info.clone_fn = Some(unsafe {
+            CloneFn::new(Layout::new::<T>(), |source, destination| {
+                let cloned = (*source.as_ptr().cast::<T>()).clone();
+                ptr::write(destination.as_mut_ptr().cast::<T>(), cloned);
+            })
         });
         info
     }
@@ -299,6 +452,7 @@ impl ComponentInfo {
 ///
 /// This is the single source of truth for which component types are known to
 /// the engine at runtime. Typically there is one registry per `World`.
+#[derive(Clone)]
 pub struct ComponentRegistry {
     infos: Vec<ComponentInfo>,
     by_type: HashMap<ComponentTypeId, usize>,
@@ -338,32 +492,43 @@ impl ComponentRegistry {
         id
     }
 
-    /// Register a component using an explicit `ComponentTypeId` and layout,
-    /// without a generic type parameter. Used for dynamically-allocated
-    /// component types (e.g. script slots, field blobs).
+    /// Register a component under an id from [`ComponentTypeId::next_dynamic`]
+    /// with an explicit layout and optional glue, without a Rust type.
     ///
-    /// # Safety
-    ///
-    /// The registered representation must be `Send + Sync + 'static`. `layout`
-    /// must be its exact layout. Drop glue must remain callable for every
-    /// derived storage column and drop exactly one value in place without
-    /// deallocating the column. Clone glue must remain callable for every
-    /// derived column and write one fully initialized, independently owned
-    /// clone into its destination. `id` must uniquely identify this
-    /// representation wherever it is used and must not collide with a
-    /// statically typed component that has a different representation.
+    /// The layout and glue are the representation every by-id write into this
+    /// component's storage must satisfy; those writes carry the contract.
     ///
     /// # Panics
     ///
-    /// Panics if `id` has already been registered with this registry.
-    pub unsafe fn register_by_id(
+    /// Panics if `id` is not a dynamic id, if a supplied glue was built for a
+    /// different layout, or if `id` is already registered with this registry.
+    pub fn register_by_id(
         &mut self,
         id: ComponentTypeId,
         layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
         name: &'static str,
     ) -> ComponentTypeId {
+        assert!(
+            id.is_dynamic(),
+            "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
+            id.0
+        );
+        if let Some(drop_fn) = &drop_fn {
+            assert_eq!(
+                drop_fn.layout(),
+                layout,
+                "component '{name}' drop glue was built for a different layout"
+            );
+        }
+        if let Some(clone_fn) = &clone_fn {
+            assert_eq!(
+                clone_fn.layout(),
+                layout,
+                "component '{name}' clone glue was built for a different layout"
+            );
+        }
         if self.by_type.contains_key(&id) {
             panic!(
                 "component type '{}' (id={}) is already registered",
@@ -455,34 +620,36 @@ impl ComponentRegistry {
         self.register::<T>(name)
     }
 
-    /// Register a component by explicit id if not already registered;
-    /// otherwise return the existing id.
+    /// Register a component under a dynamic id if not already registered;
+    /// otherwise return the existing id after checking its layout.
     ///
-    /// # Safety
+    /// # Panics
     ///
-    /// The representation identified by `id` must be `Send + Sync + 'static`.
-    /// If registration is needed, `layout` must be its exact layout. Drop glue
-    /// must remain callable for every derived storage column and drop exactly
-    /// one value in place without deallocating the column. Clone glue must
-    /// remain callable for every derived column and write one fully initialized,
-    /// independently owned clone into its destination. If `id` is already
-    /// registered, all supplied representation metadata must describe the same
-    /// type. The id must not collide with a statically typed component that has
-    /// a different representation.
-    pub unsafe fn get_or_register_by_id(
+    /// Panics if `id` was not issued by [`ComponentTypeId::next_dynamic`], if
+    /// an existing registration uses a different layout, or if newly supplied
+    /// glue was built for a different layout.
+    pub fn get_or_register_by_id(
         &mut self,
         id: ComponentTypeId,
         layout: Layout,
-        drop_fn: Option<unsafe fn(*mut u8)>,
-        clone_fn: Option<unsafe fn(*const u8, *mut u8)>,
+        drop_fn: Option<DropFn>,
+        clone_fn: Option<CloneFn>,
         name: &'static str,
     ) -> ComponentTypeId {
+        assert!(
+            id.is_dynamic(),
+            "component id {} is not a dynamic id: register_by_id accepts only ids from ComponentTypeId::next_dynamic",
+            id.0
+        );
         if self.by_type.contains_key(&id) {
+            assert_eq!(
+                self.get(id).expect("component was just found").layout,
+                layout,
+                "component '{name}' is already registered with a different layout"
+            );
             return id;
         }
-        // SAFETY: the caller supplies the same representation contract this
-        // delegation requires.
-        unsafe { self.register_by_id(id, layout, drop_fn, clone_fn, name) }
+        self.register_by_id(id, layout, drop_fn, clone_fn, name)
     }
 
     /// Register a `Clone + Send + Sync + 'static` component type, storing a
@@ -547,38 +714,6 @@ impl ComponentRegistry {
     /// Iterate over all registered component infos.
     pub fn iter(&self) -> impl Iterator<Item = &ComponentInfo> {
         self.infos.iter()
-    }
-}
-
-impl Clone for ComponentRegistry {
-    fn clone(&self) -> Self {
-        let infos = self
-            .infos
-            .iter()
-            .map(|info| ComponentInfo {
-                type_id: info.type_id,
-                layout: info.layout,
-                drop_fn: info.drop_fn,
-                clone_fn: info.clone_fn,
-                name: info.name,
-                byte_accessible: info.byte_accessible,
-                required_components: info
-                    .required_components
-                    .iter()
-                    .map(|req| RequiredComponent {
-                        type_id: req.type_id,
-                        name: req.name,
-                        default_fn: req.default_fn.clone(),
-                        removal_policy: req.removal_policy,
-                    })
-                    .collect(),
-            })
-            .collect();
-        Self {
-            infos,
-            by_type: self.by_type.clone(),
-            required_by: self.required_by.clone(),
-        }
     }
 }
 

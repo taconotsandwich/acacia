@@ -104,12 +104,12 @@ impl Events {
             .send(event);
     }
 
-    /// Read events of the given type from the front buffer.
+    /// Read events of the given type from the front buffer. Panics if the queue
+    /// is exclusively borrowed through [`send_queue`](Self::send_queue) at the
+    /// time of the read.
     pub fn read<E: Event>(&self) -> Option<&[E]> {
         self.queues.get(&TypeId::of::<E>()).map(|cell| {
-            // SAFETY: ordinary event reads require `&self`; scheduled mutable
-            // access uses the checked acquisition below.
-            let queue = unsafe { &*cell.as_ptr() };
+            let queue = cell.get();
             queue
                 .as_any()
                 .downcast_ref::<EventQueue<E>>()
@@ -229,6 +229,15 @@ mod tests {
         let mut events = Events::new();
         events.register::<Damage>();
         assert!(events.read::<Damage>().unwrap().is_empty());
+    }
+
+    #[test]
+    #[should_panic(expected = "Damage")]
+    fn read_refuses_a_live_send_queue() {
+        let mut events = Events::new();
+        events.register::<Damage>();
+        let _writer = events.send_queue::<Damage>();
+        let _ = events.read::<Damage>();
     }
 
     #[test]

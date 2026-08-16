@@ -1,6 +1,7 @@
 use super::*;
 
 #[allow(dead_code)]
+#[derive(Clone, Debug, PartialEq)]
 struct Position {
     x: f32,
     y: f32,
@@ -129,8 +130,7 @@ fn register_by_id_round_trip() {
     let mut reg = ComponentRegistry::new();
     let id = ComponentTypeId::next_dynamic();
     let layout = Layout::new::<[u8; 24]>();
-    // SAFETY: `[u8; 24]` is Send + Sync and `layout` describes it exactly.
-    unsafe { reg.register_by_id(id, layout, None, None, "ScriptSlot") };
+    reg.register_by_id(id, layout, None, None, "ScriptSlot");
 
     let info = reg
         .get(id)
@@ -147,11 +147,8 @@ fn register_by_id_panics_on_double() {
     let mut reg = ComponentRegistry::new();
     let id = ComponentTypeId::next_dynamic();
     let layout = Layout::new::<u64>();
-    // SAFETY: `u64` is Send + Sync and `layout` describes it exactly.
-    unsafe {
-        reg.register_by_id(id, layout, None, None, "Foo");
-        reg.register_by_id(id, layout, None, None, "Foo");
-    }
+    reg.register_by_id(id, layout, None, None, "Foo");
+    reg.register_by_id(id, layout, None, None, "Foo");
 }
 
 #[test]
@@ -159,16 +156,97 @@ fn get_or_register_by_id_is_idempotent() {
     let mut reg = ComponentRegistry::new();
     let id = ComponentTypeId::next_dynamic();
     let layout = Layout::new::<u64>();
-    // SAFETY: `u64` is Send + Sync and `layout` describes it exactly.
-    let (id1, id2) = unsafe {
-        (
-            reg.get_or_register_by_id(id, layout, None, None, "Bar"),
-            reg.get_or_register_by_id(id, layout, None, None, "Bar"),
-        )
-    };
+    let id1 = reg.get_or_register_by_id(id, layout, None, None, "Bar");
+    let id2 = reg.get_or_register_by_id(id, layout, None, None, "Bar");
     assert_eq!(id1, id2);
     assert_eq!(reg.infos.len(), 1);
     assert!(reg.get(id).unwrap().byte_accessible);
+}
+
+#[test]
+#[should_panic(expected = "is not a dynamic id")]
+fn register_by_id_rejects_a_static_id() {
+    let mut reg = ComponentRegistry::new();
+    reg.register_by_id(
+        ComponentTypeId::of::<Position>(),
+        Layout::new::<Position>(),
+        None,
+        None,
+        "Position",
+    );
+}
+
+#[test]
+#[should_panic(expected = "is not a dynamic id")]
+fn register_by_id_rejects_an_unissued_id() {
+    let mut reg = ComponentRegistry::new();
+    reg.register_by_id(
+        ComponentTypeId(usize::MAX),
+        Layout::new::<u64>(),
+        None,
+        None,
+        "Unissued",
+    );
+}
+
+#[test]
+#[should_panic(expected = "built for a different layout")]
+fn register_by_id_rejects_glue_built_for_another_layout() {
+    let mut reg = ComponentRegistry::new();
+    let drop_fn = ComponentInfo::of::<Owned>("Owned").drop_fn;
+    reg.register_by_id(
+        ComponentTypeId::next_dynamic(),
+        Layout::new::<u64>(),
+        drop_fn,
+        None,
+        "Owned",
+    );
+}
+
+#[test]
+#[should_panic(expected = "different layout")]
+fn get_or_register_by_id_rejects_a_different_layout() {
+    let mut reg = ComponentRegistry::new();
+    let id = ComponentTypeId::next_dynamic();
+    reg.register_by_id(id, Layout::new::<u64>(), None, None, "Dynamic");
+    reg.get_or_register_by_id(id, Layout::new::<u8>(), None, None, "Dynamic");
+}
+
+#[test]
+#[should_panic(expected = "does not match its layout")]
+fn drop_glue_call_checks_the_length() {
+    let drop_fn = ComponentInfo::of::<Owned>("Owned")
+        .drop_fn
+        .expect("Owned needs drop glue");
+    let mut bytes = [0_u8; 1];
+    // SAFETY: the length check panics before the glue can observe the bytes as
+    // an `Owned` value.
+    unsafe { drop_fn.call(&mut bytes) };
+}
+
+#[test]
+fn clone_glue_round_trips_a_value() {
+    use std::mem::size_of;
+
+    let clone_fn = ComponentInfo::of_clone::<Position>("Position")
+        .clone_fn
+        .expect("Position is Clone");
+    let source = Position { x: 4.0, y: 9.0 };
+    let mut destination = MaybeUninit::<Position>::uninit();
+    // SAFETY: `source` is one live `Position`; `destination` is one distinct,
+    // aligned `MaybeUninit<Position>` viewed as bytes until the glue writes it,
+    // then read as a `Position` only after the glue returns.
+    let cloned = unsafe {
+        clone_fn.call(
+            std::slice::from_raw_parts((&source as *const Position).cast(), size_of::<Position>()),
+            std::slice::from_raw_parts_mut(
+                destination.as_mut_ptr().cast::<MaybeUninit<u8>>(),
+                size_of::<Position>(),
+            ),
+        );
+        destination.assume_init()
+    };
+    assert_eq!(cloned, source);
 }
 
 // -----------------------------------------------------------------------

@@ -120,8 +120,9 @@ impl World {
     /// # Safety
     ///
     /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data matching the layout registered for `type_id`. A value
-    /// with drop glue must already be in [`std::mem::ManuallyDrop`] (or have
+    /// component data of the representation registered for `type_id`: its
+    /// layout and the drop and clone glue it was registered with. A value with
+    /// drop glue must already be in [`std::mem::ManuallyDrop`] (or have
     /// otherwise had its ownership relinquished) before this call. The caller
     /// may reclaim it after a returned `Err`, but not after success or unwind.
     /// It must not alias another owned value, including one in another world or
@@ -151,7 +152,7 @@ impl World {
         }
 
         let layout = info.layout;
-        let drop_fn = info.drop_fn;
+        let drop_fn = info.drop_fn.clone();
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }
@@ -235,12 +236,12 @@ impl World {
     ///
     /// # Safety
     ///
-    /// Each pointer must reference a live, properly initialized value matching
-    /// its registered component type and byte length. Component types must be
-    /// unique within the batch. A source with drop glue must not be dropped by
-    /// the caller during or after this call unless it returns `Err`. Source
-    /// pointers must not point into this world's component storage or overlap
-    /// one another.
+    /// Each pointer must reference a live, properly initialized value of the
+    /// representation registered for `type_id`: its layout and the drop and
+    /// clone glue it was registered with. Component types must be unique within
+    /// the batch. A source with drop glue must not be dropped by the caller
+    /// during or after this call unless it returns `Err`. Source pointers must
+    /// not point into this world's component storage or overlap one another.
     pub unsafe fn add_components_by_id(
         &mut self,
         entity: Entity,
@@ -290,7 +291,8 @@ impl World {
     /// # Safety
     ///
     /// The returned pointer is valid for the lifetime of `&mut self`. The
-    /// caller must write only data compatible with the registered layout.
+    /// caller must write only a value of the representation registered for
+    /// `type_id`: its layout and the drop and clone glue it was registered with.
     pub unsafe fn get_component_ptr_mut_by_id(
         &mut self,
         entity: Entity,
@@ -348,10 +350,7 @@ impl World {
         let target = self.find_or_create_batch_remove_target(archetype_id, &removed_types);
         let removed_values = self.stage_removed_component_values(archetype_id, row, &removed_types);
 
-        // SAFETY: no new component pointers are supplied during removal.
-        unsafe {
-            self.move_entity_to_archetype(entity, archetype_id, row as u32, target, &[], None);
-        }
+        self.move_entity_without_data(entity, archetype_id, row as u32, target);
         self.finish_component_removals(entity, &removed_types, removed_values);
 
         Ok(removed_types.len())
@@ -408,10 +407,7 @@ impl World {
 
         let removed_values = self.stage_removed_component_values(archetype_id, row, &[type_id]);
 
-        // SAFETY: no new component pointers are supplied during removal.
-        unsafe {
-            self.move_entity_to_archetype(entity, archetype_id, row as u32, target_id, &[], None);
-        }
+        self.move_entity_without_data(entity, archetype_id, row as u32, target_id);
         self.finish_component_removals(entity, &[type_id], removed_values);
 
         // A hook may despawn the entity or restore the removed requirement

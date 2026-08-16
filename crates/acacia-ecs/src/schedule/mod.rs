@@ -1,12 +1,8 @@
 pub mod executor;
-#[forbid(unsafe_code)]
 pub mod graph;
-#[forbid(unsafe_code)]
 mod panic_cleanup;
-#[forbid(unsafe_code)]
 pub mod phase;
 mod run;
-#[forbid(unsafe_code)]
 pub mod set;
 
 pub use executor::{ExecutionPlacement, PhaseExecutor, ScheduleNodeKey};

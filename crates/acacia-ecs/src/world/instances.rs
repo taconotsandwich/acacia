@@ -151,8 +151,9 @@ impl World {
     /// # Safety
     ///
     /// `data` must point to `data_len` bytes of valid, properly-initialized
-    /// component data matching the layout registered for `type_id`. A value
-    /// with drop glue must already be in [`std::mem::ManuallyDrop`] (or have
+    /// component data of the representation registered for `type_id`: its
+    /// layout and the drop and clone glue it was registered with. A value with
+    /// drop glue must already be in [`std::mem::ManuallyDrop`] (or have
     /// otherwise had its ownership relinquished) before this call. The caller
     /// may reclaim it after a returned `Err`, but not after success or unwind.
     /// It must not alias another owned value, including one in another world or
@@ -191,8 +192,8 @@ impl World {
 
         // Entity already has the base component — store extra in side-table.
         let layout = info.layout;
-        let drop_fn = info.drop_fn;
-        let clone_fn = info.clone_fn;
+        let drop_fn = info.drop_fn.clone();
+        let clone_fn = info.clone_fn.clone();
         if drop_fn.is_some() && self.component_data_aliases_world(type_id, data) {
             return Err("component data aliases world storage");
         }

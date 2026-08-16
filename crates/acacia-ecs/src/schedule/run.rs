@@ -101,9 +101,8 @@ impl Schedule {
     }
 
     fn run_fixed_update<const PROFILED: bool>(&mut self, world: &mut World) -> Vec<(String, f64)> {
-        let executor = match self.phases.get_mut(&Phase::FixedUpdate) {
-            Some(executor) => executor as *mut PhaseExecutor,
-            None => return Vec::new(),
+        let Some(executor) = self.phases.get_mut(&Phase::FixedUpdate) else {
+            return Vec::new();
         };
         let mut timings = Vec::new();
         let (fixed_delta, max_iterations) =
@@ -134,17 +133,17 @@ impl Schedule {
 }
 
 fn run_fixed_executor<const PROFILED: bool>(
-    executor: *mut PhaseExecutor,
+    executor: &mut PhaseExecutor,
     world: &mut World,
     _timings: &mut Vec<(String, f64)>,
 ) {
     #[cfg(any(feature = "profiler", test))]
     if PROFILED {
-        _timings.extend(unsafe { &mut *executor }.run_profiled(world));
+        _timings.extend(executor.run_profiled(world));
         return;
     }
 
-    unsafe { &mut *executor }.run(world);
+    executor.run(world);
 }
 
 #[cfg(any(feature = "profiler", test))]

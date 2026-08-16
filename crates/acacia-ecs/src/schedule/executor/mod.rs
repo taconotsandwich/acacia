@@ -1,5 +1,5 @@
-use std::cell::UnsafeCell;
 use std::collections::HashMap;
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
@@ -8,29 +8,10 @@ use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
-#[forbid(unsafe_code)]
 mod registry;
 mod run;
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
-
-/// An executor-owned value whose interior is projected as a raw pointer.
-struct SyncCell<T>(UnsafeCell<T>);
-
-// SAFETY: `UnsafeCell` is the sole interior-mutation path and exposes only a
-// raw pointer, whose dereference requires exclusive access. `T: Send` permits
-// that exclusive access to occur on a different thread.
-unsafe impl<T: Send> Sync for SyncCell<T> {}
-
-impl<T> SyncCell<T> {
-    fn new(value: T) -> Self {
-        Self(UnsafeCell::new(value))
-    }
-
-    fn get(&self) -> *mut T {
-        self.0.get()
-    }
-}
 
 struct SystemEntry {
     system: Box<dyn System>,
@@ -75,6 +56,19 @@ enum NodeRunner {
     World(ExclusiveSystem),
 }
 
+/// Take a node's runner for the duration of one run, flush or initialize.
+/// The executor never runs the same node twice at once, so an unavailable
+/// lock is a scheduling bug, not something to wait for.
+fn lock_runner(node: &ExecutionNode) -> MutexGuard<'_, NodeRunner> {
+    match node.runner.try_lock() {
+        Ok(runner) => runner,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => {
+            panic!("schedule node `{}` is already running", node.set_label)
+        }
+    }
+}
+
 struct ExecutionNode {
     key: Option<ScheduleNodeKey>,
     set_label: String,
@@ -82,7 +76,7 @@ struct ExecutionNode {
     placement: ExecutionPlacement,
     access_mode: AccessMode,
     access: Access,
-    runner: SyncCell<NodeRunner>,
+    runner: Mutex<NodeRunner>,
 }
 
 /// Executor for systems within a single phase.
@@ -96,13 +90,9 @@ pub struct PhaseExecutor {
     parallel: bool,
 }
 
-/// Guards field-based auto-trait inference that manual unsafe impls would suppress.
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}
-    fn _assert_sync_cell<T: Send>() {
-        assert_send_sync::<SyncCell<T>>();
-    }
     fn _assert_phase_executor() {
         assert_send_sync::<PhaseExecutor>();
     }
@@ -186,9 +176,10 @@ impl PhaseExecutor {
         self.apply_ordering();
 
         for node in &mut self.nodes {
-            // SAFETY: iterating through `&mut self.nodes` gives exclusive access
-            // to this node and therefore to its runner.
-            let runner = unsafe { &mut *node.runner.get() };
+            let runner = node
+                .runner
+                .get_mut()
+                .unwrap_or_else(PoisonError::into_inner);
             if let NodeRunner::Native(entry) = runner {
                 if !entry.initialized {
                     entry.system.initialize(world);

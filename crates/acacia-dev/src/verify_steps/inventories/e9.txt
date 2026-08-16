@@ -223,9 +223,8 @@ node_component::naming::tests::humanize_title_cases_snake_case_wire_names
 # breadth.e9.acacia-derive	acacia-derive	test:derive_contracts
 component_derive_preserves_the_type_name_and_generic_constraints
 # breadth.e9.acacia-ecs	acacia-ecs	doc-tests:acacia_ecs
-crates/acacia-ecs/src/command.rs - command::Commands<'a>::new (line 108)
-crates/acacia-ecs/src/command.rs - command::Commands<'a>::new (line 97) - compile fail
-crates/acacia-ecs/src/world_access.rs - world_access::WorldAccess<'w>::from_world (line 183)
+crates/acacia-ecs/src/command.rs - command::Commands<'a>::new (line 89)
+crates/acacia-ecs/src/world_access.rs - world_access::WorldAccess<'w>::from_world (line 155)
 # breadth.e9.acacia-ecs	acacia-ecs	lib
 archetype::occupancy::tests::active_ids_track_empty_boundary_and_threshold
 archetype::tests::all_columns_same_length
@@ -323,6 +322,7 @@ event::tests::double_buffer_events_gone_after_second_swap
 event::tests::empty_read_returns_empty_slice
 event::tests::multiple_event_types_coexist
 event::tests::read_before_any_send_returns_empty
+event::tests::read_refuses_a_live_send_queue - should panic
 event::tests::send_swap_read_cycle
 event::tests::unregistered_event_send_panics - should panic
 formal_safety_tests::parallel_spawn_and_zst_transfer_have_exact_ownership_semantics
@@ -410,7 +410,9 @@ resource::tests::clone_cloneable_produces_independent_copy
 resource::tests::clone_cloneable_skips_non_cloneable_resources
 resource::tests::conflicting_resource_borrow_panics_with_type_name - should panic
 resource::tests::contains_true_and_false
+resource::tests::get_after_the_exclusive_borrow_is_released
 resource::tests::get_mut_modifies_in_place
+resource::tests::get_refuses_a_live_exclusive_borrow - should panic
 resource::tests::insert_and_get_resource
 resource::tests::insert_cloneable_get_and_get_mut_work
 resource::tests::insert_cloneable_remove_works
@@ -987,6 +989,7 @@ scaffold::tests::world_file_is_valid_toml
 # breadth.e9.acacia-reflect	acacia-reflect	lib
 component::tests::add_required_by_id_populates_field
 component::tests::add_required_populates_field
+component::tests::clone_glue_round_trips_a_value
 component::tests::component_info_correct_layout
 component::tests::component_info_has_drop_for_owned_type
 component::tests::component_info_no_drop_for_copy_type
@@ -996,10 +999,15 @@ component::tests::component_type_id_cache_is_thread_consistent
 component::tests::component_type_id_different_types_different_ids
 component::tests::component_type_id_same_type_same_id
 component::tests::default_fn_writes_correct_bytes
+component::tests::drop_glue_call_checks_the_length - should panic
 component::tests::get_or_register_by_id_is_idempotent
+component::tests::get_or_register_by_id_rejects_a_different_layout - should panic
 component::tests::next_dynamic_does_not_collide_with_of
 component::tests::next_dynamic_returns_unique_ids
 component::tests::register_by_id_panics_on_double - should panic
+component::tests::register_by_id_rejects_a_static_id - should panic
+component::tests::register_by_id_rejects_an_unissued_id - should panic
+component::tests::register_by_id_rejects_glue_built_for_another_layout - should panic
 component::tests::register_by_id_round_trip
 component::tests::registry_clone_preserves_requirements
 component::tests::registry_get_or_register_is_idempotent
