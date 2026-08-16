@@ -11,7 +11,7 @@ pub use acacia_loader as loader;
 pub use acacia_node as node;
 
 /// Math primitives: glam's linear-algebra types plus the engine's [`Uuid`].
-pub mod math {
+pub mod mathematics {
     pub use glam::*;
     pub use uuid::Uuid;
 }
@@ -53,7 +53,7 @@ pub use acacia_tilemap as tilemap;
 #[cfg(feature = "acacia-ui")]
 pub use acacia_ui as ui;
 #[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
-pub use acacia_vfx as vfx;
+pub use acacia_vfx as particles;
 #[cfg(feature = "acacia-video")]
 pub use acacia_video as video;
 #[cfg(feature = "acacia-window")]

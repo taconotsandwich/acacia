@@ -10,7 +10,7 @@ Feature: Rust facade consumption
   @environment:headless @adapter:cargo-process
   Scenario: A core-only Rust crate uses Acacia through one dependency
     Given the facade probe disables defaults and selects no optional package features
-    And the core probe imports App, ECS, assets, nodes, and math only through acacia
+    And the core probe imports App, ECS, assets, nodes, and mathematics only through acacia
     When retained Cargo builds and runs the facade probe
     Then the probe reports the exact reviewed core sentinel
     And acacia is the probe's only direct first-party dependency

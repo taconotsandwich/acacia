@@ -6,7 +6,7 @@ use acacia::input::{InputPlugin, InputResource};
 use acacia::lighting3d::DirectionalLight3D;
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
 use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
-use acacia::math::Uuid;
+use acacia::mathematics::Uuid;
 use acacia::mesh::Mesh;
 use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimension, NodePlugin};
 use acacia::physics3d::{
