@@ -4407,6 +4407,7 @@ runtime_texture::tests::stale_handle_after_reuse
 sampler_cache::tests::different_desc_different_handle
 sampler_cache::tests::sampler_dedup
 selection::tests::a_factory_cannot_report_another_backends_adapter
+selection::tests::optional_features_are_selected_before_requirement_prefiltering
 selection::tests::performance_and_efficiency_preferences_rank_device_class_independently
 selection::tests::selection_failure_preserves_rejection_reasons
 selection::tests::viable_open_failures_fall_through_in_rank_order
