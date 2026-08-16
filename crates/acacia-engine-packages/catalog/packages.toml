@@ -586,7 +586,7 @@ editor_manifest_feature_entries = ["dep:acacia-navigation2d", "acacia-navigation
 editor_runtime_feature_entries = ["dep:acacia-navigation-core", "acacia-runtime/acacia-navigation2d"]
 editor_shell_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-editor?/editor-package-acacia-navigation2d", "acacia-editor-manifest/editor-package-acacia-navigation2d", "acacia-editor-runtime/editor-package-acacia-navigation2d"]
 facade_features = ["acacia-navigation2d"]
-facade_feature_entries = ["dep:acacia-navigation2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
+facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation2d", "acacia-app/dimension-2d", "acacia-ecs/dimension-2d", "acacia-node/dimension-2d", "acacia-audio?/dimension-2d", "acacia-tween?/dimension-2d", "acacia-ui?/dimension-2d"]
 
 [[packages]]
 id = "acacia-navigation3d"
@@ -607,7 +607,7 @@ editor_manifest_feature_entries = ["dep:acacia-navigation3d", "acacia-navigation
 editor_runtime_feature_entries = ["dep:acacia-navigation-core", "acacia-runtime/acacia-navigation3d"]
 editor_shell_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-editor?/editor-package-acacia-navigation3d", "acacia-editor-manifest/editor-package-acacia-navigation3d", "acacia-editor-runtime/editor-package-acacia-navigation3d"]
 facade_features = ["acacia-navigation3d"]
-facade_feature_entries = ["dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d"]
+facade_feature_entries = ["dep:acacia-navigation-core", "dep:acacia-navigation3d", "acacia-app/dimension-3d", "acacia-ecs/dimension-3d", "acacia-node/dimension-3d", "acacia-audio?/dimension-3d", "acacia-net?/dimension-3d", "acacia-tween?/dimension-3d", "acacia-ui?/dimension-3d"]
 
 [[packages]]
 id = "acacia-net"

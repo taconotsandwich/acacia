@@ -55,12 +55,12 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-animation3d?/runtime-render",
             ],
         ),
-        // Navigation exposes its dimension crate directly while its shared core
-        // remains an implementation dependency of that crate.
+        // Navigation exposes both its shared core and dimension crate directly.
         (
             "acacia-navigation2d",
             &[
                 "acacia-core",
+                "dep:acacia-navigation-core",
                 "dep:acacia-navigation2d",
                 "acacia-app/dimension-2d",
                 "acacia-ecs/dimension-2d",
