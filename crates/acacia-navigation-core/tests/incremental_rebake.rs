@@ -16,9 +16,9 @@
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
 use acacia_navigation_core::bake::{
-    rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation_core::AgentType;
 use acacia_navigation_core::NavMeshPolygon;
@@ -58,7 +58,7 @@ fn small_grid_settings() -> NavMeshBakeSettings {
 
 #[test]
 fn rebake_full_coverage_matches_full_bake() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -91,7 +91,7 @@ fn rebake_full_coverage_matches_full_bake() {
 
 #[test]
 fn rebake_with_obstacle_carves_only_dirty_region() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 20.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -100,7 +100,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
     // rectangle. After the rebake, those centroids must still be reachable
     // (the polygons outside the dirty region must be preserved).
     let outside_centroid = Vec3::new(2.5, 0.0, 2.5);
-    let initial_query = NavMeshQuery::new(Arc::new(initial.clone()));
+    let initial_query = NavMeshQuery3D::new(Arc::new(initial.clone()));
     let outside_hit_before = initial_query
         .sample_position(outside_centroid, 1.0)
         .expect("sample outside");
@@ -117,7 +117,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
     // Outside-the-dirty-rect sample is still valid.
-    let after_query = NavMeshQuery::new(Arc::new(after.clone()));
+    let after_query = NavMeshQuery3D::new(Arc::new(after.clone()));
     let outside_hit_after = after_query
         .sample_position(outside_centroid, 1.0)
         .expect("outside still walkable after rebake");
@@ -139,7 +139,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
 
 #[test]
 fn rebake_keeps_seam_neighbor_links_valid() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 20.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -154,7 +154,7 @@ fn rebake_keeps_seam_neighbor_links_valid() {
 
 #[test]
 fn rebake_preserves_cluster_index() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 30.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -178,7 +178,7 @@ fn rebake_preserves_cluster_index() {
 
 #[test]
 fn rebake_pathfinding_round_trip_across_seam() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 30.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -193,7 +193,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
     // navmesh.
     let start = Vec3::new(2.0, 0.0, 15.0);
     let goal = Vec3::new(25.0, 0.0, 15.0);
-    let query = NavMeshQuery::new(Arc::new(after.clone()));
+    let query = NavMeshQuery3D::new(Arc::new(after.clone()));
     let path = query.find_path(start, goal);
     assert!(
         !path.is_empty(),
@@ -219,7 +219,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
 
 #[test]
 fn rebake_with_larger_than_input_aabb_falls_back_to_full_bake() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 5.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -238,7 +238,7 @@ fn rebake_with_larger_than_input_aabb_falls_back_to_full_bake() {
 
 #[test]
 fn rebake_with_empty_aabb_returns_existing_unchanged() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -253,7 +253,7 @@ fn rebake_with_empty_aabb_returns_existing_unchanged() {
 
 #[test]
 fn rebake_with_zero_volume_aabb_returns_existing_unchanged() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -267,7 +267,7 @@ fn rebake_with_zero_volume_aabb_returns_existing_unchanged() {
 
 #[test]
 fn rebake_result_anav_round_trip() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 15.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -292,7 +292,7 @@ fn rebake_result_anav_round_trip() {
 /// Walk every active polygon edge in `mesh`. For each edge, assert that
 /// either the slot is `SENTINEL` (border edge) or the neighbor polygon
 /// has a matching edge pointing back to this polygon.
-fn assert_valid_neighbor_graph(mesh: &acacia_navigation_core::NavMesh) {
+fn assert_valid_neighbor_graph(mesh: &acacia_navigation_core::NavMesh3D) {
     let polygons = mesh.polygons();
     for (pi, poly) in polygons.iter().enumerate() {
         let n = poly.vertex_count as usize;

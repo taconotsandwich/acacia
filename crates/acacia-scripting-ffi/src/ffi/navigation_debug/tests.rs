@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{
     NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavigationWorld,
 };
@@ -10,7 +10,7 @@ use glam::Vec3;
 
 use super::*;
 
-fn simple_navmesh() -> NavMesh {
+fn simple_navmesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -23,7 +23,7 @@ fn simple_navmesh() -> NavMesh {
     let polys = vec![poly];
     let areas = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

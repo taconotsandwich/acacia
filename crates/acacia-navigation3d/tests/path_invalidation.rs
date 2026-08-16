@@ -6,7 +6,7 @@ use acacia_app::{App, Time};
 use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation3d::{
     NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld, ObstacleVolume,
 };
@@ -14,7 +14,7 @@ use glam::{Quat, Vec2, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_quad_grid(n: usize) -> NavMesh {
+fn flat_quad_grid(n: usize) -> NavMesh3D {
     let cols = n + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
     for r in 0..cols {
@@ -55,7 +55,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
@@ -110,11 +110,11 @@ fn tick(app: &mut App, ticks: usize) {
 fn navmesh_generation_bumps_on_load() {
     let mut nav = NavigationWorld::new();
     assert_eq!(nav.navmesh_generation(0), 0);
-    nav.load_navmesh(0, NavMesh::new(0));
+    nav.load_navmesh(0, NavMesh3D::new(0));
     let g1 = nav.navmesh_generation(0);
     assert!(g1 > 0, "load should bump generation");
 
-    nav.load_navmesh(0, NavMesh::new(0));
+    nav.load_navmesh(0, NavMesh3D::new(0));
     assert!(
         nav.navmesh_generation(0) > g1,
         "second load should bump again"

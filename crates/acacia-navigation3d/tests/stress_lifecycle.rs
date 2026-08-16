@@ -12,9 +12,9 @@ use acacia_core::Entity;
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
 use acacia_navigation3d::bake::{BakeSurface, NavMeshBakeSettings};
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation3d::{
-    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder, NavigationPlugin3D, NavigationWorld,
+    AgentType, NavBvh, NavMeshAgent3D, NavMeshBuilder3D, NavigationPlugin3D, NavigationWorld,
     RvoSimulation,
 };
 use glam::{Quat, Vec3};
@@ -25,7 +25,7 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -72,7 +72,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
             area_ids.push(AREA_WALKABLE);
         }
     }
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -161,7 +161,7 @@ fn tick(app: &mut App, ticks: usize) {
 
 #[test]
 fn drop_bake_handle_mid_bake_does_not_panic() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
@@ -216,7 +216,7 @@ fn multiple_async_path_queries_in_parallel_all_resolve() {
 
 #[test]
 fn bake_async_during_query_operations_does_not_deadlock() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
@@ -248,7 +248,7 @@ fn bake_async_during_query_operations_does_not_deadlock() {
 fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
     // Build a navmesh, wrap it in an Arc, run queries concurrently from
     // multiple threads. This verifies the read path is genuinely lock-free
-    // (NavMesh fields are immutable; only the area_costs table differs per
+    // (NavMesh3D fields are immutable; only the area_costs table differs per
     // query).
     let mesh = Arc::new(flat_grid_navmesh(10, 10));
     let barrier = Arc::new(Barrier::new(4));
@@ -258,7 +258,7 @@ fn shared_arc_navmesh_concurrent_queries_no_deadlock() {
         let barrier = barrier.clone();
         handles.push(thread::spawn(move || {
             barrier.wait();
-            let query = acacia_navigation3d::query::NavMeshQuery::new(mesh);
+            let query = acacia_navigation3d::query::NavMeshQuery3D::new(mesh);
             for _ in 0..20 {
                 let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(8.5, 0.0, 8.5));
                 assert!(!path.waypoints().is_empty());

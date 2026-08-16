@@ -1,8 +1,8 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use acacia_navigation_core::{
-    navmesh::{NavMesh, NavMeshPolygon},
-    query::NavMeshQuery,
+    navmesh::{NavMesh3D, NavMeshPolygon},
+    query::NavMeshQuery3D,
     NavBvh,
 };
 use glam::Vec3;
@@ -144,8 +144,8 @@ impl RouteFilter {
 }
 
 pub(in crate::scenario) fn observe_public_query(
-    mesh: &NavMesh,
-    query: &mut NavMeshQuery,
+    mesh: &NavMesh3D,
+    query: &mut NavMeshQuery3D,
 ) -> Result<NavigationObservation, String> {
     query.set_area_cost(BLOCKED_AREA, 0.0);
     query.set_area_cost(DIRECT_AREA, DIRECT_COST);
@@ -179,7 +179,7 @@ pub(in crate::scenario) fn observe_public_query(
     })
 }
 
-pub(in crate::scenario) fn qualify_reviewed_graph(mesh: &NavMesh) -> Result<(), String> {
+pub(in crate::scenario) fn qualify_reviewed_graph(mesh: &NavMesh3D) -> Result<(), String> {
     for (area, cost) in [
         (DIRECT_AREA, DIRECT_COST),
         (DETOUR_AREA, DETOUR_COST),
@@ -223,14 +223,14 @@ pub(in crate::scenario) fn qualify_reviewed_graph(mesh: &NavMesh) -> Result<(), 
     Ok(())
 }
 
-fn independent_endpoints(mesh: &NavMesh) -> Result<(u32, u32), String> {
+fn independent_endpoints(mesh: &NavMesh3D) -> Result<(u32, u32), String> {
     Ok((
         independently_containing_polygon(mesh, START)?,
         independently_containing_polygon(mesh, GOAL)?,
     ))
 }
 
-fn independently_containing_polygon(mesh: &NavMesh, point: Vec3) -> Result<u32, String> {
+fn independently_containing_polygon(mesh: &NavMesh3D, point: Vec3) -> Result<u32, String> {
     let candidates = mesh
         .polygons()
         .iter()
@@ -249,7 +249,7 @@ fn independently_containing_polygon(mesh: &NavMesh, point: Vec3) -> Result<u32, 
     }
 }
 
-fn polygon_contains_xz(mesh: &NavMesh, polygon: &NavMeshPolygon, point: Vec3) -> bool {
+fn polygon_contains_xz(mesh: &NavMesh3D, polygon: &NavMeshPolygon, point: Vec3) -> bool {
     if polygon.vertex_count != 3 {
         return false;
     }
@@ -271,7 +271,7 @@ fn cross_xz(a: Vec3, b: Vec3, point: Vec3) -> f32 {
 }
 
 fn independent_dijkstra(
-    mesh: &NavMesh,
+    mesh: &NavMesh3D,
     start_polygon: u32,
     goal_polygon: u32,
     filter: RouteFilter,
@@ -338,7 +338,7 @@ fn reconstruct_corridor(
     corridor
 }
 
-fn oracle_position(mesh: &NavMesh, polygon: u32, start_polygon: u32, goal_polygon: u32) -> Vec3 {
+fn oracle_position(mesh: &NavMesh3D, polygon: u32, start_polygon: u32, goal_polygon: u32) -> Vec3 {
     if polygon == start_polygon {
         return START;
     }
@@ -375,7 +375,7 @@ fn reviewed_area_cost(area: u8) -> f32 {
     }
 }
 
-fn corridor_route(mesh: &NavMesh, corridor: &[u32]) -> Route {
+fn corridor_route(mesh: &NavMesh3D, corridor: &[u32]) -> Route {
     if corridor
         .iter()
         .any(|polygon| mesh.polygons()[*polygon as usize].area == DETOUR_AREA)
@@ -394,7 +394,7 @@ fn waypoint_route(waypoints: &[Vec3]) -> Route {
     }
 }
 
-pub(in crate::scenario) fn reviewed_two_route_mesh() -> NavMesh {
+pub(in crate::scenario) fn reviewed_two_route_mesh() -> NavMesh3D {
     let columns = WIDTH + 1;
     let rows = DEPTH + 1;
     let vertices = (0..rows)
@@ -410,7 +410,7 @@ pub(in crate::scenario) fn reviewed_two_route_mesh() -> NavMesh {
         }
     }
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polygons, area_ids, bvh);
     mesh
 }

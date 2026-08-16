@@ -73,7 +73,7 @@ fn polygon_aabb_matches_bounds() {
 
 /// Build a flat NxN grid of quads on the XZ plane, each cell 1m square.
 /// Used by carving tests for predictable removal patterns.
-fn flat_quad_grid(n: usize) -> NavMesh {
+fn flat_quad_grid(n: usize) -> NavMesh3D {
     // Vertices: (n+1) x (n+1) grid.
     let cols = n + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
@@ -118,7 +118,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
         }
     }
     let area_ids = vec![crate::area::AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

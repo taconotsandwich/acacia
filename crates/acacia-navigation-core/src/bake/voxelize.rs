@@ -150,7 +150,7 @@ pub(crate) fn voxelize(
     bmax: Vec3,
 ) -> (Heightfield, CompactHeightfield) {
     // Both granularities are validated as positive and finite by
-    // `NavMeshBuilder::bake` before reaching the voxelizer; no clamping
+    // `NavMeshBuilder3D::bake` before reaching the voxelizer; no clamping
     // required here.
     let cs = settings.cell_size;
     let ch = settings.cell_height;

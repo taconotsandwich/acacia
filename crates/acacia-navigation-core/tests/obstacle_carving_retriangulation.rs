@@ -19,14 +19,14 @@
 //!   than the original grid cell edges.
 
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 /// Build a flat `n` x `n` quad grid on the XZ plane with each cell 1m
 /// square. Identical to the helper used in the other obstacle-carving
 /// tests; duplicated here so this file can be read independently.
-fn flat_quad_grid(n: usize) -> NavMesh {
+fn flat_quad_grid(n: usize) -> NavMesh3D {
     let cols = n + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
     for r in 0..cols {
@@ -66,7 +66,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -74,7 +74,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
 
 /// Build a single big quad covering `[0..size, 0, 0..size]`. Used to
 /// exercise the case where the base mesh has one polygon.
-fn single_big_quad(size: f32) -> NavMesh {
+fn single_big_quad(size: f32) -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(size, 0.0, 0.0),
@@ -94,7 +94,7 @@ fn single_big_quad(size: f32) -> NavMesh {
     };
     let polys = vec![poly];
     let area_ids = vec![AREA_WALKABLE];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

@@ -30,7 +30,7 @@ use hashbrown::HashMap;
 use super::astar;
 use super::Corridor;
 use crate::area::MAX_AREAS;
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
+use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
 
 /// Identifier for an abstract A* node. Mapped at runtime to one of the
 /// virtual start, virtual goal, or a real portal index.
@@ -45,7 +45,7 @@ enum AbstractNode {
 /// Top-level hierarchical pathfinder. Returns a polygon corridor that the
 /// funnel can consume.
 pub(crate) fn find_corridor(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_poly: u32,
     start_pos: Vec3,
@@ -62,7 +62,7 @@ pub(crate) fn find_corridor(
         return Corridor::default();
     }
     // Hand-authored test meshes may not have been routed through the cluster
-    // pass yet (e.g. raw `NavMesh::new(0)` with polygons inserted directly).
+    // pass yet (e.g. raw `NavMesh3D::new(0)` with polygons inserted directly).
     // Fall back to flat A* so we still return a sensible corridor.
     if navmesh.cluster_count() == 0 || navmesh.cluster_ids().is_empty() {
         return astar::find_corridor(
@@ -121,7 +121,7 @@ pub(crate) fn find_corridor(
 /// between portal anchors -- admissible for the heuristic because the
 /// straight-line distance cannot exceed the actual refined-path distance.
 fn abstract_search(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_cluster: ClusterId,
     start_pos: Vec3,
@@ -240,7 +240,7 @@ fn abstract_search(
 /// Compute the index of `portal` inside `navmesh.cluster_portals()`. Portals
 /// are stored in the navmesh as a flat slice; we recover the index by pointer
 /// arithmetic since the slice is contiguous.
-fn portal_index(navmesh: &NavMesh, portal: &ClusterPortal) -> u32 {
+fn portal_index(navmesh: &NavMesh3D, portal: &ClusterPortal) -> u32 {
     let base = navmesh.cluster_portals().as_ptr();
     let here = portal as *const ClusterPortal;
     // SAFETY: `portal` was obtained by indexing into `navmesh.cluster_portals()`
@@ -292,7 +292,7 @@ fn reconstruct(came_from: &HashMap<AbstractNode, AbstractNode>, goal: AbstractNo
 /// consecutive polygon ids (segments share their endpoint with the next
 /// segment's start) and return the concatenated corridor.
 fn refine_corridor(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_poly: u32,
     start_pos: Vec3,
@@ -395,7 +395,7 @@ fn append_segment(combined: &mut Vec<u32>, total_cost: &mut f32, segment: &Corri
 /// Flat A* restricted to polygons inside `cluster`. Other clusters are treated
 /// as impassable during expansion so the corridor cannot leak out.
 fn restricted_a_star(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     cluster: ClusterId,
     start_poly: u32,

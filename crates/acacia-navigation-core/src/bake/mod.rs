@@ -37,7 +37,7 @@ use thiserror::Error;
 
 use crate::agent_type::AgentType;
 use crate::bvh::NavBvh;
-use crate::navmesh::NavMesh;
+use crate::navmesh::NavMesh3D;
 use crate::obstacle::ObstacleShape3D;
 use crate::off_mesh_link::OffMeshLink;
 
@@ -166,7 +166,7 @@ pub enum BakeError {
     #[error("degenerate input geometry: {0}")]
     DegenerateInput(String),
     /// Caller-supplied bake settings were rejected (e.g. non-positive
-    /// `tile_size` for [`NavMeshBuilder::bake_tiled`]).
+    /// `tile_size` for [`NavMeshBuilder3D::bake_tiled`]).
     #[error("invalid bake settings: {reason}")]
     InvalidSettings {
         /// Human-readable explanation of which setting was rejected.
@@ -181,7 +181,7 @@ pub enum BakeError {
 ///
 /// The wrap-and-split bake pipeline first bakes the full mesh via the
 /// existing pipeline, then partitions the result into tile-sized fragments
-/// (via [`NavMeshTile::from_navmesh`]) and serializes each fragment to ATIL
+/// (via [`NavMeshTile3D::from_navmesh`]) and serializes each fragment to ATIL
 /// bytes that any [`crate::tiled::TiledNavMesh::load_tile_from_bytes`] caller
 /// can consume directly. Empty tiles (no polygons after partition) are
 /// elided so callers don't have to filter them.
@@ -195,7 +195,7 @@ pub struct TiledBakeOutput {
     pub tile_size: f32,
 }
 
-/// Handle returned by [`NavMeshBuilder::bake_async`]. Polled for completion.
+/// Handle returned by [`NavMeshBuilder3D::bake_async`]. Polled for completion.
 ///
 /// Internally a `flume::bounded(1)` receiver populated by the worker thread.
 /// A cached "ready" slot is used when the caller has already taken the
@@ -206,21 +206,21 @@ pub struct BakeHandle {
 
 enum BakeHandleState {
     /// Result already available (synchronous fast path or post-take).
-    Ready(Option<Box<Result<NavMesh, BakeError>>>),
+    Ready(Option<Box<Result<NavMesh3D, BakeError>>>),
     /// Background worker pending; channel resolves to the final result.
-    Pending(flume::Receiver<Result<NavMesh, BakeError>>),
+    Pending(flume::Receiver<Result<NavMesh3D, BakeError>>),
 }
 
 impl BakeHandle {
     /// Construct a handle whose result is immediately available.
-    pub(crate) fn ready(result: Result<NavMesh, BakeError>) -> Self {
+    pub(crate) fn ready(result: Result<NavMesh3D, BakeError>) -> Self {
         Self {
             state: BakeHandleState::Ready(Some(Box::new(result))),
         }
     }
 
     /// Construct a handle backed by a worker receiver.
-    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh, BakeError>>) -> Self {
+    pub(crate) fn from_receiver(rx: flume::Receiver<Result<NavMesh3D, BakeError>>) -> Self {
         Self {
             state: BakeHandleState::Pending(rx),
         }
@@ -237,7 +237,7 @@ impl BakeHandle {
 
     /// Take the result if it is ready. Returns `None` while the handle is
     /// still pending or has already been consumed.
-    pub fn try_take(&mut self) -> Option<Result<NavMesh, BakeError>> {
+    pub fn try_take(&mut self) -> Option<Result<NavMesh3D, BakeError>> {
         match &mut self.state {
             BakeHandleState::Ready(slot) => slot.take().map(|result| *result),
             BakeHandleState::Pending(rx) => match rx.try_recv() {
@@ -257,7 +257,7 @@ impl BakeHandle {
     }
 
     /// Block until the result is available, then consume it.
-    pub fn wait(mut self) -> Result<NavMesh, BakeError> {
+    pub fn wait(mut self) -> Result<NavMesh3D, BakeError> {
         match std::mem::replace(&mut self.state, BakeHandleState::Ready(None)) {
             BakeHandleState::Ready(slot) => slot.map(|result| *result).unwrap_or_else(|| {
                 Err(BakeError::InternalError(
@@ -273,14 +273,14 @@ impl BakeHandle {
     }
 }
 
-/// Collects scene geometry and bake settings, produces a [`NavMesh`].
+/// Collects scene geometry and bake settings, produces a [`NavMesh3D`].
 ///
 /// The optional [`Self::with_progress_callback`] hook is invoked once at
 /// the start of each pipeline stage and once with [`BakeStage::Complete`]
 /// when the bake finishes successfully. Wrapped in `Arc` so the builder
 /// remains `Clone` (the async path clones it onto a worker thread).
 #[derive(Clone, Default)]
-pub struct NavMeshBuilder {
+pub struct NavMeshBuilder3D {
     pub(crate) surfaces: Vec<BakeSurface>,
     pub(crate) obstacles: Vec<BakeObstacle>,
     pub(crate) off_mesh_links: Vec<OffMeshLink>,
@@ -288,9 +288,9 @@ pub struct NavMeshBuilder {
     pub(crate) progress: Option<std::sync::Arc<BakeProgressCallback>>,
 }
 
-impl std::fmt::Debug for NavMeshBuilder {
+impl std::fmt::Debug for NavMeshBuilder3D {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("NavMeshBuilder")
+        f.debug_struct("NavMeshBuilder3D")
             .field("surfaces", &self.surfaces)
             .field("obstacles", &self.obstacles)
             .field("off_mesh_links", &self.off_mesh_links)
@@ -300,7 +300,7 @@ impl std::fmt::Debug for NavMeshBuilder {
     }
 }
 
-impl NavMeshBuilder {
+impl NavMeshBuilder3D {
     /// Construct an empty builder.
     pub fn new() -> Self {
         Self::default()
@@ -365,12 +365,12 @@ impl NavMeshBuilder {
     ///
     /// Runs the five-stage Recast pipeline (voxelize -> regions -> contours
     /// -> polygons -> detail), then builds the [`NavBvh`] spatial index and
-    /// returns a [`NavMesh`] ready for queries.
+    /// returns a [`NavMesh3D`] ready for queries.
     pub fn bake(
         &self,
         agent_type: &AgentType,
         settings: &NavMeshBakeSettings,
-    ) -> Result<NavMesh, BakeError> {
+    ) -> Result<NavMesh3D, BakeError> {
         if self.surfaces.is_empty() {
             return Err(BakeError::NoGeometry);
         }
@@ -443,9 +443,9 @@ impl NavMeshBuilder {
         self.report_progress(BakeStage::DetailMesh);
         let detail_mesh = detail::build_detail_mesh(&poly_mesh, &heightfield, settings);
 
-        // Assemble final NavMesh.
+        // Assemble final NavMesh3D.
         let bvh = NavBvh::build(&poly_mesh.polygons, &poly_mesh.vertices);
-        let navmesh = NavMesh::from_baked(
+        let navmesh = NavMesh3D::from_baked(
             agent_type.id,
             poly_mesh.vertices,
             poly_mesh.polygons,
@@ -474,7 +474,7 @@ impl NavMeshBuilder {
         &self,
         agent_types: &[AgentType],
         settings: &NavMeshBakeSettings,
-    ) -> Vec<(u32, Result<NavMesh, BakeError>)> {
+    ) -> Vec<(u32, Result<NavMesh3D, BakeError>)> {
         let mut out = Vec::with_capacity(agent_types.len());
         for agent_type in agent_types {
             let result = self.bake(agent_type, settings);
@@ -484,8 +484,8 @@ impl NavMeshBuilder {
     }
 
     /// Tile-aware bake using the wrap-and-split approach: bake the full
-    /// mesh via [`Self::bake`], then partition the resulting [`NavMesh`]
-    /// into per-tile [`crate::tiled::NavMeshTile`] fragments and serialize
+    /// mesh via [`Self::bake`], then partition the resulting [`NavMesh3D`]
+    /// into per-tile [`crate::tiled::NavMeshTile3D`] fragments and serialize
     /// each fragment to its own ATIL envelope.
     ///
     /// Wrap-and-split keeps the Recast region-building pass on the full
@@ -508,7 +508,7 @@ impl NavMeshBuilder {
         settings: &NavMeshBakeSettings,
     ) -> Result<TiledBakeOutput, BakeError> {
         use crate::pathfind::astar::polygon_centroid;
-        use crate::tiled::{write_tile, NavMeshTile, TileCoord};
+        use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
         if !tile_size.is_finite() || tile_size <= 0.0 {
             return Err(BakeError::InvalidSettings {
                 reason: format!("tile_size must be positive and finite, got {}", tile_size),
@@ -534,7 +534,7 @@ impl NavMeshBuilder {
 
         // Compute the set of tile coordinates that actually have polygons by
         // bucketing each polygon's centroid into a tile. This matches
-        // `NavMeshTile::from_navmesh`'s "polygon belongs to whichever tile
+        // `NavMeshTile3D::from_navmesh`'s "polygon belongs to whichever tile
         // its centroid lies in" rule, so we only emit tiles that will be
         // non-empty after partition. No AABB walk / EPSILON dodge needed:
         // polygon membership drives tile emission directly.
@@ -555,7 +555,7 @@ impl NavMeshBuilder {
         }
 
         for coord in coords {
-            let tile = NavMeshTile::from_navmesh(&full_mesh, coord, tile_size);
+            let tile = NavMeshTile3D::from_navmesh(&full_mesh, coord, tile_size);
             if tile.polygon_count() == 0 {
                 // Defensive: the centroid-bucketing above is exact, so this
                 // path should not trip in practice. Keep the guard so a
@@ -584,7 +584,7 @@ impl NavMeshBuilder {
         let builder = self.clone();
         let agent = agent_type.clone();
         let settings = settings.clone();
-        let (tx, rx) = flume::bounded::<Result<NavMesh, BakeError>>(1);
+        let (tx, rx) = flume::bounded::<Result<NavMesh3D, BakeError>>(1);
         std::thread::spawn(move || {
             let result = builder.bake(&agent, &settings);
             let _ = tx.send(result);

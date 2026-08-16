@@ -52,7 +52,7 @@ use glam::Vec3;
 use thiserror::Error;
 
 use crate::bvh::{NavBvh, NavBvhNode};
-use crate::navmesh::{ClusterPortal, NavMesh, NavMeshPolygon};
+use crate::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon};
 use crate::off_mesh_link::OffMeshLink;
 
 /// File magic identifying an ANAV blob.
@@ -95,8 +95,8 @@ pub enum NavMeshDeserializeError {
     MalformedBody(String),
 }
 
-/// Serialize a [`NavMesh`] to its binary ANAV representation.
-pub fn write_navmesh(navmesh: &NavMesh) -> Vec<u8> {
+/// Serialize a [`NavMesh3D`] to its binary ANAV representation.
+pub fn write_navmesh(navmesh: &NavMesh3D) -> Vec<u8> {
     let mut buf = Vec::new();
     write_header(&mut buf, navmesh);
     write_vertices(&mut buf, navmesh.vertices());
@@ -110,8 +110,8 @@ pub fn write_navmesh(navmesh: &NavMesh) -> Vec<u8> {
     buf
 }
 
-/// Deserialize a [`NavMesh`] from a binary ANAV blob.
-pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
+/// Deserialize a [`NavMesh3D`] from a binary ANAV blob.
+pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> {
     if bytes.len() < HEADER_SIZE {
         return Err(NavMeshDeserializeError::TruncatedHeader);
     }
@@ -178,7 +178,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
 
     cursor.finish()?;
 
-    Ok(NavMesh {
+    Ok(NavMesh3D {
         vertices,
         polygons,
         detail_vertices,
@@ -197,7 +197,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh, NavMeshDeserializeError> {
 
 // ----- writers ----------------------------------------------------------
 
-fn write_header(buf: &mut Vec<u8>, navmesh: &NavMesh) {
+fn write_header(buf: &mut Vec<u8>, navmesh: &NavMesh3D) {
     buf.extend_from_slice(&MAGIC);
     buf.extend_from_slice(&NAVIGATION_MESH_V1.to_le_bytes());
     buf.extend_from_slice(&navmesh.agent_type_id().to_le_bytes());
@@ -264,7 +264,7 @@ fn write_bvh(buf: &mut Vec<u8>, bvh: &NavBvh) {
     }
 }
 
-fn write_clusters(buf: &mut Vec<u8>, navmesh: &NavMesh) {
+fn write_clusters(buf: &mut Vec<u8>, navmesh: &NavMesh3D) {
     buf.extend_from_slice(&navmesh.cluster_count.to_le_bytes());
     buf.extend_from_slice(&(navmesh.cluster_ids.len() as u32).to_le_bytes());
     for &c in &navmesh.cluster_ids {
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn header_size_matches_constant() {
-        let navmesh = NavMesh::new(0);
+        let navmesh = NavMesh3D::new(0);
         let buf = write_navmesh(&navmesh);
         // Empty navmesh body is HEADER + 4 (detail_tri_count) + 4 (area_ids_len)
         // + 4 (bvh_count) = HEADER + 12. The header must be the first HEADER_SIZE

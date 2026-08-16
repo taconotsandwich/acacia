@@ -2,11 +2,11 @@ use glam::Vec3;
 use hashbrown::{HashMap, HashSet};
 
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::off_mesh_link::OffMeshLink;
 use crate::pathfind::astar::polygon_centroid;
 
-use super::{NavMeshTile, TileCoord, TilePortal};
+use super::{NavMeshTile3D, TileCoord, TilePortal};
 
 // =========================================================================
 // from_navmesh splitter + portal extraction
@@ -17,16 +17,16 @@ use super::{NavMeshTile, TileCoord, TilePortal};
 /// boundary are kept on whichever side their centroid sits, with the
 /// boundary edge classified as a portal.
 pub(super) fn partition_navmesh_into_tile(
-    source: &NavMesh,
+    source: &NavMesh3D,
     coord: TileCoord,
     tile_size: f32,
     tile_aabb: (Vec3, Vec3),
-) -> NavMeshTile {
+) -> NavMeshTile3D {
     let polygons = source.polygons();
     let vertices = source.vertices();
     if polygons.is_empty() {
-        return NavMeshTile {
-            mesh: NavMesh::new(source.agent_type_id()),
+        return NavMeshTile3D {
+            mesh: NavMesh3D::new(source.agent_type_id()),
             coord,
             tile_aabb,
             portals: Vec::new(),
@@ -124,9 +124,9 @@ pub(super) fn partition_navmesh_into_tile(
         }
     }
 
-    // Build the per-tile BVH and assemble a fresh NavMesh.
+    // Build the per-tile BVH and assemble a fresh NavMesh3D.
     let bvh = NavBvh::build(&new_polygons, &new_vertices);
-    let mesh = NavMesh::from_baked(
+    let mesh = NavMesh3D::from_baked(
         source.agent_type_id(),
         new_vertices,
         new_polygons,
@@ -138,7 +138,7 @@ pub(super) fn partition_navmesh_into_tile(
         tile_aabb,
     );
 
-    NavMeshTile {
+    NavMeshTile3D {
         mesh,
         coord,
         tile_aabb,

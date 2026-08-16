@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn bake_with_zero_volume_bounds_returns_error() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings {
         bounds: Some((Vec3::ZERO, Vec3::ZERO)),
@@ -27,7 +27,7 @@ fn bake_with_zero_volume_bounds_returns_error() {
 
 #[test]
 fn bake_with_cell_size_zero_does_not_panic() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings {
         cell_size: 0.0,
@@ -45,7 +45,7 @@ fn bake_with_cell_size_zero_does_not_panic() {
 
 #[test]
 fn bake_with_negative_cell_size_does_not_panic() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings {
         cell_size: -0.5,
@@ -66,7 +66,7 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
     // Same shape as `bake_with_cell_size_zero_does_not_panic` but on a tiny
     // surface; both now short-circuit via DegenerateInput so the surface
     // size doesn't actually matter, only the rejection contract.
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(-0.05, 0.0, -0.05),
@@ -92,7 +92,7 @@ fn bake_with_zero_cell_size_on_tiny_surface_does_not_panic() {
 
 #[test]
 fn bake_with_nan_cell_size_returns_degenerate_input() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings {
         cell_size: f32::NAN,
@@ -110,7 +110,7 @@ fn bake_with_nan_cell_size_returns_degenerate_input() {
 
 #[test]
 fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![Vec3::ZERO, Vec3::ZERO, Vec3::ZERO],
         indices: vec![0, 1, 2],
@@ -127,7 +127,7 @@ fn bake_with_degenerate_zero_area_triangle_skips_or_errors() {
 
 #[test]
 fn bake_with_nan_vertex_returns_degenerate_input_error() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(0.0, 0.0, 0.0),
@@ -148,7 +148,7 @@ fn bake_with_nan_vertex_returns_degenerate_input_error() {
 
 #[test]
 fn bake_with_inf_vertex_returns_degenerate_input_error() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(0.0, 0.0, 0.0),
@@ -169,7 +169,7 @@ fn bake_with_inf_vertex_returns_degenerate_input_error() {
 
 #[test]
 fn bake_with_no_surfaces_returns_no_geometry() {
-    let builder = NavMeshBuilder::new();
+    let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
     match builder.bake(&agent, &settings) {
@@ -186,7 +186,7 @@ fn bake_with_backward_facing_triangles_produces_no_walkable_area() {
     // gives -Y by the right-hand rule. With the default one-sided slope
     // filter the bake must reject these spans, producing zero walkable
     // polygons.
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(-2.0, 0.0, -2.0),
@@ -216,7 +216,7 @@ fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
     // Same downward-facing fixture as the one-sided test above, but with the
     // Enabling `two_sided_surfaces` makes the slope filter
     // accepts either orientation so the quad becomes walkable again.
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(-2.0, 0.0, -2.0),
@@ -243,7 +243,7 @@ fn bake_with_backward_facing_triangles_walkable_when_two_sided_enabled() {
 
 #[test]
 fn bake_with_overlapping_coplanar_surfaces_does_not_panic() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     builder.add_surface(flat_quad_surface()); // identical to the first
     let agent = AgentType::default();
@@ -253,7 +253,7 @@ fn bake_with_overlapping_coplanar_surfaces_does_not_panic() {
 
 #[test]
 fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
@@ -273,7 +273,7 @@ fn bake_with_obstacle_larger_than_bounds_carves_full_mesh_or_errors() {
 
 #[test]
 fn bake_with_obstacle_exactly_on_boundary_does_not_panic() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     // Surface is [-2, 2] x [-2, 2]. Place obstacle whose face exactly
     // touches the boundary at z=2.

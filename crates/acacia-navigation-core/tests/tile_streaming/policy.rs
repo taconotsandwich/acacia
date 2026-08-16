@@ -38,7 +38,7 @@ fn tick_streaming_unloads_tiles_outside_radius() {
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = NavMeshTile3D::from_navmesh(&parent_mesh, coord, TILE_SIZE);
             tiled.load_tile(coord, tile);
         }
     }

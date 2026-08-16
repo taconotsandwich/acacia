@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use crate::area::MAX_AREAS;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 use crate::pathfind::astar::polygon_centroid;
 use crate::serialize::{read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC};
@@ -48,14 +48,15 @@ pub struct TilePortal {
 
 /// A self-contained piece of the world navmesh. Stores its own vertices,
 /// polygons, per-tile BVH, and the portal records that connect it to its
-/// neighbors. Identical in internal shape to [`NavMesh`] but carries the
+/// neighbors. Identical in internal shape to [`NavMesh3D`] but carries the
 /// portal table and tile metadata.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
-pub struct NavMeshTile {
+#[serde(rename = "NavMeshTile")]
+pub struct NavMeshTile3D {
     /// The polygon mesh for this tile. Functionally equivalent to a
-    /// standalone [`NavMesh`]: it can be queried, serialized, and rebuilt
+    /// standalone [`NavMesh3D`]: it can be queried, serialized, and rebuilt
     /// independently.
-    pub(crate) mesh: NavMesh,
+    pub(crate) mesh: NavMesh3D,
     /// Tile coordinate this blob represents.
     pub(crate) coord: TileCoord,
     /// World-space AABB of the tile region (not the mesh AABB; the mesh may
@@ -66,13 +67,13 @@ pub struct NavMeshTile {
     pub(crate) portals: Vec<TilePortal>,
 }
 
-impl NavMeshTile {
+impl NavMeshTile3D {
     /// Construct an empty tile at the given coordinate covering the given
     /// world AABB. Used as the starting point for hand-authored test
     /// fixtures.
     pub fn empty(coord: TileCoord, tile_aabb: (Vec3, Vec3)) -> Self {
         Self {
-            mesh: NavMesh::new(0),
+            mesh: NavMesh3D::new(0),
             coord,
             tile_aabb,
             portals: Vec::new(),
@@ -80,8 +81,8 @@ impl NavMeshTile {
     }
 
     /// The polygon mesh for this tile. Exposed so callers can use existing
-    /// [`NavMesh`] accessors against tile contents.
-    pub fn mesh(&self) -> &NavMesh {
+    /// [`NavMesh3D`] accessors against tile contents.
+    pub fn mesh(&self) -> &NavMesh3D {
         &self.mesh
     }
 
@@ -115,7 +116,7 @@ impl NavMeshTile {
     /// Used for testing and tooling: real tile baking would feed Recast
     /// per-tile-region directly. This helper lets us bake one big mesh and
     /// then slice it.
-    pub fn from_navmesh(source: &NavMesh, coord: TileCoord, tile_size: f32) -> Self {
+    pub fn from_navmesh(source: &NavMesh3D, coord: TileCoord, tile_size: f32) -> Self {
         let tile_aabb = (
             coord.world_origin(tile_size),
             coord.world_origin(tile_size) + Vec3::new(tile_size, 0.0, tile_size),
@@ -124,7 +125,7 @@ impl NavMeshTile {
     }
 }
 
-/// Wire envelope for a tile blob. The tile's [`NavMesh`] is serialized using
+/// Wire envelope for a tile blob. The tile's [`NavMesh3D`] is serialized using
 /// the standard ANAV format; the envelope adds a small fixed-size prefix
 /// recording the tile coordinate and footprint AABB.
 ///
@@ -152,7 +153,7 @@ const TILE_MAGIC: [u8; 4] = *b"ATIL";
 const TILED_NAVIGATION_V1: u32 = 1;
 
 /// Serialize a tile to its envelope bytes.
-pub fn write_tile(tile: &NavMeshTile) -> Vec<u8> {
+pub fn write_tile(tile: &NavMeshTile3D) -> Vec<u8> {
     let mut buf: Vec<u8> = Vec::new();
     buf.extend_from_slice(&TILE_MAGIC);
     buf.extend_from_slice(&TILED_NAVIGATION_V1.to_le_bytes());
@@ -201,7 +202,7 @@ impl From<NavMeshDeserializeError> for TileDeserializeError {
 }
 
 /// Deserialize a tile from its envelope bytes.
-pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
+pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile3D, TileDeserializeError> {
     if bytes.len() < 4 + 4 + 4 + 4 + 12 + 12 + 4 + 4 {
         return Err(TileDeserializeError::Truncated);
     }
@@ -244,7 +245,7 @@ pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
     }
     let mesh = read_navmesh(mesh_slice)?;
     cursor.finish()?;
-    Ok(NavMeshTile {
+    Ok(NavMeshTile3D {
         mesh,
         coord: TileCoord {
             x: coord_x,

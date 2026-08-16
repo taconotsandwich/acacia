@@ -55,7 +55,7 @@ impl From<FfiNavMeshBakeSettings> for NavMeshBakeSettings {
 }
 
 /// Process-global slab keyed by `u64` iterator handle, each entry holding
-/// the per-tile ATIL bytes produced by a [`NavMeshBuilder::bake_tiled`]
+/// the per-tile ATIL bytes produced by a [`NavMeshBuilder3D::bake_tiled`]
 /// call. Entries are explicitly destroyed via
 /// [`acacia_nav_bake_tiled_destroy`]; failure to destroy leaks the slab
 /// entry until the process exits.

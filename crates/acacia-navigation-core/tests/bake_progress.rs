@@ -4,12 +4,12 @@
 
 use std::sync::{Arc, Mutex};
 
-use acacia_navigation_core::bake::{BakeStage, NavMeshBakeSettings, NavMeshBuilder};
+use acacia_navigation_core::bake::{BakeStage, NavMeshBakeSettings, NavMeshBuilder3D};
 use acacia_navigation_core::{AgentType, BakeSurface};
 use glam::Vec3;
 
-fn small_quad_builder() -> NavMeshBuilder {
-    let mut builder = NavMeshBuilder::new();
+fn small_quad_builder() -> NavMeshBuilder3D {
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(BakeSurface {
         vertices: vec![
             Vec3::new(0.0, 0.0, 0.0),

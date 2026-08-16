@@ -1,17 +1,17 @@
-//! Round-trip and rejection tests for the ANAV binary format. NavMesh fields
+//! Round-trip and rejection tests for the ANAV binary format. NavMesh3D fields
 //! are `pub(crate)` (immutable from external code), so the
-//! `roundtrip_navmesh_with_polygons` test constructs a non-empty NavMesh by
+//! `roundtrip_navmesh_with_polygons` test constructs a non-empty NavMesh3D by
 //! hand-rolling an ANAV blob whose layout matches the writer in
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::serialize::{
     read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
 };
 use glam::Vec3;
 
-fn empty_navmesh() -> NavMesh {
-    NavMesh::new(0)
+fn empty_navmesh() -> NavMesh3D {
+    NavMesh3D::new(0)
 }
 
 #[test]

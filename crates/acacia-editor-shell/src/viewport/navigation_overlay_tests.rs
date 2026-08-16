@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use acacia_ecs::{Phase, Res, ResMut, Resource};
 use acacia_navigation_core::{
-    NavBvh, NavDebugConfig, NavDebugFlags, NavMesh, NavMeshPolygon, NavigationWorld,
+    NavBvh, NavDebugConfig, NavDebugFlags, NavMesh3D, NavMeshPolygon, NavigationWorld,
 };
 use acacia_render::ImmediateDrawQueue;
 use glam::Vec3;
@@ -25,7 +25,7 @@ fn capture_navigation_queue(
     captured.triangles = queue.triangle_count();
 }
 
-fn square_navmesh() -> NavMesh {
+fn square_navmesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(-0.75, 0.0, -0.75),
         Vec3::new(0.75, 0.0, -0.75),
@@ -41,7 +41,7 @@ fn square_navmesh() -> NavMesh {
         area: 0,
     }];
     let bvh = NavBvh::build(&polygons, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polygons, vec![0], bvh);
     mesh
 }

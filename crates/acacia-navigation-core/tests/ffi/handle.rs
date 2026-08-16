@@ -64,8 +64,8 @@ fn find_path_returns_error_for_invalid_handle() {
 fn load_then_find_path_via_ffi() {
     use acacia_navigation_core::area::AREA_WALKABLE;
     use acacia_navigation_core::bvh::NavBvh;
-    use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
-    use acacia_navigation_core::tiled::{write_tile, NavMeshTile, TileCoord};
+    use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+    use acacia_navigation_core::tiled::{write_tile, NavMeshTile3D, TileCoord};
 
     // Build a single 10x10 grid mesh as one tile.
     let mut vertices: Vec<glam::Vec3> = Vec::new();
@@ -116,9 +116,9 @@ fn load_then_find_path_via_ffi() {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
-    let tile = NavMeshTile::from_navmesh(&mesh, TileCoord::new(0, 0), 10.0);
+    let tile = NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(0, 0), 10.0);
     let bytes = write_tile(&tile);
 
     let h = acacia_tiled_nav_create(10.0, 0);

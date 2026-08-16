@@ -10,7 +10,7 @@
 //! mesh is built. Re-running a BFS on the final polygon graph keeps the
 //! clustering independent of the upstream voxel partition and applies
 //! uniformly to hand-authored meshes too (e.g. through
-//! [`NavMesh::set_for_test`]).
+//! [`NavMesh3D::set_for_test`]).
 //!
 //! ## Algorithm
 //!
@@ -37,7 +37,7 @@
 use glam::Vec3;
 use hashbrown::HashMap;
 
-use crate::navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
+use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
 
 /// Target maximum cluster size in polygons. BFS stops growing a cluster once
 /// it reaches this many polygons even if more neighbors are available.
@@ -51,9 +51,9 @@ pub(crate) const MIN_CLUSTER_SIZE: usize = 32;
 
 /// Rebuild the cluster id table and portal graph on `navmesh`. Idempotent:
 /// existing cluster data is overwritten. Used both by the bake pipeline and
-/// by [`NavMesh::set_for_test`] / [`NavMesh::from_baked`] so the
+/// by [`NavMesh3D::set_for_test`] / [`NavMesh3D::from_baked`] so the
 /// hierarchical pathfinder always has a usable index.
-pub(crate) fn rebuild_clusters_and_portals(navmesh: &mut NavMesh) {
+pub(crate) fn rebuild_clusters_and_portals(navmesh: &mut NavMesh3D) {
     let n = navmesh.polygons.len();
     navmesh.cluster_ids = vec![ClusterPortal::CLUSTER_NONE; n];
     navmesh.cluster_portals.clear();
@@ -76,7 +76,7 @@ pub(crate) fn rebuild_clusters_and_portals(navmesh: &mut NavMesh) {
 
 /// Phase 1: BFS over polygon adjacency, capping each cluster at
 /// [`TARGET_CLUSTER_SIZE`] polygons. Returns the number of clusters allocated.
-fn assign_clusters(navmesh: &mut NavMesh) -> usize {
+fn assign_clusters(navmesh: &mut NavMesh3D) -> usize {
     let n = navmesh.polygons.len();
     let mut next_id: ClusterId = 0;
     let mut queue: Vec<u32> = Vec::with_capacity(TARGET_CLUSTER_SIZE);
@@ -140,7 +140,7 @@ fn assign_clusters(navmesh: &mut NavMesh) -> usize {
 /// rather than getting split apart by the BFS cap).
 ///
 /// Returns the new cluster count after compaction.
-fn merge_small_clusters(navmesh: &mut NavMesh, mut cluster_count: usize) -> usize {
+fn merge_small_clusters(navmesh: &mut NavMesh3D, mut cluster_count: usize) -> usize {
     if cluster_count <= 1 {
         return cluster_count;
     }
@@ -217,7 +217,7 @@ fn merge_small_clusters(navmesh: &mut NavMesh, mut cluster_count: usize) -> usiz
 }
 
 /// Rewrite cluster ids so the set of distinct ids is `0..k` for some `k`.
-fn compact_cluster_ids(navmesh: &mut NavMesh) {
+fn compact_cluster_ids(navmesh: &mut NavMesh3D) {
     let max_id = navmesh
         .cluster_ids
         .iter()
@@ -247,7 +247,7 @@ fn compact_cluster_ids(navmesh: &mut NavMesh) {
 /// `cluster_ids` / `cluster_count` fields. Used by hierarchical pathfinder
 /// tests that force a specific cluster partition by hand.
 #[cfg(test)]
-pub(crate) fn rebuild_portal_graph_for_test(navmesh: &mut NavMesh) {
+pub(crate) fn rebuild_portal_graph_for_test(navmesh: &mut NavMesh3D) {
     navmesh.cluster_portals.clear();
     navmesh.cluster_portal_offsets = vec![0];
     if navmesh.cluster_count == 0 {
@@ -259,7 +259,7 @@ pub(crate) fn rebuild_portal_graph_for_test(navmesh: &mut NavMesh) {
 /// Phase 3: scan polygon adjacency, emit one directed portal record per
 /// boundary edge (both directions). The midpoint is computed from the shared
 /// edge vertices and used as the portal anchor.
-fn build_portal_graph(navmesh: &mut NavMesh) {
+fn build_portal_graph(navmesh: &mut NavMesh3D) {
     let n = navmesh.polygons.len();
     let cluster_count = navmesh.cluster_count as usize;
     let mut bucket: Vec<Vec<ClusterPortal>> = vec![Vec::new(); cluster_count];
@@ -345,7 +345,7 @@ mod tests {
     /// Two triangles sharing an edge produce one cluster and no portals.
     #[test]
     fn two_polys_share_cluster_no_portals() {
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vec![
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
@@ -373,7 +373,7 @@ mod tests {
     /// share no edges.
     #[test]
     fn disconnected_polys_get_separate_clusters() {
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vec![
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
@@ -417,7 +417,7 @@ mod tests {
     /// portal in each direction.
     #[test]
     fn forced_two_cluster_partition_emits_portals_both_ways() {
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vec![
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),

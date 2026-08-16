@@ -10,7 +10,7 @@ use crate::config::NavigationConfig;
 use crate::resources::NavigationWorld;
 
 /// Push the project-level area costs from [`NavigationConfig`] into every
-/// [`crate::query::NavMeshQuery`] managed by [`NavigationWorld`]. Idempotent:
+/// [`crate::query::NavMeshQuery3D`] managed by [`NavigationWorld`]. Idempotent:
 /// the navigation world records the applied costs so re-running this system
 /// (or re-loading a navmesh) keeps them in sync.
 pub fn apply_config_area_costs_system(
@@ -28,12 +28,12 @@ pub fn apply_config_area_costs_system(
 mod tests {
     use super::*;
     use crate::area::NavMeshArea;
-    use crate::navmesh::NavMesh;
+    use crate::navmesh::NavMesh3D;
 
     #[test]
     fn apply_area_costs_propagates_to_loaded_queries() {
         let mut nav = NavigationWorld::new();
-        nav.load_navmesh(0, NavMesh::new(0));
+        nav.load_navmesh(0, NavMesh3D::new(0));
         let cfg = NavigationConfig {
             areas: vec![NavMeshArea {
                 index: 5,
@@ -60,7 +60,7 @@ mod tests {
         };
         nav.apply_area_costs(&cfg);
         // Load happens AFTER apply: the new query should inherit.
-        nav.load_navmesh(7, NavMesh::new(7));
+        nav.load_navmesh(7, NavMesh3D::new(7));
         let q = nav.get_query(7).expect("query for type 7");
         assert!((q.area_cost(5) - 0.25).abs() < 1e-6);
     }

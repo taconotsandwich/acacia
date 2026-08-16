@@ -1,4 +1,4 @@
-/// A collection of [`NavMeshTile`] entries addressed by [`TileCoord`], plus a
+/// A collection of [`NavMeshTile3D`] entries addressed by [`TileCoord`], plus a
 /// global tile-level BVH for AABB-to-tile lookup.
 ///
 /// Tiles can be loaded and unloaded at runtime; loaded tiles participate in
@@ -40,7 +40,7 @@ pub struct TiledNavMesh {
 /// lock while concurrent queries take a read lock.
 #[derive(Debug, Default)]
 struct TiledNavMeshInner {
-    tiles: BTreeMap<TileCoord, Arc<NavMeshTile>>,
+    tiles: BTreeMap<TileCoord, Arc<NavMeshTile3D>>,
     /// Global tile BVH. Built over the loaded tiles' world AABBs. The leaf
     /// payload is the tile coord encoded as the index in `tile_index_order`.
     tile_bvh: TileBvh,
@@ -172,10 +172,10 @@ impl TiledNavMesh {
         inner.tiles.contains_key(&coord)
     }
 
-    /// Fetch a loaded tile by coordinate. Returns an `Arc<NavMeshTile>` so
+    /// Fetch a loaded tile by coordinate. Returns an `Arc<NavMeshTile3D>` so
     /// callers can drop the lock before using the tile contents. The clone
     /// is cheap (refcount bump on the per-tile `Arc`).
-    pub fn tile(&self, coord: TileCoord) -> Option<Arc<NavMeshTile>> {
+    pub fn tile(&self, coord: TileCoord) -> Option<Arc<NavMeshTile3D>> {
         let inner = self.inner_read();
         inner.tiles.get(&coord).cloned()
     }
@@ -185,7 +185,7 @@ impl TiledNavMesh {
     /// fragments that originated from a different bake without juggling
     /// metadata. Rebuilds the global tile BVH and bumps
     /// [`generation`](Self::generation).
-    pub fn load_tile(&self, coord: TileCoord, mut tile: NavMeshTile) {
+    pub fn load_tile(&self, coord: TileCoord, mut tile: NavMeshTile3D) {
         tile.coord = coord;
         {
             let mut inner = self.inner_write();

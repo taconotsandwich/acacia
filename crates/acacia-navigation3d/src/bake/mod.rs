@@ -9,7 +9,7 @@ use crate::components::NavMeshAreaModifier;
 
 /// Collect 3D area-modifier components and append their world-space volumes
 /// to the shared builder.
-pub fn add_area_modifiers_from_world(builder: &mut NavMeshBuilder, world: &World) {
+pub fn add_area_modifiers_from_world(builder: &mut NavMeshBuilder3D, world: &World) {
     let mut collected: Vec<(NavMeshAreaModifier, Option<GlobalTransform3D>)> = Vec::new();
     world.query_each::<(&NavMeshAreaModifier, Option<&GlobalTransform3D>), ()>(
         |(modifier, transform)| {

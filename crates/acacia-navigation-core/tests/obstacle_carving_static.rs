@@ -7,12 +7,12 @@
 //! * restores the base mesh when [`NavigationWorld::clear_carved`] is called.
 
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
 /// Build a flat NxN quad grid on the XZ plane with each cell 1m square.
-fn flat_quad_grid(n: usize) -> NavMesh {
+fn flat_quad_grid(n: usize) -> NavMesh3D {
     let cols = n + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
     for r in 0..cols {
@@ -52,7 +52,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

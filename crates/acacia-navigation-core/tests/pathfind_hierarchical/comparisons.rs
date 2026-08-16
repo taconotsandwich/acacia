@@ -10,7 +10,7 @@ fn single_cluster_mesh_paths_directly() {
         "expected very few clusters on a tiny quad, got {}",
         mesh.cluster_count()
     );
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(0.1, 0.0, 0.1);
     let goal = Vec3::new(1.9, 0.0, 1.9);
     let path = query.find_path(start, goal);
@@ -33,7 +33,7 @@ fn funnel_output_matches_flat_a_star_chain() {
     // Two meshes: same geometry, but one has the cluster pass forced into 3
     // clusters and the other into 1 cluster. The funnel-smoothed waypoints
     // should match within float epsilon.
-    let mut flat_mesh = NavMesh::new(0);
+    let mut flat_mesh = NavMesh3D::new(0);
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -64,8 +64,8 @@ fn funnel_output_matches_flat_a_star_chain() {
     let mut hier_mesh = flat_mesh.clone();
     force_clusters(&mut hier_mesh, &[0, 1, 2]);
 
-    let q_flat = NavMeshQuery::new(Arc::new(flat_mesh));
-    let q_hier = NavMeshQuery::new(Arc::new(hier_mesh));
+    let q_flat = NavMeshQuery3D::new(Arc::new(flat_mesh));
+    let q_hier = NavMeshQuery3D::new(Arc::new(hier_mesh));
 
     let start = Vec3::new(0.2, 0.0, 0.2);
     let goal = Vec3::new(1.5, 0.0, 0.25);
@@ -109,8 +109,8 @@ fn hierarchical_equals_flat_on_baked_mesh_grid() {
     force_clusters(&mut flat_mesh, &one_cluster_ids);
     assert_eq!(flat_mesh.cluster_count(), 1);
 
-    let q_hier = NavMeshQuery::new(Arc::new(mesh));
-    let q_flat = NavMeshQuery::new(Arc::new(flat_mesh));
+    let q_hier = NavMeshQuery3D::new(Arc::new(mesh));
+    let q_flat = NavMeshQuery3D::new(Arc::new(flat_mesh));
 
     let mut max_delta = 0.0_f32;
     let queries = [

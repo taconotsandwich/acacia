@@ -1,13 +1,13 @@
 //! Smoke test that exercises the baking + pathfinding stack end-to-end. Bake
-//! a flat quad, then run `NavMeshQuery::find_path` between two interior
+//! a flat quad, then run `NavMeshQuery3D::find_path` between two interior
 //! points and assert the result is a complete, non-empty path. This is the
 //! phase-gate-adjacent test that proves the two halves of the navigation
 //! system integrate.
 
 use std::sync::Arc;
 
-use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::AgentType;
 use glam::Vec3;
 
@@ -24,7 +24,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings {
@@ -43,7 +43,7 @@ fn bake_flat_grid_yields_walkable_via_query() {
     let mesh = builder
         .bake(&agent, &settings)
         .expect("bake should succeed");
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let start = Vec3::new(1.5, 0.0, 1.5);
     let goal = Vec3::new(8.5, 0.0, 8.5);

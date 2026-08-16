@@ -1,19 +1,20 @@
 //! Tile-aware bake pipeline (wrap-and-split) tests. Bakes a known flat
-//! surface via `NavMeshBuilder::bake_tiled` and asserts that the per-tile
+//! surface via `NavMeshBuilder3D::bake_tiled` and asserts that the per-tile
 //! ATIL blobs are loadable, cover the full mesh, and produce equivalent
 //! pathfinding to the single-mesh bake.
 
 use std::sync::Arc;
 
 use acacia_navigation_core::bake::{
-    BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
     TiledBakeOutput,
 };
 use acacia_navigation_core::obstacle::ObstacleShape3D;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::tiled::{
-    read_tile, write_tile, NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery, PORTAL_EDGE_EPS,
+    read_tile, write_tile, NavMeshTile3D, TileCoord, TiledNavMesh, TiledNavMeshQuery,
+    PORTAL_EDGE_EPS,
 };
 use acacia_navigation_core::{AgentType, AreaModifierShape};
 use glam::{Quat, Vec3};
@@ -50,8 +51,8 @@ fn default_bake_settings() -> NavMeshBakeSettings {
     }
 }
 
-fn build_builder_with_flat_surface(size: f32) -> NavMeshBuilder {
-    let mut builder = NavMeshBuilder::new();
+fn build_builder_with_flat_surface(size: f32) -> NavMeshBuilder3D {
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(size));
     builder
 }
@@ -135,7 +136,7 @@ fn bake_tiled_portals_have_matching_endpoints() {
         .expect("tiled bake");
 
     // Decode every tile up-front so we can index endpoints across the set.
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile3D> =
         std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
@@ -204,7 +205,7 @@ fn bake_tiled_equals_manual_split() {
             let coord = TileCoord::new(x, z);
             let bytes = output.tiles.get(&coord).expect("tile must exist");
             let bake_tile = read_tile(bytes).expect("tile decode");
-            let manual_tile = NavMeshTile::from_navmesh(&full_mesh, coord, 32.0);
+            let manual_tile = NavMeshTile3D::from_navmesh(&full_mesh, coord, 32.0);
             // Compare polygon count (the polygon partition is deterministic;
             // bytes must also match because we use the same write_tile path).
             assert_eq!(
@@ -243,7 +244,7 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let settings = default_bake_settings();
 
     let full_mesh = builder.bake(&agent, &settings).expect("full bake");
-    let full_query = NavMeshQuery::new(Arc::new(full_mesh));
+    let full_query = NavMeshQuery3D::new(Arc::new(full_mesh));
 
     let output = builder
         .bake_tiled(32.0, &agent, &settings)
@@ -284,7 +285,7 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
 /// (1,0) or (0,1).
 #[test]
 fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
@@ -323,7 +324,7 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
 /// underlying bake-time fix at the layer where the bug actually lives.
 #[test]
 fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
     builder.add_obstacle(BakeObstacle {
         shape: ObstacleShape3D::Box {
@@ -337,7 +338,7 @@ fn bake_single_mesh_obstacle_at_seam_allows_diagonal_path() {
     let mesh = builder
         .bake(&agent, &settings)
         .expect("bake should succeed");
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
@@ -376,7 +377,7 @@ fn bake_tiled_empty_mesh_returns_error() {
     // An empty builder has no surfaces, so the underlying `bake` returns
     // `NoGeometry` -- bake_tiled must propagate that rather than producing
     // a phantom empty output.
-    let builder = NavMeshBuilder::new();
+    let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
     let settings = default_bake_settings();
     let err = builder
@@ -400,7 +401,7 @@ fn bake_tiled_empty_mesh_returns_error() {
 /// * Cross-tile portals still match endpoint-to-endpoint.
 #[test]
 fn bake_tiled_with_obstacle_splits_polygons_consistently() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
     // Place a 4x4m box (half_extents 2x2x2) straddling the tile boundary at
     // x=32, z=32. The boundary cuts through the obstacle, so any tile-aware
@@ -423,7 +424,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Compare to an obstacle-free bake to confirm the obstacle actually
     // changed something. If the carve produced an identical polygon set,
     // the test would tell us nothing about the carving path.
-    let mut control_builder = NavMeshBuilder::new();
+    let mut control_builder = NavMeshBuilder3D::new();
     control_builder.add_surface(flat_surface(64.0));
     let control_mesh = control_builder
         .bake(&agent, &settings)
@@ -441,7 +442,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
         .bake_tiled(32.0, &agent, &settings)
         .expect("tiled bake");
     let mut tiled_polys = 0usize;
-    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile> =
+    let mut tiles: std::collections::HashMap<TileCoord, NavMeshTile3D> =
         std::collections::HashMap::new();
     for (coord, bytes) in &output.tiles {
         let tile = read_tile(bytes).expect("tile decode");
@@ -486,7 +487,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
 #[test]
 fn bake_tiled_with_area_modifier_preserves_area_ids() {
     const ROAD_AREA: u8 = 5;
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_surface(64.0));
     // A "road" strip spanning the X axis at z in [30, 34]. Box half-extents
     // (32, 5, 2) centered at (32, 0, 32) covers that band.
@@ -523,7 +524,7 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
 
 /// Off-mesh link whose endpoints both lie inside the same tile must end up in
 /// that tile's mesh; a link straddling two tiles ends up in whichever tile
-/// `NavMeshTile::from_navmesh` assigns to it (per the v1 contract, off-mesh
+/// `NavMeshTile3D::from_navmesh` assigns to it (per the v1 contract, off-mesh
 /// links are not split per-tile, so we observe the actual behavior and lock
 /// it in as the expected outcome).
 #[test]
@@ -531,7 +532,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
     // First scenario: both endpoints inside tile (0, 0) which covers
     // [0, 32) x [0, 32).
     {
-        let mut builder = NavMeshBuilder::new();
+        let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(flat_surface(64.0));
         builder.add_off_mesh_link(OffMeshLink {
             start: Vec3::new(4.0, 0.0, 4.0),
@@ -547,8 +548,8 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
             .bake_tiled(32.0, &agent, &settings)
             .expect("bake with off-mesh link");
 
-        // `NavMeshTile::from_navmesh` (the wrap-and-split splitter) does not
-        // currently propagate off-mesh links to per-tile NavMesh instances
+        // `NavMeshTile3D::from_navmesh` (the wrap-and-split splitter) does not
+        // currently propagate off-mesh links to per-tile NavMesh3D instances
         // (off_mesh_links field is empty per `partition_navmesh_into_tile`).
         // Assert the documented v1 behavior so a future change that *does*
         // split them is forced to update this test, but verify that the
@@ -574,7 +575,7 @@ fn bake_tiled_with_off_mesh_link_assigns_to_tile() {
     // behavior holds: off-mesh links are not split. The bake must still
     // succeed and produce the expected tile coverage.
     {
-        let mut builder = NavMeshBuilder::new();
+        let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(flat_surface(64.0));
         builder.add_off_mesh_link(OffMeshLink {
             // Inside tile (0, 0).

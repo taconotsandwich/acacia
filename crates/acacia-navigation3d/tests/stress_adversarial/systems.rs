@@ -3,14 +3,14 @@ use super::*;
 #[test]
 fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
     // Bake without any modifier so we have a reference.
-    let mut builder_a = NavMeshBuilder::new();
+    let mut builder_a = NavMeshBuilder3D::new();
     builder_a.add_surface(flat_quad_surface());
     let settings = NavMeshBakeSettings::default();
     let agent = AgentType::default();
     let baseline = builder_a.bake(&agent, &settings).expect("baseline bake");
 
     // Add an area modifier far away from the surface so it covers zero cells.
-    let mut builder_b = NavMeshBuilder::new();
+    let mut builder_b = NavMeshBuilder3D::new();
     builder_b.add_surface(flat_quad_surface());
     builder_b.add_area_modifier(BakeAreaModifier {
         area: 3,
@@ -30,7 +30,7 @@ fn area_modifier_covering_zero_percent_leaves_mesh_unchanged() {
 
 #[test]
 fn area_modifier_covering_one_hundred_percent_marks_all_polygons() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(flat_quad_surface());
     // Huge box around the origin covers every span.
     builder.add_area_modifier(BakeAreaModifier {

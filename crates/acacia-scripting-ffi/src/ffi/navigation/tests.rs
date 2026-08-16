@@ -5,14 +5,14 @@ use acacia_ecs::LocalTransform2D;
 use acacia_navigation2d::NavMeshAgent2D;
 use acacia_navigation3d::NavMeshAgent3D;
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, PathHandle};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 use super::*;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -61,7 +61,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
         }
     }
 
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

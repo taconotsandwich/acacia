@@ -1,5 +1,5 @@
 //! Thread-safe pathfinding and spatial query engine. Operates on an
-//! `Arc<NavMesh>`. Pathfinding runs A* over the polygon graph followed by
+//! `Arc<NavMesh3D>`. Pathfinding runs A* over the polygon graph followed by
 //! SSFA funnel smoothing; spatial queries accelerate point/AABB lookups
 //! through the navmesh BVH.
 
@@ -10,7 +10,7 @@ use glam::Vec3;
 use hashbrown::HashSet;
 
 use crate::area::MAX_AREAS;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 use crate::pathfind;
 
@@ -67,18 +67,18 @@ impl Default for NavMeshRaycastResult {
 }
 
 /// Thread-safe pathfinding and spatial query engine. Operates on a shared
-/// [`NavMesh`]. Multiple queries can run on the same navmesh concurrently.
-pub struct NavMeshQuery {
-    navmesh: Arc<NavMesh>,
+/// [`NavMesh3D`]. Multiple queries can run on the same navmesh concurrently.
+pub struct NavMeshQuery3D {
+    navmesh: Arc<NavMesh3D>,
     /// Area cost table. Index = area id, value = cost multiplier.
     area_costs: [f32; MAX_AREAS],
 }
 
-impl NavMeshQuery {
+impl NavMeshQuery3D {
     /// Construct a query engine over the given navmesh. Initializes the area
     /// cost table from the built-in defaults (Walkable=1.0, NotWalkable=0.0,
     /// Jump=2.0; everything else 1.0).
-    pub fn new(navmesh: Arc<NavMesh>) -> Self {
+    pub fn new(navmesh: Arc<NavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
         area_costs[crate::area::AREA_WALKABLE as usize] = crate::area::COST_WALKABLE;
         area_costs[crate::area::AREA_NOT_WALKABLE as usize] = crate::area::COST_NOT_WALKABLE;
@@ -109,7 +109,7 @@ impl NavMeshQuery {
     }
 
     /// Access the underlying baked navmesh.
-    pub fn navmesh(&self) -> &Arc<NavMesh> {
+    pub fn navmesh(&self) -> &Arc<NavMesh3D> {
         &self.navmesh
     }
 
@@ -357,7 +357,7 @@ struct EdgeExit {
 
 /// Project `pos` onto the named polygon's plane (and clamp into its XZ
 /// boundary). Returns `None` for degenerate polygons.
-fn project_point_to_polygon(navmesh: &NavMesh, poly_index: u32, pos: Vec3) -> Option<Projection> {
+fn project_point_to_polygon(navmesh: &NavMesh3D, poly_index: u32, pos: Vec3) -> Option<Projection> {
     let polygons = navmesh.polygons();
     let vertices = navmesh.vertices();
     let idx = poly_index as usize;

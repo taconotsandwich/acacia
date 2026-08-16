@@ -1,4 +1,4 @@
-//! Runtime obstacle carving over a baked [`NavMesh`].
+//! Runtime obstacle carving over a baked [`NavMesh3D`].
 //!
 //! Boundary retriangulation removes each base polygon
 //! whose XZ projection overlaps an obstacle footprint AND whose Y range
@@ -37,7 +37,7 @@ use glam::{Vec2, Vec3};
 use crate::bake::clip::subtract_obstacles_from_polygon;
 use crate::bake::mesh::{build_adjacency, retriangulate_polygons};
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::obstacle::ObstacleVolume;
 
 mod geometry;
@@ -73,10 +73,10 @@ const VERTEX_SNAP_EPS_SQ: f32 = VERTEX_SNAP_EPS * VERTEX_SNAP_EPS;
 /// detail-mesh triangles. `max_verts_per_poly` is forwarded to
 /// [`crate::bake::mesh::retriangulate_polygons`] and clamped to `[3, 6]`.
 pub(crate) fn carve_navmesh(
-    base: &NavMesh,
+    base: &NavMesh3D,
     obstacles: &[ObstacleVolume],
     max_verts_per_poly: u8,
-) -> NavMesh {
+) -> NavMesh3D {
     // Early-out: no obstacles means an identity carve. Clone the base mesh
     // and return; caller treats this as "no carved variant needed".
     if obstacles.is_empty() {
@@ -240,7 +240,7 @@ pub(crate) fn carve_navmesh(
     // bounds only).
     let new_bvh = NavBvh::build(&new_polygons, &new_vertices);
 
-    NavMesh::from_baked(
+    NavMesh3D::from_baked(
         base.agent_type_id(),
         new_vertices,
         new_polygons,

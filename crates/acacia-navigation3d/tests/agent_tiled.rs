@@ -8,8 +8,8 @@ use std::sync::Arc;
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation3d::tiled::{NavMeshTile, TileCoord, TiledNavMesh};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh};
 use acacia_navigation3d::{NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld};
 use glam::{Quat, Vec3};
 
@@ -18,7 +18,7 @@ const FIXED_DT: f32 = 1.0 / 60.0;
 /// Build a quad-cell grid covering `[0,0]-[width,depth]` on the XZ plane.
 /// Each cell is one CCW quad sharing edges with its four neighbors so the
 /// pathfinder can traverse any rectangle of cells.
-fn build_quad_grid(width: usize, depth: usize) -> NavMesh {
+fn build_quad_grid(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -70,7 +70,7 @@ fn build_quad_grid(width: usize, depth: usize) -> NavMesh {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -85,7 +85,10 @@ fn build_tile_strip(cols: i32, rows: i32, tile_size: f32, agent_type_id: u32) ->
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);
-            tiled.load_tile(coord, NavMeshTile::from_navmesh(&parent, coord, tile_size));
+            tiled.load_tile(
+                coord,
+                NavMeshTile3D::from_navmesh(&parent, coord, tile_size),
+            );
         }
     }
     tiled
@@ -261,7 +264,7 @@ fn tile_reload_during_traversal_resets_path_to_new_corridor() {
     assert!(tiled.unload_tile(TileCoord::new(1, 0)));
     tiled.load_tile(
         TileCoord::new(1, 0),
-        NavMeshTile::from_navmesh(&parent, TileCoord::new(1, 0), 10.0),
+        NavMeshTile3D::from_navmesh(&parent, TileCoord::new(1, 0), 10.0),
     );
     let new_gen = tiled.generation();
     assert!(new_gen > observed_before + 1);

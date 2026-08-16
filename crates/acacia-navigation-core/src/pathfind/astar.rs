@@ -13,14 +13,14 @@ use hashbrown::HashMap;
 
 use super::Corridor;
 use crate::area::MAX_AREAS;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
 /// an admissible Euclidean heuristic and per-area cost multipliers. Returns
 /// an empty corridor when the goal is unreachable. Polygons whose area cost
 /// is `0.0` are treated as impassable and never expanded into.
 pub(crate) fn find_corridor(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start_poly: u32,
     start_pos: Vec3,
@@ -149,7 +149,7 @@ pub(crate) fn find_corridor(
 
 /// Compute the centroid of the named polygon by averaging its valid vertices.
 #[doc(hidden)]
-pub fn polygon_centroid(navmesh: &NavMesh, poly_index: u32) -> Vec3 {
+pub fn polygon_centroid(navmesh: &NavMesh3D, poly_index: u32) -> Vec3 {
     let polygons = navmesh.polygons();
     let vertices = navmesh.vertices();
     let idx = poly_index as usize;
@@ -179,7 +179,7 @@ pub fn polygon_centroid(navmesh: &NavMesh, poly_index: u32) -> Vec3 {
 /// Treat the polygon's centroid as the supplied `anchor` instead of the
 /// geometric centroid. Used for the start and goal polygons so the heuristic
 /// reflects the actual query points (which may lie far from the centroid).
-fn polygon_centroid_with_anchor(navmesh: &NavMesh, poly_index: u32, anchor: Vec3) -> Vec3 {
+fn polygon_centroid_with_anchor(navmesh: &NavMesh3D, poly_index: u32, anchor: Vec3) -> Vec3 {
     // For A* edge cost / heuristic we use the anchor; the rest of the
     // algorithm only reads this through the cache so the substitution is
     // transparent. The exact value only changes the heuristic's tightness.
@@ -269,7 +269,7 @@ mod tests {
     /// Build a navmesh with two triangles sharing edge (1,2):
     ///   poly 0: vertices (0,0,0), (1,0,0), (0,0,1)
     ///   poly 1: vertices (1,0,0), (1,0,1), (0,0,1)
-    fn two_triangle_mesh() -> NavMesh {
+    fn two_triangle_mesh() -> NavMesh3D {
         let vertices = vec![
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
@@ -289,7 +289,7 @@ mod tests {
             ),
         ];
         let area_ids = vec![0u8, 0u8];
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vertices;
         mesh.polygons = polys;
         mesh.area_ids = area_ids;
@@ -361,7 +361,7 @@ mod tests {
             ),
         ];
         let area_ids = vec![AREA_WALKABLE, AREA_NOT_WALKABLE, AREA_WALKABLE];
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vertices;
         mesh.polygons = polys;
         mesh.area_ids = area_ids;
@@ -406,7 +406,7 @@ mod tests {
             ),
         ];
         let area_ids = vec![0u8, 0u8];
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.vertices = vertices;
         mesh.polygons = polys;
         mesh.area_ids = area_ids;

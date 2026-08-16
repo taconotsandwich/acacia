@@ -373,7 +373,7 @@ fn next_centroid_for_orientation(tiled: &TiledNavMesh, p: TiledPoly) -> Option<V
     }
 }
 
-fn shared_edge_in_tile(tile: &NavMeshTile, a: u32, b: u32) -> Option<(Vec3, Vec3)> {
+fn shared_edge_in_tile(tile: &NavMeshTile3D, a: u32, b: u32) -> Option<(Vec3, Vec3)> {
     let polygons = tile.mesh.polygons();
     let vertices = tile.mesh.vertices();
     let pa = polygons.get(a as usize)?;

@@ -1,7 +1,7 @@
-//! FFI surface for [`acacia_navigation_core::bake::NavMeshBuilder`]. Lets C#
+//! FFI surface for [`acacia_navigation_core::bake::NavMeshBuilder3D`]. Lets C#
 //! callers stage non-trivial bake input (multiple surfaces, obstacles, area
 //! modifiers, off-mesh links) and then drive the existing
-//! [`NavMeshBuilder::bake`] / [`NavMeshBuilder::bake_tiled`] pipelines.
+//! [`NavMeshBuilder3D::bake`] / [`NavMeshBuilder3D::bake_tiled`] pipelines.
 //!
 //! Builder instances are tracked in a process-global registry keyed by an
 //! opaque non-zero `u64` handle, mirroring the tiled-navmesh

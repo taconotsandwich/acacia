@@ -5,7 +5,7 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation3d::{
     NavBvh, NavMeshObstacle3D, NavigationPlugin3D, NavigationWorld, ObstacleShape3D,
 };
@@ -13,7 +13,7 @@ use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_quad_grid(n: usize) -> NavMesh {
+fn flat_quad_grid(n: usize) -> NavMesh3D {
     let cols = n + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols);
     for r in 0..cols {
@@ -53,7 +53,7 @@ fn flat_quad_grid(n: usize) -> NavMesh {
         }
     }
     let area_ids = vec![AREA_WALKABLE; n * n];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh

@@ -11,7 +11,7 @@ pub(super) fn bake(
     ))]
     {
         use acacia_navigation_core::agent_type::AgentType;
-        use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
+        use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
         use glam::Vec3;
 
         if vertices.is_empty() || indices.is_empty() {
@@ -63,7 +63,7 @@ pub(super) fn bake(
             settings.two_sided_surfaces = two_sided;
         }
 
-        let mut builder = NavMeshBuilder::new();
+        let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(BakeSurface {
             vertices: positions,
             indices: indices.to_vec(),

@@ -1,11 +1,11 @@
 //! Tiled navmesh streaming. Splits a single navmesh into a grid of
-//! self-contained [`NavMeshTile`] blobs keyed by [`TileCoord`], plus a
+//! self-contained [`NavMeshTile3D`] blobs keyed by [`TileCoord`], plus a
 //! container [`TiledNavMesh`] that knits them back together for cross-tile
 //! queries.
 //!
 //! ## Why tiled?
 //!
-//! The single-mesh [`NavMesh`] is fine for sub-kilometer worlds: the bake
+//! The single-mesh [`NavMesh3D`] is fine for sub-kilometer worlds: the bake
 //! cost is modest and the runtime BVH amortizes spatial queries cheaply. Once
 //! worlds grow into open-world scale (5km+ per side), shipping the entire
 //! navmesh in memory becomes wasteful and re-baking the world on a single
@@ -22,12 +22,12 @@
 //!   takes a fully-deserialized tile. LRU eviction, distance-based prefetch,
 //!   and async loading are downstream concerns.
 //! * **Tile-aware baking.** Production tile baking is a follow-up. For
-//!   testing and tooling, [`NavMeshTile::from_navmesh`] partitions an
+//!   testing and tooling, [`NavMeshTile3D::from_navmesh`] partitions an
 //!   already-baked monolithic mesh by tile bounds.
 //! * **Agent tile-awareness.** Dimension-owned agent systems consume this
 //!   shared tiled query API.
 //!
-//! Single-mesh behavior is untouched: [`NavMesh`] and [`NavMeshQuery`]
+//! Single-mesh behavior is untouched: [`NavMesh3D`] and [`NavMeshQuery3D`]
 //! continue to be the primary API. [`TiledNavMesh`] is a peer type rather
 //! than a replacement.
 //!
@@ -51,7 +51,7 @@
 //! ## ANAV container choice
 //!
 //! Per-tile ANAV blobs (one blob per tile coord). Each tile is a valid
-//! standalone [`NavMesh`] under the sole v1 format, so we serialize it
+//! standalone [`NavMesh3D`] under the sole v1 format, so we serialize it
 //! verbatim and add a tiny wrapper [`TileEnvelope`] header that records the
 //! tile's coord and world bounds. Streaming layers (engines, asset systems)
 //! can store tiles in whatever container suits them (directory of files,

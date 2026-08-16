@@ -22,7 +22,7 @@ use acacia::{
     mathematics::Vec3,
     mesh::Mesh,
     navigation2d::NavMeshAgent2D,
-    navigation3d::{NavMesh, NavMeshAgent3D},
+    navigation3d::{NavMesh3D, NavMeshAgent3D},
     networking::NetPlugin,
     node::NodePlugin,
     physics3d::Rigidbody3D,
@@ -70,7 +70,7 @@ fn main() {
     existing_public_symbol::<Vec3>();
     existing_public_symbol::<Mesh>();
     existing_public_symbol::<NavMeshAgent2D>();
-    existing_public_symbol::<NavMesh>();
+    existing_public_symbol::<NavMesh3D>();
     existing_public_symbol::<NavMeshAgent3D>();
     existing_public_symbol::<NetPlugin>();
     existing_public_symbol::<NodePlugin>();

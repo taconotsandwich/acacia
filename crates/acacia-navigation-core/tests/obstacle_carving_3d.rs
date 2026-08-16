@@ -13,7 +13,7 @@
 //! second floor untouched and vice versa.
 
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::{NavBvh, NavigationWorld, ObstacleVolume};
 use glam::{Vec2, Vec3};
 
@@ -21,7 +21,7 @@ const N: usize = 4;
 
 /// Build two non-connected flat grids stacked on the Y axis: ground at
 /// `y_ground`, second floor at `y_upper`. Each grid is `N` x `N` quads.
-fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh {
+fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh3D {
     let cols = N + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * cols * 2);
 
@@ -80,7 +80,7 @@ fn two_floor_navmesh(y_ground: f32, y_upper: f32) -> NavMesh {
     push_grid(&mut polys, upper_vert_offset, (N * N) as u32);
 
     let area_ids = vec![AREA_WALKABLE; N * N * 2];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -98,7 +98,7 @@ fn box_xz_footprint(cx: f32, cz: f32, half: f32) -> Vec<Vec2> {
 
 /// Whether any polygon in `mesh` is part of the floor at world-space
 /// `target_y` (within 0.5m). Used to count surviving polygons per floor.
-fn polygons_at_floor(mesh: &NavMesh, target_y: f32) -> usize {
+fn polygons_at_floor(mesh: &NavMesh3D, target_y: f32) -> usize {
     let mut count = 0;
     for poly in mesh.polygons() {
         let mut sum_y = 0.0_f32;

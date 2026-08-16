@@ -16,12 +16,12 @@ use acacia_navigation3d::area::AREA_WALKABLE;
 use acacia_navigation3d::bake::{BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings};
 use acacia_navigation3d::components::{AreaModifierShape, NavMeshAreaModifier};
 use acacia_navigation3d::config::NavigationConfig;
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation3d::obstacle::ObstacleShape3D;
 use acacia_navigation3d::off_mesh_link::OffMeshLink;
-use acacia_navigation3d::query::NavMeshQuery;
+use acacia_navigation3d::query::NavMeshQuery3D;
 use acacia_navigation3d::{
-    AgentType, BakeAreaModifier, NavBvh, NavMeshArea, NavMeshBuilder, NavigationWorld,
+    AgentType, BakeAreaModifier, NavBvh, NavMeshArea, NavMeshBuilder3D, NavigationWorld,
     ObstacleVolume, RvoAgentParams, RvoSimulation,
 };
 use glam::{Quat, Vec2, Vec3};
@@ -33,7 +33,7 @@ use glam::{Quat, Vec2, Vec3};
 /// Build a tiny CCW flat-quad navmesh on Y=0 spanning [0,4] x [0,4] with a
 /// single 4-vertex polygon. Hand-authored so we have something to query
 /// against without going through bake.
-fn single_quad_navmesh() -> NavMesh {
+fn single_quad_navmesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(4.0, 0.0, 0.0),
@@ -53,7 +53,7 @@ fn single_quad_navmesh() -> NavMesh {
     }];
     let area_ids = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }

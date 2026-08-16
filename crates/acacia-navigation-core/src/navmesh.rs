@@ -75,7 +75,7 @@ impl ClusterPortal {
 /// Fields are `pub(crate)` so internal modules (baking, queries) can construct
 /// and read them, but external code goes through accessor methods.
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
-pub struct NavMesh {
+pub struct NavMesh3D {
     pub(crate) vertices: Vec<Vec3>,
     pub(crate) polygons: Vec<NavMeshPolygon>,
     pub(crate) detail_vertices: Vec<Vec3>,
@@ -101,7 +101,7 @@ pub struct NavMesh {
     pub(crate) cluster_count: u32,
 }
 
-impl NavMesh {
+impl NavMesh3D {
     /// Construct an empty navmesh for the given agent type. Used as the
     /// starting point for the baking pipeline and as the default value
     /// returned by load failures.

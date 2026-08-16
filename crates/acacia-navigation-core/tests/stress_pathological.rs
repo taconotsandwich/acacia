@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use acacia_core::Entity;
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::{
     NavBvh, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation,
 };
@@ -22,7 +22,7 @@ use glam::{Vec2, Vec3};
 /// [0, depth] with one polygon per cell (paired triangles). Identical to the
 /// helper in `pathfind_hand_authored.rs` -- duplicated here to keep this file
 /// self-contained.
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -71,7 +71,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
         }
     }
 
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -95,7 +95,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 }
 
 /// Build a single-polygon (quad) navmesh covering [0, side] x [0, side].
-fn single_quad_navmesh(side: f32) -> NavMesh {
+fn single_quad_navmesh(side: f32) -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(side, 0.0, 0.0),
@@ -115,7 +115,7 @@ fn single_quad_navmesh(side: f32) -> NavMesh {
     }];
     let area_ids = vec![AREA_WALKABLE];
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
 }
@@ -284,7 +284,7 @@ fn obstacle_exactly_matching_one_polygon_removes_only_that_polygon() {
 #[test]
 fn navmesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
     let mesh = single_quad_navmesh(10.0);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(1.0, 0.0, 1.0), Vec3::new(8.0, 0.0, 8.0));
     assert!(!path.is_empty());
     assert!(
@@ -297,7 +297,7 @@ fn navmesh_with_single_polygon_pathfinds_start_to_goal_within_polygon() {
 fn pathfind_through_100_polygon_corridor_succeeds_and_smooths() {
     // 50x1 grid produces 100 triangle polygons in a straight corridor.
     let mesh = flat_grid_navmesh(50, 1);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(49.5, 0.0, 0.5));
     assert!(path.is_complete(), "expected complete corridor path");
     // After SSFA smoothing the funnel collapses to roughly start->goal (the
@@ -313,7 +313,7 @@ fn pathfind_through_100_polygon_corridor_succeeds_and_smooths() {
 #[test]
 fn pathfind_with_collinear_portals_does_not_emit_duplicate_waypoints() {
     let mesh = flat_grid_navmesh(20, 1);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let path = query.find_path(Vec3::new(0.5, 0.0, 0.5), Vec3::new(19.5, 0.0, 0.5));
     // Adjacent waypoints must be distinct.
     let waypoints = path.waypoints();

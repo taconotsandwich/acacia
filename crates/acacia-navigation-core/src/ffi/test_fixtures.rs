@@ -36,7 +36,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     z: i32,
     out_len: *mut u32,
 ) -> *mut u8 {
-    use crate::tiled::{write_tile, NavMeshTile, TileCoord};
+    use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
 
     if !out_len.is_null() {
         unsafe { *out_len = 0 };
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     }
 
     let mesh = build_test_grid_navmesh();
-    let tile = NavMeshTile::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
+    let tile = NavMeshTile3D::from_navmesh(&mesh, TileCoord::new(x, z), TEST_GRID_TILE_SIZE);
     let bytes = write_tile(&tile);
 
     let len = bytes.len() as u32;
@@ -59,10 +59,10 @@ pub unsafe extern "C" fn acacia_tiled_nav_bake_test_grid_tile(
     ptr
 }
 
-fn build_test_grid_navmesh() -> crate::navmesh::NavMesh {
+fn build_test_grid_navmesh() -> crate::navmesh::NavMesh3D {
     use crate::area::AREA_WALKABLE;
     use crate::bvh::NavBvh;
-    use crate::navmesh::{NavMesh, NavMeshPolygon};
+    use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 
     let total_cells = TEST_GRID_TILE_SPAN * TEST_GRID_TILE_CELLS;
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
@@ -114,7 +114,7 @@ fn build_test_grid_navmesh() -> crate::navmesh::NavMesh {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

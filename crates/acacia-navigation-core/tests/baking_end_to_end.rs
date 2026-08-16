@@ -1,16 +1,16 @@
 //! End-to-end integration tests for the offline baking pipeline. Each test
 //! builds a small geometry input, drives the full voxelize -> region ->
-//! contour -> mesh -> detail pipeline through [`NavMeshBuilder::bake`], and
-//! validates the resulting [`NavMesh`] against expectations stated in spec
-//! §4 (NavMesh Baking).
+//! contour -> mesh -> detail pipeline through [`NavMeshBuilder3D::bake`], and
+//! validates the resulting [`NavMesh3D`] against expectations stated in spec
+//! §4 (NavMesh3D Baking).
 
 use std::sync::Arc;
 
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::bake::{
-    BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation_core::AgentType;
 use acacia_navigation_core::ObstacleShape3D;
@@ -53,7 +53,7 @@ fn small_grid_settings() -> NavMeshBakeSettings {
 
 #[test]
 fn bake_flat_quad_produces_one_walkable_polygon() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -71,7 +71,7 @@ fn bake_flat_quad_produces_one_walkable_polygon() {
 
 #[test]
 fn bake_flat_grid_roundtrips_through_anav() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 8.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();
@@ -92,7 +92,7 @@ fn bake_flat_grid_roundtrips_through_anav() {
 
 #[test]
 fn bake_two_disconnected_quads_produces_two_disconnected_regions() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 5.0));
     builder.add_surface(quad_surface(Vec3::new(15.0, 0.0, 0.0), 5.0));
     let agent = AgentType::default();
@@ -100,7 +100,7 @@ fn bake_two_disconnected_quads_produces_two_disconnected_regions() {
     let mesh = builder
         .bake(&agent, &settings)
         .expect("bake should succeed");
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     let center_a = Vec3::new(2.5, 0.0, 2.5);
     let center_b = Vec3::new(17.5, 0.0, 2.5);
@@ -112,7 +112,7 @@ fn bake_two_disconnected_quads_produces_two_disconnected_regions() {
 
 #[test]
 fn bake_with_box_obstacle_carves_navmesh() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 10.0));
     // 2x2 m box obstacle centered at (5, 0.5, 5) - the middle of the quad.
     builder.add_obstacle(BakeObstacle {
@@ -126,7 +126,7 @@ fn bake_with_box_obstacle_carves_navmesh() {
     let mesh = builder
         .bake(&agent, &settings)
         .expect("bake should succeed");
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
 
     // The agent radius is 0.5m, so the carved footprint expands the 1m half-
     // extent box to a 1.5m half-extent box -> world x,z in [3.5, 6.5] is
@@ -143,7 +143,7 @@ fn bake_with_box_obstacle_carves_navmesh() {
 
 #[test]
 fn bake_no_geometry_returns_error() {
-    let builder = NavMeshBuilder::new();
+    let builder = NavMeshBuilder3D::new();
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
     let err = builder.bake(&agent, &settings).unwrap_err();
@@ -152,7 +152,7 @@ fn bake_no_geometry_returns_error() {
 
 #[test]
 fn bake_async_resolves_to_same_result_as_sync() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface(Vec3::ZERO, 8.0));
     let agent = AgentType::default();
     let settings = small_grid_settings();

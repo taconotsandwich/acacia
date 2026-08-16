@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_navigation_core::tiled::{NavMeshTile, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh, TiledNavMeshQuery};
 use acacia_navigation_core::{
     write_tile, FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError,
     TileStreamingPolicy,
@@ -32,7 +32,7 @@ const TILE_SIZE: f32 = 16.0;
 /// Build a 3x3 grid of ATIL blobs covering `[0, 48) x [0, 48)` and write
 /// them under `<tempdir>/tile_<x>_<z>.atil`. Returns the tempdir handle so
 /// the directory stays alive for the test lifetime. Uses hand-authored
-/// tiles via [`NavMeshTile::from_navmesh`] over a deterministic grid so
+/// tiles via [`NavMeshTile3D::from_navmesh`] over a deterministic grid so
 /// every (x, z) in 0..3 is populated regardless of the Recast bake's
 /// tile-coverage quirks.
 fn write_grid_tiles_to_tempdir() -> TempDir {
@@ -43,7 +43,7 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
     for tx in 0..3 {
         for tz in 0..3 {
             let coord = TileCoord::new(tx, tz);
-            let tile = NavMeshTile::from_navmesh(&parent_mesh, coord, TILE_SIZE);
+            let tile = NavMeshTile3D::from_navmesh(&parent_mesh, coord, TILE_SIZE);
             assert!(
                 tile.polygon_count() > 0,
                 "tile {:?} unexpectedly empty",
@@ -62,10 +62,10 @@ fn write_grid_tiles_to_tempdir() -> TempDir {
 /// Hand-built grid mesh: `total_cells x total_cells` walkable quads at y=0
 /// covering the rectangle `[0, total_cells) x [0, total_cells)`. Doesn't go
 /// through the Recast pipeline, so the polygon count is exact.
-fn build_grid_navmesh(total_cells: usize) -> acacia_navigation_core::navmesh::NavMesh {
+fn build_grid_navmesh(total_cells: usize) -> acacia_navigation_core::navmesh::NavMesh3D {
     use acacia_navigation_core::area::AREA_WALKABLE;
     use acacia_navigation_core::bvh::NavBvh;
-    use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+    use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 
     let mut vertices: Vec<Vec3> = Vec::with_capacity((total_cells + 1) * (total_cells + 1));
     for gz in 0..=total_cells {
@@ -116,7 +116,7 @@ fn build_grid_navmesh(total_cells: usize) -> acacia_navigation_core::navmesh::Na
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }

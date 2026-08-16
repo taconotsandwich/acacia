@@ -1,4 +1,5 @@
-//! Dimension-agnostic navigation data, baking, runtime queries, and avoidance.
+//! Shared navigation machinery whose mesh, query, and bake types are 3D, with
+//! the 2D surface projecting onto them.
 
 pub mod agent_type;
 pub mod area;
@@ -34,20 +35,20 @@ pub use area::{
 pub use bake::{
     rebake_region, Aabb, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle,
     BakeProgress, BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings,
-    NavMeshBuilder, TiledBakeOutput,
+    NavMeshBuilder3D, TiledBakeOutput,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
 pub use debug::{
     DebugArc, DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
-    NavMeshStats,
+    NavMeshStats3D,
 };
 pub use events::OffMeshLinkTraversal;
-pub use navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
+pub use navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
 pub use obstacle::{ObstacleShape3D, ObstacleVolume};
 pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
-pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
+pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult};
 pub use resources::{NavigationWorld, PathHandle};
 pub use runtime::{
     install_navigation_runtime, NavigationPluginError, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET,
@@ -62,8 +63,8 @@ pub use systems::{
     NavigationObstacleObservations,
 };
 pub use tiled::{
-    read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
-    TiledNavMeshQuery, TiledPoly,
+    read_tile, write_tile, NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal,
+    TiledNavMesh, TiledNavMeshQuery, TiledPoly,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

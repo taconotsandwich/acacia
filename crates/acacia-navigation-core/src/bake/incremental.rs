@@ -2,7 +2,7 @@
 //! caller-supplied dirty axis-aligned box (XZ-restricted; Y always spans the
 //! full bake column because agents traverse heightspans), reruns the
 //! region/contour/mesh/detail passes scoped to that rectangle, then stitches
-//! the resulting partial polygon mesh back into the existing [`NavMesh`].
+//! the resulting partial polygon mesh back into the existing [`NavMesh3D`].
 //!
 //! This is the editor-time path for incremental obstacle authoring and large
 //! static-geometry changes. The runtime carving path
@@ -13,7 +13,7 @@
 //!
 //! 1. Resolve bake bounds from settings / surface AABB. If the supplied dirty
 //!    AABB fully covers the bake footprint (or is degenerate), fall back to
-//!    [`crate::bake::NavMeshBuilder::bake`] and return.
+//!    [`crate::bake::NavMeshBuilder3D::bake`] and return.
 //! 2. Run the standard voxelize + region + contour + mesh + detail pipeline
 //!    with the bake bounds clipped to the dirty AABB in XZ. The cell grid
 //!    starts at the dirty `min` corner so the partial mesh's vertex
@@ -56,10 +56,10 @@ use super::mesh::{build_adjacency, build_polygon_mesh, retriangulate_polygons};
 use super::progress::BakeStage;
 use super::voxelize::{compute_bounds, voxelize};
 use super::{
-    contour, detail, region, BakeError, BakeProgress, NavMeshBakeSettings, NavMeshBuilder,
+    contour, detail, region, BakeError, BakeProgress, NavMeshBakeSettings, NavMeshBuilder3D,
 };
 use crate::bvh::NavBvh;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 
 mod stitch_helpers;
 
@@ -116,15 +116,15 @@ const MIN_DIRTY_EXTENT: f32 = 1e-3;
 /// Rebake only the polygons whose XZ projection overlaps `dirty_aabb`,
 /// preserving the rest of the navmesh.
 ///
-/// The bake input is supplied via the same [`NavMeshBuilder`] used for full
+/// The bake input is supplied via the same [`NavMeshBuilder3D`] used for full
 /// bakes -- `existing` is the previous navmesh produced from (a possibly
-/// older version of) that input. The result is a fresh [`NavMesh`] in which
+/// older version of) that input. The result is a fresh [`NavMesh3D`] in which
 /// the dirty region matches what a full bake of `builder` would have
 /// produced, and everything outside the dirty region is preserved
 /// bit-for-bit from `existing` (modulo vertex compaction).
 ///
 /// If `dirty_aabb` covers the entire bake footprint, this falls back to
-/// [`NavMeshBuilder::bake`] and returns the same result a full rebake
+/// [`NavMeshBuilder3D::bake`] and returns the same result a full rebake
 /// would. If the AABB is empty (`min > max` on any axis) or too small to
 /// touch a single cell, `existing` is cloned and returned unchanged.
 ///
@@ -137,16 +137,16 @@ const MIN_DIRTY_EXTENT: f32 = 1e-3;
 /// per-tick obstacle dynamics.
 ///
 /// The optional progress callback installed on `builder` via
-/// [`NavMeshBuilder::with_progress_callback`] receives one event per
+/// [`NavMeshBuilder3D::with_progress_callback`] receives one event per
 /// pipeline stage exactly as a full bake would, plus a final
 /// [`BakeStage::Complete`].
 pub fn rebake_region(
-    builder: &NavMeshBuilder,
+    builder: &NavMeshBuilder3D,
     agent_type: &crate::agent_type::AgentType,
     settings: &NavMeshBakeSettings,
-    existing: &NavMesh,
+    existing: &NavMesh3D,
     dirty_aabb: Aabb,
-) -> Result<NavMesh, BakeError> {
+) -> Result<NavMesh3D, BakeError> {
     // Same up-front validation as the full-bake entry point. We want the
     // user to see the same `DegenerateInput` they would have seen if they
     // had called `bake` directly with a bad settings value.
@@ -287,7 +287,7 @@ pub fn rebake_region(
     Ok(stitched)
 }
 
-fn report_progress(builder: &NavMeshBuilder, stage: BakeStage) {
+fn report_progress(builder: &NavMeshBuilder3D, stage: BakeStage) {
     if let Some(cb) = &builder.progress {
         cb(BakeProgress::for_stage(stage));
     }
@@ -312,7 +312,7 @@ fn report_progress(builder: &NavMeshBuilder, stage: BakeStage) {
 /// table is O(polygons) anyway.
 #[allow(clippy::too_many_arguments)]
 fn stitch(
-    existing: &NavMesh,
+    existing: &NavMesh3D,
     partial_vertices: &[Vec3],
     partial_polygons: &[NavMeshPolygon],
     partial_area_ids: &[u8],
@@ -321,7 +321,7 @@ fn stitch(
     dirty_min_xz: (f32, f32),
     dirty_max_xz: (f32, f32),
     agent_type_id: u32,
-) -> NavMesh {
+) -> NavMesh3D {
     let existing_verts = existing.vertices();
     let existing_polys = existing.polygons();
     let existing_area_ids = existing.area_ids();
@@ -540,7 +540,7 @@ fn stitch(
     // detail triangle indices by the existing detail vertex count.
     //
     // In practice the detail buffer is only consumed for height sampling by
-    // `NavMeshQuery::sample_position`, and any agent on a stitched polygon
+    // `NavMeshQuery3D::sample_position`, and any agent on a stitched polygon
     // looks up the height through the polygon mesh first; detail-mesh
     // mismatches at the seam degrade gracefully (sampler falls back to the
     // polygon plane). For now we keep the existing detail data and append
@@ -567,7 +567,7 @@ fn stitch(
     // Rebuild the BVH and clusters from scratch. Both are O(polygons) so
     // there is no benefit to incremental updates at editor speed.
     let bvh = NavBvh::build(&new_polygons, &new_vertices);
-    NavMesh::from_baked(
+    NavMesh3D::from_baked(
         agent_type_id,
         new_vertices,
         new_polygons,

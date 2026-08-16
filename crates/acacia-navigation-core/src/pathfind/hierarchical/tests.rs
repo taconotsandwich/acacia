@@ -28,8 +28,8 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 /// Mesh that is forced into two clusters by hand so we exercise the
 /// abstract-search path without depending on the cluster-size heuristic.
-fn two_cluster_mesh() -> NavMesh {
-    let mut mesh = NavMesh::new(0);
+fn two_cluster_mesh() -> NavMesh3D {
+    let mut mesh = NavMesh3D::new(0);
     mesh.vertices = vec![
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 0.0),
@@ -120,7 +120,7 @@ fn unreachable_returns_empty() {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE; 2];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.vertices = vertices;
     mesh.polygons = polys;
     mesh.area_ids = area_ids;

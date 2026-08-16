@@ -6,7 +6,7 @@ mod hierarchical;
 
 use glam::Vec3;
 
-use crate::navmesh::NavMesh;
+use crate::navmesh::NavMesh3D;
 use crate::path::NavPath3D;
 
 /// An ordered corridor of polygon indices produced by A*.
@@ -21,7 +21,7 @@ pub struct Corridor {
 
 /// Find and smooth a path through the polygon corridor.
 pub(crate) fn find_path(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; crate::area::MAX_AREAS],
     start_poly: u32,
     start: Vec3,
@@ -38,7 +38,7 @@ pub(crate) fn find_path(
 /// Find a polygon corridor through the hierarchical search layer.
 #[doc(hidden)]
 pub fn find_corridor(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     area_costs: &[f32; crate::area::MAX_AREAS],
     start_poly: u32,
     start: Vec3,

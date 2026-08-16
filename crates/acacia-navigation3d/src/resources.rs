@@ -4,7 +4,9 @@ use acacia_ecs::World;
 
 pub use acacia_navigation_core::resources::*;
 
-use crate::bake::{add_area_modifiers_from_world, BakeError, NavMeshBakeSettings, NavMeshBuilder};
+use crate::bake::{
+    add_area_modifiers_from_world, BakeError, NavMeshBakeSettings, NavMeshBuilder3D,
+};
 use crate::config::NavigationConfig;
 
 /// Collect ECS-authored off-mesh links and 3D area modifiers, then bake all
@@ -12,7 +14,7 @@ use crate::config::NavigationConfig;
 pub fn bake_all_from_world(
     nav_world: &mut NavigationWorld,
     world: &World,
-    builder: &mut NavMeshBuilder,
+    builder: &mut NavMeshBuilder3D,
     config: &NavigationConfig,
     settings: &NavMeshBakeSettings,
 ) -> Vec<(u32, Result<(), BakeError>)> {

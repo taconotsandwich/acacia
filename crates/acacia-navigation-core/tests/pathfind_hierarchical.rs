@@ -15,10 +15,10 @@
 //!    intact.
 
 use acacia_navigation_core::bake::NavMeshBakeSettings;
-use acacia_navigation_core::navmesh::{ClusterPortal, NavMesh, NavMeshPolygon};
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::navmesh::{ClusterPortal, NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
-use acacia_navigation_core::{AgentType, BakeSurface, NavMeshBuilder};
+use acacia_navigation_core::{AgentType, BakeSurface, NavMeshBuilder3D};
 use glam::Vec3;
 use std::sync::Arc;
 
@@ -27,7 +27,7 @@ use std::sync::Arc;
 /// is small, but the natural 0.3-m cell size keeps the count below
 /// `TARGET_CLUSTER_SIZE` so we get one cluster here. Several tests rely on
 /// the deterministic shape of this fixture.
-fn bake_flat_quad(size: f32) -> NavMesh {
+fn bake_flat_quad(size: f32) -> NavMesh3D {
     let v0 = Vec3::new(0.0, 0.0, 0.0);
     let v1 = Vec3::new(size, 0.0, 0.0);
     let v2 = Vec3::new(size, 0.0, size);
@@ -37,7 +37,7 @@ fn bake_flat_quad(size: f32) -> NavMesh {
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings::default();
@@ -48,7 +48,7 @@ fn bake_flat_quad(size: f32) -> NavMesh {
 /// contains many small polygons. With enough polygons (>= TARGET_CLUSTER_SIZE),
 /// the BFS clustering pass partitions the surface across multiple clusters
 /// and the abstract pathfinder must route across cluster boundaries.
-fn bake_dumbbell() -> NavMesh {
+fn bake_dumbbell() -> NavMesh3D {
     let size = 80.0_f32;
     let v0 = Vec3::new(0.0, 0.0, 0.0);
     let v1 = Vec3::new(size, 0.0, 0.0);
@@ -59,7 +59,7 @@ fn bake_dumbbell() -> NavMesh {
         indices: vec![0, 2, 1, 0, 3, 2],
         area_override: None,
     };
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(surface);
     let agent = AgentType::default();
     let settings = NavMeshBakeSettings {
@@ -80,8 +80,8 @@ fn bake_dumbbell() -> NavMesh {
 
 /// Manually-clustered fixture: a 3-polygon strip with each polygon in its own
 /// cluster so the hierarchical A* must cross all three to reach the goal.
-fn three_cluster_chain() -> NavMesh {
-    let mut mesh = NavMesh::new(0);
+fn three_cluster_chain() -> NavMesh3D {
+    let mut mesh = NavMesh3D::new(0);
     // Three triangles in a strip:
     //   t0: (v0,v1,v2)   cluster 0
     //   t1: (v1,v3,v2)   cluster 1
@@ -90,7 +90,7 @@ fn three_cluster_chain() -> NavMesh {
     mesh
 }
 
-fn manually_clustered_chain(mut mesh: NavMesh) -> NavMesh {
+fn manually_clustered_chain(mut mesh: NavMesh3D) -> NavMesh3D {
     // Three triangles in a strip on the y=0 plane, CCW from above:
     //
     //   v2(0,0,1) -- v3(1,0,1) -- v5(2,0,1)
@@ -165,7 +165,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3]) -> NavMeshPolygon {
 /// Override the cluster ids on `mesh` to a hand-authored layout and rebuild
 /// the portal graph. Used by tests that need a specific topology rather than
 /// the BFS-default partition.
-fn force_clusters(mesh: &mut NavMesh, ids: &[u16]) {
+fn force_clusters(mesh: &mut NavMesh3D, ids: &[u16]) {
     assert_eq!(ids.len(), mesh.polygons().len());
     // Use the internal serialize round-trip to round-trip the cluster index
     // via a fresh write/read pair, which is the safest way to update the
@@ -225,7 +225,7 @@ fn force_clusters(mesh: &mut NavMesh, ids: &[u16]) {
     *mesh = reloaded;
 }
 
-fn compute_cluster_section_start(mesh: &NavMesh) -> usize {
+fn compute_cluster_section_start(mesh: &NavMesh3D) -> usize {
     // Header (4 magic + 4 version + 5*4 fixed + 24 bounds) = 52 bytes.
     let mut offset = 52usize;
     // vertices: 12 bytes each.
@@ -248,7 +248,7 @@ fn compute_cluster_section_start(mesh: &NavMesh) -> usize {
     offset
 }
 
-fn compute_portals(mesh: &NavMesh) -> Vec<ClusterPortal> {
+fn compute_portals(mesh: &NavMesh3D) -> Vec<ClusterPortal> {
     let mut out = Vec::new();
     let polygons = mesh.polygons();
     for (idx, poly) in polygons.iter().enumerate() {
@@ -286,7 +286,7 @@ fn compute_portals(mesh: &NavMesh) -> Vec<ClusterPortal> {
     out
 }
 
-fn compute_offsets(mesh: &NavMesh, portals: &[ClusterPortal]) -> Vec<u32> {
+fn compute_offsets(mesh: &NavMesh3D, portals: &[ClusterPortal]) -> Vec<u32> {
     let cluster_count = mesh.cluster_count() as usize;
     let mut out: Vec<u32> = Vec::with_capacity(cluster_count + 1);
     out.push(0);
@@ -303,7 +303,7 @@ fn compute_offsets(mesh: &NavMesh, portals: &[ClusterPortal]) -> Vec<u32> {
 fn rewrite_portal_trailer(
     blob: &[u8],
     cluster_count: u32,
-    mesh: &NavMesh,
+    mesh: &NavMesh3D,
     portals: &[ClusterPortal],
     offsets: &[u32],
 ) -> Vec<u8> {

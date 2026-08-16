@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use acacia_navigation_core::area::AREA_WALKABLE;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::NavBvh;
 use glam::Vec3;
 use hashbrown::HashMap;
@@ -23,7 +23,7 @@ use proptest::prelude::*;
 ///
 /// Shortest path from (0.5, 0, 0.5) (in A) to (5.5, 0, 3.5) (in D):
 /// goes through B, C, then bends up into D.
-fn l_shape_mesh() -> NavMesh {
+fn l_shape_mesh() -> NavMesh3D {
     let vertices = vec![
         Vec3::new(0.0, 0.0, 0.0), // 0
         Vec3::new(2.0, 0.0, 0.0), // 1
@@ -79,7 +79,7 @@ fn l_shape_mesh() -> NavMesh {
         ),
     ];
     let area_ids = vec![AREA_WALKABLE; 4];
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -142,7 +142,7 @@ fn astar_finds_optimal_path_on_known_navmesh() {
     // inside the mesh. The path must detour through the inner corner at
     // (4, 0, 2).
     let mesh = l_shape_mesh();
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(1.0, 0.0, 1.0);
     let goal = Vec3::new(5.0, 0.0, 3.0);
     let path = query.find_path(start, goal);
@@ -292,7 +292,7 @@ fn ssfa_waypoints_lie_in_corridor() {
     // Build an L-shape corridor and verify every smoothed waypoint sits
     // inside the union of corridor polygons.
     let mesh = l_shape_mesh();
-    let query = NavMeshQuery::new(Arc::new(mesh.clone()));
+    let query = NavMeshQuery3D::new(Arc::new(mesh.clone()));
     let start = Vec3::new(1.0, 0.0, 1.0);
     let goal = Vec3::new(5.0, 0.0, 3.0);
     let path = query.find_path(start, goal);

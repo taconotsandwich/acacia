@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn same_cluster_query_matches_flat_a_star() {
     let mesh = bake_flat_quad(10.0);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(0.5, 0.0, 0.5);
     let goal = Vec3::new(9.5, 0.0, 9.5);
     let path = query.find_path(start, goal);
@@ -33,7 +33,7 @@ fn three_cluster_chain_matches_flat_a_star() {
     // Sanity: clusters are forced to 3.
     assert_eq!(mesh.cluster_count(), 3);
     assert_eq!(mesh.cluster_ids(), &[0u16, 1u16, 2u16]);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     // Start inside t0: triangle (0,0)-(1,0)-(0,1) -- pick (0.2, 0.2).
     // Goal inside t2: triangle (1,0)-(2,0)-(1,1) -- pick (1.5, 0.25).
     let start = Vec3::new(0.2, 0.0, 0.2);
@@ -88,7 +88,7 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
         !mesh.cluster_portals().is_empty(),
         "expected portals between clusters"
     );
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(78.0, 0.0, 78.0);
     let path = query.find_path(start, goal);
@@ -110,7 +110,7 @@ fn cross_cluster_path_on_dumbbell_baked_mesh() {
 /// with no portals to the start's cluster, and verify the path is empty.
 #[test]
 fn dead_end_cluster_returns_empty_path() {
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     // Two disconnected polygons -> two clusters with no portals between
     // them. The BFS clustering pass leaves each isolated polygon in its own
     // cluster (the merge pass leaves isolated clusters alone).
@@ -148,7 +148,7 @@ fn dead_end_cluster_returns_empty_path() {
         bvh_dead,
     );
     assert!(mesh.cluster_count() >= 1);
-    let query = NavMeshQuery::new(Arc::new(mesh));
+    let query = NavMeshQuery3D::new(Arc::new(mesh));
     // sample_position pins to the nearest polygon; if our two clusters are
     // genuinely unreachable from each other, the resulting path is empty
     // or incomplete.

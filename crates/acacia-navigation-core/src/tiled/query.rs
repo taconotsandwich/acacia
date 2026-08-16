@@ -13,7 +13,7 @@ impl TiledNavMeshInner {
 // Cross-tile A* + funnel
 // =========================================================================
 
-/// Query engine over a [`TiledNavMesh`]. Mirrors the [`NavMeshQuery`] surface:
+/// Query engine over a [`TiledNavMesh`]. Mirrors the [`NavMeshQuery3D`] surface:
 /// path-find, sample-position, nearest-poly, and AABB queries. Multiple
 /// queries can run concurrently on a shared `Arc<TiledNavMesh>`.
 pub struct TiledNavMeshQuery {
@@ -155,8 +155,8 @@ impl TiledNavMeshQuery {
 }
 
 /// Find the nearest polygon in a single tile to `pos` within `extents`.
-/// Mirrors the per-mesh logic in [`NavMeshQuery::find_nearest_poly`].
-fn find_nearest_in_tile(tile: &NavMeshTile, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3, f32)> {
+/// Mirrors the per-mesh logic in [`NavMeshQuery3D::find_nearest_poly`].
+fn find_nearest_in_tile(tile: &NavMeshTile3D, pos: Vec3, extents: Vec3) -> Option<(u32, Vec3, f32)> {
     let bvh = tile.mesh.bvh();
     let candidates = if !bvh.nodes.is_empty() {
         bvh.query_aabb(pos - extents, pos + extents)
@@ -182,7 +182,7 @@ fn find_nearest_in_tile(tile: &NavMeshTile, pos: Vec3, extents: Vec3) -> Option<
     best
 }
 
-fn project_point_to_polygon_tile(tile: &NavMeshTile, poly_index: u32, pos: Vec3) -> Option<Vec3> {
+fn project_point_to_polygon_tile(tile: &NavMeshTile3D, poly_index: u32, pos: Vec3) -> Option<Vec3> {
     let polygons = tile.mesh.polygons();
     let vertices = tile.mesh.vertices();
     let idx = poly_index as usize;

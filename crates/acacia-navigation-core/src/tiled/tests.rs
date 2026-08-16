@@ -25,7 +25,7 @@ mod tests {
     fn load_unload_changes_query_set() {
         let tiled = TiledNavMesh::new(10.0, 0);
         let coord = TileCoord::new(0, 0);
-        let tile = NavMeshTile::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
+        let tile = NavMeshTile3D::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
         tiled.load_tile(coord, tile);
         assert!(tiled.is_loaded(coord));
         assert_eq!(tiled.loaded_tile_count(), 1);
@@ -39,7 +39,7 @@ mod tests {
         let gen0 = tiled.generation();
         assert!(gen0 >= 1, "fresh TiledNavMesh starts with generation >= 1");
         let coord = TileCoord::new(0, 0);
-        let tile = NavMeshTile::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
+        let tile = NavMeshTile3D::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
         tiled.load_tile(coord, tile);
         let gen1 = tiled.generation();
         assert!(gen1 > gen0, "load_tile must bump the generation");
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn write_then_read_tile_envelope_round_trips() {
-        let mut tile = NavMeshTile::empty(
+        let mut tile = NavMeshTile3D::empty(
             TileCoord::new(1, -2),
             (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)),
         );
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn read_tile_rejects_bad_magic() {
-        let mut bytes = write_tile(&NavMeshTile::empty(
+        let mut bytes = write_tile(&NavMeshTile3D::empty(
             TileCoord::new(0, 0),
             (Vec3::ZERO, Vec3::ZERO),
         ));
@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn read_tile_requires_supported_version_and_complete_coverage() {
         const UNSUPPORTED_VERSION: u32 = u32::MAX;
-        let tile = NavMeshTile::empty(TileCoord::new(0, 0), (Vec3::ZERO, Vec3::ZERO));
+        let tile = NavMeshTile3D::empty(TileCoord::new(0, 0), (Vec3::ZERO, Vec3::ZERO));
         let mut wrong_version = write_tile(&tile);
         wrong_version[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
         assert_eq!(

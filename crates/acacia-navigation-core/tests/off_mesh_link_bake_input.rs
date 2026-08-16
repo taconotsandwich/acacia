@@ -1,9 +1,9 @@
-//! [`NavMeshBuilder::add_off_mesh_links_from_world`] must collect ECS-
+//! [`NavMeshBuilder3D::add_off_mesh_links_from_world`] must collect ECS-
 //! authored [`OffMeshLink`] components from a live world so they survive
 //! into the baked navmesh.
 
 use acacia_ecs::world::World;
-use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder};
+use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D};
 use acacia_navigation_core::{AgentType, OffMeshLink};
 use glam::Vec3;
 
@@ -24,7 +24,7 @@ fn add_off_mesh_links_from_world_picks_up_components() {
         },
     );
 
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_off_mesh_links_from_world(&world);
 
     // A small quad surface far from the link.
@@ -70,7 +70,7 @@ fn add_off_mesh_links_from_world_picks_up_components() {
 #[test]
 fn add_off_mesh_links_from_world_with_no_components_is_noop() {
     let world = World::new();
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_off_mesh_links_from_world(&world);
     // Smoke test: builder still functional.
     let v0 = Vec3::new(0.0, 0.0, 0.0);

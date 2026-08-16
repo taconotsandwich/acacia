@@ -6,7 +6,7 @@
 use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
-use acacia_navigation3d::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation3d::{
     NavBvh, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags, NavMeshAgent3D, NavigationPlugin3D,
     NavigationWorld,
@@ -15,7 +15,7 @@ use glam::{Quat, Vec3};
 
 const FIXED_DT: f32 = 1.0 / 60.0;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -60,7 +60,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
         }
     }
     let bvh = NavBvh::build(&polys, &vertices);
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     mesh.set_for_test(vertices, polys, areas, bvh);
     mesh
 }
@@ -92,7 +92,7 @@ fn make_test_app() -> App {
     app
 }
 
-fn install_nav(app: &mut App, mesh: NavMesh) {
+fn install_nav(app: &mut App, mesh: NavMesh3D) {
     let nav = app.world.resource_mut::<NavigationWorld>();
     nav.load_navmesh(0, mesh);
 }

@@ -12,7 +12,7 @@
 //! * [`NavDebugDrawBuffer`] -- per-frame immediate-mode primitive buffer
 //!   populated by [`crate::systems::debug::nav_debug_draw`] and consumed by
 //!   the editor's renderer.
-//! * [`NavMeshStats`] -- bake metadata exposed via
+//! * [`NavMeshStats3D`] -- bake metadata exposed via
 //!   [`crate::NavigationWorld::navmesh_stats`] for the editor's
 //!   Navigation window.
 
@@ -185,7 +185,7 @@ impl Resource for NavDebugDrawBuffer {}
 /// [`crate::NavigationWorld::navmesh_stats`] for the editor's Navigation
 /// window to display "X vertices, Y polygons, Z bytes".
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct NavMeshStats {
+pub struct NavMeshStats3D {
     pub vertex_count: u32,
     pub polygon_count: u32,
     pub off_mesh_link_count: u32,
@@ -280,7 +280,7 @@ mod tests {
 
     #[test]
     fn nav_mesh_stats_fields_round_trip() {
-        let stats = NavMeshStats {
+        let stats = NavMeshStats3D {
             vertex_count: 10,
             polygon_count: 4,
             off_mesh_link_count: 1,

@@ -4,7 +4,7 @@
 //! XZ footprint and added when their height deviates from the polygon plane
 //! by more than `detail_sample_max_error`.
 //!
-//! The detail mesh is consumed by `NavMeshQuery::sample_position` to give
+//! The detail mesh is consumed by `NavMeshQuery3D::sample_position` to give
 //! accurate Y values; it is not used by A* (the pathfinder works on the
 //! polygon mesh alone).
 //!

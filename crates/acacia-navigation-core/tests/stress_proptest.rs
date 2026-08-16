@@ -8,12 +8,12 @@ use acacia_core::Entity;
 use acacia_navigation_core::area::{AREA_NOT_WALKABLE, AREA_WALKABLE};
 use acacia_navigation_core::bake::{BakeSurface, NavMeshBakeSettings};
 use acacia_navigation_core::bvh::NavBvh;
-use acacia_navigation_core::navmesh::{NavMesh, NavMeshPolygon};
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
 use acacia_navigation_core::{
-    AgentType, NavMeshBuilder, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation,
+    AgentType, NavMeshBuilder3D, NavigationWorld, ObstacleVolume, RvoAgentParams, RvoSimulation,
 };
 use glam::{Vec2, Vec3};
 use proptest::prelude::*;
@@ -22,7 +22,7 @@ use proptest::prelude::*;
 // Helpers (kept self-contained to avoid leaking helpers across `tests/`)
 // ---------------------------------------------------------------------------
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -69,7 +69,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
             area_ids.push(AREA_WALKABLE);
         }
     }
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -120,7 +120,7 @@ prop_compose! {
 }
 
 prop_compose! {
-    fn arb_random_navmesh_grid_size()(side in 1_usize..=8) -> NavMesh {
+    fn arb_random_navmesh_grid_size()(side in 1_usize..=8) -> NavMesh3D {
         flat_grid_navmesh(side, side)
     }
 }
@@ -161,7 +161,7 @@ proptest! {
         gz in -50.0_f32..50.0,
     ) {
         let mesh = flat_grid_navmesh(side, side);
-        let query = NavMeshQuery::new(Arc::new(mesh));
+        let query = NavMeshQuery3D::new(Arc::new(mesh));
         let _path = query.find_path(Vec3::new(sx, 0.0, sz), Vec3::new(gx, 0.0, gz));
     }
 
@@ -181,7 +181,7 @@ proptest! {
         let gz = gz.min(side_f - 0.1);
 
         let mesh = flat_grid_navmesh(side, side);
-        let query = NavMeshQuery::new(Arc::new(mesh));
+        let query = NavMeshQuery3D::new(Arc::new(mesh));
         let path = query.find_path(Vec3::new(sx, 0.0, sz), Vec3::new(gx, 0.0, gz));
         if !path.waypoints().is_empty() {
             // First waypoint must be close-ish to start. We use a generous
@@ -237,7 +237,7 @@ proptest! {
             all_vertices.extend_from_slice(&[*a, *b, *c, *d]);
             all_indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
         }
-        let mut builder = NavMeshBuilder::new();
+        let mut builder = NavMeshBuilder3D::new();
         builder.add_surface(BakeSurface {
             vertices: all_vertices,
             indices: all_indices,
@@ -346,7 +346,7 @@ proptest! {
 // A* optimality cross-check against brute-force shortest path
 // ---------------------------------------------------------------------------
 
-fn brute_force_distance(navmesh: &NavMesh, start: u32, goal: u32) -> Option<f32> {
+fn brute_force_distance(navmesh: &NavMesh3D, start: u32, goal: u32) -> Option<f32> {
     // Build adjacency: for each polygon, list of (neighbor, edge_distance).
     let polys = navmesh.polygons();
     if polys.is_empty() {
@@ -442,7 +442,7 @@ proptest! {
         let goal_idx = n_polys - 1;
         let brute = brute_force_distance(&mesh, start_idx, goal_idx);
 
-        let query = NavMeshQuery::new(Arc::new(mesh_clone));
+        let query = NavMeshQuery3D::new(Arc::new(mesh_clone));
         // Use cell-centroid-ish coordinates: lower-left poly is the (0,0)
         // bottom triangle, last poly is the top-right.
         let path = query.find_path(

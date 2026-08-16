@@ -6,9 +6,9 @@
 use std::sync::Arc;
 
 use acacia_navigation_core::bake::{
-    BakeAreaModifier, BakeSurface, NavMeshBakeSettings, NavMeshBuilder,
+    BakeAreaModifier, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
-use acacia_navigation_core::query::NavMeshQuery;
+use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::{AgentType, AreaModifierShape};
 use glam::{Quat, Vec3};
 
@@ -46,7 +46,7 @@ fn bake_settings() -> NavMeshBakeSettings {
 
 #[test]
 fn area_modifier_applies_area_to_overlapping_cells() {
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface());
     // Box volume covering roughly the central 6x6 patch (Y is large to be
     // sure the floor cells fall inside).
@@ -77,7 +77,7 @@ fn area_modifier_routes_path_through_cheap_road() {
     // Bake a flat 10x10 quad with a "road" area (cost 0.1) running through
     // the middle. With area 0's cost bumped to 5.0 the pathfinder should
     // prefer the central road.
-    let mut builder = NavMeshBuilder::new();
+    let mut builder = NavMeshBuilder3D::new();
     builder.add_surface(quad_surface());
     builder.add_area_modifier(BakeAreaModifier {
         area: 3,
@@ -92,7 +92,7 @@ fn area_modifier_routes_path_through_cheap_road() {
         .bake(&agent, &bake_settings())
         .expect("bake should succeed");
 
-    let mut query = NavMeshQuery::new(Arc::new(mesh));
+    let mut query = NavMeshQuery3D::new(Arc::new(mesh));
     query.set_area_cost(0, 5.0);
     query.set_area_cost(3, 0.1);
 

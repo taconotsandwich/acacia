@@ -4,7 +4,7 @@
 //! [`BakeStage`] enum, a [`BakeProgress`] payload, and a
 //! [`BakeProgressCallback`] type that the builder can hold and call into.
 //!
-//! The actual hook-up to [`crate::NavMeshBuilder::bake`] is in
+//! The actual hook-up to [`crate::NavMeshBuilder3D::bake`] is in
 //! `bake/mod.rs`; this module just defines the contract.
 
 /// Discrete bake pipeline stages, reported in pipeline order. The
@@ -70,7 +70,7 @@ impl BakeProgress {
 /// Boxed callback the bake pipeline calls into at the start of each
 /// stage and once when complete. `Send + Sync` so the callback survives
 /// the move onto the background worker thread used by
-/// [`crate::NavMeshBuilder::bake_async`].
+/// [`crate::NavMeshBuilder3D::bake_async`].
 ///
 /// The editor's typical wire-up is a `flume::unbounded::<BakeProgress>()`
 /// channel: the callback pushes into the sender and the editor polls the

@@ -19,13 +19,13 @@
 use glam::{Vec2, Vec3};
 
 use super::Corridor;
-use crate::navmesh::{NavMesh, NavMeshPolygon};
+use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 use crate::path::NavPath3D;
 
 /// Smooth an A* polygon corridor into a waypoint path using SSFA. Returns
 /// [`NavPath3D::empty`] when the corridor is empty.
 pub(crate) fn smooth_corridor(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     corridor: &Corridor,
     start: Vec3,
     goal: Vec3,
@@ -73,7 +73,7 @@ struct Portal {
 /// whose left == right == goal. Returns `None` if any consecutive polygon
 /// pair in the corridor does not share a portal edge (corrupt adjacency).
 fn build_portals(
-    navmesh: &NavMesh,
+    navmesh: &NavMesh3D,
     corridor: &Corridor,
     start: Vec3,
     goal: Vec3,
@@ -323,7 +323,7 @@ mod tests {
     ///
     /// Wait - triangles only have 3 vertices. We'll use a sequence of three
     /// triangles whose shared edges link them in a strip.
-    fn straight_corridor_mesh() -> NavMesh {
+    fn straight_corridor_mesh() -> NavMesh3D {
         // Strip of 3 triangles along +X. Each triangle shares an edge with
         // the next.
         //
@@ -376,14 +376,14 @@ mod tests {
         ];
         let area_ids = vec![0u8; 3];
         let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.set_for_test(vertices, polys, area_ids, bvh);
         mesh
     }
 
     #[test]
     fn funnel_empty_corridor_returns_empty_path() {
-        let mesh = NavMesh::new(0);
+        let mesh = NavMesh3D::new(0);
         let path = smooth_corridor(
             &mesh,
             &Corridor::default(),
@@ -490,7 +490,7 @@ mod tests {
         ];
         let area_ids = vec![0u8; 3];
         let bvh = crate::bvh::NavBvh::build(&polys, &vertices);
-        let mut mesh = NavMesh::new(0);
+        let mut mesh = NavMesh3D::new(0);
         mesh.set_for_test(vertices, polys, area_ids, bvh);
 
         let corridor = Corridor {

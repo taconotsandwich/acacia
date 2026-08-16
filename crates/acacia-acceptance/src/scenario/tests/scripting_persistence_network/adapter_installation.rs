@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use acacia_navigation_core::NavMesh;
+use acacia_navigation_core::NavMesh3D;
 
 use super::super::*;
 
@@ -70,7 +70,7 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
     scope
         .navigation_query()
         .unwrap()
-        .mount_mesh(NavMesh::new(0))
+        .mount_mesh(NavMesh3D::new(0))
         .unwrap();
     assert_eq!(
         scope
@@ -83,7 +83,7 @@ fn navigation_query_owns_one_public_query_and_reports_no_controls() {
     assert!(scope
         .navigation_query()
         .unwrap()
-        .mount_mesh(NavMesh::new(0))
+        .mount_mesh(NavMesh3D::new(0))
         .unwrap_err()
         .contains("more than one mesh"));
     let reports = scope.installed_adapter_reports();
