@@ -192,7 +192,7 @@ acacia-timeline = [
 ]
 acacia-camera = [
     "acacia-core",
-    "dep:acacia-tween",
+    "acacia-tween",
 ]
 acacia-navigation2d = [
     "acacia-core",
@@ -255,6 +255,10 @@ acacia-compute = [
     "acacia-render",
     "acacia-gpu/compute",
     "acacia-shader/compute",
+]
+acacia-tween = [
+    "acacia-core",
+    "dep:acacia-tween",
 ]
 
 [dev-dependencies]

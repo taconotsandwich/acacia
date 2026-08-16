@@ -84,7 +84,10 @@ acacia-animation3d = [
     "dep:acacia-animation3d",
     "acacia-animation3d/runtime",
 ]
-acacia-camera = ["acacia-core"]
+acacia-camera = [
+    "acacia-core",
+    "acacia-tween",
+]
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
@@ -165,6 +168,7 @@ acacia-post = [
     "acacia-render",
     "dep:acacia-post",
 ]
+acacia-tween = ["acacia-core"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }

@@ -40,6 +40,7 @@ pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
     "acacia-terrain",
     "acacia-tilemap",
     "acacia-timeline",
+    "acacia-tween",
     "acacia-ui",
     "acacia-video",
     "acacia-window",

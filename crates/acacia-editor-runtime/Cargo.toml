@@ -35,6 +35,7 @@ default = [
     "editor-package-acacia-cloth",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
+    "editor-package-acacia-tween",
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
@@ -130,7 +131,7 @@ editor-package-acacia-timeline = [
     "acacia-runtime/acacia-timeline",
 ]
 editor-package-acacia-camera = [
-    "dep:acacia-tween",
+    "editor-package-acacia-tween",
     "acacia-runtime/acacia-camera",
 ]
 editor-package-acacia-navigation2d = [
@@ -187,6 +188,10 @@ editor-package-acacia-post = [
     "editor-package-acacia-render",
     "dep:acacia-post",
     "acacia-runtime/acacia-post",
+]
+editor-package-acacia-tween = [
+    "dep:acacia-tween",
+    "acacia-runtime/acacia-tween",
 ]
 
 [dependencies]

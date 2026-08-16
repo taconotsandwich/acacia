@@ -8,6 +8,7 @@ packages = [
   "acacia-render3d",
   "acacia-import-gltf",
   "acacia-ui",
+  "acacia-tween",
   "acacia-camera",
   "acacia-animation3d",
   "acacia-timeline",

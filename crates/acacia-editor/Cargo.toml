@@ -57,6 +57,7 @@ default = [
     "editor-package-acacia-cloth",
     "editor-package-acacia-animation3d",
     "editor-package-acacia-timeline",
+    "editor-package-acacia-tween",
     "editor-package-acacia-camera",
     "editor-package-acacia-navigation2d",
     "editor-package-acacia-navigation3d",
@@ -120,7 +121,10 @@ editor-package-acacia-timeline = [
     "editor-package-acacia-audio",
     "acacia-import/acacia-timeline",
 ]
-editor-package-acacia-camera = ["acacia-import/acacia-camera"]
+editor-package-acacia-camera = [
+    "editor-package-acacia-tween",
+    "acacia-import/acacia-camera",
+]
 editor-package-acacia-navigation2d = ["acacia-import/acacia-navigation2d"]
 editor-package-acacia-navigation3d = ["acacia-import/acacia-navigation3d"]
 editor-package-acacia-storage = ["acacia-import/acacia-storage"]
@@ -165,6 +169,7 @@ editor-package-acacia-post = [
     "editor-package-acacia-render",
     "acacia-import/acacia-post",
 ]
+editor-package-acacia-tween = ["acacia-import/acacia-tween"]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

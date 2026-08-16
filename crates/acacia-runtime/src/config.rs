@@ -159,6 +159,7 @@ impl RuntimeConfig {
                 "acacia-physics3d".to_string(),
                 "acacia-audio".to_string(),
                 "acacia-animation3d".to_string(),
+                "acacia-tween".to_string(),
                 "acacia-camera".to_string(),
                 "acacia-storage".to_string(),
             ],

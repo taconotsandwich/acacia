@@ -83,6 +83,7 @@ default = [
     "acacia-cloth",
     "acacia-animation3d",
     "acacia-timeline",
+    "acacia-tween",
     "acacia-camera",
     "acacia-navigation2d",
     "acacia-navigation3d",
@@ -158,7 +159,10 @@ acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
 ]
-acacia-camera = ["acacia-core"]
+acacia-camera = [
+    "acacia-core",
+    "acacia-tween",
+]
 acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
 acacia-storage = ["acacia-core"]
@@ -209,6 +213,7 @@ acacia-tilemap = [
 ]
 acacia-compute = ["acacia-render"]
 acacia-post = ["acacia-render"]
+acacia-tween = ["acacia-core"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

@@ -258,7 +258,7 @@ acacia-animation3d = [
 ]
 acacia-camera = [
     "acacia-core",
-    "dep:acacia-tween",
+    "acacia-tween",
     "acacia-script-cs?/acacia-camera",
 ]
 acacia-timeline = [
@@ -380,6 +380,11 @@ acacia-post = [
     "acacia-render",
     "dep:acacia-post",
     "acacia-script-cs?/acacia-post",
+]
+acacia-tween = [
+    "acacia-core",
+    "dep:acacia-tween",
+    "acacia-script-cs?/acacia-tween",
 ]
 
 [dependencies]

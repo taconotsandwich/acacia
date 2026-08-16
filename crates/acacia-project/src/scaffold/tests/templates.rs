@@ -272,6 +272,7 @@ fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
         "acacia-input".to_string(),
         "acacia-render2d".to_string(),
         "acacia-ui".to_string(),
+        "acacia-tween".to_string(),
         "acacia-camera".to_string(),
         "acacia-platform-macos".to_string(),
     ];

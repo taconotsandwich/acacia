@@ -50,8 +50,8 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-cloth") {
         app.add_plugin(acacia_cloth_runtime::ClothSimulationPlugin);
     }
-    #[cfg(feature = "acacia-camera")]
-    if config.has_package("acacia-camera") {
+    #[cfg(feature = "acacia-tween")]
+    if config.has_package("acacia-tween") {
         app.add_plugin(acacia_tween::TweenPlugin::default());
     }
 }

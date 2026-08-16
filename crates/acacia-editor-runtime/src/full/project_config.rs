@@ -114,8 +114,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-audio") {
         _app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
-    #[cfg(feature = "editor-package-acacia-camera")]
-    if packages.contains("acacia-camera") {
+    #[cfg(feature = "editor-package-acacia-tween")]
+    if packages.contains("acacia-tween") {
         _app.add_plugin(acacia_tween::TweenPlugin::default());
     }
     #[cfg(feature = "editor-package-acacia-ui")]

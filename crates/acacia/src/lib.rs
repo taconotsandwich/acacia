@@ -92,5 +92,5 @@ pub use acacia_net as net;
 pub use acacia_storage as storage;
 #[cfg(feature = "acacia-terrain")]
 pub use acacia_terrain_runtime as terrain;
-#[cfg(feature = "acacia-camera")]
+#[cfg(feature = "acacia-tween")]
 pub use acacia_tween as tween;

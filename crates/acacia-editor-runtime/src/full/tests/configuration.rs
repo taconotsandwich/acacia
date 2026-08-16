@@ -138,7 +138,7 @@ fn enter_rejects_protected_persistence_without_downgrading() {
 #[test]
 fn scripting_play_app_registers_tween_runtime() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-camera"], "");
+    write_test_manifest(project.path(), &["acacia-tween"], "");
     let mut app = RuntimePlayBackend::build_scripting_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
 
