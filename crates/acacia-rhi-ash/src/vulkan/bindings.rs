@@ -129,7 +129,7 @@ impl VulkanDevice {
             let layout = layouts.get(descriptor.layout)?;
             (layout.value, Arc::clone(&layout.descriptor))
         };
-        validate_bind_group_shape(descriptor, &layout_descriptor, &self.adapter().capabilities)?;
+        validate_bind_group_shape(descriptor, &layout_descriptor)?;
         let prepared = descriptor
             .entries
             .iter()

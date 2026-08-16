@@ -280,7 +280,7 @@ impl WgpuDevice {
             .bind_group_layouts
             .lock()
             .get_cloned(descriptor.layout)?;
-        validate_bind_group_shape(descriptor, &layout.descriptor, &self.info.capabilities)?;
+        validate_bind_group_shape(descriptor, &layout.descriptor)?;
         let prepared: RhiResult<Vec<_>> = descriptor
             .entries
             .iter()

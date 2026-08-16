@@ -307,7 +307,7 @@ impl MetalDevice {
             .lock()
             .get(descriptor.layout)?
             .clone();
-        validate_bind_group_shape(descriptor, &layout.descriptor, &self.info.capabilities)?;
+        validate_bind_group_shape(descriptor, &layout.descriptor)?;
         let resolved = descriptor
             .entries
             .iter()

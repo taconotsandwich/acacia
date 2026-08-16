@@ -329,15 +329,7 @@ fn binding_array_shape_is_validated() {
     assert_invalid_descriptor(validate_bind_group_shape(
         &wrong_count,
         &layout(vec![array_entry.clone()]),
-        &capabilities(),
     ));
-
-    let mut partial = capabilities();
-    partial.features |= GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-    assert!(
-        validate_bind_group_shape(&wrong_count, &layout(vec![array_entry.clone()]), &partial,)
-            .is_ok()
-    );
 
     let empty = BindGroupDescriptor {
         entries: vec![BindGroupEntry {
@@ -349,7 +341,6 @@ fn binding_array_shape_is_validated() {
     assert_invalid_descriptor(validate_bind_group_shape(
         &empty,
         &layout(vec![array_entry.clone()]),
-        &partial,
     ));
 
     let too_many = BindGroupDescriptor {
@@ -365,7 +356,6 @@ fn binding_array_shape_is_validated() {
     assert_invalid_descriptor(validate_bind_group_shape(
         &too_many,
         &layout(vec![array_entry]),
-        &partial,
     ));
 }
 

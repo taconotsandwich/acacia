@@ -24,7 +24,6 @@ pub fn ensure_unique_bindings(
 pub fn validate_bind_group_shape(
     value: &BindGroupDescriptor,
     layout: &BindGroupLayoutDescriptor,
-    capabilities: &GraphicsCapabilities,
 ) -> RhiResult<()> {
     if value.entries.len() != layout.entries.len() {
         return Err(invalid_descriptor(
@@ -47,14 +46,7 @@ pub fn validate_bind_group_shape(
                 "resource kind differs from its layout binding type",
             ));
         }
-        let exact_count = expected.count.map(|count| count as usize);
-        let partially_bound = capabilities
-            .features
-            .contains(crate::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY);
-        let count_matches = exact_count == actual_count
-            || (partially_bound
-                && matches!((exact_count, actual_count), (Some(maximum), Some(actual)) if actual > 0 && actual <= maximum));
-        if !count_matches {
+        if expected.count.map(|count| count as usize) != actual_count {
             return Err(invalid_descriptor(
                 "bind group",
                 "resource array shape differs from its layout",
