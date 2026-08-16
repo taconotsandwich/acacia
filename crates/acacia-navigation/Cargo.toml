@@ -10,7 +10,7 @@ authoring = [
     "acacia-navigation2d/authoring",
     "acacia-navigation3d/authoring",
 ]
-ffi = ["acacia-navigation3d/ffi"]
+ffi = ["acacia-navigation-core/ffi"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }

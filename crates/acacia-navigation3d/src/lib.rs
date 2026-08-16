@@ -1,24 +1,18 @@
 //! 3D navmesh baking, runtime queries, agents, avoidance, and tiled streaming.
 
+#[cfg(feature = "ffi")]
+pub use acacia_navigation_core::ffi;
 pub use acacia_navigation_core::{
-    agent_type, area, bvh, navmesh, off_mesh_link, path, rvo, serialize, tiled_streaming,
+    agent_type, area, bvh, config, debug, events, navmesh, obstacle, off_mesh_link, path, pathfind,
+    query, rvo, serialize, tiled, tiled_streaming,
 };
 
 pub mod bake;
 pub mod components;
-pub mod config;
-pub mod debug;
-pub mod events;
-#[cfg(feature = "ffi")]
-pub mod ffi;
 pub mod node_descriptors;
-pub mod obstacle;
-pub mod pathfind;
 pub mod plugin;
-pub mod query;
 pub mod resources;
 pub mod systems;
-pub mod tiled;
 
 pub use agent_type::AgentType;
 pub use area::{
@@ -51,7 +45,7 @@ pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub use path::NavPath3D;
 pub use plugin::{NavigationPlugin, NavigationPluginError};
 pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
-pub use resources::{NavigationWorld, PathHandle};
+pub use resources::{bake_all_from_world, NavigationWorld, PathHandle};
 pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
 pub use serialize::{
     read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,

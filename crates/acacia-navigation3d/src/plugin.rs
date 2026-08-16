@@ -2,23 +2,21 @@
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
+use acacia_navigation_core::{
+    install_navigation_runtime, NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET,
+    NAV_RVO_STEP_SET,
+};
 use acacia_node::NodeComponentRegistry;
 
 use crate::components::{NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D, NavMeshSurface3D};
-use crate::config::NavigationConfig;
-use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
-use crate::events::OffMeshLinkTraversal;
 use crate::node_descriptors::{
     register_nav_mesh_agent_3d_descriptor, register_nav_mesh_area_modifier_descriptor,
     register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_3d_descriptor,
     register_off_mesh_link_descriptor,
 };
 use crate::off_mesh_link::OffMeshLink;
-use crate::resources::NavigationWorld;
-use crate::rvo::RvoSimulation;
 use crate::systems::{
-    apply_config_area_costs_system, nav_debug_draw, nav_mesh_agent_system,
-    nav_mesh_obstacle_system, rvo_system,
+    nav_debug_draw_3d, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system,
 };
 
 /// Errors reported while installing 3D navigation descriptors.
@@ -57,17 +55,6 @@ pub fn register_navigation3d_node_descriptors(registry: &mut NodeComponentRegist
     register_off_mesh_link_descriptor(registry);
 }
 
-/// Install the resources, settings, and events shared by 3D and facade plugins.
-#[doc(hidden)]
-pub fn register_navigation3d_runtime(app: &mut App) {
-    app.add_resource(NavigationWorld::new());
-    app.add_resource(RvoSimulation::new());
-    app.add_resource(NavDebugConfig::default());
-    app.add_resource(NavDebugDrawBuffer::new());
-    app.register_settings::<NavigationConfig>();
-    app.add_event::<OffMeshLinkTraversal>();
-}
-
 impl NavigationPlugin {
     pub fn try_register_node_components(app: &mut App) -> Result<(), NavigationPluginError> {
         if app.world.get_resource::<NodeComponentRegistry>().is_none() {
@@ -95,27 +82,21 @@ impl Plugin for NavigationPlugin {
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }
-        register_navigation3d_runtime(app);
+        install_navigation_runtime(app);
 
         app.schedule.add_system_to_set(
-            Phase::EarlyUpdate,
-            "NavConfigInit",
-            apply_config_area_costs_system,
+            Phase::FixedUpdate,
+            NAV_OBSTACLE_CARVE_SET,
+            nav_mesh_obstacle_system,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
-            "NavObstacleCarve",
-            nav_mesh_obstacle_system,
+            NAV_AGENT_UPDATE_SET,
+            nav_mesh_agent_system,
         );
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "NavAgentUpdate", nav_mesh_agent_system);
+            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "NavRvoStep", rvo_system);
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, "NavObstacleCarve", "NavAgentUpdate");
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, "NavAgentUpdate", "NavRvoStep");
-        app.schedule
-            .add_system_to_set(Phase::PreRender, "NavDebugDraw", nav_debug_draw);
+            .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_3d);
     }
 }

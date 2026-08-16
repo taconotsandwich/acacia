@@ -1,11 +1,15 @@
-//! Combined 2D/3D navigation plugin retained by the compatibility facade.
+//! Combined 2D/3D navigation plugin retained by the navigation hub.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_navigation2d::{NavMeshAgent2D, NavMeshObstacle2D, NavMeshSurface2D};
 use acacia_navigation3d::{
-    plugin::register_navigation3d_runtime, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D,
+    systems::nav_debug_draw_3d, NavMeshAgent3D, NavMeshAreaModifier, NavMeshObstacle3D,
     NavMeshSurface3D, OffMeshLink,
+};
+use acacia_navigation_core::{
+    install_navigation_runtime, NAV_AGENT_UPDATE_SET, NAV_DEBUG_DRAW_SET, NAV_OBSTACLE_CARVE_SET,
+    NAV_RVO_STEP_SET,
 };
 use acacia_node::NodeComponentRegistry;
 
@@ -15,16 +19,13 @@ use crate::node_descriptors::{
     register_nav_mesh_obstacle_3d_descriptor, register_nav_mesh_surface_2d_descriptor,
     register_nav_mesh_surface_3d_descriptor, register_off_mesh_link_descriptor,
 };
-use crate::systems::{
-    apply_config_area_costs_system, nav_debug_draw, nav_mesh_agent_system,
-    nav_mesh_obstacle_system, rvo_system,
-};
+use crate::systems::{nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 
 pub use acacia_navigation3d::NavigationPluginError;
 
 struct NavigationSystemsRegistered;
 
-/// Engine plugin that installs the compatibility 2D/3D navigation runtime.
+/// Engine plugin that installs the combined 2D/3D navigation runtime.
 pub struct NavigationPlugin;
 
 impl NavigationPlugin {
@@ -74,27 +75,21 @@ impl Plugin for NavigationPlugin {
         if let Err(error) = Self::try_register_node_components(app) {
             tracing::warn!("{error}");
         }
-        register_navigation3d_runtime(app);
+        install_navigation_runtime(app);
 
         app.schedule.add_system_to_set(
-            Phase::EarlyUpdate,
-            "NavConfigInit",
-            apply_config_area_costs_system,
+            Phase::FixedUpdate,
+            NAV_OBSTACLE_CARVE_SET,
+            nav_mesh_obstacle_system,
         );
         app.schedule.add_system_to_set(
             Phase::FixedUpdate,
-            "NavObstacleCarve",
-            nav_mesh_obstacle_system,
+            NAV_AGENT_UPDATE_SET,
+            nav_mesh_agent_system,
         );
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "NavAgentUpdate", nav_mesh_agent_system);
+            .add_system_to_set(Phase::FixedUpdate, NAV_RVO_STEP_SET, rvo_system);
         app.schedule
-            .add_system_to_set(Phase::FixedUpdate, "NavRvoStep", rvo_system);
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, "NavObstacleCarve", "NavAgentUpdate");
-        app.schedule
-            .configure_set_order(Phase::FixedUpdate, "NavAgentUpdate", "NavRvoStep");
-        app.schedule
-            .add_system_to_set(Phase::PreRender, "NavDebugDraw", nav_debug_draw);
+            .add_system_to_set(Phase::PreRender, NAV_DEBUG_DRAW_SET, nav_debug_draw_3d);
     }
 }

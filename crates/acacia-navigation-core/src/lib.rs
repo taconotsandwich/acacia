@@ -1,9 +1,15 @@
-//! Dimension-agnostic navigation data, search, serialization, and avoidance.
+//! Dimension-agnostic navigation data, baking, runtime queries, and avoidance.
 
 pub mod agent_type;
 pub mod area;
+pub mod bake;
 pub mod bvh;
 mod cluster;
+pub mod config;
+pub mod debug;
+pub mod events;
+#[cfg(feature = "ffi")]
+pub mod ffi;
 pub mod navmesh;
 pub mod obstacle;
 pub mod off_mesh_link;
@@ -11,7 +17,53 @@ pub mod path;
 #[doc(hidden)]
 pub mod pathfind;
 pub mod provider;
+pub mod query;
+pub mod resources;
+pub mod runtime;
 pub mod rvo;
 pub mod serialize;
+pub mod systems;
 pub mod tiled;
 pub mod tiled_streaming;
+
+pub use agent_type::AgentType;
+pub use area::{
+    NavMeshArea, AREA_JUMP, AREA_NOT_WALKABLE, AREA_WALKABLE, COST_JUMP, COST_NOT_WALKABLE,
+    COST_WALKABLE, MAX_AREAS,
+};
+pub use bake::{
+    rebake_region, Aabb, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle,
+    BakeProgress, BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings,
+    NavMeshBuilder, TiledBakeOutput,
+};
+pub use bvh::{NavBvh, NavBvhNode};
+pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
+pub use debug::{
+    DebugArc, DebugLine, DebugPoint, DebugTri, NavDebugConfig, NavDebugDrawBuffer, NavDebugFlags,
+    NavMeshStats,
+};
+pub use events::OffMeshLinkTraversal;
+pub use navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
+pub use obstacle::{ObstacleShape3D, ObstacleVolume};
+pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
+pub use path::NavPath3D;
+pub use query::{NavMeshHit3D, NavMeshQuery, NavMeshRaycastResult};
+pub use resources::{NavigationWorld, PathHandle};
+pub use runtime::{
+    install_navigation_runtime, NAV_AGENT_UPDATE_SET, NAV_CONFIG_INIT_SET, NAV_DEBUG_DRAW_SET,
+    NAV_OBSTACLE_CARVE_SET, NAV_RVO_STEP_SET,
+};
+pub use rvo::{RvoAgentParams, RvoSimulation, STUCK_THRESHOLD};
+pub use serialize::{
+    read_navmesh, write_navmesh, NavMeshDeserializeError, MAGIC, NAVIGATION_MESH_V1,
+};
+pub use systems::{apply_config_area_costs_system, nav_debug_draw, update_nav_mesh_obstacles};
+pub use tiled::{
+    read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
+    TiledNavMeshQuery, TiledPoly,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use tiled_streaming::FilesystemTileSource;
+pub use tiled_streaming::{
+    StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy,
+};

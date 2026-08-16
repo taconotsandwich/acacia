@@ -6,6 +6,8 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
+pub use acacia_navigation_core::bake::AreaModifierShape;
+
 use crate::obstacle::ObstacleShape3D;
 use crate::path::NavPath3D;
 
@@ -272,32 +274,6 @@ impl Default for NavMeshObstacle3D {
             shape: ObstacleShape3D::default(),
             carve: true,
             carve_move_threshold: 0.1,
-        }
-    }
-}
-
-/// Bake-time shape an [`NavMeshAreaModifier`] applies. Box and sphere are
-/// the two supported volumes today; both are tested against compact
-/// heightfield cells during baking.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "shape", rename_all = "snake_case")]
-pub enum AreaModifierShape {
-    /// Axis-aligned box volume defined by half-extents.
-    Box {
-        /// Half-extents along (x, y, z).
-        half_extents: Vec3,
-    },
-    /// Spherical volume.
-    Sphere {
-        /// Sphere radius.
-        radius: f32,
-    },
-}
-
-impl Default for AreaModifierShape {
-    fn default() -> Self {
-        Self::Box {
-            half_extents: Vec3::splat(1.0),
         }
     }
 }

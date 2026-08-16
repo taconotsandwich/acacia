@@ -74,7 +74,7 @@ pub struct RvoAgentParams {
     /// Distance within which to consider neighbors.
     pub neighbor_distance: f32,
     /// Avoidance priority. 0 = highest (others deviate more); 99 = lowest.
-    /// Maps to `NavMeshAgent3D::avoidance_priority` at the ECS layer.
+    /// Maps to a dimension-owned agent's avoidance priority at the ECS layer.
     pub priority: u8,
 }
 

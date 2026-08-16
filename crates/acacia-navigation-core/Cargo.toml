@@ -4,13 +4,45 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+authoring = [
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+]
+ffi = [
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+]
+
 [dependencies]
+acacia-app = { path = "../acacia-app", default-features = false }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+bitflags.workspace = true
+flume.workspace = true
 glam.workspace = true
 hashbrown.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tokio = { workspace = true, default-features = false, features = ["fs"] }
+tokio = { workspace = true, default-features = false, features = ["rt-multi-thread", "fs", "sync", "macros"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio = { workspace = true, default-features = false, features = ["rt", "sync", "macros", "time"] }
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "fs", "sync", "macros", "time"] }
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi"]

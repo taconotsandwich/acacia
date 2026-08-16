@@ -1305,13 +1305,21 @@ dependencies = [
 name = "acacia-navigation-core"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
+ "acacia-binary",
  "acacia-core",
  "acacia-ecs",
+ "acacia-scripting-core",
+ "bitflags 2.13.1",
+ "flume",
  "glam 0.30.10",
  "hashbrown 0.17.1",
+ "proptest",
  "serde",
+ "tempfile",
  "thiserror 2.0.19",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -1343,19 +1351,12 @@ dependencies = [
  "acacia-ecs",
  "acacia-navigation-core",
  "acacia-node",
- "acacia-scripting-core",
- "bitflags 2.13.1",
- "flume",
  "glam 0.30.10",
- "hashbrown 0.17.1",
  "insta",
- "proptest",
  "serde",
  "serde_json",
  "smallvec",
- "tempfile",
  "thiserror 2.0.19",
- "tokio",
  "tracing",
  "uuid",
 ]

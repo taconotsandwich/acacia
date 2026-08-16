@@ -13,7 +13,6 @@ pub fn nav_mesh_obstacle_system(
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
 ) {
-    rvo.clear_static_obstacles();
     let observed_3d = collect_nav_mesh_obstacles_3d(obstacles_3d, &mut rvo);
     let observed_2d = collect_nav_mesh_obstacles_2d(obstacles_2d, &mut rvo);
     let observations = observed_3d

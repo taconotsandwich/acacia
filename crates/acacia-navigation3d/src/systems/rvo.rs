@@ -4,7 +4,7 @@
 
 use acacia_app::Time;
 use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, FixedTimestep, LocalTransform3D};
 use glam::{Quat, Vec3};
 
@@ -21,12 +21,11 @@ pub type RvoAgentQuery3D<'w> = Query<
     Active,
 >;
 
-/// Advance the RVO simulation, read avoidance-adjusted velocities back into
-/// each agent, integrate transforms, and rotate the agent to face its
-/// velocity (clamped by `angular_speed`).
+/// Read shared avoidance velocities, integrate 3D transforms, and rotate
+/// agents to face their velocity.
 pub fn rvo_system(
     agents: RvoAgentQuery3D<'_>,
-    mut rvo: ResMut<RvoSimulation>,
+    rvo: Res<RvoSimulation>,
     time: Res<Time>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
@@ -36,10 +35,6 @@ pub fn rvo_system(
         .filter(|d| *d > 0.0)
         .unwrap_or_else(|| time.delta_secs())
         .max(0.0);
-
-    // Single avoidance step shared across all agents. `step` is a no-op
-    // when the simulation has no agents.
-    rvo.step(dt);
 
     integrate_rvo_agents_3d(agents, &rvo, dt);
 }

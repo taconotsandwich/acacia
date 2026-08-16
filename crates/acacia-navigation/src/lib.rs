@@ -7,16 +7,14 @@
 //! method bodies as stubs that return sensible defaults. Fan-out feature
 //! branches fill in the real implementations against this contract.
 
-pub use acacia_navigation3d::{
-    bake, config, debug, events, obstacle, pathfind, query, resources, tiled,
-};
 pub use acacia_navigation_core::{
-    agent_type, area, bvh, navmesh, off_mesh_link, path, rvo, serialize, tiled_streaming,
+    agent_type, area, bake, bvh, config, debug, events, navmesh, obstacle, off_mesh_link, path,
+    pathfind, query, resources, rvo, serialize, tiled, tiled_streaming,
 };
 
 pub mod components;
 #[cfg(feature = "ffi")]
-pub use acacia_navigation3d::ffi;
+pub use acacia_navigation_core::ffi;
 pub mod node_descriptors;
 pub mod plugin;
 pub mod systems;
