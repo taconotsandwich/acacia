@@ -6,7 +6,9 @@ use std::sync::Arc;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{GlobalTransform3D, Resource, World};
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_render::{FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render::{
+    scene_referred_scale, FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
+};
 use acacia_render3d::Camera3D;
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
@@ -244,7 +246,7 @@ impl LineGpuResources {
     ) -> Result<(), GpuError> {
         self.upload(
             gpu,
-            build_gpu_upload(draw_lists),
+            build_gpu_upload(draw_lists, camera.exposure.exposure_multiplier()),
             LineViewUniform::from_camera(camera, transform),
         )
     }
@@ -368,7 +370,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     };
     let upload = world
         .get_resource::<LineDrawLists>()
-        .map(build_gpu_upload)
+        .map(|draw_lists| build_gpu_upload(draw_lists, camera.exposure.exposure_multiplier()))
         .unwrap_or_default();
     let mut resources = world
         .remove_resource::<LineGpuResources>()
@@ -383,7 +385,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     world.insert_resource(resources);
 }
 
-fn build_gpu_upload(lists: &LineDrawLists) -> LineGpuUpload {
+fn build_gpu_upload(lists: &LineDrawLists, exposure_multiplier: f32) -> LineGpuUpload {
     let mut upload = LineGpuUpload::default();
     for command in &lists.transparent {
         if command.vertices.is_empty() || command.indices.is_empty() {
@@ -423,7 +425,21 @@ fn build_gpu_upload(lists: &LineDrawLists) -> LineGpuUpload {
             index_count,
         });
     }
+    compensate_rgb_for_exposure(&mut upload.vertices, exposure_multiplier);
     upload
+}
+
+fn compensate_rgb_for_exposure(vertices: &mut [RibbonVertex], exposure_multiplier: f32) {
+    let scale = scene_referred_scale(exposure_multiplier);
+    if scale == 1.0 {
+        return;
+    }
+
+    for vertex in vertices {
+        for component in &mut vertex.color[..3] {
+            *component *= scale;
+        }
+    }
 }
 
 fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {

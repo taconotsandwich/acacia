@@ -40,5 +40,5 @@ fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let color = textureSample(skybox_texture, skybox_sampler, in.world_dir);
-    return vec4<f32>(color.rgb * params.intensity, 1.0);
+    return vec4<f32>(color.rgb * params.intensity * camera.inv_exposure, 1.0);
 }

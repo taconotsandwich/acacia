@@ -404,6 +404,29 @@ pub(crate) fn gpu_inventory_steps() -> Vec<Step> {
             300,
         ),
         required_gpu_step(
+            "gpu.material-light-upload",
+            "photometric light upload contract",
+            vec![
+                "test",
+                "-p",
+                "acacia-material",
+                "--lib",
+                "lit_plugin::tests::prepare_lights_",
+                "--",
+            ],
+            LibtestSelection::new(Some("lit_plugin::tests::prepare_lights_"), false, false),
+            LibtestSuite::new(
+                "acacia-material",
+                CargoTestTarget::Lib,
+                vec![
+                    "lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows",
+                    "lit_plugin::tests::prepare_lights_preserves_directional_illuminance",
+                    "lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela",
+                ]
+            ),
+            300,
+        ),
+        required_gpu_step(
             "gpu.material-lod-mesh",
             "material LOD mesh GPU resolution contract",
             vec![

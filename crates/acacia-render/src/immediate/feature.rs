@@ -1,13 +1,28 @@
 use acacia_ecs::World;
 
-use crate::camera::{CurrentRenderView, RenderViewSpace};
+use crate::camera::{CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
 use crate::target_settings::RenderTargetSettings;
 
 use super::gpu::ImmediatePipelineKey;
-use super::{ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue};
+use super::{ImmediateDrawGpu, ImmediateDrawLayer, ImmediateDrawQueue, ImmediatePrimitiveBatch};
+
+pub(super) fn depth_batch_for_camera(world: &World) -> Option<ImmediatePrimitiveBatch> {
+    let queue = world.get_resource::<ImmediateDrawQueue>()?;
+    let mut batch = queue.batch(ImmediateDrawLayer::DepthTested).clone();
+    if batch.is_empty() {
+        return None;
+    }
+
+    let exposure_multiplier = world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .map(|output| output.exposure_multiplier)
+        .unwrap_or(1.0);
+    batch.compensate_rgb_for_exposure(exposure_multiplier);
+    Some(batch)
+}
 
 pub struct ImmediateDepthFeature;
 
@@ -39,14 +54,12 @@ impl RenderFeature for ImmediateDepthFeature {
         let Some(view_projection) = world_view_projection(world) else {
             return;
         };
-        let Some(queue) = world.get_resource::<ImmediateDrawQueue>() else {
+        let Some(batch) = depth_batch_for_camera(world) else {
             return;
         };
-        let batch = queue.batch(ImmediateDrawLayer::DepthTested);
-        if batch.is_empty() || !graph.has_resource("hdr") || !graph.has_resource("depth") {
+        if !graph.has_resource("hdr") || !graph.has_resource("depth") {
             return;
         }
-        let batch = batch.clone();
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .copied()

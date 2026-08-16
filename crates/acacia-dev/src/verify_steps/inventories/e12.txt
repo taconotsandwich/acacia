@@ -1318,7 +1318,7 @@ viewport_world::assets::animation::tests::direct_cache_does_not_seize_a_failed_e
 viewport_world::assets::animation::tests::failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned
 viewport_world::assets::animation::tests::hydrates_and_reloads_imported_animation_assets_without_a_catalog
 viewport_world::assets::material::tests::direct_hydration_cleanup_preserves_programmatic_materials
-viewport_world::assets::material::tests::hydrates_albedo_texture_from_the_tex_cache
+viewport_world::assets::material::tests::hydrates_albedo_texture_from_baked_cache
 viewport_world::assets::material::tests::hydrates_an_extension_texture_handle
 viewport_world::assets::material::tests::missing_texture_leaves_the_handle_unloaded
 viewport_world::assets::material::tests::raw_png_texture_artifact_is_rejected
@@ -1342,6 +1342,10 @@ editor_viewport_renders_screen_space_overlay_pixels
 editor_viewport_renders_world_space_ui_pixels
 empty_world_renders_clear_plus_ground_grid
 missing_mesh_world_does_not_fake_geometry
+photometric_exposure::an_interior_exposure_makes_the_same_bulb_dominant
+photometric_exposure::daylight_exposes_the_lit_surface_rather_than_crushing_it
+photometric_exposure::daylight_hides_an_800_lumen_bulb
+photometric_exposure::unlit_colour_is_identical_across_twelve_stops_of_exposure
 play_overlay::execute_command_runs_builtins_on_preview_world
 play_overlay::play_overlay_applies_live_transform
 play_overlay::play_snapshot_overlay_preserves_geometry
@@ -1471,7 +1475,7 @@ viewport_world::assets::animation::tests::direct_cache_does_not_seize_a_failed_e
 viewport_world::assets::animation::tests::failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned
 viewport_world::assets::animation::tests::hydrates_and_reloads_imported_animation_assets_without_a_catalog
 viewport_world::assets::material::tests::direct_hydration_cleanup_preserves_programmatic_materials
-viewport_world::assets::material::tests::hydrates_albedo_texture_from_the_tex_cache
+viewport_world::assets::material::tests::hydrates_albedo_texture_from_baked_cache
 viewport_world::assets::material::tests::hydrates_an_extension_texture_handle
 viewport_world::assets::material::tests::missing_texture_leaves_the_handle_unloaded
 viewport_world::assets::material::tests::raw_png_texture_artifact_is_rejected

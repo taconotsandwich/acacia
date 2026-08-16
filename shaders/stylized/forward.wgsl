@@ -147,5 +147,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         color = mix(color, material.outline_color.rgb, edge * material.outline_color.a);
     }
 
-    return vec4<f32>(color, base.a);
+    // Convert display-referred output into the scene-referred HDR working space.
+    return vec4<f32>(color * camera.inv_exposure, base.a);
 }

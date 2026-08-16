@@ -25,7 +25,7 @@ pub mod visibility;
 
 pub use camera3d::{
     camera3d_viewports_into, current_render_view_from_camera3d, is_camera3d_target, Camera3D,
-    CameraOverlayStack, Frustum, Projection,
+    CameraOverlayStack, ExposureSettings, Frustum, Projection,
 };
 pub use camera_serde::register_camera_descriptor;
 pub use camera_source3d::{camera3d_render_source, camera3d_sources_into};

@@ -2,7 +2,7 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+use acacia_light3d::{luminous_intensity, DirectionalLight, PointLight, SpotLight};
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
@@ -105,7 +105,12 @@ pub fn prepare_lights(
         lights.push(GpuLight {
             position_range: [pos.x, pos.y, pos.z, light.range],
             direction_type: [0.0, 0.0, 0.0, 1.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            color_intensity: [
+                light.color.x,
+                light.color.y,
+                light.color.z,
+                luminous_intensity(light.intensity, -1.0),
+            ],
             spot_angles: [0.0, 0.0, 0.0, 0.0],
         });
     }
@@ -123,7 +128,12 @@ pub fn prepare_lights(
         lights.push(GpuLight {
             position_range: [pos.x, pos.y, pos.z, light.range],
             direction_type: [direction.x, direction.y, direction.z, 2.0],
-            color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
+            color_intensity: [
+                light.color.x,
+                light.color.y,
+                light.color.z,
+                luminous_intensity(light.intensity, light.outer_angle.cos()),
+            ],
             spot_angles: [light.inner_angle.cos(), light.outer_angle.cos(), 0.0, 0.0],
         });
     }
@@ -134,8 +144,60 @@ pub fn prepare_lights(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use acacia_ecs::{IntoSystem, System, World};
+    use acacia_gpu::{BindGroupHandle, BindGroupLayoutHandle, BufferDescriptor, BufferUsages};
     use acacia_render::RenderPipeline;
     use glam::{Quat, Vec3};
+
+    fn light_upload_world() -> Option<World> {
+        let gpu = acacia_gpu_test_support::linked_gpu()?;
+        let mut buffers = BufferStore::new();
+        let buffer = buffers.create(
+            &gpu,
+            &BufferDescriptor {
+                label: "test_light_buffer",
+                size: 16 + (MAX_LIGHTS * std::mem::size_of::<GpuLight>()) as u64,
+                usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            },
+        );
+
+        let mut world = World::new();
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<DirectionalLight>("DirectionalLight3D");
+        world.register_component::<PointLight>("PointLight3D");
+        world.register_component::<SpotLight>("SpotLight3D");
+        world.insert_resource(gpu);
+        world.insert_resource(buffers);
+        world.insert_resource(LightBuffer {
+            buffer,
+            bind_group: BindGroupHandle::PLACEHOLDER,
+            bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
+            count: 0,
+        });
+        Some(world)
+    }
+
+    fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight> {
+        let mut system = prepare_lights.into_system();
+        system.initialize(world);
+        system.run(world);
+        system.flush_commands(world);
+
+        let light_buffer = world.resource::<LightBuffer>();
+        let count = light_buffer.count as usize;
+        let handle = light_buffer.buffer;
+        let byte_len = count * std::mem::size_of::<GpuLight>();
+        let gpu = world.resource::<GpuDevice>();
+        let buffers = world.resource::<BufferStore>();
+        let buffer = buffers.get(handle).expect("test light buffer exists");
+        let bytes = pollster::block_on(gpu.read_buffer(buffer, 16..16 + byte_len as u64, None))
+            .expect("uploaded lights can be read back");
+
+        bytes
+            .chunks_exact(std::mem::size_of::<GpuLight>())
+            .map(bytemuck::pod_read_unaligned::<GpuLight>)
+            .collect()
+    }
 
     #[test]
     fn plugin_registers_prepare_lights_system() {
@@ -228,5 +290,105 @@ mod tests {
         // When enabled is false, prepare_lights skips the light.
         // This tests the logic path, not the actual system execution.
         assert!(!light.enabled);
+    }
+
+    #[test]
+    fn prepare_lights_uploads_point_lumens_as_candela() {
+        let Some(mut world) = light_upload_world() else {
+            return;
+        };
+        let entity = world.spawn();
+        world.add_component(entity, PointLight::default());
+        world.add_component(entity, GlobalTransform3D::identity());
+
+        let lights = read_uploaded_lights(&mut world);
+
+        assert_eq!(lights.len(), 1);
+        let intensity = lights[0].color_intensity[3];
+        assert!((intensity - 63.661_977).abs() < 1e-5);
+        assert_ne!(intensity, 800.0);
+    }
+
+    #[test]
+    fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
+        let Some(mut world) = light_upload_world() else {
+            return;
+        };
+
+        let point = world.spawn();
+        world.add_component(point, PointLight::default());
+        world.add_component(point, GlobalTransform3D::identity());
+
+        let outer_30 = 30.0_f32.to_radians();
+        let spot_30 = world.spawn();
+        world.add_component(
+            spot_30,
+            SpotLight {
+                inner_angle: 20.0_f32.to_radians(),
+                outer_angle: outer_30,
+                ..SpotLight::default()
+            },
+        );
+        world.add_component(spot_30, GlobalTransform3D::identity());
+
+        let outer_15 = 15.0_f32.to_radians();
+        let spot_15 = world.spawn();
+        world.add_component(
+            spot_15,
+            SpotLight {
+                inner_angle: 10.0_f32.to_radians(),
+                outer_angle: outer_15,
+                ..SpotLight::default()
+            },
+        );
+        world.add_component(spot_15, GlobalTransform3D::identity());
+
+        let lights = read_uploaded_lights(&mut world);
+        let point_intensity = lights
+            .iter()
+            .find(|light| light.direction_type[3] == 1.0)
+            .expect("point light was uploaded")
+            .color_intensity[3];
+        let spot_30_intensity = lights
+            .iter()
+            .find(|light| {
+                light.direction_type[3] == 2.0
+                    && (light.spot_angles[1] - outer_30.cos()).abs() < 1e-6
+            })
+            .expect("30 degree spot light was uploaded")
+            .color_intensity[3];
+        let spot_15_intensity = lights
+            .iter()
+            .find(|light| {
+                light.direction_type[3] == 2.0
+                    && (light.spot_angles[1] - outer_15.cos()).abs() < 1e-6
+            })
+            .expect("15 degree spot light was uploaded")
+            .color_intensity[3];
+
+        assert!(spot_30_intensity > point_intensity);
+        assert!(spot_15_intensity > spot_30_intensity);
+    }
+
+    #[test]
+    fn prepare_lights_preserves_directional_illuminance() {
+        let Some(mut world) = light_upload_world() else {
+            return;
+        };
+        let authored_intensity = 12_345.0;
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            DirectionalLight {
+                intensity: authored_intensity,
+                ..DirectionalLight::default()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::identity());
+
+        let lights = read_uploaded_lights(&mut world);
+
+        assert_eq!(lights.len(), 1);
+        assert_eq!(lights[0].color_intensity[3], authored_intensity);
     }
 }

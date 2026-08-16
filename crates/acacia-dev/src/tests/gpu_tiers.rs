@@ -167,6 +167,15 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         ],
     },
     GpuGateExpectation {
+        id: "gpu.material-light-upload",
+        target: CargoTestTarget::Lib,
+        required_tests: &[
+            "lit_plugin::tests::prepare_lights_concentrates_spot_power_as_cone_narrows",
+            "lit_plugin::tests::prepare_lights_preserves_directional_illuminance",
+            "lit_plugin::tests::prepare_lights_uploads_point_lumens_as_candela",
+        ],
+    },
+    GpuGateExpectation {
         id: "gpu.material-lod-mesh",
         target: CargoTestTarget::Lib,
         required_tests: &[
@@ -267,6 +276,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
             "gpu.ordered-backend-recording",
             "gpu.acacia-gpu-library",
             "gpu.animation-morph-target",
+            "gpu.material-light-upload",
             "gpu.material-lod-mesh",
             "gpu.material-unlit-vertex-override",
             "gpu.light2d-plugin",

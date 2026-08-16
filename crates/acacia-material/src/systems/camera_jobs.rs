@@ -7,6 +7,7 @@ pub(super) struct ActiveCameraSettings {
     pub(super) color_clear: Option<acacia_gpu::api::Color>,
     pub(super) clear_depth: bool,
     pub(super) draws_skybox: bool,
+    pub(super) exposure_multiplier: f32,
     pub(super) target_texture: Option<u64>,
 }
 
@@ -34,6 +35,7 @@ impl ActiveCameraSettings {
             color_clear: self.color_clear,
             clear_depth: self.clear_depth,
             draws_skybox: self.draws_skybox,
+            exposure_multiplier: self.exposure_multiplier,
             target_texture: self.target_texture,
             view,
         }
@@ -71,6 +73,7 @@ pub(super) fn camera_settings(camera: &Camera3D) -> ActiveCameraSettings {
         color_clear,
         clear_depth,
         draws_skybox,
+        exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
     }
 }
@@ -83,6 +86,7 @@ pub(super) fn overlay_camera_settings(camera: &Camera3D) -> ActiveCameraSettings
         color_clear: None,
         clear_depth,
         draws_skybox: false,
+        exposure_multiplier: camera.exposure.exposure_multiplier(),
         target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
     }
 }
@@ -107,6 +111,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
             draws_skybox: false,
+            exposure_multiplier: 1.0,
             target_texture: None,
         })
 }

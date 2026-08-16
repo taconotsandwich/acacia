@@ -1,6 +1,7 @@
 //! Fullscreen tone mapping feature.
 
 use acacia_ecs::World;
+use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::{RenderGraph, RenderTargetSettings};
 
@@ -28,6 +29,21 @@ struct TonemapParamsGpu {
     exposure: f32,
     contrast: f32,
     _padding: [f32; 2],
+}
+
+fn camera_exposure_multiplier(world: &World) -> f32 {
+    world
+        .get_resource::<CurrentRenderCameraOutput>()
+        .map(|output| output.exposure_multiplier)
+        .unwrap_or(1.0)
+}
+
+fn tonemap_params(world: &World, exposure: f32, contrast: f32) -> TonemapParamsGpu {
+    TonemapParamsGpu {
+        exposure: exposure * camera_exposure_multiplier(world),
+        contrast,
+        _padding: [0.0; 2],
+    }
 }
 
 /// Fullscreen ACES filmic tone mapping with linear-to-sRGB conversion.
@@ -112,11 +128,7 @@ impl RenderFeature for TonemapFeature {
                     return;
                 };
 
-                let params = TonemapParamsGpu {
-                    exposure,
-                    contrast,
-                    _padding: [0.0; 2],
-                };
+                let params = tonemap_params(world, exposure, contrast);
                 let Ok(params_buffer) =
                     res.gpu
                         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
@@ -190,5 +202,22 @@ mod tests {
     #[test]
     fn tonemap_params_gpu_layout() {
         assert_eq!(std::mem::size_of::<TonemapParamsGpu>(), 16);
+    }
+
+    #[test]
+    fn tonemap_params_use_current_camera_output_exposure() {
+        let mut world = World::new();
+        world.insert_resource(CurrentRenderCameraOutput {
+            clear_mode: acacia_render::camera::CameraClearMode::SolidColor,
+            clears_color: true,
+            clears_depth: true,
+            draws_skybox: false,
+            exposure_multiplier: 0.25,
+        });
+
+        let params = tonemap_params(&world, 2.0, 0.75);
+
+        assert_eq!(params.exposure, 0.5);
+        assert_eq!(params.contrast, 0.75);
     }
 }

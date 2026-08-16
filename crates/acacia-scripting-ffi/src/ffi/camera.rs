@@ -23,6 +23,8 @@ pub struct FfiCamera3D {
     pub viewport_y: f32,
     pub viewport_width: f32,
     pub viewport_height: f32,
+    pub exposure_ev100: f32,
+    pub exposure_compensation: f32,
     pub priority: i32,
     pub target_texture: u64,
     pub culling_mask: u32,
@@ -80,6 +82,13 @@ fn render_type_to_ffi(render_type: acacia_render::CameraRenderType) -> FfiCamera
 fn invalid_camera<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
     Err(StatusCode::InvalidArgument)
+}
+
+fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() {
+        return invalid_camera(&format!("{name} must be finite"));
+    }
+    Ok(value)
 }
 
 fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
@@ -168,6 +177,8 @@ fn ffi_camera_from_parts(
         viewport_y: cam.viewport.y,
         viewport_width: cam.viewport.width,
         viewport_height: cam.viewport.height,
+        exposure_ev100: cam.exposure.ev100,
+        exposure_compensation: cam.exposure.compensation,
         priority: cam.priority,
         target_texture: cam.target_texture,
         culling_mask: cam.culling_mask,
@@ -219,6 +230,9 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
     let projection_type = projection_type_from_ffi(ffi.projection_type)?;
     let clear_mode = clear_mode_from_ffi(ffi.clear_mode)?;
     let render_type = render_type_from_ffi(ffi.render_type)?;
+    let exposure_ev100 = require_finite(ffi.exposure_ev100, "camera exposure EV100")?;
+    let exposure_compensation =
+        require_finite(ffi.exposure_compensation, "camera exposure compensation")?;
 
     let aspect = require_positive(ffi.aspect, "camera aspect")?;
     let near = require_positive(ffi.near, "camera near plane")?;
@@ -272,6 +286,10 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
     Ok(acacia_render3d::Camera3D {
         projection,
+        exposure: acacia_render3d::ExposureSettings {
+            ev100: exposure_ev100,
+            compensation: exposure_compensation,
+        },
         priority: ffi.priority,
         enabled,
         clear_mode,

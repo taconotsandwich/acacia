@@ -368,12 +368,26 @@ pub struct CurrentRenderView {
 
 impl Resource for CurrentRenderView {}
 
+/// Scale that carries a display-referred colour into the scene-referred working
+/// space, so the tone map's exposure multiplier returns it to the authored value.
+/// Multipliers that cannot be inverted leave the colour untouched.
+pub fn scene_referred_scale(exposure_multiplier: f32) -> f32 {
+    if !exposure_multiplier.is_finite() || exposure_multiplier <= 0.0 {
+        1.0
+    } else {
+        exposure_multiplier.recip()
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurrentRenderCameraOutput {
     pub clear_mode: CameraClearMode,
     pub clears_color: bool,
     pub clears_depth: bool,
     pub draws_skybox: bool,
+    /// Multiplier applied to scene-referred luminance before tone mapping.
+    /// Cameras without photometric exposure use `1.0`.
+    pub exposure_multiplier: f32,
 }
 
 impl Resource for CurrentRenderCameraOutput {}

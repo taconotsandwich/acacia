@@ -107,6 +107,8 @@ typedef struct acacia_camera3_d {
     float viewport_y;
     float viewport_width;
     float viewport_height;
+    float exposure_ev100;
+    float exposure_compensation;
     int32_t priority;
     uint64_t target_texture;
     uint32_t culling_mask;

@@ -7,6 +7,7 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
 };
 use acacia_render::camera::{CameraClearMode, CameraRenderType, CameraViewport};
+use acacia_render::scene_referred_scale;
 use acacia_render3d::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer,
 };

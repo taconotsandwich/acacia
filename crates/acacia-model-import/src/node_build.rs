@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
+use acacia_light3d::luminous_power;
 use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, Transform3DData};
 use uuid::Uuid;
 
@@ -307,6 +308,8 @@ fn add_light_component(
             )?;
             components.insert(component, payload);
         }
+        // glTF `KHR_lights_punctual` defines point and spot intensity in candela;
+        // authored local-light intensity is luminous power in lumens.
         ModelLight::Point {
             color,
             intensity,
@@ -316,7 +319,10 @@ fn add_light_component(
                 "acacia.render3d.PointLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    (
+                        "intensity",
+                        acacia_binary::Value::Float(luminous_power(*intensity, -1.0) as f64),
+                    ),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                     ("enabled", acacia_binary::Value::Boolean(true)),
                 ],
@@ -334,7 +340,12 @@ fn add_light_component(
                 "acacia.render3d.SpotLight3D",
                 &[
                     ("color", vec3_value(*color)),
-                    ("intensity", acacia_binary::Value::Float(*intensity as f64)),
+                    (
+                        "intensity",
+                        acacia_binary::Value::Float(
+                            luminous_power(*intensity, outer_angle.cos()) as f64
+                        ),
+                    ),
                     ("range", acacia_binary::Value::Float(*range as f64)),
                     (
                         "inner_angle",
@@ -489,4 +500,88 @@ fn stable_node_uuid(asset_id: AssetId, fragment: &str) -> Uuid {
         &Uuid::NAMESPACE_URL,
         format!("acacia://node/{asset_id}#{fragment}").as_bytes(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::PI;
+
+    use super::*;
+
+    fn imported_light_intensity(light: ModelLight, component_key: &str) -> f64 {
+        let mut components = acacia_binary::Table::new();
+        add_light_component(&mut components, &light).expect("light component");
+
+        let key = DescriptorKey::new(component_key).expect("component key");
+        let payload = components
+            .get(&key.descriptor_id().to_string())
+            .expect("component payload");
+        let fields = payload
+            .get(acacia_node::file::COMPONENT_FIELDS_FIELD)
+            .and_then(acacia_binary::Value::as_table)
+            .expect("component fields");
+        let intensity = FieldId::from_component_field(&key, "intensity").to_string();
+
+        fields
+            .get(&intensity)
+            .and_then(acacia_binary::Value::as_float)
+            .expect("light intensity")
+    }
+
+    #[test]
+    fn point_light_imports_candela_as_lumens() {
+        let intensity_cd = 100.0_f32;
+        let imported = imported_light_intensity(
+            ModelLight::Point {
+                color: [1.0; 3],
+                intensity: intensity_cd,
+                range: 10.0,
+            },
+            "acacia.render3d.PointLight3D",
+        );
+        let expected_lm = intensity_cd * 4.0 * PI;
+
+        assert_eq!(imported, expected_lm as f64);
+        assert_ne!(imported, intensity_cd as f64);
+    }
+
+    #[test]
+    fn spot_light_imports_less_power_than_point_light_at_same_intensity() {
+        let intensity_cd = 100.0_f32;
+        let outer_angle = 30.0_f32.to_radians();
+        let spot = imported_light_intensity(
+            ModelLight::Spot {
+                color: [1.0; 3],
+                intensity: intensity_cd,
+                range: 10.0,
+                inner_angle: 15.0_f32.to_radians(),
+                outer_angle,
+            },
+            "acacia.render3d.SpotLight3D",
+        );
+        let point = imported_light_intensity(
+            ModelLight::Point {
+                color: [1.0; 3],
+                intensity: intensity_cd,
+                range: 10.0,
+            },
+            "acacia.render3d.PointLight3D",
+        );
+
+        assert!(spot < point);
+    }
+
+    #[test]
+    fn directional_light_import_preserves_intensity() {
+        let intensity = 42.5_f32;
+        let imported = imported_light_intensity(
+            ModelLight::Directional {
+                color: [1.0; 3],
+                intensity,
+            },
+            "acacia.render3d.DirectionalLight3D",
+        );
+
+        assert_eq!(imported, intensity as f64);
+    }
 }

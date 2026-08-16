@@ -6,8 +6,8 @@ use acacia_gpu::{
 };
 
 use crate::camera::{
-    CameraClearMode, CameraViewport, CurrentRenderCamera, CurrentRenderCameraOutput,
-    CurrentRenderView, RenderViewSpace,
+    scene_referred_scale, CameraClearMode, CameraViewport, CurrentRenderCamera,
+    CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
 };
 use crate::frame_target::FrameTarget;
 use crate::graph::RenderGraph;
@@ -23,6 +23,9 @@ pub struct RenderOutputDescriptor {
     pub color_clear: Option<acacia_gpu::api::Color>,
     pub clear_depth: bool,
     pub draws_skybox: bool,
+    /// Multiplier applied to scene-referred luminance before tone mapping.
+    /// Cameras without photometric exposure use `1.0`.
+    pub exposure_multiplier: f32,
     pub target_texture: Option<u64>,
     pub view: Option<CurrentRenderView>,
 }
@@ -37,6 +40,7 @@ impl Default for RenderOutputDescriptor {
             color_clear: Some(acacia_gpu::api::Color::BLACK),
             clear_depth: true,
             draws_skybox: false,
+            exposure_multiplier: 1.0,
             target_texture: None,
             view: None,
         }
@@ -88,7 +92,8 @@ impl RenderPipelineFrame<'_> {
             None
         };
         if let Some(color) = color_clear {
-            self.graph.set_clear_color(color);
+            self.graph
+                .set_clear_color(scene_referred_clear(color, output.exposure_multiplier));
         } else {
             self.graph.set_color_load();
         }
@@ -100,6 +105,7 @@ impl RenderPipelineFrame<'_> {
             clears_color: color_clear.is_some(),
             clears_depth: output.clear_depth,
             draws_skybox: output.draws_skybox,
+            exposure_multiplier: output.exposure_multiplier,
         });
 
         let multiview_view_count = world
@@ -168,6 +174,17 @@ pub fn viewport_covers_target(
         && viewport.y == 0
         && viewport.width == target_width.max(1)
         && viewport.height == target_height.max(1)
+}
+
+fn scene_referred_clear(
+    mut color: acacia_gpu::api::Color,
+    exposure_multiplier: f32,
+) -> acacia_gpu::api::Color {
+    let scale = f64::from(scene_referred_scale(exposure_multiplier));
+    color.r *= scale;
+    color.g *= scale;
+    color.b *= scale;
+    color
 }
 
 fn resolve_output_target(
@@ -331,5 +348,53 @@ mod tests {
         }
         .pixel_rect(1920, 1080);
         assert!(!viewport_covers_target(viewport, 1920, 1080));
+    }
+
+    #[test]
+    fn outdoor_exposure_round_trips_clear_color() {
+        let authored = acacia_gpu::api::Color {
+            r: 0.05,
+            g: 0.55,
+            b: 0.65,
+            a: 1.0,
+        };
+        let exposure_multiplier = 2.5431e-5;
+        let scene_referred = scene_referred_clear(authored, exposure_multiplier);
+        let exposure_multiplier = f64::from(exposure_multiplier);
+
+        assert!((scene_referred.r * exposure_multiplier - authored.r).abs() <= 1e-6);
+        assert!((scene_referred.g * exposure_multiplier - authored.g).abs() <= 1e-6);
+        assert!((scene_referred.b * exposure_multiplier - authored.b).abs() <= 1e-6);
+        assert_eq!(scene_referred.a, 1.0);
+    }
+
+    #[test]
+    fn neutral_exposure_leaves_clear_color_unchanged() {
+        let color = acacia_gpu::api::Color {
+            r: 0.05,
+            g: 0.55,
+            b: 0.65,
+            a: 0.75,
+        };
+
+        assert_eq!(scene_referred_clear(color, 1.0), color);
+    }
+
+    #[test]
+    fn unusable_exposure_leaves_clear_color_unchanged() {
+        let color = acacia_gpu::api::Color {
+            r: 0.05,
+            g: 0.55,
+            b: 0.65,
+            a: 0.75,
+        };
+
+        for exposure_multiplier in [0.0, -0.25, f32::NAN] {
+            assert_eq!(
+                scene_referred_clear(color, exposure_multiplier),
+                color,
+                "multiplier {exposure_multiplier:?} should leave color unchanged"
+            );
+        }
     }
 }

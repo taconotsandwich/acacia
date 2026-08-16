@@ -113,6 +113,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/constants.wgsl"),
         include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/pbr/brdf.wgsl"),
+        include_pair!("shaders/pbr/lighting_shadows.wgsl"),
         include_pair!("shaders/fullscreen.wgsl"),
     ],
     define_sets: &[

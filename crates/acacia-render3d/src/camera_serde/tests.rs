@@ -63,98 +63,112 @@ field 5 Far
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 6 Enabled
+field 6 ExposureEv100
+  id b61c2127-8d27-50bd-a7e3-4e06db5176bc
+  type F32
+  display Exposure EV100
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 7 ExposureCompensation
+  id d170a1e8-a5d0-5d93-b81e-59977d697d5f
+  type F32
+  display Exposure Compensation
+  default None
+  attributes []
+  visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
+field 8 Enabled
   id e2c61b16-a9c1-5ac3-9412-b51fb64e23dd
   type Bool
   display Enabled
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 7 Priority
+field 9 Priority
   id ca3c32ec-5814-5632-b517-1d8316052893
   type I32
   display Priority
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 8 ClearMode
+field 10 ClearMode
   id 694a1169-a890-55e7-8f7b-667a78216b1a
   type Enum { variants: [\"Skybox\", \"SolidColor\", \"DepthOnly\", \"DontClear\"] }
   display Clear Mode
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 9 RenderType
+field 11 RenderType
   id e550819a-c6c8-5245-98ec-c702f5f1c60c
   type Enum { variants: [\"Base\", \"Overlay\"] }
   display Render Type
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 10 ClearColorR
+field 12 ClearColorR
   id a53aa5dd-eb94-590c-8ed2-22da80909d0e
   type F32
   display Clear Color R
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 11 ClearColorG
+field 13 ClearColorG
   id 4c6325a1-ff48-5f9d-a60f-7e9924d36cb5
   type F32
   display Clear Color G
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 12 ClearColorB
+field 14 ClearColorB
   id 0d7b7a29-05e8-5052-9f20-e0eeb6e03f89
   type F32
   display Clear Color B
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 13 ClearColorA
+field 15 ClearColorA
   id 8040d2c5-ee7d-50ec-94a9-4c9149685e53
   type F32
   display Clear Color A
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 14 ViewportX
+field 16 ViewportX
   id 202c78c3-fdfa-5afa-8f04-9ce527616f77
   type F32
   display Viewport X
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 15 ViewportY
+field 17 ViewportY
   id 5ce1e91e-4e5e-567c-8b68-f4f9b4820663
   type F32
   display Viewport Y
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 16 ViewportWidth
+field 18 ViewportWidth
   id 5e43cc99-d033-5225-bd67-2bf703e9bdf6
   type F32
   display Viewport Width
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 17 ViewportHeight
+field 19 ViewportHeight
   id 017bdd01-87c5-5942-aa7f-ff9c1e2ee70c
   type F32
   display Viewport Height
   default None
   attributes []
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 18 CullingMask
+field 20 CullingMask
   id 8bd19d4b-e437-58a2-bb04-64fc0cebe8d4
   type U32
   display Culling Mask
   default None
   attributes [FieldAttribute { name: \"Flags\", arguments: Null }]
   visibility FieldVisibility { serializable: true, editor_visible: true, script_visible: true }
-field 19 TargetTexture
+field 21 TargetTexture
   id 8986dae4-f53b-51e9-8267-7a99050fe510
   type U64
   display Target Texture
@@ -176,6 +190,8 @@ table
   ClearMode = string \"Skybox\"
   CullingMask = int 4294967295
   Enabled = bool true
+  ExposureCompensation = float 0.0
+  ExposureEv100 = float 15.0
   Far = float 1000.0
   Fov = float 60.000003814697266
   Near = float 0.10000000149011612

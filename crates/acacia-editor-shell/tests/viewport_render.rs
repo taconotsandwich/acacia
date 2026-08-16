@@ -583,5 +583,7 @@ fn reload_world_preserves_editor_camera() {
     );
 }
 
+#[path = "viewport_render/photometric_exposure.rs"]
+mod photometric_exposure;
 #[path = "viewport_render/play_overlay.rs"]
 mod play_overlay;

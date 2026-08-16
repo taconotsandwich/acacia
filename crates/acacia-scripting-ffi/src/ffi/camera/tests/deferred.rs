@@ -71,7 +71,12 @@
         set_world_ptr(&mut world as *mut World);
         let entity = acacia_entity_create();
         let e = acacia_core::Entity::from(entity);
-        world.add_component(e, camera_from_ffi(perspective_camera(0.7, 9)).unwrap());
+        let live_camera = FfiCamera3D {
+            exposure_ev100: -2.0,
+            exposure_compensation: 0.75,
+            ..perspective_camera(0.7, 9)
+        };
+        world.add_component(e, camera_from_ffi(live_camera).unwrap());
 
         enter_deferred();
         begin_script_overlay();
@@ -83,6 +88,14 @@
         assert_eq!(read.culling_mask, 0b1011, "changed field must read through");
         assert_eq!(read.priority, 9, "untouched priority must match live");
         assert_eq!(read.enabled, 1, "untouched enabled must match live");
+        assert_eq!(
+            read.exposure_ev100, -2.0,
+            "untouched EV100 must match live"
+        );
+        assert_eq!(
+            read.exposure_compensation, 0.75,
+            "untouched compensation must match live"
+        );
 
         end_script_overlay();
         exit_deferred();

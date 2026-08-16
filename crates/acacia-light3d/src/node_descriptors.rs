@@ -18,7 +18,7 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
             "Directional Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
+                field("intensity", "Intensity (lx)", desc::FieldType::F32),
                 field("enabled", "Enabled", desc::FieldType::Bool),
             ],
         ),
@@ -33,7 +33,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
             "Point Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
+                field("intensity", "Intensity (lm)", desc::FieldType::F32),
                 field("range", "Range", desc::FieldType::F32),
                 field("enabled", "Enabled", desc::FieldType::Bool),
             ],
@@ -49,7 +49,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
             "Spot Light",
             vec![
                 field("color", "Color", desc::FieldType::Color),
-                field("intensity", "Intensity", desc::FieldType::F32),
+                field("intensity", "Intensity (lm)", desc::FieldType::F32),
                 field("range", "Range", desc::FieldType::F32),
                 field("inner_angle", "Inner Angle", desc::FieldType::F32),
                 field("outer_angle", "Outer Angle", desc::FieldType::F32),

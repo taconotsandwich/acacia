@@ -77,7 +77,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
     }
-    return color;
+    // Convert display-referred output into the scene-referred HDR working space.
+    return vec4<f32>(color.rgb * camera.inv_exposure, color.a);
 }
 #else
 @fragment
@@ -93,6 +94,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             discard;
         }
     }
-    return color;
+    // Convert display-referred output into the scene-referred HDR working space.
+    return vec4<f32>(color.rgb * camera.inv_exposure, color.a);
 }
 #endif
