@@ -1,10 +1,11 @@
 //! ECS components owned by the 2D navigation surface.
 
 use acacia_ecs::Component;
-use acacia_navigation_core::path::NavPath3D;
 use glam::Vec2;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
+
+use crate::path::NavPath2D;
 
 /// Marks 2D node geometry as input for navmesh baking. The runtime maps XY
 /// coordinates into the navigation query plane as XZ.
@@ -44,7 +45,7 @@ pub struct NavMeshAgent2D {
     #[serde(skip)]
     pub(crate) destination: Option<Vec2>,
     #[serde(skip)]
-    pub(crate) path: NavPath3D,
+    pub(crate) path: NavPath2D,
     #[serde(skip)]
     pub(crate) waypoint_index: usize,
     #[serde(skip)]
@@ -72,7 +73,7 @@ impl Default for NavMeshAgent2D {
             avoidance_priority: 50,
             auto_braking: true,
             destination: None,
-            path: NavPath3D::empty(),
+            path: NavPath2D::empty(),
             waypoint_index: 0,
             velocity: Vec2::ZERO,
             preferred_velocity: Vec2::ZERO,
@@ -88,7 +89,7 @@ impl NavMeshAgent2D {
         let changed = self.destination != Some(target);
         if changed {
             self.destination = Some(target);
-            self.path = NavPath3D::empty();
+            self.path = NavPath2D::empty();
             self.waypoint_index = 0;
             self.has_reached = false;
         }
@@ -97,7 +98,7 @@ impl NavMeshAgent2D {
 
     pub fn reset_path(&mut self) {
         self.destination = None;
-        self.path = NavPath3D::empty();
+        self.path = NavPath2D::empty();
         self.waypoint_index = 0;
         self.has_reached = false;
         self.velocity = Vec2::ZERO;
@@ -112,7 +113,7 @@ impl NavMeshAgent2D {
         self.destination
     }
 
-    pub fn path(&self) -> &NavPath3D {
+    pub fn path(&self) -> &NavPath2D {
         &self.path
     }
 
@@ -144,10 +145,33 @@ impl NavMeshAgent2D {
         let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
         waypoints[start..]
             .windows(2)
-            .map(|window| {
-                Vec2::new(window[0].x, window[0].z).distance(Vec2::new(window[1].x, window[1].z))
-            })
+            .map(|window| window[0].distance(window[1]))
             .sum()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remaining_distance_sums_remaining_2d_segments() {
+        let agent = NavMeshAgent2D {
+            path: NavPath2D::new(
+                vec![
+                    Vec2::ZERO,
+                    Vec2::new(3.0, 0.0),
+                    Vec2::new(3.0, 4.0),
+                    Vec2::new(6.0, 8.0),
+                ],
+                true,
+                12.0,
+            ),
+            waypoint_index: 1,
+            ..Default::default()
+        };
+
+        assert!((agent.remaining_distance() - 9.0).abs() < 1e-5);
     }
 }
 

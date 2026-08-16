@@ -2,13 +2,12 @@ use acacia_app::Time;
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep, GlobalTransform2D};
-use acacia_navigation_core::path::NavPath3D;
 use acacia_navigation_core::provider::NavigationQueryProvider;
 use acacia_navigation_core::rvo::{RvoAgentParams, RvoSimulation};
 use acacia_navigation_core::NavigationWorld;
 use glam::Vec2;
 
-use crate::NavMeshAgent2D;
+use crate::{NavMeshAgent2D, NavPath2D};
 
 const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 
@@ -17,7 +16,7 @@ const WAYPOINT_ARRIVE_FALLBACK: f32 = 0.25;
 pub trait NavigationQuery2D {
     fn navmesh_generation_2d(&self, agent_type_id: u32) -> u32;
     fn tiled_navmesh_generation_2d(&self, agent_type_id: u32) -> u64;
-    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath3D;
+    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D;
 }
 
 impl<T> NavigationQuery2D for T
@@ -32,12 +31,13 @@ where
         self.tiled_navmesh_generation(agent_type_id)
     }
 
-    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath3D {
+    fn find_path_2d(&self, start: Vec2, goal: Vec2, agent_type_id: u32) -> NavPath2D {
         self.find_path(
             glam::Vec3::new(start.x, 0.0, start.y),
             glam::Vec3::new(goal.x, 0.0, goal.y),
             agent_type_id,
         )
+        .into()
     }
 }
 
@@ -107,7 +107,7 @@ pub fn update_nav_mesh_agents_2d(
             || (current_tiled_generation != 0
                 && agent.last_tiled_generation != current_tiled_generation);
         if invalidated && !agent.path.is_empty() {
-            agent.path = NavPath3D::empty();
+            agent.path = NavPath2D::empty();
             agent.waypoint_index = 0;
         }
 
@@ -131,7 +131,7 @@ pub fn update_nav_mesh_agents_2d(
 
         loop {
             let index = agent.waypoint_index.min(last_index);
-            let waypoint = Vec2::new(waypoints[index].x, waypoints[index].z);
+            let waypoint = waypoints[index];
             let distance = transform.position.distance(waypoint);
             if index == last_index {
                 if distance <= agent.stopping_distance {
@@ -154,7 +154,7 @@ pub fn update_nav_mesh_agents_2d(
         }
 
         let index = agent.waypoint_index.min(last_index);
-        let waypoint = Vec2::new(waypoints[index].x, waypoints[index].z);
+        let waypoint = waypoints[index];
         let distance = transform.position.distance(waypoint);
         let mut preferred_speed = agent.speed;
         if agent.auto_braking && index == last_index {

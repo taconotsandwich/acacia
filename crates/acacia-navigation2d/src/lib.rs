@@ -2,6 +2,7 @@
 
 pub mod components;
 pub mod node_descriptors;
+pub mod path;
 pub mod plugin;
 pub mod systems;
 
@@ -10,6 +11,7 @@ pub use node_descriptors::{
     register_nav_mesh_agent_2d_descriptor, register_nav_mesh_obstacle_2d_descriptor,
     register_nav_mesh_surface_2d_descriptor,
 };
+pub use path::NavPath2D;
 pub use plugin::{
     register_navigation2d_components, register_navigation2d_node_descriptors, NavigationPlugin2D,
     NavigationPluginError,
