@@ -1,4 +1,4 @@
-# --- Texture2D runtime API ---
+# --- Texture runtime API ---
 
 [[functions]]
 name = "acacia_texture2d_create"
@@ -9,13 +9,13 @@ params = [
     { name = "format", type = "u8" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create a new runtime Texture2D with the given dimensions and format."
+doc = "Create a new runtime Texture with the given dimensions and format."
 
 [[functions]]
 name = "acacia_texture2d_destroy"
 returns = "StatusCode"
 params = [{ name = "handle", type = "u64" }]
-doc = "Destroy a runtime Texture2D, freeing its CPU buffer and GPU texture."
+doc = "Destroy a runtime Texture, freeing its CPU buffer and GPU texture."
 
 [[functions]]
 name = "acacia_texture2d_set_pixel"
@@ -29,7 +29,7 @@ params = [
     { name = "b", type = "f32" },
     { name = "a", type = "f32" },
 ]
-doc = "Set a single pixel in the Texture2D CPU buffer."
+doc = "Set a single pixel in the Texture CPU buffer."
 
 [[functions]]
 name = "acacia_texture2d_get_pixel"
@@ -43,7 +43,7 @@ params = [
     { name = "out_b", type = "*mut f32" },
     { name = "out_a", type = "*mut f32" },
 ]
-doc = "Get a single pixel from the Texture2D CPU buffer."
+doc = "Get a single pixel from the Texture CPU buffer."
 
 [[functions]]
 name = "acacia_texture2d_set_pixels"
@@ -53,7 +53,7 @@ params = [
     { name = "data", type = "*const u8" },
     { name = "len", type = "i32" },
 ]
-doc = "Replace the entire CPU pixel buffer of a Texture2D."
+doc = "Replace the entire CPU pixel buffer of a Texture."
 
 [[functions]]
 name = "acacia_texture2d_get_pixels"
@@ -63,7 +63,7 @@ params = [
     { name = "out_data", type = "*mut u8" },
     { name = "buf_len", type = "i32" },
 ]
-doc = "Copy the CPU pixel buffer of a Texture2D into a caller-provided buffer."
+doc = "Copy the CPU pixel buffer of a Texture into a caller-provided buffer."
 
 [[functions]]
 name = "acacia_texture2d_apply"
@@ -81,7 +81,7 @@ params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the width of a Texture2D."
+doc = "Get the width of a Texture."
 
 [[functions]]
 name = "acacia_texture2d_get_height"
@@ -90,7 +90,7 @@ params = [
     { name = "handle", type = "u64" },
     { name = "out", type = "*mut u32" },
 ]
-doc = "Get the height of a Texture2D."
+doc = "Get the height of a Texture."
 
 [[functions]]
 name = "acacia_texture2d_set_filter_mode"
@@ -99,7 +99,7 @@ params = [
     { name = "handle", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the filter mode of a Texture2D."
+doc = "Set the filter mode of a Texture."
 
 [[functions]]
 name = "acacia_texture2d_set_wrap_mode"
@@ -108,7 +108,7 @@ params = [
     { name = "handle", type = "u64" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set the wrap mode of a Texture2D."
+doc = "Set the wrap mode of a Texture."
 
 # --- RenderTexture API ---
 

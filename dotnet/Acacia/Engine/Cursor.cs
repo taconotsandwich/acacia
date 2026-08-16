@@ -10,10 +10,10 @@ public static class Cursor
     /// <summary>
     /// Set a custom cursor image. Pass null texture to restore the OS default cursor.
     /// </summary>
-    /// <param name="texture">Texture2D for the cursor image (max 256x256; recommended 32x32 or 64x64).</param>
+    /// <param name="texture">Texture for the cursor image (max 256x256; recommended 32x32 or 64x64).</param>
     /// <param name="hotspot">Pixel offset within the texture that represents the click point.</param>
     /// <param name="mode">Auto selects hardware cursor when supported, ForceSoftware always renders via the engine.</param>
-    public static void SetCursor(Texture2D? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
+    public static void SetCursor(Texture? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         NativeMethods.acacia_cursor_set_custom(

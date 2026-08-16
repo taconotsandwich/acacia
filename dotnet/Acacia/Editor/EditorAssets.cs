@@ -41,7 +41,7 @@ public sealed record AssetPreview(
     AssetId Asset,
     int Width,
     int Height,
-    Texture2D? Texture);
+    Texture? Texture);
 
 public sealed record AssetDependencyInfo(
     AssetId Asset,

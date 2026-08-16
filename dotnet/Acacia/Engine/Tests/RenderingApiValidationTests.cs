@@ -28,16 +28,16 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Texture2D_RejectsInvalidEnumsBeforeNativeCall()
+    public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Texture2D(16, 16, (Texture2D.TextureFormat)255));
+            () => new Texture(16, 16, (Texture.TextureFormat)255));
 
-        var texture = Texture2D.WrapBorrowed(1);
+        var texture = Texture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetFilterMode((Texture2D.FilterMode)255));
+            () => texture.SetFilterMode((Texture.FilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetWrapMode((Texture2D.TextureWrapMode)255));
+            () => texture.SetWrapMode((Texture.TextureWrapMode)255));
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public class RenderingApiValidationTests
             (typeof(Renderer), "Acacia.Engine.Rendering"),
             (typeof(Renderer2D), "Acacia.Engine.Rendering"),
             (typeof(Renderer3D), "Acacia.Engine.Rendering"),
-            (typeof(Texture2D), "Acacia.Engine.Rendering"),
+            (typeof(Texture), "Acacia.Engine.Rendering"),
             (typeof(AsyncGPUReadback), "Acacia.Engine.Rendering"),
             (typeof(ComputeBuffer), "Acacia.Engine.Rendering"),
             (typeof(ComputeShader), "Acacia.Engine.Rendering"),

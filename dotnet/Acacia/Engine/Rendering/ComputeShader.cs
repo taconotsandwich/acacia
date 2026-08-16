@@ -154,7 +154,7 @@ public sealed class ComputeShader : Asset, IDisposable
     }
 
     /// <summary>Bind a texture to the shader by name.</summary>
-    public void SetTexture(string name, Texture2D texture)
+    public void SetTexture(string name, Texture texture)
     {
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));

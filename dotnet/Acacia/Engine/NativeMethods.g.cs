@@ -9999,7 +9999,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned.</summary>
+    /// <summary>Read the runtime Texture handle assigned as the base texture. Writes zero when no runtime texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_material_get_base_runtime_texture_native(ulong id_lo, ulong id_hi, IntPtr out_handle);
@@ -10023,7 +10023,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it.</summary>
+    /// <summary>Set the runtime Texture handle assigned as the base texture. Passing zero clears it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_material_set_base_runtime_texture_native(ulong id_lo, ulong id_hi, ulong handle);
@@ -16804,7 +16804,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
+    /// <summary>Create a new runtime Texture with the given dimensions and format.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_create_native(uint width, uint height, byte format, IntPtr out_handle);
@@ -16828,7 +16828,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Destroy a runtime Texture2D, freeing its CPU buffer and GPU texture.</summary>
+    /// <summary>Destroy a runtime Texture, freeing its CPU buffer and GPU texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_destroy_native(ulong handle);
@@ -16852,7 +16852,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set a single pixel in the Texture2D CPU buffer.</summary>
+    /// <summary>Set a single pixel in the Texture CPU buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
@@ -16876,7 +16876,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get a single pixel from the Texture2D CPU buffer.</summary>
+    /// <summary>Get a single pixel from the Texture CPU buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
@@ -16900,7 +16900,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Replace the entire CPU pixel buffer of a Texture2D.</summary>
+    /// <summary>Replace the entire CPU pixel buffer of a Texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_set_pixels_native(ulong handle, IntPtr data, int len);
@@ -16924,7 +16924,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Copy the CPU pixel buffer of a Texture2D into a caller-provided buffer.</summary>
+    /// <summary>Copy the CPU pixel buffer of a Texture into a caller-provided buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
@@ -16972,7 +16972,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the width of a Texture2D.</summary>
+    /// <summary>Get the width of a Texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_get_width_native(ulong handle, IntPtr @out);
@@ -16996,7 +16996,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Get the height of a Texture2D.</summary>
+    /// <summary>Get the height of a Texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_get_height_native(ulong handle, IntPtr @out);
@@ -17020,7 +17020,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the filter mode of a Texture2D.</summary>
+    /// <summary>Set the filter mode of a Texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_set_filter_mode_native(ulong handle, byte mode);
@@ -17044,7 +17044,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Set the wrap mode of a Texture2D.</summary>
+    /// <summary>Set the wrap mode of a Texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_wrap_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_texture2d_set_wrap_mode_native(ulong handle, byte mode);

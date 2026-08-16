@@ -6,9 +6,9 @@ namespace Acacia.Engine.Rendering;
 
 /// <summary>
 /// A runtime texture whose pixels can be read and written from gameplay code.
-/// Wraps a native Texture2D handle via FFI.
+/// Wraps a native texture handle via FFI.
 /// </summary>
-public sealed class Texture2D : IDisposable
+public sealed class Texture : IDisposable
 {
     private ulong _handle;
     private bool _disposed;
@@ -47,7 +47,7 @@ public sealed class Texture2D : IDisposable
     /// <summary>
     /// Create a new runtime texture with the given dimensions and format.
     /// </summary>
-    public Texture2D(int width, int height, TextureFormat format = TextureFormat.RGBA8)
+    public Texture(int width, int height, TextureFormat format = TextureFormat.RGBA8)
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
@@ -59,13 +59,13 @@ public sealed class Texture2D : IDisposable
             var status = NativeMethods.acacia_texture2d_create(
                 (uint)width, (uint)height, (byte)format, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException(NativeErrors.Describe("failed to create Texture2D", status));
+                throw new InvalidOperationException(NativeErrors.Describe("failed to create Texture", status));
         }
         _handle = handle;
         _ownsHandle = true;
     }
 
-    private Texture2D(ulong handle, bool ownsHandle)
+    private Texture(ulong handle, bool ownsHandle)
     {
         _handle = handle;
         _ownsHandle = ownsHandle;
@@ -81,7 +81,7 @@ public sealed class Texture2D : IDisposable
         }
     }
 
-    internal static Texture2D WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+    internal static Texture WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>Width of the texture in pixels.</summary>
     public int Width
@@ -94,7 +94,7 @@ public sealed class Texture2D : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_texture2d_get_width(_handle, (nint)(&w)),
-                    "failed to read Texture2D width");
+                    "failed to read Texture width");
             }
             return (int)w;
         }
@@ -111,7 +111,7 @@ public sealed class Texture2D : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_texture2d_get_height(_handle, (nint)(&h)),
-                    "failed to read Texture2D height");
+                    "failed to read Texture height");
             }
             return (int)h;
         }
@@ -123,7 +123,7 @@ public sealed class Texture2D : IDisposable
         ThrowIfDisposed();
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_set_pixel(_handle, x, y, color.R, color.G, color.B, color.A),
-            "failed to set Texture2D pixel");
+            "failed to set Texture pixel");
     }
 
     /// <summary>Get a single pixel from the CPU-side buffer.</summary>
@@ -136,7 +136,7 @@ public sealed class Texture2D : IDisposable
             ThrowIfFailed(
                 NativeMethods.acacia_texture2d_get_pixel(
                     _handle, x, y, (nint)(&r), (nint)(&g), (nint)(&b), (nint)(&a)),
-                "failed to read Texture2D pixel");
+                "failed to read Texture pixel");
         }
         return new Color(r, g, b, a);
     }
@@ -151,7 +151,7 @@ public sealed class Texture2D : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_texture2d_set_pixels(_handle, (nint)ptr, data.Length),
-                    "failed to set Texture2D pixel data");
+                    "failed to set Texture pixel data");
             }
         }
     }
@@ -172,7 +172,7 @@ public sealed class Texture2D : IDisposable
             {
                 ThrowIfFailed(
                     NativeMethods.acacia_texture2d_get_pixels(_handle, (nint)ptr, bufLen),
-                    "failed to read Texture2D pixel data");
+                    "failed to read Texture pixel data");
             }
         }
         return buf;
@@ -186,7 +186,7 @@ public sealed class Texture2D : IDisposable
         ThrowIfDisposed();
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_apply(_handle, (byte)(updateMipmaps ? 1 : 0)),
-            "failed to apply Texture2D");
+            "failed to apply Texture");
     }
 
     /// <summary>Set the texture filtering mode.</summary>
@@ -196,7 +196,7 @@ public sealed class Texture2D : IDisposable
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_set_filter_mode(_handle, (byte)mode),
-            "failed to set Texture2D filter mode");
+            "failed to set Texture filter mode");
     }
 
     /// <summary>Set the texture wrap mode.</summary>
@@ -206,7 +206,7 @@ public sealed class Texture2D : IDisposable
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_set_wrap_mode(_handle, (byte)mode),
-            "failed to set Texture2D wrap mode");
+            "failed to set Texture wrap mode");
     }
 
     /// <summary>Release CPU buffer and GPU texture.</summary>
@@ -226,7 +226,7 @@ public sealed class Texture2D : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    ~Texture2D()
+    ~Texture()
     {
         Destroy();
     }
@@ -234,7 +234,7 @@ public sealed class Texture2D : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(Texture2D));
+            throw new ObjectDisposedException(nameof(Texture));
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

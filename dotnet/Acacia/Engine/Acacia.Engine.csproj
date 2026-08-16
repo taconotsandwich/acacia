@@ -125,7 +125,7 @@
     <Compile Remove="Rendering/GraphicsRuntimeInfoJson.cs" />
     <Compile Remove="Rendering/RenderTexture.cs" />
     <Compile Remove="Rendering/Renderer.cs" />
-    <Compile Remove="Rendering/Texture2D.cs" />
+    <Compile Remove="Rendering/Texture.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE'))">
     <Compile Remove="Rendering/AsyncGPUReadback.cs" />

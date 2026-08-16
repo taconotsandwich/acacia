@@ -10,9 +10,9 @@ public static class Graphics
     public static GraphicsRuntimeInfo RuntimeInfo => GraphicsRuntimeInfoJson.Load();
 
     /// <summary>
-    /// Blit a source Texture2D into a destination RenderTexture.
+    /// Blit a source Texture into a destination RenderTexture.
     /// </summary>
-    public static void Blit(Texture2D source, RenderTexture dest)
+    public static void Blit(Texture source, RenderTexture dest)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(dest);
