@@ -6467,10 +6467,16 @@ closed_schema_lock_binds_outline_case_membership_labels_and_row_ordinals
 feature_corpus_digest_is_independent_of_checkout_location
 immutable_feature_snapshot_preserves_same_metadata_same_line_step_mutation_boundary
 scenario_catalog_and_feature_inventory_match
+# coreclr.input-injection	acacia-editor-runtime	test:input_injection
+injected_keys_reach_a_script_via_the_keyboard_api
 # coreclr.managed-abi-handshake	acacia-script-cs	test:script_lifecycle
 built_editor_engine_reports_the_editor_managed_abi_handshake
 # coreclr.mixed-scripted-play	acacia-editor-runtime	test:mixed_scripted_play
 managed_and_native_scripts_run_in_one_session
+# coreclr.runtime-api-probe	acacia-editor-runtime	test:runtime_api_probe
+runtime_window_input_and_asset_server_apis
+# coreclr.scripted-play	acacia-editor-runtime	test:scripted_play
+coreclr_script_executes_and_mutates_transform
 # editor.cli-session	acacia-editor-cli	lib
 editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample
 editor::tests::agent_session_bakes_navmesh_from_geometry
