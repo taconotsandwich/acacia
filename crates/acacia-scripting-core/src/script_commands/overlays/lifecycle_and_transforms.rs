@@ -84,7 +84,7 @@ pub fn overlay_record_position(entity: Entity, position: Vec3) {
 
 /// Return this script's pending transform writes for `entity`, if any.
 #[cfg(feature = "dimension-3d")]
-pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
+pub fn overlay_get(entity: Entity) -> Option<PendingTransform3D> {
     OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 

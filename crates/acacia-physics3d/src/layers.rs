@@ -100,7 +100,7 @@ pub struct Layers3D {
 
 impl Component for Layers3D {
     fn name() -> &'static str {
-        "Layers"
+        "Layers3D"
     }
 }
 

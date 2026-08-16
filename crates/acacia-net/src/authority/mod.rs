@@ -36,10 +36,10 @@ mod validator;
 
 pub use baseline::ValidationBaseline;
 pub use components::{Health, Velocity};
-#[cfg(feature = "dimension-3d")]
-pub use defaults::LocalTransformValidator;
 #[cfg(feature = "dimension-2d")]
 pub use defaults::LocalTransformValidator2D;
+#[cfg(feature = "dimension-3d")]
+pub use defaults::LocalTransformValidator3D;
 pub use defaults::{register_default_validators, HealthValidator, VelocityValidator};
 pub use owner::{NetworkAuthorityScope, NetworkOwner};
 pub use pipeline::{

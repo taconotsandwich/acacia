@@ -28,7 +28,7 @@ type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 /// read-your-writes results merged field-wise over the live component.
 #[derive(Debug, Default, Clone, Copy)]
 #[cfg(feature = "dimension-3d")]
-pub struct PendingTransform {
+pub struct PendingTransform3D {
     pub position: Option<Vec3>,
     pub rotation: Option<Quat>,
     pub scale: Option<Vec3>,
@@ -36,7 +36,7 @@ pub struct PendingTransform {
 
 /// Per-entity pending 2D transform writes for the currently-dispatching script.
 ///
-/// Mirrors [`PendingTransform`] for `LocalTransform2D` (2D rotation is a scalar
+/// Mirrors [`PendingTransform3D`] for `LocalTransform2D` (2D rotation is a scalar
 /// in radians). Each field is `Some` only when this script wrote it during the
 /// current deferred dispatch scope, so the 2D getters can return
 /// read-your-writes results merged field-wise over the live component.
@@ -215,7 +215,7 @@ thread_local! {
 
 #[cfg(feature = "dimension-3d")]
 thread_local! {
-    static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> = RefCell::new(HashMap::new());
+    static OVERLAY: RefCell<HashMap<Entity, PendingTransform3D>> = RefCell::new(HashMap::new());
     static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
         RefCell::new(HashMap::new());
     static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =

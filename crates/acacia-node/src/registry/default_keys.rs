@@ -55,6 +55,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "ColliderProps2D" => "acacia.physics2d.ColliderProps2D".to_string(),
         "CharacterController2D" => "acacia.physics2d.CharacterController2D".to_string(),
         "Layers2D" => "acacia.physics2d.Layers2D".to_string(),
+        "Layers3D" => "acacia.physics3d.Layers3D".to_string(),
         "PointLight2D" => "acacia.render2d.PointLight2D".to_string(),
         "DirectionalLight2D" => "acacia.render2d.DirectionalLight2D".to_string(),
         "AmbientLight2D" => "acacia.render2d.AmbientLight2D".to_string(),
