@@ -182,7 +182,7 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
         "2D editor play must preserve authored SpriteRenderer components"
     );
     assert!(
-        registry.get_by_name("Tilemap").is_none(),
+        registry.get_by_name("Tilemap2D").is_none(),
         "2D editor play must not install tilemap components without the tilemap package"
     );
     assert!(
@@ -210,7 +210,7 @@ enabled = ["acacia-tilemap"]
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(registry.get_by_name("SpriteRenderer").is_some());
-    assert!(registry.get_by_name("Tilemap").is_some());
+    assert!(registry.get_by_name("Tilemap2D").is_some());
 }
 
 #[test]

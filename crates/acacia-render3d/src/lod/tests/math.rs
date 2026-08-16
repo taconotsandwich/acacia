@@ -235,7 +235,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
     world.insert_resource(VisibilityBitset3D::new());

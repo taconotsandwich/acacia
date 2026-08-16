@@ -78,9 +78,9 @@ fn register_components(world: &mut World) {
     world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider3D>("Collider");
+    world.register_component::<Collider3D>("Collider3D");
     world.register_component::<ColliderProps3D>("ColliderProps3D");
-    world.register_component::<Layers3D>("Layers");
+    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");

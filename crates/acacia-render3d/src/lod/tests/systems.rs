@@ -10,7 +10,7 @@ fn make_lod_world() -> acacia_ecs::World {
     let mut world = acacia_ecs::World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<MeshFilter3D>("MeshFilter");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
     world.insert_resource(VisibilityBitset3D::new());
@@ -338,7 +338,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     base_handle.set_loaded(base_mesh);
 
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -397,7 +397,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     use acacia_mesh::{BoundingBox, Mesh, VertexFormat};
 
     let mut world = World::new();
-    world.register_component::<MeshFilter3D>("MeshFilter");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
 
     // Entity A: base handle still loading (no asset attached).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());

@@ -10,7 +10,7 @@ use acacia_scripting_core::{FfiJoint, FfiJointType, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_physics3d::Joint3D>("Joint");
+    world.register_component::<acacia_physics3d::Joint3D>("Joint3D");
     world
 }
 
