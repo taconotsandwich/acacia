@@ -108,7 +108,7 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     {
-        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
+        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap2D>() {
             push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
             push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
         }

@@ -34,7 +34,7 @@ use acacia::{
     shader::ComputeShaderMetadata,
     persistence::PersistenceManager,
     terrain3d::TerrainData,
-    tilemap::Tilemap,
+    tilemap2d::Tilemap2D,
     tweening::TweenPlugin,
     ui::UiPlugin,
     particles::VfxPlugin,

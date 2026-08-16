@@ -105,7 +105,7 @@ pub(super) fn world_to_cell(
 pub(super) fn tilemap_world_hit(
     world_pt: Vec2,
     origin: Vec2,
-    tilemap: &acacia_tilemap::Tilemap,
+    tilemap: &acacia_tilemap::Tilemap2D,
     tile_size_px: glam::UVec2,
     ppu: f32,
 ) -> bool {

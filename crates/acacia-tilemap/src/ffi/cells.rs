@@ -5,13 +5,13 @@ use acacia_scripting_core::script_commands::{
 };
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::{Projection, TileCell, Tilemap};
+use crate::{Projection, TileCell, Tilemap2D};
 
 use super::common::{
     checked_cell, checked_tile_id, loaded_tileset, observed_tile, with_tilemap, with_world,
 };
 
-/// Read the grid dimensions of an entity's `Tilemap` component.
+/// Read the grid dimensions of an entity's `Tilemap2D` component.
 ///
 /// # Safety
 ///
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn acacia_tilemap_get_size(
     })
 }
 
-/// Read the `Tilemap` projection: 0 = Orthogonal, 1 = Isometric.
+/// Read the `Tilemap2D` projection: 0 = Orthogonal, 1 = Isometric.
 ///
 /// # Safety
 ///
@@ -111,8 +111,8 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity is not alive");
             return Err(StatusCode::EntityDead);
         }
-        let Some(tilemap) = world.get_component::<Tilemap>(e) else {
-            set_last_error("entity has no Tilemap");
+        let Some(tilemap) = world.get_component::<Tilemap2D>(e) else {
+            set_last_error("entity has no Tilemap2D");
             return Err(StatusCode::ComponentNotFound);
         };
         let (cx, cy) = checked_cell(tilemap, x, y)?;
@@ -138,7 +138,7 @@ pub extern "C" fn acacia_tilemap_set_tile(
         overlay_record_tilemap_tile(e, cx, cy, tile.tile_id());
         push_world_command(move |world| {
             if world.is_alive(e) {
-                if let Some(tilemap) = world.get_component_mut::<Tilemap>(e) {
+                if let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) {
                     let _ = tilemap.set_tile(cx, cy, tile);
                 }
             }
@@ -148,8 +148,8 @@ pub extern "C" fn acacia_tilemap_set_tile(
 
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
-        let Some(tilemap) = world.get_component_mut::<Tilemap>(e) else {
-            set_last_error("entity has no Tilemap");
+        let Some(tilemap) = world.get_component_mut::<Tilemap2D>(e) else {
+            set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
         match tilemap.set_tile(cx, cy, tile) {

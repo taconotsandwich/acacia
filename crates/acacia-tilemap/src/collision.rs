@@ -1,6 +1,6 @@
 //! Tilemap → physics collider generation.
 //!
-//! When a [`Tilemap`] with collision data is added or modified, generate
+//! When a [`Tilemap2D`] with collision data is added or modified, generate
 //! merged `acacia_physics2d::Collider2D` shapes
 //! attached to the tilemap entity as child entities. Two passes:
 //!
@@ -76,7 +76,7 @@ use acacia_physics2d::Collider2D;
 use glam::UVec2;
 
 #[cfg(test)]
-use crate::tilemap::{Projection, Tilemap};
+use crate::tilemap::{Projection, Tilemap2D};
 
 #[cfg(test)]
 use merge::greedy_merge_solids;
@@ -249,9 +249,10 @@ mod tests {
         size: UVec2,
         tileset: Handle<Tileset>,
     ) -> Entity {
-        let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
-            .expect("tile-length matches size")
-            .with_projection(Projection::Isometric);
+        let tilemap =
+            Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
+                .expect("tile-length matches size")
+                .with_projection(Projection::Isometric);
         let e = world.spawn();
         world.add_component(e, tilemap);
         e
@@ -389,7 +390,7 @@ mod tests {
 
         // Flip the projection through the mutation API so the box child is
         // replaced by the iso diamond.
-        let tilemap = world.get_component::<Tilemap>(e).unwrap().clone();
+        let tilemap = world.get_component::<Tilemap2D>(e).unwrap().clone();
         world.add_component(e, tilemap.with_projection(Projection::Isometric));
         generate_tilemap_colliders_system(&mut world);
 
@@ -476,7 +477,7 @@ mod tests {
         let mut world = setup_world();
         let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
         // size = (0, 0) ⇒ tilemap.is_empty() == true.
-        let tilemap = Tilemap::empty(tileset, Handle::new(AssetId::new()), UVec2::ZERO, 0, 0);
+        let tilemap = Tilemap2D::empty(tileset, Handle::new(AssetId::new()), UVec2::ZERO, 0, 0);
         let e = world.spawn();
         world.add_component(e, tilemap);
         world.add_component(e, make_static_body());
@@ -526,7 +527,7 @@ mod tests {
 
         // Make the top-right cell empty (no collision id 1).
         {
-            let tilemap = world.get_component_mut::<Tilemap>(e).unwrap();
+            let tilemap = world.get_component_mut::<Tilemap2D>(e).unwrap();
             tilemap.set_tile(1, 0, TileCell::new(1)).unwrap();
         }
 

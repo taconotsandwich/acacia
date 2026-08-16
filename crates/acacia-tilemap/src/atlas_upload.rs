@@ -1,14 +1,14 @@
 //! Tileset-atlas GPU upload bridge.
 //!
 //! Mirrors `acacia_render2d::atlas_upload::upload_sprite_atlas_textures_system`
-//! but walks `Tilemap` entities. Tileset atlases reference the same
+//! but walks `Tilemap2D` entities. Tileset atlases reference the same
 //! `TextureAtlas` type as sprite atlases and share the
 //! [`SpriteAtlasTextures`](acacia_render2d::SpriteAtlasTextures) side-table
 //! cache resource, so the tilemap render path can look up uploaded
 //! textures by atlas asset id without duplicating the cache.
 //!
 //! The sprite upload system only walks `SpriteRenderer` components, so
-//! atlases referenced exclusively by `Tilemap` entities (the typical
+//! atlases referenced exclusively by `Tilemap2D` entities (the typical
 //! shape for tile-grid scenes) need this complementary system to ever
 //! reach the GPU.
 
@@ -20,10 +20,10 @@ use acacia_image::Image;
 use acacia_loader::AssetServer;
 use acacia_render2d::{atlas_upload::upload_image, SpriteAtlasTextures, TextureAtlas};
 
-use crate::tilemap::Tilemap;
+use crate::tilemap::Tilemap2D;
 use crate::tileset::canonical_tileset_handle;
 
-/// `PreRender` system: walks every entity with a `Tilemap`, resolves the
+/// `PreRender` system: walks every entity with a `Tilemap2D`, resolves the
 /// referenced `Tileset.atlas` through the server's canonical handle table
 /// (mirrors the sprite upload pattern), and uploads any not-yet-cached
 /// atlases into the shared [`SpriteAtlasTextures`] cache. Idempotent once
@@ -34,7 +34,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
         return;
     }
 
-    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+    let tilemap_tid = ComponentTypeId::of::<Tilemap2D>();
     let mut pending: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
     let cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
 
@@ -43,7 +43,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
             continue;
         }
         for &entity in table.entities() {
-            let Some(tilemap) = world.get_component::<Tilemap>(entity) else {
+            let Some(tilemap) = world.get_component::<Tilemap2D>(entity) else {
                 continue;
             };
             let server = world.get_resource::<AssetServer>();

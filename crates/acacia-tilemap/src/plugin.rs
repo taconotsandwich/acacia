@@ -23,7 +23,7 @@ use crate::collision::{
 use crate::hydration::{hydrate_tilemap_tiles_system, TilemapHydrationState};
 use crate::loader::TilesetLoader;
 use crate::tile_data::TileDataLoader;
-use crate::tilemap::Tilemap;
+use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{tilemap_animator_tick_system, TilemapAnimator};
 use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
 use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
@@ -34,7 +34,7 @@ pub struct TilemapPlugin;
 impl Plugin for TilemapPlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
-        app.world.register_component::<Tilemap>("Tilemap");
+        app.world.register_component::<Tilemap2D>("Tilemap2D");
         app.world
             .register_component::<TilemapAnimator>("TilemapAnimator");
         app.world
@@ -93,11 +93,11 @@ impl Plugin for TilemapPlugin {
 
         // Hydration runs in `PreRender` next to the 2D transform propagation
         // and camera-projection sync; the prepared frame for the tilemap
-        // render feature reads `Tilemap.tiles` after this system has filled
+        // render feature reads `Tilemap2D.tiles` after this system has filled
         // it in from the loaded `TileData` asset.
         app.add_exclusive_system(Phase::PreRender, hydrate_tilemap_tiles_system);
         // Collision generation runs after hydration in the same phase: it
-        // reads the now-populated `Tilemap.tiles` and emits child
+        // reads the now-populated `Tilemap2D.tiles` and emits child
         // `Collider2D` entities for tilemaps carrying a `Rigidbody2D`. The
         // generated colliders become visible to the physics step on the
         // following frame's `FixedUpdate` — acceptable for static level
@@ -118,11 +118,11 @@ mod tests {
     fn plugin_registers_tilemap_component() {
         let mut app = App::new();
         app.add_plugin(TilemapPlugin);
-        // World must know about the Tilemap component type after the plugin
+        // World must know about the Tilemap2D component type after the plugin
         // runs — `register_component` is idempotent and recording it in the
         // type registry is the contract every component plugin satisfies.
         let registry = app.world.component_registry();
-        assert!(registry.get(ComponentTypeId::of::<Tilemap>()).is_some());
+        assert!(registry.get(ComponentTypeId::of::<Tilemap2D>()).is_some());
         assert!(registry
             .get(ComponentTypeId::of::<TilemapAnimator>())
             .is_some());
@@ -143,7 +143,7 @@ mod tests {
         app.add_resource(NodeComponentRegistry::new());
         app.add_plugin(TilemapPlugin);
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
-        assert!(registry.get_by_name("Tilemap").is_some());
+        assert!(registry.get_by_name("Tilemap2D").is_some());
         assert!(registry.get_by_name("TilemapAnimator").is_some());
     }
 

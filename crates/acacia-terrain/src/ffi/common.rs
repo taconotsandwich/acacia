@@ -1,4 +1,4 @@
-use crate::{HeightmapFormat, Terrain, TerrainData, TerrainTile, TerrainTileData, TileState};
+use crate::{HeightmapFormat, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -31,7 +31,7 @@ pub(super) fn find_tile_child(
 }
 
 pub(super) struct ResidentTileTerrain {
-    pub(super) terrain: Terrain,
+    pub(super) terrain: Terrain3D,
     pub(super) data: std::sync::Arc<TerrainData>,
     pub(super) resolution: u32,
     pub(super) height_range: (f32, f32),
@@ -49,8 +49,8 @@ pub(super) fn resolve_resident_tile_terrain(
         set_last_error("terrain entity is dead");
         return Err(StatusCode::EntityDead);
     }
-    let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-        set_last_error("entity has no Terrain component");
+    let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        set_last_error("entity has no Terrain3D component");
         return Err(StatusCode::ComponentNotFound);
     };
     let coord = UVec2::new(x, y);
@@ -59,7 +59,7 @@ pub(super) fn resolve_resident_tile_terrain(
         return Err(StatusCode::InvalidArgument);
     }
     let Some(data) = terrain.terrain_data.get() else {
-        set_last_error("Terrain.terrain_data handle is not loaded");
+        set_last_error("Terrain3D.terrain_data handle is not loaded");
         return Err(StatusCode::InvalidArgument);
     };
     Ok(ResidentTileTerrain {
@@ -73,7 +73,7 @@ pub(super) fn resolve_resident_tile_terrain(
 
 pub(super) fn find_resident_tile(
     world: &acacia_ecs::world::World,
-    terrain: &Terrain,
+    terrain: &Terrain3D,
     entity: FfiEntity,
     x: u32,
     y: u32,

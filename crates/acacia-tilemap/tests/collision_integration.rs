@@ -22,7 +22,7 @@ use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
 use acacia_physics2d_rapier::PhysicsPlugin2D;
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap,
+    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
     TilemapColliderChild, TilemapColliderState, TilemapPlugin, Tileset,
 };
 use glam::{UVec2, Vec2};
@@ -112,7 +112,7 @@ fn mixed_pattern_covers_every_solid_tile_and_misses_every_empty() {
 
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(tiles.clone());
-    let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -189,7 +189,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     let size = UVec2::new(2, 2);
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(vec![TileCell::new(0); 4]);
-    let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
 
     let entity = app.world.spawn();
     app.world.add_component(entity, tilemap);
@@ -217,7 +217,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     // Clear one cell. The exclusive collision system reads the
     // tilemap on the next tick.
     {
-        let tilemap = app.world.get_component_mut::<Tilemap>(entity).unwrap();
+        let tilemap = app.world.get_component_mut::<Tilemap2D>(entity).unwrap();
         tilemap.set_tile(1, 1, TileCell::EMPTY).unwrap();
     }
 
@@ -274,7 +274,7 @@ fn dynamic_body_lands_on_tilemap_via_compound_collider() {
     let tiles = vec![TileCell::new(0); 4];
     let tileset = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
     let tile_data = loaded_tile_data(tiles);
-    let tilemap = Tilemap::empty(tileset, tile_data, size, 0, 0);
+    let tilemap = Tilemap2D::empty(tileset, tile_data, size, 0, 0);
 
     let map_entity = app.world.spawn();
     app.world.add_component(map_entity, tilemap);

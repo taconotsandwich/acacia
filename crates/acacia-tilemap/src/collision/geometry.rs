@@ -2,7 +2,7 @@ use acacia_physics2d::Collider2D;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{
-    iso_grid_to_local, Projection, Tilemap, TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE,
+    iso_grid_to_local, Projection, Tilemap2D, TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE,
 };
 use crate::tileset::{TileCollision, Tileset};
 
@@ -27,7 +27,7 @@ pub(super) fn chunks_for_size(size: UVec2) -> Vec<TilemapCollisionChunk> {
 }
 
 pub(super) fn generate_colliders(
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
     tileset: &Tileset,
     ppu: f32,
     chunks: &[TilemapCollisionChunk],

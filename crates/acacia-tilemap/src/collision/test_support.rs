@@ -9,14 +9,14 @@ use glam::{UVec2, Vec2};
 
 use super::{TilemapColliderChild, TilemapColliderState};
 use crate::{
-    tilemap::Tilemap,
+    tilemap::Tilemap2D,
     tileset::{TileCollision, TileDef, Tileset},
     TileCell,
 };
 
 pub(super) fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Tilemap>("Tilemap");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -84,7 +84,7 @@ pub(super) fn spawn_tilemap(
     size: UVec2,
     tileset: Handle<Tileset>,
 ) -> Entity {
-    let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
+    let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
         .expect("tile-length matches size");
     let entity = world.spawn();
     world.add_component(entity, tilemap);

@@ -29,7 +29,7 @@ use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use glam::UVec2;
 
-use crate::components::{Terrain, TerrainTile, TexelRect, TileState};
+use crate::components::{Terrain3D, TerrainTile, TexelRect, TileState};
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
     upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_normal_map,
@@ -147,7 +147,7 @@ fn schedule_upload(
     tile: &TerrainTile,
 ) {
     let Some(terrain_data) = world
-        .get_component::<Terrain>(terrain_entity)
+        .get_component::<Terrain3D>(terrain_entity)
         .and_then(|terrain| terrain.terrain_data.get())
     else {
         return;
@@ -484,7 +484,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // ready for the next frame's render pass.
     let terrain_entities: Vec<acacia_core::Entity> = collect_terrains_with_storage(world);
     for terrain_entity in &terrain_entities {
-        let grid_size = match world.get_component::<Terrain>(*terrain_entity) {
+        let grid_size = match world.get_component::<Terrain3D>(*terrain_entity) {
             Some(t) => t.grid_size,
             None => continue,
         };
@@ -500,7 +500,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
 }
 
 fn collect_terrains_with_storage(world: &World) -> Vec<acacia_core::Entity> {
-    let terrain_tid = ComponentTypeId::of::<Terrain>();
+    let terrain_tid = ComponentTypeId::of::<Terrain3D>();
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {

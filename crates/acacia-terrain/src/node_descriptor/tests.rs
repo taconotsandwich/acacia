@@ -8,7 +8,7 @@ use glam::{UVec2, Vec2};
 
 use crate::data::TerrainData;
 
-const SCHEMA_NAME: &str = Terrain::COMPONENT_NAME;
+const SCHEMA_NAME: &str = Terrain3D::COMPONENT_NAME;
 
 /// The registry name for the streaming source now lives on the derive.
 const SOURCE_SCHEMA_NAME: &str = TerrainStreamingSource::COMPONENT_NAME;
@@ -49,7 +49,7 @@ table
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
@@ -68,7 +68,7 @@ fn terrain_value(data_id: AssetId) -> Value {
 #[test]
 fn deserialize_resolves_terrain_data_through_asset_server() {
     let mut world = World::new();
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     world.insert_resource(acacia_loader::AssetServer::new());
     let mut registry = NodeComponentRegistry::new();
@@ -80,7 +80,7 @@ fn deserialize_resolves_terrain_data_through_asset_server() {
 
     (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(data_id)).unwrap();
 
-    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);
     assert_ne!(terrain.terrain_data.state(), HandleState::NotLoaded);
 }
@@ -94,7 +94,7 @@ fn deserialize_keeps_plain_terrain_data_handle_without_asset_server() {
 
     (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(data_id)).unwrap();
 
-    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);
     assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
 }
@@ -102,7 +102,7 @@ fn deserialize_keeps_plain_terrain_data_handle_without_asset_server() {
 #[test]
 fn deserialize_does_not_load_nil_terrain_data_through_asset_server() {
     let mut world = World::new();
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainStreamingSource>("TerrainStreamingSource");
     world.insert_resource(acacia_loader::AssetServer::new());
     let mut registry = NodeComponentRegistry::new();
@@ -113,7 +113,7 @@ fn deserialize_does_not_load_nil_terrain_data_through_asset_server() {
 
     (descriptor.deserialize_fn)(&mut world, entity, &terrain_value(AssetId::NIL)).unwrap();
 
-    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), AssetId::NIL);
     assert_eq!(terrain.terrain_data.state(), HandleState::NotLoaded);
 }
@@ -123,7 +123,7 @@ fn descriptor_round_trips() {
     let (mut world, registry) = fresh_world_and_registry();
 
     let data_id = AssetId::new();
-    let terrain = Terrain {
+    let terrain = Terrain3D {
         terrain_data: Handle::<TerrainData>::new(data_id),
         grid_size: UVec2::new(4, 8),
         tile_world_size: 256.5,
@@ -151,7 +151,7 @@ fn descriptor_round_trips() {
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
 
-    let t = world.get_component::<Terrain>(loaded).unwrap();
+    let t = world.get_component::<Terrain3D>(loaded).unwrap();
     assert_eq!(t.terrain_data.id(), data_id);
     assert_eq!(t.grid_size, UVec2::new(4, 8));
     assert!((t.tile_world_size - 256.5).abs() < 1e-5);
@@ -186,7 +186,7 @@ TileWorldSize = 128.0
     let entity = world.spawn();
     (descriptor.deserialize_fn)(&mut world, entity, &value).expect("deserialize");
 
-    let t = world.get_component::<Terrain>(entity).unwrap();
+    let t = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(t.terrain_data.id(), data_id);
     assert_eq!(t.grid_size, UVec2::new(2, 2));
     assert!((t.tile_world_size - 128.0).abs() < 1e-5);

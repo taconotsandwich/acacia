@@ -21,7 +21,7 @@ fn spawn_tilemap_node(
             scale: Vec2::ONE,
         },
     );
-    let tilemap = acacia_tilemap::Tilemap::empty(
+    let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
         size,
@@ -40,7 +40,7 @@ fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: u32, y: u32) {
     let tilemap = r
         .app
         .world
-        .get_component_mut::<acacia_tilemap::Tilemap>(entity)
+        .get_component_mut::<acacia_tilemap::Tilemap2D>(entity)
         .expect("entity has a Tilemap component");
     tilemap
         .set_tile(x, y, acacia_tilemap::TileCell::new(0))
@@ -389,7 +389,7 @@ fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
             scale: Vec2::ONE,
         },
     );
-    let tilemap = acacia_tilemap::Tilemap::empty(
+    let tilemap = acacia_tilemap::Tilemap2D::empty(
         loaded_tileset_2d(glam::UVec2::splat(16)),
         Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
         glam::UVec2::splat(4),

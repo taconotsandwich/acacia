@@ -118,7 +118,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
     for (entity, tilemap) in renderer
         .app
         .world
-        .iter_all_instances::<acacia_tilemap::Tilemap>()
+        .iter_all_instances::<acacia_tilemap::Tilemap2D>()
     {
         if !renderer.entity_to_node.contains_key(&entity) {
             continue;
@@ -201,7 +201,7 @@ fn resolve_pick_sprite(
 #[cfg(feature = "editor-package-acacia-tilemap")]
 fn resolve_pick_tile_size(
     renderer: &ViewportRenderer,
-    tilemap: &acacia_tilemap::Tilemap,
+    tilemap: &acacia_tilemap::Tilemap2D,
 ) -> Option<glam::UVec2> {
     resolve_loaded_handle(renderer, tilemap.tileset()).map(|tileset| tileset.tile_size)
 }

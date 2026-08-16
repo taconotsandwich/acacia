@@ -3,8 +3,8 @@ use acacia_loader::Handle;
 
 use super::*;
 
-fn tilemap(size: UVec2) -> Tilemap {
-    Tilemap::empty(
+fn tilemap(size: UVec2) -> Tilemap2D {
+    Tilemap2D::empty(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::<TileData>::new(AssetId::new()),
         size,

@@ -1,4 +1,4 @@
-// C# wrapper for the Rust `acacia_terrain::Terrain` ECS component.
+// C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
 // component to scripts: read-only configuration (cached from the
@@ -10,7 +10,7 @@
 //
 // `Entity` is set by the world loader when this component is
 // instantiated against a real entity. Scripts that construct a
-// `Terrain` standalone (rare; for tests or editor scratch work)
+// `Terrain3D` standalone (rare; for tests or editor scratch work)
 // get an InvalidEntityException from sampling and editor APIs
 // instead of silently querying a dangling entity.
 #nullable enable
@@ -20,14 +20,14 @@ using System.Numerics;
 namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
-/// Root terrain component. Spec §12 "Terrain Component Wrapper".
+/// Root terrain component. Spec §12 "Terrain3D Component Wrapper".
 ///
 /// One instance per terrain entity. Children carry the per-tile
 /// <c>TerrainTile</c> Rust component, spawned dynamically by the
 /// streaming system — they do not appear in the node hierarchy at
 /// authoring time.
 /// </summary>
-public sealed partial class Terrain
+public sealed partial class Terrain3D
 {
     /// <summary>
     /// Maximum number of material layers a terrain can carry. Matches
@@ -51,9 +51,9 @@ public sealed partial class Terrain
     private uint _collisionGroupFilter = 0xFFFFFFFFu;
 
     /// <summary>
-    /// The ECS entity this Terrain component is attached to. Set by
+    /// The ECS entity this Terrain3D component is attached to. Set by
     /// the world loader when the component is materialised against
-    /// a real entity. A standalone-constructed Terrain (rare) has
+    /// a real entity. A standalone-constructed Terrain3D (rare) has
     /// the dangling default and sampling queries throw before FFI.
     /// </summary>
     public EntityRef Entity { get; internal set; }
@@ -291,7 +291,7 @@ public sealed partial class Terrain
     {
         TerrainData data = _terrainData
             ?? throw new InvalidOperationException(
-                "Terrain.TerrainData has not been assigned");
+                "Terrain3D.TerrainData has not been assigned");
         data.Validate();
         return data;
     }
@@ -310,7 +310,7 @@ public sealed partial class Terrain
     public float SampleHeight(Vector3 worldPosition)
     {
         if (!TrySampleHeight(worldPosition, out float height))
-            throw new InvalidOperationException("Terrain.SampleHeight failed: no terrain height at the requested position.");
+            throw new InvalidOperationException("Terrain3D.SampleHeight failed: no terrain height at the requested position.");
         return height;
     }
 
@@ -339,7 +339,7 @@ public sealed partial class Terrain
         }
         if (status == StatusCode.InvalidArgument)
             return false;
-        throw new InvalidOperationException(NativeErrors.Describe("Terrain.TrySampleHeight failed", status));
+        throw new InvalidOperationException(NativeErrors.Describe("Terrain3D.TrySampleHeight failed", status));
     }
 
     /// <summary>
@@ -350,7 +350,7 @@ public sealed partial class Terrain
     public Vector3 SampleNormal(Vector3 worldPosition)
     {
         if (!TrySampleNormal(worldPosition, out Vector3 normal))
-            throw new InvalidOperationException("Terrain.SampleNormal failed: no terrain height at the requested position.");
+            throw new InvalidOperationException("Terrain3D.SampleNormal failed: no terrain height at the requested position.");
         return normal;
     }
 
@@ -390,14 +390,14 @@ public sealed partial class Terrain
     public float[] SampleSplat(Vector3 worldPosition)
     {
         if (!TrySampleSplat(worldPosition, out float[] weights))
-            throw new InvalidOperationException("Terrain.SampleSplat failed: no terrain height at the requested position.");
+            throw new InvalidOperationException("Terrain3D.SampleSplat failed: no terrain height at the requested position.");
         return weights;
     }
 }
 
 /// <summary>
 /// Content for a single terrain tile supplied by a script through
-/// <see cref="Terrain.CreateTile"/> / <see cref="Terrain.UpdateTile"/>.
+/// <see cref="Terrain3D.CreateTile"/> / <see cref="Terrain3D.UpdateTile"/>.
 /// Spec §12: terrain STRUCTURE is authored; this is the per-tile
 /// CONTENT. A <c>ref struct</c> so the backing spans can be stack data
 /// the FFI reads once, without an intermediate heap copy.
@@ -427,7 +427,7 @@ public readonly ref struct TerrainTileData
 
 /// <summary>
 /// A texel-space sub-rectangle of a tile heightmap, used by
-/// <see cref="Terrain.WriteHeights"/> / <see cref="Terrain.ReadHeights"/>.
+/// <see cref="Terrain3D.WriteHeights"/> / <see cref="Terrain3D.ReadHeights"/>.
 /// </summary>
 /// <param name="X">Left edge in texels (0-based).</param>
 /// <param name="Y">Top edge in texels (0-based).</param>

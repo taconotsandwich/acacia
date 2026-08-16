@@ -8,7 +8,7 @@
 //!   World access; trivially unit-testable.
 //! - [`prepare_tilemap_frame_system`] — `PreRender` system, runs over the
 //!   whole World: picks the active `Camera2D`, walks every entity with
-//!   `Tilemap + GlobalTransform2D`, drives `prepare_tilemap` for each, and
+//!   `Tilemap2D + GlobalTransform2D`, drives `prepare_tilemap` for each, and
 //!   stores the sorted result in the [`TilemapPreparedFrame`] resource.
 //!
 //! The downstream GPU work — uniform/storage buffer upload, atlas bind
@@ -33,7 +33,7 @@ use glam::Vec2;
 use crate::camera_viewport::active_viewport;
 use crate::sort::encode_tilemap_sort_key;
 use crate::tile_data::TileCell;
-use crate::tilemap::{Projection, Tilemap};
+use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::{canonical_tileset_handle, Tileset};
 use crate::visible_range::{visible_tile_range, visible_tile_range_iso, TileRange};
 
@@ -237,7 +237,7 @@ impl CollectedTilemap {
 }
 
 struct TilemapPreparation<'a> {
-    tilemap: &'a Tilemap,
+    tilemap: &'a Tilemap2D,
     tileset: &'a Tileset,
     atlas: &'a TextureAtlas,
     atlas_index: u32,
@@ -261,7 +261,7 @@ struct TilemapPreparedTables {
 /// position; tilemap rotation/scale are not supported by the spec's
 /// visible-range formula and are silently ignored here.
 pub fn prepare_tilemap(
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
     tileset: &Tileset,
     atlas: &TextureAtlas,
     atlas_index: u32,
@@ -478,7 +478,7 @@ fn max_tile_overhang(tile_geom: &[[f32; 4]], tile_world_size: Vec2) -> Vec2 {
 }
 
 fn tilemap_visible_range(
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
     world_origin: Vec2,
     tile_world_size: Vec2,
     viewport: Rect2,
@@ -489,7 +489,7 @@ fn tilemap_visible_range(
 }
 
 fn tilemap_visible_range_with_overhang(
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
     world_origin: Vec2,
     tile_world_size: Vec2,
     viewport: Rect2,
@@ -522,7 +522,7 @@ use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepa
 /// Slice the tilemap's row-major `tiles` array along the half-open `range`,
 /// producing a flat cell buffer ordered row-major over the range itself.
 /// Empty cells encode with an unset occupied flag.
-fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<[u32; 2]> {
+fn pack_visible_tiles(tilemap: &Tilemap2D, range: TileRange) -> Vec<[u32; 2]> {
     let capacity = range.cell_count();
     let mut out = Vec::with_capacity(capacity);
     let stride = tilemap.size().x as usize;
@@ -549,7 +549,7 @@ fn pack_visible_tiles(tilemap: &Tilemap, range: TileRange) -> Vec<[u32; 2]> {
 ///
 /// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
 /// id and the cell's grid coordinates per quad. Lengths always match.
-fn pack_visible_tiles_iso(tilemap: &Tilemap, range: TileRange) -> (Vec<[u32; 2]>, Vec<[u32; 2]>) {
+fn pack_visible_tiles_iso(tilemap: &Tilemap2D, range: TileRange) -> (Vec<[u32; 2]>, Vec<[u32; 2]>) {
     let stride = tilemap.size().x as usize;
     let mut entries: Vec<(u32, u32, TileCell)> = Vec::new();
     for ty in range.min_y..range.max_y {

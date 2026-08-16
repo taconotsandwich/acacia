@@ -6,8 +6,8 @@
 // Rust struct field-for-field so a future FFI bindgen pass can
 // generate the round-trip glue without touching the public surface.
 //
-// `StreamingConfig` is consumed by `Terrain.StreamingConfig` (see
-// `Terrain.cs`). The runtime uses the Rust-side struct directly;
+// `StreamingConfig` is consumed by `Terrain3D.StreamingConfig` (see
+// `Terrain3D.cs`). The runtime uses the Rust-side struct directly;
 // this type exists to give scripts and the editor a CLR-native
 // shape to read and write.
 #nullable enable
@@ -15,7 +15,7 @@
 namespace Acacia.Engine.Terrain3D;
 
 /// <summary>
-/// Streaming configuration for a single <see cref="Terrain"/>.
+/// Streaming configuration for a single <see cref="Terrain3D"/>.
 /// Distances are in world-space metres; the memory budget is in
 /// megabytes.
 /// </summary>

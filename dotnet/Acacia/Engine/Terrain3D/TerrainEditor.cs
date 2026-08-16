@@ -40,7 +40,7 @@ public static class TerrainEditor
     /// implicit shape for an absolute setter.
     /// </summary>
     public static void SetHeight(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         float height,
         float radius = 1.0f)
@@ -63,7 +63,7 @@ public static class TerrainEditor
     /// <paramref name="delta"/> = raise, negative = lower).
     /// </summary>
     public static void AddHeight(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         float delta,
         float radius,
@@ -88,7 +88,7 @@ public static class TerrainEditor
     /// strength is multiplied by per-vertex brush intensity.
     /// </summary>
     public static void Smooth(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         float radius,
         float strength)
@@ -110,7 +110,7 @@ public static class TerrainEditor
     /// Flatten terrain to a target height within a radius.
     /// </summary>
     public static void Flatten(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         float targetHeight,
         float radius,
@@ -142,14 +142,14 @@ public static class TerrainEditor
 
     /// <summary>
     /// Paint a splatmap layer at a position. <paramref name="layerIndex"/>
-    /// must be in <c>[0, min(terrain.LayerCount, Terrain.MaxLayers))</c>.
-    /// Indices at or above <see cref="Terrain.MaxLayers"/> can never
+    /// must be in <c>[0, min(terrain.LayerCount, Terrain3D.MaxLayers))</c>.
+    /// Indices at or above <see cref="Terrain3D.MaxLayers"/> can never
     /// resolve to a real splat channel (4 splatmap chunks x 4 RGBA
     /// channels = 16 slots), so rejecting them up front prevents the
     /// FFI from silently no-op'ing on a non-existent layer.
     /// </summary>
     public static void Paint(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         int layerIndex,
         float radius,
@@ -162,11 +162,11 @@ public static class TerrainEditor
         if (layerIndex < 0)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex), "layerIndex must be non-negative");
-        if (layerIndex >= Terrain.MaxLayers)
+        if (layerIndex >= Terrain3D.MaxLayers)
             throw new ArgumentOutOfRangeException(
                 nameof(layerIndex),
-                $"layerIndex {layerIndex} exceeds Terrain.MaxLayers "
-                + $"({Terrain.MaxLayers}); the splatmap backing store "
+                $"layerIndex {layerIndex} exceeds Terrain3D.MaxLayers "
+                + $"({Terrain3D.MaxLayers}); the splatmap backing store "
                 + "has only 16 channels (4 chunks x 4 RGBA).");
         if (terrain.LayerCount > 0 && layerIndex >= terrain.LayerCount)
             throw new ArgumentOutOfRangeException(
@@ -188,7 +188,7 @@ public static class TerrainEditor
     /// <c>f32::MIN</c> per spec §3 "Hole Mask".
     /// </summary>
     public static void SetHole(
-        Terrain terrain,
+        Terrain3D terrain,
         Vector3 position,
         float radius,
         bool isHole)
@@ -221,7 +221,7 @@ public static class TerrainEditor
         }
     }
 
-    private static void Validate(Terrain terrain, Vector3 position)
+    private static void Validate(Terrain3D terrain, Vector3 position)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         if (!float.IsFinite(position.X)
@@ -266,7 +266,7 @@ public static class TerrainEditor
         }
         throw new InvalidOperationException(
             $"TerrainEditor.{method} failed: {status}. "
-            + "Common causes: the terrain entity is dead or has no Terrain "
+            + "Common causes: the terrain entity is dead or has no Terrain3D "
             + "component, the TerrainData asset is not loaded, or a brush "
             + "parameter was non-finite or non-positive.");
     }

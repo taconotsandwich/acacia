@@ -396,9 +396,9 @@ rust_probe = "world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(enti
 
 [[managed_components]]
 id = 61
-name = "Tilemap"
-csharp_type = "Tilemap"
-rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"
+name = "Tilemap2D"
+csharp_type = "global::Acacia.Engine.Tilemap2D.Tilemap2D"
+rust_probe = "world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()"
 
 [[managed_components]]
 id = 62

@@ -12,13 +12,13 @@ use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, HoleMask,
-    StreamingConfig, Terrain, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile,
+    StreamingConfig, Terrain3D, TerrainCollider, TerrainData, TerrainGpuStorage, TerrainTile,
     TerrainTileData, TileState,
 };
 use glam::{UVec2, Vec2, Vec3};
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider");
@@ -65,7 +65,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Terrain {
+        Terrain3D {
             terrain_data: handle,
             grid_size: grid,
             tile_world_size: 64.0,
@@ -235,11 +235,11 @@ fn despawning_terrain_drops_gpu_storage_without_panic() {
     terrain_streaming_system(&mut world, camera);
     terrain_streaming_system(&mut world, camera);
 
-    assert!(world.get_component::<Terrain>(terrain).is_some());
+    assert!(world.get_component::<Terrain3D>(terrain).is_some());
 
     // Despawn. World takes ownership; should be no panic.
     world.despawn(terrain);
 
-    assert!(world.get_component::<Terrain>(terrain).is_none());
+    assert!(world.get_component::<Terrain3D>(terrain).is_none());
     assert!(world.get_component::<TerrainGpuStorage>(terrain).is_none());
 }

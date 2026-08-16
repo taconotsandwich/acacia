@@ -1,4 +1,4 @@
-// C# wrapper for the Rust `acacia_terrain::Terrain` ECS component.
+// C# wrapper for the Rust `acacia_terrain::Terrain3D` ECS component.
 //
 // Spec the design notes §12 "C# API". Exposes the terrain root
 // component to scripts: read-only configuration (cached from the
@@ -10,7 +10,7 @@
 //
 // `Entity` is set by the world loader when this component is
 // instantiated against a real entity. Scripts that construct a
-// `Terrain` standalone (rare; for tests or editor scratch work)
+// `Terrain3D` standalone (rare; for tests or editor scratch work)
 // get an InvalidEntityException from sampling and editor APIs
 // instead of silently querying a dangling entity.
 #nullable enable
@@ -19,7 +19,7 @@ using System.Numerics;
 
 namespace Acacia.Engine.Terrain3D;
 
-public sealed partial class Terrain
+public sealed partial class Terrain3D
 {
 
     /// <summary>
@@ -45,9 +45,9 @@ public sealed partial class Terrain
                 Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
         }
         if (count < 0)
-            throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+            throw new InvalidOperationException("Terrain3D.TrySampleSplat failed.");
         if (count > MaxLayers)
-            throw new InvalidOperationException($"Terrain.TrySampleSplat returned {count} weights, exceeds maximum of {MaxLayers}.");
+            throw new InvalidOperationException($"Terrain3D.TrySampleSplat returned {count} weights, exceeds maximum of {MaxLayers}.");
         if (count == 0)
         {
             weights = Array.Empty<float>();
@@ -62,9 +62,9 @@ public sealed partial class Terrain
                     Entity.Inner, worldPosition.X, worldPosition.Z,
                     (nint)ptr, count);
                 if (written < 0)
-                    throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+                    throw new InvalidOperationException("Terrain3D.TrySampleSplat failed.");
                 if (written != count)
-                    throw new InvalidOperationException($"Terrain.TrySampleSplat wrote {written} weights, expected {count}.");
+                    throw new InvalidOperationException($"Terrain3D.TrySampleSplat wrote {written} weights, expected {count}.");
             }
         }
         ValidateSplatWeights(weights);
@@ -86,7 +86,7 @@ public sealed partial class Terrain
         {
             0 => false,
             1 => true,
-            _ => throw new InvalidOperationException("Terrain.IsHole failed."),
+            _ => throw new InvalidOperationException("Terrain3D.IsHole failed."),
         };
     }
 
@@ -132,7 +132,7 @@ public sealed partial class Terrain
             return false;
         }
         if (result != 1)
-            throw new InvalidOperationException("Terrain.Raycast failed.");
+            throw new InvalidOperationException("Terrain3D.Raycast failed.");
 
         hitPoint = new Vector3(hx, hy, hz);
         hitNormal = new Vector3(nx, ny, nz);
@@ -141,7 +141,7 @@ public sealed partial class Terrain
         RequireTerrainHeight(hitPoint.Y, data, nameof(hitPoint));
         RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
         if (dist > maxDistance)
-            throw new InvalidOperationException("Terrain.Raycast returned a hit beyond maxDistance.");
+            throw new InvalidOperationException("Terrain3D.Raycast returned a hit beyond maxDistance.");
         return true;
     }
 
@@ -169,17 +169,17 @@ public sealed partial class Terrain
         {
             float weight = weights[i];
             if (!float.IsFinite(weight) || weight < 0.0f || weight > 1.0f)
-                throw new InvalidOperationException($"Terrain.TrySampleSplat returned invalid weight at index {i}.");
+                throw new InvalidOperationException($"Terrain3D.TrySampleSplat returned invalid weight at index {i}.");
         }
     }
 
     private static void ThrowIfTerrainFailed(StatusCode status, string method)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Terrain.{method} failed: {status}.");
+            throw new InvalidOperationException($"Terrain3D.{method} failed: {status}.");
     }
 
-    // --- Terrain tile content API (FFI-backed) --------------------------
+    // --- Terrain3D tile content API (FFI-backed) --------------------------
     //
     // Spec §6/§8: terrain STRUCTURE (grid size, tile size, height range,
     // formats) stays authored in the TerrainData asset. These methods let
@@ -230,7 +230,7 @@ public sealed partial class Terrain
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
-                $"Terrain.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got {heights.Length}.",
+                $"Terrain3D.WriteHeights expects {area} heights (region {region.Width}x{region.Height}), got {heights.Length}.",
                 nameof(heights));
         ValidateFinite(heights, nameof(heights));
         EnsureAttached();
@@ -262,7 +262,7 @@ public sealed partial class Terrain
         long area = (long)region.Width * region.Height;
         if (heights.Length != area)
             throw new ArgumentException(
-                $"Terrain.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}), got {heights.Length}.",
+                $"Terrain3D.ReadHeights expects a destination of {area} elements (region {region.Width}x{region.Height}), got {heights.Length}.",
                 nameof(heights));
         EnsureAttached();
 
@@ -324,7 +324,7 @@ public sealed partial class Terrain
             2 => TerrainTileState.Loaded,
             3 => TerrainTileState.Active,
             _ => throw new InvalidOperationException(
-                $"Terrain.GetTileState returned an unknown state code {raw}."),
+                $"Terrain3D.GetTileState returned an unknown state code {raw}."),
         };
     }
 
@@ -335,12 +335,12 @@ public sealed partial class Terrain
         int resolution = terrainData.HeightmapResolution;
         if (resolution <= 0)
             throw new InvalidOperationException(
-                $"Terrain.{method} requires a loaded TerrainData with a positive heightmap resolution.");
+                $"Terrain3D.{method} requires a loaded TerrainData with a positive heightmap resolution.");
         long texels = (long)resolution * resolution;
 
         if (data.Heights.Length != texels)
             throw new ArgumentException(
-                $"Terrain.{method} requires {texels} heights ({resolution}x{resolution}), got {data.Heights.Length}.",
+                $"Terrain3D.{method} requires {texels} heights ({resolution}x{resolution}), got {data.Heights.Length}.",
                 nameof(data));
         ValidateFinite(data.Heights, $"{nameof(data)}.Heights");
 
@@ -352,14 +352,14 @@ public sealed partial class Terrain
             long expectedSplats = (long)splatRes * splatRes * 4;
             if (data.Splats.Length != expectedSplats)
                 throw new ArgumentException(
-                    $"Terrain.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatRes}x{splatRes}x4), got {data.Splats.Length}.",
+                    $"Terrain3D.{method} splats must be empty or one RGBA8 splatmap of {expectedSplats} bytes ({splatRes}x{splatRes}x4), got {data.Splats.Length}.",
                     nameof(data));
         }
 
         // Optional hole channel: empty, or resolution^2 bools.
         if (!data.Holes.IsEmpty && data.Holes.Length != texels)
             throw new ArgumentException(
-                $"Terrain.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
+                $"Terrain3D.{method} holes must be empty or {texels} flags ({resolution}x{resolution}), got {data.Holes.Length}.",
                 nameof(data));
 
         EnsureAttached();
@@ -396,12 +396,12 @@ public sealed partial class Terrain
     {
         if (x < 0 || y < 0)
             throw new ArgumentOutOfRangeException(
-                nameof(x), $"Terrain.{method} tile coordinate must be non-negative; got ({x}, {y}).");
+                nameof(x), $"Terrain3D.{method} tile coordinate must be non-negative; got ({x}, {y}).");
         int gw = GridWidth;
         int gh = GridHeight;
         if (gw > 0 && gh > 0 && (x >= gw || y >= gh))
             throw new ArgumentOutOfRangeException(
-                nameof(x), $"Terrain.{method} tile coordinate ({x}, {y}) is outside the {gw}x{gh} grid.");
+                nameof(x), $"Terrain3D.{method} tile coordinate ({x}, {y}) is outside the {gw}x{gh} grid.");
     }
 
     private void ValidateRegion(in TexelRect region, string method)
@@ -409,7 +409,7 @@ public sealed partial class Terrain
         if (region.X < 0 || region.Y < 0 || region.Width <= 0 || region.Height <= 0)
             throw new ArgumentOutOfRangeException(
                 nameof(region),
-                $"Terrain.{method} region must have non-negative origin and positive size; got {region}.");
+                $"Terrain3D.{method} region must have non-negative origin and positive size; got {region}.");
         int resolution = HeightmapResolution;
         if (resolution > 0)
         {
@@ -418,7 +418,7 @@ public sealed partial class Terrain
             if (xEnd > resolution || yEnd > resolution)
                 throw new ArgumentOutOfRangeException(
                     nameof(region),
-                    $"Terrain.{method} region {region} exceeds the {resolution}x{resolution} tile resolution.");
+                    $"Terrain3D.{method} region {region} exceeds the {resolution}x{resolution} tile resolution.");
         }
     }
 
@@ -434,6 +434,6 @@ public sealed partial class Terrain
     private static void ThrowIfContentFailed(StatusCode status, string method)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe($"Terrain.{method} failed", status));
+            throw new InvalidOperationException(NativeErrors.Describe($"Terrain3D.{method} failed", status));
     }
 }

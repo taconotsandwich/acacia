@@ -161,7 +161,7 @@ impl ViewportRenderer {
 
             #[cfg(feature = "editor-package-acacia-tilemap")]
             {
-                for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
+                for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap2D>() {
                     stats.tilemaps += 1;
                     let tileset_id = tilemap.tileset().id();
                     if server.is_some_and(|server| server.has_catalog_entry(tileset_id)) {

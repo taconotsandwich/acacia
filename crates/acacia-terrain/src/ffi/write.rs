@@ -21,7 +21,7 @@ use glam::UVec2;
 /// for no holes).
 ///
 /// Returns [`StatusCode::Ok`] on success. Status codes:
-/// `EntityDead` (entity dead), `ComponentNotFound` (no `Terrain`),
+/// `EntityDead` (entity dead), `ComponentNotFound` (no `Terrain3D`),
 /// `InvalidArgument` (coord out of grid, null/short heights, mismatched
 /// optional channel, or `TerrainData` not loaded), `AlreadyExists` (the
 /// cell is already occupied -- no silent overwrite), `InternalError` (no

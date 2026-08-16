@@ -23,7 +23,7 @@
 //!
 //! ## Tile draws
 //!
-//! Per-tile draws iterate the `(Terrain, TerrainGpuTextures)` pairs
+//! Per-tile draws iterate the `(Terrain3D, TerrainGpuTextures)` pairs
 //! the upload system materialises. Tiles without GPU textures (still
 //! `Loading`, or the tile-upload system has not run yet) are skipped
 //! — the empty path is what the spec §15 zero-layer / no-tile
@@ -44,7 +44,7 @@ use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
 use crate::clipmap::compute_clipmap_state;
-use crate::components::Terrain;
+use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
 use crate::gpu_storage::TerrainGpuStorage;
@@ -148,7 +148,7 @@ impl RenderFeature for TerrainGBufferFeature {
 
 /// Distinguishes which terrain pipeline the shared draw helper
 /// binds. The GBuffer / Shadow / Debug features all iterate the
-/// same `(Terrain, TerrainGpuStorage)` pairs and use the same
+/// same `(Terrain3D, TerrainGpuStorage)` pairs and use the same
 /// frame + ring uniform layouts; only the pipeline differs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TerrainPassKind {
@@ -157,7 +157,7 @@ enum TerrainPassKind {
     Debug,
 }
 
-/// Walks every visible `Terrain` and issues `draw_indexed` per ring
+/// Walks every visible `Terrain3D` and issues `draw_indexed` per ring
 /// against the per-terrain GPU textures. Shared between the three
 /// render features so the per-tile loop lands in exactly one place.
 ///
@@ -183,7 +183,7 @@ fn draw_terrain_passes(
 ) {
     // Collect terrain entities up-front so we never iterate
     // archetypes while holding refs into them.
-    let terrain_tid = ComponentTypeId::of::<Terrain>();
+    let terrain_tid = ComponentTypeId::of::<Terrain3D>();
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
     let mut terrains: Vec<Entity> = Vec::new();
     for table in world.archetypes().tables_iter() {
@@ -238,7 +238,7 @@ fn draw_terrain_passes(
         .unwrap_or_default();
 
     for terrain_entity in terrains {
-        let Some(terrain) = world.get_component::<Terrain>(terrain_entity) else {
+        let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity) else {
             continue;
         };
         let Some(storage) = world.get_component::<TerrainGpuStorage>(terrain_entity) else {

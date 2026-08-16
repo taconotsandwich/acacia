@@ -1,6 +1,6 @@
 use super::*;
 
-/// ECS system that walks every [`Terrain`] entity and ensures it
+/// ECS system that walks every [`Terrain3D`] entity and ensures it
 /// has a [`TerrainGpuStorage`] with allocated textures matching
 /// the current configuration.
 ///
@@ -35,7 +35,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
             .expect("checked above")
             .clone();
         for entity in &terrain_entities {
-            let Some(terrain) = world.get_component::<Terrain>(*entity).cloned() else {
+            let Some(terrain) = world.get_component::<Terrain3D>(*entity).cloned() else {
                 continue;
             };
             let Some(data) = terrain.terrain_data.get() else {
@@ -100,7 +100,7 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
 /// for the `runtime`-only case where nothing drains it.
 ///
 /// A parent entity that died before this system ran (fully despawned,
-/// not just missing the `Terrain` component) has no `TerrainGpuStorage`
+/// not just missing the `Terrain3D` component) has no `TerrainGpuStorage`
 /// to look up; the queued entry is simply dropped, which is correct —
 /// the storage component died with the entity.
 pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
@@ -116,7 +116,7 @@ pub fn drain_terrain_gpu_release_queue_system(world: &mut World) {
 }
 
 fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
-    let tid = ComponentTypeId::of::<Terrain>();
+    let tid = ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(tid) {
@@ -127,7 +127,11 @@ fn collect_terrains(world: &World) -> Vec<acacia_core::Entity> {
     out
 }
 
-fn tile_capacity_for(terrain: &Terrain, _data: &crate::data::TerrainData, gpu: &GpuDevice) -> u32 {
+fn tile_capacity_for(
+    terrain: &Terrain3D,
+    _data: &crate::data::TerrainData,
+    gpu: &GpuDevice,
+) -> u32 {
     let max_layers = gpu.limits().max_texture_array_layers;
     let grid_tiles = terrain.grid_size.x.saturating_mul(terrain.grid_size.y);
     // Start with the whole grid (the simplest "every tile resident"

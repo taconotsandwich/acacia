@@ -11,27 +11,27 @@ fn tileset_handle() -> Handle<Tileset> {
 
 #[test]
 fn empty_constructor_fills_with_empty_cells() {
-    let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(3, 2), 0, 0);
+    let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(3, 2), 0, 0);
     assert_eq!(m.tiles().len(), 6);
     assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 
 #[test]
 fn empty_constructor_defaults_to_orthogonal_projection() {
-    let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+    let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     assert_eq!(m.projection(), Projection::Orthogonal);
 }
 
 #[test]
 fn with_projection_overrides_default() {
-    let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0)
+    let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0)
         .with_projection(Projection::Isometric);
     assert_eq!(m.projection(), Projection::Isometric);
 }
 
 #[test]
 fn size_zero_tilemap_has_no_cells_and_reports_empty() {
-    let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::ZERO, 0, 0);
+    let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::ZERO, 0, 0);
     assert_eq!(m.cell_count(), 0);
     assert!(m.is_empty());
     assert!(m.tiles().is_empty());
@@ -39,7 +39,7 @@ fn size_zero_tilemap_has_no_cells_and_reports_empty() {
 
 #[test]
 fn size_with_one_zero_axis_is_empty() {
-    let m = Tilemap::empty(
+    let m = Tilemap2D::empty(
         tileset_handle(),
         tile_data_handle(),
         UVec2::new(0, 32),
@@ -52,7 +52,7 @@ fn size_with_one_zero_axis_is_empty() {
 
 #[test]
 fn with_tiles_rejects_length_mismatch() {
-    let err = Tilemap::with_tiles(
+    let err = Tilemap2D::with_tiles(
         tileset_handle(),
         tile_data_handle(),
         UVec2::new(4, 4),
@@ -72,7 +72,7 @@ fn with_tiles_rejects_length_mismatch() {
 
 #[test]
 fn linear_index_is_row_major() {
-    let m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+    let m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     assert_eq!(m.linear_index(0, 0), Some(0));
     assert_eq!(m.linear_index(3, 0), Some(3));
     assert_eq!(m.linear_index(0, 1), Some(4));
@@ -83,7 +83,7 @@ fn linear_index_is_row_major() {
 
 #[test]
 fn set_tile_in_bounds_succeeds_and_reads_back() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     let before = m.revision();
     let transformed = TileCell::transformed(7, true, false, true);
     m.set_tile(2, 1, transformed).expect("in-bounds set");
@@ -95,7 +95,7 @@ fn set_tile_in_bounds_succeeds_and_reads_back() {
 
 #[test]
 fn unchanged_tile_write_does_not_bump_revision() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let before = m.revision();
     m.set_tile(1, 1, TileCell::EMPTY).expect("in-bounds set");
     assert_eq!(m.revision(), before);
@@ -103,7 +103,7 @@ fn unchanged_tile_write_does_not_bump_revision() {
 
 #[test]
 fn set_tile_out_of_bounds_errors_with_coords() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
     let err = m
         .set_tile(4, 0, TileCell::new(1))
         .expect_err("OOB x must error");
@@ -123,14 +123,14 @@ fn set_tile_out_of_bounds_errors_with_coords() {
 
 #[test]
 fn set_tile_clamped_is_silent_no_op_outside_bounds() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     m.set_tile_clamped(99, 99, TileCell::new(7));
     assert!(m.tiles().iter().all(|t| t.is_empty()));
 }
 
 #[test]
 fn apply_tile_data_replaces_tiles_when_length_matches() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let data = TileData {
         tiles: vec![
             TileCell::new(0),
@@ -151,7 +151,7 @@ fn apply_tile_data_replaces_tiles_when_length_matches() {
 #[test]
 fn selecting_an_animation_frame_replaces_handle_size_and_clears_grid() {
     let first = tile_data_handle();
-    let mut m = Tilemap::with_tiles(
+    let mut m = Tilemap2D::with_tiles(
         tileset_handle(),
         first,
         UVec2::new(2, 2),
@@ -270,7 +270,7 @@ fn isometric_cell_from_local_picks_the_containing_diamond() {
 
 #[test]
 fn apply_tile_data_rejects_length_mismatch() {
-    let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+    let mut m = Tilemap2D::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
     let data = TileData {
         tiles: vec![TileCell::new(0), TileCell::new(1)],
     };

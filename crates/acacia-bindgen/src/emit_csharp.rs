@@ -300,7 +300,7 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "SkinnedMeshRenderer3D"
         | "BillboardRenderer3D" => Some("acacia-rendering3d"),
         "SpriteRenderer2D" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
-        "Tilemap" => Some("acacia-tilemap"),
+        "Tilemap2D" => Some("acacia-tilemap"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")
         }

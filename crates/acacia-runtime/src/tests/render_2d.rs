@@ -101,7 +101,7 @@ fn runtime_2d_group_registers_unified_render2d_feature() {
     assert!(app
         .world
         .component_registry()
-        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap>())
+        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
         .is_none());
 }
 
@@ -133,7 +133,7 @@ fn tilemap_package_installs_the_integrated_2d_feature() {
     assert!(app
         .world
         .component_registry()
-        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap>())
+        .get(acacia_core::ComponentTypeId::of::<acacia_tilemap::Tilemap2D>())
         .is_some());
 }
 

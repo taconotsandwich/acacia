@@ -80,7 +80,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
 use glam::UVec2;
 
-use crate::components::{Terrain, TerrainTile, TileState};
+use crate::components::{Terrain3D, TerrainTile, TileState};
 use crate::data::TerrainData;
 use crate::tile_loader::{encode_tile, rebuild_derived_tile_data};
 
@@ -175,7 +175,7 @@ impl PersistWorkers {
 ///
 /// Walks every `Active` [`TerrainTile`] whose
 /// `pending_collider_rebuild` latch is set. For each, looks up the
-/// parent [`Terrain`], checks
+/// parent [`Terrain3D`], checks
 /// [`StreamingConfig::auto_save`](crate::components::StreamingConfig::auto_save)
 /// and the parent [`TerrainData::tile_path_prefix`]; when both
 /// permit, encodes the tile via [`encode_tile`] and writes the bytes
@@ -265,7 +265,7 @@ fn collect_persist_jobs(world: &World) -> Vec<PersistJob> {
 
 fn build_persist_job(world: &World, tile_entity: Entity, tile: &TerrainTile) -> Option<PersistJob> {
     let parent_entity = world.get_component::<Parent>(tile_entity).map(|p| p.0)?;
-    let terrain = world.get_component::<Terrain>(parent_entity)?;
+    let terrain = world.get_component::<Terrain3D>(parent_entity)?;
     if !terrain.streaming_config.auto_save {
         return None;
     }

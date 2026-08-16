@@ -17188,7 +17188,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the grid dimensions of an entity's Tilemap component.</summary>
+    /// <summary>Read the grid dimensions of an entity's Tilemap2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_get_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
@@ -17212,7 +17212,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-    /// <summary>Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric.</summary>
+    /// <summary>Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_tilemap_get_projection_native(Entity entity, IntPtr out_projection);

@@ -3,7 +3,7 @@
 //! Spec the design notes sections 4 ("ECS Integration"), 6
 //! ("Streaming"), and 8 ("Authoring").
 //!
-//! - [`Terrain`]: root component carrying a [`Handle<TerrainData>`] and
+//! - [`Terrain3D`]: root component carrying a [`Handle<TerrainData>`] and
 //!   cached values pulled out of the asset for hot-path reads.
 //! - [`TerrainTile`]: per-tile child component with [`TileState`],
 //!   the tile-data asset handle, and an optional [`TexelRect`]
@@ -76,11 +76,11 @@ impl Default for TerrainStreamingSource {
 /// encoder and decoder cannot drift apart.
 #[derive(Debug, Clone, Component, acacia_node::NodeComponent)]
 #[node_component(
-    key = "acacia.terrain.Terrain",
+    key = "acacia.terrain.Terrain3D",
     category = Rendering,
     dimension = Requires3D
 )]
-pub struct Terrain {
+pub struct Terrain3D {
     /// Asset handle resolved against the loader catalog. Until the
     /// asset is loaded, cached fields default to placeholders supplied
     /// by the loader (next slice).

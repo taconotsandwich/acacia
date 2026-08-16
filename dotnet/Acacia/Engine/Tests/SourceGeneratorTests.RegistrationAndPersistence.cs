@@ -150,7 +150,7 @@ public partial class SourceGeneratorTests
                 public sealed class Disabled : Component {}
                 public sealed class DisabledByParent : Component {}
                 public sealed class SpriteRenderer : Component {}
-                public sealed class Tilemap : Component {}
+                public sealed class Tilemap2D : Component {}
                 public sealed class ColliderProps3D : Component {}
                 public sealed class ColliderProps2D : Component {}
                 public sealed class NavMeshAgent : Component {}
@@ -168,7 +168,7 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(Disabled))]
                 [RequireComponent(typeof(DisabledByParent))]
                 [RequireComponent(typeof(SpriteRenderer))]
-                [RequireComponent(typeof(Tilemap))]
+                [RequireComponent(typeof(Tilemap2D))]
                 [RequireComponent(typeof(ColliderProps3D))]
                 [RequireComponent(typeof(ColliderProps2D))]
                 [RequireComponent(typeof(NavMeshAgent))]
@@ -213,7 +213,7 @@ public partial class SourceGeneratorTests
             "Disabled",
             "DisabledByParent",
             "SpriteRenderer",
-            "Tilemap",
+            "Tilemap2D",
             "ColliderProps3D",
             "ColliderProps2D",
             "NavMeshAgent",
@@ -234,7 +234,7 @@ public partial class SourceGeneratorTests
             "acacia.core.GameTag",
             "acacia.core.Disabled",
             "acacia.core.DisabledByParent",
-            "acacia.render2d.Tilemap",
+            "acacia.render2d.Tilemap2D",
             "acacia.physics3d.ColliderProps3D",
             "acacia.physics2d.ColliderProps2D",
         };

@@ -31,7 +31,7 @@ use acacia_render3d::{Camera3D, Frustum};
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec3};
 
-use crate::components::Terrain;
+use crate::components::Terrain3D;
 use crate::pipeline::ViewUniform;
 use crate::render_resources::TerrainRenderResources;
 
@@ -104,7 +104,7 @@ pub fn active_camera_world_position(world: &World) -> Vec3 {
     best.map(|(_, pos)| pos).unwrap_or(Vec3::ZERO)
 }
 
-/// `PreRender` system: walk every [`Terrain`] entity and ensure
+/// `PreRender` system: walk every [`Terrain3D`] entity and ensure
 /// [`TerrainRenderResources::grid_mesh_for`] has cached an index
 /// buffer for that terrain's `clipmap_base_resolution`.
 ///
@@ -124,7 +124,7 @@ pub fn prepare_terrain_grid_meshes_system(world: &mut World) {
     // — querying components and mutating a resource simultaneously
     // would conflict on the world.
     let mut needed: Vec<u32> = Vec::new();
-    world.query_each::<&Terrain, ()>(|terrain| {
+    world.query_each::<&Terrain3D, ()>(|terrain| {
         let res = terrain.clipmap_base_resolution;
         if !needed.contains(&res) {
             needed.push(res);

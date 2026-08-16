@@ -221,7 +221,7 @@ fn native_tilemap_node(
 
     let mut components = Table::new();
     let (tilemap_key, tilemap_payload) = component_payload(
-        "acacia.render2d.Tilemap",
+        "acacia.render2d.Tilemap2D",
         &[
             ("Tileset", Value::String(tileset_asset.to_string())),
             ("TileData", Value::String(tile_data.asset_id.to_string())),

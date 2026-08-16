@@ -95,7 +95,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
         );
         // The component key is the descriptor id for acacia.render2d.Tilemap.
         let tilemap_key = {
-            let key = DescriptorKey::new("acacia.render2d.Tilemap").unwrap();
+            let key = DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap();
             key.descriptor_id().to_string()
         };
         let comp = node
@@ -106,12 +106,12 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
 
         // Verify SizeX and SizeY.
         let size_x_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap").unwrap(),
+            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
             "SizeX",
         )
         .to_string();
         let size_y_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap").unwrap(),
+            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
             "SizeY",
         )
         .to_string();
@@ -126,7 +126,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
 
         // SortOrder should match layer index.
         let sort_order_key = FieldId::from_component_field(
-            &DescriptorKey::new("acacia.render2d.Tilemap").unwrap(),
+            &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
             "SortOrder",
         )
         .to_string();

@@ -33,7 +33,7 @@
 //! ## Multi-resolution scenes
 //!
 //! Different terrains can ship different `base_resolution` values
-//! (the per-terrain `Terrain::clipmap_base_resolution` field).
+//! (the per-terrain `Terrain3D::clipmap_base_resolution` field).
 //! `TerrainRenderResources::grid_mesh_for` keeps a `HashMap<u32,
 //! ClipmapGridMesh>` and lazily builds a mesh per distinct resolution
 //! the first time the GBuffer / Shadow / Debug draw closures see it.

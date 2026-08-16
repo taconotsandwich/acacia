@@ -55,7 +55,7 @@ fn builtin_manifest_contains_new_subsystem_components() {
     for expected in [
         "ParticleSystem3D",
         "ParticleSystem2D",
-        "Terrain",
+        "Terrain3D",
         "Cloth3D",
         "NavMeshSurface3D",
         "NavMeshAgent3D",
@@ -92,7 +92,7 @@ fn builtin_manifest_contains_2d_components() {
         ("IsometricSort", ComponentCategory::Rendering),
         ("ParallaxLayer", ComponentCategory::Rendering),
         // Tilemap (rendering).
-        ("Tilemap", ComponentCategory::Rendering),
+        ("Tilemap2D", ComponentCategory::Rendering),
         ("TilemapAnimator", ComponentCategory::Rendering),
         // 2D physics.
         ("Rigidbody2D", ComponentCategory::Physics),
@@ -167,8 +167,8 @@ fn manifest_types_2d_asset_ref_fields() {
     let expected: &[(&str, &str, &str)] = &[
         ("Animator2D", "Clip", "AnimationClip2D"),
         ("SpriteRenderer2D", "Sprite", "Sprite"),
-        ("Tilemap", "Tileset", "Tileset"),
-        ("Tilemap", "TileData", "TileData"),
+        ("Tilemap2D", "Tileset", "Tileset"),
+        ("Tilemap2D", "TileData", "TileData"),
         ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
     ];
 
@@ -252,7 +252,7 @@ fn builtin_manifest_carries_component_dimensions() {
     let expected: &[(&str, ComponentDimension)] = &[
         // 2D renderers / physics / lights require a 2D node.
         ("SpriteRenderer2D", ComponentDimension::Requires2D),
-        ("Tilemap", ComponentDimension::Requires2D),
+        ("Tilemap2D", ComponentDimension::Requires2D),
         ("TilemapAnimator", ComponentDimension::Requires2D),
         ("Camera2D", ComponentDimension::Requires2D),
         ("Rigidbody2D", ComponentDimension::Requires2D),
@@ -325,12 +325,12 @@ fn package_filtered_manifest_requires_explicit_terrain_package() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
-    assert!(component_opt(&manifest, "Terrain").is_none());
+    assert!(component_opt(&manifest, "Terrain3D").is_none());
 
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "Terrain");
+    component(&manifest, "Terrain3D");
     component(&manifest, "Camera3D");
 }
 

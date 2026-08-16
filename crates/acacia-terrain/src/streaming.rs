@@ -1,7 +1,7 @@
 //! Multi-source distance-driven streaming for terrain tiles.
 //!
 //! Spec the design notes section 6 ("Streaming"). The system walks every
-//! [`TerrainTile`] entity child of a [`Terrain`], computes its XZ-plane
+//! [`TerrainTile`] entity child of a [`Terrain3D`], computes its XZ-plane
 //! distance to the nearest streaming source, and pushes it through the
 //! [`TileState`] machine:
 //!
@@ -50,8 +50,8 @@
 //! Tile entity lifecycle: the system spawns one [`TerrainTile`] child
 //! per `(coord.x, coord.y)` in the parent terrain's `grid_size` the
 //! first time it runs against a terrain that has no children yet
-//! ([`spawn_tiles_for_terrain`]). When the parent [`Terrain`] entity
-//! is despawned (or its `Terrain` component removed),
+//! ([`spawn_tiles_for_terrain`]). When the parent [`Terrain3D`] entity
+//! is despawned (or its `Terrain3D` component removed),
 //! [`despawn_orphaned_terrain_tiles_system`] sweeps up the now-
 //! orphaned `TerrainTile` children: it queues the tile's GPU slot for
 //! release on [`TerrainGpuReleaseQueue`] (when the parent entity
@@ -77,7 +77,7 @@ use acacia_ecs::Resource;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
-use crate::components::{StreamingConfig, Terrain, TerrainTile, TileState};
+use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 
 /// Deferred-release queue for GPU texture-array slots freed by tile
@@ -282,7 +282,7 @@ impl TerrainStreamingSourceIndex {
 ///
 /// Returns the count of newly spawned tile entities.
 pub fn spawn_tiles_for_terrain(world: &mut World, terrain_entity: Entity) -> u32 {
-    let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
+    let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity).cloned() else {
         return 0;
     };
     let existing_coords = existing_tile_coords(world, terrain_entity);
@@ -322,7 +322,7 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
     terrain_streaming_system_with_sources(world, std::slice::from_ref(&source_world));
 }
 
-/// Multi-source streaming entry point. For every `(Terrain, TerrainTile)`
+/// Multi-source streaming entry point. For every `(Terrain3D, TerrainTile)`
 /// pair, computes the transition from the nearest finite source and applies
 /// it. Empty or entirely invalid source slices load nothing and unload
 /// previously streamed tiles.
@@ -360,7 +360,7 @@ pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
         spawn_tiles_for_terrain(world, terrain_entity);
-        let Some(terrain) = world.get_component::<Terrain>(terrain_entity).cloned() else {
+        let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity).cloned() else {
             continue;
         };
         let source_index =
@@ -385,7 +385,7 @@ pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]
 /// - If the parent entity is **dead** (`!world.is_alive(parent)`),
 ///   the tile is orphaned because the parent was despawned in the
 ///   gap since the last streaming tick.
-/// - If the parent is alive but no longer carries a [`Terrain`]
+/// - If the parent is alive but no longer carries a [`Terrain3D`]
 ///   component (e.g. the embedder called
 ///   [`World::remove_component`]), the tile is likewise orphaned.
 /// - If the tile has no [`acacia_ecs::hierarchy::Parent`] at all
@@ -427,8 +427,8 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
             let is_orphan = match parent_opt {
                 None => true, // No parent at all — tile has nothing to belong to.
                 Some(parent) => {
-                    // Dead parent or live-but-no-longer-a-Terrain parent.
-                    !world.is_alive(parent) || world.get_component::<Terrain>(parent).is_none()
+                    // Dead parent or live-but-no-longer-a-Terrain3D parent.
+                    !world.is_alive(parent) || world.get_component::<Terrain3D>(parent).is_none()
                 }
             };
             if is_orphan {
@@ -495,7 +495,7 @@ pub fn estimated_tile_memory_bytes(
 fn enforce_memory_budget(
     world: &mut World,
     terrain_entity: Entity,
-    terrain: &Terrain,
+    terrain: &Terrain3D,
     source_index: &TerrainStreamingSourceIndex,
 ) {
     use acacia_ecs::hierarchy::Children;
@@ -573,7 +573,7 @@ fn enforce_memory_budget(
 }
 
 fn collect_terrain_entities(world: &World) -> Vec<Entity> {
-    let terrain_tid = acacia_core::ComponentTypeId::of::<Terrain>();
+    let terrain_tid = acacia_core::ComponentTypeId::of::<Terrain3D>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(terrain_tid) {
@@ -590,7 +590,7 @@ use transitions::apply_transitions_for_terrain;
 
 fn tile_centre_xz(coord: UVec2, tile_world_size: f32, world_origin_xz: glam::Vec2) -> (f32, f32) {
     // Defensive: the loader validates `tile_world_size > 0`, but the
-    // ECS path takes `Terrain` from any source (including direct
+    // ECS path takes `Terrain3D` from any source (including direct
     // construction in tests / runtime code that bypasses the loader).
     // A non-positive or non-finite size would push every tile to the
     // origin and trigger spurious load/unload churn.

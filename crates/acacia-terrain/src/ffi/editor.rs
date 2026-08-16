@@ -2,7 +2,7 @@ use crate::authoring::{
     BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
     SmoothTool, TerrainBrush, TerrainTool,
 };
-use crate::{Terrain, TerrainTile, TexelRect, TileState, MAX_LAYERS};
+use crate::{Terrain3D, TerrainTile, TexelRect, TileState, MAX_LAYERS};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -22,7 +22,7 @@ use glam::{UVec2, Vec3};
 /// targetHeight, float falloff)` documented in the design notes §12.
 ///
 /// Returns [`StatusCode::Ok`] on success. Other status codes:
-/// `EntityDead` (entity is dead or has no `Terrain`),
+/// `EntityDead` (entity is dead or has no `Terrain3D`),
 /// `InvalidArgument` (non-finite parameters or `TerrainData` not
 /// loaded), `InternalError` (no world pointer set or the asset
 /// reload races a concurrent loader).
@@ -348,12 +348,12 @@ fn apply_tool_to_overlapping_tiles(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::EntityDead;
         };
         let Some(terrain_data_arc) = terrain.terrain_data.get() else {
-            set_last_error("Terrain.terrain_data is not loaded");
+            set_last_error("Terrain3D.terrain_data is not loaded");
             return StatusCode::InvalidArgument;
         };
         let terrain_data = (*terrain_data_arc).clone();

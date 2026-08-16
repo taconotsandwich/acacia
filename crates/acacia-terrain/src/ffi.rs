@@ -2,13 +2,13 @@
 //!
 //! Spec the design notes §12 "C# API". Wraps the entity-aware queries
 //! that scripts need at runtime: height sampling, normal sampling,
-//! hole-mask probes, and the cached `Terrain` configuration accessors.
+//! hole-mask probes, and the cached `Terrain3D` configuration accessors.
 //!
 //! ## Shape
 //!
 //! Every exported function takes an `FfiEntity` identifying the
 //! terrain root entity (the one carrying the
-//! [`Terrain`](crate::Terrain) component). The FFI walks the
+//! [`Terrain3D`](crate::Terrain3D) component). The FFI walks the
 //! entity's children (each with a [`TerrainTile`](crate::TerrainTile)
 //! component) and assembles `tile_lookup` closures for status-returning
 //! terrain queries. Height sampling never exposes the terrain collider's

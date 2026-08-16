@@ -1,14 +1,14 @@
 //! Tile-data hydration system.
 //!
-//! The `Tilemap` component's [`tiles`](crate::Tilemap::tiles) field starts
+//! The `Tilemap2D` component's [`tiles`](crate::Tilemap2D::tiles) field starts
 //! empty (or as an all-empty placeholder of the expected length) after the
 //! node-file descriptor deserialises it; the real tile grid lives in the
 //! separate [`TileData`] binary asset referenced by
-//! [`tile_data`](crate::Tilemap::tile_data). This module's system polls every
+//! [`tile_data`](crate::Tilemap2D::tile_data). This module's system polls every
 //! frame, checks whether the asset is loaded, and applies the decoded grid
 //! to the component once it's ready.
 //!
-//! The system is idempotent: once `Tilemap.tiles` matches the loaded
+//! The system is idempotent: once `Tilemap2D.tiles` matches the loaded
 //! `TileData`, the system is a no-op until either the handle changes or the
 //! asset is reloaded.
 
@@ -18,7 +18,7 @@ use acacia_ecs::Component;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;
-use crate::tilemap::Tilemap;
+use crate::tilemap::Tilemap2D;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
 pub struct TilemapHydrationState {
@@ -27,13 +27,13 @@ pub struct TilemapHydrationState {
     pub cell_count: usize,
 }
 
-/// `PreRender` system: for every entity with a [`Tilemap`] whose tile grid
+/// `PreRender` system: for every entity with a [`Tilemap2D`] whose tile grid
 /// is empty (or out of sync with the latest loaded [`TileData`]), copy the
 /// asset's tile array into the component. Skips entities whose tile-data
 /// asset is missing, still loading, or whose payload length doesn't match
 /// the tilemap's grid size.
 pub fn hydrate_tilemap_tiles_system(world: &mut World) {
-    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+    let tilemap_tid = ComponentTypeId::of::<Tilemap2D>();
     let hydration_tid = ComponentTypeId::of::<TilemapHydrationState>();
 
     let mut candidates: Vec<(acacia_core::Entity, Handle<TileData>)> = Vec::new();
@@ -42,7 +42,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
             continue;
         }
         for entity in table.entities() {
-            if let Some(tilemap) = world.get_component::<Tilemap>(*entity) {
+            if let Some(tilemap) = world.get_component::<Tilemap2D>(*entity) {
                 if tilemap.is_empty() {
                     continue;
                 }
@@ -68,7 +68,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         let Some(loaded) = tile_data_handle.get() else {
             continue;
         };
-        let Some(tilemap_ref) = world.get_component::<Tilemap>(entity) else {
+        let Some(tilemap_ref) = world.get_component::<Tilemap2D>(entity) else {
             continue;
         };
         let marker = TilemapHydrationState {
@@ -114,7 +114,7 @@ fn canonical_tile_data_handle(
     }
 }
 
-fn tiles_already_match(tilemap: &Tilemap, loaded: &TileData) -> bool {
+fn tiles_already_match(tilemap: &Tilemap2D, loaded: &TileData) -> bool {
     tilemap.tiles().len() == loaded.tiles.len() && tilemap.tiles() == loaded.tiles
 }
 
@@ -136,8 +136,8 @@ mod tests {
         handle
     }
 
-    fn empty_tilemap(tile_data: Handle<TileData>, size: UVec2) -> Tilemap {
-        Tilemap::empty(
+    fn empty_tilemap(tile_data: Handle<TileData>, size: UVec2) -> Tilemap2D {
+        Tilemap2D::empty(
             Handle::<Tileset>::new(AssetId::new()),
             tile_data,
             size,
@@ -147,7 +147,7 @@ mod tests {
     }
 
     fn register_components(world: &mut World) {
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         world.register_component::<TilemapHydrationState>("TilemapHydrationState");
     }
 
@@ -198,7 +198,7 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert_eq!(m.tiles(), tiles);
         assert!(world
             .get_component::<TilemapHydrationState>(entity)
@@ -216,13 +216,13 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert!(m.tiles().iter().all(|t| t.is_empty()));
     }
 
     #[test]
     fn skips_empty_tilemap_even_when_payload_is_present() {
-        // Tilemap grid is size-zero, so `is_empty()` returns true and the
+        // Tilemap2D grid is size-zero, so `is_empty()` returns true and the
         // early-skip in `hydrate_tilemap_tiles_system` must fire. To prove
         // the skip is actually executed (rather than the system "happening
         // to do nothing" because both sides are zero-length), give the
@@ -239,7 +239,7 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert!(m.tiles().is_empty());
     }
 
@@ -254,7 +254,7 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert!(
             m.tiles().iter().all(|t| t.is_empty()),
             "length mismatch should leave the placeholder tiles untouched"
@@ -274,7 +274,7 @@ mod tests {
         hydrate_tilemap_tiles_system(&mut world);
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert_eq!(m.tiles(), tiles);
     }
 
@@ -287,13 +287,13 @@ mod tests {
         world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
 
         hydrate_tilemap_tiles_system(&mut world);
-        let mut edited = world.get_component::<Tilemap>(entity).unwrap().clone();
+        let mut edited = world.get_component::<Tilemap2D>(entity).unwrap().clone();
         edited.set_tile(0, 0, TileCell::EMPTY).unwrap();
         world.add_component(entity, edited);
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert_eq!(m.tiles()[0], TileCell::EMPTY);
     }
 
@@ -308,7 +308,7 @@ mod tests {
         world.add_component(entity, empty_tilemap(first, UVec2::new(2, 2)));
         hydrate_tilemap_tiles_system(&mut world);
 
-        let mut changed = world.get_component::<Tilemap>(entity).unwrap().clone();
+        let mut changed = world.get_component::<Tilemap2D>(entity).unwrap().clone();
         changed.set_tile_data(second.clone());
         changed
             .apply_tile_data(&TileData {
@@ -319,7 +319,7 @@ mod tests {
 
         hydrate_tilemap_tiles_system(&mut world);
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert_eq!(m.tiles(), second_tiles);
         let state = world
             .get_component::<TilemapHydrationState>(entity)

@@ -463,7 +463,7 @@ use acacia_loader::Handle;
 use crate::components::StreamingConfig;
 
 fn register_terrain_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
     world.register_component::<Collider3D>("Collider");
@@ -495,7 +495,7 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Terrain {
+        Terrain3D {
             terrain_data: handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 64.0,

@@ -159,7 +159,7 @@ impl Importer for TiledMapImporter {
             let node_uuid = stable_node_uuid(ctx.asset_id(), &info.node_fragment);
 
             let (tilemap_key, tilemap_payload) = stable_component_payload(
-                "acacia.render2d.Tilemap",
+                "acacia.render2d.Tilemap2D",
                 &[
                     (
                         "Tileset",

@@ -159,7 +159,7 @@ fn sample_height_respects_terrain_world_origin() {
     data_handle.set_loaded(flat_terrain_data());
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: data_handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 4.0,

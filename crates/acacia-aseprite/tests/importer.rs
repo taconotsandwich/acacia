@@ -291,7 +291,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     assert_eq!(root.transform_2d.as_ref().unwrap().scale, [2.0, 1.0]);
     assert!(has_component(root, "acacia.render2d.SpriteRenderer2D"));
     assert!(has_component(root, "acacia.animation.Animator2D"));
-    assert!(!has_component(root, "acacia.render2d.Tilemap"));
+    assert!(!has_component(root, "acacia.render2d.Tilemap2D"));
     assert!(!has_component(root, "acacia.core.Disabled"));
 
     let tile_layer = node.nodes.iter().find(|node| node.name == "Tiles").unwrap();
@@ -302,37 +302,37 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     assert!((transform.position[1] - -0.01).abs() < f32::EPSILON);
     assert_eq!(transform.scale, [1.0, 1.0]);
 
-    let tilemap = component_fields(tile_layer, "acacia.render2d.Tilemap");
+    let tilemap = component_fields(tile_layer, "acacia.render2d.Tilemap2D");
     assert_eq!(
-        asset_field(tilemap, "acacia.render2d.Tilemap", "Tileset"),
+        asset_field(tilemap, "acacia.render2d.Tilemap2D", "Tileset"),
         tileset_output.asset_id
     );
     assert_ne!(
-        asset_field(tilemap, "acacia.render2d.Tilemap", "Tileset"),
+        asset_field(tilemap, "acacia.render2d.Tilemap2D", "Tileset"),
         unrelated_tileset_output.asset_id
     );
     assert_eq!(
-        asset_field(tilemap, "acacia.render2d.Tilemap", "TileData"),
+        asset_field(tilemap, "acacia.render2d.Tilemap2D", "TileData"),
         tile_data_output.asset_id
     );
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SizeX"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeX"),
         1
     );
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SizeY"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeY"),
         1
     );
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SortLayer"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SortLayer"),
         0
     );
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SortOrder"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SortOrder"),
         1
     );
     assert_eq!(
-        component_field(tilemap, "acacia.render2d.Tilemap", "Projection").as_str(),
+        component_field(tilemap, "acacia.render2d.Tilemap2D", "Projection").as_str(),
         Some("Orthogonal")
     );
 
@@ -404,17 +404,17 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
     let transform = tile_layer.transform_2d.as_ref().unwrap();
     assert!((transform.position[0] - -0.02).abs() < f32::EPSILON);
     assert!((transform.position[1] - -0.01).abs() < f32::EPSILON);
-    let tilemap = component_fields(tile_layer, "acacia.render2d.Tilemap");
+    let tilemap = component_fields(tile_layer, "acacia.render2d.Tilemap2D");
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SizeX"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeX"),
         0
     );
     assert_eq!(
-        integer_field(tilemap, "acacia.render2d.Tilemap", "SizeY"),
+        integer_field(tilemap, "acacia.render2d.Tilemap2D", "SizeY"),
         0
     );
     assert_eq!(
-        asset_field(tilemap, "acacia.render2d.Tilemap", "TileData"),
+        asset_field(tilemap, "acacia.render2d.Tilemap2D", "TileData"),
         frame_zero.asset_id
     );
     assert!(has_component(tile_layer, "acacia.core.Disabled"));

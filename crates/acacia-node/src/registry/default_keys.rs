@@ -36,7 +36,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "YSort" => "acacia.render2d.YSort".to_string(),
         "IsometricSort" => "acacia.render2d.IsometricSort".to_string(),
         "ParallaxLayer" => "acacia.render2d.ParallaxLayer".to_string(),
-        "Tilemap" => "acacia.render2d.Tilemap".to_string(),
+        "Tilemap2D" => "acacia.render2d.Tilemap2D".to_string(),
         "Cloth3D" => "acacia.cloth.Cloth3D".to_string(),
         "BoxCollider3D"
         | "SphereCollider3D"

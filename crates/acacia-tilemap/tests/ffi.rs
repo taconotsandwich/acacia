@@ -29,12 +29,12 @@ use acacia_tilemap::ffi::{
     acacia_tilemap_tile_property_i64, acacia_tilemap_tile_property_string,
     acacia_tilemap_tile_to_world, acacia_tilemap_world_to_tile, DOMAIN_FFI_EXPORTS,
 };
-use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap, Tileset};
+use acacia_tilemap::{Projection, TileCell, TileCollision, TileDef, Tilemap2D, Tileset};
 use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Tilemap>("Tilemap");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world
 }
@@ -78,7 +78,7 @@ fn open_def() -> TileDef {
 
 fn spawn_tilemap(tileset: Handle<Tileset>, size: UVec2, tiles: Vec<TileCell>) -> FfiEntity {
     let entity = acacia_entity_create();
-    let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
+    let tilemap = Tilemap2D::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
         .expect("tile data length matches grid size");
     with_world_mut(|w| w.add_component(acacia_core::Entity::from(entity), tilemap));
     entity
@@ -107,7 +107,7 @@ fn size_and_projection_report_component_state() {
     assert_eq!(projection, 0);
 
     with_world_mut(|w| {
-        w.get_component_mut::<Tilemap>(acacia_core::Entity::from(entity))
+        w.get_component_mut::<Tilemap2D>(acacia_core::Entity::from(entity))
             .expect("tilemap present")
             .set_projection(Projection::Isometric);
     });
@@ -484,7 +484,7 @@ fn world_round_trips_cells_in_both_projections() {
 
     for projection in [Projection::Orthogonal, Projection::Isometric] {
         with_world_mut(|w| {
-            w.get_component_mut::<Tilemap>(e)
+            w.get_component_mut::<Tilemap2D>(e)
                 .expect("tilemap present")
                 .set_projection(projection);
         });
@@ -506,7 +506,7 @@ fn world_round_trips_cells_in_both_projections() {
     // Orthogonal origin is cell (0, 0)'s min corner: with 64x32 px tiles
     // at the default 100 ppu the centre of (0, 0) sits half a tile in.
     with_world_mut(|w| {
-        w.get_component_mut::<Tilemap>(e)
+        w.get_component_mut::<Tilemap2D>(e)
             .expect("tilemap present")
             .set_projection(Projection::Orthogonal);
     });
@@ -578,7 +578,9 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     assert_eq!(has, 1);
 
     // ...while the live component is untouched until the flush.
-    let live = world.get_component::<Tilemap>(e).expect("tilemap present");
+    let live = world
+        .get_component::<Tilemap2D>(e)
+        .expect("tilemap present");
     assert_eq!(live.get_tile(0, 0), TileCell::new(1));
 
     end_script_overlay();
@@ -590,7 +592,9 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
     exit_deferred();
     flush_world_commands(&mut world);
 
-    let live = world.get_component::<Tilemap>(e).expect("tilemap present");
+    let live = world
+        .get_component::<Tilemap2D>(e)
+        .expect("tilemap present");
     assert_eq!(live.get_tile(0, 0), TileCell::new(0));
 
     clear_world_ptr();

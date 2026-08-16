@@ -153,7 +153,7 @@ struct RawTileData {
 }
 
 /// Decoded row-major tile-grid data. Consumers validate its length against
-/// the owning `Tilemap`, which carries the grid dimensions.
+/// the owning `Tilemap2D`, which carries the grid dimensions.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawTileData", into = "RawTileData")]
 pub struct TileData {

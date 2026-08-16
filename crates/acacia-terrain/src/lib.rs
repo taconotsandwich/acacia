@@ -7,7 +7,7 @@
 //! - [`TerrainLayer`]: material layer description used by the splatmap blend
 //! - [`TerrainData`], [`TerrainTileData`], [`HeightmapFormat`]: pure data
 //!   model for terrain assets and per-tile binary payloads
-//! - [`Terrain`]: root ECS component referencing a [`TerrainData`] asset
+//! - [`Terrain3D`]: root ECS component referencing a [`TerrainData`] asset
 //! - [`StreamingConfig`], [`TileState`]: streaming inputs and the per-tile
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
 //! - [`TerrainDirectoryLoader`]: loader for the sole v1
@@ -114,7 +114,7 @@ pub use clipmap::{
 };
 #[cfg(feature = "runtime")]
 pub use components::{
-    StreamingConfig, Terrain, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
+    StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
 };
 #[cfg(feature = "runtime")]
 pub use data::{HeightmapFormat, TerrainData, TerrainTileData};

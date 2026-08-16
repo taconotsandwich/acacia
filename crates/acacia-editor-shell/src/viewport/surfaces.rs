@@ -29,7 +29,7 @@ impl ViewportRenderer {
         !self
             .app
             .world
-            .iter_all_instances::<acacia_tilemap::Tilemap>()
+            .iter_all_instances::<acacia_tilemap::Tilemap2D>()
             .is_empty()
     }
 

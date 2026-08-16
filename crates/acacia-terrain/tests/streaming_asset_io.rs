@@ -29,7 +29,7 @@ use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle, HandleState};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
+    terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
     TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
 };
 use glam::{UVec2, Vec3};
@@ -64,7 +64,7 @@ fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
 }
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
@@ -159,7 +159,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: terrain_data_handle,
             grid_size: UVec2::new(2, 1),
             tile_world_size: 64.0,
@@ -278,7 +278,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 64.0,

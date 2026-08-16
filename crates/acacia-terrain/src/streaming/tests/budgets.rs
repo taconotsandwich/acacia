@@ -577,7 +577,7 @@ fn explicitly_installed_release_queue_records_evictions() {
     world.insert_resource(TerrainGpuReleaseQueue::default());
     let cfg = config_at(100_000.0, 10_000.0);
 
-    // Terrain A: 2 tiles. Orphan by removing the `Terrain`
+    // Terrain A: 2 tiles. Orphan by removing the `Terrain3D`
     // component from the still-alive parent — the live-parent
     // branch in `despawn_orphaned_terrain_tiles_system` that
     // enqueues a release instead of calling `release_slot`
@@ -585,7 +585,7 @@ fn explicitly_installed_release_queue_records_evictions() {
     let terrain_a = world.spawn();
     world.add_component(terrain_a, terrain_with(UVec2::new(2, 1), 64.0, cfg));
     spawn_tiles_for_terrain(&mut world, terrain_a);
-    let _ = world.remove_component::<Terrain>(terrain_a);
+    let _ = world.remove_component::<Terrain3D>(terrain_a);
     despawn_orphaned_terrain_tiles_system(&mut world);
     let after_first = world
         .get_resource::<TerrainGpuReleaseQueue>()
@@ -598,7 +598,7 @@ fn explicitly_installed_release_queue_records_evictions() {
     let terrain_b = world.spawn();
     world.add_component(terrain_b, terrain_with(UVec2::new(3, 1), 64.0, cfg));
     spawn_tiles_for_terrain(&mut world, terrain_b);
-    let _ = world.remove_component::<Terrain>(terrain_b);
+    let _ = world.remove_component::<Terrain3D>(terrain_b);
     despawn_orphaned_terrain_tiles_system(&mut world);
     let after_second = world
         .get_resource::<TerrainGpuReleaseQueue>()

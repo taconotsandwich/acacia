@@ -7,11 +7,11 @@ pub(super) use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::script_commands::{is_deferred, overlay_get_tilemap_tile};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-use crate::{canonical_tileset_handle, TileCell, Tilemap, Tileset};
+use crate::{canonical_tileset_handle, TileCell, Tilemap2D, Tileset};
 
 pub(super) fn with_tilemap(
     entity: FfiEntity,
-    f: impl FnOnce(&World, acacia_core::Entity, &Tilemap) -> StatusCode,
+    f: impl FnOnce(&World, acacia_core::Entity, &Tilemap2D) -> StatusCode,
 ) -> StatusCode {
     let result = with_world(|world| {
         let e = acacia_core::Entity::from(entity);
@@ -19,8 +19,8 @@ pub(super) fn with_tilemap(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(tilemap) = world.get_component::<Tilemap>(e) else {
-            set_last_error("entity has no Tilemap");
+        let Some(tilemap) = world.get_component::<Tilemap2D>(e) else {
+            set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
         f(world, e, tilemap)
@@ -34,7 +34,10 @@ pub(super) fn with_tilemap(
     }
 }
 
-pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap) -> Result<Arc<Tileset>, StatusCode> {
+pub(super) fn loaded_tileset(
+    world: &World,
+    tilemap: &Tilemap2D,
+) -> Result<Arc<Tileset>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
     match canonical_tileset_handle(server, tilemap.tileset()).get() {
         Some(tileset) => Ok(tileset),
@@ -45,7 +48,7 @@ pub(super) fn loaded_tileset(world: &World, tilemap: &Tilemap) -> Result<Arc<Til
     }
 }
 
-pub(super) fn checked_cell(tilemap: &Tilemap, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
+pub(super) fn checked_cell(tilemap: &Tilemap2D, x: i32, y: i32) -> Result<(u32, u32), StatusCode> {
     let size = tilemap.size();
     let (width, height) = (size.x, size.y);
     if x < 0 || y < 0 || x as u32 >= width || y as u32 >= height {
@@ -68,7 +71,12 @@ pub(super) fn checked_tile_id(tileset: &Tileset, tile_id: i32) -> Result<u32, St
     Ok(tile_id as u32)
 }
 
-pub(super) fn observed_tile(e: acacia_core::Entity, tilemap: &Tilemap, x: u32, y: u32) -> TileCell {
+pub(super) fn observed_tile(
+    e: acacia_core::Entity,
+    tilemap: &Tilemap2D,
+    x: u32,
+    y: u32,
+) -> TileCell {
     if is_deferred() {
         if let Some(pending) = overlay_get_tilemap_tile(e, x, y) {
             return pending.map_or(TileCell::EMPTY, TileCell::new);

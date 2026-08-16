@@ -4,7 +4,7 @@ use acacia_render2d::TextureAtlas;
 use glam::UVec2;
 
 use crate::tile_data::TileCell;
-use crate::tilemap::Tilemap;
+use crate::tilemap::Tilemap2D;
 use crate::tileset::Tileset;
 
 pub(super) fn cell(tile_id: u32) -> TileCell {
@@ -36,8 +36,8 @@ pub(super) fn make_tilemap(
     tiles: Vec<TileCell>,
     sort_layer: u8,
     sort_order: i16,
-) -> Tilemap {
-    Tilemap::with_tiles(
+) -> Tilemap2D {
+    Tilemap2D::with_tiles(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         size,

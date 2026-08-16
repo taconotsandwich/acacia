@@ -1,9 +1,9 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Tilemap2D;
 
-/// <summary>World-space projection mode of a <see cref="Tilemap"/> grid.</summary>
+/// <summary>World-space projection mode of a <see cref="Tilemap2D"/> grid.</summary>
 public enum TilemapProjection : byte
 {
     /// <summary>Axis-aligned square grid.</summary>
@@ -22,18 +22,18 @@ public enum TilemapProjection : byte
 /// renderer and the collider generator use, so picking always agrees with
 /// what is drawn.
 /// </remarks>
-public sealed class Tilemap : Component2D
+public sealed class Tilemap2D : Component2D
 {
     private Vector2Int _size;
     private bool _sizeRead;
 
-    internal Tilemap(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
+    internal Tilemap2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
-    /// <summary>Return the entity's native Tilemap wrapper, throwing if absent.</summary>
-    public static Tilemap Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Tilemap>(entity.Inner, out var tilemap)
+    /// <summary>Return the entity's native Tilemap2D wrapper, throwing if absent.</summary>
+    public static Tilemap2D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<Tilemap2D>(entity.Inner, out var tilemap)
             ? tilemap!
-            : throw new InvalidOperationException("Entity does not have a Tilemap component.");
+            : throw new InvalidOperationException("Entity does not have a Tilemap2D component.");
 
     /// <summary>Grid dimensions in cells. The grid cannot be resized at runtime.</summary>
     public unsafe Vector2Int Size
@@ -236,6 +236,6 @@ public sealed class Tilemap : Component2D
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Native Tilemap call failed", status));
+                NativeErrors.Describe("Native Tilemap2D call failed", status));
     }
 }

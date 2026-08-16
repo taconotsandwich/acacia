@@ -1,7 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Acacia.Engine.Terrain3D;
-using TerrainComponent = Acacia.Engine.Terrain3D.Terrain;
+using TerrainComponent = Acacia.Engine.Terrain3D.Terrain3D;
 using TerrainTileContent = Acacia.Engine.Terrain3D.TerrainTileData;
 using Xunit;
 
@@ -178,7 +178,7 @@ public class TerrainApiValidationTests
             () => terrain.Raycast(Vector3.Zero, Vector3.UnitZ, float.NaN, out _, out _));
     }
 
-    // --- Terrain tile content API validation --------------------------
+    // --- Terrain3D tile content API validation --------------------------
     //
     // The TerrainTileData / TexelRect contract is validated in managed
     // code before any FFI crossing. The full create/update/write/read/

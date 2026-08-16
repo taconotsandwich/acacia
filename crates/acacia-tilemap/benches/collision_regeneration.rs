@@ -10,7 +10,7 @@ use acacia_loader::Handle;
 use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
 use acacia_render2d::{Rect2, TextureAtlas};
 use acacia_tilemap::{
-    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap,
+    generate_tilemap_colliders_system, TileCell, TileCollision, TileData, TileDef, Tilemap2D,
     TilemapColliderChild, TilemapColliderState, Tileset,
 };
 use criterion::{
@@ -59,7 +59,7 @@ fn loaded_tileset() -> Handle<Tileset> {
 
 fn fixture(side: u32) -> Fixture {
     let mut world = World::new();
-    world.register_component::<Tilemap>("Tilemap");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -75,7 +75,7 @@ fn fixture(side: u32) -> Fixture {
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
         *tile = TileCell::new(1);
     }
-    let tilemap = Tilemap::with_tiles(
+    let tilemap = Tilemap2D::with_tiles(
         loaded_tileset(),
         Handle::new(AssetId::new()),
         size,
@@ -186,7 +186,7 @@ fn bench_single_cell_edit(c: &mut Criterion) {
                 |mut fixture| {
                     let tilemap = fixture
                         .world
-                        .get_component_mut::<Tilemap>(fixture.tilemap)
+                        .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
                         .set_tile(side / 2, side / 2, TileCell::new(1))
@@ -223,7 +223,7 @@ fn bench_bulk_tile_data(c: &mut Criterion) {
                 |mut fixture| {
                     let tilemap = fixture
                         .world
-                        .get_component_mut::<Tilemap>(fixture.tilemap)
+                        .get_component_mut::<Tilemap2D>(fixture.tilemap)
                         .expect("fixture retains its tilemap");
                     tilemap
                         .apply_tile_data(&fixture.replacement)

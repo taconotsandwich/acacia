@@ -71,7 +71,7 @@ internal enum ManagedComponentKind : uint
     NavMeshObstacle3D = 58,
     ParticleSystem2D = 59,
     ParticleSystemRenderer3D = 60,
-    Tilemap = 61,
+    Tilemap2D = 61,
     NavMeshAgent2D = 62,
     NavMeshSurface2D = 63,
     NavMeshObstacle2D = 64,
@@ -295,7 +295,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);
+        RegisterNativeKind<global::Acacia.Engine.Tilemap2D.Tilemap2D>(ManagedComponentKind.Tilemap2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
         RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
@@ -539,7 +539,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.ParticleSystemRenderer3D => new global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-            ManagedComponentKind.Tilemap => new Tilemap(entityRef),
+            ManagedComponentKind.Tilemap2D => new global::Acacia.Engine.Tilemap2D.Tilemap2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
             ManagedComponentKind.NavMeshAgent2D => new global::Acacia.Engine.Navigation2D.NavMeshAgent2D(entityRef),

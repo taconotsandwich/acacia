@@ -1,5 +1,5 @@
 use super::*;
-use crate::components::{StreamingConfig, Terrain};
+use crate::components::{StreamingConfig, Terrain3D};
 use crate::data::{HeightmapFormat, TerrainData};
 use crate::gpu_storage::TerrainGpuStorage;
 use acacia_core::AssetId;
@@ -149,7 +149,7 @@ fn terrain_render_settings_propagate_to_frame_uniform() {
     assert_eq!(frame.debug_lod_overlay, 1);
 }
 
-fn synthetic_terrain() -> Terrain {
+fn synthetic_terrain() -> Terrain3D {
     let data = TerrainData {
         grid_size: UVec2::new(1, 1),
         tile_world_size: 64.0,
@@ -168,7 +168,7 @@ fn synthetic_terrain() -> Terrain {
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
-    Terrain {
+    Terrain3D {
         terrain_data: handle,
         grid_size: UVec2::new(1, 1),
         tile_world_size: 64.0,

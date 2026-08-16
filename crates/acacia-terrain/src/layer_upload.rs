@@ -41,7 +41,7 @@ use acacia_gpu::GpuDevice;
 use acacia_image::{Image, ImageFormat};
 use acacia_loader::Handle;
 
-use crate::components::Terrain;
+use crate::components::Terrain3D;
 use crate::gpu_storage::TerrainGpuStorage;
 
 /// `PreRender` system: walk every terrain entity and upload any
@@ -87,7 +87,7 @@ struct LayerUploadJob {
 
 fn build_plan(world: &mut World) -> LayerUploadPlan {
     let mut plan = LayerUploadPlan::default();
-    let terrain_tid = ComponentTypeId::of::<Terrain>();
+    let terrain_tid = ComponentTypeId::of::<Terrain3D>();
     let storage_tid = ComponentTypeId::of::<TerrainGpuStorage>();
 
     let mut terrain_entities: Vec<acacia_core::Entity> = Vec::new();
@@ -101,7 +101,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
     }
 
     for entity in terrain_entities {
-        let Some(terrain) = world.get_component::<Terrain>(entity).cloned() else {
+        let Some(terrain) = world.get_component::<Terrain3D>(entity).cloned() else {
             continue;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
@@ -279,7 +279,7 @@ mod tests {
     use acacia_ecs::world::World;
 
     fn register_components(world: &mut World) {
-        world.register_component::<Terrain>("Terrain");
+        world.register_component::<Terrain3D>("Terrain3D");
         world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     }
 

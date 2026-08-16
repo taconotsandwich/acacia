@@ -25,12 +25,12 @@
 //! ```ignore
 //! use acacia_render::ImmediateDrawQueue;
 //! use acacia_terrain::authoring::{BrushFalloff, BrushGizmo};
-//! use acacia_terrain::{Terrain, TerrainData, TileSampleData};
+//! use acacia_terrain::{Terrain3D, TerrainData, TileSampleData};
 //! use glam::{UVec2, Vec2};
 //!
 //! // Editor tool update loop:
 //! fn draw_brush_preview(
-//!     terrain: &Terrain,
+//!     terrain: &Terrain3D,
 //!     terrain_data: &TerrainData,
 //!     cursor_xz: Vec2,
 //!     queue: &mut ImmediateDrawQueue,
@@ -55,7 +55,7 @@
 use glam::{UVec2, Vec2, Vec3};
 
 use crate::authoring::brush::BrushFalloff;
-use crate::components::Terrain;
+use crate::components::Terrain3D;
 use crate::data::TerrainData;
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::{sample_terrain_height_world_xz, TileSampleData};
@@ -154,7 +154,7 @@ impl BrushGizmo {
     ///   tunnelling to `f32::MIN`.
     pub fn draw<'a, S, F>(
         &self,
-        terrain: &Terrain,
+        terrain: &Terrain3D,
         terrain_data: &TerrainData,
         sink: &mut S,
         color: [f32; 4],
@@ -261,7 +261,7 @@ impl BrushGizmo {
 /// tile-lookup closure. Bundled so the private ring helpers stay
 /// readable instead of taking the same five arguments each time.
 struct DrawCtx<'ctx, F> {
-    terrain: &'ctx Terrain,
+    terrain: &'ctx Terrain3D,
     terrain_data: &'ctx TerrainData,
     tile_lookup: F,
 }

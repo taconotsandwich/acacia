@@ -1,9 +1,9 @@
-//! `NodeComponentDescriptor` registration for [`Tilemap`].
+//! `NodeComponentDescriptor` registration for [`Tilemap2D`].
 //!
 //! value representation (mirrors the spec's node-file example):
 //!
 //! ```toml
-//! [node.components.Tilemap]
+//! [node.components.Tilemap2D]
 //! Tileset = "00000000-0000-0000-0000-000000000000"
 //! SizeX = 64
 //! SizeY = 32
@@ -27,22 +27,22 @@ use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
 use glam::UVec2;
 
 use crate::tile_data::TileData;
-use crate::tilemap::{Projection, Tilemap};
+use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 
-const SCHEMA_NAME: &str = "Tilemap";
-const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap";
+const SCHEMA_NAME: &str = "Tilemap2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap2D";
 
 pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
     }
 
-    let type_id = ComponentTypeId::of::<Tilemap>();
+    let type_id = ComponentTypeId::of::<Tilemap2D>();
 
     #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(m) = world.get_component::<Tilemap>(entity) else {
+        let Some(m) = world.get_component::<Tilemap2D>(entity) else {
             return Ok(None);
         };
         let mut t = acacia_binary::Table::new();
@@ -127,7 +127,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
             (ts, td)
         };
 
-        let tilemap = Tilemap::empty(
+        let tilemap = Tilemap2D::empty(
             tileset_handle,
             tile_data_handle,
             UVec2::new(size_x, size_y),
@@ -165,7 +165,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let mut cd = desc::component_descriptor!(
             desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
             SCHEMA_NAME,
-            "Tilemap",
+            "Tilemap2D",
             desc::ComponentCategory::Rendering,
             desc::ComponentClassification::authoring(),
             desc::ComponentDimension::Requires2D,
@@ -261,14 +261,14 @@ mod tests {
     #[test]
     fn descriptor_round_trips() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
         let tileset_id = AssetId::new();
         let tile_data_id = AssetId::new();
         let e = world.spawn();
-        let m = Tilemap::empty(
+        let m = Tilemap2D::empty(
             Handle::<Tileset>::new(tileset_id),
             Handle::<TileData>::new(tile_data_id),
             UVec2::new(64, 32),
@@ -285,7 +285,7 @@ mod tests {
         let loaded = world.spawn();
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
-        let m2 = world.get_component::<Tilemap>(loaded).unwrap();
+        let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
         assert_eq!(m2.tileset().id(), tileset_id);
         assert_eq!(m2.tile_data().id(), tile_data_id);
         assert_eq!(m2.size(), UVec2::new(64, 32));
@@ -306,12 +306,12 @@ mod tests {
         // tilemap.
         for variant in [Projection::Orthogonal, Projection::Isometric] {
             let mut world = World::new();
-            world.register_component::<Tilemap>("Tilemap");
+            world.register_component::<Tilemap2D>("Tilemap2D");
             let mut registry = NodeComponentRegistry::new();
             register_tilemap_descriptor(&mut registry);
 
             let e = world.spawn();
-            let m = Tilemap::empty(
+            let m = Tilemap2D::empty(
                 Handle::<Tileset>::new(AssetId::new()),
                 Handle::<TileData>::new(AssetId::new()),
                 UVec2::new(8, 8),
@@ -340,7 +340,7 @@ mod tests {
 
             let loaded = world.spawn();
             (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
-            let m2 = world.get_component::<Tilemap>(loaded).unwrap();
+            let m2 = world.get_component::<Tilemap2D>(loaded).unwrap();
             assert_eq!(m2.projection(), variant);
         }
     }
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn projection_is_required() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn projection_rejects_unknown_variant() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -405,7 +405,7 @@ mod tests {
     #[test]
     fn deserialize_with_missing_optional_fields_defaults_to_zero() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -429,7 +429,7 @@ mod tests {
         let e = world.spawn();
         (d.deserialize_fn)(&mut world, e, &v).unwrap();
 
-        let m = world.get_component::<Tilemap>(e).unwrap();
+        let m = world.get_component::<Tilemap2D>(e).unwrap();
         assert_eq!(m.size(), UVec2::ZERO);
         assert_eq!(m.sort_layer, 0);
         assert_eq!(m.sort_order, 0);
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn deserialize_rejects_non_table_value() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -457,7 +457,7 @@ mod tests {
         // regressions where the documented on-disk format and the
         // descriptor's field names drift apart.
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<Tilemap2D>("Tilemap2D");
         let mut registry = NodeComponentRegistry::new();
         register_tilemap_descriptor(&mut registry);
 
@@ -480,7 +480,7 @@ Projection = "Isometric"
         let entity = world.spawn();
         (d.deserialize_fn)(&mut world, entity, &value).expect("deserialize");
 
-        let m = world.get_component::<Tilemap>(entity).unwrap();
+        let m = world.get_component::<Tilemap2D>(entity).unwrap();
         assert_eq!(m.tileset().id(), tileset_id);
         assert_eq!(m.tile_data().id(), tile_data_id);
         assert_eq!(m.size(), UVec2::new(8, 4));

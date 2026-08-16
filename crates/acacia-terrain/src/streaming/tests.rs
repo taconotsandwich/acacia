@@ -16,8 +16,8 @@ fn config_at(load_distance: f32, hysteresis_margin: f32) -> StreamingConfig {
     }
 }
 
-fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> Terrain {
-    Terrain {
+fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> Terrain3D {
+    Terrain3D {
         terrain_data: Handle::<TerrainData>::new(AssetId::new()),
         grid_size: grid,
         tile_world_size,
@@ -30,7 +30,7 @@ fn terrain_with(grid: UVec2, tile_world_size: f32, config: StreamingConfig) -> T
 }
 
 fn register(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
@@ -58,7 +58,7 @@ fn terrain_with_loaded_data(
     budget_mb: u32,
     heightmap_resolution: u32,
     layer_count: usize,
-) -> Terrain {
+) -> Terrain3D {
     let data = TerrainData {
         grid_size: grid,
         tile_world_size,
@@ -79,7 +79,7 @@ fn terrain_with_loaded_data(
     // set_loaded requires Loading -> Loaded; transition explicitly.
     handle.set_loading();
     handle.set_loaded(data);
-    Terrain {
+    Terrain3D {
         terrain_data: handle,
         grid_size: grid,
         tile_world_size,

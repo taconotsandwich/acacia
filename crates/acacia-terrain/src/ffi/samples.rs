@@ -1,7 +1,7 @@
 use super::query_tiles::{collect_active_tile_data, collect_active_tile_data_with_splat};
 use crate::{
     is_hole_at_world_xz, try_sample_normal_world_xz, try_sample_splat_world_xz,
-    try_sample_terrain_height_world_xz, Terrain, TileSampleData, TileSplatSample,
+    try_sample_terrain_height_world_xz, Terrain3D, TileSampleData, TileSplatSample,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
@@ -16,7 +16,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 ///   (out-of-bounds, hole vertex, unloaded tile/data, invalid
 ///   coordinates, or null out pointer).
 /// - `EntityDead` when the entity is dead.
-/// - `ComponentNotFound` when the entity has no `Terrain` component.
+/// - `ComponentNotFound` when the entity has no `Terrain3D` component.
 /// - `InternalError` when no world pointer is installed.
 ///
 /// # Safety
@@ -44,12 +44,12 @@ pub unsafe extern "C" fn acacia_terrain_try_sample_height(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain.terrain_data handle is not loaded");
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
             return StatusCode::InvalidArgument;
         };
         let active_tiles = collect_active_tile_data(world, e);
@@ -86,7 +86,7 @@ pub unsafe extern "C" fn acacia_terrain_try_sample_height(
 
 /// Returns `1` if the world-space `(x, z)` position falls on a
 /// terrain hole, `0` if the position is solid terrain, and `-1`
-/// on any error (entity dead, no `Terrain`, tile not loaded, OOB).
+/// on any error (entity dead, no `Terrain3D`, tile not loaded, OOB).
 #[no_mangle]
 pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_z: f32) -> i32 {
     with_world(|world| {
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
         if !world.is_alive(e) {
             return -1;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
             return -1;
         };
         let local_x = world_x - terrain.world_origin_xz.x;
@@ -158,12 +158,12 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain.terrain_data handle is not loaded");
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
             return StatusCode::InvalidArgument;
         };
         let active_tiles = collect_active_tile_data(world, e);
@@ -254,12 +254,12 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
             set_last_error("terrain entity is dead");
             return Err(-1);
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return Err(-1);
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain.terrain_data handle is not loaded");
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
             return Err(-1);
         };
         let layer_count = terrain_data.layers.len().min(16) as i32;

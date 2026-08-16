@@ -211,7 +211,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "MorphWeights"
         | "TransformAnimationTarget3D" => "acacia-animation3d",
 
-        "Tilemap"
+        "Tilemap2D"
         | "TilemapAnimator"
         | "TilemapHydrationState"
         | "TilemapColliderState"
@@ -228,7 +228,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
-        "Terrain"
+        "Terrain3D"
         | "TerrainTile"
         | "TerrainCollider"
         | "TerrainGpuStorage"
@@ -267,8 +267,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Clip", "AnimationClip2D"),
     ("SpriteRenderer2D", "Sprite", "Sprite"),
-    ("Tilemap", "Tileset", "Tileset"),
-    ("Tilemap", "TileData", "TileData"),
+    ("Tilemap2D", "Tileset", "Tileset"),
+    ("Tilemap2D", "TileData", "TileData"),
     ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
 ];
 

@@ -330,8 +330,8 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_bases = ["Component", "Renderer3D"]
             [[managed_components]]
             id = 80
-            name = "Tilemap"
-            csharp_type = "Tilemap"
+            name = "Tilemap2D"
+            csharp_type = "global::Acacia.Engine.Tilemap2D.Tilemap2D"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
@@ -374,7 +374,7 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"
         ));
     assert!(content.contains(
-        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);\n#endif"
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<global::Acacia.Engine.Tilemap2D.Tilemap2D>(ManagedComponentKind.Tilemap2D);\n#endif"
     ));
     assert!(content.contains(
         "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D\n        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);\n#endif"

@@ -22,13 +22,13 @@ use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
-    write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainData,
+    write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
     TerrainGpuReleaseQueue, TerrainTile, TerrainTileData, TexelRect, TileState, MAX_LAYERS,
 };
 use glam::UVec2;
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");
@@ -80,7 +80,7 @@ fn spawn_terrain(world: &mut World) -> Entity {
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: data_handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 4.0,
@@ -187,7 +187,7 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: data_handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 4.0,
