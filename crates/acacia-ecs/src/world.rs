@@ -328,6 +328,7 @@ pub struct World {
 mod clone;
 mod component;
 mod dynamic;
+#[forbid(unsafe_code)]
 mod entity;
 mod instances;
 #[forbid(unsafe_code)]

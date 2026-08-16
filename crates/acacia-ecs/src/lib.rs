@@ -82,13 +82,20 @@ pub mod component;
 pub mod disable;
 #[forbid(unsafe_code)]
 pub mod dynamic;
+#[forbid(unsafe_code)]
 pub mod event;
+// Sealed outside test builds only: the hierarchy tests call the by-id
+// requirement API, whose caller contract the compiler cannot check.
+#[cfg_attr(not(test), forbid(unsafe_code))]
 pub mod hierarchy;
 pub mod multi_instance;
 mod owned_value;
 pub mod query;
+#[forbid(unsafe_code)]
 pub mod resource;
+#[forbid(unsafe_code)]
 pub mod schedule;
+#[forbid(unsafe_code)]
 pub mod system;
 #[forbid(unsafe_code)]
 pub mod tags;
