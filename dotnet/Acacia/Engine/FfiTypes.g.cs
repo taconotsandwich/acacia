@@ -125,7 +125,7 @@ internal struct FfiCamera3D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAabb
+internal struct FfiAabb3D
 {
     public Vec3 Min;
     public Vec3 Max;

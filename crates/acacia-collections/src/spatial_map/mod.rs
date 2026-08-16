@@ -16,7 +16,7 @@
 use glam::Vec3;
 use smallvec::SmallVec;
 
-use crate::aabb::{Aabb, Frustum};
+use crate::aabb::{Aabb3D, Frustum};
 use crate::handle::SpatialHandle;
 
 mod octree;
@@ -29,7 +29,7 @@ use octree::Octree;
 pub struct SpatialMapConfig {
     /// World-space bounds of the root octant. Elements outside these bounds
     /// are stored at the root (not rejected, just not spatially pruned).
-    pub bounds: Aabb,
+    pub bounds: Aabb3D,
     /// Maximum elements per leaf before subdivision is triggered. Default 16.
     pub max_leaf_elements: u32,
     /// Maximum octree depth. Prevents infinite subdivision for tightly
@@ -40,7 +40,7 @@ pub struct SpatialMapConfig {
 impl Default for SpatialMapConfig {
     fn default() -> Self {
         Self {
-            bounds: Aabb::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
+            bounds: Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0)),
             max_leaf_elements: 16,
             max_depth: 8,
         }
@@ -71,7 +71,7 @@ impl<T: Clone> SpatialMap<T> {
     /// Create a spatial map and bulk-insert all elements.
     pub fn from_iter(
         config: SpatialMapConfig,
-        elements: impl IntoIterator<Item = (Aabb, T)>,
+        elements: impl IntoIterator<Item = (Aabb3D, T)>,
     ) -> Self {
         let mut map = Self::new(config);
         for (aabb, value) in elements {
@@ -82,13 +82,13 @@ impl<T: Clone> SpatialMap<T> {
 
     /// Insert a single element. Returns a stable handle that can be used to
     /// remove or update the element.
-    pub fn insert(&mut self, aabb: Aabb, value: T) -> SpatialHandle {
+    pub fn insert(&mut self, aabb: Aabb3D, value: T) -> SpatialHandle {
         let (index, generation) = self.inner.insert(aabb, value);
         SpatialHandle::new(index, generation)
     }
 
     /// Insert a batch of elements. Equivalent to calling `insert` repeatedly.
-    pub fn insert_batch(&mut self, elements: impl IntoIterator<Item = (Aabb, T)>) {
+    pub fn insert_batch(&mut self, elements: impl IntoIterator<Item = (Aabb3D, T)>) {
         for (aabb, value) in elements {
             self.insert(aabb, value);
         }
@@ -101,7 +101,7 @@ impl<T: Clone> SpatialMap<T> {
     }
 
     /// Update the AABB of an existing element. Silent no-op for stale handles.
-    pub fn update(&mut self, handle: SpatialHandle, new_aabb: Aabb) {
+    pub fn update(&mut self, handle: SpatialHandle, new_aabb: Aabb3D) {
         self.inner
             .update(handle.index(), handle.generation(), new_aabb);
     }
@@ -118,7 +118,7 @@ impl<T: Clone> SpatialMap<T> {
     /// generations are reassigned from scratch.
     pub fn rebuild(&mut self) {
         let config = self.inner.config;
-        let mut pairs: Vec<(Aabb, T)> = Vec::with_capacity(self.inner.len());
+        let mut pairs: Vec<(Aabb3D, T)> = Vec::with_capacity(self.inner.len());
         for slot in &self.inner.slots {
             if !slot.alive {
                 continue;
@@ -145,7 +145,7 @@ impl<T: Clone> SpatialMap<T> {
     }
 
     /// Iterate over all elements whose AABBs overlap `query`.
-    pub fn query_aabb(&self, query: Aabb) -> impl Iterator<Item = &T> + '_ {
+    pub fn query_aabb(&self, query: Aabb3D) -> impl Iterator<Item = &T> + '_ {
         let buf: SmallVec<[&T; 8]> = query::collect_aabb_smallvec(&self.inner, query);
         buf.into_iter()
     }
@@ -164,7 +164,7 @@ impl<T: Clone> SpatialMap<T> {
 
     /// Append AABB-query results to `out`. Returns the number of results
     /// appended by this call (not the final length of `out`).
-    pub fn query_aabb_into<'a>(&'a self, query: Aabb, out: &mut Vec<&'a T>) -> usize {
+    pub fn query_aabb_into<'a>(&'a self, query: Aabb3D, out: &mut Vec<&'a T>) -> usize {
         let before = out.len();
         query::collect_aabb(&self.inner, query, out);
         out.len() - before
@@ -188,8 +188,8 @@ impl<T: Clone> SpatialMap<T> {
 mod tests {
     use super::*;
 
-    fn cube_at(min: Vec3, size: f32) -> Aabb {
-        Aabb::from_min_max(min, min + Vec3::splat(size))
+    fn cube_at(min: Vec3, size: f32) -> Aabb3D {
+        Aabb3D::from_min_max(min, min + Vec3::splat(size))
     }
 
     #[test]
@@ -197,7 +197,7 @@ mod tests {
         let map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
         assert_eq!(map.len(), 0);
         assert!(map.is_empty());
-        let q = Aabb::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
+        let q = Aabb3D::from_min_max(Vec3::splat(-10.0), Vec3::splat(10.0));
         assert_eq!(map.query_aabb(q).count(), 0);
         assert_eq!(map.query_sphere(Vec3::ZERO, 100.0).count(), 0);
     }
@@ -260,10 +260,10 @@ mod tests {
     #[test]
     fn zero_volume_query_aabb_finds_containing_element() {
         let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
-        let elem = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let elem = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
         let _h = map.insert(elem, 5);
         let point = Vec3::new(0.25, 0.0, -0.5);
-        let degenerate = Aabb::from_min_max(point, point);
+        let degenerate = Aabb3D::from_min_max(point, point);
         let hits: Vec<u32> = map.query_aabb(degenerate).copied().collect();
         assert_eq!(hits, vec![5]);
     }
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(map.len(), 50);
         map.clear();
         assert_eq!(map.len(), 0);
-        let big = Aabb::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0));
+        let big = Aabb3D::from_min_max(Vec3::splat(-1024.0), Vec3::splat(1024.0));
         assert_eq!(map.query_aabb(big).count(), 0);
     }
 
@@ -403,7 +403,7 @@ mod tests {
         map.insert(cube_at(Vec3::new(0.2, 0.0, 0.0), 0.5), 2);
         assert!(map.remove(h).is_some());
 
-        let region = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let region = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
         let aabb_hits: Vec<u32> = map.query_aabb(region).copied().collect();
         assert_eq!(aabb_hits, vec![2]);
         let sphere_hits: Vec<u32> = map.query_sphere(Vec3::ZERO, 2.0).copied().collect();
@@ -422,11 +422,14 @@ mod tests {
             for y in -5..=5 {
                 let id = x * 100 + y;
                 let center = Vec3::new(x as f32 * 30.0, y as f32 * 30.0, 0.0);
-                map.insert(Aabb::from_center_half_extents(center, Vec3::splat(0.5)), id);
+                map.insert(
+                    Aabb3D::from_center_half_extents(center, Vec3::splat(0.5)),
+                    id,
+                );
             }
         }
         map.insert(
-            Aabb::from_center_half_extents(Vec3::splat(500.0), Vec3::splat(1.0)),
+            Aabb3D::from_center_half_extents(Vec3::splat(500.0), Vec3::splat(1.0)),
             7777,
         );
         // A small frustum around the far +++ element: the seven first-level
@@ -469,7 +472,7 @@ mod tests {
     use rand::rngs::StdRng;
     use rand::{RngExt, SeedableRng};
 
-    fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Aabb> {
+    fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Aabb3D> {
         (0..n)
             .map(|_| {
                 let center = Vec3::new(
@@ -482,7 +485,7 @@ mod tests {
                     rng.random_range(0.1..max_size),
                     rng.random_range(0.1..max_size),
                 );
-                Aabb::from_center_half_extents(center, half)
+                Aabb3D::from_center_half_extents(center, half)
             })
             .collect()
     }
@@ -546,7 +549,7 @@ mod tests {
 
     use proptest::prelude::*;
 
-    fn arb_aabb() -> impl Strategy<Value = Aabb> {
+    fn arb_aabb() -> impl Strategy<Value = Aabb3D> {
         (
             -100f32..100f32,
             -100f32..100f32,
@@ -556,7 +559,7 @@ mod tests {
             0.1f32..10f32,
         )
             .prop_map(|(cx, cy, cz, hx, hy, hz)| {
-                Aabb::from_center_half_extents(Vec3::new(cx, cy, cz), Vec3::new(hx, hy, hz))
+                Aabb3D::from_center_half_extents(Vec3::new(cx, cy, cz), Vec3::new(hx, hy, hz))
             })
     }
 
@@ -568,7 +571,7 @@ mod tests {
             query in arb_aabb(),
         ) {
             let config = SpatialMapConfig {
-                bounds: Aabb::from_min_max(Vec3::splat(-128.0), Vec3::splat(128.0)),
+                bounds: Aabb3D::from_min_max(Vec3::splat(-128.0), Vec3::splat(128.0)),
                 max_leaf_elements: 4,
                 max_depth: 5,
             };

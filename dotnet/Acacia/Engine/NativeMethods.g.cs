@@ -4269,9 +4269,9 @@ internal static partial class NativeMethods
     /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial IntPtr acacia_collections_spatial_map_new_native(FfiAabb bounds, uint max_leaf_elements, uint max_depth);
+    private static partial IntPtr acacia_collections_spatial_map_new_native(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth);
 
-    internal static IntPtr acacia_collections_spatial_map_new(FfiAabb bounds, uint max_leaf_elements, uint max_depth)
+    internal static IntPtr acacia_collections_spatial_map_new(FfiAabb3D bounds, uint max_leaf_elements, uint max_depth)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4318,9 +4318,9 @@ internal static partial class NativeMethods
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_spatial_map_insert_native(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_spatial_map_insert_native(IntPtr map, FfiAabb3D aabb, ulong value, IntPtr out_handle);
 
-    internal static byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle)
+    internal static byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb3D aabb, ulong value, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4366,9 +4366,9 @@ internal static partial class NativeMethods
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_spatial_map_update_native(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb);
+    private static partial void acacia_collections_spatial_map_update_native(IntPtr map, FfiSpatialHandle handle, FfiAabb3D new_aabb);
 
-    internal static void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb)
+    internal static void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb3D new_aabb)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4465,9 +4465,9 @@ internal static partial class NativeMethods
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_spatial_map_query_aabb_native(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_spatial_map_query_aabb_native(IntPtr map, FfiAabb3D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb3D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4731,9 +4731,9 @@ internal static partial class NativeMethods
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial byte acacia_collections_bvh_tree_insert_native(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_bvh_tree_insert_native(IntPtr tree, FfiAabb3D aabb, ulong value, IntPtr out_handle);
 
-    internal static byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle)
+    internal static byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb3D aabb, ulong value, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4779,9 +4779,9 @@ internal static partial class NativeMethods
     /// <summary>Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial void acacia_collections_bvh_tree_update_native(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb);
+    private static partial void acacia_collections_bvh_tree_update_native(IntPtr tree, FfiBvhHandle handle, FfiAabb3D new_aabb);
 
-    internal static void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb)
+    internal static void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb3D new_aabb)
     {
         if (!FfiCallProfiler.Enabled)
         {
@@ -4854,9 +4854,9 @@ internal static partial class NativeMethods
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_collections_bvh_tree_query_aabb_native(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree_query_aabb_native(IntPtr tree, FfiAabb3D query, IntPtr out_buf, int buf_len);
 
-    internal static int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len)
+    internal static int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb3D query, IntPtr out_buf, int buf_len)
     {
         if (!FfiCallProfiler.Enabled)
         {

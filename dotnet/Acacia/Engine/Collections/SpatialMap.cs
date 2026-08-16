@@ -26,7 +26,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     /// <summary>Create a map with default bounds (-1024..1024 on each axis), max-leaf=16, max-depth=8.</summary>
     public SpatialMap()
         : this(
-            Aabb.FromMinMax(
+            Aabb3D.FromMinMax(
                 new Vector3(-DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent, -DefaultBoundsHalfExtent),
                 new Vector3(DefaultBoundsHalfExtent, DefaultBoundsHalfExtent, DefaultBoundsHalfExtent)),
             DefaultMaxLeafElements,
@@ -36,7 +36,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
 
     /// <summary>Create a map with explicit bounds and subdivision configuration.</summary>
     /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
-    public SpatialMap(Aabb bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
+    public SpatialMap(Aabb3D bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
     {
         ValueMarshal.EnsureValueSizeFits<T>();
         if (maxLeafElements <= 0)
@@ -65,7 +65,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
 
     /// <summary>Insert an element with its bounding box. Returns a stable handle for later mutation.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
-    public SpatialHandle Insert(Aabb aabb, T value)
+    public SpatialHandle Insert(Aabb3D aabb, T value)
     {
         ThrowIfDisposed();
         unsafe
@@ -95,7 +95,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     }
 
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
-    public void Update(SpatialHandle handle, Aabb newAabb)
+    public void Update(SpatialHandle handle, Aabb3D newAabb)
     {
         ThrowIfDisposed();
         var ffi = new FfiSpatialHandle { Index = handle.Index, Generation = handle.Generation };
@@ -107,14 +107,14 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     /// <c>results.Length</c> values into <paramref name="results"/> and returns the number written.
     /// Results are truncated (not all matches reported) when the buffer is smaller than the match set.
     /// </summary>
-    public int QueryAabb(Aabb query, Span<T> results)
+    public int QueryAabb(Aabb3D query, Span<T> results)
     {
         ThrowIfDisposed();
         if (results.IsEmpty) return 0;
 
         unsafe
         {
-            FfiAabb ffiQuery = query.AsFfi();
+            FfiAabb3D ffiQuery = query.AsFfi();
             int len = results.Length;
             Span<ulong> scratch = len <= 64 ? stackalloc ulong[len] : new ulong[len];
             fixed (ulong* p = scratch)

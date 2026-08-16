@@ -4,7 +4,7 @@ use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases};
 use acacia_core::Entity;
 use acacia_navigation_core::area::AREA_WALKABLE;
 use acacia_navigation_core::bake::{
-    rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings,
+    rebake_region, Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings,
 };
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::obstacle::{ObstacleShape3D, ObstacleVolume};
@@ -225,7 +225,7 @@ struct RebakeFixture {
     agent: AgentType,
     settings: NavMeshBakeSettings,
     initial: NavMesh3D,
-    dirty: Aabb,
+    dirty: Aabb3D,
 }
 
 fn rebake_fixture(sample_offset: f32) -> RebakeFixture {
@@ -235,7 +235,7 @@ fn rebake_fixture(sample_offset: f32) -> RebakeFixture {
     let agent = AgentType::default();
     let settings = rebake_settings();
     let initial = builder.bake(&agent, &settings).expect("initial bake");
-    let dirty = Aabb::from_min_max(
+    let dirty = Aabb3D::from_min_max(
         Vec3::new(95.0, -1.0, 95.0) + offset,
         Vec3::new(105.0, 1.0, 105.0) + offset,
     );

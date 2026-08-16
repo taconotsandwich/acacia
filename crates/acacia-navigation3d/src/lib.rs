@@ -20,7 +20,7 @@ pub use area::{
     COST_WALKABLE, MAX_AREAS,
 };
 pub use bake::{
-    rebake_region, Aabb, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
+    rebake_region, Aabb3D, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
     BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
     TiledBakeOutput,
 };

@@ -150,7 +150,7 @@ pub struct FfiClothSkinningCoefficient {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAabb {
+pub struct FfiAabb3D {
     pub min: Vec3,
     pub max: Vec3,
 }

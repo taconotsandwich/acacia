@@ -8,10 +8,10 @@ namespace Acacia.Engine.Collections;
 
 /// <summary>
 /// An axis-aligned bounding box defined by its minimum and maximum corners.
-/// Layout-compatible with the native <c>FfiAabb</c> struct (two contiguous <see cref="Vector3"/>s).
+/// Layout-compatible with the native <c>FfiAabb3D</c> struct (two contiguous <see cref="Vector3"/>s).
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct Aabb : IEquatable<Aabb>
+public readonly struct Aabb3D : IEquatable<Aabb3D>
 {
     /// <summary>The minimum corner of the box.</summary>
     public Vector3 Min { get; }
@@ -20,7 +20,7 @@ public readonly struct Aabb : IEquatable<Aabb>
     public Vector3 Max { get; }
 
     /// <summary>Construct an AABB from min and max corners.</summary>
-    public Aabb(Vector3 min, Vector3 max)
+    public Aabb3D(Vector3 min, Vector3 max)
     {
         RuntimeReferenceGuards.RequireFinite(min, nameof(min));
         RuntimeReferenceGuards.RequireFinite(max, nameof(max));
@@ -32,10 +32,10 @@ public readonly struct Aabb : IEquatable<Aabb>
     }
 
     /// <summary>Construct an AABB from explicit min and max corners.</summary>
-    public static Aabb FromMinMax(Vector3 min, Vector3 max) => new(min, max);
+    public static Aabb3D FromMinMax(Vector3 min, Vector3 max) => new(min, max);
 
     /// <summary>Construct an AABB centered at <paramref name="center"/> with the given symmetric half-extents.</summary>
-    public static Aabb FromCenterHalfExtents(Vector3 center, Vector3 halfExtents)
+    public static Aabb3D FromCenterHalfExtents(Vector3 center, Vector3 halfExtents)
     {
         RuntimeReferenceGuards.RequireFinite(center, nameof(center));
         RuntimeReferenceGuards.RequireFinite(halfExtents, nameof(halfExtents));
@@ -63,31 +63,31 @@ public readonly struct Aabb : IEquatable<Aabb>
     }
 
     /// <summary>Whether this box overlaps <paramref name="other"/> (inclusive of touching faces).</summary>
-    public bool Intersects(Aabb other)
+    public bool Intersects(Aabb3D other)
         => Min.X <= other.Max.X && Max.X >= other.Min.X
         && Min.Y <= other.Max.Y && Max.Y >= other.Min.Y
         && Min.Z <= other.Max.Z && Max.Z >= other.Min.Z;
 
     /// <summary>The union of this box with <paramref name="other"/>.</summary>
-    public Aabb Union(Aabb other)
+    public Aabb3D Union(Aabb3D other)
         => new(Vector3.Min(Min, other.Min), Vector3.Max(Max, other.Max));
 
     /// <inheritdoc/>
-    public bool Equals(Aabb other) => Min.Equals(other.Min) && Max.Equals(other.Max);
+    public bool Equals(Aabb3D other) => Min.Equals(other.Min) && Max.Equals(other.Max);
 
     /// <inheritdoc/>
-    public override bool Equals(object? obj) => obj is Aabb other && Equals(other);
+    public override bool Equals(object? obj) => obj is Aabb3D other && Equals(other);
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Min, Max);
 
     /// <inheritdoc/>
-    public override string ToString() => $"Aabb(min={Min}, max={Max})";
+    public override string ToString() => $"Aabb3D(min={Min}, max={Max})";
 
-    public static bool operator ==(Aabb left, Aabb right) => left.Equals(right);
-    public static bool operator !=(Aabb left, Aabb right) => !left.Equals(right);
+    public static bool operator ==(Aabb3D left, Aabb3D right) => left.Equals(right);
+    public static bool operator !=(Aabb3D left, Aabb3D right) => !left.Equals(right);
 
-    /// <summary>Reinterpret this <see cref="Aabb"/> as the FFI struct without copying.</summary>
+    /// <summary>Reinterpret this <see cref="Aabb3D"/> as the FFI struct without copying.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal FfiAabb AsFfi() => Unsafe.As<Aabb, FfiAabb>(ref Unsafe.AsRef(in this));
+    internal FfiAabb3D AsFfi() => Unsafe.As<Aabb3D, FfiAabb3D>(ref Unsafe.AsRef(in this));
 }

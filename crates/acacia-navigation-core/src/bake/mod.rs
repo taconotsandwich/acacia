@@ -28,7 +28,7 @@ pub(crate) mod voxelize;
 mod area_modifiers;
 
 pub(crate) use area_modifiers::apply_area_modifiers;
-pub use incremental::{rebake_region, Aabb};
+pub use incremental::{rebake_region, Aabb3D};
 pub use progress::{BakeProgress, BakeProgressCallback, BakeStage};
 
 use glam::{Quat, Vec3};

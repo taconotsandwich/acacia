@@ -6,7 +6,7 @@
 //!   - `spatial_map_snapshot.rs` — 200 elements x 20 queries
 //!   - `bvh_tree_snapshot.rs`    — 100 AABBs x 10 rays
 
-use acacia_collections::{Aabb, BvhTree, KdTree, SpatialMap, SpatialMapConfig};
+use acacia_collections::{Aabb3D, BvhTree, KdTree, SpatialMap, SpatialMapConfig};
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
@@ -27,7 +27,13 @@ fn random_points(rng: &mut StdRng, n: usize, range: f32) -> Vec<Vec3> {
         .collect()
 }
 
-fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half: f32) -> Vec<Aabb> {
+fn random_aabbs(
+    rng: &mut StdRng,
+    n: usize,
+    world: f32,
+    min_half: f32,
+    max_half: f32,
+) -> Vec<Aabb3D> {
     (0..n)
         .map(|_| {
             let center = Vec3::new(
@@ -40,7 +46,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world: f32, min_half: f32, max_half:
                 rng.random_range(min_half..max_half),
                 rng.random_range(min_half..max_half),
             );
-            Aabb::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center, half)
         })
         .collect()
 }
@@ -56,7 +62,7 @@ fn brute_force_nearest(points: &[Vec3], query: Vec3) -> (usize, f32) {
     best
 }
 
-fn brute_force_aabb_overlap(elements: &[Aabb], query: Aabb) -> Vec<usize> {
+fn brute_force_aabb_overlap(elements: &[Aabb3D], query: Aabb3D) -> Vec<usize> {
     let mut hits: Vec<usize> = elements
         .iter()
         .enumerate()
@@ -67,7 +73,7 @@ fn brute_force_aabb_overlap(elements: &[Aabb], query: Aabb) -> Vec<usize> {
     hits
 }
 
-fn brute_force_sphere_overlap(elements: &[Aabb], center: Vec3, radius: f32) -> Vec<usize> {
+fn brute_force_sphere_overlap(elements: &[Aabb3D], center: Vec3, radius: f32) -> Vec<usize> {
     let mut hits: Vec<usize> = elements
         .iter()
         .enumerate()
@@ -81,7 +87,7 @@ fn brute_force_sphere_overlap(elements: &[Aabb], center: Vec3, radius: f32) -> V
 /// Slab-method ray/AABB entry distance. Mirrors the helper used by the BVH
 /// raycast itself so the brute-force scan and the tree agree on which boxes
 /// the ray crosses within `max_distance`.
-fn ray_aabb_entry(aabb: &Aabb, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
+fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
     let mut t_min: f32 = 0.0;
     let mut t_max: f32 = max_distance;
     for axis in 0..3 {
@@ -280,10 +286,10 @@ fn integration_spatial_map_sphere_brute_force_parity() {
 /// completeness on 500 boxes along +X, with 100 axis-aligned rays.
 #[test]
 fn integration_bvh_tree_raycast_ordering() {
-    let entities: Vec<Aabb> = (0..500u32)
+    let entities: Vec<Aabb3D> = (0..500u32)
         .map(|i| {
             let x = i as f32 * 2.0;
-            Aabb::from_min_max(Vec3::new(x, -0.5, -0.5), Vec3::new(x + 1.0, 0.5, 0.5))
+            Aabb3D::from_min_max(Vec3::new(x, -0.5, -0.5), Vec3::new(x + 1.0, 0.5, 0.5))
         })
         .collect();
     let tree: BvhTree<u32> = BvhTree::build(
@@ -356,10 +362,10 @@ fn failure_kd_tree_k_nearest_with_zero_returns_empty() {
 #[test]
 fn failure_spatial_map_zero_volume_query_returns_contained() {
     let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
-    let element = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let element = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
     let _h = map.insert(element, 5);
     let point = Vec3::new(0.25, 0.0, -0.5);
-    let degenerate = Aabb::from_min_max(point, point);
+    let degenerate = Aabb3D::from_min_max(point, point);
     let hits: Vec<u32> = map.query_aabb(degenerate).copied().collect();
     assert_eq!(hits, vec![5]);
 }
@@ -370,7 +376,7 @@ fn failure_spatial_map_zero_volume_query_returns_contained() {
 fn failure_spatial_map_out_of_bounds_insert_succeeds() {
     let mut map: SpatialMap<u32> = SpatialMap::new(SpatialMapConfig::default());
     let center = Vec3::splat(10_000.0);
-    let aabb = Aabb::from_center_half_extents(center, Vec3::splat(0.5));
+    let aabb = Aabb3D::from_center_half_extents(center, Vec3::splat(0.5));
     let _h = map.insert(aabb, 13);
     assert_eq!(map.len(), 1);
     let hits: Vec<u32> = map.query_aabb(aabb).copied().collect();
@@ -382,7 +388,7 @@ fn failure_spatial_map_out_of_bounds_insert_succeeds() {
 #[test]
 fn failure_bvh_tree_remove_stale_handle_returns_none() {
     let mut tree: BvhTree<u32> = BvhTree::empty();
-    let aabb = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
+    let aabb = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
     let h = tree.insert(aabb, 9);
     assert_eq!(tree.remove(h), Some(9));
     assert_eq!(tree.remove(h), None);
@@ -393,7 +399,7 @@ fn failure_bvh_tree_remove_stale_handle_returns_none() {
 #[test]
 fn failure_bvh_tree_raycast_zero_length_direction_returns_empty() {
     let mut tree: BvhTree<u32> = BvhTree::empty();
-    tree.insert(Aabb::from_min_max(Vec3::ZERO, Vec3::ONE), 1);
+    tree.insert(Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE), 1);
     let hits: Vec<_> = tree.raycast(Vec3::ZERO, Vec3::ZERO, 10.0).collect();
     assert!(hits.is_empty());
 }

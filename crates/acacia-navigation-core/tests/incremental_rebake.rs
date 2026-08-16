@@ -16,7 +16,7 @@
 //! * ANAV serialize round-trip -- the result deserializes intact.
 
 use acacia_navigation_core::bake::{
-    rebake_region, Aabb, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
+    rebake_region, Aabb3D, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
 };
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::serialize::{read_navmesh, write_navmesh};
@@ -67,7 +67,7 @@ fn rebake_full_coverage_matches_full_bake() {
     // Dirty AABB covers the entire input footprint -- the rebake must fall
     // back to a full bake and produce something identical to a fresh bake
     // from scratch.
-    let big = Aabb::from_min_max(
+    let big = Aabb3D::from_min_max(
         Vec3::new(-100.0, -100.0, -100.0),
         Vec3::new(100.0, 100.0, 100.0),
     );
@@ -113,7 +113,7 @@ fn rebake_with_obstacle_carves_only_dirty_region() {
         },
         transform: (Vec3::new(10.0, 0.5, 10.0), Quat::IDENTITY),
     });
-    let dirty = Aabb::from_min_max(Vec3::new(7.0, -1.0, 7.0), Vec3::new(13.0, 2.0, 13.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(7.0, -1.0, 7.0), Vec3::new(13.0, 2.0, 13.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
     // Outside-the-dirty-rect sample is still valid.
@@ -147,7 +147,7 @@ fn rebake_keeps_seam_neighbor_links_valid() {
 
     // Rebake a sub-rect. The resulting mesh must have a valid
     // neighbor->reverse-neighbor relationship on every interior edge.
-    let dirty = Aabb::from_min_max(Vec3::new(5.0, -1.0, 5.0), Vec3::new(15.0, 1.0, 15.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(5.0, -1.0, 5.0), Vec3::new(15.0, 1.0, 15.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
     assert_valid_neighbor_graph(&after);
 }
@@ -159,7 +159,7 @@ fn rebake_preserves_cluster_index() {
     let agent = AgentType::default();
     let settings = small_grid_settings();
     let initial = builder.bake(&agent, &settings).expect("initial bake");
-    let dirty = Aabb::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
     // Every polygon must have a cluster id assigned (not CLUSTER_NONE).
@@ -183,7 +183,7 @@ fn rebake_pathfinding_round_trip_across_seam() {
     let agent = AgentType::default();
     let settings = small_grid_settings();
     let initial = builder.bake(&agent, &settings).expect("initial bake");
-    let dirty = Aabb::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(10.0, -1.0, 10.0), Vec3::new(20.0, 1.0, 20.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
     // Find a path from one side of the seam to the other. The path must
@@ -227,7 +227,7 @@ fn rebake_with_larger_than_input_aabb_falls_back_to_full_bake() {
 
     // Dirty AABB many times larger than the input -- must still produce a
     // working mesh equivalent to a full bake.
-    let huge = Aabb::from_min_max(
+    let huge = Aabb3D::from_min_max(
         Vec3::new(-1000.0, -1000.0, -1000.0),
         Vec3::new(1000.0, 1000.0, 1000.0),
     );
@@ -245,7 +245,7 @@ fn rebake_with_empty_aabb_returns_existing_unchanged() {
     let initial = builder.bake(&agent, &settings).expect("initial bake");
 
     // Inverted box (min > max on each axis).
-    let empty = Aabb::from_min_max(Vec3::new(10.0, 10.0, 10.0), Vec3::new(-10.0, -10.0, -10.0));
+    let empty = Aabb3D::from_min_max(Vec3::new(10.0, 10.0, 10.0), Vec3::new(-10.0, -10.0, -10.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, empty).expect("rebake");
     assert_eq!(after.polygons().len(), initial.polygons().len());
     assert_eq!(after.vertices().len(), initial.vertices().len());
@@ -260,7 +260,7 @@ fn rebake_with_zero_volume_aabb_returns_existing_unchanged() {
     let initial = builder.bake(&agent, &settings).expect("initial bake");
 
     // Degenerate: min == max.
-    let degenerate = Aabb::from_min_max(Vec3::new(5.0, 0.0, 5.0), Vec3::new(5.0, 0.0, 5.0));
+    let degenerate = Aabb3D::from_min_max(Vec3::new(5.0, 0.0, 5.0), Vec3::new(5.0, 0.0, 5.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, degenerate).expect("rebake");
     assert_eq!(after.polygons().len(), initial.polygons().len());
 }
@@ -279,7 +279,7 @@ fn rebake_result_anav_round_trip() {
         },
         transform: (Vec3::new(7.5, 0.5, 7.5), Quat::IDENTITY),
     });
-    let dirty = Aabb::from_min_max(Vec3::new(5.0, -1.0, 5.0), Vec3::new(10.0, 2.0, 10.0));
+    let dirty = Aabb3D::from_min_max(Vec3::new(5.0, -1.0, 5.0), Vec3::new(10.0, 2.0, 10.0));
     let after = rebake_region(&builder, &agent, &settings, &initial, dirty).expect("rebake");
 
     let bytes = write_navmesh(&after);

@@ -37,11 +37,11 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void AabbLayout_MatchesFfiAabb()
+    public void Aabb3DLayout_MatchesFfiAabb3D()
     {
-        Assert.Equal(Marshal.SizeOf<FfiAabb>(), Unsafe.SizeOf<Aabb>());
-        var aabb = Aabb.FromMinMax(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f));
-        FfiAabb ffi = Unsafe.As<Aabb, FfiAabb>(ref aabb);
+        Assert.Equal(Marshal.SizeOf<FfiAabb3D>(), Unsafe.SizeOf<Aabb3D>());
+        var aabb = Aabb3D.FromMinMax(new Vector3(1f, 2f, 3f), new Vector3(4f, 5f, 6f));
+        FfiAabb3D ffi = Unsafe.As<Aabb3D, FfiAabb3D>(ref aabb);
         Assert.Equal(1f, ffi.Min.X);
         Assert.Equal(2f, ffi.Min.Y);
         Assert.Equal(3f, ffi.Min.Z);
@@ -67,9 +67,9 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Aabb_HelpersProduceExpectedGeometry()
+    public void Aabb3D_HelpersProduceExpectedGeometry()
     {
-        var box = Aabb.FromCenterHalfExtents(new Vector3(1f, 2f, 3f), new Vector3(0.5f));
+        var box = Aabb3D.FromCenterHalfExtents(new Vector3(1f, 2f, 3f), new Vector3(0.5f));
         Assert.Equal(new Vector3(0.5f, 1.5f, 2.5f), box.Min);
         Assert.Equal(new Vector3(1.5f, 2.5f, 3.5f), box.Max);
         Assert.Equal(new Vector3(1f, 2f, 3f), box.Center);
@@ -78,24 +78,24 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Aabb_RejectsInvalidGeometry()
+    public void Aabb3D_RejectsInvalidGeometry()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Aabb.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+            () => Aabb3D.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentException>(
-            () => Aabb.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
+            () => Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Aabb.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f)));
+            () => Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f)));
 
-        var unit = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => unit.Contains(new Vector3(0f, float.PositiveInfinity, 0f)));
     }
 
     [Fact]
-    public void Aabb_Contains_InclusiveOfFaces()
+    public void Aabb3D_Contains_InclusiveOfFaces()
     {
-        var unit = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        var unit = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         Assert.True(unit.Contains(new Vector3(0.5f)));
         Assert.True(unit.Contains(Vector3.Zero));
         Assert.True(unit.Contains(Vector3.One));
@@ -104,12 +104,12 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Aabb_Intersects_TouchingAndDisjoint()
+    public void Aabb3D_Intersects_TouchingAndDisjoint()
     {
-        var a = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
-        var touching = Aabb.FromMinMax(new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 1f));
-        var disjoint = Aabb.FromMinMax(new Vector3(2f, 0f, 0f), new Vector3(3f, 1f, 1f));
-        var nested = Aabb.FromMinMax(new Vector3(0.2f), new Vector3(0.8f));
+        var a = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
+        var touching = Aabb3D.FromMinMax(new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 1f));
+        var disjoint = Aabb3D.FromMinMax(new Vector3(2f, 0f, 0f), new Vector3(3f, 1f, 1f));
+        var nested = Aabb3D.FromMinMax(new Vector3(0.2f), new Vector3(0.8f));
 
         Assert.True(a.Intersects(touching));
         Assert.False(a.Intersects(disjoint));
@@ -118,10 +118,10 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
-    public void Aabb_FfiReinterpretMatchesManualCopy()
+    public void Aabb3D_FfiReinterpretMatchesManualCopy()
     {
-        var aabb = Aabb.FromMinMax(new Vector3(-1f, -2f, -3f), new Vector3(4f, 5f, 6f));
-        FfiAabb ffi = aabb.AsFfi();
+        var aabb = Aabb3D.FromMinMax(new Vector3(-1f, -2f, -3f), new Vector3(4f, 5f, 6f));
+        FfiAabb3D ffi = aabb.AsFfi();
         Assert.Equal(-1f, ffi.Min.X);
         Assert.Equal(-2f, ffi.Min.Y);
         Assert.Equal(-3f, ffi.Min.Z);
@@ -133,7 +133,7 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void Constructor_NegativeArguments_Throw()
     {
-        Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxDepth: -1));
@@ -142,7 +142,7 @@ public class CollectionsSpatialMapTests
     [Fact]
     public void Constructor_OversizedValueType_Throws()
     {
-        Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        Aabb3D b = Aabb3D.FromMinMax(Vector3.Zero, Vector3.One);
         // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
         Assert.Throws<InvalidOperationException>(() => new SpatialMap<Vector3>(b));
     }
@@ -178,19 +178,19 @@ public class CollectionsSpatialMapTests
     {
         if (!CollectionsFfiAvailability.SpatialMapIsAvailable) return;
 
-        var map = new SpatialMap<long>(Aabb.FromMinMax(new Vector3(-10f), new Vector3(10f)));
+        var map = new SpatialMap<long>(Aabb3D.FromMinMax(new Vector3(-10f), new Vector3(10f)));
         try
         {
             var unit = new Vector3(0.5f);
-            SpatialHandle h1 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(0f), unit), 1);
-            SpatialHandle h2 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(5f), unit), 2);
-            SpatialHandle h3 = map.Insert(Aabb.FromCenterHalfExtents(new Vector3(-5f), unit), 3);
+            SpatialHandle h1 = map.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(0f), unit), 1);
+            SpatialHandle h2 = map.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(5f), unit), 2);
+            SpatialHandle h3 = map.Insert(Aabb3D.FromCenterHalfExtents(new Vector3(-5f), unit), 3);
             Assert.Equal(3, map.Count);
             Assert.NotEqual(h1, h2);
             Assert.NotEqual(h2, h3);
 
             Span<long> hits = stackalloc long[8];
-            int n = map.QueryAabb(Aabb.FromCenterHalfExtents(new Vector3(0f), new Vector3(1f)), hits);
+            int n = map.QueryAabb(Aabb3D.FromCenterHalfExtents(new Vector3(0f), new Vector3(1f)), hits);
             Assert.Equal(1, n);
             Assert.Equal(1L, hits[0]);
 

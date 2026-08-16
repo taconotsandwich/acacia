@@ -71,9 +71,9 @@ const _: () = {
     assert!(std::mem::size_of::<FfiClothSkinningCoefficient>() == 8);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, max_distance) == 0);
     assert!(std::mem::offset_of!(FfiClothSkinningCoefficient, collision_sphere_distance) == 4);
-    assert!(std::mem::size_of::<FfiAabb>() == 24);
-    assert!(std::mem::offset_of!(FfiAabb, min) == 0);
-    assert!(std::mem::offset_of!(FfiAabb, max) == 12);
+    assert!(std::mem::size_of::<FfiAabb3D>() == 24);
+    assert!(std::mem::offset_of!(FfiAabb3D, min) == 0);
+    assert!(std::mem::offset_of!(FfiAabb3D, max) == 12);
     assert!(std::mem::size_of::<FfiSpatialHandle>() == 8);
     assert!(std::mem::offset_of!(FfiSpatialHandle, index) == 0);
     assert!(std::mem::offset_of!(FfiSpatialHandle, generation) == 4);

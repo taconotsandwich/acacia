@@ -73,14 +73,14 @@ use stitch_helpers::{
 /// greater than `max` on any axis) is treated as empty and returns the
 /// existing mesh unchanged.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Aabb {
+pub struct Aabb3D {
     /// Minimum world-space corner.
     pub min: Vec3,
     /// Maximum world-space corner.
     pub max: Vec3,
 }
 
-impl Aabb {
+impl Aabb3D {
     /// Construct from min and max corners.
     pub fn from_min_max(min: Vec3, max: Vec3) -> Self {
         Self { min, max }
@@ -145,7 +145,7 @@ pub fn rebake_region(
     agent_type: &crate::agent_type::AgentType,
     settings: &NavMeshBakeSettings,
     existing: &NavMesh3D,
-    dirty_aabb: Aabb,
+    dirty_aabb: Aabb3D,
 ) -> Result<NavMesh3D, BakeError> {
     // Same up-front validation as the full-bake entry point. We want the
     // user to see the same `DegenerateInput` they would have seen if they

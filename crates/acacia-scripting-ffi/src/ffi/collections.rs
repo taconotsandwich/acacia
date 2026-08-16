@@ -9,17 +9,17 @@
 //! generic `T: unmanaged` by reinterpreting the caller-owned buffers as
 //! contiguous `u64` slots; that work lives in the managed wrapper.
 
-use acacia_collections::Aabb;
+use acacia_collections::Aabb3D;
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::FfiAabb;
+use acacia_scripting_core::FfiAabb3D;
 use glam::Vec3;
 
 // ---------------------------------------------------------------------------
 // Small conversion helpers
 // ---------------------------------------------------------------------------
 
-pub(super) fn aabb_from_ffi(a: FfiAabb) -> Aabb {
-    Aabb::from_min_max(a.min, a.max)
+pub(super) fn aabb_from_ffi(a: FfiAabb3D) -> Aabb3D {
+    Aabb3D::from_min_max(a.min, a.max)
 }
 
 pub(super) fn vec3_is_finite(v: Vec3) -> bool {
@@ -30,7 +30,7 @@ pub(super) fn vec3_is_nonzero(v: Vec3) -> bool {
     v.x != 0.0 || v.y != 0.0 || v.z != 0.0
 }
 
-pub(super) fn validate_aabb(a: FfiAabb) -> bool {
+pub(super) fn validate_aabb(a: FfiAabb3D) -> bool {
     if !vec3_is_finite(a.min) || !vec3_is_finite(a.max) {
         set_last_error("AABB bounds must contain only finite values");
         return false;
@@ -80,11 +80,11 @@ mod tests {
     use super::*;
     use acacia_scripting_core::{FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle};
 
-    fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb {
-        FfiAabb { min, max }
+    fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
+        FfiAabb3D { min, max }
     }
 
-    fn unit_aabb_at(center: Vec3) -> FfiAabb {
+    fn unit_aabb_at(center: Vec3) -> FfiAabb3D {
         ffi_aabb(center - Vec3::splat(0.5), center + Vec3::splat(0.5))
     }
 

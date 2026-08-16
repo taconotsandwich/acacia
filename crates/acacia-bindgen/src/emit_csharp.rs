@@ -361,7 +361,7 @@ fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
         | "FfiDecal"
         | "FfiBillboardRenderer" => Some("acacia-rendering3d"),
         "FfiCamera2D" => Some("acacia-rendering2d"),
-        "FfiAabb" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
+        "FfiAabb3D" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
             Some("acacia-collections")
         }
         "ColliderProps"

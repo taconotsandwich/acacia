@@ -1,10 +1,10 @@
 # --- FFI structs -------------------------------------------------------------
 
 [[types]]
-name = "Aabb"
+name = "Aabb3D"
 kind = "struct"
 generate_ffi = true
-csharp_name = "FfiAabb"
+csharp_name = "FfiAabb3D"
 fields = [
     { name = "min", type = "Vec3" },
     { name = "max", type = "Vec3" },
@@ -62,7 +62,7 @@ doc = "Result of a BvhTree raycast query."
 name = "acacia_collections_spatial_map_new"
 returns = "*mut void"
 params = [
-    { name = "bounds", type = "Aabb" },
+    { name = "bounds", type = "Aabb3D" },
     { name = "max_leaf_elements", type = "u32" },
     { name = "max_depth", type = "u32" },
 ]
@@ -81,7 +81,7 @@ name = "acacia_collections_spatial_map_insert"
 returns = "bool"
 params = [
     { name = "map", type = "*mut void" },
-    { name = "aabb", type = "Aabb" },
+    { name = "aabb", type = "Aabb3D" },
     { name = "value", type = "u64" },
     { name = "out_handle", type = "*mut SpatialHandle" },
 ]
@@ -103,7 +103,7 @@ returns = "void"
 params = [
     { name = "map", type = "*mut void" },
     { name = "handle", type = "SpatialHandle" },
-    { name = "new_aabb", type = "Aabb" },
+    { name = "new_aabb", type = "Aabb3D" },
 ]
 doc = "Update the AABB of an existing element. No-op for stale handles."
 
@@ -136,7 +136,7 @@ name = "acacia_collections_spatial_map_query_aabb"
 returns = "i32"
 params = [
     { name = "map", type = "*const void" },
-    { name = "query", type = "Aabb" },
+    { name = "query", type = "Aabb3D" },
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
 ]
@@ -222,7 +222,7 @@ doc = "Find all points within radius of query. Returns the number written (cappe
 name = "acacia_collections_bvh_tree_build"
 returns = "*mut void"
 params = [
-    { name = "aabbs", type = "*const Aabb" },
+    { name = "aabbs", type = "*const Aabb3D" },
     { name = "values", type = "*const u64" },
     { name = "count", type = "i32" },
 ]
@@ -249,7 +249,7 @@ name = "acacia_collections_bvh_tree_insert"
 returns = "bool"
 params = [
     { name = "tree", type = "*mut void" },
-    { name = "aabb", type = "Aabb" },
+    { name = "aabb", type = "Aabb3D" },
     { name = "value", type = "u64" },
     { name = "out_handle", type = "*mut BvhHandle" },
 ]
@@ -271,7 +271,7 @@ returns = "void"
 params = [
     { name = "tree", type = "*mut void" },
     { name = "handle", type = "BvhHandle" },
-    { name = "new_aabb", type = "Aabb" },
+    { name = "new_aabb", type = "Aabb3D" },
 ]
 doc = "Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild."
 
@@ -296,7 +296,7 @@ name = "acacia_collections_bvh_tree_query_aabb"
 returns = "i32"
 params = [
     { name = "tree", type = "*const void" },
-    { name = "query", type = "Aabb" },
+    { name = "query", type = "Aabb3D" },
     { name = "out_buf", type = "*mut u64" },
     { name = "buf_len", type = "i32" },
 ]

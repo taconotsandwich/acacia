@@ -6,7 +6,7 @@ use acacia::{
     audio::AudioPlugin,
     behavior::BehaviorVm,
     cloth::ClothData,
-    collections::Aabb,
+    collections::Aabb3D,
     core::AssetId,
     ecs::World,
     gpu::ComputeShaderRegistry,
@@ -54,7 +54,7 @@ fn main() {
     existing_public_symbol::<AudioPlugin>();
     existing_public_symbol::<BehaviorVm>();
     existing_public_symbol::<ClothData>();
-    existing_public_symbol::<Aabb>();
+    existing_public_symbol::<Aabb3D>();
     existing_public_symbol::<AssetId>();
     existing_public_symbol::<World>();
     existing_public_symbol::<ComputeShaderRegistry>();

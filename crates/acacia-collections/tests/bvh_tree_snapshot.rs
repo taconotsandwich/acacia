@@ -1,9 +1,9 @@
-use acacia_collections::{Aabb, BvhTree};
+use acacia_collections::{Aabb3D, BvhTree};
 use glam::Vec3;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
-fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Aabb> {
+fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> Vec<Aabb3D> {
     (0..n)
         .map(|_| {
             let center = Vec3::new(
@@ -16,7 +16,7 @@ fn random_aabbs(rng: &mut StdRng, n: usize, world_range: f32, max_size: f32) -> 
                 rng.random_range(0.1..max_size),
                 rng.random_range(0.1..max_size),
             );
-            Aabb::from_center_half_extents(center, half)
+            Aabb3D::from_center_half_extents(center, half)
         })
         .collect()
 }

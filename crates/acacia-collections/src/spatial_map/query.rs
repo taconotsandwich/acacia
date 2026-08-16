@@ -1,11 +1,11 @@
 use glam::Vec3;
 use smallvec::SmallVec;
 
-use crate::aabb::{Aabb, Frustum};
+use crate::aabb::{Aabb3D, Frustum};
 
 use super::octree::{Octree, ROOT};
 
-pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a Octree<T>, query: Aabb, out: &mut Vec<&'a T>) {
+pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a Octree<T>, query: Aabb3D, out: &mut Vec<&'a T>) {
     // Root may hold elements whose AABBs lie outside its own bounds (the
     // out-of-bounds insertion path), so it cannot be bounds-culled.
     visit_aabb(tree, ROOT, query, out, true);
@@ -14,7 +14,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a Octree<T>, query: Aabb, out: 
 fn visit_aabb<'a, T: Clone>(
     tree: &'a Octree<T>,
     octant_idx: u32,
-    query: Aabb,
+    query: Aabb3D,
     out: &mut Vec<&'a T>,
     is_root: bool,
 ) {
@@ -121,7 +121,10 @@ fn visit_frustum<'a, T: Clone>(
 
 /// Collect references into an inline-backed SmallVec for the iterator-returning
 /// query APIs. Matches the pattern used by Phase 3's `within_radius`.
-pub(super) fn collect_aabb_smallvec<T: Clone>(tree: &Octree<T>, query: Aabb) -> SmallVec<[&T; 8]> {
+pub(super) fn collect_aabb_smallvec<T: Clone>(
+    tree: &Octree<T>,
+    query: Aabb3D,
+) -> SmallVec<[&T; 8]> {
     let mut buf: Vec<&T> = Vec::new();
     collect_aabb(tree, query, &mut buf);
     SmallVec::from_vec(buf)

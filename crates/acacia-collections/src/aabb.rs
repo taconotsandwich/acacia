@@ -3,12 +3,12 @@ use serde::{Deserialize, Serialize};
 
 /// An axis-aligned bounding box defined by its min and max corners.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Aabb {
+pub struct Aabb3D {
     pub min: Vec3,
     pub max: Vec3,
 }
 
-impl Aabb {
+impl Aabb3D {
     /// Construct from min and max corners.
     ///
     /// Caller must ensure `min <= max` componentwise. Violations are caught in
@@ -17,7 +17,7 @@ impl Aabb {
     pub fn from_min_max(min: Vec3, max: Vec3) -> Self {
         debug_assert!(
             min.cmple(max).all(),
-            "Aabb::from_min_max: min must be <= max componentwise"
+            "Aabb3D::from_min_max: min must be <= max componentwise"
         );
         Self { min, max }
     }
@@ -51,15 +51,15 @@ impl Aabb {
         e.x * e.y * e.z
     }
 
-    pub fn union(&self, other: &Aabb) -> Aabb {
-        Aabb {
+    pub fn union(&self, other: &Aabb3D) -> Aabb3D {
+        Aabb3D {
             min: self.min.min(other.min),
             max: self.max.max(other.max),
         }
     }
 
-    pub fn merged_with_point(&self, p: Vec3) -> Aabb {
-        Aabb {
+    pub fn merged_with_point(&self, p: Vec3) -> Aabb3D {
+        Aabb3D {
             min: self.min.min(p),
             max: self.max.max(p),
         }
@@ -69,7 +69,7 @@ impl Aabb {
         p.cmpge(self.min).all() && p.cmple(self.max).all()
     }
 
-    pub fn intersects(&self, other: &Aabb) -> bool {
+    pub fn intersects(&self, other: &Aabb3D) -> bool {
         self.min.cmple(other.max).all() && self.max.cmpge(other.min).all()
     }
 
@@ -154,7 +154,7 @@ impl Frustum {
     /// AABB cannot intersect the frustum. May return `true` for some boxes
     /// that lie entirely outside the frustum but straddle multiple plane
     /// extensions — acceptable conservatism for culling.
-    pub fn intersects_aabb(&self, aabb: &Aabb) -> bool {
+    pub fn intersects_aabb(&self, aabb: &Aabb3D) -> bool {
         for plane in &self.planes {
             let p_vertex = Vec3::new(
                 if plane.normal.x >= 0.0 {
@@ -185,13 +185,13 @@ impl Frustum {
 mod tests {
     use super::*;
 
-    fn unit_box() -> Aabb {
-        Aabb::from_min_max(Vec3::ZERO, Vec3::ONE)
+    fn unit_box() -> Aabb3D {
+        Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE)
     }
 
     #[test]
     fn from_center_half_extents_roundtrip() {
-        let a = Aabb::from_center_half_extents(Vec3::new(1.0, 2.0, 3.0), Vec3::splat(0.5));
+        let a = Aabb3D::from_center_half_extents(Vec3::new(1.0, 2.0, 3.0), Vec3::splat(0.5));
         assert_eq!(a.center(), Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(a.half_extents(), Vec3::splat(0.5));
         assert_eq!(a.extents(), Vec3::splat(1.0));
@@ -199,28 +199,28 @@ mod tests {
 
     #[test]
     fn surface_area_and_volume() {
-        let a = Aabb::from_min_max(Vec3::ZERO, Vec3::new(2.0, 3.0, 4.0));
+        let a = Aabb3D::from_min_max(Vec3::ZERO, Vec3::new(2.0, 3.0, 4.0));
         assert_eq!(a.volume(), 24.0);
         assert_eq!(a.surface_area(), 2.0 * (6.0 + 12.0 + 8.0));
     }
 
     #[test]
     fn intersects_touching_face_returns_true() {
-        let a = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
-        let b = Aabb::from_min_max(Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 1.0, 1.0));
+        let a = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
+        let b = Aabb3D::from_min_max(Vec3::new(1.0, 0.0, 0.0), Vec3::new(2.0, 1.0, 1.0));
         assert!(a.intersects(&b));
     }
 
     #[test]
     fn intersects_separated_returns_false() {
-        let a = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
-        let b = Aabb::from_min_max(Vec3::new(2.0, 0.0, 0.0), Vec3::new(3.0, 1.0, 1.0));
+        let a = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
+        let b = Aabb3D::from_min_max(Vec3::new(2.0, 0.0, 0.0), Vec3::new(3.0, 1.0, 1.0));
         assert!(!a.intersects(&b));
     }
 
     #[test]
     fn intersects_nested_returns_true() {
-        let outer = Aabb::from_min_max(Vec3::splat(-2.0), Vec3::splat(2.0));
+        let outer = Aabb3D::from_min_max(Vec3::splat(-2.0), Vec3::splat(2.0));
         let inner = unit_box();
         assert!(outer.intersects(&inner));
         assert!(inner.intersects(&outer));
@@ -235,9 +235,9 @@ mod tests {
     #[test]
     fn zero_volume_aabb_behaves() {
         let p = Vec3::new(0.5, 0.5, 0.5);
-        let degenerate = Aabb::from_min_max(p, p);
+        let degenerate = Aabb3D::from_min_max(p, p);
         assert!(degenerate.contains_point(p));
-        let outer = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
+        let outer = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
         assert!(outer.intersects(&degenerate));
         assert!(degenerate.intersects(&outer));
     }
@@ -271,8 +271,8 @@ mod tests {
 
     #[test]
     fn union_of_disjoint_aabbs() {
-        let a = Aabb::from_min_max(Vec3::ZERO, Vec3::ONE);
-        let b = Aabb::from_min_max(Vec3::splat(2.0), Vec3::splat(3.0));
+        let a = Aabb3D::from_min_max(Vec3::ZERO, Vec3::ONE);
+        let b = Aabb3D::from_min_max(Vec3::splat(2.0), Vec3::splat(3.0));
         let u = a.union(&b);
         assert_eq!(u.min, Vec3::ZERO);
         assert_eq!(u.max, Vec3::splat(3.0));
@@ -325,28 +325,28 @@ mod tests {
     #[test]
     fn frustum_aabb_fully_inside() {
         let f = unit_frustum();
-        let a = Aabb::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5));
+        let a = Aabb3D::from_min_max(Vec3::splat(-0.5), Vec3::splat(0.5));
         assert!(f.intersects_aabb(&a));
     }
 
     #[test]
     fn frustum_aabb_fully_outside() {
         let f = unit_frustum();
-        let a = Aabb::from_min_max(Vec3::splat(9.0), Vec3::splat(11.0));
+        let a = Aabb3D::from_min_max(Vec3::splat(9.0), Vec3::splat(11.0));
         assert!(!f.intersects_aabb(&a));
     }
 
     #[test]
     fn frustum_aabb_straddling_face() {
         let f = unit_frustum();
-        let a = Aabb::from_min_max(Vec3::new(0.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5));
+        let a = Aabb3D::from_min_max(Vec3::new(0.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5));
         assert!(f.intersects_aabb(&a));
     }
 
     #[test]
     fn frustum_aabb_touching_face_from_inside() {
         let f = unit_frustum();
-        let a = Aabb::from_min_max(Vec3::new(-1.0, -0.5, -0.5), Vec3::new(0.0, 0.5, 0.5));
+        let a = Aabb3D::from_min_max(Vec3::new(-1.0, -0.5, -0.5), Vec3::new(0.0, 0.5, 0.5));
         assert!(f.intersects_aabb(&a));
     }
 
