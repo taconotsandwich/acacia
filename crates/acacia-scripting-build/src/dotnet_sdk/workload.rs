@@ -16,6 +16,7 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk) -> Result<(), DotnetSdkError> {
         .read(true)
         .write(true)
         .create(true)
+        .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open workload install lock", &lock_path, source))?;
     lock.lock()

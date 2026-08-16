@@ -31,6 +31,7 @@ pub(crate) fn ensure(
         .read(true)
         .write(true)
         .create(true)
+        .truncate(false)
         .open(&lock_path)
         .map_err(|source| DotnetSdkError::io("open .NET SDK install lock", &lock_path, source))?;
     lock_file
