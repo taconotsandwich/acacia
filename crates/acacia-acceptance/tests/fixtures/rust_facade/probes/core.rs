@@ -1,5 +1,5 @@
 use acacia::{
-    app::App, asset::AssetKey, core::AssetId, ecs::World, loader::AssetServer, math::Vec3,
+    app::App, asset::AssetKey, core::AssetId, ecs::World, loader::AssetServer, mathematics::Vec3,
     node::NodePlugin,
 };
 
