@@ -509,7 +509,7 @@ fn iter_component_by_id_dynamic_registration() {
         .get_column(comp_id)
         .expect("dynamic column must exist")
         .as_any()
-        .is::<crate::column::RawColumn>());
+        .is::<crate::column::ByteColumn>());
 
     let results: Vec<_> = world.iter_component_by_id(comp_id).collect();
     assert_eq!(results.len(), 1);

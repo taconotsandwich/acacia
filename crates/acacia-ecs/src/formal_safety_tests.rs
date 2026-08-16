@@ -1,11 +1,10 @@
 use std::alloc::Layout;
-use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use acacia_core::{ComponentInfo, ComponentTypeId, Entity};
 
-use crate::column::RawColumn;
+use crate::column::ByteColumn;
 use crate::command::Commands;
 use crate::component::Component;
 use crate::query::With;
@@ -146,8 +145,8 @@ fn spawn_zsts(mut commands: Commands, handles: &Arc<Mutex<Vec<Entity>>>) {
     handles.lock().expect("spawn handle log").extend(spawned);
 }
 
-fn zst_raw_column() -> RawColumn {
-    RawColumn::new(
+fn zst_byte_column() -> ByteColumn {
+    ByteColumn::new(
         ComponentTypeId::of::<OwnershipZst>(),
         Layout::new::<OwnershipZst>(),
         ComponentInfo::of::<OwnershipZst>("OwnershipZst").drop_fn,
@@ -155,11 +154,9 @@ fn zst_raw_column() -> RawColumn {
     )
 }
 
-fn push_owned_zst(storage: &mut RawColumn) {
-    let value = ManuallyDrop::new(OwnershipZst);
-    unsafe {
-        storage.push((&*value as *const OwnershipZst).cast::<u8>());
-    }
+fn push_owned_zst(storage: &mut ByteColumn) {
+    std::mem::forget(OwnershipZst);
+    storage.push_bytes(&[]);
 }
 
 #[test]
@@ -207,14 +204,12 @@ fn parallel_spawn_and_zst_transfer_have_exact_ownership_semantics() {
     queried_handles.sort_unstable();
     let drops_after_spawn = OWNERSHIP_ZST_DROPS.load(Ordering::SeqCst);
 
-    let mut source = zst_raw_column();
-    let mut destination = zst_raw_column();
+    let mut source = zst_byte_column();
+    let mut destination = zst_byte_column();
     for _ in 0..TOTAL_BLOB_VALUES {
         push_owned_zst(&mut source);
     }
-    unsafe {
-        destination.push(source.get(1));
-    }
+    destination.push_bytes(source.row(1));
     source.swap_remove_forget(1);
     let source_len_after_transfer = source.len();
     let destination_len_after_transfer = destination.len();

@@ -6,9 +6,9 @@ use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
 
-mod raw;
+mod byte;
 
-pub(crate) use raw::RawColumn;
+pub(crate) use byte::ByteColumn;
 
 mod sealed {
     pub trait Sealed {}
@@ -379,7 +379,7 @@ impl ColumnRegistration {
             kind: ColumnKind::Raw,
             factory: ColumnFactory::Raw(Arc::new(move || {
                 OwnedColumn::new(
-                    Box::new(RawColumn::new(
+                    Box::new(ByteColumn::new(
                         type_id,
                         layout,
                         drop_fn.clone(),
@@ -435,7 +435,7 @@ unsafe fn push_typed_column<T: Send + Sync + 'static>(
 unsafe fn push_raw_column(column: &mut dyn ComponentColumn, value: *const u8) {
     let column = column
         .as_any_mut()
-        .downcast_mut::<RawColumn>()
+        .downcast_mut::<ByteColumn>()
         .expect("raw column insertion registration did not match storage");
     // SAFETY: the insertion contract guarantees the raw column's registered
     // representation and ownership-transfer requirements.
@@ -460,7 +460,7 @@ fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
     let column = column
         .get()
         .as_any()
-        .downcast_ref::<RawColumn>()
+        .downcast_ref::<ByteColumn>()
         .expect("raw column clone registration did not match storage");
     OwnedColumn::new(Box::new(column.clone_from()), push_raw_column)
 }
