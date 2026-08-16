@@ -33,12 +33,11 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 
 /// Request `ExternalStylesheet` loads for any pending css keys on each canvas.
 pub fn ui_css_load_system(world: &mut World) {
-    let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
-        Some(s) => s as *const AssetServer,
-        None => return,
+    let resources = world.resources();
+    let Some(server) = resources.borrow::<AssetServer>() else {
+        return;
     };
-
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
 
@@ -47,8 +46,6 @@ pub fn ui_css_load_system(world: &mut World) {
             continue;
         }
         let pending = drain_vec_preserving_capacity(&mut state.pending_css_keys);
-        // SAFETY: AssetServer is a separate resource from UiDocumentStore.
-        let server = unsafe { &*server_ptr };
         for key in pending {
             let order = state
                 .external_css_keys

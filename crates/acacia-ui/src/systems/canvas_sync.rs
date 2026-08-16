@@ -88,36 +88,27 @@ pub fn ui_canvas_sync_system(world: &mut World) {
     // Collected up front as an owned set so it does not alias the store borrow.
     let reloaded_assets = reloaded_asset_ids(world);
 
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+    if !world.resources().contains::<UiCanvasSyncScratch>() {
+        world.insert_resource(UiCanvasSyncScratch::default());
+    }
+
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let store_ptr: *mut UiDocumentStore = store;
-    let event_queue_ptr = world
-        .get_resource_mut::<UiEventQueue>()
-        .map(|queue| queue as *mut UiEventQueue)
-        .unwrap_or(std::ptr::null_mut());
-
-    let assets_ptr: *const UiDocumentAssets = match world.get_resource::<UiDocumentAssets>() {
-        Some(a) => a as *const UiDocumentAssets,
-        None => std::ptr::null(),
-    };
-
-    let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
-        Some(s) => s as *const AssetServer,
-        None => std::ptr::null(),
-    };
-
-    let mut scratch = world
-        .remove_resource::<UiCanvasSyncScratch>()
-        .unwrap_or_default();
+    let mut event_queue = resources.borrow_mut::<UiEventQueue>();
+    let assets = resources.borrow::<UiDocumentAssets>();
+    let server = resources.borrow::<AssetServer>();
+    let mut scratch = resources
+        .borrow_mut::<UiCanvasSyncScratch>()
+        .expect("inserted above");
+    let scratch = &mut *scratch;
     scratch.active_entities.clear();
     scratch.stale_entities.clear();
 
     world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
         scratch.active_entities.insert(entity);
 
-        // SAFETY: UiDocumentStore and UICanvas component storage are disjoint
-        let store = unsafe { &mut *store_ptr };
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
             let old_scale_mode = state.scale_mode;
@@ -162,13 +153,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             // (see `replace_canvas_state_document`).
             if !reloaded_assets.is_empty() && reloaded_assets.contains(&canvas.document.id()) {
                 if let Some(document) = canvas.document.get() {
-                    let document_key = if server_ptr.is_null() {
-                        state.document_key.clone()
-                    } else {
-                        unsafe { &*server_ptr }
-                            .id_to_path(canvas.document.id())
-                            .or_else(|| state.document_key.clone())
-                    };
+                    let document_key = server.as_deref().map_or_else(
+                        || state.document_key.clone(),
+                        |server| {
+                            server
+                                .id_to_path(canvas.document.id())
+                                .or_else(|| state.document_key.clone())
+                        },
+                    );
                     replace_canvas_state_document_with_key(
                         state,
                         &document,
@@ -181,11 +173,10 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
         // If the handle hasn't been loaded yet, try to populate it from the
         // pre-loaded UiDocumentAssets cache.
-        let cached_document = if canvas.document.get().is_none() && !assets_ptr.is_null() {
-            // SAFETY: UiDocumentAssets is a separate resource from the
-            // component storage being queried.
-            let assets = unsafe { &*assets_ptr };
-            assets.get(canvas.document.id()).cloned()
+        let cached_document = if canvas.document.get().is_none() {
+            assets
+                .as_deref()
+                .and_then(|assets| assets.get(canvas.document.id()).cloned())
         } else {
             None
         };
@@ -205,20 +196,16 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         let document = loaded_document.as_deref().or(cached_document.as_deref());
         if let Some(doc) = document {
             // The document's own catalog key anchors relative `<link>` hrefs.
-            // SAFETY: AssetServer is a separate resource from the queried
-            // component storage.
-            let document_key = if server_ptr.is_null() {
-                None
-            } else {
-                unsafe { &*server_ptr }.id_to_path(canvas.document.id())
-            };
+            let document_key = server
+                .as_deref()
+                .and_then(|server| server.id_to_path(canvas.document.id()));
             let state = build_canvas_state_from_doc(
                 doc,
                 document_key.as_deref(),
                 UICanvasBuildConfig::from_canvas(canvas),
             );
             push_ui_event(
-                event_queue_ptr,
+                event_queue.as_deref_mut(),
                 UiEventType::Mounted,
                 entity,
                 state.dom.root,
@@ -230,8 +217,6 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         }
     });
 
-    // SAFETY: query borrow has ended
-    let store = unsafe { &mut *store_ptr };
     scratch
         .stale_entities
         .extend(store.iter().map(|(&entity, _)| entity));
@@ -241,7 +226,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         }
         if let Some(state) = store.remove(entity) {
             push_ui_event(
-                event_queue_ptr,
+                event_queue.as_deref_mut(),
                 UiEventType::Unmounted,
                 entity,
                 state.dom.root,
@@ -251,8 +236,6 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             );
         }
     }
-
-    world.insert_resource(scratch);
 }
 
 /// Snapshot the asset ids that emitted an `AssetEvent::Reloaded` this frame.

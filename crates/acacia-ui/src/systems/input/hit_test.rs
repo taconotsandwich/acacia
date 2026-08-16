@@ -73,9 +73,7 @@ pub fn canvas_position_from_window(
     state: &UICanvasState,
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
-    let frame_context = unsafe { &*frame_context_ptr };
+    let frame_context = ui_frame_context(world);
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
         return world_space_canvas_position(
             world,

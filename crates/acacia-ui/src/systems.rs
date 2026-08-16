@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use acacia_ecs::{Resource, World};
@@ -159,15 +160,10 @@ pub fn ui_frame_context_system(world: &mut World) {
     world.insert_resource(context);
 }
 
-pub(super) fn ui_frame_context_ptr(
-    world: &World,
-    fallback: &mut Option<UiFrameContext>,
-) -> *const UiFrameContext {
-    if let Some(context) = world.get_resource::<UiFrameContext>() {
-        context as *const UiFrameContext
-    } else {
-        *fallback = Some(UiFrameContext::from_world(world));
-        fallback.as_ref().expect("fallback was just inserted") as *const UiFrameContext
+pub(super) fn ui_frame_context(world: &World) -> Cow<'_, UiFrameContext> {
+    match world.get_resource::<UiFrameContext>() {
+        Some(context) => Cow::Borrowed(context),
+        None => Cow::Owned(UiFrameContext::from_world(world)),
     }
 }
 
@@ -176,7 +172,7 @@ pub(super) fn ui_frame_context_ptr(
 // ---------------------------------------------------------------------------
 
 pub(super) fn push_ui_event(
-    event_queue: *mut UiEventQueue,
+    event_queue: Option<&mut UiEventQueue>,
     event_type: UiEventType,
     canvas: acacia_core::Entity,
     dom_index: u32,
@@ -184,19 +180,17 @@ pub(super) fn push_ui_event(
     delta: [f32; 2],
     button: u8,
 ) {
-    if event_queue.is_null() {
+    let Some(event_queue) = event_queue else {
         return;
-    }
-    unsafe {
-        (*event_queue).push(UiEvent {
-            event_type,
-            canvas,
-            dom_index,
-            position,
-            delta,
-            button,
-        });
-    }
+    };
+    event_queue.push(UiEvent {
+        event_type,
+        canvas,
+        dom_index,
+        position,
+        delta,
+        button,
+    });
 }
 
 #[cfg(test)]

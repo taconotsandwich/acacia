@@ -14,33 +14,23 @@ pub fn ui_paint_system(world: &mut World) {
                 .rect
                 .map(|rect| (rect, highlight.color, highlight.thickness))
         });
-    let mut fallback_context = None;
-    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
-    let mut overlay_list = world.remove_resource::<UiOverlayDrawList>();
-    let mut camera_list = world.remove_resource::<UiScreenCameraDrawList>();
-    let mut world_list = world.remove_resource::<UiWorldSpaceDrawList>();
-    if let Some(list) = overlay_list.as_mut() {
+    let frame_context = ui_frame_context(world);
+    let resources = world.resources();
+    let mut overlay_list = resources.borrow_mut::<UiOverlayDrawList>();
+    let mut camera_list = resources.borrow_mut::<UiScreenCameraDrawList>();
+    let mut world_list = resources.borrow_mut::<UiWorldSpaceDrawList>();
+    if let Some(list) = overlay_list.as_deref_mut() {
         list.entries.clear();
     }
-    if let Some(list) = camera_list.as_mut() {
+    if let Some(list) = camera_list.as_deref_mut() {
         list.entries.clear();
     }
-    if let Some(list) = world_list.as_mut() {
+    if let Some(list) = world_list.as_deref_mut() {
         list.entries.clear();
     }
-    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-        if let Some(list) = overlay_list {
-            world.insert_resource(list);
-        }
-        if let Some(list) = camera_list {
-            world.insert_resource(list);
-        }
-        if let Some(list) = world_list {
-            world.insert_resource(list);
-        }
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
-    let frame_context = unsafe { &*frame_context_ptr };
 
     let mut overlay_builder = DrawListBuilder::new();
     let mut next_view_index = 1u32;
@@ -141,17 +131,17 @@ pub fn ui_paint_system(world: &mut World) {
         };
         match state.render_mode {
             crate::canvas::RenderMode::ScreenSpaceOverlay => {
-                if let Some(list) = overlay_list.as_mut() {
+                if let Some(list) = overlay_list.as_deref_mut() {
                     list.entries.push(entry);
                 }
             }
             crate::canvas::RenderMode::ScreenSpaceCamera => {
-                if let Some(list) = camera_list.as_mut() {
+                if let Some(list) = camera_list.as_deref_mut() {
                     list.entries.push(entry);
                 }
             }
             crate::canvas::RenderMode::WorldSpace => {
-                if let Some(list) = world_list.as_mut() {
+                if let Some(list) = world_list.as_deref_mut() {
                     list.entries.push(UiCanvasDrawEntry {
                         target_camera: None,
                         ..entry
@@ -167,20 +157,17 @@ pub fn ui_paint_system(world: &mut World) {
 
     let draw_list = overlay_builder.finish();
 
-    if let Some(existing) = world.get_resource_mut::<UiDrawList>() {
+    if let Some(mut existing) = resources.borrow_mut::<UiDrawList>() {
         *existing = draw_list;
     }
 
-    if let Some(mut list) = overlay_list {
+    if let Some(list) = overlay_list.as_deref_mut() {
         list.entries.sort_by_key(|entry| entry.sort_order);
-        world.insert_resource(list);
     }
-    if let Some(mut list) = camera_list {
+    if let Some(list) = camera_list.as_deref_mut() {
         list.entries.sort_by_key(|entry| entry.sort_order);
-        world.insert_resource(list);
     }
-    if let Some(mut list) = world_list {
+    if let Some(list) = world_list.as_deref_mut() {
         list.entries.sort_by_key(|entry| entry.sort_order);
-        world.insert_resource(list);
     }
 }
