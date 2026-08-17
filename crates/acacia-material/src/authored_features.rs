@@ -125,7 +125,7 @@ mod tests {
             .construct(
                 "acacia::opaque_unlit",
                 &Table::new(),
-                RendererContext::Standard,
+                RendererContext::Renderer3D,
             )
             .expect("opaque_unlit constructs from empty settings");
         assert_eq!(feature.id(), "acacia::opaque_unlit");

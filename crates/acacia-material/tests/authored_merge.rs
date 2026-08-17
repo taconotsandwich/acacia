@@ -103,7 +103,7 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 
 fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
     registry
-        .construct(id, &Table::new(), RendererContext::Standard)
+        .construct(id, &Table::new(), RendererContext::Renderer3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))
 }
 

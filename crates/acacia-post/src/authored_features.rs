@@ -146,7 +146,7 @@ mod tests {
         register_authored_feature_constructors(&mut registry);
 
         let feature = registry
-            .construct("acacia::bloom", &Table::new(), RendererContext::Standard)
+            .construct("acacia::bloom", &Table::new(), RendererContext::Renderer3D)
             .expect("bloom constructs from empty settings");
         assert_eq!(feature.id(), "acacia::bloom");
     }

@@ -5,7 +5,7 @@ use acacia_binary::{Table, Value};
 /// feature built for context-sensitive ids (e.g. `acacia::ui_overlay`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RendererContext {
-    Standard,
+    Renderer3D,
     Renderer2D,
 }
 

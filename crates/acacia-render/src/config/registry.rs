@@ -174,12 +174,20 @@ mod tests {
         assert!(registry.contains("acacia::tonemap"));
 
         let feature = registry
-            .construct("acacia::tonemap", &Table::new(), RendererContext::Standard)
+            .construct(
+                "acacia::tonemap",
+                &Table::new(),
+                RendererContext::Renderer3D,
+            )
             .expect("registered feature constructs");
         assert_eq!(feature.id(), "acacia::tonemap");
 
         let err = registry
-            .construct("acacia::missing", &Table::new(), RendererContext::Standard)
+            .construct(
+                "acacia::missing",
+                &Table::new(),
+                RendererContext::Renderer3D,
+            )
             .map(|_| ())
             .unwrap_err();
         assert!(

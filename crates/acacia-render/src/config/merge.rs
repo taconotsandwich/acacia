@@ -91,7 +91,7 @@ fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
 
 fn canonical_feature_rank_in_context(id: &str, context: RendererContext) -> Option<u32> {
     match context {
-        RendererContext::Standard => canonical_feature_rank(id),
+        RendererContext::Renderer3D => canonical_feature_rank(id),
         RendererContext::Renderer2D => {
             canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id))
         }
@@ -110,7 +110,7 @@ fn canonical_feature_rank_in_context(id: &str, context: RendererContext) -> Opti
 /// thus skipped), the feature appends at the end.
 #[cfg(test)]
 pub(crate) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> usize {
-    canonical_insert_index_in_context(existing_ids, new_rank, RendererContext::Standard)
+    canonical_insert_index_in_context(existing_ids, new_rank, RendererContext::Renderer3D)
 }
 
 fn canonical_insert_index_in_context(
@@ -313,7 +313,7 @@ where
     let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
         RendererContext::Renderer2D
     } else {
-        RendererContext::Standard
+        RendererContext::Renderer3D
     };
     for feature_config in &config.features {
         let id = feature_config.id.as_str();

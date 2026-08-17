@@ -1,4 +1,4 @@
-//! The shared post chain in a 3D/Standard composition: an authored
+//! The shared post chain in a 3D renderer composition: an authored
 //! `acacia::anti_aliasing` must land after every UI pass that paints `ldr`, so
 //! the `anti_aliased_ldr` snapshot composite binds to still carries the HUD.
 //!
@@ -108,7 +108,7 @@ fn merged_pipeline_ids(world: &World) -> Vec<&'static str> {
 }
 
 #[test]
-fn standard_chain_merges_anti_aliasing_after_every_ui_pass() {
+fn renderer_3d_chain_merges_anti_aliasing_after_every_ui_pass() {
     let mut world = baseline_3d_world();
 
     apply_authored_pipeline(&mut world, &authored_3d_ui_chain())
@@ -130,7 +130,7 @@ fn standard_chain_merges_anti_aliasing_after_every_ui_pass() {
 }
 
 #[test]
-fn standard_chain_schedules_the_ui_passes_before_anti_aliasing() {
+fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     let mut world = baseline_3d_world();
 
     apply_authored_pipeline(&mut world, &authored_3d_ui_chain())

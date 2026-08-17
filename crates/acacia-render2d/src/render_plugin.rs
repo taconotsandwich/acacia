@@ -277,7 +277,7 @@ mod tests {
             .construct(
                 "acacia::render2d",
                 &acacia_binary::Table::new(),
-                RendererContext::Standard,
+                RendererContext::Renderer3D,
             )
             .expect("render2d constructs from empty settings");
         assert_eq!(feature.id(), "acacia::render2d");

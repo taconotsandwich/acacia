@@ -177,7 +177,7 @@ fn canonical_2d_context_prefers_2d_ranks() {
     );
 }
 
-/// Every id the 3D/Standard table ranks, in the order it ranks them.
+/// Every id the 3D renderer table ranks, in the order it ranks them.
 const CANONICAL_3D_IDS: [&str; 20] = [
     "acacia::shadow_csm",
     "acacia::forward_plus_lighting",
@@ -239,7 +239,7 @@ fn canonical_3d_ranks_are_distinct_and_ordered() {
 }
 
 #[test]
-fn standard_insert_places_anti_aliasing_after_the_ui_passes() {
+fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     // The regression: anti_aliasing ranked before the UI passes, so an absent
     // authored anti_aliasing was inserted between tonemap and the HUD. It then
     // snapshotted the pre-UI "ldr" into "anti_aliased_ldr", composite bound to

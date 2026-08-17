@@ -191,7 +191,7 @@ pub(super) fn build_pipeline_from_config(
     let builtin_context = if is_2d_renderer_config(config) {
         RendererContext::Renderer2D
     } else {
-        RendererContext::Standard
+        RendererContext::Renderer3D
     };
     for feature_config in &config.features {
         if !is_native_feature(&feature_config.id) {

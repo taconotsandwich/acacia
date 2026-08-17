@@ -18,7 +18,7 @@ where
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
-        "AcaciaRendererAsset3D" => RendererContext::Standard,
+        "AcaciaRendererAsset3D" => RendererContext::Renderer3D,
         "AcaciaRendererAsset2D" => RendererContext::Renderer2D,
         "AcaciaRendererAsset" => {
             return Err(
@@ -34,7 +34,7 @@ where
     };
     reject_unknown_renderer_fields(renderer, context)?;
 
-    let rendering_path = if context == RendererContext::Standard {
+    let rendering_path = if context == RendererContext::Renderer3D {
         Some(renderer_integer(renderer, "rendering_path", 0)?)
     } else {
         None
@@ -119,17 +119,19 @@ fn validate_feature_domain(
     let valid = matches!(domain, AuthoredFeatureDomain::Shared)
         || matches!(
             (context, domain),
-            (RendererContext::Standard, AuthoredFeatureDomain::Renderer3D)
-                | (
-                    RendererContext::Renderer2D,
-                    AuthoredFeatureDomain::Renderer2D
-                )
+            (
+                RendererContext::Renderer3D,
+                AuthoredFeatureDomain::Renderer3D
+            ) | (
+                RendererContext::Renderer2D,
+                AuthoredFeatureDomain::Renderer2D
+            )
         );
     if valid {
         return Ok(());
     }
     let renderer = match context {
-        RendererContext::Standard => "AcaciaRendererAsset3D",
+        RendererContext::Renderer3D => "AcaciaRendererAsset3D",
         RendererContext::Renderer2D => "AcaciaRendererAsset2D",
     };
     Err(format!(
@@ -228,7 +230,7 @@ fn reject_unknown_renderer_fields(
             continue;
         }
         if RENDERER_3D_ONLY.contains(&key.as_str()) {
-            if context == RendererContext::Standard {
+            if context == RendererContext::Renderer3D {
                 continue;
             }
             return Err(
