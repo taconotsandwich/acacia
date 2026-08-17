@@ -31,7 +31,6 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRendererAsset3D);
-    protected override string RequirementLabel => rendering_path.ToString();
     protected override IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds =>
         rendering_path switch
         {
@@ -75,22 +74,6 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP100",
                 $"Renderer rendering_path must be Forward, ForwardPlus, or Deferred; got {(int)rendering_path}."));
-        }
-    }
-
-    protected override void ValidateFeatureDomain(
-        IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
-        List<AcaciaRenderPipelineDiagnostic> diagnostics)
-    {
-        foreach (var item in features)
-        {
-            if (item.Feature is not AcaciaRendererFeatureAsset2D)
-                continue;
-
-            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
-                AcaciaRenderPipelineDiagnosticSeverity.Error,
-                "ACRP113",
-                $"Renderer feature asset '{item.AssetId}' is 2D-only and cannot be used by AcaciaRendererAsset3D."));
         }
     }
 

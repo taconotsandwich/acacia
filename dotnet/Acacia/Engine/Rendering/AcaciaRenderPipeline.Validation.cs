@@ -48,7 +48,6 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
     internal string[] feature_assets = Array.Empty<string>();
 
     protected abstract string RendererAssetTypeName { get; }
-    protected abstract string RequirementLabel { get; }
     protected abstract IReadOnlyList<AcaciaRenderFeatureId> RequiredFeatureIds { get; }
     protected virtual bool IsRenderer2D => false;
 
@@ -315,10 +314,25 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
     {
     }
 
-    protected virtual void ValidateFeatureDomain(
+    private void ValidateFeatureDomain(
         IReadOnlyList<(int Index, string AssetId, AcaciaRendererFeatureAsset Feature)> features,
         List<AcaciaRenderPipelineDiagnostic> diagnostics)
     {
+        var rejects3DFeatures = IsRenderer2D;
+        var incompatibleDomainLabel = rejects3DFeatures ? "3D-only" : "2D-only";
+        foreach (var item in features)
+        {
+            var hasIncompatibleDomain = rejects3DFeatures
+                ? item.Feature is AcaciaRendererFeatureAsset3D
+                : item.Feature is AcaciaRendererFeatureAsset2D;
+            if (!hasIncompatibleDomain)
+                continue;
+
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP113",
+                $"Renderer feature asset '{item.AssetId}' is {incompatibleDomainLabel} and cannot be used by {RendererAssetTypeName}."));
+        }
     }
 
     private static void ValidateFeatureSettings(
@@ -388,7 +402,7 @@ public abstract partial class AcaciaRendererAsset : AcaciaData
             diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
                 AcaciaRenderPipelineDiagnosticSeverity.Error,
                 "ACRP108",
-                $"Renderer '{RequirementLabel}' requires enabled feature '{requiredFeatureId}'."));
+                $"Renderer '{RendererAssetTypeName}' requires enabled feature '{requiredFeatureId}'."));
         }
     }
 
