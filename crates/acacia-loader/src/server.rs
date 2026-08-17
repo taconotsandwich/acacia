@@ -90,7 +90,7 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // PendingLoad (dependency tracking)
 // ---------------------------------------------------------------------------
 
-/// Sent from async load tasks when an asset has dependencies that must
+/// Sent from provider-backed loads when an asset has dependencies that must
 /// finish loading before the parent can transition to `Loaded`.
 struct PendingLoad {
     parent_id: AssetId,
@@ -117,16 +117,17 @@ enum PendingCompletion {
 /// Central loading coordinator. Registers loaders, catalogs, and providers.
 /// Issues and coalesces `Handle<T>` references.
 ///
-/// Supports both synchronous loading (via `load_from_bytes`) and async
-/// loading (via `load` with catalog/provider, using an internal tokio runtime).
+/// Supports synchronous loading via `load_from_bytes` and provider-backed
+/// loading via `load`. Provider-backed loads use an internal Tokio runtime
+/// when `async-loading` is enabled and run synchronously otherwise.
 pub struct AssetServer {
     catalogs: ComposableCatalog,
     loaders: HashMap<TypeId, Vec<LoaderRegistration>>,
     providers: Vec<Arc<dyn AssetProvider>>,
     handles: DashMap<AssetId, UntypedHandle>,
     load_records: DashMap<AssetId, AssetLoadRecord>,
-    /// Multi-threaded tokio runtime for async loads.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Multi-threaded Tokio runtime for async loads.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
     runtime: tokio::runtime::Runtime,
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
@@ -135,7 +136,7 @@ pub struct AssetServer {
     reload_requests: std::sync::Mutex<Vec<crate::hot_reload::HotReloadRequest>>,
     /// Catalog type name -> monomorphized load function for auto-loading dependencies.
     dep_starters: HashMap<String, DependencyStarter>,
-    /// Channel for async tasks to send assets with unresolved dependencies.
+    /// Channel for provider-backed loads to send assets with unresolved dependencies.
     pending_tx: flume::Sender<PendingLoad>,
     pending_rx: flume::Receiver<PendingLoad>,
     /// Assets waiting for their dependencies to finish loading.

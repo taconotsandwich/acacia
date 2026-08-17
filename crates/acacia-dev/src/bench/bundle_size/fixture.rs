@@ -71,6 +71,7 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
     build.insert("release".to_string(), toml::Value::Table(release));
 
     let mut features = toml::Table::new();
+    features.insert("async_loading".to_string(), toml::Value::Boolean(false));
     features.insert("runtime_codecs".to_string(), toml::Value::Boolean(false));
     features.insert("gamepad".to_string(), toml::Value::Boolean(false));
     features.insert("hot_reload".to_string(), toml::Value::Boolean(false));
@@ -296,6 +297,7 @@ Priority = 0
             Some("none")
         );
         let features = manifest["build"]["features"].as_table().unwrap();
+        assert_eq!(features["async_loading"].as_bool(), Some(false));
         assert_eq!(features["runtime_codecs"].as_bool(), Some(false));
         assert_eq!(features["gamepad"].as_bool(), Some(false));
         assert_eq!(features["hot_reload"].as_bool(), Some(false));

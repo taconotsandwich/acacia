@@ -60,6 +60,23 @@ fn packed_group_for(
     (encoded.into_bytes(), group, entry)
 }
 
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "async-loading")))]
+fn ready_future_output<F: std::future::Future>(future: F) -> F::Output {
+    struct NoopWake;
+
+    impl std::task::Wake for NoopWake {
+        fn wake(self: std::sync::Arc<Self>) {}
+    }
+
+    let waker = std::task::Waker::from(std::sync::Arc::new(NoopWake));
+    let mut context = std::task::Context::from_waker(&waker);
+    let mut future = std::pin::pin!(future);
+    match std::future::Future::poll(future.as_mut(), &mut context) {
+        std::task::Poll::Ready(output) => output,
+        std::task::Poll::Pending => panic!("synchronous provider future returned pending"),
+    }
+}
+
 #[test]
 fn memory_provider_serves_inserted_data() {
     let id = AssetId::new();
@@ -108,6 +125,7 @@ fn local_provider_fetch_returns_group_payload() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
 #[tokio::test]
 async fn local_provider_async_fetch_returns_group_payload() {
     let root = unique_temp_dir("local-async-fetch");
@@ -122,6 +140,24 @@ async fn local_provider_async_fetch_returns_group_payload() {
         .await
         .expect("should fetch");
     assert_eq!(result, b"payload");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "async-loading")))]
+#[test]
+fn local_provider_async_methods_use_sync_io_without_runtime() {
+    let root = unique_temp_dir("local-sync-async-fetch");
+    std::fs::create_dir_all(&root).unwrap();
+    let id = AssetId::new();
+    let (body, group, entry) = packed_group_for(id, b"payload", Compression::None);
+    std::fs::write(root.join("test.bin"), &body).unwrap();
+
+    let provider = LocalProvider::new(&root);
+    let result = ready_future_output(provider.fetch_async(&group, &entry)).expect("should fetch");
+    assert_eq!(result, b"payload");
+    let group_data = ready_future_output(provider.fetch_group(&group)).expect("should fetch group");
+    assert_eq!(group_data, body);
 
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -208,7 +244,7 @@ fn http_provider_can_serve_any_group() {
     assert!(AssetProvider::can_serve(&provider, &test_group()));
 }
 
-#[cfg(feature = "http")]
+#[cfg(all(feature = "http", feature = "async-loading"))]
 #[test]
 fn http_provider_sync_fetch_returns_correct_slice() {
     let rt = tokio::runtime::Runtime::new().unwrap();
@@ -237,7 +273,7 @@ fn http_provider_sync_fetch_network_error() {
     assert!(result.is_err());
 }
 
-#[cfg(feature = "http")]
+#[cfg(all(feature = "http", feature = "async-loading"))]
 #[tokio::test]
 async fn http_provider_async_fetch_returns_correct_slice() {
     let mock_server = wiremock::MockServer::start().await;
@@ -256,7 +292,7 @@ async fn http_provider_async_fetch_returns_correct_slice() {
     assert_eq!(result, b"payload");
 }
 
-#[cfg(feature = "http")]
+#[cfg(all(feature = "http", feature = "async-loading"))]
 #[tokio::test]
 async fn http_provider_fetch_group_returns_all_bytes() {
     let mock_server = wiremock::MockServer::start().await;
@@ -272,7 +308,7 @@ async fn http_provider_fetch_group_returns_all_bytes() {
     assert_eq!(result, b"entiregroupfile");
 }
 
-#[cfg(feature = "http")]
+#[cfg(all(feature = "http", feature = "async-loading"))]
 #[tokio::test]
 #[ignore = "requires public HTTPS access"]
 async fn http_provider_https_smoke_accepts_public_roots_and_rejects_self_signed() {
@@ -293,7 +329,7 @@ async fn http_provider_https_smoke_accepts_public_roots_and_rejects_self_signed(
     );
 }
 
-#[cfg(feature = "http")]
+#[cfg(all(feature = "http", feature = "async-loading"))]
 #[tokio::test]
 async fn http_provider_async_fetch_out_of_bounds() {
     let mock_server = wiremock::MockServer::start().await;

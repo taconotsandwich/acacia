@@ -391,13 +391,19 @@ impl AsyncAssetProvider for LocalProvider {
         entry: &CatalogEntry,
     ) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
+        #[cfg(feature = "async-loading")]
         let data = tokio::fs::read(&path).await?;
+        #[cfg(not(feature = "async-loading"))]
+        let data = std::fs::read(&path)?;
         extract_group_entry_bytes(group, entry, &data, &path.display().to_string())
     }
 
     async fn fetch_group(&self, group: &GroupDescriptor) -> Result<Vec<u8>, AssetError> {
         let path = self.group_path(group)?;
+        #[cfg(feature = "async-loading")]
         let data = tokio::fs::read(&path).await?;
+        #[cfg(not(feature = "async-loading"))]
+        let data = std::fs::read(&path)?;
         Ok(data)
     }
 }

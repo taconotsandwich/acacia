@@ -9,7 +9,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 serde = { workspace = true }
 thiserror.workspace = true
 uuid.workspace = true

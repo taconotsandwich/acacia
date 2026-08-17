@@ -18,6 +18,7 @@ build_std = true
 pack_compression = "lz4"
 
 [build.features]
+async_loading = false
 gamepad = false
 tracing_level = "info"
 "#;
@@ -31,6 +32,7 @@ tracing_level = "info"
         manifest.build.release.pack_compression,
         PackCompression::Lz4
     );
+    assert!(!manifest.build.features.async_loading);
     assert!(manifest.build.features.runtime_codecs);
     assert!(!manifest.build.features.gamepad);
     assert!(manifest.build.features.hot_reload);

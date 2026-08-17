@@ -252,12 +252,23 @@ labels = ["test_label"]
 
     let _group = server.load_label("test_label");
 
-    // Immediately try to unload -- asset should still be Loading.
+    // Immediately try to unload. The async path is still Loading, while the
+    // synchronous path has already completed the failed fetch.
     let count = server.unload_label("test_label");
+
+    #[cfg(feature = "async-loading")]
+    {
     assert_eq!(count, 0, "in-flight load should not be unloaded");
 
     // Handle should still be in the server's map.
     assert!(server.get_untyped_handle(id).is_some());
+    }
+
+    #[cfg(not(feature = "async-loading"))]
+    {
+        assert_eq!(count, 1, "failed synchronous load should be unloadable");
+        assert!(server.get_untyped_handle(id).is_none());
+    }
 }
 
 #[test]

@@ -20,7 +20,7 @@ acacia-app = { path = "../acacia-app" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-graph-view = { path = "../acacia-graph-view" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-node = { path = "../acacia-node", default-features = false }
 acacia-ui = { path = "../acacia-ui" }
 

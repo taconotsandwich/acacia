@@ -19,7 +19,7 @@ server = []
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-app    = { path = "../acacia-app" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 
 # UI surface (optional, on by default).
 acacia-ui        = { path = "../acacia-ui", optional = true }

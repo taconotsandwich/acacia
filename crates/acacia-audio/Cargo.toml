@@ -46,7 +46,7 @@ acacia-api-desc = { path = "../acacia-api-desc", optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }

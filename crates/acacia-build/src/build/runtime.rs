@@ -370,6 +370,9 @@ pub(super) fn build_features_cargo_features(
 ) -> Vec<String> {
     let release = profile == BuildProfile::Release;
     let mut list = Vec::new();
+    if features.async_loading {
+        list.push("async-loading".to_string());
+    }
     if !release || features.runtime_codecs {
         // Weak forward to acacia-image: a no-op for graphs (headless server)
         // that never enable the image crate.

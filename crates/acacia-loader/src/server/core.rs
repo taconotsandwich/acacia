@@ -1,6 +1,6 @@
 impl AssetServer {
     pub fn new() -> AssetServer {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .thread_name("acacia-asset")
             .enable_all()
@@ -16,7 +16,7 @@ impl AssetServer {
             providers: Vec::new(),
             handles: DashMap::new(),
             load_records: DashMap::new(),
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
             runtime,
             event_tx,
             event_rx,
@@ -93,7 +93,8 @@ impl AssetServer {
     }
 
     /// Load an asset by its `AssetId`. If catalog/provider are available,
-    /// the load happens asynchronously on the internal runtime.
+    /// the load uses the internal runtime when `async-loading` is enabled and
+    /// runs synchronously otherwise.
     /// Returns an existing handle if this ID is already loading/loaded.
     pub fn load<T: Asset>(&self, id: AssetId) -> Handle<T> {
         let catalog_entry = self.catalogs.resolve_id(id).cloned();

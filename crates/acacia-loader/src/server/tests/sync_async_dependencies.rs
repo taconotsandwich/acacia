@@ -256,9 +256,13 @@ fn sync_and_async_dependency_failure_have_identical_exact_reason() {
                 declared_dependencies: vec!["missing-child".to_string()],
                 state: HandleState::Failed,
                 payload: None,
-                failure: Some(
-                    "provider error: dependency load failed or could not be started".to_string(),
-                ),
+                failure: Some(if cfg!(feature = "async-loading") {
+                    "provider error: dependency load failed or could not be started".to_string()
+                } else {
+                    format!(
+                        "provider error: asset not found: asset {missing_child} not in memory"
+                    )
+                }),
             },
             DependencyNodeObservation {
                 name: "missing-child",

@@ -24,6 +24,7 @@ path = "src/main.rs"
 default = [
     "scripting",
     "native-plugin-dylib",
+    "async-loading",
     "runtime-codecs",
     "content-lz4",
     "gamepad",
@@ -67,11 +68,14 @@ editor-host = [
     "acacia-tilemap?/authoring",
     "acacia-ui?/authoring",
 ]
-# `[build.features]` size-gating forwards (hand-managed, like `default`).
-# Selected by the acacia-build game-compile boundary: dev game builds always
-# pass them, release builds pass them unless the project opts out. Default-on
-# here so ordinary cargo consumers (editor-shell, hand builds) keep the fully
-# featured runtime.
+# `[build.features]` capability forwards (hand-managed, like `default`).
+# Selected by the acacia-build game-compile boundary and default-on here so
+# ordinary cargo consumers (editor-shell, hand builds) keep the fully featured
+# runtime.
+# Native provider loading: strong forward to the loader's Tokio-backed path.
+# Every runtime-graph edge to acacia-loader disables dependency defaults, so
+# this entry is the single switch that turns the async runtime on or off.
+async-loading = ["acacia-loader/async-loading"]
 #
 # Loose-image codecs: weak forward, acacia-image is only in the graph when a
 # render-capable package enabled `dep:acacia-image`. Every runtime-graph edge

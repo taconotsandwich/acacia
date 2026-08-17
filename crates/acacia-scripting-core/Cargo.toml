@@ -29,7 +29,7 @@ acacia-app = { path = "../acacia-app", default-features = false, optional = true
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
-acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
 dashmap = { workspace = true, optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }

@@ -41,6 +41,8 @@ pub struct BuildReleaseSection {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct BuildFeaturesSection {
+    /// Load assets on the native async runtime. Default `true`.
+    pub async_loading: bool,
     /// Keep the full runtime asset codec set compiled in. Default `true`.
     pub runtime_codecs: bool,
     /// Keep gamepad (gilrs) input support compiled in. Default `true`.
@@ -56,6 +58,7 @@ pub struct BuildFeaturesSection {
 impl Default for BuildFeaturesSection {
     fn default() -> Self {
         Self {
+            async_loading: true,
             runtime_codecs: true,
             gamepad: true,
             hot_reload: true,
@@ -416,6 +419,7 @@ pack_compression = "lz4"
     #[test]
     fn features_defaults_keep_current_behavior() {
         let features = parse_features("").unwrap();
+        assert!(features.async_loading);
         assert!(features.runtime_codecs);
         assert!(features.gamepad);
         assert!(features.hot_reload);
@@ -427,6 +431,7 @@ pack_compression = "lz4"
     fn features_parses_every_knob() {
         let features = parse_features(
             r#"
+async_loading = false
 runtime_codecs = false
 gamepad = false
 hot_reload = false
@@ -434,6 +439,7 @@ tracing_level = "warn"
 "#,
         )
         .unwrap();
+        assert!(!features.async_loading);
         assert!(!features.runtime_codecs);
         assert!(!features.gamepad);
         assert!(!features.hot_reload);

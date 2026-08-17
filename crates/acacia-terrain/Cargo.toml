@@ -81,7 +81,7 @@ acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
-acacia-loader = { path = "../acacia-loader", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }

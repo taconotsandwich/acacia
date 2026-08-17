@@ -109,7 +109,7 @@ impl AssetServer {
             }
         };
 
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "async-loading"))]
         {
             self.runtime.spawn(async move {
                 let result =
@@ -125,7 +125,7 @@ impl AssetServer {
             });
         }
 
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_arch = "wasm32", not(feature = "async-loading")))]
         {
             dispatch_loaded(provider.fetch(&group_desc, &fetch_entry));
         }
@@ -198,7 +198,7 @@ impl AssetServer {
     /// 2. Checks all parked completions: if all deps are `Loaded`, transitions
     ///    the parent to `Loaded`. If any dep `Failed`, transitions parent to `Failed`.
     pub fn process_dependencies(&self) {
-        // Phase 1: Drain new pending loads from async tasks.
+        // Phase 1: Drain new pending loads from provider-backed loads.
         while let Ok(pending) = self.pending_rx.try_recv() {
             self.begin_pending_load(pending);
         }

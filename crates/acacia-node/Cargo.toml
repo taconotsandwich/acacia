@@ -42,7 +42,7 @@ acacia-derive = { path = "../acacia-derive" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-console = { path = "../acacia-console", optional = true }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }

@@ -72,7 +72,11 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 #[test]
 fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
-    let release = vec!["runtime-codecs".to_string(), "gamepad".to_string()];
+    let release = vec![
+        "async-loading".to_string(),
+        "runtime-codecs".to_string(),
+        "gamepad".to_string(),
+    ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
         release
@@ -83,6 +87,23 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         build_features_cargo_features(&features, BuildProfile::Dev),
         dev
     );
+}
+
+#[test]
+fn async_loading_knob_controls_the_runtime_in_every_profile() {
+    let enabled = BuildFeaturesSection::default();
+    let disabled = BuildFeaturesSection {
+        async_loading: false,
+        ..BuildFeaturesSection::default()
+    };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(build_features_cargo_features(&enabled, profile)
+            .iter()
+            .any(|feature| feature == "async-loading"));
+        assert!(!build_features_cargo_features(&disabled, profile)
+            .iter()
+            .any(|feature| feature == "async-loading"));
+    }
 }
 
 #[test]

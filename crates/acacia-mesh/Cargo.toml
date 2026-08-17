@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-loader = { path = "../acacia-loader" }
+acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary", features = ["typed-payload-encoding"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

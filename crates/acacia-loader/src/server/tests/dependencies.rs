@@ -117,10 +117,19 @@ fn reload_with_new_loader_dependency_completes_after_dependency_loads() {
 
     let bytes = format!("new|{child_id}");
     server.perform_reload(parent_id, bytes.as_bytes()).unwrap();
+
+    #[cfg(feature = "async-loading")]
     assert_eq!(
         handle.get().unwrap().content,
         "old",
         "old asset should remain live until reload dependencies finish"
+    );
+
+    #[cfg(not(feature = "async-loading"))]
+    assert_eq!(
+        handle.get().unwrap().content,
+        "new",
+        "synchronous dependency loading should complete the reload immediately"
     );
 
     let start = std::time::Instant::now();

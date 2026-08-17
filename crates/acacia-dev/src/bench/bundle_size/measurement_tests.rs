@@ -154,6 +154,15 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(validate_feature_tree(&format!("{exact}toml_edit v0.24.0\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-node feature \"authoring\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}ash v0.38.0\n")).is_err());
+    assert!(validate_feature_tree(&format!("{exact}tokio v1.53.1\n")).is_err());
+    assert!(validate_feature_tree(&format!(
+        "{exact}acacia-runtime feature \"async-loading\"\n"
+    ))
+    .is_err());
+    assert!(
+        validate_feature_tree(&format!("{exact}acacia-loader feature \"async-loading\"\n"))
+            .is_err()
+    );
     assert!(validate_feature_tree(&format!("{exact}acacia-editor v0.1.0\n")).is_err());
     validate_feature_tree(&format!(
         "{exact}\u{251c}\u{2500}\u{2500} foldhash v0.2.0\n\
