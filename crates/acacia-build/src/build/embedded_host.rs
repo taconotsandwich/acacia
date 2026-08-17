@@ -20,7 +20,9 @@ use crate::platform::BuildProfile;
 
 use super::{
     cargo_jobs::append_explicit_jobs,
-    release_profile::{release_profile_cargo_env, release_profile_tables_toml},
+    release_profile::{
+        release_profile_cargo_env, release_profile_tables_toml, release_unstable_cargo_env,
+    },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
         remove_runtime_build_receipt, runtime_cargo_features_for_build,
@@ -129,6 +131,9 @@ pub(super) fn compile_embedded_host_runtime(
     // profiles for the same project config.
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+            command.env(key, value);
+        }
+        for (key, value) in release_unstable_cargo_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
     }

@@ -29,6 +29,8 @@ pub struct BuildReleaseSection {
     pub strip: StripMode,
     /// Cargo `panic`: `"unwind"` or `"abort"`. Default `"unwind"`.
     pub panic: PanicStrategy,
+    /// Recompile the target standard library. Default `false`.
+    pub build_std: bool,
     /// Compression for content groups whose own setting is empty/unset:
     /// `"none"`, `"lz4"`, or `"zstd"`. Default `"zstd"` (smallest packs).
     pub pack_compression: PackCompression,
@@ -316,6 +318,7 @@ mod tests {
         assert_eq!(release.lto, Lto::Fat);
         assert_eq!(release.strip, StripMode::Symbols);
         assert_eq!(release.panic, PanicStrategy::Unwind);
+        assert!(!release.build_std);
         assert_eq!(release.pack_compression, PackCompression::Zstd);
         assert_eq!(release, BuildReleaseSection::default());
     }
@@ -328,6 +331,7 @@ opt_level = 3
 lto = "thin"
 strip = "none"
 panic = "abort"
+build_std = true
 pack_compression = "lz4"
 "#,
         )
@@ -336,6 +340,7 @@ pack_compression = "lz4"
         assert_eq!(release.lto, Lto::Thin);
         assert_eq!(release.strip, StripMode::None);
         assert_eq!(release.panic, PanicStrategy::Abort);
+        assert!(release.build_std);
         assert_eq!(release.pack_compression, PackCompression::Lz4);
     }
 
@@ -385,6 +390,11 @@ pack_compression = "lz4"
         assert!(parse_release("strip = \"all\"").is_err());
         assert!(parse_release("panic = \"stop\"").is_err());
         assert!(parse_release("pack_compression = \"gzip\"").is_err());
+    }
+
+    #[test]
+    fn build_std_rejects_non_bool_values() {
+        assert!(parse_release("build_std = \"yes\"").is_err());
     }
 
     #[test]

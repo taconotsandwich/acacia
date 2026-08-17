@@ -15,8 +15,10 @@ use acacia_project::manifest::{
 use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
-    cargo_jobs::append_explicit_jobs, release_profile::release_profile_cargo_env,
-    runtime_toolchain::configure_runtime_build_env, workspace_root, BuildContext, CliError,
+    cargo_jobs::append_explicit_jobs,
+    release_profile::{release_profile_cargo_env, release_unstable_cargo_env},
+    runtime_toolchain::configure_runtime_build_env,
+    workspace_root, BuildContext, CliError,
 };
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
@@ -142,6 +144,9 @@ pub(super) fn step_compile_runtime(
     // and default knobs (equal to the manifest values) change nothing.
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+            command.env(key, value);
+        }
+        for (key, value) in release_unstable_cargo_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
     }

@@ -38,6 +38,17 @@ pub(super) fn release_profile_cargo_env(
     ]
 }
 
+/// Cargo unstable-feature environment flags requested by `[build.release]`.
+pub(super) fn release_unstable_cargo_env(
+    release: &BuildReleaseSection,
+) -> Vec<(&'static str, String)> {
+    if release.build_std {
+        vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
+    } else {
+        Vec::new()
+    }
+}
+
 /// The complete `[profile.release]` table for a generated single-crate
 /// workspace, rendered from the `[build.release]` knobs and the fixed
 /// `codegen-units = 1`. Mirrors the engine workspace's release table.
@@ -103,5 +114,18 @@ mod tests {
                 ("CARGO_PROFILE_RELEASE_PANIC", "unwind".to_string()),
             ]
         );
+    }
+
+    #[test]
+    fn build_std_emits_only_the_unstable_cargo_env() {
+        let mut release = BuildReleaseSection::default();
+        assert!(release_unstable_cargo_env(&release).is_empty());
+
+        release.build_std = true;
+        assert_eq!(
+            release_unstable_cargo_env(&release),
+            vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
+        );
+        assert!(!release_profile_tables_toml(&release).contains("build-std"));
     }
 }
