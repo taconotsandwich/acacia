@@ -1,6 +1,6 @@
 use std::ffi::{OsStr, OsString};
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(target_os = "linux")]
 const VERIFY_PROCESS_TOKEN_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
 #[cfg(any(test, target_os = "linux"))]
 const MAX_ANCESTOR_DEPTH: usize = 256;

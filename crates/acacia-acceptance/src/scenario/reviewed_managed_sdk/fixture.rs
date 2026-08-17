@@ -425,10 +425,11 @@ fn serve_archive(
         ));
     }
     requests.fetch_add(1, Ordering::SeqCst);
-    let (status, body) = reject_requests
-        .load(Ordering::SeqCst)
-        .then_some(("503 Service Unavailable", &[][..]))
-        .unwrap_or(("200 OK", body));
+    let (status, body) = if reject_requests.load(Ordering::SeqCst) {
+        ("503 Service Unavailable", &[][..])
+    } else {
+        ("200 OK", body)
+    };
     let header = format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
@@ -606,7 +607,7 @@ fn count_matching_entries(root: &Path, predicate: impl Fn(&str) -> bool) -> Resu
     count_tree(root, &|path| {
         path.file_name()
             .and_then(std::ffi::OsStr::to_str)
-            .is_some_and(|name| predicate(name))
+            .is_some_and(&predicate)
     })
 }
 
