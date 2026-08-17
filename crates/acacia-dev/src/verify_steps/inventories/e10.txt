@@ -2442,8 +2442,8 @@ authored_2d_chain_schedules_anti_aliasing_between_tonemap_and_composite
 installing_fullscreen_pipelines_is_a_no_op_without_a_gpu_context
 two_d_composition_schedules_the_shared_post_passes
 # breadth.e10.acacia-post	acacia-post	test:post_3d_chain
-standard_chain_merges_anti_aliasing_after_every_ui_pass
-standard_chain_schedules_the_ui_passes_before_anti_aliasing
+renderer_3d_chain_merges_anti_aliasing_after_every_ui_pass
+renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing
 # breadth.e10.acacia-post	acacia-post	test:ssao_kernel_property
 every_kernel_sample_dot_normal_is_non_negative
 kernel_angles_span_full_half_circle
@@ -2533,8 +2533,16 @@ config::catalog::tests::every_feature_maps_to_a_known_implementing_package
 config::catalog::tests::lookup_resolves_fully_qualified_managed_type
 config::catalog::tests::required_package_pins_representative_features
 config::compiler::tests::applies_catalog_defaults_and_rejects_invalid_settings
+config::compiler::tests::compiles_2d_renderer_with_sort_settings
+config::compiler::tests::compiles_2d_renderer_without_rendering_path
+config::compiler::tests::compiles_3d_renderer_with_rendering_path
 config::compiler::tests::compiles_resolved_2d_features_in_authored_order
+config::compiler::tests::rejects_2d_sort_field_on_3d_renderer
+config::compiler::tests::rejects_invalid_2d_sort_settings_with_exact_errors
+config::compiler::tests::rejects_render_target_field_on_renderer_asset
+config::compiler::tests::rejects_rendering_path_on_2d_renderer
 config::compiler::tests::rejects_unknown_and_cross_dimension_features
+config::compiler::tests::rejects_unknown_renderer_field_for_both_dimensions
 config::merge::tests::canonical_2d_context_prefers_2d_ranks
 config::merge::tests::canonical_2d_ranks_are_distinct_and_ordered
 config::merge::tests::canonical_3d_ranks_are_distinct_and_ordered
@@ -2542,7 +2550,7 @@ config::merge::tests::canonical_insert_index_skips_unknown_anchors
 config::merge::tests::empty_settings_keep_merges_without_a_registered_constructor
 config::merge::tests::keep_repositions_present_feature_after_composite_without_constructing
 config::merge::tests::non_empty_settings_reconstruct_present_feature
-config::merge::tests::standard_insert_places_anti_aliasing_after_the_ui_passes
+config::merge::tests::renderer_3d_insert_places_anti_aliasing_after_the_ui_passes
 config::merge::tests::two_d_baseline_merges_the_full_authored_post_chain
 config::merge::tests::two_d_insert_places_anti_aliasing_before_composite
 config::registry::tests::apply_merges_config_into_pipeline
@@ -2634,6 +2642,8 @@ resource::tests::virtual_resource_desc_imported
 resource::tests::virtual_resource_desc_texture
 resource::tests::virtual_resource_id_equality
 resource::tests::virtual_resource_id_hash
+settings::tests::authored_render_target_rejects_unsupported_sample_count
+settings::tests::authored_render_target_round_trips_and_prepared_apply_installs_resource
 settings::tests::render_pipeline_settings_reject_malformed_present_fields
 settings::tests::render_pipeline_settings_round_trip
 settings::tests::render_pipeline_settings_schema_uses_concrete_renderer_asset_refs

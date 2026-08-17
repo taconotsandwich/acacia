@@ -146,7 +146,7 @@ breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|a
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	lib	anti_aliasing::tests::anti_aliasing_builds_expected_pass_names	-	600	none	none
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:froxel_coverage_property	every_cell_center_round_trips_to_its_own_index	-	600	none	none
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_2d_chain	installing_fullscreen_pipelines_is_a_no_op_without_a_gpu_context	-	600	none	none
-breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_3d_chain	standard_chain_schedules_the_ui_passes_before_anti_aliasing	-	600	none	none
+breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:post_3d_chain	renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing	-	600	none	none
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_kernel_property	every_kernel_sample_dot_normal_is_non_negative	-	600	none	none
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssao_temporal_reproject	known_translation_shifts_reprojected_uv_as_expected	-	600	none	none
 breadth.e10.acacia-post	E10 acacia-post breadth tests	acacia-post	wide	test|-p|acacia-post|--features|post3d	test:ssr_ray_property	flat_mirror_normal_neg_z_reflects_view_dir_to_pos_z	-	600	none	none
