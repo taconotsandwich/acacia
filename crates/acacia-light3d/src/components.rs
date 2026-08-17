@@ -27,6 +27,10 @@ impl Default for DirectionalLight3D {
     }
 }
 
+/// Marker component indicating an entity casts shadows.
+#[derive(Component)]
+pub struct ShadowCaster3D;
+
 /// Point light component. Emits light in all directions from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PointLight3D {
@@ -107,6 +111,11 @@ mod tests {
     }
 
     #[test]
+    fn shadow_caster_3d_component_name() {
+        assert_eq!(ShadowCaster3D::name(), "ShadowCaster3D");
+    }
+
+    #[test]
     fn directional_light_custom_values() {
         let light = DirectionalLight3D {
             color: Vec3::new(1.0, 0.9, 0.8),
@@ -123,6 +132,11 @@ mod tests {
         let light = DirectionalLight3D::default();
         let cloned = light.clone();
         assert_eq!(light, cloned);
+    }
+
+    #[test]
+    fn shadow_caster_3d_is_zero_sized() {
+        assert_eq!(std::mem::size_of::<ShadowCaster3D>(), 0);
     }
 
     #[test]

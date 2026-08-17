@@ -9,6 +9,7 @@ const DEFERRED_DIMENSION_TWIN_DEBTS: &[&str] = &[
     "Layers2D",
     "MeshFilter3D",
     "MeshRenderer3D",
+    // ShadowCaster3D exists at runtime but has no authoring descriptor.
     "ShadowCaster2D",
     "SkinnedMeshRenderer3D",
     "SpotLight3D",
