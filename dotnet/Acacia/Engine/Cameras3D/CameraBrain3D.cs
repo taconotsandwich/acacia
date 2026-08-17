@@ -190,7 +190,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
             // forward axis before writing the pose; the resolved rotation alone does
             // not carry it.
             var rot = ApplyDutch(state.Rotation, state.Dutch);
-            camera.Transform3D.SetWorldPose(new NodePose(state.Position, rot, Vector3.One));
+            camera.Transform3D.SetWorldPose(new NodePose3D(state.Position, rot, Vector3.One));
 
             // CameraState3D.FieldOfView is in degrees; the Camera3D component's Fov is in
             // radians.

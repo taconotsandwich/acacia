@@ -159,16 +159,16 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void NodePose_RejectsNonFiniteAndZeroQuaternion()
+    public void NodePose3D_RejectsNonFiniteAndZeroQuaternion()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One));
+            new NodePose3D(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One));
+            new NodePose3D(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, default, Vector3.One));
+            new NodePose3D(Vector3.Zero, default, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
+            new NodePose3D(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
     }
 
     [Fact]

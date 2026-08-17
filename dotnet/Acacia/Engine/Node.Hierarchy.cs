@@ -34,7 +34,7 @@ public partial class Node
         // A general node has no transform of any kind, so there is nothing to keep.
         bool keepWorldPose = mode == ReparentMode.KeepWorldPose && Dimension != NodeDimension.General;
 
-        NodePose? saved3D = null;
+        NodePose3D? saved3D = null;
         (System.Numerics.Vector2 Position, float Rotation, System.Numerics.Vector2 Scale)? saved2D = null;
         if (keepWorldPose)
         {
