@@ -59,7 +59,7 @@ entry_assembly = "GameAssembly"
 
 #[test]
 fn settings_sections_are_rejected_in_manifest() {
-    for section in ["audio", "editor", "persistence", "sort_layers"] {
+    for section in ["audio", "editor", "persistence"] {
         let input = format!("[{section}]\nvalue = true\n");
         assert!(ProjectManifest::from_toml(&with_engine_packages(&input)).is_err());
     }
@@ -353,32 +353,10 @@ fn fixed_manifest_sections_reject_unknown_fields() {
 fn fixed_settings_documents_reject_unknown_fields() {
     let dir = tempfile::tempdir().unwrap();
 
-    let sort_layers = dir.path().join("settings/project/sort_layers.acaciadata");
-    std::fs::create_dir_all(sort_layers.parent().unwrap()).unwrap();
-    std::fs::write(&sort_layers, "order = []\nunexpected = true\n").unwrap();
-    assert!(load_sort_layers_settings(dir.path()).is_err());
-
     let persistence = dir.path().join("settings/player/persistence.acaciadata");
     std::fs::create_dir_all(persistence.parent().unwrap()).unwrap();
     std::fs::write(&persistence, "max_save_slots = 3\nunexpected = true\n").unwrap();
     assert!(load_persistence_settings(dir.path()).is_err());
-}
-
-#[test]
-fn sort_layers_default_when_absent() {
-    let dir = tempfile::tempdir().unwrap();
-    let settings = load_sort_layers_settings(dir.path()).unwrap();
-    assert_eq!(settings.resolved(), vec!["Default", "UI"]);
-}
-
-#[test]
-fn sort_layers_default_when_empty_order() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings/project/sort_layers.acaciadata");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, "order = []\n").unwrap();
-    let settings = load_sort_layers_settings(dir.path()).unwrap();
-    assert_eq!(settings.resolved(), vec!["Default", "UI"]);
 }
 
 #[test]
@@ -451,23 +429,6 @@ enabled = ["does-not-exist"]
         result.unwrap_err(),
         ManifestError::EnginePackages(EnginePackageError::Unknown(_))
     ));
-}
-
-#[test]
-fn sort_layers_user_provided_order_honored() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings/project/sort_layers.acaciadata");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &path,
-        "order = [\"Background\", \"Default\", \"Foreground\", \"UI\"]\n",
-    )
-    .unwrap();
-    let settings = load_sort_layers_settings(dir.path()).unwrap();
-    assert_eq!(
-        settings.resolved(),
-        vec!["Background", "Default", "Foreground", "UI"]
-    );
 }
 
 #[test]

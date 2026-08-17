@@ -73,29 +73,6 @@ pub struct ProjectManifest {
     pub registry: Option<RegistryConfig>,
 }
 
-/// `settings/project/sort_layers.acaciadata`. Maps the project's 2D sort layer
-/// names to `u8` indices used by sprites and tilemaps.
-///
-/// The default (when missing or `order` is empty) is `["Default", "UI"]`,
-/// matching the pinned 2D conventions.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SortLayersConfig {
-    /// Ordered list of layer names. Index `i` corresponds to `sort_layer = i`.
-    pub order: Option<Vec<String>>,
-}
-
-impl SortLayersConfig {
-    /// Resolve the effective layer list — user-provided `order` if non-empty,
-    /// otherwise the project default `["Default", "UI"]`.
-    pub fn resolved(&self) -> Vec<String> {
-        match &self.order {
-            Some(v) if !v.is_empty() => v.clone(),
-            _ => vec!["Default".to_string(), "UI".to_string()],
-        }
-    }
-}
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativePluginDep {
@@ -332,10 +309,6 @@ where
 
 pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSection, ManifestError> {
     load_settings_file(project_dir, "settings/player/persistence.acaciadata")
-}
-
-pub fn load_sort_layers_settings(project_dir: &Path) -> Result<SortLayersConfig, ManifestError> {
-    load_settings_file(project_dir, "settings/project/sort_layers.acaciadata")
 }
 
 impl ProjectManifest {

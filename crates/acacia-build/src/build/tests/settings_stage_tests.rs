@@ -82,11 +82,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "settings/project/input.acaciadata",
         "gamepad_deadzone = 0.25\n",
     );
-    write_settings_file(
-        project_dir,
-        "settings/project/sort_layers.acaciadata",
-        "order = [\"Default\", \"UI\"]\n",
-    );
     write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
     write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
     write_settings_file(
@@ -101,11 +96,7 @@ fn runtime_settings_skip_authoring_consumed_files() {
 
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
-    for consumed in [
-        "sort_layers.acaciadata",
-        "tags.acaciadata",
-        "terrain.acaciadata",
-    ] {
+    for consumed in ["tags.acaciadata", "terrain.acaciadata"] {
         assert!(
             !staged_project.join(consumed).exists(),
             "authoring-consumed '{consumed}' must not be staged"

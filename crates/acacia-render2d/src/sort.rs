@@ -71,8 +71,7 @@ impl Default for ParallaxLayer {
 pub struct SortLayers(pub Vec<String>);
 
 impl SortLayers {
-    /// Project default when `settings/project/sort_layers.acaciadata` is missing
-    /// or empty.
+    /// Return the project defaults.
     pub fn defaults() -> Self {
         Self(vec!["Default".to_string(), "UI".to_string()])
     }
