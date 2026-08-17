@@ -3,10 +3,10 @@ use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
-    is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
-    validate_renderer_asset_type, RendererContext,
+    is_2d_renderer_config, validate_authored_pipeline_order, validate_renderer_asset_type,
+    RendererContext,
 };
-use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline, RenderTargetSettings};
+use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawConfig};
 
@@ -62,7 +62,6 @@ pub(super) struct BuiltPipeline {
     pub(super) indirect_draw_config: Option<IndirectDrawConfig>,
     #[cfg(feature = "acacia-rendering3d")]
     pub(super) skybox_config: Option<SkyboxCubemapConfig>,
-    pub(super) target_settings: RenderTargetSettings,
 }
 
 #[cfg(feature = "acacia-rendering3d")]
@@ -185,7 +184,6 @@ pub(super) fn build_pipeline_from_config(
     let mut indirect_draw_config = None;
     #[cfg(feature = "acacia-rendering3d")]
     let mut skybox_config = None;
-    let target_settings = render_target_settings_from_config(&config.render_target)?;
     validate_renderer_asset_type(config)?;
     validate_authored_pipeline_order(config)?;
     let builtin_context = if is_2d_renderer_config(config) {
@@ -252,6 +250,5 @@ pub(super) fn build_pipeline_from_config(
         indirect_draw_config,
         #[cfg(feature = "acacia-rendering3d")]
         skybox_config,
-        target_settings,
     })
 }

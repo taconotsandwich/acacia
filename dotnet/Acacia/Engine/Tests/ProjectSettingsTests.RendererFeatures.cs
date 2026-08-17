@@ -433,14 +433,11 @@ public partial class ProjectSettingsTests
             "type = \"AcaciaOpaqueFeature\"\norder = -1");
         var s = new AcaciaRendererAsset3D
         {
-            render_scale = 0.0f,
-            sample_count = 4,
             feature_assets = new[] { opaqueId.ToString(), opaqueId.ToString(), "" },
         };
 
         var diagnostics = s.Validate();
 
-        Assert.Contains(diagnostics, d => d.Code == "ACRP100");
         Assert.Contains(diagnostics, d => d.Code == "ACRP101");
         Assert.Contains(diagnostics, d => d.Code == "ACRP102");
         Assert.Contains(diagnostics, d => d.Code == "ACRP104");
@@ -448,9 +445,9 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRendererAsset3D_ValidateRejectsInvalidMsaaSampleCount()
+    public void AcaciaRenderPipelineAsset_ValidateRejectsInvalidMsaaSampleCount()
     {
-        var s = new AcaciaRendererAsset3D
+        var s = new AcaciaRenderPipelineAsset
         {
             sample_count = 3,
         };
@@ -458,6 +455,19 @@ public partial class ProjectSettingsTests
         var diagnostics = s.Validate();
 
         Assert.Contains(diagnostics, d => d.Code == "ACRP100" && d.Message.Contains("sample_count", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AcaciaRenderPipelineAsset_ValidateRejectsInvalidRenderScaleWithoutDefaultRenderer()
+    {
+        var s = new AcaciaRenderPipelineAsset
+        {
+            render_scale = 0.0f,
+        };
+
+        var diagnostics = s.Validate();
+
+        Assert.Contains(diagnostics, d => d.Code == "ACRP100" && d.Message.Contains("render_scale", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -16,8 +16,7 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, RenderTargetSettings,
-    FRAME_TARGET_GRAPH_OUTPUT,
+    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_ui_paint::UiOverlayTargetFeature;
 
@@ -81,7 +80,6 @@ fn authored_3d_ui_chain() -> PipelineConfig {
     PipelineConfig {
         asset_type: Some("AcaciaRendererAsset3D".to_string()),
         rendering_path: None,
-        render_target: RenderTargetConfig::default(),
         features: [
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",

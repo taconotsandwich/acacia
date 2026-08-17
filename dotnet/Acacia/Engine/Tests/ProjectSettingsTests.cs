@@ -166,6 +166,17 @@ public partial class ProjectSettingsTests
         Assert.Equal("", s.default_camera2d_renderer);
         Assert.True(s.DefaultCameraRenderer3D.IsEmpty);
         Assert.True(s.DefaultCameraRenderer2D.IsEmpty);
+        Assert.Equal(1.0f, s.render_scale, 5);
+        Assert.Equal(1.0f, s.RenderScale, 5);
+        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
+        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.HdrFormat);
+        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.ldr_format);
+        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.LdrFormat);
+        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.depth_format);
+        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.DepthFormat);
+        Assert.Equal(1, s.sample_count);
+        Assert.Equal(1, s.SampleCount);
+        Assert.Equal(AcaciaMsaaSampleCount.One, s.MsaaSampleCount);
 
         var renderer3DId = AssetId.New();
         s.DefaultCameraRenderer3D = AssetRef<AcaciaRendererAsset3D>.From(renderer3DId);
@@ -186,23 +197,31 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
+    public void AcaciaRenderPipelineAsset_TypedApiWrapsSerializedFields()
+    {
+        var s = new AcaciaRenderPipelineAsset
+        {
+            RenderScale = 0.5f,
+            HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
+            LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
+            DepthFormat = AcaciaDepthRenderTargetFormat.Depth24PlusStencil8,
+            MsaaSampleCount = AcaciaMsaaSampleCount.Four,
+        };
+
+        Assert.Equal(0.5f, s.render_scale, 5);
+        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
+        Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
+        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
+        Assert.Equal(4, s.sample_count);
+    }
+
+    [Fact]
     public void AcaciaRendererAsset3D_DefaultValues()
     {
         var s = new AcaciaRendererAsset3D();
 
         Assert.Equal(AcaciaRendererPath.Forward, s.rendering_path);
         Assert.Equal(AcaciaRendererPath.Forward, s.RenderingPath);
-        Assert.Equal(1.0f, s.render_scale, 5);
-        Assert.Equal(1.0f, s.RenderScale, 5);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.hdr_format);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba16Float, s.HdrFormat);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.ldr_format);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb, s.LdrFormat);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.depth_format);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth32Float, s.DepthFormat);
-        Assert.Equal(1, s.sample_count);
-        Assert.Equal(1, s.SampleCount);
-        Assert.Equal(AcaciaMsaaSampleCount.One, s.MsaaSampleCount);
         Assert.Empty(s.feature_assets);
         Assert.Empty(s.FeatureAssets);
     }
@@ -215,11 +234,6 @@ public partial class ProjectSettingsTests
         var s = new AcaciaRendererAsset3D
         {
             RenderingPath = AcaciaRendererPath.Deferred,
-            RenderScale = 0.5f,
-            HdrFormat = AcaciaHdrRenderTargetFormat.Rgba32Float,
-            LdrFormat = AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb,
-            DepthFormat = AcaciaDepthRenderTargetFormat.Depth24PlusStencil8,
-            MsaaSampleCount = AcaciaMsaaSampleCount.One,
         };
 
         s.SetFeatureAssets(
@@ -227,38 +241,11 @@ public partial class ProjectSettingsTests
             AssetRef<AcaciaRendererFeatureAsset>.From(tonemapId));
 
         Assert.Equal(AcaciaRendererPath.Deferred, s.rendering_path);
-        Assert.Equal(0.5f, s.render_scale, 5);
-        Assert.Equal(AcaciaHdrRenderTargetFormat.Rgba32Float, s.hdr_format);
-        Assert.Equal(AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb, s.ldr_format);
-        Assert.Equal(AcaciaDepthRenderTargetFormat.Depth24PlusStencil8, s.depth_format);
-        Assert.Equal(1, s.sample_count);
         Assert.Equal(new[] { gbufferId.ToString(), tonemapId.ToString() }, s.feature_assets);
         Assert.Equal(new[] { gbufferId, tonemapId }, s.FeatureAssets.Select(asset => asset.Id).ToArray());
 
         s.ClearFeatureAssets();
         Assert.Empty(s.feature_assets);
-    }
-
-    [Fact]
-    public void AcaciaRendererAsset3D_PipelineConfigPayloadSerializesRenderTargetSettings()
-    {
-        var s = new AcaciaRendererAsset3D
-        {
-            render_scale = 0.75f,
-            hdr_format = AcaciaHdrRenderTargetFormat.Rg11B10Ufloat,
-            ldr_format = AcaciaLdrRenderTargetFormat.Bgra8Unorm,
-            depth_format = AcaciaDepthRenderTargetFormat.Depth24Plus,
-        };
-
-        var config = TestDataPayload.DecodeTable(s.ToPipelineConfigPayload());
-        var target = TestDataPayload.Table(config, "render_target");
-        Assert.Equal("AcaciaRendererAsset3D", config["type"]);
-        Assert.Equal(0L, config["rendering_path"]);
-        Assert.Equal(0.75, Assert.IsType<double>(target["render_scale"]), 5);
-        Assert.Equal("rg11b10_ufloat", target["hdr_format"]);
-        Assert.Equal("bgra8_unorm", target["ldr_format"]);
-        Assert.Equal("depth24_plus", target["depth_format"]);
-        Assert.Equal(1L, target["sample_count"]);
     }
 
     [Theory]

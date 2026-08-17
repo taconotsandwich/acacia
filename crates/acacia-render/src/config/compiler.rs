@@ -4,9 +4,7 @@ use acacia_binary::{Table, Value};
 
 use super::catalog::{authored_feature_descriptor, normalize_feature_settings};
 use super::validation::{validate_authored_pipeline_order, validate_renderer_asset_type};
-use super::{
-    AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RenderTargetConfig, RendererContext,
-};
+use super::{AuthoredFeatureDomain, FeatureConfig, PipelineConfig, RendererContext};
 
 pub fn compile_authored_renderer<F>(
     renderer: &Table,
@@ -99,7 +97,6 @@ where
     let config = PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
-        render_target: compile_render_target(renderer)?,
         features: compiled
             .into_iter()
             .map(|(_, _, feature)| feature)
@@ -139,53 +136,6 @@ fn validate_feature_domain(
     ))
 }
 
-fn compile_render_target(renderer: &Table) -> Result<RenderTargetConfig, String> {
-    let render_scale = renderer_number(renderer, "render_scale", 1.0)?;
-    if !render_scale.is_finite() || render_scale <= 0.0 {
-        return Err("renderer render_scale must be finite and greater than zero".to_string());
-    }
-    let sample_count = u32::try_from(renderer_integer(renderer, "sample_count", 1)?)
-        .map_err(|_| "renderer sample_count must be 1, 2, 4, or 8".to_string())?;
-    if !matches!(sample_count, 1 | 2 | 4 | 8) {
-        return Err(format!(
-            "renderer sample_count must be 1, 2, 4, or 8, got {sample_count}"
-        ));
-    }
-    Ok(RenderTargetConfig {
-        render_scale: Some(render_scale),
-        hdr_format: Some(enum_token(
-            renderer,
-            "hdr_format",
-            &["rgba16_float", "rgba32_float", "rg11b10_ufloat"],
-        )?),
-        ldr_format: Some(enum_token(
-            renderer,
-            "ldr_format",
-            &[
-                "rgba8_unorm_srgb",
-                "bgra8_unorm_srgb",
-                "rgba8_unorm",
-                "bgra8_unorm",
-            ],
-        )?),
-        depth_format: Some(enum_token(
-            renderer,
-            "depth_format",
-            &["depth32_float", "depth24_plus", "depth24_plus_stencil8"],
-        )?),
-        sample_count: Some(sample_count),
-    })
-}
-
-fn enum_token(renderer: &Table, key: &str, tokens: &[&str]) -> Result<String, String> {
-    let index = usize::try_from(renderer_integer(renderer, key, 0)?)
-        .map_err(|_| format!("renderer {key} has an invalid negative value"))?;
-    tokens
-        .get(index)
-        .map(|token| (*token).to_string())
-        .ok_or_else(|| format!("renderer {key} has unsupported value {index}"))
-}
-
 fn feature_references(renderer: &Table) -> Result<Vec<&str>, String> {
     let Some(value) = renderer.get("feature_assets") else {
         return Ok(Vec::new());
@@ -214,15 +164,7 @@ fn reject_unknown_renderer_fields(
     renderer: &Table,
     context: RendererContext,
 ) -> Result<(), String> {
-    const SHARED: &[&str] = &[
-        "type",
-        "render_scale",
-        "hdr_format",
-        "ldr_format",
-        "depth_format",
-        "sample_count",
-        "feature_assets",
-    ];
+    const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
 
     for key in renderer.keys() {
@@ -260,7 +202,7 @@ fn optional_bool(table: &Table, key: &str, default: bool) -> Result<bool, String
     }
 }
 
-fn renderer_integer(table: &Table, key: &str, default: i64) -> Result<i64, String> {
+pub(crate) fn renderer_integer(table: &Table, key: &str, default: i64) -> Result<i64, String> {
     match table.get(key) {
         Some(value) => value
             .as_integer()
@@ -269,7 +211,7 @@ fn renderer_integer(table: &Table, key: &str, default: i64) -> Result<i64, Strin
     }
 }
 
-fn renderer_number(table: &Table, key: &str, default: f32) -> Result<f32, String> {
+pub(crate) fn renderer_number(table: &Table, key: &str, default: f32) -> Result<f32, String> {
     match table.get(key) {
         Some(value) => value
             .as_float()
@@ -312,10 +254,6 @@ feature_assets = ["render", "overlay"]
         assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
         assert_eq!(config.features[0].id, "acacia::render2d");
         assert_eq!(config.features[1].id, "acacia::ui_overlay");
-        assert_eq!(
-            config.render_target.ldr_format.as_deref(),
-            Some("rgba8_unorm_srgb")
-        );
     }
 
     #[test]
@@ -383,6 +321,19 @@ rendering_path = 2
 
             assert_eq!(error, "renderer asset has unknown field \"mystery\"");
         }
+    }
+
+    #[test]
+    fn rejects_render_target_field_on_renderer_asset() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset3D"
+sample_count = 4
+"#,
+        );
+        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+
+        assert_eq!(error, "renderer asset has unknown field \"sample_count\"");
     }
 
     #[test]

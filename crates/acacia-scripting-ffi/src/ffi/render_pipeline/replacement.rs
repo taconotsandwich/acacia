@@ -145,7 +145,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
 pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> StatusCode {
     // Shadows, indirect draw, the skybox cubemap, and the material pipeline
     // rebuild are all 3D-only concerns; a render2d-only build carries none of
-    // those resource types and swaps the pipeline plus target settings alone.
+    // those resource types and swaps the pipeline alone.
     #[cfg(feature = "acacia-rendering3d")]
     if let Some(shadow_config) = built.shadow_config {
         rebuild_shadow_depth_pipeline(world, &shadow_config);
@@ -172,8 +172,13 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
         world.remove_resource::<SkyboxCubemapConfig>();
     }
     #[cfg(feature = "acacia-rendering3d")]
-    rebuild_material_pipeline_resources(world, &built.target_settings);
-    world.insert_resource(built.target_settings);
+    {
+        let target_settings = world
+            .get_resource::<RenderTargetSettings>()
+            .copied()
+            .unwrap_or_default();
+        rebuild_material_pipeline_resources(world, &target_settings);
+    }
     // The config vocabulary only covers the built-in features; anything
     // a plugin registered directly (terrain, tilemap, ...) would be
     // silently dropped by the wholesale replace, so carry those entries

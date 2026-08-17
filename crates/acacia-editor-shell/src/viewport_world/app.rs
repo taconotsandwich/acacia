@@ -538,15 +538,12 @@ mod tests {
 
     #[test]
     fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
-        use acacia_render::config::{
-            apply_authored_pipeline, FeatureConfig, PipelineConfig, RenderTargetConfig,
-        };
+        use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 
         let mut app = build_editor_viewport_app();
         let config = PipelineConfig {
             asset_type: Some("AcaciaRendererAsset3D".to_string()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
             features: vec![FeatureConfig {
                 id: "acacia::bloom".to_string(),
                 enabled: true,

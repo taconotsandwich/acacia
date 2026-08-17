@@ -300,19 +300,12 @@ fn renderer_schema(
     name: &str,
     mut fields: Vec<DataFieldDescriptor>,
 ) -> DataTypeSchema {
-    fields.extend([
-        field("render_scale", FieldType::F32),
-        field("hdr_format", FieldType::I32),
-        field("ldr_format", FieldType::I32),
-        field("depth_format", FieldType::I32),
-        field("sample_count", FieldType::I32),
-        field(
-            "feature_assets",
-            FieldType::Array {
-                element: Box::new(asset_ref("AcaciaRendererFeatureAsset")),
-            },
-        ),
-    ]);
+    fields.push(field(
+        "feature_assets",
+        FieldType::Array {
+            element: Box::new(asset_ref("AcaciaRendererFeatureAsset")),
+        },
+    ));
     schema(full_name, name, fields)
 }
 

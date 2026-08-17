@@ -1,6 +1,4 @@
 #nullable enable
-using System.Globalization;
-using System.Text;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
 
@@ -192,6 +190,86 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     [Tooltip("Renderer asset used by Camera2D sources when the 2D compositor is active.")]
     internal string default_camera2d_renderer = "";
 
+    [SerializeField]
+    [Group("Target")]
+    [InspectorName("Render Scale")]
+    [InspectorOrder(10)]
+    [Range(0.1f, 4.0f)]
+    internal float render_scale = 1.0f;
+    [SerializeField]
+    [InspectorName("HDR Format")]
+    [InspectorOrder(11)]
+    internal AcaciaHdrRenderTargetFormat hdr_format = AcaciaHdrRenderTargetFormat.Rgba16Float;
+    [SerializeField]
+    [InspectorName("LDR Format")]
+    [InspectorOrder(12)]
+    internal AcaciaLdrRenderTargetFormat ldr_format = AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb;
+    [SerializeField]
+    [InspectorName("Depth Format")]
+    [InspectorOrder(13)]
+    internal AcaciaDepthRenderTargetFormat depth_format = AcaciaDepthRenderTargetFormat.Depth32Float;
+    [SerializeField]
+    [InspectorName("MSAA Samples")]
+    [InspectorOrder(14)]
+    internal int sample_count = 1;
+
+    public float RenderScale
+    {
+        get => render_scale;
+        set => render_scale = value;
+    }
+
+    public AcaciaHdrRenderTargetFormat HdrFormat
+    {
+        get => hdr_format;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            hdr_format = value;
+        }
+    }
+
+    public AcaciaLdrRenderTargetFormat LdrFormat
+    {
+        get => ldr_format;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ldr_format = value;
+        }
+    }
+
+    public AcaciaDepthRenderTargetFormat DepthFormat
+    {
+        get => depth_format;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            depth_format = value;
+        }
+    }
+
+    public int SampleCount
+    {
+        get => sample_count;
+        set
+        {
+            if (value is not (1 or 2 or 4 or 8))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "SampleCount must be 1, 2, 4, or 8.");
+            sample_count = value;
+        }
+    }
+
+    public AcaciaMsaaSampleCount MsaaSampleCount
+    {
+        get => (AcaciaMsaaSampleCount)sample_count;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            sample_count = (int)value;
+        }
+    }
+
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     public AssetRef<AcaciaRendererAsset3D> DefaultCameraRenderer3D
     {
@@ -229,6 +307,21 @@ public class AcaciaRenderPipelineAsset : AcaciaData
     public IReadOnlyList<AcaciaRenderPipelineDiagnostic> Validate()
     {
         var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        if (!float.IsFinite(render_scale) || render_scale <= 0.0f)
+        {
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP100",
+                "Render pipeline render_scale must be finite and greater than zero."));
+        }
+        if (sample_count is not (1 or 2 or 4 or 8))
+        {
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP100",
+                "Render pipeline sample_count must be 1, 2, 4, or 8."));
+        }
+
         if (string.IsNullOrWhiteSpace(default_camera3d_renderer)
             && string.IsNullOrWhiteSpace(default_camera2d_renderer))
         {

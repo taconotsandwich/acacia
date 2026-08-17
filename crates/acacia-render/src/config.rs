@@ -14,6 +14,7 @@ pub use catalog::{
     AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
 };
 pub use compiler::compile_authored_renderer;
+pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use merge::merge_pipeline_config_into;
 pub use registry::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
 pub use validation::{
@@ -41,13 +42,11 @@ pub struct PipelineConfig {
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]
-    pub render_target: RenderTargetConfig,
-    #[serde(default)]
     pub features: Vec<FeatureConfig>,
 }
 
-/// Native render target settings serialized by managed renderer assets.
-#[derive(Debug, Clone, Default, Deserialize)]
+/// Compiled render target settings owned by the project render pipeline.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct RenderTargetConfig {
     #[serde(default)]
@@ -118,7 +117,6 @@ mod tests {
         let config = PipelineConfig {
             asset_type: Some("AcaciaRendererAsset3D".into()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
             features: vec![
                 FeatureConfig {
                     id: "acacia::gbuffer".into(),
@@ -146,7 +144,6 @@ mod tests {
         let config = PipelineConfig {
             asset_type: Some("AcaciaRendererAsset2D".into()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
             features: vec![FeatureConfig {
                 id: "acacia::render2d".into(),
                 enabled: true,

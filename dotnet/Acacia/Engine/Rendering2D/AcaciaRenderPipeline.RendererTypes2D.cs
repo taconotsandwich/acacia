@@ -16,11 +16,9 @@ public sealed class AcaciaRendererAsset2D : AcaciaRendererAsset
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUi = true)
     {
-        var renderer = new AcaciaRendererAsset2D();
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRendererAsset2D),
-            ["render_target"] = renderer.RenderTargetSettings(),
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Render2D);

@@ -337,7 +337,6 @@ public abstract partial class AcaciaRendererAsset {
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = RendererAssetTypeName,
-            ["render_target"] = RenderTargetSettings(),
         };
         AddRendererSpecificConfig(config);
 
@@ -395,43 +394,5 @@ public abstract partial class AcaciaRendererAsset {
 
     public void ApplyToNative() =>
         AcaciaRenderPipeline.ApplyRenderer(this);
-
-    protected Dictionary<string, object> RenderTargetSettings() =>
-        new(StringComparer.Ordinal)
-        {
-            ["render_scale"] = render_scale,
-            ["hdr_format"] = ToConfigString(hdr_format),
-            ["ldr_format"] = ToConfigString(ldr_format),
-            ["depth_format"] = ToConfigString(depth_format),
-            ["sample_count"] = sample_count,
-        };
-
-    private static string ToConfigString(AcaciaHdrRenderTargetFormat format) =>
-        format switch
-        {
-            AcaciaHdrRenderTargetFormat.Rgba16Float => "rgba16_float",
-            AcaciaHdrRenderTargetFormat.Rgba32Float => "rgba32_float",
-            AcaciaHdrRenderTargetFormat.Rg11B10Ufloat => "rg11b10_ufloat",
-            _ => throw new InvalidOperationException($"Unsupported HDR render target format '{format}'."),
-        };
-
-    private static string ToConfigString(AcaciaLdrRenderTargetFormat format) =>
-        format switch
-        {
-            AcaciaLdrRenderTargetFormat.Rgba8UnormSrgb => "rgba8_unorm_srgb",
-            AcaciaLdrRenderTargetFormat.Bgra8UnormSrgb => "bgra8_unorm_srgb",
-            AcaciaLdrRenderTargetFormat.Rgba8Unorm => "rgba8_unorm",
-            AcaciaLdrRenderTargetFormat.Bgra8Unorm => "bgra8_unorm",
-            _ => throw new InvalidOperationException($"Unsupported LDR render target format '{format}'."),
-        };
-
-    private static string ToConfigString(AcaciaDepthRenderTargetFormat format) =>
-        format switch
-        {
-            AcaciaDepthRenderTargetFormat.Depth32Float => "depth32_float",
-            AcaciaDepthRenderTargetFormat.Depth24Plus => "depth24_plus",
-            AcaciaDepthRenderTargetFormat.Depth24PlusStencil8 => "depth24_plus_stencil8",
-            _ => throw new InvalidOperationException($"Unsupported depth render target format '{format}'."),
-        };
 
 }

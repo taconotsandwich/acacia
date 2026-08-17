@@ -126,7 +126,6 @@ mod tests {
     use super::*;
     use crate::graph::RenderGraph;
     use crate::FeatureConfig;
-    use crate::RenderTargetConfig;
 
     struct StubFeature {
         id: &'static str,
@@ -153,7 +152,6 @@ mod tests {
         PipelineConfig {
             asset_type: None,
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
             features,
         }
     }

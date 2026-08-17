@@ -212,19 +212,20 @@ public class RenderingApiValidationTests
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
         var renderer = new AcaciaRendererAsset3D();
+        var pipeline = new AcaciaRenderPipelineAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => renderer.RenderingPath = (AcaciaRendererPath)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
+            () => pipeline.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.LdrFormat = (AcaciaLdrRenderTargetFormat)255);
+            () => pipeline.LdrFormat = (AcaciaLdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.DepthFormat = (AcaciaDepthRenderTargetFormat)255);
+            () => pipeline.DepthFormat = (AcaciaDepthRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.SampleCount = 3);
+            () => pipeline.SampleCount = 3);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.MsaaSampleCount = (AcaciaMsaaSampleCount)16);
+            () => pipeline.MsaaSampleCount = (AcaciaMsaaSampleCount)16);
 
         (Type Type, string Namespace)[] movedTypes =
         {

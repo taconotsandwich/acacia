@@ -24,7 +24,6 @@ fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> PipelineConfi
     PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
-        render_target: crate::RenderTargetConfig::default(),
         features: features
             .into_iter()
             .map(|(id, enabled, settings)| crate::FeatureConfig {

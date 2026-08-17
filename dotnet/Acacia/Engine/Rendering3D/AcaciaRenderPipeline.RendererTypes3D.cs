@@ -86,12 +86,10 @@ public sealed class AcaciaRendererAsset3D : AcaciaRendererAsset
         AcaciaRendererPath renderingPath,
         bool includeUi)
     {
-        var renderer = new AcaciaRendererAsset3D { rendering_path = renderingPath };
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRendererAsset3D),
             ["rendering_path"] = (int)renderingPath,
-            ["render_target"] = renderer.RenderTargetSettings(),
         };
         var features = new List<object>();
 
