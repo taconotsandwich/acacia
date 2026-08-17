@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn tick_streaming_loads_tiles_within_radius() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         // Anchor inside tile (1, 1) — the central tile. A small radius keeps
@@ -31,7 +31,7 @@ fn tick_streaming_loads_tiles_within_radius() {
 #[test]
 fn tick_streaming_unloads_tiles_outside_radius() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     // Pre-load all 9 tiles from the same hand-built grid so the count is
     // deterministic regardless of Recast behaviour.
     let parent_mesh = build_grid_navmesh(48);
@@ -66,7 +66,7 @@ fn tick_streaming_unloads_tiles_outside_radius() {
 #[test]
 fn tick_streaming_respects_max_loaded_tiles() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     // Cover the full 3x3 grid: anchor at the centre with a large radius.
     tiled.set_streaming_policy(TileStreamingPolicy {
@@ -106,7 +106,7 @@ fn tick_streaming_respects_max_loaded_tiles() {
 #[test]
 fn tick_streaming_lru_eviction_order() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, 0));
+    let tiled = Arc::new(TiledNavMesh3D::new(TILE_SIZE, 0));
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     // First pass: load the full 3x3 grid.
     tiled.set_streaming_policy(TileStreamingPolicy {
@@ -126,7 +126,7 @@ fn tick_streaming_lru_eviction_order() {
 
     // Specifically touch tile (0, 1) via the query interface; that bumps
     // its LRU timestamp ahead of any tile we have not pathfound through.
-    let q = TiledNavMeshQuery::new(tiled.clone());
+    let q = TiledNavMeshQuery3D::new(tiled.clone());
     let _ = q.find_path(
         Vec3::new(4.0, 0.0, 24.0), // inside tile (0, 1)
         Vec3::new(6.0, 0.0, 24.5),
@@ -157,7 +157,7 @@ fn tick_streaming_lru_eviction_order() {
 fn tick_streaming_filesystem_source_handles_missing_file() {
     // Empty tempdir: every load will return TileSourceError::NotFound.
     let dir = tempfile::tempdir().expect("tempdir");
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(8.0, 0.0, 8.0),
@@ -175,7 +175,7 @@ fn tick_streaming_filesystem_source_handles_missing_file() {
 #[test]
 fn tick_streaming_idempotent_when_steady_state() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(24.0, 0.0, 24.0),
@@ -202,7 +202,7 @@ fn arc_dyn_tile_source_dispatches_through_trait_object() {
     let source: Arc<dyn TileSource> = Arc::new(CountingSource {
         counter: std::sync::Mutex::new(Vec::new()),
     });
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(source.clone());
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(24.0, 0.0, 24.0),
@@ -242,7 +242,7 @@ fn tick_streaming_handles_corrupt_bytes() {
     let bogus_path = dir.path().join("tile_0_0.atil");
     std::fs::write(&bogus_path, b"this is not atil, just junk bytes here").expect("write bogus");
 
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         // Anchor inside tile (0, 0) so it is the only in-range tile.

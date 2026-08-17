@@ -235,12 +235,12 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D'))">
     <Compile Remove="Navigation/NavMesh.cs" />
-    <Compile Remove="Navigation/NavMeshBuilder.cs" />
-    <Compile Remove="Navigation/NavMeshDebug.cs" />
+    <Compile Remove="Navigation/NavMeshBuilder3D.cs" />
+    <Compile Remove="Navigation/NavMeshDebug3D.cs" />
     <Compile Remove="Navigation/NavMeshHit.cs" />
     <Compile Remove="Navigation/NavigationGuards.cs" />
     <Compile Remove="Navigation/NavPath.cs" />
-    <Compile Remove="Navigation/TiledNavMesh.cs" />
+    <Compile Remove="Navigation/TiledNavMesh3D.cs" />
     <Compile Remove="TiledNavMeshTestHelpers.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">

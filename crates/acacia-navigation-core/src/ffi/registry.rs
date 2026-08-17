@@ -1,20 +1,20 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::tiled::{TiledNavMesh, TiledNavMeshQuery};
+use crate::tiled::{TiledNavMesh3D, TiledNavMeshQuery3D};
 use crate::{TileCoord, TileSource, TileStreamingPolicy};
 
 struct TiledEntry {
     /// The owning tiled navmesh. Tile load/unload mutations go through
-    /// [`TiledNavMesh`]'s interior locks; the `Arc` is stable across the
+    /// [`TiledNavMesh3D`]'s interior locks; the `Arc` is stable across the
     /// lifetime of the registry entry so other holders (e.g.
     /// [`crate::NavigationWorld::tiled_navmeshes`]) sharing the same `Arc`
     /// observe every mutation in place.
-    tiled: Arc<TiledNavMesh>,
+    tiled: Arc<TiledNavMesh3D>,
     /// Cached query engine over `tiled`. Reused across find_path calls; the
-    /// `Arc<TiledNavMesh>` it carries is the same one as the entry's, so
+    /// `Arc<TiledNavMesh3D>` it carries is the same one as the entry's, so
     /// tile-set updates take effect for the query without recreating it.
-    query: Arc<TiledNavMeshQuery>,
+    query: Arc<TiledNavMeshQuery3D>,
 }
 
 struct TiledRegistry {
@@ -44,9 +44,9 @@ fn lock_registry() -> std::sync::MutexGuard<'static, TiledRegistry> {
 }
 
 pub(super) fn insert_new_tiled(tile_size: f32, agent_type_id: u32) -> u64 {
-    let tiled = TiledNavMesh::new(tile_size, agent_type_id);
+    let tiled = TiledNavMesh3D::new(tile_size, agent_type_id);
     let arc = Arc::new(tiled);
-    let query = Arc::new(TiledNavMeshQuery::new(arc.clone()));
+    let query = Arc::new(TiledNavMeshQuery3D::new(arc.clone()));
     let mut reg = lock_registry();
     let id = reg.next_id;
     reg.next_id = reg.next_id.checked_add(1).unwrap_or(1);
@@ -59,12 +59,12 @@ pub(super) fn remove_tiled(handle: u64) {
     reg.entries.remove(&handle);
 }
 
-pub(super) fn tiled(handle: u64) -> Option<Arc<TiledNavMesh>> {
+pub(super) fn tiled(handle: u64) -> Option<Arc<TiledNavMesh3D>> {
     let reg = lock_registry();
     reg.entries.get(&handle).map(|entry| entry.tiled.clone())
 }
 
-pub(super) fn query(handle: u64) -> Option<Arc<TiledNavMeshQuery>> {
+pub(super) fn query(handle: u64) -> Option<Arc<TiledNavMeshQuery3D>> {
     let reg = lock_registry();
     reg.entries.get(&handle).map(|entry| entry.query.clone())
 }
@@ -72,9 +72,9 @@ pub(super) fn query(handle: u64) -> Option<Arc<TiledNavMeshQuery>> {
 pub(super) fn load_tile_from_bytes(handle: u64, bytes: &[u8]) -> Option<Result<TileCoord, ()>> {
     let reg = lock_registry();
     let entry = reg.entries.get(&handle)?;
-    // Mutate the shared TiledNavMesh in place via its interior lock. The
+    // Mutate the shared TiledNavMesh3D in place via its interior lock. The
     // generation counter advances on success, so every observer holding the
-    // same `Arc<TiledNavMesh>` (e.g. NavigationWorld::tiled_navmeshes) sees
+    // same `Arc<TiledNavMesh3D>` (e.g. NavigationWorld::tiled_navmeshes) sees
     // the new tile set on the next read.
     Some(entry.tiled.load_tile_from_bytes(bytes).map_err(|_| ()))
 }

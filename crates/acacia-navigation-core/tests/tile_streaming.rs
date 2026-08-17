@@ -1,10 +1,10 @@
 //! Integration tests for the async tile streaming subsystem
 //! ([`acacia_navigation_core::tiled_streaming`] + the streaming surface on
-//! [`acacia_navigation_core::TiledNavMesh`]).
+//! [`acacia_navigation_core::TiledNavMesh3D`]).
 //!
 //! Each test constructs a 3x3 grid of ATIL tile blobs on disk via the
 //! tile-aware bake pipeline, configures a [`FilesystemTileSource`] over the
-//! tempdir, and drives [`TiledNavMesh::tick_streaming`] under a real tokio
+//! tempdir, and drives [`TiledNavMesh3D::tick_streaming`] under a real tokio
 //! runtime. The tokio runtime is constructed inside each test (rather than
 //! shared) so the test set runs in parallel without contention; the
 //! navmesh's LRU ordering is a monotonic `u64` counter that does not depend
@@ -19,7 +19,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation_core::tiled::{
+    NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
+};
 use acacia_navigation_core::{
     write_tile, FilesystemTileSource, TileRetryPolicy, TileSource, TileSourceError,
     TileStreamingPolicy,
@@ -139,7 +141,7 @@ fn build_runtime() -> tokio::runtime::Runtime {
 /// futures live in.
 fn drive_until_idle(
     rt: &tokio::runtime::Runtime,
-    tiled: &TiledNavMesh,
+    tiled: &TiledNavMesh3D,
     max_ticks: usize,
 ) -> (u32, u32, u32, u32) {
     rt.block_on(async {

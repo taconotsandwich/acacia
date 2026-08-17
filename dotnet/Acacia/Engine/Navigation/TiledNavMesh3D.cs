@@ -15,7 +15,7 @@ namespace Acacia.Engine.Navigation;
 /// world-resident navmeshes), this is an isolated instance and must be
 /// <see cref="IDisposable">disposed</see> to release the native handle.
 /// </summary>
-public sealed class TiledNavMesh : IDisposable
+public sealed class TiledNavMesh3D : IDisposable
 {
     /// <summary>Initial path-waypoint buffer size. Doubled on truncation.</summary>
     private const uint InitialPathCapacity = 64;
@@ -34,14 +34,14 @@ public sealed class TiledNavMesh : IDisposable
     /// <exception cref="InvalidOperationException">
     /// The native allocator returned a zero handle.
     /// </exception>
-    public TiledNavMesh(float tileSize, uint agentTypeId)
+    public TiledNavMesh3D(float tileSize, uint agentTypeId)
     {
         NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
 
         ulong handle = NativeMethods.acacia_tiled_nav_create(tileSize, agentTypeId);
         if (handle == 0)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to allocate native TiledNavMesh"));
+                NativeErrors.Describe("Failed to allocate native TiledNavMesh3D"));
         _handle = handle;
     }
 
@@ -383,7 +383,7 @@ public sealed class TiledNavMesh : IDisposable
     }
 
     /// <summary>Defensive finalizer: never leak the native handle.</summary>
-    ~TiledNavMesh()
+    ~TiledNavMesh3D()
     {
         if (_handle != 0)
         {
@@ -396,7 +396,7 @@ public sealed class TiledNavMesh : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(TiledNavMesh));
+            throw new ObjectDisposedException(nameof(TiledNavMesh3D));
     }
 
     private static uint GrowCapacity(uint capacity)
@@ -421,7 +421,7 @@ internal static class NavigationErrorCodes
 }
 
 /// <summary>
-/// Counters returned by <see cref="TiledNavMesh.TickStreaming"/>. Mirrors
+/// Counters returned by <see cref="TiledNavMesh3D.TickStreaming"/>. Mirrors
 /// <c>acacia_navigation_core::StreamingTickResult</c>: tiles loaded, tiles
 /// unloaded, tiles still pending after the tick, tiles whose load failed
 /// (the source returned an error or the bytes did not decode), and the

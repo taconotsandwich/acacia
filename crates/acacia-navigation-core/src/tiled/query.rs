@@ -1,4 +1,4 @@
-impl TiledNavMeshInner {
+impl TiledNavMesh3DInner {
     fn rebuild_tile_bvh(&mut self) {
         let entries: Vec<(TileCoord, Vec3, Vec3)> = self
             .tiles
@@ -13,11 +13,11 @@ impl TiledNavMeshInner {
 // Cross-tile A* + funnel
 // =========================================================================
 
-/// Query engine over a [`TiledNavMesh`]. Mirrors the [`NavMeshQuery3D`] surface:
+/// Query engine over a [`TiledNavMesh3D`]. Mirrors the [`NavMeshQuery3D`] surface:
 /// path-find, sample-position, nearest-poly, and AABB queries. Multiple
-/// queries can run concurrently on a shared `Arc<TiledNavMesh>`.
-pub struct TiledNavMeshQuery {
-    tiled: Arc<TiledNavMesh>,
+/// queries can run concurrently on a shared `Arc<TiledNavMesh3D>`.
+pub struct TiledNavMeshQuery3D {
+    tiled: Arc<TiledNavMesh3D>,
     area_costs: [f32; MAX_AREAS],
 }
 
@@ -30,9 +30,9 @@ pub struct TiledPoly {
     pub poly: u32,
 }
 
-impl TiledNavMeshQuery {
+impl TiledNavMeshQuery3D {
     /// Construct a query engine over the given tiled navmesh.
-    pub fn new(tiled: Arc<TiledNavMesh>) -> Self {
+    pub fn new(tiled: Arc<TiledNavMesh3D>) -> Self {
         let mut area_costs = [1.0; MAX_AREAS];
         area_costs[crate::area::AREA_WALKABLE as usize] = crate::area::COST_WALKABLE;
         area_costs[crate::area::AREA_NOT_WALKABLE as usize] = crate::area::COST_NOT_WALKABLE;
@@ -59,7 +59,7 @@ impl TiledNavMeshQuery {
     }
 
     /// Underlying tiled navmesh.
-    pub fn tiled(&self) -> &Arc<TiledNavMesh> {
+    pub fn tiled(&self) -> &Arc<TiledNavMesh3D> {
         &self.tiled
     }
 
@@ -94,8 +94,8 @@ impl TiledNavMeshQuery {
     /// in unloaded territory.
     ///
     /// Every distinct tile the corridor passes through is reported as
-    /// recently-accessed to the [`TiledNavMesh`] streaming subsystem, so the
-    /// LRU eviction pass in [`TiledNavMesh::tick_streaming`] never drops a
+    /// recently-accessed to the [`TiledNavMesh3D`] streaming subsystem, so the
+    /// LRU eviction pass in [`TiledNavMesh3D::tick_streaming`] never drops a
     /// tile that an agent is actively traversing -- not just the start/goal
     /// endpoints, but every middle-of-corridor tile too. The bumps run in
     /// a single batched lock acquisition.

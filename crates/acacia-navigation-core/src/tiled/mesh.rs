@@ -10,9 +10,9 @@
 /// ## Interior mutability and the generation counter
 ///
 /// Mutating the tile set is done via `&self` (`load_tile`, `unload_tile`) and
-/// uses an interior [`RwLock`] so a single `Arc<TiledNavMesh>` can be shared
+/// uses an interior [`RwLock`] so a single `Arc<TiledNavMesh3D>` can be shared
 /// between holders (the FFI handle registry, [`crate::NavigationWorld`],
-/// outstanding [`TiledNavMeshQuery`] instances) and observe each other's
+/// outstanding [`TiledNavMeshQuery3D`] instances) and observe each other's
 /// mutations.
 ///
 /// A monotonic [`AtomicU64`] [`generation`](Self::generation) counter is
@@ -23,23 +23,23 @@
 /// pre-mutation tile set. The counter starts at `1`; `0` is reserved as the
 /// "never queried" sentinel agents use as their initial state.
 #[derive(Debug, Default)]
-pub struct TiledNavMesh {
+pub struct TiledNavMesh3D {
     tile_size: f32,
     agent_type_id: u32,
     /// Monotonic mutation counter. See struct-level docs.
     generation: AtomicU64,
-    inner: RwLock<TiledNavMeshInner>,
+    inner: RwLock<TiledNavMesh3DInner>,
     /// Streaming subsystem state. Held in its own `Mutex` so the
     /// [`tick_streaming`](Self::tick_streaming) write path does not contend
     /// with read-side queries holding `inner` for read.
     streaming: Mutex<StreamingState>,
 }
 
-/// Interior-mutable storage for [`TiledNavMesh`]. Guards the per-tile map and
-/// the global tile BVH so mutations through `&TiledNavMesh` can take a write
+/// Interior-mutable storage for [`TiledNavMesh3D`]. Guards the per-tile map and
+/// the global tile BVH so mutations through `&TiledNavMesh3D` can take a write
 /// lock while concurrent queries take a read lock.
 #[derive(Debug, Default)]
-struct TiledNavMeshInner {
+struct TiledNavMesh3DInner {
     tiles: BTreeMap<TileCoord, Arc<NavMeshTile3D>>,
     /// Global tile BVH. Built over the loaded tiles' world AABBs. The leaf
     /// payload is the tile coord encoded as the index in `tile_index_order`.
@@ -51,7 +51,7 @@ type CompletedTileLoad = (TileCoord, TileLoadResult);
 
 /// State backing the streaming subsystem. See
 /// [`crate::tiled_streaming`] for the public types and
-/// [`TiledNavMesh::tick_streaming`] for the driving routine.
+/// [`TiledNavMesh3D::tick_streaming`] for the driving routine.
 #[derive(Default)]
 struct StreamingState {
     /// LRU bookkeeping. Keyed by tile coord; the value is a monotonic
@@ -71,18 +71,18 @@ struct StreamingState {
     pending: HashMap<TileCoord, PendingLoad>,
     /// Receiver side of the completion channel. The sender half is cloned
     /// into each spawned load future; the receiver is drained on every
-    /// [`tick_streaming`](TiledNavMesh::tick_streaming) call via
+    /// [`tick_streaming`](TiledNavMesh3D::tick_streaming) call via
     /// `try_recv` so the tick is non-blocking.
     completed_rx: Option<UnboundedReceiver<CompletedTileLoad>>,
     /// Sender half kept alive alongside the receiver so an empty channel
     /// does not synthesize spurious `Closed` errors when no loads are in
     /// flight.
     completed_tx: Option<UnboundedSender<CompletedTileLoad>>,
-    /// Bytes source. `None` until [`TiledNavMesh::set_streaming_source`] is
+    /// Bytes source. `None` until [`TiledNavMesh3D::set_streaming_source`] is
     /// called.
     source: Option<Arc<dyn TileSource>>,
     /// Active streaming policy. `None` until
-    /// [`TiledNavMesh::set_streaming_policy`] is called.
+    /// [`TiledNavMesh3D::set_streaming_policy`] is called.
     policy: Option<TileStreamingPolicy>,
 }
 
@@ -121,14 +121,14 @@ impl std::fmt::Debug for StreamingState {
     }
 }
 
-impl TiledNavMesh {
+impl TiledNavMesh3D {
     /// Construct an empty tiled navmesh with the given uniform tile size.
     pub fn new(tile_size: f32, agent_type_id: u32) -> Self {
         Self {
             tile_size: tile_size.max(f32::MIN_POSITIVE),
             agent_type_id,
             generation: AtomicU64::new(1),
-            inner: RwLock::new(TiledNavMeshInner::default()),
+            inner: RwLock::new(TiledNavMesh3DInner::default()),
             streaming: Mutex::new(StreamingState::default()),
         }
     }
@@ -593,14 +593,14 @@ impl TiledNavMesh {
         }
     }
 
-    fn inner_read(&self) -> std::sync::RwLockReadGuard<'_, TiledNavMeshInner> {
+    fn inner_read(&self) -> std::sync::RwLockReadGuard<'_, TiledNavMesh3DInner> {
         match self.inner.read() {
             Ok(g) => g,
             Err(poison) => poison.into_inner(),
         }
     }
 
-    fn inner_write(&self) -> std::sync::RwLockWriteGuard<'_, TiledNavMeshInner> {
+    fn inner_write(&self) -> std::sync::RwLockWriteGuard<'_, TiledNavMesh3DInner> {
         match self.inner.write() {
             Ok(g) => g,
             Err(poison) => poison.into_inner(),

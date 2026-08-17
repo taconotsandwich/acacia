@@ -1,6 +1,6 @@
 //! The navigation domain's C ABI surface.
 //!
-//! Minimal FFI for [`crate::TiledNavMesh`]. Exposes the small surface needed
+//! Minimal FFI for [`crate::TiledNavMesh3D`]. Exposes the small surface needed
 //! for a script-side host to drive a tiled navmesh: create a container, stream
 //! tile blobs in/out, pathfind across the loaded set, and register the
 //! container with the world's [`crate::NavigationWorld`] so dimension-owned
@@ -10,13 +10,13 @@
 //! by an opaque `u64` handle so the C# side can hold a single integer
 //! reference. The registry uses a [`std::sync::Mutex`] for thread safety;
 //! lookups are short-lived so contention is negligible. Each entry owns an
-//! `Arc<TiledNavMeshQuery>` so finds are cheap and lock-free outside the
+//! `Arc<TiledNavMeshQuery3D>` so finds are cheap and lock-free outside the
 //! registry boundary.
 //!
 //! Registration with the engine's [`crate::NavigationWorld`] shares the same
-//! `Arc<TiledNavMesh>` as the handle registry, so tile load/unload events
+//! `Arc<TiledNavMesh3D>` as the handle registry, so tile load/unload events
 //! on either side are visible to ECS agents without re-registration. The
-//! [`crate::TiledNavMesh`] generation counter drives per-agent path
+//! [`crate::TiledNavMesh3D`] generation counter drives per-agent path
 //! invalidation.
 //!
 //! The table at the bottom of this module is what keeps the symbols alive
@@ -25,7 +25,7 @@
 /// The status code for an argument the entry point cannot act on.
 ///
 /// These codes are the managed contract, mirrored in
-/// `dotnet/Acacia/Engine/TiledNavMesh.cs`, so they are public rather than
+/// `dotnet/Acacia/Engine/TiledNavMesh3D.cs`, so they are public rather than
 /// private to the modules that return them.
 pub const ERROR_INVALID_ARG: i32 = -2;
 /// The status code for a handle that names no live registry entry.

@@ -132,7 +132,7 @@ public class NavMeshTests
         Assert.NotNull(neutral.GetMethod("SetAreaCost", new[] { typeof(int), typeof(int), typeof(float) }));
         Assert.NotNull(neutral.GetMethod("GetAreaCost", new[] { typeof(int) }));
         Assert.NotNull(neutral.GetMethod("GetAreaCost", new[] { typeof(int), typeof(int) }));
-        Assert.NotNull(neutral.GetMethod("BakeTiled"));
+        Assert.Null(neutral.GetMethod("BakeTiled"));
         Assert.NotNull(neutral.GetProperty("DefaultBakeSettings"));
         Assert.Null(neutral.GetMethod("FindPath"));
         Assert.Null(neutral.GetMethod("FindPathAsync"));
@@ -146,6 +146,7 @@ public class NavMeshTests
         Assert.NotNull(three.GetMethod("SamplePosition"));
         Assert.NotNull(three.GetMethod("IsReachable"));
         Assert.NotNull(three.GetMethod("Raycast"));
+        Assert.NotNull(three.GetMethod("BakeTiled"));
         Assert.Null(three.GetMethod("SetAreaCost", new[] { typeof(int), typeof(float) }));
         Assert.Null(three.GetMethod("GetAreaCost", new[] { typeof(int) }));
 
@@ -161,15 +162,15 @@ public class NavMeshTests
         (Type Type, string Namespace)[] movedTypes =
         {
             (typeof(NavMesh), "Acacia.Engine.Navigation"),
-            (typeof(NavMeshBuilder), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshBuilder3D), "Acacia.Engine.Navigation"),
             (typeof(NavDebugFlags), "Acacia.Engine.Navigation"),
-            (typeof(NavMeshStats), "Acacia.Engine.Navigation"),
-            (typeof(NavMeshDebug), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshStats3D), "Acacia.Engine.Navigation"),
+            (typeof(NavMeshDebug3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit3D), "Acacia.Engine.Navigation"),
             (typeof(NavMeshHit2D), "Acacia.Engine.Navigation"),
             (typeof(NavPath3D), "Acacia.Engine.Navigation"),
             (typeof(NavPath2D), "Acacia.Engine.Navigation"),
-            (typeof(TiledNavMesh), "Acacia.Engine.Navigation"),
+            (typeof(TiledNavMesh3D), "Acacia.Engine.Navigation"),
             (typeof(StreamingTickResult), "Acacia.Engine.Navigation"),
             (typeof(TileRetryPolicy), "Acacia.Engine.Navigation"),
             (typeof(NavMesh2D), "Acacia.Engine.Navigation2D"),

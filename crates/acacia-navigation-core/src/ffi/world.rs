@@ -7,7 +7,7 @@ use crate::NavigationWorld;
 /// Register the tiled navmesh identified by `handle` with the world's
 /// [`NavigationWorld`] so spawned dimension-owned agents of
 /// `agent_type_id` pathfind against it. The handle registry and the
-/// navigation world share the same `Arc<TiledNavMesh>`, so tile load/unload
+/// navigation world share the same `Arc<TiledNavMesh3D>`, so tile load/unload
 /// events made through the FFI are visible to ECS agents on the next tick.
 ///
 /// Returns `true` on success, `false` if the handle is invalid or no

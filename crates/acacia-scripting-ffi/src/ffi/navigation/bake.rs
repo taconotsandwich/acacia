@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
-use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput};
+use acacia_navigation_core::bake::{NavMeshBakeSettings, TiledBakeOutput3D};
 use acacia_navigation_core::TileCoord;
 
 use super::{ERROR_INVALID_ARG, TRUNCATED};
@@ -92,7 +92,7 @@ fn lock_bake_tiled_registry() -> std::sync::MutexGuard<'static, BakeTiledRegistr
     }
 }
 
-fn insert_bake_tiled_output(output: TiledBakeOutput) -> u64 {
+fn insert_bake_tiled_output(output: TiledBakeOutput3D) -> u64 {
     let mut tiles: Vec<(TileCoord, Vec<u8>)> = output.tiles.into_iter().collect();
     // Stable iteration order: ascending by (x, z) so script callers see
     // deterministic indices regardless of the underlying HashMap.
@@ -109,7 +109,7 @@ fn insert_bake_tiled_output(output: TiledBakeOutput) -> u64 {
 /// same registry so the existing `_count` / `_get_tile` / `_copy_bytes` /
 /// `_destroy` exports work uniformly regardless of whether the iterator
 /// handle came from the flat bake export or the builder bake export.
-pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput) -> u64 {
+pub(crate) fn insert_bake_tiled_output_for_builder(output: TiledBakeOutput3D) -> u64 {
     insert_bake_tiled_output(output)
 }
 

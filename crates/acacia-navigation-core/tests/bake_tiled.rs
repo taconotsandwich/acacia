@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use acacia_navigation_core::bake::{
     BakeAreaModifier, BakeError, BakeObstacle, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-    TiledBakeOutput,
+    TiledBakeOutput3D,
 };
 use acacia_navigation_core::obstacle::ObstacleShape3D;
 use acacia_navigation_core::off_mesh_link::OffMeshLink;
 use acacia_navigation_core::query::NavMeshQuery3D;
 use acacia_navigation_core::tiled::{
-    read_tile, write_tile, NavMeshTile3D, TileCoord, TiledNavMesh, TiledNavMeshQuery,
+    read_tile, write_tile, NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
     PORTAL_EDGE_EPS,
 };
 use acacia_navigation_core::{AgentType, AreaModifierShape};
@@ -64,7 +64,7 @@ fn bake_tiled_emits_tiles_for_full_aabb() {
     let builder = build_builder_with_flat_surface(64.0);
     let agent = AgentType::default();
     let settings = default_bake_settings();
-    let output: TiledBakeOutput = builder
+    let output: TiledBakeOutput3D = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
 
@@ -234,7 +234,7 @@ fn bake_tiled_equals_manual_split() {
     }
 }
 
-/// Round-trip: bake tiled, load all tiles into a `TiledNavMesh`, find a path
+/// Round-trip: bake tiled, load all tiles into a `TiledNavMesh3D`, find a path
 /// across the tile set, and compare against the full-mesh path. The path
 /// total length must agree to within funnel-smoothing tolerance.
 #[test]
@@ -249,13 +249,13 @@ fn bake_tiled_load_then_pathfind_matches_full_mesh() {
     let output = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("tiled bake");
-    let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
+    let tiled = Arc::new(TiledNavMesh3D::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         tiled
             .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh");
+            .expect("tile must load into TiledNavMesh3D");
     }
-    let tiled_query = TiledNavMeshQuery::new(tiled);
+    let tiled_query = TiledNavMeshQuery3D::new(tiled);
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
@@ -299,13 +299,13 @@ fn bake_tiled_obstacle_at_tile_seam_allows_diagonal_path() {
     let output = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("bake_tiled should succeed");
-    let tiled = Arc::new(TiledNavMesh::new(output.tile_size, agent.id));
+    let tiled = Arc::new(TiledNavMesh3D::new(output.tile_size, agent.id));
     for bytes in output.tiles.values() {
         tiled
             .load_tile_from_bytes(bytes)
-            .expect("tile must load into TiledNavMesh");
+            .expect("tile must load into TiledNavMesh3D");
     }
-    let query = TiledNavMeshQuery::new(tiled);
+    let query = TiledNavMeshQuery3D::new(tiled);
 
     let start = Vec3::new(2.0, 0.0, 2.0);
     let goal = Vec3::new(60.0, 0.0, 60.0);
@@ -438,7 +438,7 @@ fn bake_tiled_with_obstacle_splits_polygons_consistently() {
     // Tiled bake must produce the same total polygon count as the full
     // bake. (`from_navmesh` is a strict centroid partition, so each poly
     // ends up in exactly one tile.)
-    let output: TiledBakeOutput = builder
+    let output: TiledBakeOutput3D = builder
         .bake_tiled(32.0, &agent, &settings)
         .expect("tiled bake");
     let mut tiled_polys = 0usize;

@@ -525,7 +525,7 @@ params = [
 doc = "Release the iterator slab entry identified by `handle`. Returns true when an entry was removed."
 
 # ---------------------------------------------------------------------------
-# NavMeshBuilder FFI. Lets C# callers stage non-trivial bake input
+# NavMeshBuilder3D FFI. Lets C# callers stage non-trivial bake input
 # (multiple surfaces, obstacles, area modifiers, off-mesh links) before
 # driving bake_tiled. Builder handles are tracked in their own registry;
 # bake_tiled returns an iterator handle compatible with the
@@ -536,7 +536,7 @@ doc = "Release the iterator slab entry identified by `handle`. Returns true when
 name = "acacia_nav_builder_create"
 returns = "u64"
 params = []
-doc = "Allocate a fresh empty NavMeshBuilder and return its non-zero handle."
+doc = "Allocate a fresh empty NavMeshBuilder3D and return its non-zero handle."
 
 [[functions]]
 name = "acacia_nav_builder_destroy"

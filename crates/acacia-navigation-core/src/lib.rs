@@ -35,7 +35,7 @@ pub use area::{
 pub use bake::{
     rebake_region, Aabb3D, AreaModifierShape, BakeAreaModifier, BakeError, BakeHandle,
     BakeObstacle, BakeProgress, BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings,
-    NavMeshBuilder3D, TiledBakeOutput,
+    NavMeshBuilder3D, TiledBakeOutput3D,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
@@ -64,7 +64,7 @@ pub use systems::{
 };
 pub use tiled::{
     read_tile, write_tile, NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal,
-    TiledNavMesh, TiledNavMeshQuery, TiledPoly,
+    TiledNavMesh3D, TiledNavMeshQuery3D, TiledPoly,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

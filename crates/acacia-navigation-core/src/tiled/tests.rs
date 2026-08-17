@@ -16,14 +16,14 @@ mod tests {
 
     #[test]
     fn empty_tiled_navmesh_has_no_loaded_tiles() {
-        let tiled = TiledNavMesh::new(10.0, 0);
+        let tiled = TiledNavMesh3D::new(10.0, 0);
         assert_eq!(tiled.loaded_tile_count(), 0);
         assert!(tiled.bounds().is_none());
     }
 
     #[test]
     fn load_unload_changes_query_set() {
-        let tiled = TiledNavMesh::new(10.0, 0);
+        let tiled = TiledNavMesh3D::new(10.0, 0);
         let coord = TileCoord::new(0, 0);
         let tile = NavMeshTile3D::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
         tiled.load_tile(coord, tile);
@@ -35,9 +35,9 @@ mod tests {
 
     #[test]
     fn load_and_unload_advance_generation() {
-        let tiled = TiledNavMesh::new(10.0, 0);
+        let tiled = TiledNavMesh3D::new(10.0, 0);
         let gen0 = tiled.generation();
-        assert!(gen0 >= 1, "fresh TiledNavMesh starts with generation >= 1");
+        assert!(gen0 >= 1, "fresh TiledNavMesh3D starts with generation >= 1");
         let coord = TileCoord::new(0, 0);
         let tile = NavMeshTile3D::empty(coord, (Vec3::ZERO, Vec3::new(10.0, 0.0, 10.0)));
         tiled.load_tile(coord, tile);

@@ -30,10 +30,10 @@ public enum NavDebugFlags : uint
 
 /// <summary>
 /// Bake-time statistics for a loaded navmesh, returned by
-/// <see cref="NavMeshDebug.GetStats"/>. Used by the editor's Navigation
+/// <see cref="NavMeshDebug3D.GetStats"/>. Used by the editor's Navigation
 /// window to display vertex / polygon counts and a memory estimate.
 /// </summary>
-public readonly struct NavMeshStats
+public readonly struct NavMeshStats3D
 {
     /// <summary>Approximate in-memory size of the navmesh in bytes.</summary>
     public readonly ulong EstimatedBytes;
@@ -53,7 +53,7 @@ public readonly struct NavMeshStats
     /// <summary>Axis-aligned maximum corner of the navmesh's bounds.</summary>
     public readonly Vector3 BoundsMax;
 
-    internal NavMeshStats(
+    internal NavMeshStats3D(
         ulong estimatedBytes,
         uint vertexCount,
         uint polygonCount,
@@ -76,7 +76,7 @@ public readonly struct NavMeshStats
 /// in flux -- this class lets the future editor wire the overlay through
 /// the same FFI surface that gameplay code uses.
 /// </summary>
-public static class NavMeshDebug
+public static class NavMeshDebug3D
 {
     private static bool _enabled;
     private static NavDebugFlags _flags = NavDebugFlags.WalkablePolygons | NavDebugFlags.PolygonEdges;
@@ -217,7 +217,7 @@ public static class NavMeshDebug
     /// <paramref name="agentTypeId"/>. Returns <c>null</c> when no
     /// navmesh is loaded for that agent type.
     /// </summary>
-    public static NavMeshStats? GetStats(int agentTypeId)
+    public static NavMeshStats3D? GetStats(int agentTypeId)
     {
         unsafe
         {
@@ -229,7 +229,7 @@ public static class NavMeshDebug
             {
                 return null;
             }
-            return new NavMeshStats(
+            return new NavMeshStats3D(
                 stats.EstimatedBytes,
                 stats.VertexCount,
                 stats.PolygonCount,

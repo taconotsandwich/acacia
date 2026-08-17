@@ -182,14 +182,14 @@ pub enum BakeError {
 /// The wrap-and-split bake pipeline first bakes the full mesh via the
 /// existing pipeline, then partitions the result into tile-sized fragments
 /// (via [`NavMeshTile3D::from_navmesh`]) and serializes each fragment to ATIL
-/// bytes that any [`crate::tiled::TiledNavMesh::load_tile_from_bytes`] caller
+/// bytes that any [`crate::tiled::TiledNavMesh3D::load_tile_from_bytes`] caller
 /// can consume directly. Empty tiles (no polygons after partition) are
 /// elided so callers don't have to filter them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct TiledBakeOutput {
+pub struct TiledBakeOutput3D {
     /// Per-tile ATIL bytes, addressable by [`TileCoord`]. Each blob is a
     /// standalone tile envelope that can be loaded into a
-    /// [`crate::tiled::TiledNavMesh`] of the same `tile_size`.
+    /// [`crate::tiled::TiledNavMesh3D`] of the same `tile_size`.
     pub tiles: std::collections::HashMap<crate::tiled::TileCoord, Vec<u8>>,
     /// Uniform tile size (world units) used to partition the mesh.
     pub tile_size: f32,
@@ -506,7 +506,7 @@ impl NavMeshBuilder3D {
         tile_size: f32,
         agent_type: &AgentType,
         settings: &NavMeshBakeSettings,
-    ) -> Result<TiledBakeOutput, BakeError> {
+    ) -> Result<TiledBakeOutput3D, BakeError> {
         use crate::pathfind::astar::polygon_centroid;
         use crate::tiled::{write_tile, NavMeshTile3D, TileCoord};
         if !tile_size.is_finite() || tile_size <= 0.0 {
@@ -519,7 +519,7 @@ impl NavMeshBuilder3D {
         // navmesh; any DegenerateInput / NoGeometry errors bubble up.
         let full_mesh = self.bake(agent_type, settings)?;
 
-        let mut out = TiledBakeOutput {
+        let mut out = TiledBakeOutput3D {
             tiles: std::collections::HashMap::new(),
             tile_size,
         };

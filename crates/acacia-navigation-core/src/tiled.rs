@@ -1,6 +1,6 @@
 //! Tiled navmesh streaming. Splits a single navmesh into a grid of
 //! self-contained [`NavMeshTile3D`] blobs keyed by [`TileCoord`], plus a
-//! container [`TiledNavMesh`] that knits them back together for cross-tile
+//! container [`TiledNavMesh3D`] that knits them back together for cross-tile
 //! queries.
 //!
 //! ## Why tiled?
@@ -18,7 +18,7 @@
 //! This is v1 of tiled streaming. It introduces the data model and the cross-
 //! tile query path; it deliberately stops short of:
 //!
-//! * **Streaming policy.** [`TiledNavMesh::load_tile`] is synchronous and
+//! * **Streaming policy.** [`TiledNavMesh3D::load_tile`] is synchronous and
 //!   takes a fully-deserialized tile. LRU eviction, distance-based prefetch,
 //!   and async loading are downstream concerns.
 //! * **Tile-aware baking.** Production tile baking is a follow-up. For
@@ -28,7 +28,7 @@
 //!   shared tiled query API.
 //!
 //! Single-mesh behavior is untouched: [`NavMesh3D`] and [`NavMeshQuery3D`]
-//! continue to be the primary API. [`TiledNavMesh`] is a peer type rather
+//! continue to be the primary API. [`TiledNavMesh3D`] is a peer type rather
 //! than a replacement.
 //!
 //! ## Tile addressing

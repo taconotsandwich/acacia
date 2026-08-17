@@ -1,20 +1,21 @@
 #nullable enable
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Navigation3D;
 
 namespace Acacia.Engine.Navigation;
 
 /// <summary>
-/// Handle-owning wrapper over a native <c>NavMeshBuilder</c>. Lets C# callers
+/// Handle-owning wrapper over a native <c>NavMeshBuilder3D</c>. Lets C# callers
 /// stage non-trivial bake input (multiple surfaces, obstacles, area
 /// modifiers, off-mesh links) and then drive a tiled bake through
-/// <see cref="NavMesh.BakeTiled(NavMeshBuilder, FfiNavMeshBakeSettings, float, uint)"/>.
+/// <see cref="NavMesh3D.BakeTiled(NavMeshBuilder3D, FfiNavMeshBakeSettings, float, uint)"/>.
 ///
-/// Mirrors <see cref="TiledNavMesh"/> in shape: opaque non-zero handle held
+/// Mirrors <see cref="TiledNavMesh3D"/> in shape: opaque non-zero handle held
 /// for the lifetime of the instance, <see cref="IDisposable"/> releases the
 /// native registry entry. Disposing twice is safe.
 /// </summary>
-public sealed class NavMeshBuilder : IDisposable
+public sealed class NavMeshBuilder3D : IDisposable
 {
     private const byte AreaInheritNative = 0xFF;
 
@@ -22,7 +23,7 @@ public sealed class NavMeshBuilder : IDisposable
     private bool _disposed;
 
     /// <summary>Native handle. Internal so the static
-    /// <see cref="NavMesh.BakeTiled(NavMeshBuilder, FfiNavMeshBakeSettings, float, uint)"/>
+    /// <see cref="NavMesh3D.BakeTiled(NavMeshBuilder3D, FfiNavMeshBakeSettings, float, uint)"/>
     /// overload can route the bake call through this builder without exposing the
     /// pointer to user code.</summary>
     internal ulong Handle => _handle;
@@ -33,12 +34,12 @@ public sealed class NavMeshBuilder : IDisposable
     /// <exception cref="InvalidOperationException">
     /// The native allocator returned a zero handle.
     /// </exception>
-    public NavMeshBuilder()
+    public NavMeshBuilder3D()
     {
         ulong handle = NativeMethods.acacia_nav_builder_create();
         if (handle == 0)
             throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to allocate native NavMeshBuilder"));
+                NativeErrors.Describe("Failed to allocate native NavMeshBuilder3D"));
         _handle = handle;
     }
 
@@ -233,7 +234,7 @@ public sealed class NavMeshBuilder : IDisposable
     }
 
     /// <summary>Defensive finalizer: never leak the native handle.</summary>
-    ~NavMeshBuilder()
+    ~NavMeshBuilder3D()
     {
         if (_handle != 0)
         {
@@ -246,7 +247,7 @@ public sealed class NavMeshBuilder : IDisposable
     private void ThrowIfDisposed()
     {
         if (_disposed)
-            throw new ObjectDisposedException(nameof(NavMeshBuilder));
+            throw new ObjectDisposedException(nameof(NavMeshBuilder3D));
     }
 
     private static Vec3 ToVec3(Vector3 v) => new() { X = v.X, Y = v.Y, Z = v.Z };

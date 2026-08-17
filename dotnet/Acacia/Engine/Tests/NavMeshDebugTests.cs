@@ -38,7 +38,7 @@ public class NavMeshDebugTests
     [Fact]
     public void NavMeshStats_Constructor_Roundtrip()
     {
-        var stats = new NavMeshStats(
+        var stats = new NavMeshStats3D(
             estimatedBytes: 1024,
             vertexCount: 10,
             polygonCount: 4,
@@ -76,7 +76,7 @@ public class NavMeshDebugTests
     {
         // Reflect over the API surface to lock the public shape without
         // invoking any native calls.
-        var t = typeof(NavMeshDebug);
+        var t = typeof(NavMeshDebug3D);
         Assert.NotNull(t.GetProperty("Enabled"));
         Assert.NotNull(t.GetProperty("Flags"));
         Assert.NotNull(t.GetProperty("OverlayAlpha"));

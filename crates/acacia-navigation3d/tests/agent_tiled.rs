@@ -9,7 +9,7 @@ use acacia_app::{App, Time};
 use acacia_ecs::{FixedTimestep, GlobalTransform3D, LocalTransform3D};
 use acacia_navigation3d::area::AREA_WALKABLE;
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon};
-use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh};
+use acacia_navigation3d::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh3D};
 use acacia_navigation3d::{NavBvh, NavMeshAgent3D, NavigationPlugin3D, NavigationWorld};
 use glam::{Quat, Vec3};
 
@@ -78,10 +78,15 @@ fn build_quad_grid(width: usize, depth: usize) -> NavMesh3D {
 /// Build a tiled navmesh by carving `cols x rows` 10x10 tiles out of a
 /// shared parent grid. Each tile is `tile_size` world units; the parent grid
 /// is sized so all tiles align cleanly on integer cell boundaries.
-fn build_tile_strip(cols: i32, rows: i32, tile_size: f32, agent_type_id: u32) -> Arc<TiledNavMesh> {
+fn build_tile_strip(
+    cols: i32,
+    rows: i32,
+    tile_size: f32,
+    agent_type_id: u32,
+) -> Arc<TiledNavMesh3D> {
     let cells = (tile_size as usize) * (cols.max(rows) as usize);
     let parent = build_quad_grid(cells, cells);
-    let tiled = Arc::new(TiledNavMesh::new(tile_size, agent_type_id));
+    let tiled = Arc::new(TiledNavMesh3D::new(tile_size, agent_type_id));
     for z in 0..rows {
         for x in 0..cols {
             let coord = TileCoord::new(x, z);

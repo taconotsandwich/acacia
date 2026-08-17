@@ -2,7 +2,7 @@ use super::*;
 
 // ---------------------------------------------------------------------------
 // Concurrent-tick test: many threads calling tick_streaming on the same
-// Arc<TiledNavMesh>. The streaming mutex serializes the work; we assert
+// Arc<TiledNavMesh3D>. The streaming mutex serializes the work; we assert
 // no panics, no deadlock, and a consistent final state.
 // ---------------------------------------------------------------------------
 
@@ -11,7 +11,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
     use std::sync::Barrier;
 
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = Arc::new(TiledNavMesh::new(TILE_SIZE, 0));
+    let tiled = Arc::new(TiledNavMesh3D::new(TILE_SIZE, 0));
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         // Anchor in the centre with a radius wide enough to cover the
@@ -60,7 +60,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
 
     // Reference run (single-threaded) on a fresh navmesh with the same
     // policy. Both runs should converge on the same loaded tile set.
-    let reference = TiledNavMesh::new(TILE_SIZE, 0);
+    let reference = TiledNavMesh3D::new(TILE_SIZE, 0);
     reference.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     reference.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(24.0, 0.0, 24.0),
@@ -88,7 +88,7 @@ fn tick_streaming_concurrent_ticks_serialize() {
 #[test]
 fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     // 9 in-range tiles, budget of 4 -> excess_in_range == 5.
     tiled.set_streaming_policy(TileStreamingPolicy {
@@ -119,7 +119,7 @@ fn tick_streaming_reports_excess_in_range_when_budget_too_small() {
 #[test]
 fn tick_streaming_reports_zero_excess_in_range_when_budget_fits() {
     let dir = write_grid_tiles_to_tempdir();
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(Arc::new(FilesystemTileSource::new(dir.path())));
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(24.0, 0.0, 24.0),
@@ -183,7 +183,7 @@ fn tick_streaming_retries_transient_failures_until_success() {
         fail_first_n: 2, // 2 failures then success
         attempts: std::sync::Mutex::new(std::collections::HashMap::new()),
     });
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(flaky.clone());
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(8.0, 0.0, 8.0),
@@ -218,7 +218,7 @@ fn tick_streaming_gives_up_after_max_retries() {
     let always_fail = Arc::new(CountingSource {
         counter: std::sync::Mutex::new(Vec::new()),
     });
-    let tiled = TiledNavMesh::new(TILE_SIZE, 0);
+    let tiled = TiledNavMesh3D::new(TILE_SIZE, 0);
     tiled.set_streaming_source(always_fail.clone());
     tiled.set_streaming_policy(TileStreamingPolicy {
         anchor: Vec3::new(8.0, 0.0, 8.0),

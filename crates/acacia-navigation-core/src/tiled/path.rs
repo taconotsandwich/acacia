@@ -9,7 +9,7 @@ struct CrossTileCorridor {
 /// by edge endpoints within [`PORTAL_EDGE_EPS`]. Returns `None` when the
 /// neighbor tile is not loaded or no matching edge is found (the latter is
 /// a partition consistency error).
-fn resolve_portal_destination(tiled: &TiledNavMesh, portal: &TilePortal) -> Option<u32> {
+fn resolve_portal_destination(tiled: &TiledNavMesh3D, portal: &TilePortal) -> Option<u32> {
     let neighbor = tiled.tile(portal.to_tile)?;
     let polygons = neighbor.mesh.polygons();
     let vertices = neighbor.mesh.vertices();
@@ -55,7 +55,7 @@ fn vec3_close(a: Vec3, b: Vec3) -> bool {
 /// tile is loaded. Returns `None` when both endpoints are not reachable
 /// across the loaded set.
 fn cross_tile_corridor(
-    tiled: &TiledNavMesh,
+    tiled: &TiledNavMesh3D,
     area_costs: &[f32; MAX_AREAS],
     start: TiledPoly,
     start_pos: Vec3,
@@ -270,7 +270,7 @@ fn reconstruct_cross_tile(
 /// the resulting portal list using the same SSFA loop as the single-mesh
 /// path.
 fn smooth_cross_tile_corridor(
-    tiled: &TiledNavMesh,
+    tiled: &TiledNavMesh3D,
     corridor: &CrossTileCorridor,
     start: Vec3,
     goal: Vec3,
@@ -310,7 +310,7 @@ struct PortalSegment {
 }
 
 fn build_cross_tile_portals(
-    tiled: &TiledNavMesh,
+    tiled: &TiledNavMesh3D,
     corridor: &CrossTileCorridor,
     start: Vec3,
 ) -> Option<Vec<PortalSegment>> {
@@ -363,7 +363,7 @@ fn build_cross_tile_portals(
     Some(portals)
 }
 
-fn next_centroid_for_orientation(tiled: &TiledNavMesh, p: TiledPoly) -> Option<Vec3> {
+fn next_centroid_for_orientation(tiled: &TiledNavMesh3D, p: TiledPoly) -> Option<Vec3> {
     let tile = tiled.tile(p.tile)?;
     let c = polygon_centroid(&tile.mesh, p.poly);
     if c == Vec3::ZERO && tile.mesh.polygons().get(p.poly as usize).is_none() {

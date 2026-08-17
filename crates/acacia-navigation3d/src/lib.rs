@@ -22,7 +22,7 @@ pub use area::{
 pub use bake::{
     rebake_region, Aabb3D, BakeAreaModifier, BakeError, BakeHandle, BakeObstacle, BakeProgress,
     BakeProgressCallback, BakeStage, BakeSurface, NavMeshBakeSettings, NavMeshBuilder3D,
-    TiledBakeOutput,
+    TiledBakeOutput3D,
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{
@@ -56,7 +56,7 @@ pub use serialize::{
 pub use systems::{nav_debug_draw, nav_mesh_agent_system, nav_mesh_obstacle_system, rvo_system};
 pub use tiled::{
     read_tile, write_tile, NavMeshTile3D, TileCoord, TileDeserializeError, TilePortal,
-    TiledNavMesh, TiledNavMeshQuery, TiledPoly,
+    TiledNavMesh3D, TiledNavMeshQuery3D, TiledPoly,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use tiled_streaming::FilesystemTileSource;

@@ -12301,7 +12301,7 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-    /// <summary>Allocate a fresh empty NavMeshBuilder and return its non-zero handle.</summary>
+    /// <summary>Allocate a fresh empty NavMeshBuilder3D and return its non-zero handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial ulong acacia_nav_builder_create_native();

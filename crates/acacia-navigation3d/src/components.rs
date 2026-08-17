@@ -91,10 +91,10 @@ pub struct NavMeshAgent3D {
     #[serde(skip)]
     pub(crate) path_generation: u32,
     /// Tiled-navmesh generation observed when the agent's cached `path` was
-    /// computed. Only meaningful when a [`crate::TiledNavMesh`] is registered
+    /// computed. Only meaningful when a [`crate::TiledNavMesh3D`] is registered
     /// for this agent's type; ignored otherwise. Starts at `0` (the "never
     /// queried" sentinel) and advances to match
-    /// [`crate::TiledNavMesh::generation`] on each successful re-plan. A
+    /// [`crate::TiledNavMesh3D::generation`] on each successful re-plan. A
     /// mismatch on a subsequent tick (tile loaded/unloaded during traversal)
     /// invalidates the cached path so the next tick recomputes it.
     #[serde(skip)]
@@ -219,7 +219,7 @@ impl NavMeshAgent3D {
 
     /// Tiled-navmesh generation observed when this agent's cached path was
     /// last computed against a registered tiled navmesh. Compared against
-    /// [`crate::TiledNavMesh::generation`] on every agent system tick when a
+    /// [`crate::TiledNavMesh3D::generation`] on every agent system tick when a
     /// tiled mesh is registered for the agent's type; a mismatch invalidates
     /// the cached path and forces a re-plan. Returns `0` when the agent has
     /// never queried a tiled mesh (the "never queried" sentinel).

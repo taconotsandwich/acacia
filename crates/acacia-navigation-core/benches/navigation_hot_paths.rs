@@ -9,7 +9,9 @@ use acacia_navigation_core::bake::{
 use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
 use acacia_navigation_core::obstacle::{ObstacleShape3D, ObstacleVolume};
 use acacia_navigation_core::query::NavMeshQuery3D;
-use acacia_navigation_core::tiled::{NavMeshTile3D, TileCoord, TiledNavMesh, TiledNavMeshQuery};
+use acacia_navigation_core::tiled::{
+    NavMeshTile3D, TileCoord, TiledNavMesh3D, TiledNavMeshQuery3D,
+};
 use acacia_navigation_core::{
     AgentType, NavBvh, NavMeshBuilder3D, NavigationWorld, RvoAgentParams, RvoSimulation,
 };
@@ -293,9 +295,9 @@ fn quad_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     mesh
 }
 
-fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
+fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery3D, Vec<(Vec3, Vec3)>) {
     let mesh = quad_grid_navmesh(100, 100);
-    let tiled = TiledNavMesh::new(10.0, 0);
+    let tiled = TiledNavMesh3D::new(10.0, 0);
     for row in 0..10 {
         for column in 0..10 {
             let coordinate = TileCoord::new(column, row);
@@ -330,7 +332,7 @@ fn tiled_fixture(sample_seed: u64) -> (TiledNavMeshQuery, Vec<(Vec3, Vec3)>) {
             )
         })
         .collect();
-    (TiledNavMeshQuery::new(Arc::new(tiled)), paths)
+    (TiledNavMeshQuery3D::new(Arc::new(tiled)), paths)
 }
 
 fn benchmark_suite(c: &mut Criterion) {
