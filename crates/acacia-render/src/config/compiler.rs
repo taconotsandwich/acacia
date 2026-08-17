@@ -15,7 +15,6 @@ pub fn compile_authored_renderer<F>(
 where
     F: FnMut(&str) -> Result<Table, String>,
 {
-    reject_unknown_renderer_fields(renderer)?;
     let asset_type = required_string(renderer, "type")?;
     let asset_type = short_type(asset_type);
     let context = match asset_type {
@@ -33,6 +32,7 @@ where
             ))
         }
     };
+    reject_unknown_renderer_fields(renderer, context)?;
 
     let rendering_path = if context == RendererContext::Standard {
         Some(renderer_integer(renderer, "rendering_path", 0)?)
@@ -208,10 +208,12 @@ fn feature_references(renderer: &Table) -> Result<Vec<&str>, String> {
         .collect()
 }
 
-fn reject_unknown_renderer_fields(renderer: &Table) -> Result<(), String> {
-    const ALLOWED: &[&str] = &[
+fn reject_unknown_renderer_fields(
+    renderer: &Table,
+    context: RendererContext,
+) -> Result<(), String> {
+    const SHARED: &[&str] = &[
         "type",
-        "rendering_path",
         "render_scale",
         "hdr_format",
         "ldr_format",
@@ -219,10 +221,22 @@ fn reject_unknown_renderer_fields(renderer: &Table) -> Result<(), String> {
         "sample_count",
         "feature_assets",
     ];
+    const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
+
     for key in renderer.keys() {
-        if !ALLOWED.contains(&key.as_str()) {
-            return Err(format!("renderer asset has unknown field \"{key}\""));
+        if SHARED.contains(&key.as_str()) {
+            continue;
         }
+        if RENDERER_3D_ONLY.contains(&key.as_str()) {
+            if context == RendererContext::Standard {
+                continue;
+            }
+            return Err(
+                "renderer field \"rendering_path\" is only valid on AcaciaRendererAsset3D"
+                    .to_string(),
+            );
+        }
+        return Err(format!("renderer asset has unknown field \"{key}\""));
     }
     Ok(())
 }
@@ -319,6 +333,54 @@ feature_assets = ["feature"]
             compile_authored_renderer(&renderer, |_| Ok(table("type = \"MysteryFeature\"")))
                 .unwrap_err();
         assert!(error.contains("unknown type"));
+    }
+
+    #[test]
+    fn rejects_rendering_path_on_2d_renderer() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset2D"
+rendering_path = 2
+"#,
+        );
+        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+
+        assert!(error.contains("only valid on AcaciaRendererAsset3D"));
+    }
+
+    #[test]
+    fn compiles_2d_renderer_without_rendering_path() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset2D"
+"#,
+        );
+        let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+
+        assert_eq!(config.rendering_path, None);
+    }
+
+    #[test]
+    fn compiles_3d_renderer_with_rendering_path() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset3D"
+rendering_path = 2
+"#,
+        );
+        let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+
+        assert_eq!(config.rendering_path, Some(2));
+    }
+
+    #[test]
+    fn rejects_unknown_renderer_field_for_both_dimensions() {
+        for asset_type in ["AcaciaRendererAsset2D", "AcaciaRendererAsset3D"] {
+            let renderer = table(&format!("type = \"{asset_type}\"\nmystery = true"));
+            let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+
+            assert_eq!(error, "renderer asset has unknown field \"mystery\"");
+        }
     }
 
     #[test]
