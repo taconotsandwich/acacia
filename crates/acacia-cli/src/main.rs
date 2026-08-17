@@ -7,7 +7,7 @@ use acacia_build::TargetPlatform;
 #[cfg(feature = "build")]
 use acacia_build::{
     cmd_build_with_options, validate_dlc, BuildOptions, ImportRole, ManagedRuntimeRequest,
-    SizeReportOptions, DEFAULT_SIZE_REFERENCE_BYTES,
+    SizeReportOptions,
 };
 #[cfg(any(feature = "build", feature = "run"))]
 use acacia_cli::error::CliError;
@@ -61,14 +61,10 @@ enum Commands {
         #[arg(long)]
         size_report: bool,
 
-        /// Informational size reference in bytes used to calculate the bundle
+        /// Size reference in bytes used to calculate an informational bundle
         /// delta. It never changes whether the build succeeds.
-        #[arg(
-            long,
-            default_value_t = DEFAULT_SIZE_REFERENCE_BYTES,
-            requires = "size_report"
-        )]
-        size_reference: u64,
+        #[arg(long, requires = "size_report")]
+        size_reference: Option<u64>,
 
         /// Override the managed scripting runtime: `coreclr` or `nativeaot`.
         /// Takes precedence over `[scripting].runtime` in acacia.toml. Valid

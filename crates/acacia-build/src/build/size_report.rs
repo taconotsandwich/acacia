@@ -4,32 +4,21 @@
 //! read-only and best-effort: any IO error degrades to a warning and skips the
 //! report, so it can never fail an otherwise successful build.
 //!
-//! Totals are uncompressed on-disk byte counts. The size contest measures the
-//! expanded bundle directory, not a compressed archive, so summing each file's
-//! logical length (what `metadata().len()` returns) is exactly the figure we
-//! want; per-group internal compression is irrelevant to the on-disk size.
+//! Totals are uncompressed on-disk byte counts, computed by summing each file's
+//! logical length over the expanded bundle directory. Compression internal to
+//! a group does not change that group's on-disk size.
 
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use super::BuildContext;
 use crate::platform::TargetPlatform;
 
-/// Default contest size reference in bytes (1440 KiB).
-pub const DEFAULT_SIZE_REFERENCE_BYTES: u64 = 1_474_560;
-
 /// Options controlling the size report emitted at the end of a build.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct SizeReportOptions {
-    /// Informational size reference used to calculate the bundle delta.
-    pub reference_bytes: u64,
-}
-
-impl Default for SizeReportOptions {
-    fn default() -> Self {
-        Self {
-            reference_bytes: DEFAULT_SIZE_REFERENCE_BYTES,
-        }
-    }
+    /// Optional informational size reference used to calculate the bundle delta.
+    pub reference_bytes: Option<u64>,
 }
 
 /// Where the report expects to find each component inside a produced bundle.
@@ -201,7 +190,13 @@ fn collect_groups_inner(
 }
 
 fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
-    eprintln!("bundle size report: {}", scan.root.display());
+    eprint!("{}", render_full_table(scan, options));
+}
+
+fn render_full_table(scan: &BundleScan, options: &SizeReportOptions) -> String {
+    let mut output = String::new();
+    writeln!(output, "bundle size report: {}", scan.root.display())
+        .expect("writing to a String cannot fail");
 
     let mut rows: Vec<(String, u64)> = vec![
         ("executable".to_string(), scan.exe_bytes),
@@ -221,51 +216,70 @@ fn print_full_table(scan: &BundleScan, options: &SizeReportOptions) {
         bytes_w = bytes_w.max(group_digits(*bytes).len());
         human_w = human_w.max(format_bytes(*bytes).len());
     }
-    bytes_w = bytes_w.max(group_digits(options.reference_bytes).len());
-    human_w = human_w.max(format_bytes(options.reference_bytes).len());
+    if let Some(reference_bytes) = options.reference_bytes {
+        bytes_w = bytes_w.max(group_digits(reference_bytes).len());
+        human_w = human_w.max(format_bytes(reference_bytes).len());
+    }
 
-    eprintln!(
+    writeln!(
+        output,
         "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}  {:>7}",
         "component", "bytes", "size", "% total",
-    );
+    )
+    .expect("writing to a String cannot fail");
     for (label, bytes) in &rows {
-        eprintln!(
+        writeln!(
+            output,
             "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}  {:>6.1}%",
             label,
             group_digits(*bytes),
             format_bytes(*bytes),
             percent_of(*bytes, scan.total_bytes),
-        );
+        )
+        .expect("writing to a String cannot fail");
     }
-    eprintln!(
+    writeln!(
+        output,
         "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}  {:>6.1}%",
         "total",
         group_digits(scan.total_bytes),
         format_bytes(scan.total_bytes),
         100.0,
-    );
-    eprintln!(
-        "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}",
-        "reference",
-        group_digits(options.reference_bytes),
-        format_bytes(options.reference_bytes),
-    );
+    )
+    .expect("writing to a String cannot fail");
 
-    if scan.total_bytes >= options.reference_bytes {
-        let delta = scan.total_bytes - options.reference_bytes;
-        eprintln!(
-            "  reference delta: +{} (+{})",
-            group_digits(delta),
-            format_bytes(delta),
-        );
-    } else {
-        let delta = options.reference_bytes - scan.total_bytes;
-        eprintln!(
-            "  reference delta: -{} (-{})",
-            group_digits(delta),
-            format_bytes(delta),
-        );
+    if let Some(reference_bytes) = options.reference_bytes {
+        writeln!(
+            output,
+            "  {:<label_w$}  {:>bytes_w$}  {:>human_w$}",
+            "reference",
+            group_digits(reference_bytes),
+            format_bytes(reference_bytes),
+        )
+        .expect("writing to a String cannot fail");
+
+        if scan.total_bytes >= reference_bytes {
+            let delta = scan.total_bytes - reference_bytes;
+            writeln!(
+                output,
+                "  reference delta: +{} (+{})",
+                group_digits(delta),
+                format_bytes(delta),
+            )
+            .expect("writing to a String cannot fail");
+        } else {
+            let delta = reference_bytes - scan.total_bytes;
+            writeln!(
+                output,
+                "  reference delta: -{} (-{})",
+                group_digits(delta),
+                format_bytes(delta),
+            )
+            .expect("writing to a String cannot fail");
+        }
     }
+
+    output
 }
 
 fn percent_of(part: u64, whole: u64) -> f64 {
@@ -293,7 +307,7 @@ fn format_bytes(bytes: u64) -> String {
     format!("{value:.1} {}", UNITS[unit])
 }
 
-/// Group an integer with thousands separators, e.g. `1474560` -> `1,474,560`.
+/// Group an integer with thousands separators, e.g. `1234567` -> `1,234,567`.
 fn group_digits(value: u64) -> String {
     let digits = value.to_string();
     let len = digits.len();
@@ -330,7 +344,7 @@ mod tests {
         assert_eq!(group_digits(0), "0");
         assert_eq!(group_digits(999), "999");
         assert_eq!(group_digits(1_000), "1,000");
-        assert_eq!(group_digits(1_474_560), "1,474,560");
+        assert_eq!(group_digits(1_234_567), "1,234,567");
         assert_eq!(group_digits(108_361_594), "108,361,594");
     }
 
@@ -405,6 +419,36 @@ mod tests {
         assert!(scan.groups.is_empty());
         assert_eq!(scan.total_bytes, 1_234);
         assert_eq!(scan.other_bytes, 0);
+
+        let without_reference = render_full_table(&scan, &SizeReportOptions::default());
+        assert!(without_reference.contains("component"));
+        assert!(without_reference.contains("total"));
+        assert!(!without_reference.contains("reference"));
+        assert!(!without_reference.contains("reference delta:"));
+
+        let above_reference = render_full_table(
+            &scan,
+            &SizeReportOptions {
+                reference_bytes: Some(1_000),
+            },
+        );
+        assert!(above_reference.lines().any(|line| {
+            let columns: Vec<&str> = line.split_whitespace().collect();
+            columns == ["reference", "1,000", "1.0", "KB"]
+        }));
+        assert!(above_reference.contains("reference delta: +234 (+234 B)"));
+
+        let below_reference = render_full_table(
+            &scan,
+            &SizeReportOptions {
+                reference_bytes: Some(2_000),
+            },
+        );
+        assert!(below_reference.lines().any(|line| {
+            let columns: Vec<&str> = line.split_whitespace().collect();
+            columns == ["reference", "2,000", "2.0", "KB"]
+        }));
+        assert!(below_reference.contains("reference delta: -766 (-766 B)"));
     }
 
     #[test]

@@ -125,7 +125,7 @@ use shader_validation::step_build_shader_library;
 #[cfg(test)]
 use shader_validation::step_validate_engine_shaders;
 use size_report::step_size_report;
-pub use size_report::{SizeReportOptions, DEFAULT_SIZE_REFERENCE_BYTES};
+pub use size_report::SizeReportOptions;
 #[cfg(test)]
 use wasm::locked_wasm_bindgen_version_from_str;
 #[cfg(test)]
