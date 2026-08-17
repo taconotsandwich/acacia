@@ -1429,8 +1429,8 @@ components::tests::point_light_clone_eq
 components::tests::point_light_component_name
 components::tests::point_light_custom_values
 components::tests::point_light_defaults
-components::tests::shadow_caster_component_name
-components::tests::shadow_caster_is_zero_sized
+components::tests::shadow_caster_3d_component_name
+components::tests::shadow_caster_3d_is_zero_sized
 components::tests::spot_light_clone_eq
 components::tests::spot_light_component_name
 components::tests::spot_light_custom_values
