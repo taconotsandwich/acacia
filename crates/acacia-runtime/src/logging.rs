@@ -3,7 +3,10 @@
 // release games, where nothing sets `RUST_LOG` and the matcher stack would
 // link regex-automata + regex-syntax for nothing) it applies the same `info`
 // ceiling as a plain level filter.
-#[cfg(feature = "env-filter")]
+#[cfg(all(
+    feature = "env-filter",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 macro_rules! with_boot_filter {
     ($builder:expr) => {
         $builder.with_env_filter(
@@ -12,21 +15,36 @@ macro_rules! with_boot_filter {
         )
     };
 }
-#[cfg(not(feature = "env-filter"))]
+#[cfg(all(
+    not(feature = "env-filter"),
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 macro_rules! with_boot_filter {
     ($builder:expr) => {
         $builder.with_max_level(tracing_subscriber::filter::LevelFilter::INFO)
     };
 }
 
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+#[cfg(all(feature = "tracing-max-off", not(debug_assertions)))]
+pub fn init_logging() {
+    // Release tracing call sites are compiled out, so no subscriber is needed.
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(target_os = "android"),
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt()).try_init();
 }
 
 // On Android stdout/stderr are discarded, so route `tracing` through the
 // system log (`liblog`) where it surfaces in `adb logcat`.
-#[cfg(target_os = "android")]
+#[cfg(all(
+    target_os = "android",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
@@ -34,13 +52,27 @@ pub fn init_logging() {
         .try_init();
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
         .without_time()
         .with_writer(web_console::MakeWebConsoleWriter)
         .try_init();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::init_logging;
+
+    #[test]
+    fn init_logging_is_idempotent() {
+        init_logging();
+        init_logging();
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
