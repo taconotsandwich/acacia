@@ -1878,6 +1878,7 @@ vertex::tests::surface_vertex_layout_is_canonical
 material::tests::writes_extensions_only_when_set_and_samplers_inline
 node_build::tests::directional_light_import_preserves_intensity
 node_build::tests::point_light_imports_candela_as_lumens
+node_build::tests::skinned_mesh_import_uses_registered_renderer_key
 node_build::tests::spot_light_imports_less_power_than_point_light_at_same_intensity
 settings::tests::asset_references_include_texture_and_material_slots_without_empty_defaults
 settings_schema::tests::decoder_consumes_selected_catalog_settings
@@ -2175,7 +2176,9 @@ single_mesh_api_untouched
 unloaded_tile_blocks_paths
 # breadth.e10.acacia-navigation2d	acacia-navigation2d	doc-tests:acacia_navigation2d
 # breadth.e10.acacia-navigation2d	acacia-navigation2d	lib
+components::tests::remaining_distance_sums_remaining_2d_segments
 node_descriptors::tests::obstacle_2d_descriptor_uses_navigation2d_shape_namespace
+path::tests::projects_xz_waypoints_and_recomputes_length
 # breadth.e10.acacia-navigation2d	acacia-navigation2d	test:ffi
 obstacle_descriptor_keeps_the_navigation2d_shape_key
 scripting_access_mutates_navigation_agent_2d
