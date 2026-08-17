@@ -355,10 +355,8 @@ fn validate_runtime_host_manifest(text: &str) -> Result<(), String> {
     if release.get("opt-level").and_then(toml::Value::as_str) != Some("z") {
         return Err("generated runtime host does not use release opt-level = \"z\"".to_string());
     }
-    if release.contains_key("panic") {
-        return Err(
-            "generated runtime host overrides Cargo's default unwind panic strategy".to_string(),
-        );
+    if release.get("panic").and_then(toml::Value::as_str) != Some("unwind") {
+        return Err("generated runtime host does not use release panic = \"unwind\"".to_string());
     }
     if release.contains_key("package") {
         return Err(

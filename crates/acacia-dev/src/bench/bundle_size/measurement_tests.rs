@@ -171,14 +171,19 @@ acacia-runtime feature \"tracing-max-off\"\n";
 
 #[test]
 fn generated_profile_must_be_z_with_default_unwind() {
-    validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\n").unwrap();
-    assert!(validate_runtime_host_manifest("[profile.release]\nopt-level = \"s\"\n").is_err());
+    validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\npanic = \"unwind\"\n")
+        .unwrap();
+    assert!(validate_runtime_host_manifest(
+        "[profile.release]\nopt-level = \"s\"\npanic = \"unwind\"\n"
+    )
+    .is_err());
+    assert!(validate_runtime_host_manifest("[profile.release]\nopt-level = \"z\"\n").is_err());
     assert!(validate_runtime_host_manifest(
         "[profile.release]\nopt-level = \"z\"\npanic = \"abort\"\n"
     )
     .is_err());
     assert!(validate_runtime_host_manifest(
-        "[profile.release]\nopt-level = \"z\"\n\
+        "[profile.release]\nopt-level = \"z\"\npanic = \"unwind\"\n\
          [profile.release.package.acacia-ecs]\nopt-level = 3\n"
     )
     .is_err());

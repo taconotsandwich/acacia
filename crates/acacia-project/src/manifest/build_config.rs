@@ -27,6 +27,8 @@ pub struct BuildReleaseSection {
     /// Cargo `strip`: `"none"`, `"debuginfo"`, or `"symbols"`.
     /// Default `"symbols"`.
     pub strip: StripMode,
+    /// Cargo `panic`: `"unwind"` or `"abort"`. Default `"unwind"`.
+    pub panic: PanicStrategy,
     /// Compression for content groups whose own setting is empty/unset:
     /// `"none"`, `"lz4"`, or `"zstd"`. Default `"zstd"` (smallest packs).
     pub pack_compression: PackCompression,
@@ -231,6 +233,24 @@ impl StripMode {
     }
 }
 
+/// Cargo `panic` values.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PanicStrategy {
+    #[default]
+    Unwind,
+    Abort,
+}
+
+impl PanicStrategy {
+    pub fn as_cargo_str(&self) -> &'static str {
+        match self {
+            Self::Unwind => "unwind",
+            Self::Abort => "abort",
+        }
+    }
+}
+
 /// Default compression for content groups packed by a release build.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -295,6 +315,7 @@ mod tests {
         assert_eq!(release.opt_level, OptLevel::S);
         assert_eq!(release.lto, Lto::Fat);
         assert_eq!(release.strip, StripMode::Symbols);
+        assert_eq!(release.panic, PanicStrategy::Unwind);
         assert_eq!(release.pack_compression, PackCompression::Zstd);
         assert_eq!(release, BuildReleaseSection::default());
     }
@@ -306,6 +327,7 @@ mod tests {
 opt_level = 3
 lto = "thin"
 strip = "none"
+panic = "abort"
 pack_compression = "lz4"
 "#,
         )
@@ -313,6 +335,7 @@ pack_compression = "lz4"
         assert_eq!(release.opt_level, OptLevel::O3);
         assert_eq!(release.lto, Lto::Thin);
         assert_eq!(release.strip, StripMode::None);
+        assert_eq!(release.panic, PanicStrategy::Abort);
         assert_eq!(release.pack_compression, PackCompression::Lz4);
     }
 
@@ -360,13 +383,13 @@ pack_compression = "lz4"
     #[test]
     fn strip_and_pack_compression_reject_unknown_tokens() {
         assert!(parse_release("strip = \"all\"").is_err());
+        assert!(parse_release("panic = \"stop\"").is_err());
         assert!(parse_release("pack_compression = \"gzip\"").is_err());
     }
 
     #[test]
     fn release_rejects_unknown_keys() {
         assert!(parse_release("codegen_units = 1").is_err());
-        assert!(parse_release("panic = \"abort\"").is_err());
     }
 
     #[test]
@@ -377,6 +400,7 @@ pack_compression = "lz4"
         assert_eq!(Lto::ThinLocal.as_toml_value(), "false");
         assert_eq!(Lto::ThinLocal.as_cargo_str(), "false");
         assert_eq!(StripMode::Symbols.as_cargo_str(), "symbols");
+        assert_eq!(PanicStrategy::Unwind.as_cargo_str(), "unwind");
     }
 
     #[test]

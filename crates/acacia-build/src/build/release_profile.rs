@@ -31,6 +31,10 @@ pub(super) fn release_profile_cargo_env(
             "CARGO_PROFILE_RELEASE_STRIP",
             release.strip.as_cargo_str().to_string(),
         ),
+        (
+            "CARGO_PROFILE_RELEASE_PANIC",
+            release.panic.as_cargo_str().to_string(),
+        ),
     ]
 }
 
@@ -46,13 +50,14 @@ pub(super) fn release_profile_tables_toml(release: &BuildReleaseSection) -> Stri
     toml.push_str(&format!("lto = {}\n", release.lto.as_toml_value()));
     toml.push_str("codegen-units = 1\n");
     toml.push_str(&format!("strip = \"{}\"\n", release.strip.as_cargo_str()));
+    toml.push_str(&format!("panic = \"{}\"\n", release.panic.as_cargo_str()));
     toml
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_project::manifest::{Lto, OptLevel, StripMode};
+    use acacia_project::manifest::{Lto, OptLevel, PanicStrategy, StripMode};
 
     #[test]
     fn default_knobs_render_the_size_tuned_shipping_profile() {
@@ -62,8 +67,7 @@ mod tests {
         assert!(toml.contains("lto = \"fat\"\n"));
         assert!(toml.contains("codegen-units = 1\n"));
         assert!(toml.contains("strip = \"symbols\"\n"));
-        // Unwinding stays the cargo default: no panic key at all.
-        assert!(!toml.contains("panic"));
+        assert!(toml.contains("panic = \"unwind\"\n"));
         assert!(!toml.contains("[profile.release.package."));
         // No stray dist table can ever come back out of this emitter.
         assert!(!toml.contains("dist"));
@@ -75,12 +79,16 @@ mod tests {
             opt_level: OptLevel::O3,
             lto: Lto::ThinLocal,
             strip: StripMode::None,
+            panic: PanicStrategy::Abort,
             ..BuildReleaseSection::default()
         };
         let toml = release_profile_tables_toml(&release);
         assert!(toml.contains("opt-level = 3\n"));
         assert!(toml.contains("lto = false\n"));
         assert!(toml.contains("strip = \"none\"\n"));
+        assert!(toml.contains("panic = \"abort\"\n"));
+        assert!(release_profile_cargo_env(&release)
+            .contains(&("CARGO_PROFILE_RELEASE_PANIC", "abort".to_string())));
     }
 
     #[test]
@@ -92,6 +100,7 @@ mod tests {
                 ("CARGO_PROFILE_RELEASE_OPT_LEVEL", "s".to_string()),
                 ("CARGO_PROFILE_RELEASE_LTO", "fat".to_string()),
                 ("CARGO_PROFILE_RELEASE_STRIP", "symbols".to_string()),
+                ("CARGO_PROFILE_RELEASE_PANIC", "unwind".to_string()),
             ]
         );
     }
