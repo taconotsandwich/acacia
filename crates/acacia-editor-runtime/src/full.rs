@@ -12,7 +12,7 @@
 //!
 //! - **Physics-only** ([`RuntimePlayBackend::build_app`]): the node runtime plus
 //!   physics, no window/render and no C#. Physics steps at a fixed internal
-//!   timestep (`Physics3DConfig::fixed_timestep`), and with no `FixedTimestep`
+//!   timestep (`PhysicsConfig3D::fixed_timestep`), and with no `FixedTimestep`
 //!   resource installed the scheduler runs the `FixedUpdate` phase exactly once
 //!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
 //!   [`step`](PlayModeBackend::step) therefore advances the simulation by one
@@ -217,7 +217,7 @@ impl RuntimePlayBackend {
         }
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     fn viewport_size(&self) -> (u32, u32) {
         (self.viewport_width.max(1), self.viewport_height.max(1))
     }
@@ -234,7 +234,7 @@ impl RuntimePlayBackend {
     /// pipeline). No winit/surface — frames are rendered to a texture and read
     /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
     /// headless screenshot of a world.
-    #[cfg(all(test, feature = "editor-package-acacia-render"))]
+    #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
     fn build_render_app() -> App {
         app_stack::build_render_app()
     }

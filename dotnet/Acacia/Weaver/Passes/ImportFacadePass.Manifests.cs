@@ -122,8 +122,8 @@ public sealed partial class ImportFacadePass
             "MeshFilter3D" => "acacia.render3d.MeshFilter3D",
             "MeshRenderer3D" => "acacia.render3d.MeshRenderer3D",
             "SkinnedMeshRenderer3D" => "acacia.render3d.SkinnedMeshRenderer3D",
-            "BillboardRenderer3D" => "acacia.render3d.BillboardRenderer3D",
-            "Decal3D" => "acacia.render3d.Decal3D",
+            "BillboardRenderer" => "acacia.render3d.BillboardRenderer",
+            "Decal" => "acacia.render3d.Decal",
             "ParticleSystem3D" or "ParticleSystemRenderer3D" =>
                 "acacia.particles3d.ParticleSystem3D",
             "ParticleSystem2D" => "acacia.particles2d.ParticleSystem2D",
@@ -134,9 +134,9 @@ public sealed partial class ImportFacadePass
             "TrailRenderer3D" => "acacia.render3d.TrailRenderer3D",
             "Animator3D" => "acacia.animation.Animator3D",
             "Camera2D" => "acacia.render2d.Camera2D",
-            "SpriteRenderer2D" => "acacia.render2d.SpriteRenderer2D",
+            "SpriteRenderer" => "acacia.render2d.SpriteRenderer",
             "Animator2D" => "acacia.animation.Animator2D",
-            "Cloth3D" => "acacia.cloth.Cloth3D",
+            "Cloth" => "acacia.cloth.Cloth",
             "BoxCollider3D" or "SphereCollider3D" or "CapsuleCollider3D" or
                 "CylinderCollider3D" or "ConeCollider3D" or "MeshCollider3D" or
                 "HeightfieldCollider3D" or "Collider3D" => "acacia.physics3d.Collider3D",
@@ -157,9 +157,9 @@ public sealed partial class ImportFacadePass
             "AudioSource2D" => "acacia.audio.AudioSource2D",
             "AudioListener2D" => "acacia.audio.AudioListener2D",
             "UICanvas" => "acacia.ui.Canvas",
-            "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent",
-            "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface",
-            "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle",
+            "NavMeshAgent3D" => "acacia.navigation3d.NavMeshAgent3D",
+            "NavMeshSurface3D" => "acacia.navigation3d.NavMeshSurface3D",
+            "NavMeshObstacle3D" => "acacia.navigation3d.NavMeshObstacle3D",
             _ when name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal) =>
                 name,
             _ => "acacia.component." + name,

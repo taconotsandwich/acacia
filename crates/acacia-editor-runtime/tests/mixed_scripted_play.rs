@@ -15,7 +15,7 @@
 //! cargo test -p acacia-editor-runtime --test mixed_scripted_play -- --ignored --test-threads=1
 //! ```
 //!
-//! The project it stages enables no engine packages, so the whole test runs
+//! The project it stages enables only C# scripting, so the whole test runs
 //! without a GPU: the managed effect is a script field and a transform, and the
 //! native effect is a counter read back through the plugin's C ABI.
 
@@ -28,6 +28,8 @@ use acacia_editor_protocol::EditorHostRequest;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_node::NodeFile;
 
+#[path = "support/managed_project.rs"]
+mod managed_project_support;
 mod native_plugin;
 
 use native_plugin::{build_fixture, probe_for, read_update_count};
@@ -122,8 +124,8 @@ fn skip_or_fail(message: String) {
     }
 }
 
-/// Stage a buildable project that declares the native plugin and enables no
-/// engine packages.
+/// Stage a buildable project that declares the native plugin and enables only
+/// the C# scripting engine package.
 ///
 /// The scaffold comes from `samples/3d-minimal` because the editor host opens
 /// and builds a real project directory, not a synthesized one; its `acacia.toml`
@@ -157,6 +159,7 @@ script_plugin = {{ path = '{}', importers = false }}
         ),
     )
     .unwrap();
+    managed_project_support::enable_csharp_scripting(project);
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
     std::fs::write(
         project.join("assets/scripts/ManagedTicker.cs"),

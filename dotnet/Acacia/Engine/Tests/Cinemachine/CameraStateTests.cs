@@ -1,13 +1,13 @@
 using System;
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
 public class CameraStateTests
 {
-    private static CameraState SampleA() => new CameraState
+    private static CameraState3D SampleA() => new CameraState3D
     {
         Position = new Vector3(0f, 0f, 0f),
         Rotation = Quaternion.Identity,
@@ -17,7 +17,7 @@ public class CameraStateTests
         Dutch = 0f,
     };
 
-    private static CameraState SampleB() => new CameraState
+    private static CameraState3D SampleB() => new CameraState3D
     {
         Position = new Vector3(10f, 20f, -30f),
         Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f), // 90 deg yaw
@@ -32,7 +32,7 @@ public class CameraStateTests
     {
         var a = SampleA();
         var b = SampleB();
-        var r = CameraState.Lerp(a, b, 0f);
+        var r = CameraState3D.Lerp(a, b, 0f);
 
         Assert.Equal(a.Position, r.Position);
         Assert.Equal(a.FieldOfView, r.FieldOfView, 5);
@@ -47,7 +47,7 @@ public class CameraStateTests
     {
         var a = SampleA();
         var b = SampleB();
-        var r = CameraState.Lerp(a, b, 1f);
+        var r = CameraState3D.Lerp(a, b, 1f);
 
         Assert.Equal(b.Position, r.Position);
         Assert.Equal(b.FieldOfView, r.FieldOfView, 5);
@@ -62,7 +62,7 @@ public class CameraStateTests
     {
         var a = SampleA();
         var b = SampleB();
-        var r = CameraState.Lerp(a, b, 0.5f);
+        var r = CameraState3D.Lerp(a, b, 0.5f);
 
         Assert.Equal(new Vector3(5f, 10f, -15f), r.Position);
         Assert.Equal(60f, r.FieldOfView, 4);     // 30 -> 90
@@ -77,7 +77,7 @@ public class CameraStateTests
         // 0 deg -> 90 deg yaw, midpoint should be ~45 deg about +Y.
         var a = SampleA();
         var b = SampleB();
-        var r = CameraState.Lerp(a, b, 0.5f);
+        var r = CameraState3D.Lerp(a, b, 0.5f);
 
         var expected = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4f);
         AssertQuatClose(expected, r.Rotation);
@@ -95,7 +95,7 @@ public class CameraStateTests
     {
         var a = SampleA();
         var b = SampleB();
-        var r = CameraState.Lerp(a, b, 1.01f);
+        var r = CameraState3D.Lerp(a, b, 1.01f);
 
         Assert.True(r.Position.X > b.Position.X);
         Assert.True(r.FieldOfView > b.FieldOfView);
@@ -104,7 +104,7 @@ public class CameraStateTests
     [Fact]
     public void Default_HasIdentityRotationAndSaneClips()
     {
-        var d = CameraState.Default;
+        var d = CameraState3D.Default;
         Assert.Equal(Quaternion.Identity, d.Rotation);
         Assert.Equal(Vector3.Zero, d.Position);
         Assert.True(d.NearClip > 0f);

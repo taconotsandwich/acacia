@@ -1,6 +1,6 @@
 // Sprite render shader — MRT variant emitting color + normal.
 //
-// Compiled when the sprite pipeline runs under `Light2DPlugin`. Shares vertex,
+// Compiled when the sprite pipeline runs under `LightPlugin2D`. Shares vertex,
 // uniform, and group(0)/group(1) bindings with `sprite.wgsl`; adds a group(2)
 // normal-map texture+sampler and a second `@location(1)` float normal output
 // (Rgba16Float; the spec calls for Rgba8Snorm, but wgpu's render-attachment

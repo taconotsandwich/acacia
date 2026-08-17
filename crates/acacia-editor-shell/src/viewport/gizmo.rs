@@ -2,7 +2,7 @@ use acacia_gizmos::{gizmo_screen_scale, GizmoAxis, GizmoTool};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{cube_mesh, Mesh};
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Quat, Vec3};
 
@@ -50,14 +50,14 @@ fn spawn_gizmo_entity(
     }
     app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material,
             enabled: false,
             ..Default::default()
@@ -204,13 +204,15 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = box_scale;
                     }
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = true;
                     }
                 }
                 None => {
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = false;
                     }
@@ -230,13 +232,15 @@ impl ViewportRenderer {
                         transform.rotation = Quat::IDENTITY;
                         transform.scale = Vec3::splat(scale * 0.16);
                     }
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = true;
                     }
                 }
                 None => {
-                    if let Some(renderer) = self.app.world.get_component_mut::<MeshRenderer>(entity)
+                    if let Some(renderer) =
+                        self.app.world.get_component_mut::<MeshRenderer3D>(entity)
                     {
                         renderer.enabled = false;
                     }

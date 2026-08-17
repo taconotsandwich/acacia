@@ -1,5 +1,5 @@
 use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
 use acacia_render3d::Camera3D;
 
@@ -26,7 +26,7 @@ impl ViewportRenderer {
 
     fn draw_camera_guides(&self, frame: &mut [u8]) {
         let selected = self.selected_entity();
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         if let Some(rect) = self.editor_2d_view_rect() {
             let screen = ScreenSize {
                 width: self.width,
@@ -89,7 +89,7 @@ impl ViewportRenderer {
                     } else {
                         EDITOR_GUIDE_CANVAS
                     };
-                    #[cfg(feature = "editor-package-acacia-render2d")]
+                    #[cfg(feature = "editor-package-acacia-rendering2d")]
                     if let Some(rect) = self.editor_2d_view_rect() {
                         if let Some(transform) = self.canvas_world_placement_transform_2d(canvas) {
                             self.draw_canvas2d_rect(

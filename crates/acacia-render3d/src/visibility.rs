@@ -4,13 +4,13 @@ use acacia_mesh::BoundingBox;
 use glam::Vec3;
 
 /// One bit per entity index. Set by frustum culling, read by draw passes.
-pub struct VisibilityBitset {
+pub struct VisibilityBitset3D {
     bits: Vec<u64>,
 }
 
-impl Resource for VisibilityBitset {}
+impl Resource for VisibilityBitset3D {}
 
-impl VisibilityBitset {
+impl VisibilityBitset3D {
     pub fn new() -> Self {
         Self { bits: Vec::new() }
     }
@@ -55,7 +55,7 @@ impl VisibilityBitset {
     }
 }
 
-impl Default for VisibilityBitset {
+impl Default for VisibilityBitset3D {
     fn default() -> Self {
         Self::new()
     }
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn bitset_set_and_test() {
-        let mut bs = VisibilityBitset::new();
+        let mut bs = VisibilityBitset3D::new();
         bs.set(0, true);
         bs.set(63, true);
         bs.set(64, true);
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn bitset_clear() {
-        let mut bs = VisibilityBitset::new();
+        let mut bs = VisibilityBitset3D::new();
         bs.set(10, true);
         bs.set(100, true);
         assert!(bs.test(10));
@@ -117,7 +117,7 @@ mod tests {
 
     #[test]
     fn bitset_resize() {
-        let mut bs = VisibilityBitset::new();
+        let mut bs = VisibilityBitset3D::new();
         bs.resize(200);
         assert!(bs.bits.len() >= 4); // 200/64 = 3.125 -> 4 words
         bs.set(199, true);
@@ -126,13 +126,13 @@ mod tests {
 
     #[test]
     fn bitset_out_of_range_returns_false() {
-        let bs = VisibilityBitset::new();
+        let bs = VisibilityBitset3D::new();
         assert!(!bs.test(9999));
     }
 
     #[test]
     fn bitset_word_boundary_63_64() {
-        let mut bs = VisibilityBitset::new();
+        let mut bs = VisibilityBitset3D::new();
         bs.set(63, true);
         bs.set(64, true);
         assert!(bs.test(63));

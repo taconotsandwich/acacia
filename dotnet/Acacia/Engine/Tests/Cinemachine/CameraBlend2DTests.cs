@@ -1,5 +1,5 @@
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Tweening;
 using Xunit;
 

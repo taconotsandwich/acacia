@@ -59,7 +59,7 @@ pub type CrateRegistry = (&'static str, &'static [ShaderVariantSet]);
 /// is the vfx `particle_sim` kernel (see [`compose_particle_sim_variant`]).
 pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
     (
-        "acacia-light2d",
+        "acacia-lighting2d",
         acacia_light2d::shader_registry::VARIANT_SETS,
     ),
     (
@@ -78,7 +78,7 @@ pub const ENGINE_SHADER_REGISTRIES: &[CrateRegistry] = &[
         "acacia-render3d",
         acacia_render3d::shader_registry::VARIANT_SETS,
     ),
-    ("acacia-terrain", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+    ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     (
         "acacia-ui-paint",

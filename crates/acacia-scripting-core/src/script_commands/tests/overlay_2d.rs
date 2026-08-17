@@ -2,7 +2,7 @@ use super::*;
 
 fn sample_light2d(intensity: f32) -> FfiLight2D {
     FfiLight2D {
-        light_type: crate::types::FfiLight2DType::POINT,
+        light_type: crate::types::FfiLightType2D::POINT,
         color_r: 0.1,
         color_g: 0.2,
         color_b: 0.3,

@@ -1,7 +1,7 @@
 [[managed_components]]
 id = 0
 name = "Animator3D"
-csharp_type = "Animator3D"
+csharp_type = "global::Acacia.Engine.Animation3D.Animator3D"
 rust_probe = "world.get_component::<acacia_animation3d::components::Animator3D>(entity).is_some()"
 
 [[managed_components]]
@@ -73,80 +73,80 @@ rust_probe = "world.get_component::<acacia_physics3d::CharacterController3D>(ent
 
 [[managed_components]]
 id = 11
-name = "Cloth3D"
-csharp_type = "Cloth3D"
+name = "Cloth"
+csharp_type = "Cloth"
 rust_probe = "world.get_component::<acacia_cloth::ClothData>(entity).is_some()"
 
 [[managed_components]]
 id = 12
 name = "Camera3D"
-csharp_type = "Camera3D"
+csharp_type = "global::Acacia.Engine.Cameras3D.Camera3D"
 rust_probe = "world.get_component::<acacia_render3d::Camera3D>(entity).is_some()"
 
 [[managed_components]]
 id = 13
 name = "DirectionalLight3D"
-csharp_type = "DirectionalLight3D"
-rust_probe = "world.get_component::<acacia_light3d::DirectionalLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.DirectionalLight3D"
+rust_probe = "world.get_component::<acacia_light3d::DirectionalLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 14
 name = "PointLight3D"
-csharp_type = "PointLight3D"
-rust_probe = "world.get_component::<acacia_light3d::PointLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.PointLight3D"
+rust_probe = "world.get_component::<acacia_light3d::PointLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 15
 name = "SpotLight3D"
-csharp_type = "SpotLight3D"
-rust_probe = "world.get_component::<acacia_light3d::SpotLight>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Lighting3D.SpotLight3D"
+rust_probe = "world.get_component::<acacia_light3d::SpotLight3D>(entity).is_some()"
 
 [[managed_components]]
 id = 16
 name = "LineRenderer3D"
-csharp_type = "LineRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.LineRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_line::LineRendererData>(entity).is_some()"
 
 [[managed_components]]
 id = 17
 name = "TrailRenderer3D"
-csharp_type = "TrailRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.TrailRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_line::TrailRendererData>(entity).is_some()"
 
 [[managed_components]]
 id = 18
 name = "MeshRenderer3D"
-csharp_type = "MeshRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.MeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render3d::MeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::MeshRenderer3D>(entity).is_some()"
 
 [[managed_components]]
 id = 32
-name = "SpriteRenderer2D"
-csharp_type = "SpriteRenderer2D"
+name = "SpriteRenderer"
+csharp_type = "global::Acacia.Engine.Rendering2D.SpriteRenderer"
 csharp_bases = ["Renderer", "Renderer2D"]
-rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render2d::SpriteRenderer>(entity).is_some()"
 
 [[managed_components]]
 id = 31
-name = "ParticleEmitter"
-csharp_type = "ParticleSystem3D"
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
+name = "ParticleSystem3D"
+csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystem3D"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()"
 
 [[managed_components]]
 id = 59
-name = "ParticleEmitter2D"
-csharp_type = "ParticleSystem2D"
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()"
+name = "ParticleSystem2D"
+csharp_type = "global::Acacia.Engine.Particles2D.ParticleSystem2D"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity).is_some()"
 
 [[managed_components]]
 id = 60
 name = "ParticleSystemRenderer3D"
-csharp_type = "ParticleSystemRenderer3D"
+csharp_type = "global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity).is_some()"
 
 [[managed_components]]
 id = 33
@@ -157,7 +157,7 @@ rust_probe = "world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(e
 [[managed_components]]
 id = 34
 name = "Camera2D"
-csharp_type = "Camera2D"
+csharp_type = "global::Acacia.Engine.Cameras2D.Camera2D"
 rust_probe = "world.get_component::<acacia_render2d::Camera2D>(entity).is_some()"
 
 [[managed_components]]
@@ -169,7 +169,7 @@ rust_probe = "world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_so
 [[managed_components]]
 id = 36
 name = "Animator2D"
-csharp_type = "Animator2D"
+csharp_type = "global::Acacia.Engine.Animation2D.Animator2D"
 rust_probe = "world.get_component::<acacia_animation2d::Animator2D>(entity).is_some()"
 
 [[managed_components]]
@@ -281,26 +281,26 @@ rust_probe = "matches!(world.get_component::<acacia_physics2d::Joint2D>(entity),
 [[managed_components]]
 id = 27
 name = "MeshFilter3D"
-csharp_type = "MeshFilter3D"
-rust_probe = "world.get_component::<acacia_render3d::MeshFilter>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Rendering3D.MeshFilter3D"
+rust_probe = "world.get_component::<acacia_render3d::MeshFilter3D>(entity).is_some()"
 
 [[managed_components]]
 id = 28
-name = "Decal3D"
-csharp_type = "Decal3D"
+name = "Decal"
+csharp_type = "global::Acacia.Engine.Rendering3D.Decal"
 rust_probe = "world.get_component::<acacia_render3d::Decal>(entity).is_some()"
 
 [[managed_components]]
 id = 29
 name = "SkinnedMeshRenderer3D"
-csharp_type = "SkinnedMeshRenderer3D"
+csharp_type = "global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D"
 csharp_bases = ["Renderer", "Renderer3D"]
-rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer>(entity).is_some()"
+rust_probe = "world.get_component::<acacia_render3d::SkinnedMeshRenderer3D>(entity).is_some()"
 
 [[managed_components]]
 id = 30
-name = "BillboardRenderer3D"
-csharp_type = "BillboardRenderer3D"
+name = "BillboardRenderer"
+csharp_type = "global::Acacia.Engine.Rendering3D.BillboardRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_render3d::BillboardRenderer>(entity).is_some()"
 
@@ -313,7 +313,7 @@ rust_probe = "world.get_component::<acacia_physics3d::Rigidbody3D>(entity).is_so
 [[managed_components]]
 id = 20
 name = "UICanvas"
-csharp_type = "UICanvas"
+csharp_type = "global::Acacia.Engine.UI.UICanvas"
 rust_probe = "world.get_component::<acacia_ui::UICanvas>(entity).is_some()"
 
 [[managed_components]]
@@ -378,42 +378,42 @@ rust_probe = "world.get_component::<acacia_audio::AudioListener2D>(entity).is_so
 
 [[managed_components]]
 id = 56
-name = "NavMeshAgent"
-csharp_type = "NavMeshAgent3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent>(entity).is_some()"
+name = "NavMeshAgent3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshAgent3D"
+rust_probe = "world.get_component::<acacia_navigation3d::NavMeshAgent3D>(entity).is_some()"
 
 [[managed_components]]
 id = 57
-name = "NavMeshSurface"
-csharp_type = "NavMeshSurface3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface>(entity).is_some()"
+name = "NavMeshSurface3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshSurface3D"
+rust_probe = "world.get_component::<acacia_navigation3d::NavMeshSurface3D>(entity).is_some()"
 
 [[managed_components]]
 id = 58
-name = "NavMeshObstacle"
-csharp_type = "NavMeshObstacle3D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"
+name = "NavMeshObstacle3D"
+csharp_type = "global::Acacia.Engine.Navigation3D.NavMeshObstacle3D"
+rust_probe = "world.get_component::<acacia_navigation3d::NavMeshObstacle3D>(entity).is_some()"
 
 [[managed_components]]
 id = 61
-name = "Tilemap"
-csharp_type = "Tilemap"
-rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"
+name = "Tilemap2D"
+csharp_type = "global::Acacia.Engine.Tilemap2D.Tilemap2D"
+rust_probe = "world.get_component::<acacia_tilemap::Tilemap2D>(entity).is_some()"
 
 [[managed_components]]
 id = 62
 name = "NavMeshAgent2D"
-csharp_type = "NavMeshAgent2D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshAgent2D"
+rust_probe = "world.get_component::<acacia_navigation2d::NavMeshAgent2D>(entity).is_some()"
 
 [[managed_components]]
 id = 63
 name = "NavMeshSurface2D"
-csharp_type = "NavMeshSurface2D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshSurface2D"
+rust_probe = "world.get_component::<acacia_navigation2d::NavMeshSurface2D>(entity).is_some()"
 
 [[managed_components]]
 id = 64
 name = "NavMeshObstacle2D"
-csharp_type = "NavMeshObstacle2D"
-rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()"
+csharp_type = "global::Acacia.Engine.Navigation2D.NavMeshObstacle2D"
+rust_probe = "world.get_component::<acacia_navigation2d::NavMeshObstacle2D>(entity).is_some()"

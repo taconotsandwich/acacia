@@ -3,7 +3,7 @@ use glam::BVec3;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub enum BodyType {
+pub enum BodyType3D {
     #[default]
     Dynamic,
     Kinematic,
@@ -12,7 +12,7 @@ pub enum BodyType {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 pub struct Rigidbody3D {
-    pub body_type: BodyType,
+    pub body_type: BodyType3D,
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,
@@ -25,7 +25,7 @@ pub struct Rigidbody3D {
 impl Default for Rigidbody3D {
     fn default() -> Self {
         Self {
-            body_type: BodyType::Dynamic,
+            body_type: BodyType3D::Dynamic,
             gravity_scale: 1.0,
             linear_damping: 0.0,
             angular_damping: 0.05,
@@ -44,7 +44,7 @@ mod tests {
     #[test]
     fn rigidbody_defaults() {
         let rb = Rigidbody3D::default();
-        assert_eq!(rb.body_type, BodyType::Dynamic);
+        assert_eq!(rb.body_type, BodyType3D::Dynamic);
         assert_eq!(rb.gravity_scale, 1.0);
         assert_eq!(rb.linear_damping, 0.0);
         assert_eq!(rb.angular_damping, 0.05);
@@ -56,13 +56,13 @@ mod tests {
 
     #[test]
     fn body_type_default_is_dynamic() {
-        assert_eq!(BodyType::default(), BodyType::Dynamic);
+        assert_eq!(BodyType3D::default(), BodyType3D::Dynamic);
     }
 
     #[test]
     fn rigidbody_serde_round_trip() {
         let rb = Rigidbody3D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType3D::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
             angular_damping: 0.2,

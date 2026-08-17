@@ -3,6 +3,11 @@ use std::sync::OnceLock;
 
 use cargo_metadata::{DependencyKind, Metadata, MetadataCommand, Node, Package, PackageId};
 
+#[path = "dependency_contract/dimension_hubs.rs"]
+mod dimension_hubs;
+
+use dimension_hubs::DIMENSION_HUBS;
+
 fn metadata() -> &'static Metadata {
     static METADATA: OnceLock<Metadata> = OnceLock::new();
     METADATA.get_or_init(|| {
@@ -432,23 +437,6 @@ fn default_dimensions(package: &Package) -> BTreeSet<Dimension> {
     reached
 }
 
-// The crates allowed to hold both dimensions of one dependency outside a gate,
-// each because its job is to describe or produce content for both dimensions
-// in a single build. Every entry must be exercised -- a stale one would
-// silently license a real cross-dimension edge.
-const DIMENSION_HUBS: [(&str, &str); 2] = [
-    (
-        "acacia-build",
-        "the bake tool packs projects of either dimension, so its authoring \
-         registry links every engine package's descriptor schema at once",
-    ),
-    (
-        "acacia-editor-manifest",
-        "an editor manifest enumerates both dimensions' engine packages; the \
-         editor is never a single-dimension build",
-    ),
-];
-
 #[test]
 fn dimension_gates_forward_only_their_own_dimension() {
     let metadata = metadata();
@@ -554,16 +542,16 @@ fn only_designated_hubs_enable_both_dimensions() {
 }
 
 #[test]
-fn shared_navigation_crate_does_not_select_a_world_dimension() {
+fn navigation_core_crate_does_not_select_a_world_dimension() {
     let metadata = metadata();
     let packages: BTreeMap<&str, &Package> = workspace_packages(metadata)
         .into_iter()
         .map(|package| (package.name.as_ref(), package))
         .collect();
-    let navigation = packages["acacia-navigation"];
+    let navigation = packages["acacia-navigation-core"];
     assert!(
         dimension_activations(navigation).is_empty(),
-        "acacia-navigation must leave dimension selection to its 2D/3D runtime gates"
+        "acacia-navigation-core must leave dimension selection to its 2D/3D runtime gates"
     );
 
     let leaked_defaults = navigation
@@ -576,7 +564,7 @@ fn shared_navigation_crate_does_not_select_a_world_dimension() {
         .collect::<BTreeSet<_>>();
     assert!(
         leaked_defaults.is_empty(),
-        "acacia-navigation dependencies enabled dimensions by default: {leaked_defaults:?}"
+        "acacia-navigation-core dependencies enabled dimensions by default: {leaked_defaults:?}"
     );
 }
 

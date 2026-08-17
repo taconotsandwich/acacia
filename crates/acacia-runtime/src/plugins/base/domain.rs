@@ -5,8 +5,8 @@ use crate::RuntimeConfig;
 pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "acacia-net")]
-    if config.has_package("acacia-net") {
+    #[cfg(feature = "acacia-networking")]
+    if config.has_package("acacia-networking") {
         let plugin = acacia_net::NetPlugin::new();
         #[cfg(target_arch = "wasm32")]
         let plugin = plugin.same_thread();
@@ -28,18 +28,18 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     #[cfg(feature = "acacia-physics3d")]
     if config.has_physics() {
-        app.add_plugin(acacia_physics3d_rapier::Physics3DPlugin);
+        app.add_plugin(acacia_physics3d_rapier::PhysicsPlugin3D);
     }
-    #[cfg(any(feature = "acacia-terrain", feature = "internal-server-terrain"))]
-    if config.has_package("acacia-terrain") {
+    #[cfg(any(feature = "acacia-terrain3d", feature = "internal-server-terrain"))]
+    if config.has_package("acacia-terrain3d") {
         app.add_plugin(acacia_terrain_runtime::TerrainPlugin);
     }
-    #[cfg(all(feature = "acacia-animation3d", not(feature = "acacia-render3d")))]
+    #[cfg(all(feature = "acacia-animation3d", not(feature = "acacia-rendering3d")))]
     if config.has_package("acacia-animation3d") {
         app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
-    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-render3d"))]
-    if config.has_package("acacia-animation3d") && !config.has_package("acacia-render3d") {
+    #[cfg(all(feature = "acacia-animation3d", feature = "acacia-rendering3d"))]
+    if config.has_package("acacia-animation3d") && !config.has_package("acacia-rendering3d") {
         app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(feature = "acacia-cloth")]
@@ -50,13 +50,13 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-cloth") {
         app.add_plugin(acacia_cloth_runtime::ClothSimulationPlugin);
     }
-    #[cfg(feature = "acacia-camera")]
-    if config.has_package("acacia-camera") {
+    #[cfg(feature = "acacia-tweening")]
+    if config.has_package("acacia-tweening") {
         app.add_plugin(acacia_tween::TweenPlugin::default());
     }
 }
 
-#[cfg(all(test, feature = "acacia-net"))]
+#[cfg(all(test, feature = "acacia-networking"))]
 mod tests {
     #[cfg(feature = "scripting")]
     use acacia_net::EcsIrReplicationStatus;
@@ -68,7 +68,7 @@ mod tests {
     fn network_package_installs_an_inert_world_session() {
         let mut app = App::new();
         let config = RuntimeConfig {
-            engine_packages: vec!["acacia-net".to_string()],
+            engine_packages: vec!["acacia-networking".to_string()],
             ..RuntimeConfig::default()
         };
 

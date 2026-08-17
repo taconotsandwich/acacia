@@ -112,8 +112,8 @@ public sealed partial class Tier1FieldWeavePass
             return;
         TypeDefinition[] owners = new[]
         {
-            module.GetType("Acacia.Engine.ScriptRegistration"),
-            module.GetType("Acacia.Engine.GeneratedReferenceFactoryRegistration"),
+            module.GetType(ManagedTypeNames.ScriptRegistration),
+            module.GetType(ManagedTypeNames.GeneratedReferenceFactoryRegistration),
         }.OfType<TypeDefinition>().ToArray();
         if (owners.Length == 0)
         {
@@ -209,8 +209,8 @@ public sealed partial class Tier1FieldWeavePass
         foreach (MethodDefinition method in module.GetTypes().SelectMany(type => type.Methods))
         {
             if (!method.HasBody || method.DeclaringType.FullName is not
-                "Acacia.Engine.ScriptRegistration" and not
-                "Acacia.Engine.GeneratedReferenceFactoryRegistration")
+                ManagedTypeNames.ScriptRegistration and not
+                ManagedTypeNames.GeneratedReferenceFactoryRegistration)
                 continue;
             if (method.Name is "RegisterAll" or "RegisterManagedFactories")
                 hasGeneratedRegistration = true;
@@ -251,9 +251,9 @@ public sealed partial class Tier1FieldWeavePass
         }
         return method.DeclaringType.FullName switch
         {
-            "Acacia.Engine.ScriptRuntime" => method.Name is
+            ManagedTypeNames.ScriptRuntime => method.Name is
                 "RegisterScript" or "RegisterManagedScriptFactory",
-            "Acacia.Engine.ScriptReferenceRuntime" => method.Name == "RegisterFactory",
+            ManagedTypeNames.ScriptReferenceRuntime => method.Name == "RegisterFactory",
             _ => false,
         };
     }

@@ -41,7 +41,7 @@ fn writeback_updates_dynamic_body_position() {
     let collider = ColliderBuilder::ball(0.5).build();
     world.insert_collider(entity, collider, body_handle);
 
-    let config = acacia_physics3d::Physics3DConfig::default();
+    let config = acacia_physics3d::PhysicsConfig3D::default();
     let gravity = crate::conversions::vec3_to_rapier(config.gravity);
     world.integration_parameters.dt = config.fixed_timestep;
 
@@ -71,7 +71,7 @@ fn writeback_kinematic_body_not_gravity_affected() {
         .build();
     world.insert_body(entity, body);
 
-    let config = acacia_physics3d::Physics3DConfig::default();
+    let config = acacia_physics3d::PhysicsConfig3D::default();
     let gravity = crate::conversions::vec3_to_rapier(config.gravity);
     world.integration_parameters.dt = config.fixed_timestep;
 

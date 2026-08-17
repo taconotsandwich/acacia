@@ -26,7 +26,7 @@ mod display;
 mod drawing;
 #[path = "viewport/gizmo.rs"]
 mod gizmo;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/gizmo_2d.rs"]
 mod gizmo_2d;
 #[path = "viewport/gizmo_drag.rs"]
@@ -45,10 +45,10 @@ mod interaction;
 mod navigation;
 #[path = "viewport/navigation_overlay.rs"]
 mod navigation_overlay;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/picking2d.rs"]
 mod picking2d;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[path = "viewport/picking2d_geometry.rs"]
 mod picking2d_geometry;
 #[path = "viewport/picking3d.rs"]
@@ -101,14 +101,14 @@ use acacia_gizmos::GizmoTool;
 #[cfg(test)]
 use acacia_gpu_test_support::{gpu_action_or_skip, GpuProbeFailure, GpuProbeFailureClass};
 #[cfg(test)]
-use acacia_node::{Transform2DData, Transform3DData};
+use acacia_node::{TransformData2D, TransformData3D};
 use acacia_render::config::{apply_authored_pipeline, PipelineConfig};
 use acacia_render::frame_target::FrameTarget;
 #[cfg(test)]
 use acacia_window::{WindowState, Windows};
 pub use camera::EditorCamera;
 use camera::RenderSurface;
-#[cfg(all(test, feature = "editor-package-acacia-render2d"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering2d"))]
 use drawing::draw_editor_2d_grid;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
 use drawing::draw_screen_rect;
@@ -158,7 +158,7 @@ enum ViewportGpuState {
 pub struct ViewportRenderer {
     app: acacia_app::App,
     camera: Entity,
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     editor_camera_2d: Entity,
     editor_camera: EditorCamera,
     editor_camera_2d_position: Vec2,
@@ -184,7 +184,7 @@ pub struct ViewportRenderer {
     project_root: Option<PathBuf>,
     /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
     /// `new` and kept out of `world_entities` so they survive `reload_world` like
-    /// the editor camera. Hidden (MeshRenderer disabled) until a node is selected.
+    /// the editor camera. Hidden (MeshRenderer3D disabled) until a node is selected.
     gizmo_axes: [Entity; 3],
     /// Small endpoint caps for the gizmo axes so the handles read as arrows
     /// instead of only stretched boxes.
@@ -238,7 +238,10 @@ impl ViewportRenderer {
     /// Game View the same authored-renderer treatment built players apply at
     /// boot. Additive: the editor-only routing the app installs is preserved.
     pub fn apply_authored_renderer(&mut self, config: &PipelineConfig) -> Result<(), String> {
-        apply_authored_pipeline(&mut self.app.world, config)
+        apply_authored_pipeline(&mut self.app.world, config)?;
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
+        acacia_render2d::apply_sort_settings(&mut self.app.world, config);
+        Ok(())
     }
 }
 

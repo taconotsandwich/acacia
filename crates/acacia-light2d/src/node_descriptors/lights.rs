@@ -96,17 +96,17 @@ impl DescriptorFieldGroup for LightDirectionKeys {
 ///
 /// All three registrars only hand the derived registration to the registry;
 /// `#[derive(NodeComponent)]` on the component builds it from the field list.
-pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_ambient_light2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(AmbientLight2D::node_component_registration());
 }
 
 /// Register the node descriptor and codecs for `DirectionalLight2D`.
-pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_directional_light2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(DirectionalLight2D::node_component_registration());
 }
 
 /// Register the node descriptor and codecs for `PointLight2D`.
-pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
+pub fn register_point_light2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(PointLight2D::node_component_registration());
 }
 

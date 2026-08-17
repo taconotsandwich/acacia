@@ -475,7 +475,7 @@ pub enum SortMode {
 /// The backend-agnostic particle effect asset (`.acaciavfx`).
 ///
 /// Describes emitter behavior without committing to a CPU or GPU backend; the
-/// backend is chosen per-emitter on the [`crate::emitter::ParticleEmitter`]
+/// backend is chosen per-emitter on the [`crate::emitter::ParticleSystem3D`]
 /// component. Built from a TOML document by a loader unit (not implemented
 /// here); this type only defines the data model and the descriptor → runtime
 /// accessors.

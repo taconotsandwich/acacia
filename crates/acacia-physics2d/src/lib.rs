@@ -24,12 +24,12 @@ pub mod queries;
 pub mod resources;
 pub mod systems;
 
-pub use app_ext::{App2DPhysicsExt, App2DQueriesExt};
+pub use app_ext::{AppPhysicsExt2D, AppQueriesExt2D};
 pub use backend::PhysicsBackend2D;
 pub use components::{
-    BodyType, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
+    BodyType2D, CharacterController2D, CharacterShape2D, Collider2D, ColliderProps2D,
     CollisionFlags2D, CombineMode2D, ForceMode2D, Interpolation2D, Joint2D, JointMotor2D,
-    JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, World2DId,
+    JointType2D, PhysicsMaterial2D, PrevGlobalTransform2D, Rigidbody2D, WorldId2D,
 };
 pub use events::{
     CollisionEvent2D, CollisionEventKind2D, ContactPoint2D, JointBreakEvent2D, TriggerEvent2D,
@@ -43,8 +43,8 @@ pub use node_descriptors::{
 };
 pub use queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D};
 pub use resources::{
-    ForceBuffer2D, ForceEntry2D, Physics2DConfig, PhysicsBackend2DFactory, PhysicsWorld2D,
-    PhysicsWorlds2D, SimulationMode,
+    ForceBuffer2D, ForceEntry2D, PhysicsBackendFactory2D, PhysicsConfig2D, PhysicsWorld2D,
+    PhysicsWorlds2D, SimulationMode2D,
 };
 pub use systems::{
     character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,

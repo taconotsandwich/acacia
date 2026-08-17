@@ -57,7 +57,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 
 [assets.labels]
 world = ["{id}"]
@@ -170,7 +170,7 @@ compression = "none"
         .to_string();
 
     assert!(err.contains("Camera2D"), "names the component: {err}");
-    assert!(err.contains("acacia-render2d"), "names the package: {err}");
+    assert!(err.contains("acacia-rendering2d"), "names the package: {err}");
     assert!(
         err.contains("assets/worlds/main.acacia"),
         "names the asset path: {err}"
@@ -195,7 +195,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 "#,
     )
     .unwrap();

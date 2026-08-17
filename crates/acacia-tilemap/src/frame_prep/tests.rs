@@ -116,7 +116,7 @@ fn prepared_cache_key_ignores_subtile_viewport_jitter() {
 
 #[test]
 fn empty_tilemap_yields_no_collected_draw() {
-    let tilemap = Tilemap::empty(
+    let tilemap = Tilemap2D::empty(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         UVec2::ZERO,
@@ -486,8 +486,8 @@ fn anchored_world_pos_formula_mirrors_shader() {
     );
 }
 
-fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell>) -> Tilemap {
-    Tilemap::with_tiles(
+fn make_iso_tilemap(size: UVec2, tiles: Vec<TileCell>) -> Tilemap2D {
+    Tilemap2D::with_tiles(
         Handle::<Tileset>::new(AssetId::new()),
         Handle::new(AssetId::new()),
         size,

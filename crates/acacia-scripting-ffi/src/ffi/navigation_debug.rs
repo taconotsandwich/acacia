@@ -5,7 +5,7 @@
 
 use acacia_scripting_core::FfiVec3;
 
-/// FFI-safe mirror of [`acacia_navigation::NavMeshStats`]. Matches the
+/// FFI-safe mirror of [`acacia_navigation_core::NavMeshStats3D`]. Matches the
 /// `NavMeshStatsFfi` shape declared in
 /// `crates/acacia-bindgen/api/navigation_debug.toml`; bindgen's layout
 /// assertions verify the wire format against this Rust struct.

@@ -357,6 +357,7 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
         ),
         ("editor-ui", ScenarioAdapter::EditorUi),
         ("import-process", ScenarioAdapter::ImportProcess),
+        ("cargo-process", ScenarioAdapter::CargoProcess),
         ("cli-process", ScenarioAdapter::CliProcess),
         ("loopback", ScenarioAdapter::Loopback),
         ("managed-coreclr", ScenarioAdapter::ManagedCoreclr),
@@ -375,7 +376,7 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
                      @capability:complete-descendant-containment",
                 );
             }
-            ScenarioAdapter::ImportProcess | ScenarioAdapter::CliProcess => {
+            ScenarioAdapter::ImportProcess => {
                 tags.push_str(" @capability:complete-descendant-containment");
             }
             ScenarioAdapter::GpuReadback => {
@@ -406,6 +407,8 @@ fn public_boundary_adapters_are_distinct_canonical_schema_values() {
             | ScenarioAdapter::InputFrame
             | ScenarioAdapter::SemanticUi
             | ScenarioAdapter::AssetServer
+            | ScenarioAdapter::CargoProcess
+            | ScenarioAdapter::CliProcess
             | ScenarioAdapter::Loopback => {}
         }
         let metadata = validate_feature_schema(&[parse(&tags)]).unwrap();

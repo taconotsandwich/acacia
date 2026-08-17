@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using ManagedGCHandle = System.Runtime.InteropServices.GCHandle;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

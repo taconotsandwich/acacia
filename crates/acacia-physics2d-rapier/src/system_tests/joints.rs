@@ -7,7 +7,7 @@ use acacia_core::Entity;
 use glam::Vec2;
 use rapier2d::prelude::*;
 
-use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D, World2DId};
+use acacia_physics2d::components::{Joint2D, JointMotor2D, JointType2D, WorldId2D};
 use acacia_physics2d::PhysicsBackend2D;
 
 use crate::backend::{build_rapier_joint_2d, RapierBackend2D};
@@ -172,9 +172,9 @@ fn joint_removal() {
 
 #[test]
 fn worlds_id_unused_silences_unused_import() {
-    // Touch World2DId so the import is not flagged when tests are compiled
+    // Touch WorldId2D so the import is not flagged when tests are compiled
     // in isolation.
-    let _ = World2DId(0);
+    let _ = WorldId2D(0);
 }
 
 #[test]

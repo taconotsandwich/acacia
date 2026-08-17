@@ -35,7 +35,9 @@ pub(super) fn build_project(
     invoke_label: &str,
     failure_label: &str,
 ) -> Result<(), CliError> {
-    let output = std::process::Command::new("dotnet")
+    let dotnet = super::dotnet_sdk()?;
+    let output = dotnet
+        .command_in(&super::workspace_root())
         .arg("build")
         .arg(csproj)
         .arg("-c")

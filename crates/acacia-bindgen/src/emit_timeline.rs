@@ -66,7 +66,8 @@ fn emit_track_type_ids(api: &TimelineApi, namespace: &str) -> String {
 fn emit_track_binders(api: &TimelineApi, namespace: &str) -> String {
     let mut out = String::from(GENERATED_HEADER);
     out.push_str("using System.Numerics;\n");
-    out.push_str("using System.Runtime.CompilerServices;\n\n");
+    out.push_str("using System.Runtime.CompilerServices;\n");
+    out.push_str("using Acacia.Engine.Animation;\n\n");
     out.push_str(&format!("namespace {namespace};\n\n"));
 
     for track in &api.track_types {

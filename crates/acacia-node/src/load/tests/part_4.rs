@@ -218,7 +218,7 @@ fn load_node_with_resolver_expands_instance_and_applies_override() {
             parent: None,
             dimension: Some("3d".to_string()),
             #[cfg(feature = "dimension-3d")]
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: health_component(10, 100).as_table().cloned().unwrap(),
@@ -311,7 +311,7 @@ fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
             parent: None,
             dimension: Some("3d".into()),
             #[cfg(feature = "dimension-3d")]
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),

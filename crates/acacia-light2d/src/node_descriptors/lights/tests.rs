@@ -269,7 +269,7 @@ fn ambient_descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<AmbientLight2D>("AmbientLight2D");
     let mut registry = NodeComponentRegistry::new();
-    register_ambientlight2d_descriptor(&mut registry);
+    register_ambient_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -299,7 +299,7 @@ fn directional_descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
-    register_directionallight2d_descriptor(&mut registry);
+    register_directional_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -331,7 +331,7 @@ fn point_descriptor_round_trips() {
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
-    register_pointlight2d_descriptor(&mut registry);
+    register_point_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     world.add_component(
@@ -367,7 +367,7 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     let mut world = World::new();
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     let mut registry = NodeComponentRegistry::new();
-    register_directionallight2d_descriptor(&mut registry);
+    register_directional_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("DirectionalLight2D").unwrap();
@@ -383,7 +383,7 @@ fn point_light_enabled_rejects_integer() {
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
-    register_pointlight2d_descriptor(&mut registry);
+    register_point_light2d_descriptor(&mut registry);
 
     let entity = world.spawn();
     let descriptor = registry.get_by_name("PointLight2D").unwrap();

@@ -1,8 +1,8 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 use glam::{Mat4, Vec3};
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(in super::super) fn world_point_to_screen_2d(
     rect: acacia_render2d::Rect2,
     point: Vec2,
@@ -18,7 +18,7 @@ pub(in super::super) fn world_point_to_screen_2d(
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 pub(in super::super) fn screen_rect_from_world_rect(

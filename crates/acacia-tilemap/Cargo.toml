@@ -26,7 +26,7 @@ render = [
 ]
 shader-authoring = ["render", "acacia-shader/authoring"]
 # 2D physics collider generation from tile collision shapes. Off by default so
-# enabling only the `acacia-render2d` engine package (2D rendering) does not drag
+# enabling only the `acacia-rendering2d` engine package (2D rendering) does not drag
 # in `acacia-physics2d`; the `acacia-physics2d` engine package weakly re-enables
 # this feature when both 2D rendering and 2D physics are selected. Mirrors the
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.

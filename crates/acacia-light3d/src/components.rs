@@ -4,20 +4,20 @@ use glam::Vec3;
 /// Directional light component. Represents an infinitely distant light source
 /// with parallel rays (e.g., sunlight).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct DirectionalLight {
+pub struct DirectionalLight3D {
     pub color: Vec3,
     /// Illuminance in lux.
     pub intensity: f32,
     pub enabled: bool,
 }
 
-impl Component for DirectionalLight {
+impl Component for DirectionalLight3D {
     fn name() -> &'static str {
         "DirectionalLight3D"
     }
 }
 
-impl Default for DirectionalLight {
+impl Default for DirectionalLight3D {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
@@ -29,11 +29,11 @@ impl Default for DirectionalLight {
 
 /// Marker component indicating an entity casts shadows.
 #[derive(Component)]
-pub struct ShadowCaster;
+pub struct ShadowCaster3D;
 
 /// Point light component. Emits light in all directions from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct PointLight {
+pub struct PointLight3D {
     pub color: Vec3,
     /// Luminous power in lumens.
     pub intensity: f32,
@@ -42,13 +42,13 @@ pub struct PointLight {
     pub enabled: bool,
 }
 
-impl Component for PointLight {
+impl Component for PointLight3D {
     fn name() -> &'static str {
         "PointLight3D"
     }
 }
 
-impl Default for PointLight {
+impl Default for PointLight3D {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
@@ -61,7 +61,7 @@ impl Default for PointLight {
 
 /// Spot light component. Emits light in a cone from a single point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct SpotLight {
+pub struct SpotLight3D {
     pub color: Vec3,
     /// Luminous power in lumens.
     pub intensity: f32,
@@ -74,13 +74,13 @@ pub struct SpotLight {
     pub enabled: bool,
 }
 
-impl Component for SpotLight {
+impl Component for SpotLight3D {
     fn name() -> &'static str {
         "SpotLight3D"
     }
 }
 
-impl Default for SpotLight {
+impl Default for SpotLight3D {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
@@ -99,7 +99,7 @@ mod tests {
 
     #[test]
     fn directional_light_defaults() {
-        let light = DirectionalLight::default();
+        let light = DirectionalLight3D::default();
         assert_eq!(light.color, Vec3::ONE);
         assert_eq!(light.intensity, 100_000.0);
         assert!(light.enabled);
@@ -107,17 +107,17 @@ mod tests {
 
     #[test]
     fn directional_light_component_name() {
-        assert_eq!(DirectionalLight::name(), "DirectionalLight3D");
+        assert_eq!(DirectionalLight3D::name(), "DirectionalLight3D");
     }
 
     #[test]
-    fn shadow_caster_component_name() {
-        assert_eq!(ShadowCaster::name(), "ShadowCaster");
+    fn shadow_caster_3d_component_name() {
+        assert_eq!(ShadowCaster3D::name(), "ShadowCaster3D");
     }
 
     #[test]
     fn directional_light_custom_values() {
-        let light = DirectionalLight {
+        let light = DirectionalLight3D {
             color: Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.5,
             enabled: false,
@@ -129,19 +129,19 @@ mod tests {
 
     #[test]
     fn directional_light_clone_eq() {
-        let light = DirectionalLight::default();
+        let light = DirectionalLight3D::default();
         let cloned = light.clone();
         assert_eq!(light, cloned);
     }
 
     #[test]
-    fn shadow_caster_is_zero_sized() {
-        assert_eq!(std::mem::size_of::<ShadowCaster>(), 0);
+    fn shadow_caster_3d_is_zero_sized() {
+        assert_eq!(std::mem::size_of::<ShadowCaster3D>(), 0);
     }
 
     #[test]
     fn point_light_defaults() {
-        let light = PointLight::default();
+        let light = PointLight3D::default();
         assert_eq!(light.color, Vec3::ONE);
         assert_eq!(light.intensity, 800.0);
         assert_eq!(light.range, 20.0);
@@ -150,12 +150,12 @@ mod tests {
 
     #[test]
     fn point_light_component_name() {
-        assert_eq!(PointLight::name(), "PointLight3D");
+        assert_eq!(PointLight3D::name(), "PointLight3D");
     }
 
     #[test]
     fn point_light_custom_values() {
-        let light = PointLight {
+        let light = PointLight3D {
             color: Vec3::new(1.0, 0.5, 0.0),
             intensity: 1600.0,
             range: 50.0,
@@ -169,14 +169,14 @@ mod tests {
 
     #[test]
     fn point_light_clone_eq() {
-        let light = PointLight::default();
+        let light = PointLight3D::default();
         let cloned = light.clone();
         assert_eq!(light, cloned);
     }
 
     #[test]
     fn spot_light_defaults() {
-        let light = SpotLight::default();
+        let light = SpotLight3D::default();
         assert_eq!(light.color, Vec3::ONE);
         assert_eq!(light.intensity, 800.0);
         assert_eq!(light.range, 30.0);
@@ -187,12 +187,12 @@ mod tests {
 
     #[test]
     fn spot_light_component_name() {
-        assert_eq!(SpotLight::name(), "SpotLight3D");
+        assert_eq!(SpotLight3D::name(), "SpotLight3D");
     }
 
     #[test]
     fn spot_light_custom_values() {
-        let light = SpotLight {
+        let light = SpotLight3D {
             color: Vec3::new(0.8, 0.8, 1.0),
             intensity: 400.0,
             range: 10.0,
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn spot_light_clone_eq() {
-        let light = SpotLight::default();
+        let light = SpotLight3D::default();
         let cloned = light.clone();
         assert_eq!(light, cloned);
     }

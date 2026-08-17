@@ -235,7 +235,7 @@ pub struct ClothData {
 
 impl Component for ClothData {
     fn name() -> &'static str {
-        "Cloth3D"
+        "Cloth"
     }
 }
 
@@ -276,6 +276,6 @@ mod tests {
 
     #[test]
     fn component_name_matches_3d_public_api() {
-        assert_eq!(ClothData::name(), "Cloth3D");
+        assert_eq!(ClothData::name(), "Cloth");
     }
 }

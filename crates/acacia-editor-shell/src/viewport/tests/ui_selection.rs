@@ -36,7 +36,7 @@ fn preview_click_selects_authored_element_in_overlay_mode() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]
@@ -142,7 +142,7 @@ fn preview_selection_highlight_matches_layout_rect_in_overlay_mode() {
 }
 
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 #[test]

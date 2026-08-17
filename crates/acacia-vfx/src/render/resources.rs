@@ -459,7 +459,7 @@ impl VfxRenderResources {
     ///
     /// * `live` — emitters that uploaded instances this frame (playing/paused,
     ///   with particles). Their `count` was just written and is kept as-is.
-    /// * `existing` — emitters whose `ParticleEmitter` still exists in the
+    /// * `existing` — emitters whose `ParticleSystem3D` still exists in the
     ///   world this frame (any state).
     ///
     /// A cached entry **not** in `live` has its draw count zeroed: the emitter

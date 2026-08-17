@@ -3,11 +3,11 @@ use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
-    BodyType, Collider3D, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D,
+    BodyType3D, Collider3D, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D,
     CollisionMatrix3D, Joint3D, JointType3D, Layers3D, PhysicsWorld3D, Rigidbody3D, TriggerEvent3D,
     TriggerEventKind3D,
 };
-use acacia_physics3d_rapier::{Physics3DPlugin, RapierBackend3D};
+use acacia_physics3d_rapier::{PhysicsPlugin3D, RapierBackend3D};
 use glam::{Quat, Vec3};
 
 fn insert_transform(world: &mut World, entity: Entity, pos: Vec3) {
@@ -38,14 +38,14 @@ fn make_dynamic(gravity_scale: f32) -> Rigidbody3D {
 
 fn make_static() -> Rigidbody3D {
     Rigidbody3D {
-        body_type: BodyType::Static,
+        body_type: BodyType3D::Static,
         ..Rigidbody3D::default()
     }
 }
 
 fn make_kinematic() -> Rigidbody3D {
     Rigidbody3D {
-        body_type: BodyType::Kinematic,
+        body_type: BodyType3D::Kinematic,
         ..Rigidbody3D::default()
     }
 }
@@ -53,7 +53,7 @@ fn make_kinematic() -> Rigidbody3D {
 fn new_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app
 }
 

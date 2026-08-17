@@ -1,5 +1,5 @@
 use super::query_tiles::collect_active_tile_data;
-use crate::{raycast_terrain, Terrain, TileSampleData};
+use crate::{raycast_terrain, Terrain3D, TileSampleData};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::FfiEntity;
@@ -11,7 +11,7 @@ type TerrainRaycastResult = Option<Result<Option<TerrainRaycastHit>, i32>>;
 /// hit position into `out_hit_*`, the surface normal into
 /// `out_normal_*`, and the ray distance into `out_distance`. Returns
 /// `1` on hit, `0` on miss, `-1` on error (dead entity, no
-/// `Terrain`, invalid inputs).
+/// `Terrain3D`, invalid inputs).
 ///
 /// `direction` does not need to be normalised; the function
 /// normalises internally so `max_distance` is in world metres.
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn acacia_terrain_raycast(
         if !world.is_alive(e) {
             return Err(-1);
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
             return Err(-1);
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {

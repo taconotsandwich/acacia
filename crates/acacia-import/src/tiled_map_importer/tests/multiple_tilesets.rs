@@ -151,7 +151,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
         .expect("emitted node file passes strict v1 dimension validation");
 
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .unwrap()
         .descriptor_id()
         .to_string();
@@ -184,12 +184,12 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     // Their Tilemap components should point at distinct tileset + tile
     // data asset ids, matching the per-tileset subasset outputs.
     let tileset_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.render2d.Tilemap").unwrap(),
+        &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
         "Tileset",
     )
     .to_string();
     let tile_data_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.render2d.Tilemap").unwrap(),
+        &DescriptorKey::new("acacia.render2d.Tilemap2D").unwrap(),
         "TileData",
     )
     .to_string();
@@ -356,7 +356,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
         .find(|output| output.type_name == "Node")
         .expect("Node output");
     let node = read_packed_node(Path::new(&node_output.output_path));
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("tilemap key")
         .descriptor_id()
         .to_string();

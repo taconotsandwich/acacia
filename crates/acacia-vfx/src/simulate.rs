@@ -42,7 +42,7 @@ use acacia_ecs::{Active, EventWriter, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 #[cfg(all(feature = "particles2d", feature = "physics-2d"))]
 use acacia_physics2d::{
-    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
+    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, WorldId2D,
 };
 #[cfg(feature = "physics-3d")]
 use acacia_physics3d::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
@@ -67,10 +67,10 @@ use crate::budget::{should_simulate_while_culled, VfxBudget};
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::{ParticleEffect, RenderMode};
-#[cfg(feature = "particles3d")]
-use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
 use crate::emitter::{EmitterState, ParticleBackend};
 use crate::events::{
     CollisionConfig, CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent,

@@ -1,4 +1,5 @@
 using System.Threading;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 
@@ -100,7 +101,7 @@ public sealed class NodeAsset : Asset, IDisposable
 
     private Node SpawnLoadedAsset()
     {
-        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(NodePose.Identity), 0);
+        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(NodePose3D.Identity), 0);
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
         return Node.FromEntity(entity);
@@ -125,7 +126,7 @@ public sealed class NodeAsset : Asset, IDisposable
         return nodeDimension;
     }
 
-    private static FfiTransform3D ToFfiTransform(NodePose pose)
+    private static FfiTransform3D ToFfiTransform(NodePose3D pose)
     {
         System.Numerics.Vector3 position = pose.Position;
         System.Numerics.Quaternion rotation = pose.Rotation;

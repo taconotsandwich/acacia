@@ -1,4 +1,4 @@
-# Tilemap component FFI: cell reads/writes, collision queries, tile-property
+# Tilemap2D component FFI: cell reads/writes, collision queries, tile-property
 # lookups, and grid<->world coordinate conversion. All tile ids cross the
 # boundary as i32 with -1 meaning "empty cell".
 
@@ -10,7 +10,7 @@ params = [
     { name = "out_width", type = "*mut u32" },
     { name = "out_height", type = "*mut u32" },
 ]
-doc = "Read the grid dimensions of an entity's Tilemap component."
+doc = "Read the grid dimensions of an entity's Tilemap2D component."
 
 [[functions]]
 name = "acacia_tilemap_get_projection"
@@ -19,7 +19,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_projection", type = "*mut u8" },
 ]
-doc = "Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric."
+doc = "Read the Tilemap2D projection: 0 = Orthogonal, 1 = Isometric."
 
 [[functions]]
 name = "acacia_tilemap_get_tile"

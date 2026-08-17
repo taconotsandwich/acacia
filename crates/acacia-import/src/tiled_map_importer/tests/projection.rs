@@ -65,7 +65,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
         .find(|output| output.type_name == "Node")
         .expect("node output");
     let node_file = read_packed_node(Path::new(&node_output.output_path));
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap").expect("descriptor key");
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D").expect("descriptor key");
     let component = node_file.nodes[1]
         .components
         .get(&tilemap_key.descriptor_id().to_string())

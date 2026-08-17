@@ -98,7 +98,7 @@ pub struct ColliderProps3D {
 
 impl Component for ColliderProps3D {
     fn name() -> &'static str {
-        "ColliderProps"
+        "ColliderProps3D"
     }
 }
 
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn collider_props_component_name() {
-        assert_eq!(ColliderProps3D::name(), "ColliderProps");
+        assert_eq!(ColliderProps3D::name(), "ColliderProps3D");
     }
 
     #[test]

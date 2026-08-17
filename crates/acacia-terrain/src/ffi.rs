@@ -2,13 +2,13 @@
 //!
 //! Spec the design notes §12 "C# API". Wraps the entity-aware queries
 //! that scripts need at runtime: height sampling, normal sampling,
-//! hole-mask probes, and the cached `Terrain` configuration accessors.
+//! hole-mask probes, and the cached `Terrain3D` configuration accessors.
 //!
 //! ## Shape
 //!
 //! Every exported function takes an `FfiEntity` identifying the
 //! terrain root entity (the one carrying the
-//! [`Terrain`](crate::Terrain) component). The FFI walks the
+//! [`Terrain3D`](crate::Terrain3D) component). The FFI walks the
 //! entity's children (each with a [`TerrainTile`](crate::TerrainTile)
 //! component) and assembles `tile_lookup` closures for status-returning
 //! terrain queries. Height sampling never exposes the terrain collider's
@@ -27,7 +27,7 @@
 //! the parent [`TerrainTile`](crate::TerrainTile) component's
 //! `dirty_region` so the upload system streams the affected
 //! sub-rectangle to the GPU on the next tick. C# editor code in
-//! `dotnet/Acacia/Engine/Terrain/TerrainEditor.cs` calls these via
+//! `dotnet/Acacia/Engine/Terrain3D/TerrainEditor.cs` calls these via
 //! `NativeMethodsTerrain.cs`. They are compiled only when the crate's
 //! `authoring` feature is on, which is what the editor selects and a
 //! shipped game build does not.

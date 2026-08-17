@@ -17,7 +17,7 @@ use acacia_ecs::World;
 use acacia_node::{
     load_node, register_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
     MergeResult, NodeComponentRegistry, NodeData, NodeDimension, NodeFile, NodeHeader,
-    NodeSettings, Transform3DData,
+    NodeSettings, TransformData3D,
 };
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};

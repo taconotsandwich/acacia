@@ -535,6 +535,7 @@ pub(super) const fn adapter(value: WireAdapter) -> ScenarioAdapter {
         WireAdapter::EditorNdjsonProcess => ScenarioAdapter::EditorNdjsonProcess,
         WireAdapter::EditorUi => ScenarioAdapter::EditorUi,
         WireAdapter::ImportProcess => ScenarioAdapter::ImportProcess,
+        WireAdapter::CargoProcess => ScenarioAdapter::CargoProcess,
         WireAdapter::CliProcess => ScenarioAdapter::CliProcess,
         WireAdapter::Loopback => ScenarioAdapter::Loopback,
         WireAdapter::ManagedCoreclr => ScenarioAdapter::ManagedCoreclr,

@@ -1,5 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+using Acacia.Engine.Http;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
+using Acacia.Engine.Networking;
+#endif
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 public static partial class PlayModeRuntime
@@ -54,7 +61,7 @@ public static partial class PlayModeRuntime
     private static bool CanBeginManagedPlayGeneration()
     {
         bool canBegin = true;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         canBegin &= SessionManager.CanBeginPlayGeneration;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
@@ -77,7 +84,7 @@ public static partial class PlayModeRuntime
         {
             ManagedServiceStartGate.BlockAndWait();
             bool quiesced = true;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
             quiesced &= TryQuiesceManagedPlaySubsystem(
                 "network sessions",
                 SessionManager.QuiesceManagedBackendsForPlayExit);
@@ -147,27 +154,27 @@ public static partial class PlayModeRuntime
         succeeded &= RunAdministrativeReset(InputCallbackDispatcher.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(SchemeChangedDispatcher.ResetForPlayExit);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         succeeded &= RunAdministrativeReset(SessionManager.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
         succeeded &= RunAdministrativeReset(AcaciaHttp.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(ServerHttp.ResetForPlayExit);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE
         succeeded &= RunAdministrativeReset(Persistence.SaveSystem.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Persistence.PersistenceRegistry.ResetForPlayExit);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
         succeeded &= RunAdministrativeReset(Tweening.TweenSequenceRunner.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenCallbackRegistry.ResetForPlayExit);
         succeeded &= RunAdministrativeReset(Tweening.TweenBindingCache.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D)
-        succeeded &= RunAdministrativeReset(Cinemachine.VirtualCamera2D.ResetForPlayExit);
+#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D)
+        succeeded &= RunAdministrativeReset(Cameras2D.VirtualCamera2D.ResetForPlayExit);
 #endif
-#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D)
-        succeeded &= RunAdministrativeReset(Cinemachine.VirtualCamera3D.ResetForPlayExit);
+#if (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS) && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D)
+        succeeded &= RunAdministrativeReset(Cameras3D.VirtualCamera3D.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE
         succeeded &= RunAdministrativeReset(Timeline.TimelineBlendCoordinator.ResetForPlayExit);
@@ -199,7 +206,7 @@ public static partial class PlayModeRuntime
         if (InvokeBeginExit() != 0)
             throw new InvalidOperationException("Managed play test cleanup failed.");
         bool succeeded = true;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
         succeeded &= RunAdministrativeReset(SessionManager.ResetForPlayExit);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP

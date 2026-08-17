@@ -1,4 +1,4 @@
-use acacia_node::Transform2DData;
+use acacia_node::TransformData2D;
 use uuid::Uuid;
 
 use super::command_state::{EditorCommand, SelectionState};
@@ -164,7 +164,7 @@ impl EditorState {
             .with_order(order)
             .with_transform(seed_position, [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
         if dimension == NodeDimension::D2 {
-            node = node.with_transform_2d(Transform2DData::default());
+            node = node.with_transform_2d(TransformData2D::default());
         }
         validate_node_transform(&node)?;
         for descriptor in &descriptors {

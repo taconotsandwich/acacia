@@ -187,7 +187,14 @@ pub struct RouteArgument {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RouteId {
+    pub constant: &'static str,
+    pub api: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RouteSpec {
+    pub constant: &'static str,
     pub api: &'static str,
     pub kind: RouteKind,
     pub requirements: &'static [RouteRequirement],
@@ -200,6 +207,13 @@ pub struct RouteSpec {
 }
 
 impl RouteSpec {
+    pub const fn id(&self) -> RouteId {
+        RouteId {
+            constant: self.constant,
+            api: self.api,
+        }
+    }
+
     pub fn descriptor(self) -> EditorHostValue {
         object([
             ("api", self.api.into()),
@@ -243,6 +257,12 @@ impl RouteSpec {
 
 pub fn route_specs() -> impl Iterator<Item = &'static RouteSpec> {
     ROUTE_GROUPS.iter().flat_map(|group| group.iter())
+}
+
+pub fn route_ids() -> impl Iterator<Item = RouteId> {
+    route_specs()
+        .map(RouteSpec::id)
+        .chain(registry::managed_route_ids().iter().copied())
 }
 
 pub fn route_spec(api: &str) -> Option<&'static RouteSpec> {

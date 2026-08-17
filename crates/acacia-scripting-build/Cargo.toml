@@ -9,10 +9,21 @@ name = "acacia-build"
 path = "src/bin/acacia_build.rs"
 
 [dependencies]
+acacia-paths = { path = "../acacia-paths" }
+acacia-scripting-core = { path = "../acacia-scripting-core" }
 thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 clap = { workspace = true }
+flate2 = "=1.1.9"
+sha2.workspace = true
+tar = "=0.4.46"
+toml = { workspace = true, features = ["parse"] }
+ureq.workspace = true
+zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[features]
+dotnet-sdk-acceptance = []

@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn unresolved_renderers_get_preview_placeholder_geometry() {
     let mut app = RuntimePlayBackend::build_render_app();
@@ -8,7 +8,7 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
     let material = MaterialId(AssetId::new());
     app.world.add_component(
         entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material,
             ..Default::default()
         },
@@ -18,7 +18,7 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
 
     let filter = app
         .world
-        .get_component::<MeshFilter>(entity)
+        .get_component::<MeshFilter3D>(entity)
         .expect("placeholder mesh filter should be added");
     assert!(filter.mesh.get().is_some());
     let store = app

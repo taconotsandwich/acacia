@@ -12,7 +12,7 @@ required-features = ["import-worker"]
 [[test]]
 name = "graph_pipeline"
 path = "tests/graph_pipeline.rs"
-required-features = ["acacia-graph", "acacia-render", "import-worker-fixtures"]
+required-features = ["acacia-graph", "acacia-rendering", "import-worker-fixtures"]
 
 [[test]]
 name = "integration"
@@ -47,7 +47,7 @@ required-features = ["import-worker-fixtures"]
 [[test]]
 name = "tiled_full_pipeline"
 path = "tests/tiled_full_pipeline.rs"
-required-features = ["acacia-render2d", "import-worker-fixtures"]
+required-features = ["acacia-rendering2d", "import-worker-fixtures"]
 
 [[test]]
 name = "worker_process"
@@ -61,19 +61,19 @@ default = [
     "scripting",
     "scripting-rs",
     "acacia-input",
-    "acacia-render",
+    "acacia-rendering",
     "acacia-compute",
     "acacia-window",
-    "acacia-render2d",
+    "acacia-rendering2d",
     "acacia-tilemap",
     "acacia-import-aseprite",
-    "acacia-light2d",
+    "acacia-lighting2d",
     "acacia-post",
-    "acacia-render3d",
+    "acacia-rendering3d",
     "acacia-import-gltf",
     "acacia-import-fbx",
     "acacia-import-obj",
-    "acacia-terrain",
+    "acacia-terrain3d",
     "acacia-ui",
     "acacia-audio",
     "acacia-graph",
@@ -83,12 +83,13 @@ default = [
     "acacia-cloth",
     "acacia-animation3d",
     "acacia-timeline",
-    "acacia-camera",
+    "acacia-tweening",
+    "acacia-cameras",
     "acacia-navigation2d",
     "acacia-navigation3d",
-    "acacia-net",
+    "acacia-networking",
     "acacia-http",
-    "acacia-storage",
+    "acacia-persistence",
     "acacia-behavior",
     "acacia-collections",
     "acacia-particles2d",
@@ -111,30 +112,6 @@ acacia-audio = [
     "dep:hound",
     "dep:lewton",
 ]
-acacia-render = [
-    "acacia-core",
-    "dep:acacia-image",
-    "dep:image",
-    "acacia-import-support/texture",
-]
-acacia-render2d = [
-    "acacia-render",
-    "dep:acacia-render2d",
-    "dep:acacia-animation2d",
-    "dep:crunch",
-    "dep:glob",
-    "acacia-import-support/sprite",
-]
-acacia-render3d = [
-    "acacia-render",
-    "acacia-post",
-]
-acacia-terrain = [
-    "acacia-render3d",
-    "dep:acacia-terrain-import",
-    "dep:acacia-terrain",
-    "acacia-terrain/source",
-]
 acacia-ui = ["acacia-window"]
 acacia-graph = [
     "acacia-ui",
@@ -151,56 +128,55 @@ acacia-video = [
 acacia-physics2d = ["acacia-core"]
 acacia-physics3d = ["acacia-core"]
 acacia-cloth = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "acacia-physics3d",
 ]
 acacia-timeline = [
     "acacia-animation3d",
     "acacia-audio",
 ]
-acacia-camera = ["acacia-core"]
+acacia-cameras = [
+    "acacia-core",
+    "acacia-tweening",
+]
 acacia-navigation2d = ["acacia-core"]
 acacia-navigation3d = ["acacia-core"]
-acacia-storage = ["acacia-core"]
 acacia-behavior = ["acacia-core"]
-acacia-particles2d = ["acacia-render2d"]
-acacia-particles3d = ["acacia-render3d"]
-acacia-net = ["acacia-core"]
+acacia-particles2d = ["acacia-rendering2d"]
+acacia-particles3d = ["acacia-rendering3d"]
 acacia-collections = ["acacia-core"]
-acacia-light2d = ["acacia-render2d"]
 acacia-window = [
     "acacia-input",
-    "acacia-render",
+    "acacia-rendering",
 ]
 acacia-import-gltf = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "dep:acacia-gltf",
     "dep:acacia-model-import",
     "acacia-gltf/mesh",
 ]
 acacia-import-fbx = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "dep:acacia-fbx",
     "dep:acacia-model-import",
     "acacia-fbx/mesh",
 ]
 acacia-import-obj = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "dep:acacia-obj",
     "dep:acacia-model-import",
     "acacia-obj/mesh",
 ]
 acacia-import-aseprite = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "acacia-tilemap",
     "dep:acacia-aseprite",
 ]
 acacia-http = ["acacia-core"]
 scripting = ["acacia-core"]
 scripting-rs = ["acacia-core"]
-
 acacia-tilemap = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "dep:acacia-tilemap",
     "acacia-tilemap/authoring",
     "dep:base64",
@@ -208,8 +184,36 @@ acacia-tilemap = [
     "dep:quick-xml",
     "dep:zstd",
 ]
-acacia-compute = ["acacia-render"]
-acacia-post = ["acacia-render"]
+acacia-compute = ["acacia-rendering"]
+acacia-post = ["acacia-rendering"]
+acacia-rendering = [
+    "acacia-core",
+    "dep:acacia-image",
+    "dep:image",
+    "acacia-import-support/texture",
+]
+acacia-rendering2d = [
+    "acacia-rendering",
+    "dep:acacia-render2d",
+    "dep:acacia-animation2d",
+    "dep:crunch",
+    "dep:glob",
+    "acacia-import-support/sprite",
+]
+acacia-rendering3d = [
+    "acacia-rendering",
+    "acacia-post",
+]
+acacia-lighting2d = ["acacia-rendering2d"]
+acacia-terrain3d = [
+    "acacia-rendering3d",
+    "dep:acacia-terrain-import",
+    "dep:acacia-terrain",
+    "acacia-terrain/source",
+]
+acacia-tweening = ["acacia-core"]
+acacia-networking = ["acacia-core"]
+acacia-persistence = ["acacia-core"]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
@@ -244,7 +248,7 @@ acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
-# default = [] on acacia-terrain; the `acacia-terrain` feature above
+# default = [] on acacia-terrain; the `acacia-terrain3d` feature above
 # (generated from packages.toml) explicitly enables `runtime` only —
 # terrain tile import and settings use only CPU-side
 # types (e.g. `HeightmapFormat`), never the GPU/render half.

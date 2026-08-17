@@ -1,6 +1,6 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_core::Entity;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_render3d::Projection;
@@ -30,7 +30,7 @@ const ORBIT_SENSITIVITY: f32 = 0.005;
 pub(super) const ZOOM_SENSITIVITY: f32 = 0.0015;
 const PAN_SENSITIVITY: f32 = 0.0015;
 pub(super) const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = [0.10, 0.11, 0.13, 1.0];
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(super) const EDITOR_CAMERA_2D_FALLBACK_ZOOM: f32 = 1.0;
 const DEFAULT_EDITOR_CAMERA_YAW: f32 = -2.356_194_5;
 const DEFAULT_EDITOR_CAMERA_PITCH: f32 = 0.615_479_7;
@@ -60,7 +60,7 @@ impl Default for EditorCamera {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(super) fn spawn_editor_camera_2d(app: &mut acacia_app::App) -> Entity {
     let editor_camera_2d = app.world.spawn();
     app.world.add_component(

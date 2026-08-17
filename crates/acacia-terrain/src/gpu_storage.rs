@@ -8,7 +8,7 @@
 //!
 //! ## Lifecycle
 //!
-//! - One [`TerrainGpuStorage`] is attached to each [`Terrain`]
+//! - One [`TerrainGpuStorage`] is attached to each [`Terrain3D`]
 //!   entity by [`allocate_terrain_gpu_storage_system`] the first
 //!   time the system observes the entity with a loaded
 //!   [`TerrainData`] handle. Allocation is lazy because the
@@ -26,7 +26,7 @@
 //! ## Capacity
 //!
 //! The texture-array layer capacity is set from
-//! `Terrain::streaming_config.memory_budget_mb` divided by the
+//! `Terrain3D::streaming_config.memory_budget_mb` divided by the
 //! per-tile estimate from
 //! [`crate::streaming::estimated_tile_memory_bytes`], clamped to
 //! the GPU's `max_texture_array_layers` limit and a minimum of
@@ -41,7 +41,7 @@ use acacia_gpu::GpuDevice;
 use glam::UVec2;
 use thiserror::Error;
 
-use crate::components::Terrain;
+use crate::components::Terrain3D;
 use crate::hole_mask::HoleMask;
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::upload::{allocate_terrain_textures, TerrainGpuAllocation, TerrainGpuTextures};
@@ -56,7 +56,7 @@ pub const MIN_TILE_CAPACITY: u32 = 4;
 /// authoring target.
 pub const DEFAULT_LAYER_RESOLUTION: u32 = 1024;
 
-/// Per-terrain GPU resource component. One per [`Terrain`] entity.
+/// Per-terrain GPU resource component. One per [`Terrain3D`] entity.
 ///
 /// Holds the texture-array allocation plus the (coord -> slot) map
 /// the render feature and the upload system use to address tiles.
@@ -94,7 +94,7 @@ pub struct TerrainGpuStorage {
     /// heightmap and render garbage past the first tile.
     slot_map_buffer: Option<acacia_gpu::api::Buffer>,
     /// Cached grid size the slot map buffer was sized for. When
-    /// `Terrain::grid_size` changes (hot-reload) the buffer is
+    /// `Terrain3D::grid_size` changes (hot-reload) the buffer is
     /// reallocated to match.
     slot_map_grid_size: UVec2,
     /// CPU-side mirror of the slot map. The upload system rebuilds

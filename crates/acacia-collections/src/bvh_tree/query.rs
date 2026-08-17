@@ -12,7 +12,7 @@ use parry3d::partitioning::{BvhNode, TraversalAction};
 use parry3d::query::Ray;
 use smallvec::SmallVec;
 
-use crate::aabb::Aabb;
+use crate::aabb::Aabb3D;
 
 use super::BvhTree;
 
@@ -23,10 +23,10 @@ pub struct RayHit<'a, T> {
     pub distance: f32,
 }
 
-/// Convert our `Aabb` into parry's `Aabb`. Both store `min`/`max` as f32 3-vectors;
+/// Convert our `Aabb3D` into parry's `Aabb`. Both store `min`/`max` as f32 3-vectors;
 /// the only difference is the field names and the vector type (which is just
 /// `glam::Vec3` re-exported through `parry3d::math::Vector`).
-pub(super) fn to_parry_aabb(a: &Aabb) -> ParryAabb {
+pub(super) fn to_parry_aabb(a: &Aabb3D) -> ParryAabb {
     ParryAabb::new(
         Vector::new(a.min.x, a.min.y, a.min.z),
         Vector::new(a.max.x, a.max.y, a.max.z),
@@ -40,7 +40,11 @@ fn vec3_to_parry(v: Vec3) -> Vector {
 /// Walk parry's BVH for every leaf whose AABB intersects `query`. Refuses dead
 /// leaves defensively even though the rebuild path should have already
 /// excluded them.
-pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb, out: &mut Vec<&'a T>) {
+pub(super) fn collect_aabb<'a, T: Clone>(
+    tree: &'a BvhTree<T>,
+    query: Aabb3D,
+    out: &mut Vec<&'a T>,
+) {
     if tree.is_empty() {
         return;
     }
@@ -56,7 +60,7 @@ pub(super) fn collect_aabb<'a, T: Clone>(tree: &'a BvhTree<T>, query: Aabb, out:
 
 pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
     tree: &'a BvhTree<T>,
-    query: Aabb,
+    query: Aabb3D,
 ) -> SmallVec<[&'a T; 8]> {
     let mut out: SmallVec<[&'a T; 8]> = SmallVec::new();
     if tree.is_empty() {
@@ -75,7 +79,7 @@ pub(super) fn collect_aabb_smallvec<'a, T: Clone>(
 
 /// Sphere query: first prune branches with parry's AABB traversal (using the
 /// sphere's bounding box) so we share the BVH's pruning; then per-leaf check
-/// the tighter sphere-vs-AABB predicate via our own `Aabb::intersects_sphere`.
+/// the tighter sphere-vs-AABB predicate via our own `Aabb3D::intersects_sphere`.
 pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
     tree: &'a BvhTree<T>,
     center: Vec3,
@@ -86,7 +90,7 @@ pub(super) fn collect_sphere_smallvec<'a, T: Clone>(
         return out;
     }
     let r = radius.max(0.0);
-    let sphere_aabb = Aabb::from_min_max(center - Vec3::splat(r), center + Vec3::splat(r));
+    let sphere_aabb = Aabb3D::from_min_max(center - Vec3::splat(r), center + Vec3::splat(r));
     let q = to_parry_aabb(&sphere_aabb);
     for leaf_idx in tree.bvh.intersect_aabb(&q) {
         if let Some(slot) = tree.leaf_slot(leaf_idx) {
@@ -157,7 +161,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
 /// Returns the smallest non-negative `t` with `origin + t*direction` on the
 /// AABB surface, provided `t <= max_distance` and the ray actually enters the
 /// box. Rays starting inside the box return `0.0`.
-fn ray_aabb_entry(aabb: &Aabb, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
+fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<f32> {
     let mut t_min: f32 = 0.0;
     let mut t_max: f32 = max_distance;
     for axis in 0..3 {
@@ -199,14 +203,14 @@ mod tests {
     use rand::rngs::StdRng;
     use rand::{RngExt, SeedableRng};
 
-    fn cube_at(min: Vec3, size: f32) -> Aabb {
-        Aabb::from_min_max(min, min + Vec3::splat(size))
+    fn cube_at(min: Vec3, size: f32) -> Aabb3D {
+        Aabb3D::from_min_max(min, min + Vec3::splat(size))
     }
 
     #[test]
     fn raycast_axis_aligned_hits_single_box() {
         let mut tree: BvhTree<u32> = BvhTree::empty();
-        let aabb = Aabb::from_min_max(Vec3::new(5.0, -0.5, -0.5), Vec3::new(6.0, 0.5, 0.5));
+        let aabb = Aabb3D::from_min_max(Vec3::new(5.0, -0.5, -0.5), Vec3::new(6.0, 0.5, 0.5));
         tree.insert(aabb, 7);
         let hits: Vec<_> = tree.raycast(Vec3::ZERO, Vec3::X, 100.0).collect();
         assert_eq!(hits.len(), 1);
@@ -224,8 +228,8 @@ mod tests {
     #[test]
     fn raycast_respects_max_distance() {
         let mut tree: BvhTree<u32> = BvhTree::empty();
-        let near = Aabb::from_min_max(Vec3::new(1.0, -0.5, -0.5), Vec3::new(2.0, 0.5, 0.5));
-        let far = Aabb::from_min_max(Vec3::new(50.0, -0.5, -0.5), Vec3::new(51.0, 0.5, 0.5));
+        let near = Aabb3D::from_min_max(Vec3::new(1.0, -0.5, -0.5), Vec3::new(2.0, 0.5, 0.5));
+        let far = Aabb3D::from_min_max(Vec3::new(50.0, -0.5, -0.5), Vec3::new(51.0, 0.5, 0.5));
         tree.insert(near, 1);
         tree.insert(far, 2);
         let hits: Vec<u32> = tree
@@ -266,7 +270,7 @@ mod tests {
     #[test]
     fn aabb_query_matches_brute_force_on_1000_entities() {
         let mut rng = StdRng::seed_from_u64(0xACAC1A_u64);
-        let entities: Vec<Aabb> = (0..1000)
+        let entities: Vec<Aabb3D> = (0..1000)
             .map(|_| {
                 let center = Vec3::new(
                     rng.random_range(-200.0..200.0),
@@ -278,7 +282,7 @@ mod tests {
                     rng.random_range(0.1..5.0),
                     rng.random_range(0.1..5.0),
                 );
-                Aabb::from_center_half_extents(center, half)
+                Aabb3D::from_center_half_extents(center, half)
             })
             .collect();
         // Use indices as values so we can compare brute-force vs tree-walk by
@@ -296,7 +300,7 @@ mod tests {
                 rng.random_range(0.5..30.0),
                 rng.random_range(0.5..30.0),
             );
-            let q = Aabb::from_center_half_extents(center, half);
+            let q = Aabb3D::from_center_half_extents(center, half);
             let mut tree_hits: Vec<usize> = tree.query_aabb(q).copied().collect();
             tree_hits.sort();
             let mut brute: Vec<usize> = entities
@@ -316,10 +320,10 @@ mod tests {
     fn raycast_results_ordered_and_complete() {
         // 50 boxes along +X, every 2 units, centered on the X axis.
         let mut tree: BvhTree<u32> = BvhTree::empty();
-        let entities: Vec<Aabb> = (0..50u32)
+        let entities: Vec<Aabb3D> = (0..50u32)
             .map(|i| {
                 let x = i as f32 * 2.0;
-                Aabb::from_min_max(Vec3::new(x, -0.1, -0.1), Vec3::new(x + 1.0, 0.1, 0.1))
+                Aabb3D::from_min_max(Vec3::new(x, -0.1, -0.1), Vec3::new(x + 1.0, 0.1, 0.1))
             })
             .collect();
         let mut handles: Vec<BvhHandle> = Vec::new();

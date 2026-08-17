@@ -10,9 +10,9 @@ use acacia_core::AssetId;
 use acacia_material::MaterialStore;
 use acacia_mesh::{cube_mesh, encode_mesh, sphere_mesh};
 use acacia_node::{
-    remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData,
+    remap_descendant_id, NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D,
 };
-use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use uuid::Uuid;
 
 use super::ViewportRenderer;
@@ -182,7 +182,7 @@ fn node_3d(
         order: 0,
         parent: parent.map(Uuid::from_u128),
         dimension: Some("3d".to_string()),
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components,
         scripts: acacia_binary::Table::new(),
@@ -206,9 +206,9 @@ fn canonical_crate_fragment(
         Some(CRATE_SOURCE_ID),
         canonical_mesh_components(knob_mesh, knob_material),
     );
-    knob.transform_3d = Some(Transform3DData {
+    knob.transform_3d = Some(TransformData3D {
         position: [0.0, 1.0, 0.0],
-        ..Transform3DData::default()
+        ..TransformData3D::default()
     });
     NodeFile {
         header: NodeHeader {
@@ -365,7 +365,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         let filter = renderer
             .app
             .world
-            .get_component::<MeshFilter>(entity)
+            .get_component::<MeshFilter3D>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshFilter"));
         assert_eq!(filter.mesh.id(), mesh_id, "{name} references its own mesh");
         assert_eq!(
@@ -376,7 +376,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         let renderer_component = renderer
             .app
             .world
-            .get_component::<MeshRenderer>(entity)
+            .get_component::<MeshRenderer3D>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshRenderer"));
         assert_eq!(
             renderer_component.material.0, material_id,

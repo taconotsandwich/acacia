@@ -20,7 +20,7 @@ use acacia_physics2d::ffi::types::{
 };
 use acacia_physics2d::resources::{ForceBuffer2D, PhysicsWorlds2D};
 use acacia_physics2d::{
-    Collider2D, CollisionMatrix2D, Layers2D, Physics2DConfig, PhysicsBackend2D, Rigidbody2D,
+    Collider2D, CollisionMatrix2D, Layers2D, PhysicsBackend2D, PhysicsConfig2D, Rigidbody2D,
 };
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::script_commands::{
@@ -40,7 +40,7 @@ fn setup_world() -> World {
         glam::Vec2::new(0.0, -9.81),
     ));
     world.insert_resource(CollisionMatrix2D::default());
-    world.insert_resource(Physics2DConfig::default());
+    world.insert_resource(PhysicsConfig2D::default());
     world
 }
 

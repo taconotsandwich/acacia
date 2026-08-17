@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use acacia_project::{manifest::ProjectManifest, scaffold};
 
@@ -270,7 +269,6 @@ pub(in crate::project) fn resolve_editor_dotnet_tools_from_candidates(
 /// consume their bundled DLLs as authoritative build inputs.
 pub(in crate::project) fn ensure_source_generator_dll(
     cancel: &BuildCancelHandle,
-    working_dir: &Path,
 ) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
@@ -282,7 +280,8 @@ pub(in crate::project) fn ensure_source_generator_dll(
         return Ok(());
     }
 
-    let mut command = Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
         .arg(&generator_project)
@@ -291,8 +290,7 @@ pub(in crate::project) fn ensure_source_generator_dll(
         .arg("--nologo")
         .arg("-v")
         .arg("quiet")
-        .current_dir(working_dir)
-        .env("PWD", working_dir);
+        .env("PWD", &workspace);
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
@@ -317,7 +315,6 @@ pub(in crate::project) fn ensure_source_generator_dll(
 /// path [`resolve_editor_dotnet_tools_from_candidates`] probes first.
 pub(in crate::project) fn ensure_weaver_dll(
     cancel: &BuildCancelHandle,
-    working_dir: &Path,
 ) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
@@ -328,7 +325,8 @@ pub(in crate::project) fn ensure_weaver_dll(
         return Ok(());
     }
 
-    let mut command = Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
         .arg(&weaver_project)
@@ -337,8 +335,7 @@ pub(in crate::project) fn ensure_weaver_dll(
         .arg("--nologo")
         .arg("-v")
         .arg("quiet")
-        .current_dir(working_dir)
-        .env("PWD", working_dir);
+        .env("PWD", &workspace);
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
@@ -358,7 +355,6 @@ pub(in crate::project) fn ensure_weaver_dll(
 
 pub(super) fn ensure_editor_engine_dll(
     cancel: &BuildCancelHandle,
-    working_dir: &Path,
 ) -> Result<(), EditorProjectError> {
     if cancel.is_cancelled() {
         return Err(EditorProjectError::BuildCancelled);
@@ -369,7 +365,8 @@ pub(super) fn ensure_editor_engine_dll(
         return Ok(());
     }
 
-    let mut command = Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(&workspace);
     command
         .arg("build")
         .arg(&engine_project)
@@ -379,8 +376,7 @@ pub(super) fn ensure_editor_engine_dll(
         .arg("-v")
         .arg("quiet")
         .arg("-p:AcaciaEditor=true")
-        .current_dir(working_dir)
-        .env("PWD", working_dir);
+        .env("PWD", &workspace);
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())
     })?;
@@ -424,7 +420,8 @@ pub(super) fn run_script_metadata_extraction(
         .and_then(|resolved| resolved.engine_paths.weaver_dll.as_deref())
         .ok_or_else(|| EditorProjectError::WeaverUnavailable("Acacia.Weaver.dll".to_string()))?;
     let assemblies = load_metadata_assemblies(metadata_assembly_list)?;
-    let mut command = Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(output_dir);
     command.arg(weaver_dll).arg("--metadata");
     for assembly in &assemblies {
         command.arg("--assembly").arg(assembly);
@@ -434,7 +431,6 @@ pub(super) fn run_script_metadata_extraction(
         .arg(output_dir)
         .arg("--binary-output-dir")
         .arg(output_dir)
-        .current_dir(output_dir)
         .env("PWD", output_dir);
     let output = run_cancellable_command(command, cancel, |err| {
         EditorProjectError::DotnetUnavailable(err.to_string())

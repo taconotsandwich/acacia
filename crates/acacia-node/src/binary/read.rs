@@ -220,7 +220,7 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
                 {
                     let value = binary_value::decode(transform_bytes)
                         .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                    let transform: Transform3DData = acacia_binary::from_value(value)
+                    let transform: TransformData3D = acacia_binary::from_value(value)
                         .map_err(|error| NodeError::BinaryDe(format!("transform_3d: {error}")))?;
                     transform_3d = Some(transform);
                 }
@@ -234,7 +234,7 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
                 {
                     let value = binary_value::decode(transform_bytes)
                         .map_err(|e| NodeError::BinaryDe(e.to_string()))?;
-                    let transform: Transform2DData = acacia_binary::from_value(value)
+                    let transform: TransformData2D = acacia_binary::from_value(value)
                         .map_err(|error| NodeError::BinaryDe(format!("transform_2d: {error}")))?;
                     transform_2d = Some(transform);
                 }

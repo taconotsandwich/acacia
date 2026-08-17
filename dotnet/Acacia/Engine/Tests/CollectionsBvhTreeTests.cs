@@ -45,7 +45,7 @@ public class CollectionsBvhTreeTests
     public void Build_OversizedValueType_Throws()
     {
         Assert.Throws<InvalidOperationException>(
-            () => BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb, Matrix4x4)>.Empty));
+            () => BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb3D, Matrix4x4)>.Empty));
     }
 
     [Fact]
@@ -68,11 +68,11 @@ public class CollectionsBvhTreeTests
     {
         if (!CollectionsFfiAvailability.BvhTreeIsAvailable) return;
 
-        var elements = new (Aabb Bounds, long Value)[]
+        var elements = new (Aabb3D Bounds, long Value)[]
         {
-            (Aabb.FromCenterHalfExtents(new Vector3(0f, 0f, 0f), new Vector3(0.5f)), 1),
-            (Aabb.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(0.5f)), 2),
-            (Aabb.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)), 3),
+            (Aabb3D.FromCenterHalfExtents(new Vector3(0f, 0f, 0f), new Vector3(0.5f)), 1),
+            (Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(0.5f)), 2),
+            (Aabb3D.FromCenterHalfExtents(new Vector3(6f, 0f, 0f), new Vector3(0.5f)), 3),
         };
 
         var tree = BvhTree<long>.Build(elements);
@@ -82,7 +82,7 @@ public class CollectionsBvhTreeTests
 
             Span<long> overlaps = stackalloc long[4];
             int n = tree.QueryAabb(
-                Aabb.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(1f)),
+                Aabb3D.FromCenterHalfExtents(new Vector3(3f, 0f, 0f), new Vector3(1f)),
                 overlaps);
             Assert.Equal(1, n);
             Assert.Equal(2L, overlaps[0]);
@@ -103,7 +103,7 @@ public class CollectionsBvhTreeTests
 
             // Insert grows the tree and triggers a native rebuild.
             BvhHandle h = tree.Insert(
-                Aabb.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)),
+                Aabb3D.FromCenterHalfExtents(new Vector3(9f, 0f, 0f), new Vector3(0.5f)),
                 4L);
             Assert.Equal(4, tree.Count);
             Assert.True(tree.Remove(h));

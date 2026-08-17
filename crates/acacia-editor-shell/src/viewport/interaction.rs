@@ -1,16 +1,16 @@
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::{Camera3D, Projection};
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 use glam::{Mat4, Vec3};
 
 #[cfg(test)]
 use super::camera::EditorCamera;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::picking2d;
 #[cfg(feature = "editor-package-acacia-ui")]
 use super::picking3d::ray_canvas3d_world;
@@ -50,7 +50,7 @@ impl ViewportRenderer {
         let candidates: Vec<(Entity, [f32; 3], [f32; 3])> = self
             .app
             .world
-            .iter_all_instances::<MeshFilter>()
+            .iter_all_instances::<MeshFilter3D>()
             .iter()
             .filter_map(|(entity, filter)| {
                 // The gizmo axis-handles and the ground grid carry meshes too;
@@ -122,7 +122,7 @@ impl ViewportRenderer {
         (origin + dir * 5.0).to_array()
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn drop_position_at_2d(&self, x: f32, y: f32) -> Option<[f32; 3]> {
         if !(self.editor_2d_view_requested() && self.has_2d_editor_surface()) {
             return None;
@@ -148,7 +148,7 @@ impl ViewportRenderer {
         Some([world.x, world.y, 0.0])
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn drop_position_at_2d(&self, x: f32, y: f32) -> Option<[f32; 3]> {
         let _ = (x, y);
         None
@@ -191,12 +191,12 @@ impl ViewportRenderer {
     /// The editor 2D camera's zoom is configured during `render`; unit tests
     /// call `configure_editor_camera_2d` directly before picking so the
     /// projection here agrees with what is on screen.
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn pick_node_at_2d(&self, x: f32, y: f32) -> Option<String> {
         picking2d::pick_node_at(self, x, y)
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn pick_node_at_2d(&self, x: f32, y: f32) -> Option<String> {
         let _ = (x, y);
         None

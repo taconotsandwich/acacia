@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras;
+using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Tweening;
 using Xunit;
 
@@ -114,7 +115,7 @@ public class CameraBrain2DResolveTests
     }
 
     // Same live VCam that merely moves must track exactly and never perpetually blend
-    // (2D twin of the CameraBrain regression).
+    // (2D twin of the CameraBrain3D regression).
     [Fact]
     public void Resolve_SameLiveVCamMoving_TracksExactly_NeverPerpetuallyBlends()
     {

@@ -22,7 +22,7 @@ pub(crate) enum RuntimeError {
     #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Utf8(#[from] std::string::FromUtf8Error),
-    #[cfg(all(target_arch = "wasm32", feature = "acacia-render"))]
+    #[cfg(all(target_arch = "wasm32", feature = "acacia-rendering"))]
     #[error("{0}")]
     Gpu(#[from] acacia_gpu::GpuError),
     #[cfg(all(target_arch = "wasm32", feature = "internal-window"))]

@@ -2,7 +2,7 @@ use std::ffi::c_void;
 
 use acacia_collections::{BvhHandle, BvhTree};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb, FfiBvhHandle, FfiRayHit};
+use acacia_scripting_core::{FfiAabb3D, FfiBvhHandle, FfiRayHit};
 use glam::Vec3;
 
 use super::{aabb_from_ffi, validate_aabb, vec3_is_finite, vec3_is_nonzero};
@@ -23,12 +23,12 @@ fn bvh_handle_to_ffi(h: BvhHandle) -> FfiBvhHandle {
 ///
 /// # Safety
 ///
-/// `aabbs` must point to a readable array of at least `count` `FfiAabb`
+/// `aabbs` must point to a readable array of at least `count` `FfiAabb3D`
 /// elements; `values` must point to a readable array of at least `count`
 /// `u64` elements.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
-    aabbs: *const FfiAabb,
+    aabbs: *const FfiAabb3D,
     values: *const u64,
     count: i32,
 ) -> *mut c_void {
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_len(tree: *const c_void) ->
 #[no_mangle]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
     tree: *mut c_void,
-    aabb: FfiAabb,
+    aabb: FfiAabb3D,
     value: u64,
     out_handle: *mut FfiBvhHandle,
 ) -> bool {
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_remove(
 pub unsafe extern "C" fn acacia_collections_bvh_tree_update(
     tree: *mut c_void,
     handle: FfiBvhHandle,
-    new_aabb: FfiAabb,
+    new_aabb: FfiAabb3D,
 ) {
     if tree.is_null() {
         return;
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_rebuild(tree: *mut c_void) 
 #[no_mangle]
 pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
     tree: *const c_void,
-    query: FfiAabb,
+    query: FfiAabb3D,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {

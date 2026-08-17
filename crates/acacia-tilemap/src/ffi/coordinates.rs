@@ -5,7 +5,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
 use glam::{IVec2, Vec2};
 
-use crate::{Projection, Tilemap};
+use crate::{Projection, Tilemap2D};
 
 use super::common::{loaded_tileset, with_tilemap};
 
@@ -20,7 +20,7 @@ struct MapFrame {
 fn map_frame(
     world: &World,
     e: acacia_core::Entity,
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
 ) -> Result<MapFrame, StatusCode> {
     let Some(transform) = world.get_component::<GlobalTransform2D>(e) else {
         set_last_error("entity has no GlobalTransform2D");

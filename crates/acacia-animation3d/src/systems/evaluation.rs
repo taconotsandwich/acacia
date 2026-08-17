@@ -77,14 +77,14 @@ type SocketSourceItem<'a> = (Entity, &'a SkeletonRef, &'a PoseOutput);
 type SkinnedMeshSyncItem<'a> = (
     &'a mut SkinRef,
     &'a SkinningData,
-    &'a mut SkinnedMeshRenderer,
+    &'a mut SkinnedMeshRenderer3D,
 );
 type MorphTargetSyncItem<'a> = (
     Entity,
     &'a mut MorphTargetRef,
     &'a MorphWeights,
-    &'a mut MeshFilter,
-    Option<&'a mut SkinnedMeshRenderer>,
+    &'a mut MeshFilter3D,
+    Option<&'a mut SkinnedMeshRenderer3D>,
 );
 type SocketTransformItem<'a> = (
     Entity,

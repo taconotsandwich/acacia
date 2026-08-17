@@ -10,7 +10,7 @@ pub(super) const SCRIPT_TYPE: &str = "acacia_bundle_probe::BundleProbe";
 const PLUGIN_KEY: &str = "bundle_probe";
 const PLUGIN_RELATIVE_PATH: &str = "native/bundle-probe";
 const PACKAGES: [&str; 5] = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "acacia-script-rs",
     "acacia-window",
     "acacia-platform-build",
@@ -235,7 +235,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 
 [build]
 startup_world = "assets/worlds/main.acacia"

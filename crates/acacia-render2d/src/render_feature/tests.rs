@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::rect2::Rect2;
-use crate::renderer::SpriteRenderer2D;
+use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{AlphaMode, AtlasSpriteEntry, FilterMode, Sprite, TextureAtlas};
 
 fn loaded_atlas() -> Handle<TextureAtlas> {
@@ -61,7 +61,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<YSort>("YSort");
     world.register_component::<IsometricSort>("IsometricSort");
     world.register_component::<ParallaxOffset>("ParallaxOffset");
@@ -80,7 +80,7 @@ fn world_with_camera(view: (u32, u32)) -> World {
 #[test]
 fn collect_is_empty_without_camera() {
     let mut world = World::new();
-    world.register_component::<SpriteRenderer2D>("SpriteRenderer2D");
+    world.register_component::<SpriteRenderer>("SpriteRenderer");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     let frame = collect_sprites(&world);
     assert!(frame.sprites.is_empty());
@@ -131,7 +131,7 @@ fn collect_single_sprite_inside_viewport() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(sprite));
+    world.add_component(e, SpriteRenderer::new(sprite));
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -146,7 +146,7 @@ fn collect_culls_sprite_off_screen() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(sprite));
+    world.add_component(e, SpriteRenderer::new(sprite));
     world.add_component(e, make_global(Vec2::new(1_000.0, 0.0)));
 
     let frame = collect_sprites(&world);
@@ -160,7 +160,7 @@ fn collect_invisible_renderer_is_excluded() {
     let sprite = loaded_sprite(atlas);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(sprite).with_visible(false));
+    world.add_component(e, SpriteRenderer::new(sprite).with_visible(false));
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -177,7 +177,7 @@ fn collect_sorts_by_layer_and_order() {
     let a = world.spawn();
     world.add_component(
         a,
-        SpriteRenderer2D::new(sprite.clone())
+        SpriteRenderer::new(sprite.clone())
             .with_sort_layer(0)
             .with_order(5),
     );
@@ -186,14 +186,14 @@ fn collect_sorts_by_layer_and_order() {
     let b = world.spawn();
     world.add_component(
         b,
-        SpriteRenderer2D::new(sprite.clone())
+        SpriteRenderer::new(sprite.clone())
             .with_sort_layer(0)
             .with_order(-2),
     );
     world.add_component(b, make_global(Vec2::ZERO));
 
     let c = world.spawn();
-    world.add_component(c, SpriteRenderer2D::new(sprite).with_sort_layer(1));
+    world.add_component(c, SpriteRenderer::new(sprite).with_sort_layer(1));
     world.add_component(c, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -209,12 +209,12 @@ fn collect_applies_ysort_marker() {
     let sprite = loaded_sprite(atlas);
 
     let top = world.spawn();
-    world.add_component(top, SpriteRenderer2D::new(sprite.clone()));
+    world.add_component(top, SpriteRenderer::new(sprite.clone()));
     world.add_component(top, make_global(Vec2::new(0.0, 1.0)));
     world.add_component(top, YSort);
 
     let bottom = world.spawn();
-    world.add_component(bottom, SpriteRenderer2D::new(sprite));
+    world.add_component(bottom, SpriteRenderer::new(sprite));
     world.add_component(bottom, make_global(Vec2::new(0.0, -1.0)));
     world.add_component(bottom, YSort);
 
@@ -245,7 +245,7 @@ fn ysort_scale_resource_resolves_sub_unit_depth() {
     let sprite = loaded_sprite(atlas);
     for y in [0.2, 0.7] {
         let e = world.spawn();
-        world.add_component(e, SpriteRenderer2D::new(sprite.clone()));
+        world.add_component(e, SpriteRenderer::new(sprite.clone()));
         world.add_component(e, make_global(Vec2::new(0.0, y)));
         world.add_component(e, YSort);
     }
@@ -304,7 +304,7 @@ fn collect_uses_the_registered_effective_sprite_override() {
     register_stub_override(&mut world, overridden);
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(authored.clone()));
+    world.add_component(e, SpriteRenderer::new(authored.clone()));
     world.add_component(e, make_global(Vec2::ZERO));
     world.add_component(e, StubOverride);
 
@@ -323,7 +323,7 @@ fn collect_uses_the_registered_effective_sprite_override() {
         "atlas list must not include the authored atlas (the override replaced it)"
     );
     // The renderer's authored sprite is preserved.
-    let renderer = world.get_component::<SpriteRenderer2D>(e).unwrap();
+    let renderer = world.get_component::<SpriteRenderer>(e).unwrap();
     assert_eq!(renderer.sprite.id(), authored.id());
 }
 
@@ -338,7 +338,7 @@ fn collect_falls_back_to_the_authored_sprite_without_the_marker() {
     register_stub_override(&mut world, loaded_sprite(loaded_atlas()));
 
     let e = world.spawn();
-    world.add_component(e, SpriteRenderer2D::new(authored));
+    world.add_component(e, SpriteRenderer::new(authored));
     world.add_component(e, make_global(Vec2::ZERO));
 
     let frame = collect_sprites(&world);
@@ -363,7 +363,7 @@ fn collect_atlas_list_is_sorted_by_asset_id() {
     for (i, atlas) in atlases.iter().enumerate() {
         let sprite = loaded_sprite(atlas.clone());
         let e = world.spawn();
-        world.add_component(e, SpriteRenderer2D::new(sprite));
+        world.add_component(e, SpriteRenderer::new(sprite));
         world.add_component(e, make_global(Vec2::new(i as f32 * 0.1, 0.0)));
     }
 
@@ -389,11 +389,11 @@ fn collect_breaks_sort_key_ties_by_entity() {
     let sprite = loaded_sprite(atlas);
 
     let a = world.spawn();
-    world.add_component(a, SpriteRenderer2D::new(sprite.clone()));
+    world.add_component(a, SpriteRenderer::new(sprite.clone()));
     world.add_component(a, make_global(Vec2::new(-1.0, 0.0)));
 
     let b = world.spawn();
-    world.add_component(b, SpriteRenderer2D::new(sprite));
+    world.add_component(b, SpriteRenderer::new(sprite));
     world.add_component(b, make_global(Vec2::new(1.0, 0.0)));
 
     let frame = collect_sprites(&world);

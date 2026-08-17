@@ -2,7 +2,7 @@ use acacia_core::AssetId;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_loader::AssetServer;
-use acacia_render3d::components::MeshRenderer;
+use acacia_render3d::components::MeshRenderer3D;
 
 use crate::material::MaterialStore;
 use crate::pbr::PbrMaterial;
@@ -11,7 +11,7 @@ use crate::unlit::UnlitMaterial;
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer, Active>,
+    renderers: Query<'_, &MeshRenderer3D, Active>,
     server: Option<Res<'_, AssetServer>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
 ) {

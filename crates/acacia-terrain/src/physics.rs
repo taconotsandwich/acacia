@@ -48,7 +48,7 @@ use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D, PhysicsMaterial3D}
 use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::components::{Terrain, TerrainTile, TileState};
+use crate::components::{Terrain3D, TerrainTile, TileState};
 use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::sample_height_nearest;
@@ -236,7 +236,7 @@ fn decode_height_grid(
 /// ensure a `Collider3D::Heightfield` + `TerrainCollider` marker are
 /// present. For tiles whose state is anything else, remove both.
 ///
-/// The system needs the parent [`Terrain`] component to pick up the
+/// The system needs the parent [`Terrain3D`] component to pick up the
 /// `tile_world_size`. The tile's [`TerrainTileData`] is read from the
 /// `tile_data` handle on the [`TerrainTile`] component — the system
 /// is a no-op for tiles whose handle has no loaded data yet (e.g. a
@@ -371,17 +371,17 @@ fn build_collider_for_tile(
     tile_entity: Entity,
     tile: &TerrainTile,
 ) -> Option<(Collider3D, Vec3, ColliderProps3D, Layers3D)> {
-    // Walk up to the parent Terrain to get tile_world_size + format.
+    // Walk up to the parent Terrain3D to get tile_world_size + format.
     let parent_entity = world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
         .map(|p| p.0)?;
-    let terrain = world.get_component::<Terrain>(parent_entity)?;
+    let terrain = world.get_component::<Terrain3D>(parent_entity)?;
     let terrain_data = terrain.terrain_data.get()?;
     let tile_data = tile.tile_data.as_ref().and_then(|h| h.get())?;
     let world_origin = terrain.world_origin_xz;
     let tile_world_size = terrain.tile_world_size;
     // Per-terrain `collision_resolution` takes precedence over the
-    // asset's value: the Rust-side `Terrain` field is what C# scripts
+    // asset's value: the Rust-side `Terrain3D` field is what C# scripts
     // and the scene loader write through; the `TerrainData` value is
     // the on-disk default that the loader records. Falling back to
     // the asset's value (when the component still holds the
@@ -487,7 +487,7 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
 /// on the tile entity using this value.
 ///
 /// `world_origin_xz` is the parent terrain's
-/// [`Terrain::world_origin_xz`] field — added so a terrain placed
+/// [`Terrain3D::world_origin_xz`] field — added so a terrain placed
 /// away from the world origin (e.g. centered, or side-by-side with
 /// other terrains) gets its colliders at the right world position.
 /// Pass `glam::Vec2::ZERO` for the legacy / single-terrain case.

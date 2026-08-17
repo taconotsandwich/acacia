@@ -2,15 +2,17 @@ use std::time::{Duration, Instant};
 
 use acacia_ecs::world::World;
 use acacia_ecs::LocalTransform2D;
-use acacia_navigation::area::AREA_WALKABLE;
-use acacia_navigation::navmesh::{NavMesh, NavMeshPolygon};
-use acacia_navigation::{NavBvh, NavMeshAgent, NavMeshAgent2D, NavigationWorld, PathHandle};
+use acacia_navigation2d::NavMeshAgent2D;
+use acacia_navigation3d::NavMeshAgent3D;
+use acacia_navigation_core::area::AREA_WALKABLE;
+use acacia_navigation_core::navmesh::{NavMesh3D, NavMeshPolygon};
+use acacia_navigation_core::{NavBvh, NavigationWorld, PathHandle};
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
 use super::*;
 
-fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
+fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh3D {
     let cols = width + 1;
     let rows = depth + 1;
     let mut vertices: Vec<Vec3> = Vec::with_capacity(cols * rows);
@@ -59,7 +61,7 @@ fn flat_grid_navmesh(width: usize, depth: usize) -> NavMesh {
         }
     }
 
-    let mut mesh = NavMesh::new(0);
+    let mut mesh = NavMesh3D::new(0);
     let bvh = NavBvh::build(&polys, &vertices);
     mesh.set_for_test(vertices, polys, area_ids, bvh);
     mesh
@@ -84,7 +86,7 @@ fn make_triangle(verts: [u32; 3], neighbors: [u32; 3], area: u8) -> NavMeshPolyg
 
 fn setup_world_with_navmesh() -> World {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     let mut nav = NavigationWorld::new();
     nav.load_navmesh(0, flat_grid_navmesh(10, 10));
     world.insert_resource(nav);
@@ -365,9 +367,9 @@ fn ffi_is_reachable_within_navmesh_returns_true() {
 #[test]
 fn ffi_agent_set_destination_updates_state() {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent::default());
+    world.add_component(entity, NavMeshAgent3D::default());
     set_world_ptr(&mut world as *mut World);
 
     let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
@@ -430,9 +432,9 @@ fn ffi_agent2d_destination_and_move_update_2d_state() {
 #[test]
 fn ffi_agent_warp_clears_destination() {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent::default());
+    world.add_component(entity, NavMeshAgent3D::default());
     set_world_ptr(&mut world as *mut World);
 
     let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
@@ -454,8 +456,8 @@ fn ffi_agent_warp_clears_destination() {
 #[test]
 fn ffi_agent_no_component_returns_false_or_error() {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
-    // Spawn an entity but do NOT attach a NavMeshAgent component to it.
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
+    // Spawn an entity but do NOT attach a NavMeshAgent3D component to it.
     let entity = world.spawn();
     set_world_ptr(&mut world as *mut World);
 
@@ -499,10 +501,10 @@ fn ffi_off_mesh_link_data_layout() {
 
 fn world_with_agent_at(position: Vec3) -> (World, Entity) {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     let entity = world.spawn();
-    world.add_component(entity, NavMeshAgent::default());
+    world.add_component(entity, NavMeshAgent3D::default());
     world.add_component(
         entity,
         acacia_ecs::LocalTransform3D {
@@ -519,7 +521,7 @@ fn ffi_agent_move_offsets_local_transform_relative() {
     let (mut world, entity) = world_with_agent_at(Vec3::new(5.0, 0.0, 7.0));
     // Set a destination so we can verify Move() does NOT clear it.
     {
-        let agent = world.get_component_mut::<NavMeshAgent>(entity).unwrap();
+        let agent = world.get_component_mut::<NavMeshAgent3D>(entity).unwrap();
         agent.set_destination(Vec3::new(10.0, 0.0, 10.0));
     }
     set_world_ptr(&mut world as *mut World);
@@ -533,7 +535,7 @@ fn ffi_agent_move_offsets_local_transform_relative() {
         .expect("entity has LocalTransform3D");
     assert!((transform.position.x - 6.0).abs() < 1e-5);
     assert!((transform.position.z - 7.0).abs() < 1e-5);
-    let agent = world.get_component::<NavMeshAgent>(entity).unwrap();
+    let agent = world.get_component::<NavMeshAgent3D>(entity).unwrap();
     assert_eq!(
         agent.destination(),
         Some(Vec3::new(10.0, 0.0, 10.0)),
@@ -592,7 +594,7 @@ fn ffi_agent_current_off_mesh_link_when_absent_returns_false() {
 #[test]
 fn ffi_agent_move_on_dead_entity_returns_entity_dead() {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     let entity = world.spawn();
     world.despawn(entity);
@@ -608,9 +610,9 @@ fn ffi_agent_move_on_dead_entity_returns_entity_dead() {
 #[test]
 fn ffi_agent_move_without_navmesh_agent_returns_component_not_found() {
     let mut world = World::new();
-    world.register_component::<NavMeshAgent>("NavMeshAgent");
+    world.register_component::<NavMeshAgent3D>("NavMeshAgent3D");
     let entity = world.spawn();
-    // No NavMeshAgent attached.
+    // No NavMeshAgent3D attached.
     set_world_ptr(&mut world as *mut World);
     let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
 

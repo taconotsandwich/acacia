@@ -49,7 +49,7 @@ fn matches_allocation_detects_stale_parameters() {
 #[test]
 fn allocation_system_no_op_without_gpu() {
     let mut world = World::new();
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     let entity = world.spawn();
     world.add_component(entity, dummy_terrain());
@@ -77,7 +77,7 @@ fn layer_upload_cache_is_keyed_by_slot_and_channel() {
     assert_eq!(storage.uploaded_layer_texture(1, 1), None);
 }
 
-fn dummy_terrain() -> Terrain {
+fn dummy_terrain() -> Terrain3D {
     use acacia_core::AssetId;
     use acacia_loader::Handle;
 
@@ -99,7 +99,7 @@ fn dummy_terrain() -> Terrain {
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
-    Terrain {
+    Terrain3D {
         terrain_data: handle,
         grid_size: UVec2::new(2, 2),
         tile_world_size: 256.0,

@@ -1,4 +1,4 @@
-use crate::Terrain;
+use crate::Terrain3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -26,12 +26,12 @@ pub unsafe extern "C" fn acacia_terrain_get_height_range(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e) else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::InvalidArgument;
         };
         let Some(data) = terrain.terrain_data.get() else {
-            set_last_error("Terrain.terrain_data handle is not loaded");
+            set_last_error("Terrain3D.terrain_data handle is not loaded");
             return StatusCode::InvalidArgument;
         };
         unsafe {
@@ -68,8 +68,8 @@ pub unsafe extern "C" fn acacia_terrain_get_grid_size(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e) else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::InvalidArgument;
         };
         unsafe {
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn acacia_terrain_get_grid_size(
 }
 
 /// Returns the number of layers configured on the loaded
-/// `TerrainData`, or `-1` on error (entity dead, no Terrain, data
+/// `TerrainData`, or `-1` on error (entity dead, no Terrain3D, data
 /// not loaded).
 #[no_mangle]
 pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
@@ -94,7 +94,7 @@ pub extern "C" fn acacia_terrain_get_layer_count(entity: FfiEntity) -> i32 {
         if !world.is_alive(e) {
             return -1;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e) else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
             return -1;
         };
         let Some(data) = terrain.terrain_data.get() else {
@@ -114,7 +114,7 @@ pub extern "C" fn acacia_terrain_get_tile_world_size(entity: FfiEntity) -> f32 {
         if !world.is_alive(e) {
             return 0.0;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e) else {
+        let Some(terrain) = world.get_component::<Terrain3D>(e) else {
             return 0.0;
         };
         terrain.tile_world_size

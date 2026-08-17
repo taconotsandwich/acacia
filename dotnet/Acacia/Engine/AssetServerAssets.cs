@@ -12,7 +12,7 @@ internal sealed class AssetServerAssetState
     internal ulong Handle { get; }
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 /// <summary>Pixel format for loaded texture assets.</summary>
 public enum TextureFormat
 {
@@ -153,7 +153,7 @@ public sealed class TextAsset : Asset
         "TextAsset is not loaded.");
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 /// <summary>Texture image data loaded through the AssetServer.</summary>
 [AssetCatalogType("Texture")]
 public sealed class TextureAsset : Asset

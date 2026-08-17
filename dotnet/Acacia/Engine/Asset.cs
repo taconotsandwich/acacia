@@ -1,3 +1,5 @@
+using Acacia.Engine.Serialization;
+
 namespace Acacia.Engine;
 
 public readonly record struct AssetId(Guid Value)

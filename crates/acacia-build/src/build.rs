@@ -135,6 +135,11 @@ use web_bridge::emit_web_browser_exports_cs;
 #[cfg(test)]
 use web_bundle::{copy_web_public_assets, write_web_bundle_files};
 
+fn dotnet_sdk() -> Result<acacia_scripting_build::DotnetSdk, CliError> {
+    acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .map_err(|error| CliError::Other(format!("prepare pinned .NET SDK: {error}")))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct BuildOptions {
     /// Optional informational bundle-size report. Normal builds do not scan

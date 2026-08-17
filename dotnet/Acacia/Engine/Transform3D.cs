@@ -302,7 +302,7 @@ public sealed partial class Transform3D : Component3D
     }
 
     /// <summary>Set full local-space transforms for a batch of 3D transforms.</summary>
-    internal static void SetLocalPoses(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<NodePose> poses)
+    internal static void SetLocalPoses(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<NodePose3D> poses)
     {
         if (transforms.Length != poses.Length)
             throw new ArgumentException("Transform and pose batches must have the same length.", nameof(poses));

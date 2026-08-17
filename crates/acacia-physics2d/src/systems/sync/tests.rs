@@ -42,7 +42,7 @@ fn sync_scratch_collectors_reuse_capacity() {
     assert_eq!(scratch.routing.len(), 1);
     assert_eq!(scratch.child_colliders.len(), 1);
     assert_eq!(scratch.parent_map.get(&child), Some(&body));
-    assert_eq!(scratch.body_world_map.get(&body), Some(&World2DId(0)));
+    assert_eq!(scratch.body_world_map.get(&body), Some(&WorldId2D(0)));
     assert_eq!(scratch.interpolation_changes.len(), 1);
     assert_eq!(scratch.routing.capacity(), capacities.0);
     assert_eq!(scratch.child_colliders.capacity(), capacities.1);

@@ -13,10 +13,10 @@
             }),
             Vec2::new(0.0, -9.81),
         );
-        assert!(!reg.contains(World2DId(0)));
-        let _ = reg.get_or_default(World2DId(0));
-        assert!(reg.contains(World2DId(0)));
-        assert!(!reg.contains(World2DId(7)));
+        assert!(!reg.contains(WorldId2D(0)));
+        let _ = reg.get_or_default(WorldId2D(0));
+        assert!(reg.contains(WorldId2D(0)));
+        assert!(!reg.contains(WorldId2D(7)));
     }
 
     #[test]
@@ -27,7 +27,7 @@
             }),
             Vec2::new(0.0, -20.0),
         );
-        let w = reg.get_or_default(World2DId(3));
+        let w = reg.get_or_default(WorldId2D(3));
         assert_eq!(w.gravity, Vec2::new(0.0, -20.0));
     }
 
@@ -120,7 +120,7 @@
     fn collect_events_reuses_pair_scratch_sets() {
         let mut w = RapierBackend2D::new();
         let static_rb = Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Rigidbody2D::default()
         };
         let dynamic_rb = Rigidbody2D {

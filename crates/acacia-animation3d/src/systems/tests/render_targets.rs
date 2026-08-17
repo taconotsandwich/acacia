@@ -17,7 +17,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     let mut world = World::new();
     world.register_component::<SkinRef>("SkinRef");
     world.register_component::<SkinningData>("SkinningData");
-    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -35,7 +35,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     );
     world.add_component(
         entity,
-        SkinnedMeshRenderer {
+        SkinnedMeshRenderer3D {
             skin_matrices: vec![Mat4::IDENTITY],
             influences: vec![Default::default()],
             ..Default::default()
@@ -46,7 +46,7 @@ fn missing_skin_clears_stale_skinned_renderer_output() {
     sync.initialize(&mut world);
     sync.run(&mut world);
 
-    let renderer = world.get_component::<SkinnedMeshRenderer>(entity).unwrap();
+    let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
     assert!(renderer.skin_matrices.is_empty());
     assert!(renderer.influences.is_empty());
 }
@@ -56,8 +56,8 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     let mut world = World::new();
     world.register_component::<MorphTargetRef>("MorphTargetRef");
     world.register_component::<MorphWeights>("MorphWeights");
-    world.register_component::<MeshFilter>("MeshFilter3D");
-    world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(AssetServer::new());
 
     let entity = world.spawn();
@@ -75,14 +75,14 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     );
     world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: Handle::new(AssetId::NIL),
             lod_meshes: Vec::new(),
         },
     );
     world.add_component(
         entity,
-        SkinnedMeshRenderer {
+        SkinnedMeshRenderer3D {
             morph_position_deltas: vec![[1.0, 0.0, 0.0]],
             morph_normal_deltas: vec![[0.0, 1.0, 0.0]],
             ..Default::default()
@@ -93,7 +93,7 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
     sync.initialize(&mut world);
     sync.run(&mut world);
 
-    let renderer = world.get_component::<SkinnedMeshRenderer>(entity).unwrap();
+    let renderer = world.get_component::<SkinnedMeshRenderer3D>(entity).unwrap();
     assert!(renderer.morph_position_deltas.is_empty());
     assert!(renderer.morph_normal_deltas.is_empty());
 }
@@ -109,7 +109,7 @@ fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     app.world
         .register_component::<MorphTargetRef>("MorphTargetRef");
     app.world.register_component::<MorphWeights>("MorphWeights");
-    app.world.register_component::<MeshFilter>("MeshFilter3D");
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world.insert_resource(AssetServer::new());
     app.world.insert_resource(MeshVertexOverrideStore::new());
 
@@ -140,7 +140,7 @@ fn static_morph_override_replaces_and_destroys_previous_gpu_buffer() {
     );
     app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: loaded_handle(AssetId::new(), mesh),
             lod_meshes: Vec::new(),
         },

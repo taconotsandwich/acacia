@@ -6,12 +6,12 @@ use acacia_editor_protocol::{routes::AuthoringRoute, EditorHostRequest, EditorHo
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d"
     )),
-    not(feature = "editor-package-acacia-render3d"),
+    not(feature = "editor-package-acacia-rendering3d"),
     not(feature = "editor-package-acacia-graph")
 ))]
 use acacia_editor_protocol::EditorHostErrorKind;
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod lighting;
 #[cfg(any(
     feature = "editor-package-acacia-navigation2d",
@@ -39,11 +39,11 @@ pub(in crate::host) fn dispatch(
         AuthoringRoute::AuthoringNavigationBake => {
             unavailable("a navigation backend (acacia-navigation2d or acacia-navigation3d)")
         }
-        #[cfg(feature = "editor-package-acacia-render3d")]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         AuthoringRoute::AuthoringLightingBakeProbes => _host.lighting_bake_route(_request),
-        #[cfg(not(feature = "editor-package-acacia-render3d"))]
+        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
         AuthoringRoute::AuthoringLightingBakeProbes => {
-            unavailable("engine package 'acacia-render3d'")
+            unavailable("engine package 'acacia-rendering3d'")
         }
         #[cfg(feature = "editor-package-acacia-graph")]
         AuthoringRoute::AuthoringShaderGraphCompile => _host.shader_graph_compile_route(_request),
@@ -57,7 +57,7 @@ pub(in crate::host) fn dispatch(
         feature = "editor-package-acacia-navigation2d",
         feature = "editor-package-acacia-navigation3d"
     )),
-    not(feature = "editor-package-acacia-render3d"),
+    not(feature = "editor-package-acacia-rendering3d"),
     not(feature = "editor-package-acacia-graph")
 ))]
 fn unavailable(requirement: &str) -> EditorHostResponse {

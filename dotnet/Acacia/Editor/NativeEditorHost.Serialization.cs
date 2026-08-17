@@ -90,7 +90,7 @@ internal static partial class NativeEditorHostWire
         var wireArguments = new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal);
         foreach (var (name, value) in arguments)
         {
-            if (EditorApi.IsApi(api, typeof(EditorAssets), nameof(EditorAssets.Import))
+            if (api == EditorRoutes.ASSETS_EDITOR_ASSETS_IMPORT
                 && name == "options"
                 && value is AssetImportOptions options)
             {
@@ -134,7 +134,7 @@ internal static partial class NativeEditorHostWire
                     ["displayName"] = EditorHostWireValue.String(typed.DisplayName),
                     ["priority"] = EditorHostWireValue.I64(typed.Priority),
                 }),
-            EditorTransform typed => EditorHostWireValue.Object(
+            EditorTransform3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["position"] = ToWireVector3(typed.Position),

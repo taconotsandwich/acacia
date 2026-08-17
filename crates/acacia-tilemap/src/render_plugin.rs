@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_render2d::Render2DDrawRegistry;
+use acacia_render2d::RenderDrawRegistry2D;
 
 use crate::atlas_upload::register_tilemap_atlas_upload_system;
 use crate::frame_prep::{
@@ -16,11 +16,11 @@ pub struct TilemapRenderPlugin;
 
 impl Plugin for TilemapRenderPlugin {
     fn build(&self, app: &mut App) {
-        if app.world.get_resource::<Render2DDrawRegistry>().is_none() {
-            app.add_resource(Render2DDrawRegistry::new());
+        if app.world.get_resource::<RenderDrawRegistry2D>().is_none() {
+            app.add_resource(RenderDrawRegistry2D::new());
         }
         app.world
-            .resource_mut::<Render2DDrawRegistry>()
+            .resource_mut::<RenderDrawRegistry2D>()
             .register(TILEMAP_DRAW_CONTRIBUTOR);
         register_tilemap_render_prep(app);
     }
@@ -63,7 +63,7 @@ mod tests {
         app.add_plugin(TilemapRenderPlugin);
         app.add_plugin(TilemapRenderPlugin);
 
-        let registry = app.world.resource::<Render2DDrawRegistry>();
+        let registry = app.world.resource::<RenderDrawRegistry2D>();
         assert!(registry.contains("acacia::tilemap"));
         let pipeline = app.world.resource::<RenderPipeline>();
         assert_eq!(pipeline.feature_count(), 0);

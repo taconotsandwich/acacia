@@ -67,6 +67,10 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Navigation3D;
+            using Acacia.Engine.Particles2D;
+            using Acacia.Engine.Particles3D;
+            using Acacia.Engine.Rendering3D;
 
             namespace MyGame
             {
@@ -77,7 +81,7 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(BoxCollider3D))]
                 [RequireComponent(typeof(CircleCollider2D))]
                 [RequireComponent(typeof(SkinnedMeshRenderer3D))]
-                [RequireComponent(typeof(Decal3D))]
+                [RequireComponent(typeof(Decal))]
                 [RequireComponent(typeof(ParticleSystem2D))]
                 [RequireComponent(typeof(ParticleSystemRenderer3D))]
                 public sealed partial class RequiresNativeWrappers : AcaciaScript
@@ -107,13 +111,13 @@ public partial class SourceGeneratorTests
             result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
 
         Assert.Contains("acacia.particles3d.ParticleSystem3D", source);
-        Assert.Contains("acacia.navigation3d.NavMeshAgent", source);
-        Assert.Contains("acacia.navigation3d.NavMeshSurface", source);
-        Assert.Contains("acacia.navigation3d.NavMeshObstacle", source);
+        Assert.Contains("acacia.navigation3d.NavMeshAgent3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshSurface3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshObstacle3D", source);
         Assert.Contains("acacia.physics3d.Collider3D", source);
         Assert.Contains("acacia.physics2d.Collider2D", source);
         Assert.Contains("acacia.render3d.SkinnedMeshRenderer3D", source);
-        Assert.Contains("acacia.render3d.Decal3D", source);
+        Assert.Contains("acacia.render3d.Decal", source);
         Assert.Contains("acacia.particles2d.ParticleSystem2D", source);
         Assert.DoesNotContain("acacia.render3d.ParticleSystem3D", source);
         Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
@@ -123,7 +127,7 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("acacia.component.BoxCollider3D", source);
         Assert.DoesNotContain("acacia.component.CircleCollider2D", source);
         Assert.DoesNotContain("acacia.component.SkinnedMeshRenderer3D", source);
-        Assert.DoesNotContain("acacia.component.Decal3D", source);
+        Assert.DoesNotContain("acacia.component.Decal", source);
         Assert.DoesNotContain("acacia.component.ParticleSystem2D", source);
     }
 
@@ -145,11 +149,8 @@ public partial class SourceGeneratorTests
                 public sealed class GameTag : Component {}
                 public sealed class Disabled : Component {}
                 public sealed class DisabledByParent : Component {}
-                public sealed class ParticleEmitter : Component {}
-                public sealed class ParticleEmitter2D : Component {}
-                public sealed class SpriteRenderer : Component {}
-                public sealed class Tilemap : Component {}
-                public sealed class ColliderProps : Component {}
+                public sealed class Tilemap2D : Component {}
+                public sealed class ColliderProps3D : Component {}
                 public sealed class ColliderProps2D : Component {}
                 public sealed class NavMeshAgent : Component {}
                 public sealed class NavMeshSurface : Component {}
@@ -165,11 +166,8 @@ public partial class SourceGeneratorTests
                 [RequireComponent(typeof(GameTag))]
                 [RequireComponent(typeof(Disabled))]
                 [RequireComponent(typeof(DisabledByParent))]
-                [RequireComponent(typeof(ParticleEmitter))]
-                [RequireComponent(typeof(ParticleEmitter2D))]
-                [RequireComponent(typeof(SpriteRenderer))]
-                [RequireComponent(typeof(Tilemap))]
-                [RequireComponent(typeof(ColliderProps))]
+                [RequireComponent(typeof(Tilemap2D))]
+                [RequireComponent(typeof(ColliderProps3D))]
                 [RequireComponent(typeof(ColliderProps2D))]
                 [RequireComponent(typeof(NavMeshAgent))]
                 [RequireComponent(typeof(NavMeshSurface))]
@@ -212,11 +210,8 @@ public partial class SourceGeneratorTests
             "GameTag",
             "Disabled",
             "DisabledByParent",
-            "ParticleEmitter",
-            "ParticleEmitter2D",
-            "SpriteRenderer",
-            "Tilemap",
-            "ColliderProps",
+            "Tilemap2D",
+            "ColliderProps3D",
             "ColliderProps2D",
             "NavMeshAgent",
             "NavMeshSurface",
@@ -236,8 +231,8 @@ public partial class SourceGeneratorTests
             "acacia.core.GameTag",
             "acacia.core.Disabled",
             "acacia.core.DisabledByParent",
-            "acacia.render2d.Tilemap",
-            "acacia.physics3d.ColliderProps",
+            "acacia.render2d.Tilemap2D",
+            "acacia.physics3d.ColliderProps3D",
             "acacia.physics2d.ColliderProps2D",
         };
 
@@ -250,6 +245,8 @@ public partial class SourceGeneratorTests
     {
         const string userCode = """
             using Acacia.Engine;
+            using Acacia.Engine.Animation2D;
+            using Acacia.Engine.Animation3D;
 
             namespace MyGame
             {

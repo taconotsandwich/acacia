@@ -3,10 +3,10 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_vfx::emitter::ParticleBackend;
-#[cfg(feature = "acacia-particles3d")]
-use acacia_vfx::emitter::ParticleEmitter;
 #[cfg(feature = "acacia-particles2d")]
-use acacia_vfx::emitter::ParticleEmitter2D;
+use acacia_vfx::emitter::ParticleSystem2D;
+#[cfg(feature = "acacia-particles3d")]
+use acacia_vfx::emitter::ParticleSystem3D;
 
 /// FFI-safe particle emitter component.
 ///
@@ -56,8 +56,8 @@ fn validate_particle_emitter(data: &FfiParticleEmitter) -> Result<(), StatusCode
 }
 
 #[cfg(feature = "acacia-particles3d")]
-impl From<&ParticleEmitter> for FfiParticleEmitter {
-    fn from(emitter: &ParticleEmitter) -> Self {
+impl From<&ParticleSystem3D> for FfiParticleEmitter {
+    fn from(emitter: &ParticleSystem3D) -> Self {
         FfiParticleEmitter {
             effect: emitter.effect.to_bytes(),
             seed: emitter.seed,
@@ -70,7 +70,7 @@ impl From<&ParticleEmitter> for FfiParticleEmitter {
 
 impl FfiParticleEmitter {
     #[cfg(feature = "acacia-particles2d")]
-    fn from_2d(emitter: &ParticleEmitter2D) -> Self {
+    fn from_2d(emitter: &ParticleSystem2D) -> Self {
         FfiParticleEmitter {
             effect: emitter.effect.to_bytes(),
             seed: emitter.seed,
@@ -84,7 +84,7 @@ impl FfiParticleEmitter {
     /// (particles, accumulator, playback state). Used by the setter so that
     /// updating authored fields on a live emitter does not wipe simulation.
     #[cfg(feature = "acacia-particles3d")]
-    fn apply_to(&self, emitter: &mut ParticleEmitter) {
+    fn apply_to(&self, emitter: &mut ParticleSystem3D) {
         emitter.effect = AssetRef::from_bytes(self.effect);
         emitter.seed = self.seed;
         emitter.max_particles = self.max_particles;
@@ -93,7 +93,7 @@ impl FfiParticleEmitter {
     }
 
     #[cfg(feature = "acacia-particles2d")]
-    fn apply_to_2d(&self, emitter: &mut ParticleEmitter2D) {
+    fn apply_to_2d(&self, emitter: &mut ParticleSystem2D) {
         emitter.effect = AssetRef::from_bytes(self.effect);
         emitter.seed = self.seed;
         emitter.max_particles = self.max_particles;
@@ -102,8 +102,8 @@ impl FfiParticleEmitter {
     }
 
     #[cfg(feature = "acacia-particles2d")]
-    fn into_2d(self) -> ParticleEmitter2D {
-        ParticleEmitter2D::from_authored(
+    fn into_2d(self) -> ParticleSystem2D {
+        ParticleSystem2D::from_authored(
             AssetRef::from_bytes(self.effect),
             backend_from_u8(self.backend),
             self.seed,
@@ -114,13 +114,13 @@ impl FfiParticleEmitter {
 }
 
 #[cfg(feature = "acacia-particles3d")]
-impl From<FfiParticleEmitter> for ParticleEmitter {
+impl From<FfiParticleEmitter> for ParticleSystem3D {
     fn from(ffi: FfiParticleEmitter) -> Self {
         // Construct through `from_authored` so the initial playback state is
         // derived from `auto_play` (a fresh emitter authored with
         // `auto_play = 0` must start Stopped, not Playing). The live-update path
         // (`apply_to`) deliberately preserves runtime state and is unaffected.
-        ParticleEmitter::from_authored(
+        ParticleSystem3D::from_authored(
             AssetRef::from_bytes(ffi.effect),
             backend_from_u8(ffi.backend),
             ffi.seed,
@@ -145,10 +145,14 @@ pub unsafe extern "C" fn acacia_particle_emitter_get(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter, _>(e, "entity has no ParticleEmitter", |emitter| {
-        unsafe { *out = FfiParticleEmitter::from(emitter) };
-        StatusCode::Ok
-    })
+    read_component_or_report::<ParticleSystem3D, _>(
+        e,
+        "entity has no ParticleSystem3D",
+        |emitter| {
+            unsafe { *out = FfiParticleEmitter::from(emitter) };
+            StatusCode::Ok
+        },
+    )
     .unwrap_or_else(|status| status)
 }
 
@@ -167,9 +171,9 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_get(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<ParticleEmitter2D, _>(
+    read_component_or_report::<ParticleSystem2D, _>(
         e,
-        "entity has no ParticleEmitter2D",
+        "entity has no ParticleSystem2D",
         |emitter| {
             unsafe { *out = FfiParticleEmitter::from_2d(emitter) };
             StatusCode::Ok
@@ -205,10 +209,10 @@ pub unsafe extern "C" fn acacia_particle_emitter_set(
         }
         // Update authored fields in place when the emitter already exists so the
         // live simulation state survives; otherwise insert a fresh component.
-        if let Some(emitter) = world.get_component_mut::<ParticleEmitter>(e) {
+        if let Some(emitter) = world.get_component_mut::<ParticleSystem3D>(e) {
             ffi.apply_to(emitter);
         } else {
-            let emitter: ParticleEmitter = ffi.into();
+            let emitter: ParticleSystem3D = ffi.into();
             world.add_component(e, emitter);
         }
         StatusCode::Ok
@@ -246,7 +250,7 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if let Some(emitter) = world.get_component_mut::<ParticleEmitter2D>(e) {
+        if let Some(emitter) = world.get_component_mut::<ParticleSystem2D>(e) {
             ffi.apply_to_2d(emitter);
         } else {
             world.add_component(e, ffi.into_2d());

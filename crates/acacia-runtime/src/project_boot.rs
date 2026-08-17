@@ -6,9 +6,9 @@ use crate::managed_scripts::load_managed_scripts;
 use crate::managed_scripts::load_native_plugins;
 #[cfg(feature = "native-plugin-embedded")]
 use crate::managed_scripts::register_embedded_native_plugins;
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 use crate::world_boot::apply_project_renderer_merge;
 use crate::StartupFailure;
 #[cfg(any(feature = "scripting", feature = "scripting-rs"))]
@@ -73,7 +73,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
         }
     }
 
-    #[cfg(feature = "acacia-storage")]
+    #[cfg(feature = "acacia-persistence")]
     if let Err(err) = configure_persistence(app, &config) {
         StartupFailure::record(app, err);
         return;
@@ -167,7 +167,7 @@ pub(crate) fn boot_project(app: &mut App, data_dir: &std::path::Path, config: Ru
     // builds compile the render feature out of the host entirely, so there is no
     // pipeline to merge onto; skipping is the clean no-op the merge already
     // promises for renderer-less runs.
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-rendering")]
     if let Err(error) = apply_project_renderer_merge(&mut app.world, &config) {
         StartupFailure::record(app, error);
         return;
@@ -258,8 +258,6 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
             device_preference: GraphicsPreference::Auto,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
-        isometric_angle: None,
-        y_sort_scale: None,
         max_save_slots: 10,
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),

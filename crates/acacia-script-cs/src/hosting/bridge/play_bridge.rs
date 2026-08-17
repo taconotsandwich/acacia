@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::callback::{require_managed_abi, resolve_callback};
+use super::managed_types;
 use super::CoreClrHost;
 use crate::dispatch::{
     ManagedPlayBeginExitFn, ManagedPlayBeginGenerationFn, ManagedPlayDispatcher,
@@ -17,10 +18,10 @@ impl CoreClrHost {
             &self.runtime,
             self.host_kind,
             engine_dll,
-            "Acacia.Engine.NativeEntry, Acacia.Engine",
+            managed_types::NATIVE_ENTRY,
             "GetVersion",
         )?;
-        let play_type = "Acacia.Engine.PlayModeRuntime, Acacia.Engine";
+        let play_type = managed_types::PLAY_MODE_RUNTIME;
         let enter =
             resolve_callback::<ManagedPlayEnterFn>(&self.runtime, engine_dll, play_type, "Enter")?;
         let begin_generation = resolve_callback::<ManagedPlayBeginGenerationFn>(

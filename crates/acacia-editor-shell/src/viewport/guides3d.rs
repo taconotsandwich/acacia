@@ -1,5 +1,5 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Vec3};
 
@@ -131,7 +131,7 @@ impl ViewportRenderer {
     /// confirmation). 3D-only -- no 2D light component exists in the engine
     /// today, so this skips entirely while the editor camera is in 2D mode.
     pub(super) fn draw_light_guides(&self, frame: &mut [u8]) {
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         if self.editor_2d_view_rect().is_some() {
             return;
         }
@@ -143,7 +143,7 @@ impl ViewportRenderer {
         let height = self.height.max(1) as f32;
         let selected = self.selected_entity();
 
-        for (entity, _light) in self.app.world.iter_all_instances::<PointLight>() {
+        for (entity, _light) in self.app.world.iter_all_instances::<PointLight3D>() {
             let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
@@ -155,7 +155,7 @@ impl ViewportRenderer {
             self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
         }
 
-        for (entity, _light) in self.app.world.iter_all_instances::<SpotLight>() {
+        for (entity, _light) in self.app.world.iter_all_instances::<SpotLight3D>() {
             let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
@@ -168,7 +168,7 @@ impl ViewportRenderer {
             self.draw_light_direction(frame, transform, view_proj, width, height, color);
         }
 
-        for (entity, _light) in self.app.world.iter_all_instances::<DirectionalLight>() {
+        for (entity, _light) in self.app.world.iter_all_instances::<DirectionalLight3D>() {
             let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };

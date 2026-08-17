@@ -63,11 +63,11 @@ use acacia_gpu::{
 use acacia_mesh::{VertexFormat, SURFACE_VERTEX_STRIDE};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::LodIndex;
-use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset};
+use acacia_render3d::visibility::{bounding_sphere, VisibilityBitset3D};
 use acacia_render3d::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore,
     MultiBatchArgs,

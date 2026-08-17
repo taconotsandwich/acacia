@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::callback::{require_managed_abi, resolve_callback};
+use super::managed_types;
 use super::CoreClrHost;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
@@ -16,7 +17,10 @@ impl CoreClrHost {
         assembly: &Path,
         assembly_stem: &str,
     ) -> Result<(ScriptDispatcher, DataDispatcher, ManagedPlayDispatcher), ScriptingError> {
-        let bootstrap_type = format!("Acacia.Engine.GeneratedRuntimeBootstrap, {assembly_stem}");
+        let bootstrap_type = format!(
+            "{}, {assembly_stem}",
+            managed_types::GENERATED_RUNTIME_BOOTSTRAP
+        );
 
         require_managed_abi(
             &self.runtime,
@@ -66,13 +70,13 @@ impl CoreClrHost {
         let play_begin_exit = resolve_callback::<ManagedPlayBeginExitFn>(
             &self.runtime,
             assembly,
-            "Acacia.Engine.PlayModeRuntime, Acacia.Engine",
+            managed_types::PLAY_MODE_RUNTIME,
             "BeginExit",
         )?;
         let play_begin_generation = resolve_callback::<ManagedPlayBeginGenerationFn>(
             &self.runtime,
             assembly,
-            "Acacia.Engine.PlayModeRuntime, Acacia.Engine",
+            managed_types::PLAY_MODE_RUNTIME,
             "BeginGeneration",
         )?;
         let play_free = resolve_callback::<ManagedPlayFreeFn>(

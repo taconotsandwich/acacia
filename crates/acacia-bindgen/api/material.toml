@@ -324,7 +324,7 @@ params = [
     { name = "id_hi", type = "u64" },
     { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned."
+doc = "Read the runtime Texture handle assigned as the base texture. Writes zero when no runtime texture is assigned."
 
 [[functions]]
 name = "acacia_material_set_base_runtime_texture"
@@ -334,7 +334,7 @@ params = [
     { name = "id_hi", type = "u64" },
     { name = "handle", type = "u64" },
 ]
-doc = "Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it."
+doc = "Set the runtime Texture handle assigned as the base texture. Passing zero clears it."
 
 [[functions]]
 name = "acacia_material_get_alpha_mode"

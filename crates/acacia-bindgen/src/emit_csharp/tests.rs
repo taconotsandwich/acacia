@@ -268,8 +268,8 @@ fn managed_component_kinds_are_package_guarded() {
         r#"
             [[managed_components]]
             id = 11
-            name = "Cloth3D"
-            csharp_type = "Cloth3D"
+            name = "Cloth"
+            csharp_type = "Cloth"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
@@ -296,8 +296,8 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 55
-            name = "SpriteRenderer2D"
-            csharp_type = "SpriteRenderer2D"
+            name = "SpriteRenderer"
+            csharp_type = "SpriteRenderer"
             rust_probe = "false"
             csharp_bases = ["Component", "Renderer", "Renderer2D"]
 
@@ -310,14 +310,14 @@ fn managed_component_kinds_are_package_guarded() {
 
             [[managed_components]]
             id = 77
-            name = "ParticleEmitter"
+            name = "ParticleSystem3D"
             csharp_type = "ParticleSystem3D"
             rust_probe = "false"
             csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 78
-            name = "ParticleEmitter2D"
+            name = "ParticleSystem2D"
             csharp_type = "ParticleSystem2D"
             rust_probe = "false"
             csharp_bases = ["Component"]
@@ -330,8 +330,15 @@ fn managed_component_kinds_are_package_guarded() {
             csharp_bases = ["Component", "Renderer3D"]
             [[managed_components]]
             id = 80
-            name = "Tilemap"
-            csharp_type = "Tilemap"
+            name = "Tilemap2D"
+            csharp_type = "global::Acacia.Engine.Tilemap2D.Tilemap2D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 81
+            name = "NavMeshAgent3D"
+            csharp_type = "NavMeshAgent3D"
             rust_probe = "false"
             csharp_bases = ["Component"]
         "#,
@@ -342,7 +349,7 @@ fn managed_component_kinds_are_package_guarded() {
     let (_, content) = &files[0];
 
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n        RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);\n#endif"
@@ -352,22 +359,25 @@ fn managed_component_kinds_are_package_guarded() {
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n        RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);\n#endif"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);\n#endif"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleSystem2D);\n#endif"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D\n        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);\n#endif"
         ));
     assert!(content.contains(
-        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);\n#endif"
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP\n        RegisterNativeKind<global::Acacia.Engine.Tilemap2D.Tilemap2D>(ManagedComponentKind.Tilemap2D);\n#endif"
+    ));
+    assert!(content.contains(
+        "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D\n        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);\n#endif"
     ));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
 }
@@ -438,7 +448,7 @@ fn native_methods_are_package_guarded() {
         "ACACIA_ENGINE_PACKAGE_ACACIA_CORE\n    internal static StatusCode acacia_entity_create"
     ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_camera3d_get\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_camera3d_get\")]"
         ));
     assert!(content.contains("internal static StatusCode acacia_camera3d_get("));
     assert!(content.contains(
@@ -450,7 +460,7 @@ fn native_methods_are_package_guarded() {
         ));
     assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
     assert!(!content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_particle_emitter_2d_get\")]"
@@ -558,7 +568,14 @@ fn ffi_types_are_package_guarded() {
             fields = [{ name = "mask", type = "u64" }]
 
             [[types]]
-            name = "BodyType"
+            name = "BodyType2D"
+            kind = "enum"
+            public = true
+            repr = "u8"
+            variants = ["Dynamic", "Kinematic", "Static"]
+
+            [[types]]
+            name = "BodyType3D"
             kind = "enum"
             public = true
             repr = "u8"
@@ -573,19 +590,22 @@ fn ffi_types_are_package_guarded() {
     assert!(content.contains("internal struct Entity"));
     assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct Entity"));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER\npublic enum CameraClearMode : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING\npublic enum CameraClearMode : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\npublic enum ProjectionType : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\npublic enum ProjectionType : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
         ));
     assert!(content.contains(
             "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiLayers2D"
+    ));
+    assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\npublic enum BodyType2D : byte"
         ));
     assert!(content.contains(
-            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType : byte"
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType3D : byte"
         ));
 }
 

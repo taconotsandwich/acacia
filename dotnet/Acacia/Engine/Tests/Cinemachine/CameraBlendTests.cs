@@ -1,16 +1,16 @@
 using System.Numerics;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Tweening;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
 /// <summary>
-/// Direct unit tests for the engine-free <see cref="CameraBlend"/>.
+/// Direct unit tests for the engine-free <see cref="CameraBlend3D"/>.
 /// </summary>
 public class CameraBlendTests
 {
-    private static CameraState At(float x) => new CameraState
+    private static CameraState3D At(float x) => new CameraState3D
     {
         Position = new Vector3(x, 0, 0),
         Rotation = Quaternion.Identity,
@@ -22,7 +22,7 @@ public class CameraBlendTests
     [Fact]
     public void FirstTarget_SnapsImmediately_NoBlend()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.SetTarget(At(5f), 1.0f, Ease.Linear);
 
         Assert.False(sm.IsBlending);
@@ -33,7 +33,7 @@ public class CameraBlendTests
     [Fact]
     public void Blend_LinearReachesTargetAtDuration()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
 
@@ -51,7 +51,7 @@ public class CameraBlendTests
     [Fact]
     public void ZeroDuration_IsInstantCut()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
         sm.SetTarget(At(7f), 0f, Ease.Linear);
 
@@ -62,7 +62,7 @@ public class CameraBlendTests
     [Fact]
     public void SameTarget_DoesNotRestartBlend()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
         sm.Advance(0.5f);
@@ -79,7 +79,7 @@ public class CameraBlendTests
     [Fact]
     public void InterruptMidBlend_SnapshotsCurrentAsFrom()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
         sm.SetTarget(At(10f), 1.0f, Ease.Linear);
         sm.Advance(0.5f); // output at x = 5 (linear)
@@ -100,7 +100,7 @@ public class CameraBlendTests
     [Fact]
     public void Retarget_BeforeInit_SnapsImmediately_NoBlend()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Retarget(At(3f));
 
         Assert.False(sm.IsBlending);
@@ -111,7 +111,7 @@ public class CameraBlendTests
     [Fact]
     public void Retarget_WhileSettled_TracksPoseDirectly_NoBlend()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
 
         // The same live VCam moves: the output follows its pose exactly, no blend.
@@ -127,7 +127,7 @@ public class CameraBlendTests
     [Fact]
     public void Retarget_EveryFrameWhileBlending_PreservesTimerAndSettles()
     {
-        var sm = new CameraBlend();
+        var sm = new CameraBlend3D();
         sm.Snap(At(0f));
 
         // A real blend is in flight; then the live VCam nudges every frame. Retarget

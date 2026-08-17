@@ -1,16 +1,16 @@
 use acacia_app::App;
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
-use acacia_physics2d::{App2DQueriesExt, Collider2D, PhysicsQuery2D, PhysicsWorlds2D, World2DId};
+use acacia_physics2d::{AppQueriesExt2D, Collider2D, PhysicsQuery2D, PhysicsWorlds2D, WorldId2D};
 use glam::Vec2;
 use rapier2d::prelude::RigidBodyHandle;
 
-use crate::{Physics2DPlugin, RapierBackend2D};
+use crate::{PhysicsPlugin2D, RapierBackend2D};
 
 fn make_app() -> App {
     let mut app = App::new();
     app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
     app.world
@@ -37,7 +37,7 @@ fn global_transform(position: Vec2) -> GlobalTransform2D {
 fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
     let hit = app
         .physics2d_raycast(
-            World2DId(0),
+            WorldId2D(0),
             Vec2::new(x, 1.0),
             Vec2::NEG_Y,
             2.0,
@@ -55,7 +55,7 @@ fn assert_downward_raycast_hits(app: &App, entity: Entity, x: f32) {
 fn body_handle(app: &App, entity: Entity) -> RigidBodyHandle {
     app.world
         .resource::<PhysicsWorlds2D>()
-        .get(World2DId(0))
+        .get(WorldId2D(0))
         .expect("default physics world")
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()
@@ -121,7 +121,7 @@ fn bare_collider_under_transform_only_ancestors_is_static_across_cleanup_ticks()
     let first_handle = body_handle(&app, collider);
     {
         let worlds = app.world.resource::<PhysicsWorlds2D>();
-        let default_world = worlds.get(World2DId(0)).expect("default physics world");
+        let default_world = worlds.get(WorldId2D(0)).expect("default physics world");
         assert!(!default_world.has_body(root));
         assert!(!default_world.has_body(middle));
     }

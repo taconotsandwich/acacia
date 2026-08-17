@@ -27,9 +27,9 @@ pub(super) use uuid::Uuid;
 
 pub(super) use crate::error::NodeError;
 #[cfg(feature = "dimension-2d")]
-pub(super) use crate::file::Transform2DData;
+pub(super) use crate::file::TransformData2D;
 #[cfg(feature = "dimension-3d")]
-pub(super) use crate::file::Transform3DData;
+pub(super) use crate::file::TransformData3D;
 pub(super) use crate::file::{
     component_storage_key, encode_component_payload, NodeData, NodeFile, NodeHeader, NodeSettings,
     SerializedReferenceTable,
@@ -120,9 +120,9 @@ pub(crate) fn save_node_with_root_policy(
         let dimension = node_dimension(world, entity)
             .ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
         #[cfg(feature = "dimension-3d")]
-        let mut transform_3d_data: Option<Transform3DData> = None;
+        let mut transform_3d_data: Option<TransformData3D> = None;
         #[cfg(feature = "dimension-2d")]
-        let mut transform_2d_data: Option<Transform2DData> = None;
+        let mut transform_2d_data: Option<TransformData2D> = None;
         match dimension {
             NodeDimension::General => {
                 #[cfg(feature = "dimension-3d")]
@@ -160,7 +160,7 @@ pub(crate) fn save_node_with_root_policy(
                             "is marked 2D but also carries a LocalTransform3D component",
                         ));
                     }
-                    transform_2d_data = Some(Transform2DData {
+                    transform_2d_data = Some(TransformData2D {
                         position: [lt2.position.x, lt2.position.y],
                         rotation: lt2.rotation,
                         scale: [lt2.scale.x, lt2.scale.y],
@@ -191,7 +191,7 @@ pub(crate) fn save_node_with_root_policy(
                             "is marked 3D but also carries a LocalTransform2D component",
                         ));
                     }
-                    transform_3d_data = Some(Transform3DData {
+                    transform_3d_data = Some(TransformData3D {
                         position: [lt.position.x, lt.position.y, lt.position.z],
                         rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
                         scale: [lt.scale.x, lt.scale.y, lt.scale.z],

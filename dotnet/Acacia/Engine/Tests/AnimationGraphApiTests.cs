@@ -1,4 +1,6 @@
 using System.Numerics;
+using Acacia.Engine.Animation2D;
+using Acacia.Engine.Animation3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

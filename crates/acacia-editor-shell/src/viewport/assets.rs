@@ -1,9 +1,9 @@
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_loader::HandleState;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use std::collections::HashSet;
 
 use super::ViewportImportStore;
@@ -27,9 +27,9 @@ pub(super) fn read_imported_output(
 }
 
 pub(super) fn preload_viewport_asset_handles(world: &World) {
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     let _ = world;
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     {
         let refs = collect_viewport_asset_refs(world);
         let Some(server) = world.get_resource::<AssetServer>() else {
@@ -54,12 +54,12 @@ pub(super) fn preload_viewport_asset_handles(world: &World) {
 }
 
 pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     {
         let _ = world;
         ViewportAssetStatus::default()
     }
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     {
         let refs = collect_viewport_asset_refs(world);
         let mut status = ViewportAssetStatus {
@@ -88,7 +88,7 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[derive(Default)]
 struct ViewportAssetRefs {
     sprites: HashSet<AssetId>,
@@ -97,10 +97,10 @@ struct ViewportAssetRefs {
     tile_data: HashSet<AssetId>,
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     let mut refs = ViewportAssetRefs::default();
-    for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer2D>() {
+    for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer>() {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
     }
     for (_, animator) in world.iter_all_instances::<acacia_animation2d::Animator2D>() {
@@ -108,7 +108,7 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     {
-        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap>() {
+        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap2D>() {
             push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
             push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
         }
@@ -116,14 +116,14 @@ fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     refs
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 fn push_asset_id(ids: &mut HashSet<AssetId>, id: AssetId) {
     if id != AssetId::NIL {
         ids.insert(id);
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 fn count_asset_states<T: acacia_core::Asset>(
     server: &AssetServer,
     ids: &HashSet<AssetId>,

@@ -6,26 +6,26 @@ mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
 use acacia_app::{App, ConsolePlugin, LayerSettings, MinimalPlugins};
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_ecs::GlobalTransform3D;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_line::LinePlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 use acacia_material::UnlitPlugin;
 use acacia_node::NodePlugin;
 #[cfg(feature = "editor-package-acacia-physics2d")]
-use acacia_physics2d_rapier::Physics2DPlugin;
+use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::Physics3DPlugin;
+use acacia_physics3d_rapier::PhysicsPlugin3D;
 #[cfg(all(
-    feature = "editor-package-acacia-render",
-    not(feature = "editor-package-acacia-render3d")
+    feature = "editor-package-acacia-rendering",
+    not(feature = "editor-package-acacia-rendering3d")
 ))]
 use acacia_render::RenderCorePlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render3d::Render3DPlugin;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use acacia_render3d::RenderPlugin3D;
 use acacia_script_cs::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::init_log_collector;
 
@@ -37,9 +37,9 @@ pub(super) fn build_physics_app() -> App {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
     // Register the layers provider so a later `load_all_settings` applies the
@@ -51,7 +51,7 @@ pub(super) fn build_physics_app() -> App {
 // Open a GPU device on the Acacia RHI wgpu backend for the offscreen render
 // app. Explicit backend selection (rather than the native linked default) keeps
 // the device backend aligned with the wgpu shader library baked into this crate.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env().ok()?;
     let device = acacia_gpu::GpuDevice::new_with_backend_factory(
@@ -64,14 +64,14 @@ fn create_offscreen_gpu() -> Option<acacia_gpu::GpuDevice> {
     acacia_gpu::adapter::validate_gpu_adapter(device, config.adapter.software).ok()
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(super) fn build_render_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    app.add_plugin(Render3DPlugin);
-    #[cfg(not(feature = "editor-package-acacia-render3d"))]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    app.add_plugin(RenderPlugin3D);
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     app.add_plugin(RenderCorePlugin);
     // The offscreen render app embeds a wgpu-baked shader library, so its GPU
     // device must run on the Acacia RHI wgpu backend for the baked artifacts to
@@ -98,15 +98,15 @@ pub(super) fn build_render_app() -> App {
     // the 3D material plugins.
     #[cfg(feature = "editor-package-acacia-post")]
     acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(UnlitPlugin);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(LinePlugin);
     #[cfg(feature = "editor-package-acacia-video")]
     app.add_plugin(acacia_video::VideoPlugin);
     #[cfg(feature = "editor-package-acacia-ui")]
     app.add_plugin(acacia_ui::UiPlugin);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app

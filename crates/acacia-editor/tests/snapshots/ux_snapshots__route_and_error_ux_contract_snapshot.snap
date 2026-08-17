@@ -102,7 +102,7 @@ expression: value
             "description": "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error.",
             "name": "options",
             "required": true,
-            "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
+            "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform3D, dimension: \"general\" | \"2d\" | \"3d\" }"
           }
         ],
         "description": "Create a world node.",
@@ -310,7 +310,7 @@ expression: value
         ],
         "requirements": [
           "open-project",
-          "acacia-render"
+          "acacia-rendering"
         ],
         "result": "string AssetId",
         "surfaces": [

@@ -1,11 +1,11 @@
-//! Integration test: author a `Terrain` in a `[node.components.Terrain]`
+//! Integration test: author a `Terrain3D` in a `[node.components.Terrain3D]`
 //! TOML section, deserialise it through the registered node descriptor,
-//! and verify the resulting `Terrain` ECS component matches.
+//! and verify the resulting `Terrain3D` ECS component matches.
 //!
 //! The streaming + collider sync systems aren't exercised here —
 //! `streaming_asset_io.rs` already covers that pipeline. This test is
 //! the scene-authoring entry point: prove that the descriptor produces
-//! a correct `Terrain` component that the rest of the engine then
+//! a correct `Terrain3D` component that the rest of the engine then
 //! drives as normal.
 
 use std::collections::BTreeSet;
@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_node::NodeComponentRegistry;
-use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain};
+use acacia_terrain::{register_terrain_descriptor, StreamingConfig, Terrain3D};
 use glam::{UVec2, Vec2};
 
 const TERRAIN_KEYS: &[&str] = &[
@@ -43,9 +43,9 @@ fn assert_exact_keys(table: &acacia_binary::Table, expected: &[&str]) {
     assert_eq!(actual, expected);
 }
 
-/// Parses the inner table value of a `[node.components.Terrain]` block.
+/// Parses the inner table value of a `[node.components.Terrain3D]` block.
 /// In a real node-file load this is what `acacia_node::load_node`
-/// extracts from `node.components["Terrain"]` and hands to the
+/// extracts from `node.components["Terrain3D"]` and hands to the
 /// descriptor's `deserialize_fn`; the test inlines that step so the
 /// assertion is on the descriptor's behaviour rather than on the
 /// surrounding loader plumbing.
@@ -54,14 +54,14 @@ fn parse_terrain_component_table(toml_text: &str) -> acacia_binary::Value {
     parsed
         .get("node")
         .and_then(|n| n.get("components"))
-        .and_then(|c| c.get("Terrain"))
+        .and_then(|c| c.get("Terrain3D"))
         .cloned()
-        .expect("[node.components.Terrain] present in fixture")
+        .expect("[node.components.Terrain3D] present in fixture")
 }
 
 fn fresh_world_and_registry() -> (World, NodeComponentRegistry) {
     let mut world = World::new();
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     let mut registry = NodeComponentRegistry::new();
     register_terrain_descriptor(&mut registry);
     (world, registry)
@@ -75,7 +75,7 @@ fn deserialise_full_terrain_node_component() {
 [node]
 name = "World Terrain"
 
-[node.components.Terrain]
+[node.components.Terrain3D]
 TerrainData = "{data_id}"
 GridSizeX = 4
 GridSizeY = 4
@@ -86,7 +86,7 @@ ClipmapLevels = 5
 ClipmapBaseResolution = 128
 CollisionResolution = 65
 
-[node.components.Terrain.Streaming]
+[node.components.Terrain3D.Streaming]
 LoadDistance = 2000.0
 HysteresisMargin = 256.0
 MemoryBudgetMb = 768
@@ -96,7 +96,7 @@ MipStreaming = false
     );
 
     let value = parse_terrain_component_table(&toml_text);
-    let authored_table = value.as_table().expect("Terrain value is a table");
+    let authored_table = value.as_table().expect("Terrain3D value is a table");
     assert_exact_keys(authored_table, TERRAIN_KEYS);
     let authored_streaming = authored_table
         .get("Streaming")
@@ -107,8 +107,8 @@ MipStreaming = false
     let (mut world, registry) = fresh_world_and_registry();
     let entity = world.spawn();
     let descriptor = registry
-        .get_by_name("Terrain")
-        .expect("Terrain descriptor registered");
+        .get_by_name("Terrain3D")
+        .expect("Terrain3D descriptor registered");
     (descriptor.deserialize_fn)(&mut world, entity, &value)
         .expect("descriptor accepts the spec §10 schema");
 
@@ -119,8 +119,8 @@ MipStreaming = false
     let _ = world.archetypes().tables_iter().count();
 
     let terrain = world
-        .get_component::<Terrain>(entity)
-        .expect("Terrain component was attached");
+        .get_component::<Terrain3D>(entity)
+        .expect("Terrain3D component was attached");
 
     assert_eq!(terrain.terrain_data.id(), data_id);
     assert_eq!(terrain.grid_size, UVec2::new(4, 4));
@@ -141,9 +141,9 @@ MipStreaming = false
         .serialize_fn
         .as_ref()
         .expect("authoring encoder is registered"))(&world, entity)
-    .expect("Terrain encodes")
-    .expect("entity carries Terrain");
-    let encoded_table = encoded.as_table().expect("encoded Terrain is a table");
+    .expect("Terrain3D encodes")
+    .expect("entity carries Terrain3D");
+    let encoded_table = encoded.as_table().expect("encoded Terrain3D is a table");
     assert_exact_keys(encoded_table, TERRAIN_KEYS);
     let encoded_streaming = encoded_table
         .get("Streaming")
@@ -163,7 +163,7 @@ fn deserialise_minimal_terrain_node_component_uses_defaults() {
 [node]
 name = "Minimal Terrain"
 
-[node.components.Terrain]
+[node.components.Terrain3D]
 TerrainData = "{data_id}"
 GridSizeX = 2
 GridSizeY = 2
@@ -175,11 +175,11 @@ TileWorldSize = 128.0
 
     let (mut world, registry) = fresh_world_and_registry();
     let entity = world.spawn();
-    let descriptor = registry.get_by_name("Terrain").unwrap();
+    let descriptor = registry.get_by_name("Terrain3D").unwrap();
     (descriptor.deserialize_fn)(&mut world, entity, &value)
         .expect("descriptor accepts the minimal schema");
 
-    let terrain = world.get_component::<Terrain>(entity).unwrap();
+    let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data.id(), data_id);
     assert_eq!(terrain.grid_size, UVec2::new(2, 2));
     assert!((terrain.tile_world_size - 128.0).abs() < 1e-5);

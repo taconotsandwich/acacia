@@ -4,13 +4,13 @@ use acacia_gpu::{
     BufferStore, GpuDevice, SamplerCache, TextureStore,
 };
 
-pub const MAX_LIGHTS: usize = 256;
+pub const MAX_LIGHTS_3D: usize = 256;
 pub const SHADOW_SLOT_DISABLED: f32 = -1.0;
 
-/// Buffer size: 16-byte header + MAX_LIGHTS * 64 bytes per light.
-const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS as u64) * 64;
+/// Buffer size: 16-byte header + MAX_LIGHTS_3D * 64 bytes per light.
+const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D as u64) * 64;
 
-/// GPU-side light data. Must match `GpuLight` in `light/types.wgsl`.
+/// GPU-side light data. Must match `GpuLight3D` in `light/types.wgsl`.
 ///
 /// Each field is a `[f32; 4]` (vec4) for GPU alignment:
 /// - `position_range`: xyz = world position, w = range (0 for directional)
@@ -19,14 +19,14 @@ const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS as u64) * 64;
 /// - `spot_angles`: x = cos(inner), y = cos(outer), zw = unused
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
-pub struct GpuLight {
+pub struct GpuLight3D {
     pub position_range: [f32; 4],
     pub direction_type: [f32; 4],
     pub color_intensity: [f32; 4],
     pub spot_angles: [f32; 4],
 }
 
-impl GpuLight {
+impl GpuLight3D {
     pub fn with_shadow_slot(mut self, slot_start: u32, slot_count: u32) -> Self {
         self.spot_angles[2] = slot_start as f32;
         self.spot_angles[3] = slot_count as f32;
@@ -41,16 +41,16 @@ impl GpuLight {
 }
 
 /// ECS resource holding the GPU storage buffer and bind group for the light array.
-pub struct LightBuffer {
+pub struct LightBuffer3D {
     pub buffer: BufferHandle,
     pub bind_group: BindGroupHandle,
     pub bind_group_layout: BindGroupLayoutHandle,
     pub count: u32,
 }
 
-impl Resource for LightBuffer {}
+impl Resource for LightBuffer3D {}
 
-impl LightBuffer {
+impl LightBuffer3D {
     pub fn new(
         gpu: &GpuDevice,
         buffers: &mut BufferStore,
@@ -111,10 +111,10 @@ impl LightBuffer {
     /// Uploads light data to the GPU buffer.
     ///
     /// The buffer layout is a 16-byte header (`[count, 0, 0, 0]` as `u32`s for
-    /// vec4 alignment) followed by up to `MAX_LIGHTS` tightly packed `GpuLight`
+    /// vec4 alignment) followed by up to `MAX_LIGHTS_3D` tightly packed `GpuLight3D`
     /// structs.
-    pub fn upload_lights(&mut self, gpu: &GpuDevice, buffers: &BufferStore, lights: &[GpuLight]) {
-        let count = lights.len().min(MAX_LIGHTS) as u32;
+    pub fn upload_lights(&mut self, gpu: &GpuDevice, buffers: &BufferStore, lights: &[GpuLight3D]) {
+        let count = lights.len().min(MAX_LIGHTS_3D) as u32;
         self.count = count;
 
         let header: [u32; 4] = [count, 0, 0, 0];
@@ -131,7 +131,7 @@ impl LightBuffer {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight>() == 64);
+const _: () = assert!(std::mem::size_of::<GpuLight3D>() == 64);
 
 #[cfg(test)]
 mod tests {
@@ -140,17 +140,17 @@ mod tests {
 
     #[test]
     fn gpu_light_size() {
-        assert_eq!(std::mem::size_of::<GpuLight>(), 64);
+        assert_eq!(std::mem::size_of::<GpuLight3D>(), 64);
     }
 
     #[test]
     fn gpu_light_alignment() {
-        assert_eq!(std::mem::align_of::<GpuLight>(), 4);
+        assert_eq!(std::mem::align_of::<GpuLight3D>(), 4);
     }
 
     #[test]
     fn gpu_light_zeroed_is_valid() {
-        let light = GpuLight::zeroed();
+        let light = GpuLight3D::zeroed();
         assert_eq!(light.position_range, [0.0; 4]);
         assert_eq!(light.direction_type, [0.0; 4]);
         assert_eq!(light.color_intensity, [0.0; 4]);
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn gpu_light_shadow_metadata_uses_spot_angle_tail() {
-        let light = GpuLight::zeroed().with_shadow_slot(7, 6);
+        let light = GpuLight3D::zeroed().with_shadow_slot(7, 6);
         assert_eq!(light.spot_angles[2], 7.0);
         assert_eq!(light.spot_angles[3], 6.0);
 

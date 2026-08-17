@@ -9,7 +9,7 @@ use acacia_script_cs::dispatch::ScriptDispatcher;
 use acacia_script_cs::hosting::abi::{
     ManagedHostKind, MANAGED_ABI_EDITOR_CAPABILITY, MANAGED_ABI_V1,
 };
-use acacia_script_cs::hosting::bridge::CoreClrHost;
+use acacia_script_cs::hosting::bridge::{managed_types, CoreClrHost};
 use acacia_script_cs::hosting::nativeaot::ManagedVersionFn;
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 use acacia_script_cs::systems::script_update;

@@ -54,7 +54,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
-fn scene_node(name: &str, transform_3d: Option<acacia_node::Transform3DData>) -> NodeData {
+fn scene_node(name: &str, transform_3d: Option<acacia_node::TransformData3D>) -> NodeData {
     NodeData {
         id: Uuid::new_v4(),
         name: name.to_string(),
@@ -91,7 +91,7 @@ fn apply_timeline_sample_patches_only_named_components() {
         nodes: vec![
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -134,7 +134,7 @@ fn apply_timeline_sample_skips_ambiguous_names() {
         nodes: vec![
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [0.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -142,7 +142,7 @@ fn apply_timeline_sample_skips_ambiguous_names() {
             ),
             scene_node(
                 "Cube",
-                Some(acacia_node::Transform3DData {
+                Some(acacia_node::TransformData3D {
                     position: [5.0, 5.0, 5.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
@@ -467,7 +467,7 @@ fn timeline_move_clip_to_same_start_is_no_op() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rewrites_material_file() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -491,7 +491,7 @@ fn set_asset_field_rewrites_material_file() {
     assert!(after.contains("alpha_mode = \"opaque\""));
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_can_set_absent_key() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -506,7 +506,7 @@ fn set_asset_field_can_set_absent_key() {
     assert!(after.contains("tiling = [2.0, 3.0]"));
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_undo_restores_exact_prior_bytes() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -530,7 +530,7 @@ fn set_asset_field_undo_restores_exact_prior_bytes() {
     assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rejects_invalid_value() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
@@ -562,7 +562,7 @@ fn set_asset_field_rejects_invalid_value() {
     ));
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn set_asset_field_rejects_invalid_alpha_mode() {
     let (_temp, mut state, service, asset_id, _file) = project_with_material();

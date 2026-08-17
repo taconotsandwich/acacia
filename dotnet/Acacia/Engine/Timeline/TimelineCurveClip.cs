@@ -1,3 +1,5 @@
+using Acacia.Engine.Animation;
+
 namespace Acacia.Engine.Timeline;
 
 /// <summary>

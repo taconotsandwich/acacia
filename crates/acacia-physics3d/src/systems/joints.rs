@@ -4,7 +4,7 @@ use acacia_ecs::{Active, FixedTimestep};
 
 use crate::components::Joint3D;
 use crate::events::JointBrokenEvent3D;
-use crate::resources::{Physics3DConfig, PhysicsWorld3D};
+use crate::resources::{PhysicsConfig3D, PhysicsWorld3D};
 
 pub fn joint_sync(
     query: Query<(Entity, &Joint3D), Active>,
@@ -24,7 +24,7 @@ pub fn joint_sync(
 pub fn joint_break_check(
     mut query: Query<(Entity, &mut Joint3D), Active>,
     mut physics_world: ResMut<PhysicsWorld3D>,
-    config: Res<Physics3DConfig>,
+    config: Res<PhysicsConfig3D>,
     fixed_timestep: Option<Res<FixedTimestep>>,
 ) {
     let dt = config.fixed_update_delta(fixed_timestep.as_deref());

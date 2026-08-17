@@ -6,21 +6,17 @@
 //! magic, an unknown version, unknown enum tags, and any trailing bytes.
 
 use crate::error::AssetError;
-use acacia_binary::binary_io::{
-    read_opt_f32, read_opt_str, read_str, read_str_vec, read_u16, read_u32,
-};
+use acacia_binary::binary_io::{read_opt_str, read_str, read_str_vec, read_u16, read_u32};
 #[cfg(any(feature = "authoring", test))]
-use acacia_binary::binary_io::{
-    write_opt_f32, write_opt_str, write_str, write_str_vec, write_u16, write_u32,
-};
+use acacia_binary::binary_io::{write_opt_str, write_str, write_str_vec, write_u16, write_u32};
 
 // ---------------------------------------------------------------------------
 // Binary format constants
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-// v2 appends the optional build-time-compiled renderer pipeline payload.
-const RUNTIME_MANIFEST_VERSION: u32 = 2;
+// v3 removes the legacy project-level 2D sorting fields.
+const RUNTIME_MANIFEST_VERSION: u32 = 3;
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -95,10 +91,7 @@ pub struct GraphicsManifest {
 }
 
 /// Baked runtime manifest stored at `data/runtime.bin`.
-///
-/// `Eq` is intentionally not derived: the `isometric_angle` and `y_sort_scale`
-/// `f32` fields only implement `PartialEq`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeManifest {
     pub project_name: String,
     pub startup_world: Option<String>,
@@ -106,8 +99,6 @@ pub struct RuntimeManifest {
     pub engine_packages: Vec<String>,
     pub project_settings: Vec<String>,
     pub graphics: GraphicsManifest,
-    pub isometric_angle: Option<f32>,
-    pub y_sort_scale: Option<f32>,
     pub max_save_slots: u32,
     pub persistence_encryption: String,
     pub persistence_integrity: String,
@@ -142,8 +133,6 @@ pub fn encode(manifest: &RuntimeManifest) -> Vec<u8> {
     write_str_vec(&mut buf, &manifest.engine_packages);
     write_str_vec(&mut buf, &manifest.project_settings);
     encode_graphics(&mut buf, &manifest.graphics);
-    write_opt_f32(&mut buf, manifest.isometric_angle);
-    write_opt_f32(&mut buf, manifest.y_sort_scale);
     write_u32(&mut buf, manifest.max_save_slots);
     write_str(&mut buf, &manifest.persistence_encryption);
     write_str(&mut buf, &manifest.persistence_integrity);
@@ -237,8 +226,6 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     let engine_packages = read_str_vec(bytes, &mut pos)?;
     let project_settings = read_str_vec(bytes, &mut pos)?;
     let graphics = decode_graphics(bytes, &mut pos)?;
-    let isometric_angle = read_opt_f32(bytes, &mut pos)?;
-    let y_sort_scale = read_opt_f32(bytes, &mut pos)?;
     let max_save_slots = read_u32(bytes, &mut pos)?;
     let persistence_encryption = read_str(bytes, &mut pos)?.to_owned();
     let persistence_integrity = read_str(bytes, &mut pos)?.to_owned();
@@ -269,8 +256,6 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
         engine_packages,
         project_settings,
         graphics,
-        isometric_angle,
-        y_sort_scale,
         max_save_slots,
         persistence_encryption,
         persistence_integrity,
@@ -317,14 +302,12 @@ mod tests {
             project_name: "Demo Project".to_string(),
             startup_world: Some("worlds/main.acacia".to_string()),
             startup_node_bin: Some("worlds/main.bin".to_string()),
-            engine_packages: vec!["acacia-core".to_string(), "acacia-render".to_string()],
-            project_settings: vec!["settings/project/rendering_2d.acaciadata".to_string()],
+            engine_packages: vec!["acacia-core".to_string(), "acacia-rendering".to_string()],
+            project_settings: vec!["settings/project/input.acaciadata".to_string()],
             graphics: GraphicsManifest {
                 device_preference: GraphicsPreference::Performance,
                 software_adapter: SoftwareAdapterPolicy::Require,
             },
-            isometric_angle: Some(30.0),
-            y_sort_scale: Some(0.5),
             max_save_slots: 8,
             persistence_encryption: "aes-gcm".to_string(),
             persistence_integrity: "hmac".to_string(),
@@ -349,8 +332,6 @@ mod tests {
                 device_preference: GraphicsPreference::Auto,
                 software_adapter: SoftwareAdapterPolicy::Forbid,
             },
-            isometric_angle: None,
-            y_sort_scale: None,
             max_save_slots: 0,
             persistence_encryption: "none".to_string(),
             persistence_integrity: "none".to_string(),

@@ -1,21 +1,22 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Acacia.Engine;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras;
+using Acacia.Engine.Cameras3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
 /// <summary>
 /// Exercises the <see cref="VirtualCamera3D"/> process-wide registry — the gather half
-/// of <see cref="CameraBrain.LateUpdate"/> — without a running App.
+/// of <see cref="CameraBrain3D.LateUpdate"/> — without a running App.
 /// <para>
 /// What is covered here: enable/disable membership in <see cref="VirtualCamera3D.All"/>,
 /// the enabled-only filter, the entity-index tiebreak key, and feeding registry
 /// membership into the brain's pure resolve core. What is NOT covered (because it is
 /// pure <c>acacia_ffi</c> and that native library is absent in a bare
 /// <c>dotnet test</c> process) is <see cref="VirtualCamera3D.Evaluate"/>'s world-pose
-/// read and the final write to <see cref="Camera.Main"/>. Those require the headless
+/// read and the final write to <see cref="Camera3D.Main"/>. Those require the headless
 /// runtime harness discussed in the commit notes; here we supply explicit candidate
 /// states instead of calling <see cref="VirtualCamera3D.Evaluate"/>.
 /// </para>
@@ -117,16 +118,16 @@ public class VirtualCameraRegistryTests
 
             // Build candidates from registry membership (state supplied explicitly,
             // since Evaluate's transform read needs native that is absent in-test).
-            var brain = DetachedScripts.Create<CameraBrain>();
+            var brain = DetachedScripts.Create<CameraBrain3D>();
             brain.DefaultBlendDuration = 0f;
             brain.ChannelMask = CameraChannel.Default;
-            var candidates = new List<CameraBrain.Candidate>();
+            var candidates = new List<CameraBrain3D.Candidate>();
             foreach (var v in VirtualCamera3D.All)
             {
-                candidates.Add(new CameraBrain.Candidate(
+                candidates.Add(new CameraBrain3D.Candidate(
                     v.Priority,
                     v.EntityIndex,
-                    new CameraState
+                    new CameraState3D
                     {
                         Position = new Vector3(v.EntityIndex, 0, 0),
                         Rotation = Quaternion.Identity,
@@ -136,7 +137,7 @@ public class VirtualCameraRegistryTests
                     }));
             }
 
-            CameraState output = brain.Resolve(candidates, 0.016f);
+            CameraState3D output = brain.Resolve(candidates, 0.016f);
 
             // Lower entity index wins the tie.
             Assert.Equal(low.EntityIndex, brain.ActiveVCam);

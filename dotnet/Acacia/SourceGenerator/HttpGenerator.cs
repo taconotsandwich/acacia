@@ -31,7 +31,7 @@ namespace Acacia.SourceGenerator
 
             context.RegisterSourceOutput(input, static (sourceContext, source) =>
             {
-                if (source.Compilation.GetTypeByMetadataName("Acacia.Engine.HttpTypeRegistry") is null)
+                if (source.Compilation.GetTypeByMetadataName("Acacia.Engine.Http.HttpTypeRegistry") is null)
                     return;
 
                 List<INamedTypeSymbol> serializableContexts = DistinctAccessibleContexts(source.Contexts);
@@ -121,12 +121,12 @@ namespace Acacia.SourceGenerator
             builder.AppendLine("        internal static void Register()");
             builder.AppendLine("        {");
             builder.AppendLine("#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP)");
-            builder.AppendLine("            global::Acacia.Engine.ServerHttpRuntimeBootstrap.Initialize();");
+            builder.AppendLine("            global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();");
             builder.AppendLine("#endif");
             foreach (INamedTypeSymbol context in contexts)
             {
                 string typeName = context.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-                builder.Append("            global::Acacia.Engine.HttpTypeRegistry.Register(");
+                builder.Append("            global::Acacia.Engine.Http.HttpTypeRegistry.Register(");
                 builder.Append(typeName);
                 builder.AppendLine(".Default);");
             }

@@ -1779,6 +1779,7 @@ player_mover_60_frames
 position_trace_snapshot
 serialized_asset_ref_nodeasset_loads_and_instantiates
 start_called_once_across_frames
+string_resolved_managed_types_resolve_through_the_production_host
 woven_fixture_emits_complete_weaver_metadata
 # breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting
 nativeaot_build_produces_library

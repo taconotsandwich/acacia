@@ -1,4 +1,4 @@
-//! `Physics2DConfig` settings resource. Registered via `register_settings` so
+//! `PhysicsConfig2D` settings resource. Registered via `register_settings` so
 //! the engine settings pipeline can load/save it from `physics2d.acaciadata`.
 //!
 //! Note: there is no `ccd_enabled` field here. Spec section 11 line 836 places
@@ -23,7 +23,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(rename_all = "snake_case")]
-pub enum SimulationMode {
+pub enum SimulationMode2D {
     #[default]
     FixedUpdate,
     Script,
@@ -32,27 +32,27 @@ pub enum SimulationMode {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default, deny_unknown_fields)]
-pub struct Physics2DConfig {
+pub struct PhysicsConfig2D {
     pub gravity: Vec2,
     pub fixed_timestep: f32,
-    pub simulation_mode: SimulationMode,
+    pub simulation_mode: SimulationMode2D,
     pub velocity_iterations: u32,
     pub position_iterations: u32,
 }
 
-impl Default for Physics2DConfig {
+impl Default for PhysicsConfig2D {
     fn default() -> Self {
         Self {
             gravity: Vec2::new(0.0, -9.81),
             fixed_timestep: DEFAULT_FIXED_DELTA_SECS,
-            simulation_mode: SimulationMode::FixedUpdate,
+            simulation_mode: SimulationMode2D::FixedUpdate,
             velocity_iterations: 4,
             position_iterations: 1,
         }
     }
 }
 
-impl Physics2DConfig {
+impl PhysicsConfig2D {
     pub fn validate(&self) -> Result<(), SettingsError> {
         if !self.gravity.is_finite() {
             return Err(SettingsError::InvalidValue {
@@ -86,7 +86,7 @@ impl Physics2DConfig {
     /// that clock use the validated project physics timestep.
     pub(crate) fn fixed_update_delta(&self, clock: Option<&FixedTimestep>) -> f32 {
         self.validate()
-            .unwrap_or_else(|error| panic!("invalid Physics2DConfig: {error}"));
+            .unwrap_or_else(|error| panic!("invalid PhysicsConfig2D: {error}"));
         let delta = clock
             .map(|clock| clock.fixed_delta_secs)
             .unwrap_or(self.fixed_timestep);
@@ -98,9 +98,9 @@ impl Physics2DConfig {
     }
 }
 
-impl Resource for Physics2DConfig {}
+impl Resource for PhysicsConfig2D {}
 
-impl SettingsProvider for Physics2DConfig {
+impl SettingsProvider for PhysicsConfig2D {
     const KEY: &'static str = "physics2d";
 
     fn from_value_table(table: &Table) -> Result<Self, SettingsError> {
@@ -121,7 +121,7 @@ impl SettingsProvider for Physics2DConfig {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl AuthoringSettingsProvider for Physics2DConfig {
+impl AuthoringSettingsProvider for PhysicsConfig2D {
     const DISPLAY_NAME: &'static str = "Physics 2D";
 
     fn to_value_table(&self) -> Result<Table, SettingsError> {
@@ -139,8 +139,8 @@ impl AuthoringSettingsProvider for Physics2DConfig {
             Value::Float(self.fixed_timestep as f64),
         );
         let mode = match self.simulation_mode {
-            SimulationMode::FixedUpdate => "fixed_update",
-            SimulationMode::Script => "script",
+            SimulationMode2D::FixedUpdate => "fixed_update",
+            SimulationMode2D::Script => "script",
         };
         table.insert("simulation_mode".into(), Value::String(mode.to_string()));
         table.insert(
@@ -161,31 +161,31 @@ mod tests {
 
     #[test]
     fn config_defaults() {
-        let c = Physics2DConfig::default();
+        let c = PhysicsConfig2D::default();
         assert_eq!(c.gravity, Vec2::new(0.0, -9.81));
         assert_eq!(c.fixed_timestep, DEFAULT_FIXED_DELTA_SECS);
-        assert_eq!(c.simulation_mode, SimulationMode::FixedUpdate);
+        assert_eq!(c.simulation_mode, SimulationMode2D::FixedUpdate);
         assert!(c.validate().is_ok());
     }
 
     #[test]
     fn invalid_ranges_are_rejected() {
         for config in [
-            Physics2DConfig {
+            PhysicsConfig2D {
                 fixed_timestep: 1e-10,
-                ..Physics2DConfig::default()
+                ..PhysicsConfig2D::default()
             },
-            Physics2DConfig {
+            PhysicsConfig2D {
                 fixed_timestep: 10.0,
-                ..Physics2DConfig::default()
+                ..PhysicsConfig2D::default()
             },
-            Physics2DConfig {
+            PhysicsConfig2D {
                 velocity_iterations: 0,
-                ..Physics2DConfig::default()
+                ..PhysicsConfig2D::default()
             },
-            Physics2DConfig {
+            PhysicsConfig2D {
                 position_iterations: 65,
-                ..Physics2DConfig::default()
+                ..PhysicsConfig2D::default()
             },
         ] {
             assert!(config.validate().is_err());
@@ -196,44 +196,44 @@ mod tests {
     fn malformed_present_fields_are_rejected() {
         let mut wrong_gravity = Table::new();
         wrong_gravity.insert("gravity".into(), Value::Array(vec![Value::Float(0.0)]));
-        assert!(Physics2DConfig::from_value_table(&wrong_gravity).is_err());
+        assert!(PhysicsConfig2D::from_value_table(&wrong_gravity).is_err());
 
         let mut wrong_timestep = Table::new();
         wrong_timestep.insert("fixed_timestep".into(), Value::String("fast".into()));
-        assert!(Physics2DConfig::from_value_table(&wrong_timestep).is_err());
+        assert!(PhysicsConfig2D::from_value_table(&wrong_timestep).is_err());
 
         let mut negative_iterations = Table::new();
         negative_iterations.insert("velocity_iterations".into(), Value::Integer(-1));
-        assert!(Physics2DConfig::from_value_table(&negative_iterations).is_err());
+        assert!(PhysicsConfig2D::from_value_table(&negative_iterations).is_err());
 
         let mut wrong_mode = Table::new();
         wrong_mode.insert("simulation_mode".into(), Value::Boolean(true));
-        assert!(Physics2DConfig::from_value_table(&wrong_mode).is_err());
+        assert!(PhysicsConfig2D::from_value_table(&wrong_mode).is_err());
 
         let mut unknown_field = Table::new();
         unknown_field.insert("removed_timestep".into(), Value::Float(0.01));
-        assert!(Physics2DConfig::from_value_table(&unknown_field).is_err());
+        assert!(PhysicsConfig2D::from_value_table(&unknown_field).is_err());
     }
 
     #[test]
     fn missing_fields_use_exact_defaults() {
         assert_eq!(
-            Physics2DConfig::from_value_table(&Table::new()).unwrap(),
-            Physics2DConfig::default()
+            PhysicsConfig2D::from_value_table(&Table::new()).unwrap(),
+            PhysicsConfig2D::default()
         );
     }
 
     #[test]
     fn toml_round_trip() {
-        let c = Physics2DConfig {
+        let c = PhysicsConfig2D {
             gravity: Vec2::new(1.0, -5.0),
             fixed_timestep: 1.0 / 120.0,
-            simulation_mode: SimulationMode::Script,
+            simulation_mode: SimulationMode2D::Script,
             velocity_iterations: 8,
             position_iterations: 2,
         };
         let table = c.to_value_table().unwrap();
-        let back = Physics2DConfig::from_value_table(&table).unwrap();
+        let back = PhysicsConfig2D::from_value_table(&table).unwrap();
         assert_eq!(c, back);
     }
 
@@ -241,7 +241,7 @@ mod tests {
     fn toml_unknown_simulation_mode_errors() {
         let mut table = Table::new();
         table.insert("simulation_mode".into(), Value::String("bogus".into()));
-        let r = Physics2DConfig::from_value_table(&table);
+        let r = PhysicsConfig2D::from_value_table(&table);
         assert!(r.is_err());
     }
 }

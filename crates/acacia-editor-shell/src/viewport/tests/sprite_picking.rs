@@ -6,7 +6,7 @@ fn pick_2d_sprite_center_returns_node() {
     // pixel maps to world origin, which sits inside the centered sprite.
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.configure_editor_camera_2d();
 
@@ -17,7 +17,7 @@ fn pick_2d_sprite_center_returns_node() {
 fn pick_2d_sprite_misses_outside_bounds() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.configure_editor_camera_2d();
 
@@ -56,7 +56,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
     );
     r.app
         .world
-        .add_component(entity, acacia_render2d::SpriteRenderer2D::new(sprite));
+        .add_component(entity, acacia_render2d::SpriteRenderer::new(sprite));
     r.entity_to_node.insert(entity, "tall".to_string());
     r.configure_editor_camera_2d();
 
@@ -82,11 +82,11 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
 fn pick_2d_overlapping_sprites_topmost_layer_wins() {
     let mut r = ViewportRenderer::new(256, 256);
     let lower =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
             .with_sort_layer(0)
             .with_order(50);
     let upper =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
             .with_sort_layer(1)
             .with_order(0);
     spawn_sprite_node(&mut r, "lower", Vec2::ZERO, lower);
@@ -101,11 +101,11 @@ fn pick_2d_overlapping_sprites_topmost_layer_wins() {
 fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
     let mut r = ViewportRenderer::new(256, 256);
     let back =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
             .with_sort_layer(3)
             .with_order(1);
     let front =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
             .with_sort_layer(3)
             .with_order(2);
     spawn_sprite_node(&mut r, "back", Vec2::ZERO, back);
@@ -119,7 +119,7 @@ fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
 fn pick_2d_skips_invisible_sprite() {
     let mut r = ViewportRenderer::new(256, 256);
     let hidden =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
             .with_visible(false);
     spawn_sprite_node(&mut r, "hidden", Vec2::ZERO, hidden);
     r.configure_editor_camera_2d();
@@ -130,9 +130,9 @@ fn pick_2d_skips_invisible_sprite() {
 #[test]
 fn pick_2d_skips_unloaded_sprite() {
     let mut r = ViewportRenderer::new(256, 256);
-    // Has a SpriteRenderer2D (so 2D mode triggers) but the sprite asset
+    // Has a SpriteRenderer (so 2D mode triggers) but the sprite asset
     // never loads -> nothing visible, nothing to pick.
-    let renderer = acacia_render2d::SpriteRenderer2D::new(unloaded_sprite_2d());
+    let renderer = acacia_render2d::SpriteRenderer::new(unloaded_sprite_2d());
     spawn_sprite_node(&mut r, "ghost", Vec2::ZERO, renderer);
     assert!(
         r.has_2d_editor_surface(),
@@ -154,7 +154,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
 
     // ppu 100, 64px -> 0.64 world units. Asset pivot is centered (0.5,0.5).
     let centered =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     let centered_entity = spawn_sprite_node(&mut r, "centered", Vec2::ZERO, centered);
     r.configure_editor_camera_2d();
 
@@ -173,7 +173,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
     if let Some(rend) = r
         .app
         .world
-        .get_component_mut::<acacia_render2d::SpriteRenderer2D>(centered_entity)
+        .get_component_mut::<acacia_render2d::SpriteRenderer>(centered_entity)
     {
         *rend = rend
             .clone()

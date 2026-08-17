@@ -12,7 +12,7 @@ fn raycast_hits_closest_collider() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -24,7 +24,7 @@ fn raycast_hits_closest_collider() {
 
     let hit = app
         .physics2d_raycast(
-            World2DId(0),
+            WorldId2D(0),
             Vec2::ZERO,
             Vec2::X,
             100.0,
@@ -43,7 +43,7 @@ fn raycast_misses_when_no_collider() {
     let mut app = make_app();
     app.update();
     let hit = app.physics2d_raycast(
-        World2DId(0),
+        WorldId2D(0),
         Vec2::ZERO,
         Vec2::X,
         100.0,
@@ -59,7 +59,7 @@ fn raycast_respects_max_distance() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -69,7 +69,7 @@ fn raycast_respects_max_distance() {
     app.update();
 
     let hit = app.physics2d_raycast(
-        World2DId(0),
+        WorldId2D(0),
         Vec2::ZERO,
         Vec2::X,
         0.5,
@@ -89,7 +89,7 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -99,7 +99,7 @@ fn raycast_all_returns_multiple_hits_sorted_by_distance() {
     }
     app.update();
     let hits = app.physics2d_raycast_all(
-        World2DId(0),
+        WorldId2D(0),
         Vec2::ZERO,
         Vec2::X,
         100.0,
@@ -117,7 +117,7 @@ fn raycast_ignore_entity_skips_self() {
     app.world.insert(
         inner,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -128,7 +128,7 @@ fn raycast_ignore_entity_skips_self() {
     app.world.insert(
         outer,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -139,7 +139,7 @@ fn raycast_ignore_entity_skips_self() {
 
     let hit = app
         .physics2d_raycast(
-            World2DId(0),
+            WorldId2D(0),
             Vec2::ZERO,
             Vec2::X,
             100.0,
@@ -159,7 +159,7 @@ fn shapecast_circle_finds_first_obstacle() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -169,7 +169,7 @@ fn shapecast_circle_finds_first_obstacle() {
     app.update();
 
     let hit = app.physics2d_shapecast(
-        World2DId(0),
+        WorldId2D(0),
         QueryShape2D::Circle { radius: 0.5 },
         Vec2::ZERO,
         0.0,
@@ -198,7 +198,7 @@ fn overlap_circle_finds_overlapping_bodies() {
         app.world.insert(
             e,
             Rigidbody2D {
-                body_type: BodyType::Static,
+                body_type: BodyType2D::Static,
                 ..Default::default()
             },
         );
@@ -212,7 +212,7 @@ fn overlap_circle_finds_overlapping_bodies() {
     app.world.insert(
         far,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -222,7 +222,7 @@ fn overlap_circle_finds_overlapping_bodies() {
     app.update();
 
     let hits =
-        app.physics2d_overlap_circle(World2DId(0), Vec2::ZERO, 1.0, PhysicsQuery2D::default());
+        app.physics2d_overlap_circle(WorldId2D(0), Vec2::ZERO, 1.0, PhysicsQuery2D::default());
     assert_eq!(
         hits.len(),
         3,
@@ -241,7 +241,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.world.insert(
         inner,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -252,7 +252,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.world.insert(
         outer,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -262,7 +262,7 @@ fn point_inside_returns_only_overlapping_collider() {
     app.update();
 
     let hits =
-        app.physics2d_point_inside(World2DId(0), Vec2::new(0.5, 0.5), PhysicsQuery2D::default());
+        app.physics2d_point_inside(WorldId2D(0), Vec2::new(0.5, 0.5), PhysicsQuery2D::default());
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].entity, inner);
 }
@@ -274,7 +274,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     app.world.insert(
         sensor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -291,7 +291,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     app.update();
 
     let hits_ignore = app.physics2d_point_inside(
-        World2DId(0),
+        WorldId2D(0),
         Vec2::ZERO,
         PhysicsQuery2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Ignore,
@@ -304,7 +304,7 @@ fn point_inside_excludes_sensors_in_ignore_mode() {
     );
 
     let hits_collide = app.physics2d_point_inside(
-        World2DId(0),
+        WorldId2D(0),
         Vec2::ZERO,
         PhysicsQuery2D {
             trigger_mode: acacia_physics2d::queries::QueryTriggerMode2D::Collide,
@@ -333,7 +333,7 @@ fn bodies_on_disabled_pair_do_not_collide() {
     app.world.insert(
         floor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -395,7 +395,7 @@ fn query_layer_filter_excludes_wrong_layer() {
     app.world.insert(
         on_one,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -408,7 +408,7 @@ fn query_layer_filter_excludes_wrong_layer() {
     app.world.insert(
         on_two,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -421,7 +421,7 @@ fn query_layer_filter_excludes_wrong_layer() {
     // Query that only hits layer 2 (mask 0b100).
     let hit = app
         .physics2d_raycast(
-            World2DId(0),
+            WorldId2D(0),
             Vec2::ZERO,
             Vec2::X,
             100.0,

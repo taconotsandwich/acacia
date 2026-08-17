@@ -1,3 +1,5 @@
+using Acacia.Engine.Animation;
+using Acacia.Engine.Animation3D;
 using Acacia.Engine.Timeline;
 using Xunit;
 

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Numerics;
+using Acacia.Engine.Navigation;
 
 using Xunit;
 
@@ -9,7 +10,7 @@ namespace Acacia.Engine.Tests;
 /// Live-stack scenario tests for the tiled navmesh + streaming subsystem. A
 /// 3x3 sub-grid of pre-baked test tiles (produced by
 /// <see cref="TiledNavMeshFfiAvailability.BakeGridTile"/>) is written to a
-/// tempdir and an empty <see cref="TiledNavMesh"/> is pointed at the dir via
+/// tempdir and an empty <see cref="TiledNavMesh3D"/> is pointed at the dir via
 /// the filesystem source. A moving anchor is then driven through the grid
 /// and the streaming subsystem is ticked at every step; the test verifies
 /// that tiles ahead of the anchor get loaded before the anchor enters them
@@ -53,8 +54,8 @@ public class TiledStreamingScenarioTests
                 }
             }
 
-            // 2. Empty TiledNavMesh + filesystem source rooted at the dir.
-            using var mesh = new TiledNavMesh(TileSize, 0u);
+            // 2. Empty TiledNavMesh3D + filesystem source rooted at the dir.
+            using var mesh = new TiledNavMesh3D(TileSize, 0u);
             mesh.SetFilesystemSource(tempDir);
 
             // 3. Place the anchor at the center of the centre tile (3,3).
@@ -88,7 +89,7 @@ public class TiledStreamingScenarioTests
             bool ok = mesh.TryFindPath(
                 CenterOfTile(3, 3),
                 CenterOfTile(4, 3),
-                out NavPath path);
+                out NavPath3D path);
             Assert.True(ok, "path inside loaded centre+cardinals must succeed");
             Assert.True(path.IsComplete);
             Assert.True(path.TotalLength > 0f);
@@ -155,7 +156,7 @@ public class TiledStreamingScenarioTests
                 }
             }
 
-            using var mesh = new TiledNavMesh(TileSize, 0u);
+            using var mesh = new TiledNavMesh3D(TileSize, 0u);
             mesh.SetFilesystemSource(tempDir);
 
             Vector3 CenterOfTile(int tx, int tz) =>

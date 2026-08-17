@@ -9,13 +9,13 @@ pub(super) fn exists(
         31 | 60 => gated_component_exists!(
             feature = "acacia-particles3d",
             world
-                .get_component::<acacia_vfx::emitter::ParticleEmitter>(entity)
+                .get_component::<acacia_vfx::emitter::ParticleSystem3D>(entity)
                 .is_some()
         ),
         59 => gated_component_exists!(
             feature = "acacia-particles2d",
             world
-                .get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity)
+                .get_component::<acacia_vfx::emitter::ParticleSystem2D>(entity)
                 .is_some()
         ),
         _ => None,

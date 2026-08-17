@@ -44,26 +44,26 @@ public sealed record NewProjectOptions(
 public static class Launcher
 {
     public static IReadOnlyList<LauncherProjectInfo> RecentProjects =>
-        EditorApi.NotReady<IReadOnlyList<LauncherProjectInfo>>();
+        EditorApi.Invoke<IReadOnlyList<LauncherProjectInfo>>(EditorRoutes.LAUNCHER_LAUNCHER_RECENT_PROJECTS);
 
     public static LauncherSettings Settings
     {
-        get => EditorApi.NotReady<LauncherSettings>();
-        set => EditorApi.NotReady(EditorApi.Arg("value", value));
+        get => EditorApi.Invoke<LauncherSettings>(EditorRoutes.LAUNCHER_LAUNCHER_SETTINGS);
+        set => EditorApi.Invoke(EditorRoutes.LAUNCHER_LAUNCHER_SETTINGS, EditorApi.Arg("value", value));
     }
 
     public static LauncherProjectStatus ValidateProjectPath(string path) =>
-        EditorApi.NotReady<LauncherProjectStatus>(EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectStatus>(EditorRoutes.LAUNCHER_LAUNCHER_VALIDATE_PROJECT_PATH, EditorApi.Arg("path", path));
 
     public static LauncherProjectInfo CreateProject(NewProjectOptions options) =>
-        EditorApi.NotReady<LauncherProjectInfo>(EditorApi.Arg("options", options));
+        EditorApi.Invoke<LauncherProjectInfo>(EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT, EditorApi.Arg("options", options));
 
     public static LauncherProjectInfo RegisterExistingProject(string path) =>
-        EditorApi.NotReady<LauncherProjectInfo>(EditorApi.Arg("path", path));
+        EditorApi.Invoke<LauncherProjectInfo>(EditorRoutes.LAUNCHER_LAUNCHER_REGISTER_EXISTING_PROJECT, EditorApi.Arg("path", path));
 
     public static void RemoveRecentProject(string path) =>
-        EditorApi.NotReady(EditorApi.Arg("path", path));
+        EditorApi.Invoke(EditorRoutes.LAUNCHER_LAUNCHER_REMOVE_RECENT_PROJECT, EditorApi.Arg("path", path));
 
     public static void OpenProject(string path) =>
-        EditorApi.NotReady(EditorApi.Arg("path", path));
+        EditorApi.Invoke(EditorRoutes.LAUNCHER_LAUNCHER_OPEN_PROJECT, EditorApi.Arg("path", path));
 }

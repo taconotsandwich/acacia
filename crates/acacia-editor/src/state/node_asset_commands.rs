@@ -1,4 +1,4 @@
-use acacia_node::{NodeData, NodeFile, Transform2DData};
+use acacia_node::{NodeData, NodeFile, TransformData2D};
 use uuid::Uuid;
 
 use super::command_state::{EditorCommand, SelectionState};
@@ -73,14 +73,14 @@ impl EditorState {
                 node.position = position;
             }
             (NodeDimension::D2, Some(position)) => {
-                node.transform_2d = Some(Transform2DData {
+                node.transform_2d = Some(TransformData2D {
                     position: [position[0], position[1]],
                     rotation: 0.0,
                     scale: [1.0, 1.0],
                 });
             }
             (NodeDimension::D2, None) => {
-                node.transform_2d = Some(Transform2DData::default());
+                node.transform_2d = Some(TransformData2D::default());
             }
             (NodeDimension::General, _) | (NodeDimension::D3, None) => {}
         }

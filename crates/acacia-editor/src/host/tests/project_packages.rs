@@ -224,7 +224,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
             "enabled",
             EditorHostValue::List(vec![
                 "acacia-ui".into(),
-                "acacia-render2d".into(),
+                "acacia-rendering2d".into(),
                 "acacia-import-aseprite".into(),
             ]),
         ),
@@ -232,7 +232,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
     assert!(set.is_success(), "SetEnabled failed: {set:?}");
     let manifest = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
     assert!(manifest.contains(r#""acacia-ui""#));
-    assert!(manifest.contains(r#""acacia-render2d""#));
+    assert!(manifest.contains(r#""acacia-rendering2d""#));
     assert!(manifest.contains(r#""acacia-import-aseprite""#));
     assert!(!manifest.contains("[plugins]"));
     assert!(!project_dir.join(".acacia-cache/package-refresh").exists());
@@ -579,7 +579,7 @@ fn host_script_change_policy_accepts_only_canonical_names() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn host_lists_builtin_importer_descriptors() {
     let temp = tempfile::tempdir().unwrap();
@@ -621,6 +621,6 @@ fn host_lists_builtin_importer_descriptors() {
         .iter()
         .find(|value| string_field(value, "id") == "image")
         .expect("image importer descriptor");
-    assert_eq!(string_field(image, "package"), "acacia-render");
+    assert_eq!(string_field(image, "package"), "acacia-rendering");
     assert_eq!(string_field(image, "stage"), "source");
 }

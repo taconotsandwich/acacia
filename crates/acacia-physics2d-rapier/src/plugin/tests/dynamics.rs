@@ -19,7 +19,7 @@ fn static_body_does_not_move() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -43,7 +43,7 @@ fn kinematic_body_not_affected_by_gravity() {
     app.world.insert(
         e,
         Rigidbody2D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType2D::Kinematic,
             ..Default::default()
         },
     );
@@ -68,7 +68,7 @@ fn dynamic_body_lands_on_static_floor() {
     app.world.insert(
         floor,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -514,7 +514,7 @@ fn collider_shape_change_detected_at_runtime() {
         let pw = app
             .world
             .resource::<PhysicsWorlds2D>()
-            .get(World2DId(0))
+            .get(WorldId2D(0))
             .unwrap()
             .backend_as_any()
             .downcast_ref::<RapierBackend2D>()
@@ -533,7 +533,7 @@ fn collider_shape_change_detected_at_runtime() {
     let pw = app
         .world
         .resource::<PhysicsWorlds2D>()
-        .get(World2DId(0))
+        .get(WorldId2D(0))
         .unwrap()
         .backend_as_any()
         .downcast_ref::<RapierBackend2D>()

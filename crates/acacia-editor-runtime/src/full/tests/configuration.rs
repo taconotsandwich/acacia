@@ -35,11 +35,11 @@ fn play_apps_register_ui_canvas_descriptor() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-storage")]
+#[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
 fn enter_configures_global_editor_persistence() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-storage"], "");
+    write_test_manifest(project.path(), &["acacia-persistence"], "");
     let user_paths = acacia_paths::AcaciaPaths::from_root(project.path().with_extension("user"));
     let expected_save = user_paths
         .editor_play_user_data_dir(project.path())
@@ -67,11 +67,11 @@ fn enter_configures_global_editor_persistence() {
     assert!(!project.path().join(".acacia/play-user-data").exists());
 }
 
-#[cfg(feature = "editor-package-acacia-storage")]
+#[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
 fn enter_without_persistence_package_does_not_install_persistence() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-render2d"], "");
+    write_test_manifest(project.path(), &["acacia-rendering2d"], "");
     let mut backend = RuntimePlayBackend::new();
 
     backend.enter(&two_root_world(), project.path()).unwrap();
@@ -87,11 +87,11 @@ fn enter_without_persistence_package_does_not_install_persistence() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-storage")]
+#[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
 fn enter_uses_player_save_slot_limit() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-storage"], "");
+    write_test_manifest(project.path(), &["acacia-persistence"], "");
     write_test_setting(
         project.path(),
         "settings/player/persistence.acaciadata",
@@ -111,11 +111,11 @@ fn enter_uses_player_save_slot_limit() {
     assert_eq!(manager.max_save_slots(), 2);
 }
 
-#[cfg(feature = "editor-package-acacia-storage")]
+#[cfg(feature = "editor-package-acacia-persistence")]
 #[test]
 fn enter_rejects_protected_persistence_without_downgrading() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-storage"], "");
+    write_test_manifest(project.path(), &["acacia-persistence"], "");
     write_test_setting(
         project.path(),
         "settings/player/persistence.acaciadata",
@@ -138,7 +138,7 @@ fn enter_rejects_protected_persistence_without_downgrading() {
 #[test]
 fn scripting_play_app_registers_tween_runtime() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-camera"], "");
+    write_test_manifest(project.path(), &["acacia-tweening"], "");
     let mut app = RuntimePlayBackend::build_scripting_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
 
@@ -168,7 +168,7 @@ fn project_2d_engine_packages_register_sprite_runtime() {
     std::fs::write(
         dir.path().join("acacia.toml"),
         r#"[engine.packages]
-enabled = ["acacia-render2d", "acacia-physics2d"]
+enabled = ["acacia-rendering2d", "acacia-physics2d"]
 "#,
     )
     .unwrap();
@@ -178,11 +178,11 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
     assert!(
-        registry.get_by_name("SpriteRenderer2D").is_some(),
-        "2D editor play must preserve authored SpriteRenderer2D components"
+        registry.get_by_name("SpriteRenderer").is_some(),
+        "2D editor play must preserve authored SpriteRenderer components"
     );
     assert!(
-        registry.get_by_name("Tilemap").is_none(),
+        registry.get_by_name("Tilemap2D").is_none(),
         "2D editor play must not install tilemap components without the tilemap package"
     );
     assert!(
@@ -209,8 +209,8 @@ enabled = ["acacia-tilemap"]
     RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
 
     let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
-    assert!(registry.get_by_name("SpriteRenderer2D").is_some());
-    assert!(registry.get_by_name("Tilemap").is_some());
+    assert!(registry.get_by_name("SpriteRenderer").is_some());
+    assert!(registry.get_by_name("Tilemap2D").is_some());
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &["acacia-render2d", "acacia-audio", "acacia-animation3d"],
+        &["acacia-rendering2d", "acacia-audio", "acacia-animation3d"],
         "",
     );
 
@@ -269,11 +269,11 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     );
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn play_apps_register_render3d_descriptors() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &["acacia-render3d"], "");
+    write_test_manifest(project.path(), &["acacia-rendering3d"], "");
 
     let mut app = RuntimePlayBackend::build_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();

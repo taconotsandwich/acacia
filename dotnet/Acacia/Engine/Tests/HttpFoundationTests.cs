@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Acacia.Engine.Http;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
@@ -17,6 +18,7 @@ public sealed partial class HttpFoundationTests
 {
     private const string CollectibleFixtureSource = """
         using Acacia.Engine;
+        using Acacia.Engine.Http;
         using System;
         using System.Net;
         using System.Net.Http;

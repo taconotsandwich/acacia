@@ -226,6 +226,7 @@ fn check_bindgen() -> Result<(), String> {
     let rust_out = generated_root.join("bindings/output");
     let csharp_out = generated_root.join("dotnet/Acacia/Engine");
     let timeline_out = csharp_out.join("Timeline/Generated");
+    let editor_routes_out = generated_root.join("dotnet/Acacia/Editor/EditorRoutes.g.cs");
     let header_out = rust_out.join("acacia.h");
     let _ = std::fs::remove_dir_all(&generated_root);
     std::fs::create_dir_all(&rust_out)
@@ -247,6 +248,8 @@ fn check_bindgen() -> Result<(), String> {
         .arg(&csharp_out)
         .arg("--header-out")
         .arg(&header_out)
+        .arg("--editor-routes-out")
+        .arg(&editor_routes_out)
         .arg("--timeline-input")
         .arg("crates/acacia-bindgen/api/timeline/timeline.toml")
         .arg("--timeline-out")
@@ -275,6 +278,11 @@ fn check_bindgen() -> Result<(), String> {
     }
     let committed_csharp = root.join("dotnet/Acacia/Engine");
     drift.extend(generated_csharp_drift(&committed_csharp, &csharp_out)?);
+    compare_generated_file(
+        &root.join("dotnet/Acacia/Editor/EditorRoutes.g.cs"),
+        &editor_routes_out,
+        &mut drift,
+    )?;
     let _ = std::fs::remove_dir_all(&generated_root);
 
     if drift.is_empty() {

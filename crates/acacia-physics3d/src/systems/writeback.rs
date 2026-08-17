@@ -4,7 +4,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D, World};
 use glam::{Affine3A, Quat, Vec3};
 
-use crate::components::{BodyType, Rigidbody3D};
+use crate::components::{BodyType3D, Rigidbody3D};
 use crate::resources::{PhysicsParentTransformCache3D, PhysicsWorld3D};
 
 pub fn physics_writeback(
@@ -22,7 +22,7 @@ pub fn physics_writeback(
     parent_transforms: Res<PhysicsParentTransformCache3D>,
 ) {
     for (entity, rb, transform, global_transform, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType::Static {
+        if rb.body_type == BodyType3D::Static {
             continue;
         }
 
@@ -107,7 +107,7 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
             let Some(rb) = world.get_component::<Rigidbody3D>(entity) else {
                 continue;
             };
-            if rb.body_type == BodyType::Static {
+            if rb.body_type == BodyType3D::Static {
                 continue;
             }
             let Some((world_pos, world_rot)) = physics_world.body_pose(entity) else {
@@ -171,14 +171,14 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
 
 #[cfg(test)]
 mod tests {
-    use crate::components::{BodyType, Rigidbody3D};
+    use crate::components::{BodyType3D, Rigidbody3D};
 
     #[test]
     fn writeback_skips_static_bodies() {
         let rb = Rigidbody3D {
-            body_type: BodyType::Static,
+            body_type: BodyType3D::Static,
             ..Rigidbody3D::default()
         };
-        assert_eq!(rb.body_type, BodyType::Static);
+        assert_eq!(rb.body_type, BodyType3D::Static);
     }
 }

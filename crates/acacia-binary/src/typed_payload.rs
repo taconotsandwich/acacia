@@ -12,10 +12,10 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::binary_io::{read_str32, read_u16};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 use crate::binary_io::{write_str32, write_u16};
 use serde::de::DeserializeOwned;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 use serde::Serialize;
 
 const MAGIC: [u8; 4] = *b"ATYP";
@@ -27,7 +27,7 @@ const FORMAT_VERSION: u16 = 1;
 ///
 /// Panics if the value's [`Serialize`] implementation rejects postcard
 /// serialization.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "typed-payload-encoding", test))]
 pub fn encode<T: Serialize>(type_name: &str, value: &T) -> Vec<u8> {
     let payload = postcard::to_allocvec(value)
         .unwrap_or_else(|error| panic!("typed payload: postcard encode failed: {error}"));

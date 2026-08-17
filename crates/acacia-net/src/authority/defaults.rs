@@ -3,7 +3,7 @@
 //! Two dimension-neutral defaults are registered by
 //! [`register_default_validators`]. Transform validators are also registered
 //! for each selected dimension:
-//! 1. `LocalTransform2DValidator` / `LocalTransformValidator` — distance moved / dt against
+//! 1. `LocalTransformValidator2D` / `LocalTransformValidator3D` — distance moved / dt against
 //!    `ctx.max_speed`; violation maps to `ViolationKind::SpeedHack` and
 //!    is **rejected** (baseline restored). The spec example uses
 //!    `self.translation` but the Rust component is named `position`
@@ -35,7 +35,7 @@ use crate::authority::validator::{
 
 /// Marker struct documenting the default `LocalTransform2D` validator.
 #[cfg(feature = "dimension-2d")]
-pub struct LocalTransform2DValidator;
+pub struct LocalTransformValidator2D;
 
 #[cfg(feature = "dimension-2d")]
 impl NetworkValidator for LocalTransform2D {
@@ -60,7 +60,7 @@ impl NetworkValidator for LocalTransform2D {
 /// this struct exists only so users can name the default in docs and so
 /// the re-export surface is symmetric with the other defaults.
 #[cfg(feature = "dimension-3d")]
-pub struct LocalTransformValidator;
+pub struct LocalTransformValidator3D;
 
 #[cfg(feature = "dimension-3d")]
 impl NetworkValidator for LocalTransform3D {

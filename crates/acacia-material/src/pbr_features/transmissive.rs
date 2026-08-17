@@ -78,8 +78,8 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: SceneColorTarget missing");
                     return;
                 };
-                let Some(light_buffer) = world.get_resource::<LightBuffer>() else {
-                    tracing::warn!("forward_transmissive: LightBuffer missing");
+                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
+                    tracing::warn!("forward_transmissive: LightBuffer3D missing");
                     return;
                 };
                 let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {

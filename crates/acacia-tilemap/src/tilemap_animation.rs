@@ -8,7 +8,7 @@ use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
 use glam::UVec2;
 
-use crate::{TileData, Tilemap};
+use crate::{TileData, Tilemap2D};
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimationFrame {
@@ -271,7 +271,7 @@ impl TilemapAnimator {
 }
 
 pub fn tilemap_animator_tick_system(
-    mut animated: Query<'_, (&'static mut TilemapAnimator, &'static mut Tilemap), Active>,
+    mut animated: Query<'_, (&'static mut TilemapAnimator, &'static mut Tilemap2D), Active>,
     time: Option<Res<'_, Time>>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
@@ -289,7 +289,7 @@ pub fn tilemap_animator_tick_system(
 fn apply_selected_frame(
     animator: &TilemapAnimator,
     clip: &TilemapAnimationClip,
-    tilemap: &mut Tilemap,
+    tilemap: &mut Tilemap2D,
 ) {
     let frame = &clip.frames[clip.frame_at(animator.time)];
     tilemap.set_tile_data_frame(frame.tile_data.clone(), frame.size);
@@ -428,7 +428,7 @@ mod tests {
         clip_handle.set_loaded(clip.clone());
         let mut animator = TilemapAnimator::new(clip_handle);
         animator.seek(0.15);
-        let mut tilemap = Tilemap::empty(
+        let mut tilemap = Tilemap2D::empty(
             Handle::new(AssetId::new()),
             Handle::new(ids[0]),
             UVec2::ONE,

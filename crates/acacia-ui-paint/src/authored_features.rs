@@ -15,11 +15,11 @@ use crate::{UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiW
 
 /// Register every `acacia-ui` catalog feature's constructor into `registry`.
 ///
-/// `acacia::ui_overlay` is context-sensitive: a standard renderer composites the
+/// `acacia::ui_overlay` is context-sensitive: a 3D renderer composites the
 /// overlay directly, while a 2D renderer targets the graph output.
 pub fn register_authored_feature_constructors(registry: &mut RenderFeatureConstructorRegistry) {
     registry.register("acacia::ui_overlay", |_settings, context| match context {
-        RendererContext::Standard => Ok(Box::new(UiOverlayFeature)),
+        RendererContext::Renderer3D => Ok(Box::new(UiOverlayFeature)),
         RendererContext::Renderer2D => Ok(Box::new(UiOverlayTargetFeature::new(
             FRAME_TARGET_GRAPH_OUTPUT,
         ))),

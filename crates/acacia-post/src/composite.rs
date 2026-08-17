@@ -9,6 +9,10 @@ use crate::fullscreen::FullscreenPipelineRes;
 /// Blit LDR result to the swapchain surface.
 pub struct CompositeFeature;
 
+fn composite_output_rect(graph: &RenderGraph) -> (u32, u32, u32, u32) {
+    graph.native_output_rect()
+}
+
 impl RenderFeature for CompositeFeature {
     fn id(&self) -> &'static str {
         "acacia::composite"
@@ -33,7 +37,8 @@ impl RenderFeature for CompositeFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
-        let (viewport_x, viewport_y, viewport_width, viewport_height) = graph.viewport_rect();
+        let (viewport_x, viewport_y, viewport_width, viewport_height) =
+            composite_output_rect(graph);
 
         graph.add_pass("composite", |b| {
             let input = if b.has_resource("anti_aliased_ldr") {
@@ -129,5 +134,14 @@ mod tests {
         assert!(feature.produces().contains(&PipelineSlot::Color(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into()
         )));
+    }
+
+    #[test]
+    fn composite_output_rect_stays_native_when_render_extent_is_scaled() {
+        let mut graph = RenderGraph::new(1920, 1080);
+        graph.set_viewport_rect(0, 0, 960, 540);
+        graph.set_native_output_rect(0, 0, 1920, 1080);
+
+        assert_eq!(composite_output_rect(&graph), (0, 0, 1920, 1080));
     }
 }

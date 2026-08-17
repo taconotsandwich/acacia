@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_navigation::{NavMesh, NavMeshQuery};
+use acacia_navigation_core::{NavMesh3D, NavMeshQuery3D};
 
 use super::{
     InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
@@ -17,8 +17,8 @@ use crate::{scenario::ScenarioScope, ClockControl, RandomnessControl, ScenarioAd
 const RESOURCE_NAME: &str = "navigation-query";
 
 struct NavigationQuerySession {
-    mesh: Arc<NavMesh>,
-    query: NavMeshQuery,
+    mesh: Arc<NavMesh3D>,
+    query: NavMeshQuery3D,
 }
 
 struct NavigationQueryState {
@@ -110,9 +110,9 @@ impl NavigationQueryAdapter {
         )
     }
 
-    pub fn mount_mesh(&self, mesh: NavMesh) -> Result<(), String> {
+    pub fn mount_mesh(&self, mesh: NavMesh3D) -> Result<(), String> {
         let mesh = Arc::new(mesh);
-        let query = NavMeshQuery::new(Arc::clone(&mesh));
+        let query = NavMeshQuery3D::new(Arc::clone(&mesh));
         let mut state = self
             .state
             .try_borrow_mut()
@@ -129,7 +129,7 @@ impl NavigationQueryAdapter {
 
     pub fn with_query<T>(
         &self,
-        operation: impl FnOnce(&NavMesh, &mut NavMeshQuery) -> T,
+        operation: impl FnOnce(&NavMesh3D, &mut NavMeshQuery3D) -> T,
     ) -> Result<T, String> {
         let mut state = self
             .state

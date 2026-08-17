@@ -175,7 +175,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
                     "default_renderer",
                     "Default Renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
                     },
                 ),
             ],
@@ -250,7 +250,7 @@ fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
     );
     assert_eq!(
         key_of("physics/default_renderer").asset_type.as_str(),
-        "AcaciaRenderer3DAsset"
+        "AcaciaRendererAsset3D"
     );
 }
 
@@ -313,11 +313,11 @@ fn selected_plain_node_flattens_visible_transform_rows() {
 /// upgrade keys on the channel count, so it never clobbers the 2D rows.
 #[test]
 fn selected_2d_node_keeps_native_2d_transform_widgets() {
-    use acacia_node::Transform2DData;
+    use acacia_node::TransformData2D;
 
     let mut state = acacia_editor::state::EditorState::default();
     state.set_nodes(vec![node("node-1", "Sprite", None, 0).with_transform_2d(
-        Transform2DData {
+        TransformData2D {
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],

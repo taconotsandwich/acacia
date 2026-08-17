@@ -1,8 +1,8 @@
 use acacia_core::Entity;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_render3d::Camera3D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
 use super::super::camera::projection_status;
@@ -16,7 +16,7 @@ impl ViewportRenderer {
             self.height,
             self.width as f32 / self.height.max(1) as f32
         );
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         if let Some((_entity, camera, position)) = self.active_camera2d() {
             return format!(
                 "Camera2D | pos ({:.2}, {:.2}) | priority {} | zoom {:.2} | output {output}",
@@ -46,7 +46,7 @@ impl ViewportRenderer {
         )
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn active_camera2d(&self) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
         self.active_runtime_camera2d()
     }
@@ -61,7 +61,7 @@ impl ViewportRenderer {
             .map(|(entity, camera)| (entity, camera.clone()))
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn camera2d_count(&self) -> usize {
         // Exclude the editor's own hidden 2D navigation camera, mirroring the
         // filter every other census in this file already applies (`active_camera3d`,
@@ -76,12 +76,12 @@ impl ViewportRenderer {
             .count()
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     fn camera2d_count(&self) -> usize {
         0
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn active_runtime_camera2d(
         &self,
     ) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
@@ -97,7 +97,7 @@ impl ViewportRenderer {
         Some((entity, camera, position))
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn camera2d_position(&self, entity: Entity) -> Vec2 {
         self.app
             .world

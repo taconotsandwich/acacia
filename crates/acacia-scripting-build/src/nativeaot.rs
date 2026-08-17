@@ -1,7 +1,9 @@
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::manifest::CSharpManifest;
+use crate::{ensure_pinned_dotnet_sdk, DotnetSdk, DotnetSdkError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum NativeAotError {
@@ -15,6 +17,8 @@ pub enum NativeAotError {
     ProjectNotFound(String),
     #[error("io error: {0}")]
     Io(#[from] std::io::Error),
+    #[error(transparent)]
+    DotnetSdk(#[from] DotnetSdkError),
 }
 
 /// Builds a .NET project into a NativeAOT shared library.
@@ -87,13 +91,30 @@ impl NativeAotBuilder {
                 self.project_path.display().to_string(),
             ));
         }
+        let project_path = self.project_path.canonicalize()?;
+        let project_directory = if project_path.is_dir() {
+            project_path.as_path()
+        } else {
+            project_path.parent().ok_or_else(|| {
+                NativeAotError::ProjectNotFound(format!(
+                    "project has no owning directory: {}",
+                    project_path.display()
+                ))
+            })?
+        };
+        let output_dir = if self.output_dir.is_absolute() {
+            self.output_dir.clone()
+        } else {
+            std::env::current_dir()?.join(&self.output_dir)
+        };
 
-        ensure_source_generator_dll(&self.project_path)?;
+        let dotnet = ensure_pinned_dotnet_sdk()?;
+        ensure_source_generator_dll(&project_path, &dotnet)?;
 
-        let mut command = Command::new("dotnet");
+        let mut command = dotnet.command_in(project_directory);
         command
             .arg("publish")
-            .arg(&self.project_path)
+            .arg(&project_path)
             .arg("-c")
             .arg(&self.configuration)
             .arg("-r")
@@ -105,7 +126,7 @@ impl NativeAotBuilder {
             .arg("-p:AcaciaNativeAot=true")
             .arg("-p:AcaciaUsePrebuiltSourceGenerator=true")
             .arg("-o")
-            .arg(&self.output_dir);
+            .arg(&output_dir);
         if self.runtime_identifier.starts_with("linux-bionic") {
             // Raw-bionic NativeAOT (Android): the RID is not a first-class
             // publish target, so suppress the unsupported-RID hard error and
@@ -137,12 +158,8 @@ impl NativeAotBuilder {
             )));
         }
 
-        find_native_library(
-            &self.output_dir,
-            &self.project_path,
-            &self.runtime_identifier,
-        )
-        .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
+        find_native_library(&self.output_dir, &project_path, &self.runtime_identifier)
+            .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
     }
 }
 
@@ -253,12 +270,22 @@ fn find_native_library(output_dir: &Path, project_path: &Path, rid: &str) -> Opt
     (candidates.len() == 1).then(|| candidates.remove(0))
 }
 
-fn ensure_source_generator_dll(project_path: &Path) -> Result<(), NativeAotError> {
+fn ensure_source_generator_dll(
+    project_path: &Path,
+    dotnet: &DotnetSdk,
+) -> Result<(), NativeAotError> {
     let Some(generator_project) = find_source_generator_project(project_path) else {
         return Ok(());
     };
+    let generator_directory = generator_project.parent().ok_or_else(|| {
+        NativeAotError::ProjectNotFound(format!(
+            "source generator has no owning directory: {}",
+            generator_project.display()
+        ))
+    })?;
 
-    let output = Command::new("dotnet")
+    let output = dotnet
+        .command_in(generator_directory)
         .arg("build")
         .arg(&generator_project)
         .arg("-c")
@@ -338,14 +365,24 @@ fn configure_host_lib_paths(command: &mut Command, rid: &str) {
 fn configure_host_lib_paths(_command: &mut Command, _rid: &str) {}
 
 /// Prepend `dirs` to a `PATH`-style environment variable for `command`,
-/// preserving the inherited value after them.
+/// preserving an explicit command value before consulting the inherited value.
 fn prepend_env_path(command: &mut Command, key: &str, dirs: &[PathBuf]) {
     let mut values: Vec<PathBuf> = dirs.to_vec();
-    if let Some(existing) = std::env::var_os(key) {
+    if let Some(existing) = command_env_or_inherited(command, key) {
         values.extend(std::env::split_paths(&existing));
     }
     if let Ok(joined) = std::env::join_paths(values) {
         command.env(key, joined);
+    }
+}
+
+fn command_env_or_inherited(command: &Command, key: &str) -> Option<OsString> {
+    match command
+        .get_envs()
+        .find(|(name, _)| *name == OsStr::new(key))
+    {
+        Some((_, value)) => value.map(OsStr::to_os_string),
+        None => std::env::var_os(key),
     }
 }
 
@@ -473,5 +510,25 @@ mod tests {
 
         let result = builder.build_incremental().unwrap();
         assert_eq!(result, expected_output);
+    }
+
+    #[test]
+    fn nativeaot_path_prepends_preserve_the_private_command_path() {
+        let private = PathBuf::from("private-dotnet-root");
+        let ndk = PathBuf::from("android-ndk-bin");
+        let mut command = Command::new("unused");
+        command.env("PATH", std::env::join_paths([&private]).unwrap());
+
+        prepend_env_path(&mut command, "PATH", std::slice::from_ref(&ndk));
+
+        let configured = command
+            .get_envs()
+            .find(|(name, _)| *name == OsStr::new("PATH"))
+            .and_then(|(_, value)| value)
+            .expect("PATH remains explicitly configured");
+        assert_eq!(
+            std::env::split_paths(configured).collect::<Vec<_>>(),
+            [ndk, private]
+        );
     }
 }

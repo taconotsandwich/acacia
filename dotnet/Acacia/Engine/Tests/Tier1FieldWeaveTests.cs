@@ -4,7 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Engine;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

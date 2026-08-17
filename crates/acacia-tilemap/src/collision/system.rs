@@ -3,7 +3,7 @@ use acacia_ecs::world::World;
 use acacia_physics2d::Rigidbody2D;
 use acacia_render2d::PixelsPerUnit;
 
-use crate::tilemap::Tilemap;
+use crate::tilemap::Tilemap2D;
 
 use super::generation::regenerate_one;
 
@@ -13,16 +13,16 @@ use super::generation::regenerate_one;
 const DEFAULT_PPU: f32 = 100.0;
 
 /// `PreRender` exclusive system. Walks every entity carrying both
-/// [`Tilemap`] and [`Rigidbody2D`], regenerates the child collider set when
+/// [`Tilemap2D`] and [`Rigidbody2D`], regenerates the child collider set when
 /// the tilemap revision or collider dependencies have changed since the last
 /// run.
 ///
 /// Tilemaps without a `Rigidbody2D` are skipped (opt-in contract). Tilemaps
-/// whose tile grid hasn't been hydrated (`Tilemap::is_empty()`) or whose
+/// whose tile grid hasn't been hydrated (`Tilemap2D::is_empty()`) or whose
 /// `Tileset` asset isn't loaded yet are also skipped — both unblock once
 /// hydration finishes and the asset finishes loading.
 pub fn generate_tilemap_colliders_system(world: &mut World) {
-    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+    let tilemap_tid = ComponentTypeId::of::<Tilemap2D>();
     let body_tid = ComponentTypeId::of::<Rigidbody2D>();
 
     let ppu = world

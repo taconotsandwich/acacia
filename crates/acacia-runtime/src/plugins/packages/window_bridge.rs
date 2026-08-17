@@ -1,5 +1,5 @@
 #[cfg(all(
-    feature = "acacia-render2d",
+    feature = "acacia-rendering2d",
     feature = "internal-window",
     not(feature = "server")
 ))]

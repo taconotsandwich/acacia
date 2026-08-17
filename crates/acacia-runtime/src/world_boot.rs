@@ -1,6 +1,6 @@
 use acacia_app::App;
 
-#[cfg(any(not(target_arch = "wasm32"), feature = "acacia-render"))]
+#[cfg(any(not(target_arch = "wasm32"), feature = "acacia-rendering"))]
 use crate::RuntimeConfig;
 use crate::RuntimeError;
 
@@ -108,8 +108,8 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render2d.Camera2D",
     },
     PresentationComponent {
-        name: "SpriteRenderer2D",
-        descriptor_key: "acacia.render2d.SpriteRenderer2D",
+        name: "SpriteRenderer",
+        descriptor_key: "acacia.render2d.SpriteRenderer",
     },
     PresentationComponent {
         name: "Animator2D",
@@ -156,16 +156,16 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.render3d.MeshRenderer3D",
     },
     PresentationComponent {
-        name: "BillboardRenderer3D",
-        descriptor_key: "acacia.render3d.BillboardRenderer3D",
+        name: "BillboardRenderer",
+        descriptor_key: "acacia.render3d.BillboardRenderer",
     },
     PresentationComponent {
         name: "SkinnedMeshRenderer3D",
         descriptor_key: "acacia.render3d.SkinnedMeshRenderer3D",
     },
     PresentationComponent {
-        name: "Decal3D",
-        descriptor_key: "acacia.render3d.Decal3D",
+        name: "Decal",
+        descriptor_key: "acacia.render3d.Decal",
     },
     PresentationComponent {
         name: "DirectionalLight3D",
@@ -208,16 +208,8 @@ const PRESENTATION_COMPONENTS: &[PresentationComponent] = &[
         descriptor_key: "acacia.audio.AudioListener3D",
     },
     PresentationComponent {
-        name: "ParticleEmitter",
-        descriptor_key: "acacia.particles3d.ParticleSystem3D",
-    },
-    PresentationComponent {
         name: "ParticleSystem3D",
         descriptor_key: "acacia.particles3d.ParticleSystem3D",
-    },
-    PresentationComponent {
-        name: "ParticleEmitter2D",
-        descriptor_key: "acacia.particles2d.ParticleSystem2D",
     },
     PresentationComponent {
         name: "ParticleSystem2D",
@@ -254,12 +246,12 @@ fn server_node_load_policy() -> acacia_node::NodeLoadPolicy {
 ///
 /// Called once during boot on every player -- native C#-script, native
 /// Rust-script, and wasm -- before the startup node and first frame, and only
-/// when the `acacia-render` feature is compiled in: a renderer-less binary has
+/// when the `acacia-rendering` feature is compiled in: a renderer-less binary has
 /// no pipeline to merge onto. A clean no-op when the project baked no renderer
 /// payload (the plugin default stands). A malformed payload, an unknown feature
 /// id, or a missing registry/pipeline is a hard failure. The error type is the
 /// portable `String` because `RuntimeError::Startup` is absent on wasm.
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 pub(crate) fn apply_project_renderer_merge(
     world: &mut acacia_ecs::World,
     config: &RuntimeConfig,
@@ -270,6 +262,8 @@ pub(crate) fn apply_project_renderer_merge(
     let pipeline = acacia_render::PipelineConfig::from_binary(payload)
         .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))?;
     acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
+    #[cfg(feature = "acacia-rendering2d")]
+    acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
 }

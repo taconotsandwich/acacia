@@ -35,7 +35,7 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 use acacia_node::file::{
-    NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, COMPONENT_FIELDS_FIELD,
+    NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, COMPONENT_FIELDS_FIELD,
 };
 use acacia_node::NodeDimension;
 use acacia_tilemap::tilemap::Projection;
@@ -64,7 +64,7 @@ impl Importer for TiledMapImporter {
         ImporterMetadata::new(
             "tiled-map",
             TILED_MAP_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["tmx", "tmj"],
             ImportStage::Aggregate,
         )
@@ -144,7 +144,7 @@ impl Importer for TiledMapImporter {
             // this importer produces carries a 2D transform.
             dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
             transform_3d: None,
-            transform_2d: Some(Transform2DData::default()),
+            transform_2d: Some(TransformData2D::default()),
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
             refs: Default::default(),
@@ -159,7 +159,7 @@ impl Importer for TiledMapImporter {
             let node_uuid = stable_node_uuid(ctx.asset_id(), &info.node_fragment);
 
             let (tilemap_key, tilemap_payload) = stable_component_payload(
-                "acacia.render2d.Tilemap",
+                "acacia.render2d.Tilemap2D",
                 &[
                     (
                         "Tileset",
@@ -205,7 +205,7 @@ impl Importer for TiledMapImporter {
                 parent: Some(root_uuid),
                 dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
                 transform_3d: None,
-                transform_2d: Some(Transform2DData {
+                transform_2d: Some(TransformData2D {
                     position: [info.offset_x as f32, info.offset_y as f32],
                     rotation: 0.0,
                     scale: [1.0, 1.0],
@@ -351,7 +351,7 @@ impl Importer for TiledMapImporter {
                     parent: Some(root_uuid),
                     dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
                     transform_3d: None,
-                    transform_2d: Some(Transform2DData {
+                    transform_2d: Some(TransformData2D {
                         position: [pos_x as f32, pos_y as f32],
                         rotation: obj.rotation.to_radians() as f32,
                         scale: [1.0, 1.0],

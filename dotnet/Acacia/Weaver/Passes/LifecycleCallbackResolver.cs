@@ -31,7 +31,7 @@ internal static class LifecycleCallbackResolver
         TypeDefinition script)
     {
         for (TypeDefinition? current = script;
-             current is not null && current.FullName != "Acacia.Engine.AcaciaScript";
+             current is not null && current.FullName != ManagedTypeNames.AcaciaScript;
              current = ResolveBase(current))
         {
             if (SameType(candidate, current))

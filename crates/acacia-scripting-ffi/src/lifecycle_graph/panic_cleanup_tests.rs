@@ -61,7 +61,7 @@ fn enqueue_stale_work(world: &mut acacia_ecs::World) {
     script_commands::push_world_command(|world| {
         world.resource_mut::<StaleWorldCommandRuns>().0 += 1;
     });
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     crate::domain_commands::push_domain_command(
         crate::domain_commands::Animation2dCommand::Pause { entity: target },
     );
@@ -138,7 +138,7 @@ fn schedule_panic_discards_every_script_queue_before_the_next_run() {
     assert!(!app.world.resource::<FixedTimestep>().in_fixed_update);
     assert!(script_commands::take_commands().is_empty());
     assert!(script_commands::take_world_commands().is_empty());
-    #[cfg(feature = "acacia-render2d")]
+    #[cfg(feature = "acacia-rendering2d")]
     assert!(crate::domain_commands::take_domain_commands().is_empty());
 
     app.update();

@@ -343,13 +343,13 @@ mod tests {
     fn enable_new_subsystem_packages(project: &Path) {
         let manifest_path = project.join("acacia.toml");
         let manifest = fs::read_to_string(&manifest_path).unwrap();
-        let render3d_entry = "  \"acacia-render3d\",\n";
+        let render3d_entry = "  \"acacia-rendering3d\",\n";
         assert!(
             manifest.contains(render3d_entry),
-            "3d-minimal fixture no longer enables acacia-render3d"
+            "3d-minimal fixture no longer enables acacia-rendering3d"
         );
         let enabled = format!(
-            "{render3d_entry}  \"acacia-terrain\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"
+            "{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n"
         );
         fs::write(
             manifest_path,
@@ -536,8 +536,8 @@ mod tests {
             })
             .collect();
         for expected in [
-            "acacia.terrain.Terrain",
-            "acacia.navigation3d.NavMeshAgent",
+            "acacia.terrain.Terrain3D",
+            "acacia.navigation3d.NavMeshAgent3D",
             "acacia.particles3d.ParticleSystem3D",
         ] {
             assert!(

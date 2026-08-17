@@ -5,7 +5,7 @@
 //! tick; the 2D collect step reads the resolved sprite via
 //! [`Animator2D::current_sprite`] — reached through the effective-sprite
 //! override this crate's plugin registers with `acacia-render2d` — and draws
-//! it in place of the entity's `SpriteRenderer2D.sprite`. The renderer's
+//! it in place of the entity's `SpriteRenderer.sprite`. The renderer's
 //! authored `sprite` field is never mutated — editor preview and gameplay
 //! scripts can both read the authored frame.
 

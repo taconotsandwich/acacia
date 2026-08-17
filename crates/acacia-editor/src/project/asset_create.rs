@@ -18,13 +18,15 @@ pub fn create_material_asset(
     name: &str,
     base_color: [f32; 4],
 ) -> Result<(String, AssetId), EditorProjectError> {
-    #[cfg(not(feature = "editor-package-acacia-render"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering"))]
     {
         let _ = (service, state, name, base_color);
-        return Err(EditorProjectError::EnginePackageDisabled("acacia-render"));
+        return Err(EditorProjectError::EnginePackageDisabled(
+            "acacia-rendering",
+        ));
     }
 
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     {
         let project_dir = open_project_dir_from_state(state)?;
         let stem = normalize_asset_stem(name)?;
@@ -109,13 +111,15 @@ pub fn create_primitive_mesh_asset(
     shape: &str,
     name: &str,
 ) -> Result<(String, AssetId), EditorProjectError> {
-    #[cfg(not(feature = "editor-package-acacia-render3d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     {
         let _ = (service, state, shape, name);
-        return Err(EditorProjectError::EnginePackageDisabled("acacia-render3d"));
+        return Err(EditorProjectError::EnginePackageDisabled(
+            "acacia-rendering3d",
+        ));
     }
 
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     {
         let project_dir = open_project_dir_from_state(state)?;
         let mesh = match shape {

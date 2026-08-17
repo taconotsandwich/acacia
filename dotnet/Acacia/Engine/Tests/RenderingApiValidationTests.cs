@@ -1,6 +1,16 @@
 using System.Numerics;
 
+using Acacia.Engine.Cameras;
+using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Lighting2D;
+using Acacia.Engine.Lighting3D;
+using Acacia.Engine.Particles;
+using Acacia.Engine.Particles2D;
+using Acacia.Engine.Particles3D;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Rendering2D;
+using Acacia.Engine.Rendering3D;
+using Acacia.Engine.UI;
 
 using Xunit;
 
@@ -18,16 +28,16 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Texture2D_RejectsInvalidEnumsBeforeNativeCall()
+    public void Texture_RejectsInvalidEnumsBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new Texture2D(16, 16, (Texture2D.TextureFormat)255));
+            () => new Texture(16, 16, (Texture.TextureFormat)255));
 
-        var texture = Texture2D.WrapBorrowed(1);
+        var texture = Texture.WrapBorrowed(1);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetFilterMode((Texture2D.FilterMode)255));
+            () => texture.SetFilterMode((Texture.FilterMode)255));
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => texture.SetWrapMode((Texture2D.TextureWrapMode)255));
+            () => texture.SetWrapMode((Texture.TextureWrapMode)255));
     }
 
     [Fact]
@@ -77,9 +87,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void BillboardRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    public void BillboardRenderer_RejectsEmptyMaterialBeforeNativeCall()
     {
-        var renderer = new BillboardRenderer3D(TestEntity(92));
+        var renderer = new BillboardRenderer(TestEntity(92));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Material = AssetRef<MaterialAsset>.Empty);
@@ -151,9 +161,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Cloth3D_RejectsInvalidManagedInputsBeforeNativeCall()
+    public void Cloth_RejectsInvalidManagedInputsBeforeNativeCall()
     {
-        var cloth = new Cloth3D(TestEntity(124));
+        var cloth = new Cloth(TestEntity(124));
 
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.StretchStiffness = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => cloth.BendStiffness = float.NaN);
@@ -201,20 +211,78 @@ public class RenderingApiValidationTests
     [Fact]
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
-        var renderer = new AcaciaRenderer3DAsset();
+        var renderer = new AcaciaRendererAsset3D();
+        var pipeline = new AcaciaRenderPipelineAsset();
 
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.RenderingPath = (AcaciaRenderer3DPath)255);
+            () => renderer.RenderingPath = (AcaciaRendererPath)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
+            () => pipeline.HdrFormat = (AcaciaHdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.LdrFormat = (AcaciaLdrRenderTargetFormat)255);
+            () => pipeline.LdrFormat = (AcaciaLdrRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.DepthFormat = (AcaciaDepthRenderTargetFormat)255);
+            () => pipeline.DepthFormat = (AcaciaDepthRenderTargetFormat)255);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.SampleCount = 3);
+            () => pipeline.SampleCount = 3);
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => renderer.MsaaSampleCount = (AcaciaMsaaSampleCount)16);
+            () => pipeline.MsaaSampleCount = (AcaciaMsaaSampleCount)16);
+
+        (Type Type, string Namespace)[] movedTypes =
+        {
+            (typeof(AcaciaBloomFeature), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRendererAsset), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaUiOverlayFeature), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRendererFeatureAsset), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRendererFeatureAsset2D), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRendererFeatureAsset3D), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRenderPipelineAsset), "Acacia.Engine.Rendering"),
+            (typeof(Graphics), "Acacia.Engine.Rendering"),
+            (typeof(GraphicsCapabilitiesInfo), "Acacia.Engine.Rendering"),
+            (typeof(GraphicsRuntimeInfo), "Acacia.Engine.Rendering"),
+            (typeof(GraphicsRuntimeInfoJson), "Acacia.Engine.Rendering"),
+            (typeof(RenderTexture), "Acacia.Engine.Rendering"),
+            (typeof(Renderer), "Acacia.Engine.Rendering"),
+            (typeof(Renderer2D), "Acacia.Engine.Rendering"),
+            (typeof(Renderer3D), "Acacia.Engine.Rendering"),
+            (typeof(Texture), "Acacia.Engine.Rendering"),
+            (typeof(AsyncGPUReadback), "Acacia.Engine.Rendering"),
+            (typeof(ComputeBuffer), "Acacia.Engine.Rendering"),
+            (typeof(ComputeShader), "Acacia.Engine.Rendering"),
+            (typeof(Sprite), "Acacia.Engine.Rendering"),
+            (typeof(TextureAtlas), "Acacia.Engine.Rendering"),
+            (typeof(MeshAsset), "Acacia.Engine.Rendering"),
+            (typeof(LitMaterial), "Acacia.Engine.Rendering"),
+            (typeof(Material), "Acacia.Engine.Rendering"),
+            (typeof(Mesh), "Acacia.Engine.Rendering"),
+            (typeof(PbrMaterial), "Acacia.Engine.Rendering"),
+            (typeof(PrimitiveMesh), "Acacia.Engine.Rendering"),
+            (typeof(StylizedMaterial), "Acacia.Engine.Rendering"),
+            (typeof(UnlitMaterial), "Acacia.Engine.Rendering"),
+            (typeof(AcaciaRendererAsset2D), "Acacia.Engine.Rendering2D"),
+            (typeof(AcaciaRenderFeature2D), "Acacia.Engine.Rendering2D"),
+            (typeof(SpriteRenderer), "Acacia.Engine.Rendering2D"),
+            (typeof(AcaciaShadowFeature), "Acacia.Engine.Rendering3D"),
+            (typeof(AcaciaRendererPath), "Acacia.Engine.Rendering3D"),
+            (typeof(AcaciaRendererAsset3D), "Acacia.Engine.Rendering3D"),
+            (typeof(BillboardRenderer), "Acacia.Engine.Rendering3D"),
+            (typeof(DecalChannels), "Acacia.Engine.Rendering3D"),
+            (typeof(Decal), "Acacia.Engine.Rendering3D"),
+            (typeof(LineRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(LineAlignment), "Acacia.Engine.Rendering3D"),
+            (typeof(TextureMode), "Acacia.Engine.Rendering3D"),
+            (typeof(MeshFilter3D), "Acacia.Engine.Rendering3D"),
+            (typeof(MeshRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(SkinInfluence), "Acacia.Engine.Rendering3D"),
+            (typeof(SkinnedMeshRenderer3D), "Acacia.Engine.Rendering3D"),
+            (typeof(TrailRenderer3D), "Acacia.Engine.Rendering3D"),
+        };
+        var engineAssembly = typeof(AcaciaScript).Assembly;
+
+        foreach ((Type type, string expectedNamespace) in movedTypes)
+        {
+            Assert.Equal(expectedNamespace, type.Namespace);
+            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
+        }
     }
 
     [Fact]
@@ -304,9 +372,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void BillboardRenderer3D_RejectsInvalidSizeBeforeNativeCall()
+    public void BillboardRenderer_RejectsInvalidSizeBeforeNativeCall()
     {
-        var billboard = new BillboardRenderer3D(TestEntity(40));
+        var billboard = new BillboardRenderer(TestEntity(40));
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => billboard.Size = new Vector2(-1.0f, 1.0f));
@@ -315,9 +383,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void Decal3D_RejectsUnknownChannelFlagsBeforeNativeCall()
+    public void Decal_RejectsUnknownChannelFlagsBeforeNativeCall()
     {
-        var decal = new Decal3D(TestEntity(50));
+        var decal = new Decal(TestEntity(50));
 
         Assert.Throws<ArgumentException>(
             () => decal.Material = AssetRef<MaterialAsset>.Empty);
@@ -472,9 +540,9 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void SpriteRenderer2D_RejectsEmptySpriteBeforeNativeCall()
+    public void SpriteRenderer_RejectsEmptySpriteBeforeNativeCall()
     {
-        var renderer = new SpriteRenderer2D(TestEntity(80));
+        var renderer = new SpriteRenderer(TestEntity(80));
 
         Assert.Throws<ArgumentException>(
             () => renderer.Sprite = AssetRef<Sprite>.Empty);

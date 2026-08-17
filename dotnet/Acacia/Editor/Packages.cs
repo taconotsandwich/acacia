@@ -21,9 +21,10 @@ public sealed record EnginePackageSelection(
 public static class EnginePackages
 {
     public static EnginePackageState GetPackages() =>
-        EditorApi.NotReady<EnginePackageState>();
+        EditorApi.Invoke<EnginePackageState>(EditorRoutes.PACKAGES_ENGINE_PACKAGES_GET_PACKAGES);
 
     public static EnginePackageSelection SetEnabled(IReadOnlyList<string> enabled) =>
-        EditorApi.NotReady<EnginePackageSelection>(
+        EditorApi.Invoke<EnginePackageSelection>(
+            EditorRoutes.PACKAGES_ENGINE_PACKAGES_SET_ENABLED,
             EditorApi.Arg("enabled", enabled));
 }

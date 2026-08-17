@@ -22,13 +22,13 @@ mod evaluation;
 mod fbx_importer;
 #[cfg(all(feature = "acacia-import-gltf", any(test, feature = "import-worker")))]
 mod gltf_importer;
-#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
 mod image_import_settings;
-#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
 mod image_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
 mod integration_tests;
-#[cfg(all(feature = "acacia-render3d", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
 #[cfg(any(test, feature = "import-worker"))]
 mod node_importer;
@@ -40,14 +40,14 @@ mod project_catalog;
 mod project_service;
 mod registry;
 pub mod rename_detect;
-#[cfg(all(feature = "acacia-render", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
 mod shader_importer;
-#[cfg(all(feature = "acacia-render2d", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering2d", any(test, feature = "import-worker")))]
 mod sprite_atlas_importer;
-#[cfg(all(feature = "acacia-render2d", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-rendering2d", any(test, feature = "import-worker")))]
 mod sprite_sheet_importer;
 pub mod systems;
-#[cfg(all(feature = "acacia-terrain", any(test, feature = "import-worker")))]
+#[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -97,7 +97,10 @@ pub use acacia_import_protocol::{
     ImportFailure, ImportFailureContext, ImportFailureContractError, ImportFailureKind,
     ImportFailurePhase,
 };
-#[cfg(all(any(feature = "acacia-animation3d", feature = "acacia-render2d"), test))]
+#[cfg(all(
+    any(feature = "acacia-animation3d", feature = "acacia-rendering2d"),
+    test
+))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
 #[cfg(test)]
 pub(crate) use copy_importer::CopyImporter;

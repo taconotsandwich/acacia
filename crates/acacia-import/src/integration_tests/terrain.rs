@@ -1,4 +1,4 @@
-#![cfg(all(feature = "acacia-terrain", feature = "import-worker-fixtures"))]
+#![cfg(all(feature = "acacia-terrain3d", feature = "import-worker-fixtures"))]
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -97,7 +97,7 @@ fn terrain_service(project_root: &Path) -> ProjectImportService {
     super::fixture_import_service(
         project_root,
         ImportTarget::default(),
-        &["acacia-render", "acacia-terrain"],
+        &["acacia-rendering", "acacia-terrain3d"],
     )
 }
 

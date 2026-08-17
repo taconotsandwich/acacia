@@ -15,9 +15,9 @@ use crate::managed_scripts::load_native_plugins;
 use crate::pending_scripts::{
     attach_pending_managed_scripts, attach_pending_managed_scripts_report, script_type_id_from_name,
 };
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 use crate::persistence::persistence_protection_from_config;
-#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-rendering"))]
 use crate::world_boot::apply_project_renderer_merge;
 
 #[cfg(feature = "scripting")]
@@ -54,20 +54,21 @@ fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
     }
 }
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 fn runtime_2d_config() -> RuntimeConfig {
     runtime_config_with_packages(&[
         "acacia-core",
         "acacia-input",
-        "acacia-render",
+        "acacia-rendering",
         "acacia-window",
-        "acacia-render2d",
+        "acacia-rendering2d",
         "acacia-ui",
         "acacia-physics2d",
         "acacia-audio",
         "acacia-animation3d",
-        "acacia-camera",
-        "acacia-storage",
+        "acacia-tweening",
+        "acacia-cameras",
+        "acacia-persistence",
         "acacia-video",
     ])
 }
@@ -89,7 +90,7 @@ mod pending_references;
 mod pending_transactions;
 mod platform;
 mod render_2d;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 mod render_pipeline;
 mod runtime_config_cases;
 mod source_layout;

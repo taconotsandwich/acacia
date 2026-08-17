@@ -87,7 +87,7 @@ public sealed record SetNodeEnabledOperation(
     public override EditorOperationKind Kind => EditorOperationKind.SetNodeEnabled;
 }
 
-public sealed record SetTransform2DOperation(
+public sealed record SetTransformOperation2D(
     string Label,
     NodeRef Node,
     EditorTransform2D PreviousValue,
@@ -96,11 +96,11 @@ public sealed record SetTransform2DOperation(
     public override EditorOperationKind Kind => EditorOperationKind.SetTransform2D;
 }
 
-public sealed record SetTransform3DOperation(
+public sealed record SetTransformOperation3D(
     string Label,
     NodeRef Node,
-    EditorTransform PreviousValue,
-    EditorTransform NewValue) : EditorOperation(Label)
+    EditorTransform3D PreviousValue,
+    EditorTransform3D NewValue) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.SetTransform3D;
 }
@@ -223,34 +223,34 @@ public static class EditorUndo
 {
     public static event Action? Changed;
 
-    public static bool CanUndo => EditorApi.NotReady<bool>();
+    public static bool CanUndo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_UNDO);
 
-    public static bool CanRedo => EditorApi.NotReady<bool>();
+    public static bool CanRedo => EditorApi.Invoke<bool>(EditorRoutes.UNDO_EDITOR_UNDO_CAN_REDO);
 
-    public static string? NextUndoLabel => EditorApi.NotReady<string?>();
+    public static string? NextUndoLabel => EditorApi.Invoke<string?>(EditorRoutes.UNDO_EDITOR_UNDO_NEXT_UNDO_LABEL);
 
-    public static string? NextRedoLabel => EditorApi.NotReady<string?>();
+    public static string? NextRedoLabel => EditorApi.Invoke<string?>(EditorRoutes.UNDO_EDITOR_UNDO_NEXT_REDO_LABEL);
 
     public static OperationScope BeginOperationScope(string label) =>
-        EditorApi.NotReady<OperationScope>(EditorApi.Arg("label", label));
+        EditorApi.Invoke<OperationScope>(EditorRoutes.UNDO_EDITOR_UNDO_BEGIN_OPERATION_SCOPE, EditorApi.Arg("label", label));
 
     public static void EndOperationScope(OperationScope scope) =>
-        EditorApi.NotReady(EditorApi.Arg("scope", scope));
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_END_OPERATION_SCOPE, EditorApi.Arg("scope", scope));
 
     public static void Execute(EditorOperation operation) =>
-        EditorApi.NotReady(EditorApi.Arg("operation", operation));
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_EXECUTE, EditorApi.Arg("operation", operation));
 
     public static void Record(EditorOperation operation) =>
-        EditorApi.NotReady(EditorApi.Arg("operation", operation));
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_RECORD, EditorApi.Arg("operation", operation));
 
     public static void Undo() =>
-        EditorApi.NotReady();
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_UNDO);
 
     public static void Redo() =>
-        EditorApi.NotReady();
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_REDO);
 
     public static void Clear() =>
-        EditorApi.NotReady();
+        EditorApi.Invoke(EditorRoutes.UNDO_EDITOR_UNDO_CLEAR);
 
     internal static void RaiseChanged() => Changed?.Invoke();
 }

@@ -1,9 +1,9 @@
 //! Per-frame system that computes the active `Camera2D`'s world-space viewport
-//! and writes it to `Light2DViewport` so `prepare_lights_2d` can CPU-cull
+//! and writes it to `LightViewport2D` so `prepare_lights_2d` can CPU-cull
 //! point lights and the light2d render feature can reconstruct world-space
 //! fragment positions.
 //!
-//! Only does work when `Light2DActive` is in the world. Without it the system
+//! Only does work when `LightActive2D` is in the world. Without it the system
 //! returns immediately, leaving the sprite render path byte-identical to its
 //! pre-Phase-4 behaviour.
 //!
@@ -14,42 +14,42 @@
 //! This system lives in `acacia-render2d` rather than `acacia-light2d` because
 //! it reads `Camera2D`, `ScreenSize` and `PixelsPerUnit`, all owned here, and
 //! `acacia-render2d` is the crate that depends on `acacia-light2d` — not the
-//! other way round. The `Light2DViewport` resource it writes belongs to
-//! `acacia-light2d` and is initialised to `Default` by `Light2DPlugin::build`,
-//! so the system can use `Option<ResMut<Light2DViewport>>` without any
+//! other way round. The `LightViewport2D` resource it writes belongs to
+//! `acacia-light2d` and is initialised to `Default` by `LightPlugin2D::build`,
+//! so the system can use `Option<ResMut<LightViewport2D>>` without any
 //! insert-if-absent logic.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Active;
-use acacia_light2d::{Light2DActive, Light2DViewport};
+use acacia_light2d::{LightActive2D, LightViewport2D};
 
 use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize};
 use crate::camera_selection::select_active_camera2d;
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
 /// viewport AABB and the `cam_uniform` used by the light2d shader to
-/// reconstruct per-fragment world positions, then update `Light2DViewport`.
+/// reconstruct per-fragment world positions, then update `LightViewport2D`.
 ///
 /// Active camera selection: highest `Camera2D.priority` wins; ties select the
 /// lowest entity index. This mirrors the sprite view selection.
 ///
 /// No-ops when:
-/// - `Light2DActive` is absent (light2d plugin not installed).
-/// - `Light2DViewport` is absent (should not happen after `Light2DPlugin::build`
+/// - `LightActive2D` is absent (light2d plugin not installed).
+/// - `LightViewport2D` is absent (should not happen after `LightPlugin2D::build`
 ///   inserts the default, but guarded via `Option<ResMut>` for safety).
 /// - No entity has both `Camera2D` and `GlobalTransform2D`.
 ///
-/// When no camera is found the `Light2DViewport` is left unchanged from the
+/// When no camera is found the `LightViewport2D` is left unchanged from the
 /// previous frame; `prepare_lights_2d` will still use whatever value is
 /// present, which is correct (keeps the last valid frame's viewport).
 pub fn prepare_light2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static GlobalTransform2D), Active>,
     screen: Option<Res<'_, ScreenSize>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
-    light2d_active: Option<Res<'_, Light2DActive>>,
-    mut viewport: Option<ResMut<'_, Light2DViewport>>,
+    light2d_active: Option<Res<'_, LightActive2D>>,
+    mut viewport: Option<ResMut<'_, LightViewport2D>>,
 ) {
     if light2d_active.is_none() {
         return;
@@ -113,10 +113,10 @@ mod tests {
     #[test]
     fn no_op_without_light2d_active() {
         let mut world = World::new();
-        world.insert_resource(Light2DViewport::default());
-        // No Light2DActive inserted — system must be a silent no-op.
+        world.insert_resource(LightViewport2D::default());
+        // No LightActive2D inserted — system must be a silent no-op.
         run_system(&mut world);
-        let vp = world.get_resource::<Light2DViewport>().unwrap();
+        let vp = world.get_resource::<LightViewport2D>().unwrap();
         assert_eq!(vp.world_rect, [0.0; 4]);
         assert_eq!(vp.cam_uniform, [0.0; 4]);
     }
@@ -124,8 +124,8 @@ mod tests {
     #[test]
     fn no_op_without_camera() {
         let mut world = World::new();
-        world.insert_resource(Light2DViewport::default());
-        world.insert_resource(Light2DActive);
+        world.insert_resource(LightViewport2D::default());
+        world.insert_resource(LightActive2D);
         world.insert_resource(ScreenSize {
             width: 800,
             height: 600,
@@ -133,7 +133,7 @@ mod tests {
         world.insert_resource(PixelsPerUnit(100.0));
         // No Camera2D entity spawned.
         run_system(&mut world);
-        let vp = world.get_resource::<Light2DViewport>().unwrap();
+        let vp = world.get_resource::<LightViewport2D>().unwrap();
         assert_eq!(vp.world_rect, [0.0; 4]);
     }
 
@@ -144,8 +144,8 @@ mod tests {
         let mut world = World::new();
         world.register_component::<Camera2D>("Camera2D");
         world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        world.insert_resource(Light2DViewport::default());
-        world.insert_resource(Light2DActive);
+        world.insert_resource(LightViewport2D::default());
+        world.insert_resource(LightActive2D);
         world.insert_resource(ScreenSize {
             width: 800,
             height: 600,
@@ -169,8 +169,8 @@ mod tests {
         run_system(&mut world);
 
         let vp = world
-            .get_resource::<Light2DViewport>()
-            .expect("Light2DViewport should be updated");
+            .get_resource::<LightViewport2D>()
+            .expect("LightViewport2D should be updated");
 
         let [min_x, min_y, max_x, max_y] = vp.world_rect;
         assert!((min_x - -4.0).abs() < 1e-4, "min_x={min_x}");
@@ -192,8 +192,8 @@ mod tests {
         let mut world = World::new();
         world.register_component::<Camera2D>("Camera2D");
         world.register_component::<GlobalTransform2D>("GlobalTransform2D");
-        world.insert_resource(Light2DViewport::default());
-        world.insert_resource(Light2DActive);
+        world.insert_resource(LightViewport2D::default());
+        world.insert_resource(LightActive2D);
         world.insert_resource(ScreenSize {
             width: 800,
             height: 600,
@@ -212,7 +212,7 @@ mod tests {
 
         run_system(&mut world);
 
-        let vp = world.get_resource::<Light2DViewport>().unwrap();
+        let vp = world.get_resource::<LightViewport2D>().unwrap();
         let [cx, cy, _hw, _hh] = vp.cam_uniform;
         assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
         assert!((cy - 20.0).abs() < 1e-4, "cam_y should be 20, got {cy}");

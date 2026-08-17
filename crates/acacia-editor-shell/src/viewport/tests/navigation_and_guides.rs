@@ -78,7 +78,7 @@ fn editor_2d_unity_navigation_gestures_drive_the_editor_camera() {
 fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer =
-        acacia_render2d::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
     r.set_selection(Some("sprite".to_string()));
     r.configure_editor_camera_2d();
@@ -270,7 +270,7 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     handle.set_loaded(cube_mesh());
     renderer.app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: handle,
             lod_meshes: Vec::new(),
         },
@@ -346,7 +346,7 @@ fn point_light_guide_draws_a_visible_marker_in_the_presented_frame() {
     let mut r = ViewportRenderer::new(64, 64);
     let entity = r.app.world.spawn();
     r.app.world.add_component(entity, at(Vec3::ZERO));
-    r.app.world.add_component(entity, PointLight::default());
+    r.app.world.add_component(entity, PointLight3D::default());
 
     let frame = r.presentable_frame();
     assert!(
@@ -365,7 +365,7 @@ fn directional_light_guide_draws_a_marker_and_direction_indicator() {
     r.app.world.add_component(entity, at(Vec3::ZERO));
     r.app
         .world
-        .add_component(entity, DirectionalLight::default());
+        .add_component(entity, DirectionalLight3D::default());
 
     let frame = r.presentable_frame();
     assert!(

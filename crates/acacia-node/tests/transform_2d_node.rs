@@ -59,7 +59,7 @@ fn mixed_dim_3d_parent_2d_child_rejected() {
     let toml = r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000010"
-name = "MixedDim3D2D"
+name = "MixedDim3DTo2D"
 format_version = 1
 
 [[node]]

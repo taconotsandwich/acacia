@@ -41,7 +41,7 @@ params = [
     { name = "world_id", type = "u32" },
     { name = "gravity", type = "*const Vec2" },
 ]
-doc = "Set the physics gravity vector for the given world id (0 = default world). Also updates `Physics2DConfig.gravity` when world_id is 0."
+doc = "Set the physics gravity vector for the given world id (0 = default world). Also updates `PhysicsConfig2D.gravity` when world_id is 0."
 
 [[functions]]
 name = "acacia_physics_2d_raycast"

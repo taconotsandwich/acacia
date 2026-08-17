@@ -24,13 +24,13 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain", "import-worker-fixtures"] }
+acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain3d", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
-acacia-navigation = { path = "../acacia-navigation" }
+acacia-navigation-core = { path = "../acacia-navigation-core" }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
@@ -46,6 +46,7 @@ acacia-validation = { path = "../acacia-validation" }
 acacia-window = { path = "../acacia-window", default-features = false }
 base64.workspace = true
 cucumber = { workspace = true }
+flate2 = "=1.1.9"
 futures = { workspace = true }
 glam.workspace = true
 serde.workspace = true
@@ -62,6 +63,9 @@ wasmparser = { version = "=0.255.0", default-features = false, features = ["feat
 acacia-editor = { path = "../acacia-editor", default-features = false, features = ["import-worker-fixtures"] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 libc = "=0.2.189"
+
+[build-dependencies]
+sha2.workspace = true
 
 [dev-dependencies]
 acacia-build = { path = "../acacia-build" }

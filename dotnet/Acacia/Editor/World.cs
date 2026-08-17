@@ -31,7 +31,7 @@ public sealed record NodeCreateOptions(
     string Name,
     NodeDimension Dimension,
     NodeRef? Parent = null,
-    EditorTransform? Transform = null);
+    EditorTransform3D? Transform = null);
 
 public readonly record struct NodeDeleteOptions(bool KeepChildren);
 
@@ -73,28 +73,29 @@ public sealed class WorldDocument
 
     public WorldDocumentId Id { get; }
 
-    public static WorldDocument? Current => EditorApi.NotReady<WorldDocument?>();
+    public static WorldDocument? Current => EditorApi.Invoke<WorldDocument?>(EditorRoutes.WORLD_WORLD_DOCUMENT_CURRENT);
 
-    public string Path => EditorApi.NotReady<string>(EditorApi.Arg("id", Id));
+    public string Path => EditorApi.Invoke<string>(EditorRoutes.WORLD_WORLD_DOCUMENT_PATH, EditorApi.Arg("id", Id));
 
-    public string Name => EditorApi.NotReady<string>(EditorApi.Arg("id", Id));
+    public string Name => EditorApi.Invoke<string>(EditorRoutes.WORLD_WORLD_DOCUMENT_NAME, EditorApi.Arg("id", Id));
 
-    public bool IsDirty => EditorApi.NotReady<bool>(EditorApi.Arg("id", Id));
+    public bool IsDirty => EditorApi.Invoke<bool>(EditorRoutes.WORLD_WORLD_DOCUMENT_IS_DIRTY, EditorApi.Arg("id", Id));
 
     public IReadOnlyList<NodeRef> Roots =>
-        EditorApi.NotReady<IReadOnlyList<NodeRef>>(EditorApi.Arg("id", Id));
+        EditorApi.Invoke<IReadOnlyList<NodeRef>>(EditorRoutes.WORLD_WORLD_DOCUMENT_ROOTS, EditorApi.Arg("id", Id));
 
     public static WorldDocument Open(string path) =>
-        EditorApi.NotReady<WorldDocument>(EditorApi.Arg("path", path));
+        EditorApi.Invoke<WorldDocument>(EditorRoutes.WORLD_WORLD_DOCUMENT_OPEN, EditorApi.Arg("path", path));
 
-    public void Save() => EditorApi.NotReady(EditorApi.Arg("id", Id));
+    public void Save() => EditorApi.Invoke(EditorRoutes.WORLD_WORLD_DOCUMENT_SAVE, EditorApi.Arg("id", Id));
 
     public void SaveAs(string path) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_DOCUMENT_SAVE_AS,
             EditorApi.Arg("id", Id),
             EditorApi.Arg("path", path));
 
-    public void Close() => EditorApi.NotReady(EditorApi.Arg("id", Id));
+    public void Close() => EditorApi.Invoke(EditorRoutes.WORLD_WORLD_DOCUMENT_CLOSE, EditorApi.Arg("id", Id));
 }
 
 /// <summary>Global world-node selection facade.</summary>
@@ -102,17 +103,17 @@ public static class Selection
 {
     public static event Action<SelectionChangedEvent>? Changed;
 
-    public static IReadOnlyList<NodeRef> Nodes => EditorApi.NotReady<IReadOnlyList<NodeRef>>();
+    public static IReadOnlyList<NodeRef> Nodes => EditorApi.Invoke<IReadOnlyList<NodeRef>>(EditorRoutes.WORLD_SELECTION_NODES);
 
-    public static NodeRef? Active => EditorApi.NotReady<NodeRef?>();
+    public static NodeRef? Active => EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_SELECTION_ACTIVE);
 
     public static void Set(NodeRef node) =>
-        EditorApi.NotReady(EditorApi.Arg("node", node));
+        EditorApi.Invoke(EditorRoutes.WORLD_SELECTION_SET, EditorApi.Arg("node", node));
 
     public static void Set(IReadOnlyList<NodeRef> nodes) =>
-        EditorApi.NotReady(EditorApi.Arg("nodes", nodes));
+        EditorApi.Invoke(EditorRoutes.WORLD_SELECTION_SET, EditorApi.Arg("nodes", nodes));
 
-    public static void Clear() => EditorApi.NotReady();
+    public static void Clear() => EditorApi.Invoke(EditorRoutes.WORLD_SELECTION_CLEAR);
 
     internal static void RaiseChanged(SelectionChangedEvent changed) => Changed?.Invoke(changed);
 }
@@ -123,76 +124,84 @@ public static class WorldNodes
     public static WorldDocument? CurrentDocument => WorldDocument.Current;
 
     public static IReadOnlyList<WorldNodeInfo> GetRootNodes() =>
-        EditorApi.NotReady<IReadOnlyList<WorldNodeInfo>>();
+        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_ROOT_NODES);
 
     public static IReadOnlyList<WorldNodeInfo> GetChildren(NodeRef node) =>
-        EditorApi.NotReady<IReadOnlyList<WorldNodeInfo>>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<IReadOnlyList<WorldNodeInfo>>(EditorRoutes.WORLD_WORLD_NODES_GET_CHILDREN, EditorApi.Arg("node", node));
 
     public static WorldNodeInfo GetNode(NodeRef node) =>
-        EditorApi.NotReady<WorldNodeInfo>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<WorldNodeInfo>(EditorRoutes.WORLD_WORLD_NODES_GET_NODE, EditorApi.Arg("node", node));
 
     public static NodeRef CreateNode(NodeCreateOptions options) =>
-        EditorApi.NotReady<NodeRef>(EditorApi.Arg("options", options));
+        EditorApi.Invoke<NodeRef>(EditorRoutes.WORLD_WORLD_NODES_CREATE_NODE, EditorApi.Arg("options", options));
 
     public static void Delete(NodeRef node, NodeDeleteOptions options = default) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_DELETE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("options", options));
 
     public static NodeRef Duplicate(NodeRef node) =>
-        EditorApi.NotReady<NodeRef>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<NodeRef>(EditorRoutes.WORLD_WORLD_NODES_DUPLICATE, EditorApi.Arg("node", node));
 
     public static void Rename(NodeRef node, string name) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_RENAME,
             EditorApi.Arg("node", node),
             EditorApi.Arg("name", name));
 
     public static void Reparent(NodeRef node, NodeRef? newParent, ReparentOptions options) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_REPARENT,
             EditorApi.Arg("node", node),
             EditorApi.Arg("newParent", newParent),
             EditorApi.Arg("options", options));
 
     public static void Reorder(NodeRef node, int siblingIndex) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_REORDER,
             EditorApi.Arg("node", node),
             EditorApi.Arg("siblingIndex", siblingIndex));
 
     public static void SetEnabled(NodeRef node, bool enabled) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_ENABLED,
             EditorApi.Arg("node", node),
             EditorApi.Arg("enabled", enabled));
 
     public static NodeViewportState GetViewportState(NodeRef node) =>
-        EditorApi.NotReady<NodeViewportState>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<NodeViewportState>(EditorRoutes.WORLD_WORLD_NODES_GET_VIEWPORT_STATE, EditorApi.Arg("node", node));
 
     public static void SetViewportState(NodeRef node, NodeViewportState state) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_VIEWPORT_STATE,
             EditorApi.Arg("node", node),
             EditorApi.Arg("state", state));
 
     /// <summary>Get a 2D node's planar transform.</summary>
     public static EditorTransform2D GetTransform2D(NodeRef node) =>
-        EditorApi.NotReady<EditorTransform2D>(EditorApi.Arg("node", node));
+        EditorApi.Invoke<EditorTransform2D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM2_D, EditorApi.Arg("node", node));
 
     /// <summary>Set a 2D node's planar transform.</summary>
     public static void SetTransform2D(NodeRef node, EditorTransform2D transform) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM2_D,
             EditorApi.Arg("node", node),
             EditorApi.Arg("transform", transform));
 
     /// <summary>Get a 3D node's transform.</summary>
-    public static EditorTransform GetTransform3D(NodeRef node) =>
-        EditorApi.NotReady<EditorTransform>(EditorApi.Arg("node", node));
+    public static EditorTransform3D GetTransform3D(NodeRef node) =>
+        EditorApi.Invoke<EditorTransform3D>(EditorRoutes.WORLD_WORLD_NODES_GET_TRANSFORM3_D, EditorApi.Arg("node", node));
 
     /// <summary>Set a 3D node's transform.</summary>
-    public static void SetTransform3D(NodeRef node, EditorTransform transform) =>
-        EditorApi.NotReady(
+    public static void SetTransform3D(NodeRef node, EditorTransform3D transform) =>
+        EditorApi.Invoke(
+            EditorRoutes.WORLD_WORLD_NODES_SET_TRANSFORM3_D,
             EditorApi.Arg("node", node),
             EditorApi.Arg("transform", transform));
 
     public static NodeRef? FindByName(string name) =>
-        EditorApi.NotReady<NodeRef?>(EditorApi.Arg("name", name));
+        EditorApi.Invoke<NodeRef?>(EditorRoutes.WORLD_WORLD_NODES_FIND_BY_NAME, EditorApi.Arg("name", name));
 }
 
 /// <summary>Reusable node assets.</summary>
@@ -206,7 +215,8 @@ public static class NodeAssets
     /// current editor selection.
     /// </summary>
     public static NodeRef Instantiate(string nodeAssetPath, NodeRef? parent = null) =>
-        EditorApi.NotReady<NodeRef>(
+        EditorApi.Invoke<NodeRef>(
+            EditorRoutes.WORLD_NODE_ASSETS_INSTANTIATE,
             EditorApi.Arg("nodeAssetPath", nodeAssetPath),
             EditorApi.Arg("parent", parent));
 }

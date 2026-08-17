@@ -61,7 +61,7 @@ fn animation_rows_flatten_lanes_and_keys_for_panel_rendering() {
         animation_lane(
             0,
             "sprite",
-            "SpriteRenderer2D",
+            "SpriteRenderer",
             "Sprite",
             "AssetRef<Sprite>",
             vec![
@@ -72,7 +72,7 @@ fn animation_rows_flatten_lanes_and_keys_for_panel_rendering() {
         animation_lane(
             1,
             "color",
-            "SpriteRenderer2D",
+            "SpriteRenderer",
             "Tint",
             "Color",
             vec![animation_key(0, 1, "Key 0", "white", 0.0)],
@@ -84,7 +84,7 @@ fn animation_rows_flatten_lanes_and_keys_for_panel_rendering() {
     assert_eq!(lanes.len(), 2);
     assert_eq!(lanes[0].index, 0);
     assert_eq!(lanes[0].lane_id.as_str(), "sprite");
-    assert_eq!(lanes[0].group.as_str(), "SpriteRenderer2D");
+    assert_eq!(lanes[0].group.as_str(), "SpriteRenderer");
     assert_eq!(lanes[0].name.as_str(), "Sprite");
     assert_eq!(lanes[0].value_kind.as_str(), "AssetRef<Sprite>");
     assert_eq!(lanes[0].key_count, 2);
@@ -131,7 +131,7 @@ fn animation_selected_key_index_preserves_valid_selection_or_selects_first_key()
     let view = animation_panel(vec![animation_lane(
         0,
         "sprite",
-        "SpriteRenderer2D",
+        "SpriteRenderer",
         "Sprite",
         "AssetRef<Sprite>",
         vec![

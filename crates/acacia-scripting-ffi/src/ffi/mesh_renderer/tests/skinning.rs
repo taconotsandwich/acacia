@@ -7,7 +7,7 @@
         let entity = acacia_entity_create();
         let native_entity = acacia_core::Entity::from(entity);
         let morph_id = AssetId::new();
-        world.add_component(native_entity, SkinnedMeshRenderer::default());
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
         world.add_component(
             native_entity,
             MorphTargetRef {
@@ -65,7 +65,7 @@
         let entity = acacia_entity_create();
         let native_entity = acacia_core::Entity::from(entity);
         let morph_id = AssetId::new();
-        world.add_component(native_entity, SkinnedMeshRenderer::default());
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
         world.add_component(
             native_entity,
             MorphTargetRef {
@@ -123,7 +123,7 @@
         let handle = Handle::<MorphTargetData>::new(morph_id);
         assert!(handle.set_loading());
         assert!(handle.set_loaded(morphs));
-        world.add_component(native_entity, SkinnedMeshRenderer::default());
+        world.add_component(native_entity, SkinnedMeshRenderer3D::default());
         world.add_component(native_entity, MorphTargetRef { morphs: handle });
 
         let mut count = 0u32;

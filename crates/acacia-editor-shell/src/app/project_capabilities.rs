@@ -81,12 +81,12 @@ pub(super) fn editor_package_capabilities_for_project(
     };
     EditorPackageCapabilities {
         can_open_build_window: packages.contains(PLATFORM_BUILD_PACKAGE),
-        can_create_material: packages.contains("acacia-render"),
+        can_create_material: packages.contains("acacia-rendering"),
         can_create_shader_graph: packages.contains("acacia-graph"),
         can_create_animation_clip: packages.contains("acacia-animation3d"),
         can_create_timeline: packages.contains("acacia-timeline"),
         can_create_ui_document: packages.contains("acacia-ui"),
-        can_create_primitive_mesh: packages.contains("acacia-render3d"),
+        can_create_primitive_mesh: packages.contains("acacia-rendering3d"),
     }
 }
 
@@ -149,7 +149,7 @@ fn navigation_overlay_capability_for_project(project_root: &Path) -> Result<bool
 }
 
 fn packages_support_navigation_overlay(packages: &ResolvedEnginePackages) -> bool {
-    packages.contains("acacia-render3d") && packages.contains("acacia-navigation3d")
+    packages.contains("acacia-rendering3d") && packages.contains("acacia-navigation3d")
 }
 
 pub(super) fn render_authoring_capabilities_for_project(
@@ -157,9 +157,9 @@ pub(super) fn render_authoring_capabilities_for_project(
 ) -> Result<(bool, bool, bool), String> {
     let packages = resolved_engine_packages_for_project(project_root)?;
     Ok((
-        packages.contains("acacia-render"),
-        packages.contains("acacia-render2d"),
-        packages.contains("acacia-render3d"),
+        packages.contains("acacia-rendering"),
+        packages.contains("acacia-rendering2d"),
+        packages.contains("acacia-rendering3d"),
     ))
 }
 
@@ -220,7 +220,7 @@ mod navigation_overlay_tests {
 
         let supported = acacia_engine_packages::resolve_engine_packages([
             "acacia-navigation3d",
-            "acacia-render3d",
+            "acacia-rendering3d",
         ])
         .unwrap();
         assert!(packages_support_navigation_overlay(&supported));

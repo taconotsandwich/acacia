@@ -9,7 +9,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         props: Option<&ColliderProps3D>,
         layers: Option<&Layers3D>,
         matrix: &CollisionMatrix3D,
-        config: &Physics3DConfig,
+        config: &PhysicsConfig3D,
     ) {
         if let Some(body_handle) = self.lookup_body(entity) {
             if let Some(body) = self.rigid_body_set.get_mut(body_handle) {
@@ -45,9 +45,9 @@ impl PhysicsBackend3D for RapierBackend3D {
             if let Some(collider_shape) = collider {
                 let is_heightfield = matches!(collider_shape, EcsCollider::Heightfield { .. });
                 let is_trimesh_on_dynamic = matches!(collider_shape, EcsCollider::TriMesh { .. })
-                    && rb.body_type != BodyType::Static;
+                    && rb.body_type != BodyType3D::Static;
 
-                if is_heightfield && rb.body_type != BodyType::Static {
+                if is_heightfield && rb.body_type != BodyType3D::Static {
                     tracing::error!(
                         "Heightfield colliders require a Static body (entity {:?})",
                         entity
@@ -400,7 +400,7 @@ impl PhysicsBackend3D for RapierBackend3D {
         }
     }
 
-    fn step(&mut self, config: &Physics3DConfig) {
+    fn step(&mut self, config: &PhysicsConfig3D) {
         let gravity = vec3_to_rapier(config.gravity);
 
         self.integration_parameters.dt = config.fixed_timestep;

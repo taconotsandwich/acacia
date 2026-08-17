@@ -199,11 +199,11 @@ const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-gpu benchmark `gpu_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
-        package: "acacia-navigation",
+        package: "acacia-navigation-core",
         target: "navigation_hot_paths",
         target_kind: "bench",
         target_class: "benchmark",
-        rationale: "acacia-navigation benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+        rationale: "acacia-navigation-core benchmark `navigation_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
         package: "acacia-net",

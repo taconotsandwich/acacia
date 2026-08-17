@@ -4,17 +4,17 @@ use acacia_node::NodeComponentRegistry;
 use crate::ClothData;
 
 pub fn register_cloth_descriptor(registry: &mut NodeComponentRegistry) {
-    if registry.get_by_name("Cloth3D").is_some() {
+    if registry.get_by_name("Cloth").is_some() {
         return;
     }
-    registry.register_with_default_component_descriptor::<ClothData>("Cloth3D", cloth_descriptor());
+    registry.register_with_default_component_descriptor::<ClothData>("Cloth", cloth_descriptor());
 }
 
 fn cloth_descriptor() -> desc::ComponentDescriptor {
     let mut descriptor = desc::component_descriptor!(
-        desc::DescriptorKey::new("acacia.cloth.Cloth3D").unwrap(),
-        "Cloth3D",
-        "Cloth3D",
+        desc::DescriptorKey::new("acacia.cloth.Cloth").unwrap(),
+        "Cloth",
+        "Cloth",
         desc::ComponentCategory::Custom("cloth".to_string()),
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,
@@ -102,7 +102,7 @@ mod tests {
     fn authored_cloth_table() -> acacia_binary::Table {
         let mut registry = NodeComponentRegistry::new();
         register_cloth_descriptor(&mut registry);
-        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+        let descriptor = registry.get_by_name("Cloth").unwrap();
 
         let mut table = cloth_table();
         table.retain(|name, _| {
@@ -117,14 +117,14 @@ mod tests {
 
     fn deserialize(table: acacia_binary::Table) -> ClothData {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         let mut registry = NodeComponentRegistry::new();
         register_cloth_descriptor(&mut registry);
-        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+        let descriptor = registry.get_by_name("Cloth").unwrap();
 
         let entity = world.spawn();
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
-            .expect("authored Cloth3D deserializes");
+            .expect("authored Cloth deserializes");
         world.get_component::<ClothData>(entity).unwrap().clone()
     }
 
@@ -133,13 +133,13 @@ mod tests {
         let mut registry = NodeComponentRegistry::new();
         register_cloth_descriptor(&mut registry);
 
-        let descriptor = registry.get_by_name("Cloth3D").unwrap();
+        let descriptor = registry.get_by_name("Cloth").unwrap();
         let mesh = descriptor
             .component_descriptor
             .fields
             .iter()
             .find(|field| field.name == "mesh")
-            .expect("Cloth3D declares a mesh source");
+            .expect("Cloth declares a mesh source");
         assert_eq!(mesh.ty, desc::FieldType::AssetRef { asset_type: None });
     }
 
@@ -213,8 +213,8 @@ mod tests {
         register_cloth_descriptor(&mut registry);
 
         let descriptor = registry
-            .get_by_name("Cloth3D")
-            .expect("Cloth3D descriptor is registered");
+            .get_by_name("Cloth")
+            .expect("Cloth descriptor is registered");
         assert_eq!(
             descriptor.component_descriptor.dimension,
             desc::ComponentDimension::Requires3D

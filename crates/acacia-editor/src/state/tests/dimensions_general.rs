@@ -7,7 +7,7 @@ fn create_2d_preset_under_2d_selection_parents_and_revalidates() {
     let parent_id = Uuid::new_v4().to_string();
     state
         .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(Transform2DData::default())]);
+            .with_transform_2d(TransformData2D::default())]);
     state.select_node(&parent_id);
 
     let child_id = state
@@ -59,7 +59,7 @@ fn create_3d_preset_under_2d_selection_falls_back_to_top_level() {
     let parent_id = Uuid::new_v4().to_string();
     state
         .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(Transform2DData::default())]);
+            .with_transform_2d(TransformData2D::default())]);
     state.select_node(&parent_id);
 
     let child_id = state
@@ -85,7 +85,7 @@ fn create_under_2d_parent_requires_explicit_2d_with_mapped_transform() {
     let parent_id = Uuid::new_v4().to_string();
     state
         .set_nodes(vec![Node::new(parent_id.clone(), "Sprite Root")
-            .with_transform_2d(Transform2DData::default())]);
+            .with_transform_2d(TransformData2D::default())]);
     // Supply an explicit 3D transform: position (3,4,9), a quarter-turn about
     // +Z, scale (2,5,7). The 2D mapping drops z, takes x/y position and
     // scale, and reads the Z-angle from the quaternion.
@@ -154,7 +154,7 @@ fn reparent_across_dimensions_is_rejected_without_mutation() {
     // dimensions are legal).
     state.set_nodes(vec![
         Node::new(parent_3d.clone(), "Mesh Root"),
-        Node::new(child_2d.clone(), "Sprite Root").with_transform_2d(Transform2DData::default()),
+        Node::new(child_2d.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
     ]);
     let before = state.nodes.clone();
     let console_before = state.console_entries.len();
@@ -193,7 +193,7 @@ fn move_node_across_dimensions_is_rejected_without_mutation() {
     // `move_node` directly, so it must reject a mixed-dimension drop too.
     state.set_nodes(vec![
         Node::new(parent_3d.clone(), "Mesh Root"),
-        Node::new(child_2d.clone(), "Sprite Root").with_transform_2d(Transform2DData::default()),
+        Node::new(child_2d.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
     ]);
     let before = state.nodes.clone();
     let console_before = state.console_entries.len();
@@ -318,7 +318,7 @@ fn missing_dimension_node_data_is_rejected() {
         order: 0,
         parent: None,
         dimension: None,
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),
         scripts: acacia_binary::Table::new(),
@@ -381,7 +381,7 @@ fn move_node_general_edge_rules_through_shared_guard() {
     let logic_child = Uuid::new_v4().to_string();
     state.set_nodes(vec![
         Node::new_with_dimension(general_parent.clone(), "Manager", NodeDimension::General),
-        Node::new(sprite_2d.clone(), "Sprite Root").with_transform_2d(Transform2DData::default()),
+        Node::new(sprite_2d.clone(), "Sprite Root").with_transform_2d(TransformData2D::default()),
         Node::new_with_dimension(logic_child.clone(), "Logic", NodeDimension::General),
     ]);
 

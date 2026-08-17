@@ -9,7 +9,7 @@ use crate::components::{Collider3D, ColliderProps3D, Joint3D, PhysicsMaterial3D,
 use crate::events::{CollisionEvent3D, JointBrokenEvent3D, TriggerEvent3D};
 use crate::layers::{CollisionMatrix3D, Layers3D};
 use crate::queries::{OverlapHit3D, PhysicsHit3D, PhysicsQueryFilter3D, QueryShape3D};
-use crate::resources::config::Physics3DConfig;
+use crate::resources::config::PhysicsConfig3D;
 use crate::resources::force_buffer::ForceEntry3D;
 
 /// The engine-facing physics simulation resource.
@@ -46,7 +46,7 @@ impl PhysicsWorld3D {
         props: Option<&ColliderProps3D>,
         layers: Option<&Layers3D>,
         matrix: &CollisionMatrix3D,
-        config: &Physics3DConfig,
+        config: &PhysicsConfig3D,
     ) {
         self.backend
             .sync_entity(entity, rb, global, collider, props, layers, matrix, config);
@@ -212,10 +212,10 @@ impl PhysicsWorld3D {
     }
 
     /// Advance the simulation by one fixed step.
-    pub fn step(&mut self, config: &Physics3DConfig) {
+    pub fn step(&mut self, config: &PhysicsConfig3D) {
         config
             .validate()
-            .unwrap_or_else(|error| panic!("invalid Physics3DConfig: {error}"));
+            .unwrap_or_else(|error| panic!("invalid PhysicsConfig3D: {error}"));
         self.backend.step(config);
     }
 

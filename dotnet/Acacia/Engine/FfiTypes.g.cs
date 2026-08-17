@@ -68,7 +68,7 @@ internal struct FfiBehaviorState
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum ProjectionType : byte
 {
     Perspective = 0,
@@ -76,7 +76,7 @@ public enum ProjectionType : byte
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 public enum CameraClearMode : byte
 {
     Skybox = 0,
@@ -86,7 +86,7 @@ public enum CameraClearMode : byte
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum CameraRenderType : byte
 {
     Base = 0,
@@ -94,7 +94,7 @@ public enum CameraRenderType : byte
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCamera3D
 {
@@ -125,7 +125,7 @@ internal struct FfiCamera3D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
-internal struct FfiAabb
+internal struct FfiAabb3D
 {
     public Vec3 Min;
     public Vec3 Max;
@@ -351,7 +351,7 @@ internal struct ControlValue
 }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum JointType : byte
+public enum JointType3D : byte
 {
     Fixed = 0,
     Revolute = 1,
@@ -368,7 +368,7 @@ public enum JointType : byte
 internal struct FfiJoint
 {
     public ulong ConnectedEntity;
-    public JointType JointType;
+    public JointType3D JointType;
     public float AnchorAX;
     public float AnchorAY;
     public float AnchorAZ;
@@ -435,7 +435,7 @@ internal struct FfiLayers2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 public enum LightType : byte
 {
     Directional = 0,
@@ -444,7 +444,7 @@ public enum LightType : byte
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiLight
 {
@@ -460,7 +460,7 @@ internal struct FfiLight
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshFilter
 {
@@ -468,7 +468,7 @@ internal struct FfiMeshFilter
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshRenderer
 {
@@ -480,7 +480,7 @@ internal struct FfiMeshRenderer
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSkinInfluence
 {
@@ -495,7 +495,7 @@ internal struct FfiSkinInfluence
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiDecal
 {
@@ -507,7 +507,7 @@ internal struct FfiDecal
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBillboardRenderer
 {
@@ -645,8 +645,8 @@ internal struct FfiRaycastHit2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
-public enum BodyType : byte
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
+public enum BodyType3D : byte
 {
     Dynamic = 0,
     Kinematic = 1,
@@ -674,9 +674,18 @@ internal struct FfiRigidbody3D
     public float MassOverride;
     public BVec3 FreezeRotation;
     public BVec3 FreezePosition;
-    public BodyType BodyType;
+    public BodyType3D BodyType;
     public byte CcdEnabled;
     public byte HasMassOverride;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
+public enum BodyType2D : byte
+{
+    Dynamic = 0,
+    Kinematic = 1,
+    Static = 2,
 }
 
 #endif
@@ -699,7 +708,7 @@ internal struct FfiRigidbody2D
     public float MassOverride;
     public uint WorldId;
     public BVec2 FreezePosition;
-    public BodyType BodyType;
+    public BodyType2D BodyType;
     public byte FreezeRotation;
     public byte CcdEnabled;
     public byte HasMassOverride;
@@ -707,7 +716,7 @@ internal struct FfiRigidbody2D
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
 {
@@ -718,7 +727,7 @@ internal struct FfiTweenCompleted
 }
 
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenDebugInfo
 {
@@ -782,7 +791,7 @@ internal struct FfiTransform2D
     public Vec2 Scale;
 }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCamera2D
 {

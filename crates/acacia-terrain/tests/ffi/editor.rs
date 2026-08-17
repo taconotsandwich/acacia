@@ -69,7 +69,7 @@ fn spawn_editor_terrain_at(
     let terrain_entity = world.spawn();
     world.add_component(
         terrain_entity,
-        Terrain {
+        Terrain3D {
             terrain_data: data_handle,
             grid_size: UVec2::new(1, 1),
             tile_world_size: 64.0,
@@ -209,7 +209,7 @@ fn paint_modifies_splatmap() {
     // reports a non-zero layer count.
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
     let terrain = world
-        .get_component::<Terrain>(terrain_entity)
+        .get_component::<Terrain3D>(terrain_entity)
         .cloned()
         .unwrap();
     let mut data = (*terrain.terrain_data.get().unwrap()).clone();

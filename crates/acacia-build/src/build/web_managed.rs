@@ -65,7 +65,12 @@ pub(super) fn build_web_csharp_project(
 
     clean_browser_wasm_publish_cache(&ctx.project_dir, csproj, configuration)?;
 
-    let publish_output = std::process::Command::new("dotnet")
+    let dotnet = super::dotnet_sdk()?;
+    dotnet.ensure_wasm_tools().map_err(|error| {
+        CliError::Other(format!("prepare pinned .NET wasm-tools workload: {error}"))
+    })?;
+    let publish_output = dotnet
+        .command_in(&ctx.project_dir)
         .arg("publish")
         .arg(csproj)
         .arg("-c")
@@ -136,14 +141,17 @@ pub(super) fn build_browser_engine_dll(
     ctx: &BuildContext,
     configuration: &str,
 ) -> Result<PathBuf, CliError> {
-    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let workspace = workspace_root();
+    let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-browser");
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir)?;
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let output = std::process::Command::new("dotnet")
+    let dotnet = super::dotnet_sdk()?;
+    let output = dotnet
+        .command_in(&workspace)
         .arg("build")
         .arg(&csproj)
         .arg("-c")

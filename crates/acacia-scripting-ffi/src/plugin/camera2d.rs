@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_scripting_core::ffi::camera_2d::{
-    install_camera2d_projection_adapters, Camera2DProjectionError,
+    install_camera2d_projection_adapters, CameraProjectionError2D,
 };
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::StatusCode;
@@ -15,12 +15,12 @@ pub(super) fn install_projection_adapters() {
 fn camera2d_context(
     world: &World,
     entity: Entity,
-) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), Camera2DProjectionError> {
+) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), CameraProjectionError2D> {
     let camera = world
         .get_component::<Camera2D>(entity)
         .copied()
         .ok_or_else(|| {
-            Camera2DProjectionError::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
+            CameraProjectionError2D::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
         })?;
     let position = world
         .get_component::<GlobalTransform2D>(entity)
@@ -47,7 +47,7 @@ fn camera2d_screen_to_world(
     world: &World,
     entity: Entity,
     screen_point: FfiVec2,
-) -> Result<FfiVec2, Camera2DProjectionError> {
+) -> Result<FfiVec2, CameraProjectionError2D> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
     let result = acacia_render2d::screen_to_world(
         &camera,
@@ -66,7 +66,7 @@ fn camera2d_world_to_screen(
     world: &World,
     entity: Entity,
     world_point: FfiVec2,
-) -> Result<FfiVec2, Camera2DProjectionError> {
+) -> Result<FfiVec2, CameraProjectionError2D> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
     let result = acacia_render2d::world_to_screen(
         &camera,

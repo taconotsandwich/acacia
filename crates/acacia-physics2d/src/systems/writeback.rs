@@ -10,7 +10,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
-use crate::components::{BodyType, PrevGlobalTransform2D, Rigidbody2D};
+use crate::components::{BodyType2D, PrevGlobalTransform2D, Rigidbody2D};
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
 
 /// One entity's writeback payload: its post-step global / local transforms plus
@@ -53,7 +53,7 @@ pub fn physics_writeback_2d(
     mut commands: Commands,
 ) {
     for (entity, rb, transform, global_transform, maybe_prev, maybe_parent) in query.iter_mut() {
-        if rb.body_type == BodyType::Static {
+        if rb.body_type == BodyType2D::Static {
             continue;
         }
         let Some(w) = worlds.get(rb.world) else {
@@ -213,7 +213,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                 Some(r) => *r,
                 None => continue,
             };
-            if rb.body_type == BodyType::Static {
+            if rb.body_type == BodyType2D::Static {
                 continue;
             }
             let Some(w) = worlds.get(rb.world) else {

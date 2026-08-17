@@ -12,19 +12,19 @@ mod new_project;
 mod thumbnails;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-render3d"
+    feature = "editor-package-acacia-rendering3d"
 ))]
 mod viewport;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
-    not(feature = "editor-package-acacia-render3d")
+    not(feature = "editor-package-acacia-rendering3d")
 ))]
 mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod viewport_contract;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-render3d"
+    feature = "editor-package-acacia-rendering3d"
 ))]
 mod viewport_world;
 

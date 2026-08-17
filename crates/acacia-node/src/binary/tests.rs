@@ -33,7 +33,7 @@ mod tests {
                     #[cfg(not(feature = "dimension-3d"))]
                     dimension: Some("general".to_string()),
                     #[cfg(feature = "dimension-3d")]
-                    transform_3d: Some(Transform3DData {
+                    transform_3d: Some(TransformData3D {
                         position: [1.0, 2.0, 3.0],
                         rotation: [0.0, 0.0, 0.0, 1.0],
                         scale: [1.0, 1.0, 1.0],
@@ -56,7 +56,7 @@ mod tests {
                     #[cfg(not(feature = "dimension-3d"))]
                     dimension: Some("general".to_string()),
                     #[cfg(feature = "dimension-3d")]
-                    transform_3d: Some(Transform3DData::default()),
+                    transform_3d: Some(TransformData3D::default()),
                     #[cfg(feature = "dimension-2d")]
                     transform_2d: None,
                     components: acacia_binary::Table::new(),
@@ -273,7 +273,7 @@ mod tests {
                 #[cfg(not(feature = "dimension-3d"))]
                 dimension: Some("general".to_string()),
                 #[cfg(feature = "dimension-3d")]
-                transform_3d: Some(Transform3DData::default()),
+                transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
@@ -315,7 +315,7 @@ mod tests {
                 #[cfg(not(feature = "dimension-3d"))]
                 dimension: Some("general".to_string()),
                 #[cfg(feature = "dimension-3d")]
-                transform_3d: Some(Transform3DData::default()),
+                transform_3d: Some(TransformData3D::default()),
                 #[cfg(feature = "dimension-2d")]
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
@@ -351,7 +351,7 @@ mod tests {
                 #[cfg(feature = "dimension-3d")]
                 transform_3d: None,
                 #[cfg(feature = "dimension-2d")]
-                transform_2d: Some(Transform2DData {
+                transform_2d: Some(TransformData2D {
                     position: [12.0, -4.0],
                     rotation: 0.5,
                     scale: [2.0, 3.0],
@@ -387,13 +387,13 @@ mod tests {
                 parent: None,
                 dimension: Some("3d".to_string()),
                 #[cfg(feature = "dimension-3d")]
-                transform_3d: Some(Transform3DData {
+                transform_3d: Some(TransformData3D {
                     position: [1.0, 0.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
                 }),
                 #[cfg(feature = "dimension-2d")]
-                transform_2d: Some(Transform2DData::default()),
+                transform_2d: Some(TransformData2D::default()),
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),
                 refs: SerializedReferenceTable::new(),
@@ -503,7 +503,7 @@ mod tests {
     #[test]
     fn transform_3d_node_preserves_dimension() {
         let mut tree = single_root_tree("3d");
-        tree.nodes[0].transform_3d = Some(Transform3DData::default());
+        tree.nodes[0].transform_3d = Some(TransformData3D::default());
         assert_dimension_round_trips(tree, "3d");
     }
 
@@ -511,7 +511,7 @@ mod tests {
     #[test]
     fn transform_2d_node_preserves_dimension() {
         let mut tree = single_root_tree("2d");
-        tree.nodes[0].transform_2d = Some(Transform2DData::default());
+        tree.nodes[0].transform_2d = Some(TransformData2D::default());
         assert_dimension_round_trips(tree, "2d");
     }
 
@@ -532,7 +532,7 @@ mod tests {
             parent: Some(root_id),
             dimension: Some("3d".to_string()),
             #[cfg(feature = "dimension-3d")]
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             #[cfg(feature = "dimension-2d")]
             transform_2d: None,
             components: acacia_binary::Table::new(),

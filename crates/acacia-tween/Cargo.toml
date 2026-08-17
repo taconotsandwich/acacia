@@ -10,7 +10,7 @@ dimension-2d = ["acacia-ecs/dimension-2d", "acacia-scripting-core?/dimension-2d"
 dimension-3d = ["acacia-ecs/dimension-3d", "acacia-scripting-core?/dimension-3d"]
 profiler = ["dep:acacia-profiler"]
 # The tween domain's C ABI for the managed bridge. Off for the plain rlib
-# consumers; acacia-runtime turns it on with the acacia-camera package so the
+# consumers; acacia-runtime turns it on with the acacia-tween package so the
 # exports reach the program image the managed side resolves `acacia_ffi`
 # against.
 ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]

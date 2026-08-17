@@ -4,15 +4,13 @@ use acacia_app::App;
 use acacia_editor_play::PlayError;
 #[cfg(feature = "editor-package-acacia-compute")]
 use acacia_gpu::GpuComputePlugin;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::Physics3DPlugin;
-use acacia_project::manifest::{
-    load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
-};
-#[cfg(feature = "editor-package-acacia-render")]
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+use acacia_project::manifest::{load_persistence_settings, ManifestError, ProjectManifest};
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 
@@ -42,8 +40,8 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
         ))
     })?;
     let _ = &packages;
-    #[cfg(feature = "editor-package-acacia-render")]
-    if packages.contains("acacia-render") {
+    #[cfg(feature = "editor-package-acacia-rendering")]
+    if packages.contains("acacia-rendering") {
         #[cfg(test)]
         _app.add_resource(acacia_gpu::test_helpers::gpu_test_graphics_config());
         // An authored manifest that demands the software rasterizer overrides
@@ -70,42 +68,42 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
             PlayError::backend(format!("failed to initialize play-mode graphics: {err}"))
         })?;
     }
-    // The 3D counterpart of the `acacia-render2d` branch below: register the 3D
+    // The 3D counterpart of the `acacia-rendering2d` branch below: register the 3D
     // components and their `.node` descriptors so an authored Camera3D or
     // DirectionalLight3D survives canonicalization instead of being dropped.
-    // `Render3DPlugin` is data-only -- its PreRender systems early-return
+    // `RenderPlugin3D` is data-only -- its PreRender systems early-return
     // without a GPU device, so the physics and scripting backends can install it.
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    if packages.contains("acacia-render3d") {
-        _app.add_plugin(acacia_render3d::Render3DPlugin);
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    if packages.contains("acacia-rendering3d") {
+        _app.add_plugin(acacia_render3d::RenderPlugin3D);
     }
     #[cfg(feature = "editor-package-acacia-compute")]
     if packages.contains("acacia-compute") {
         _app.add_plugin(GpuComputePlugin);
     }
     // Per-dimension registration: a project that selects only the 3D physics
-    // package gets `Physics3DPlugin`, and a 2D-only selection gets only
-    // `Physics2DPlugin` (added below). The plugins themselves guard against a
+    // package gets `PhysicsPlugin3D`, and a 2D-only selection gets only
+    // `PhysicsPlugin2D` (added below). The plugins themselves guard against a
     // duplicate `build` when `build_physics_app` already added the base stack,
     // so a repeat add here is a no-op rather than a double physics step.
     #[cfg(feature = "editor-package-acacia-physics3d")]
     if packages.contains("acacia-physics3d") {
-        _app.add_plugin(Physics3DPlugin);
+        _app.add_plugin(PhysicsPlugin3D);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        not(feature = "editor-package-acacia-render3d")
+        not(feature = "editor-package-acacia-rendering3d")
     ))]
     if packages.contains("acacia-animation3d") {
         _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
     }
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-render3d"
+        feature = "editor-package-acacia-rendering3d"
     ))]
     if packages.contains("acacia-animation3d") {
-        if packages.contains("acacia-render3d") {
-            _app.add_plugin(acacia_animation3d::AnimationPlugin);
+        if packages.contains("acacia-rendering3d") {
+            _app.add_plugin(acacia_animation3d::AnimationPlugin3D);
         } else {
             _app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
         }
@@ -114,32 +112,22 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     if packages.contains("acacia-audio") {
         _app.add_plugin(acacia_audio::AudioPlugin::without_output());
     }
-    #[cfg(feature = "editor-package-acacia-camera")]
-    if packages.contains("acacia-camera") {
+    #[cfg(feature = "editor-package-acacia-tweening")]
+    if packages.contains("acacia-tweening") {
         _app.add_plugin(acacia_tween::TweenPlugin::default());
     }
     #[cfg(feature = "editor-package-acacia-ui")]
     if packages.contains("acacia-ui") {
         _app.add_plugin(acacia_ui::UiPlugin);
     }
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    if packages.contains("acacia-render2d") {
-        let rendering_2d = load_rendering_2d_settings(project_root).map_err(|err| {
-            PlayError::backend(format!(
-                "failed to load 2D rendering settings for play mode: {err}"
-            ))
-        })?;
-        if let Some(angle) = rendering_2d.isometric_angle {
-            _app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
-                angle,
-            ));
-        }
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    if packages.contains("acacia-rendering2d") {
         _app.add_plugin(acacia_render2d::SpritePlugin);
-        _app.add_plugin(acacia_animation2d::Animation2DPlugin);
+        _app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     }
     #[cfg(feature = "editor-package-acacia-physics2d")]
     if packages.contains("acacia-physics2d") {
-        _app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
+        _app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     if packages.contains("acacia-tilemap") {
@@ -188,8 +176,8 @@ pub(super) fn configure_play_persistence(
         ))
     })?;
     let _ = (&manifest, &packages, user_paths);
-    #[cfg(feature = "editor-package-acacia-storage")]
-    if packages.contains("acacia-storage") {
+    #[cfg(feature = "editor-package-acacia-persistence")]
+    if packages.contains("acacia-persistence") {
         let user_paths = match user_paths {
             Some(paths) => paths.clone(),
             None => AcaciaPaths::discover().map_err(|err| {

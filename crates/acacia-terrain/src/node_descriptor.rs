@@ -1,11 +1,11 @@
-//! Derived `NodeComponentDescriptor` registration for [`Terrain`] and
+//! Derived `NodeComponentDescriptor` registration for [`Terrain3D`] and
 //! [`TerrainStreamingSource`].
 //!
 //! Value representation (mirrors the spec's the design notes §10 node-file
 //! example):
 //!
 //! ```toml
-//! [node.components.Terrain]
+//! [node.components.Terrain3D]
 //! TerrainData = "00000000-0000-0000-0000-000000000000"
 //! GridSizeX = 2
 //! GridSizeY = 2
@@ -16,7 +16,7 @@
 //! ClipmapBaseResolution = 64
 //! CollisionResolution = 0
 //!
-//! [node.components.Terrain.Streaming]
+//! [node.components.Terrain3D.Streaming]
 //! LoadDistance = 1000.0
 //! HysteresisMargin = 128.0
 //! MemoryBudgetMb = 512
@@ -24,7 +24,7 @@
 //! ```
 //!
 //! `TerrainData` is an asset reference serialised as a UUID string. All
-//! other fields mirror the corresponding `Terrain` ECS component field,
+//! other fields mirror the corresponding `Terrain3D` ECS component field,
 //! with scalar `glam` vectors split per axis per the project convention
 //! used by `sprite_renderer_serde.rs`. The nested `[Streaming]` table
 //! holds the [`StreamingConfig`] sub-fields.
@@ -35,7 +35,7 @@
 //! mirror the values stored on the referenced `[terrain]` asset header
 //! and must be supplied here for the streaming + clipmap math to run
 //! before the asset finishes loading — the descriptor caches them on
-//! the [`Terrain`] component the same way [`crate::plugin::TerrainPlugin`]
+//! the [`Terrain3D`] component the same way [`crate::plugin::TerrainPlugin`]
 //! tests do when spawning by hand.
 
 use std::sync::Arc;
@@ -50,7 +50,7 @@ use acacia_node::{
 };
 use glam::{UVec2, Vec2};
 
-use crate::components::{StreamingConfig, Terrain, TerrainStreamingSource};
+use crate::components::{StreamingConfig, Terrain3D, TerrainStreamingSource};
 use crate::data::TerrainData;
 
 /// The two authored scalar keys that cache a terrain's tile-grid dimensions.
@@ -211,7 +211,7 @@ impl DescriptorFieldGroup for StreamingConfigTable {
     }
 }
 
-/// Register the [`Terrain`] and [`TerrainStreamingSource`] components with the
+/// Register the [`Terrain3D`] and [`TerrainStreamingSource`] components with the
 /// given [`NodeComponentRegistry`].
 ///
 /// Both registrations are generated from their component field lists. Calling
@@ -221,7 +221,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(TerrainStreamingSource::node_component_registration());
 
     let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
-        let mut terrain = Terrain::decode_component(value)?;
+        let mut terrain = Terrain3D::decode_component(value)?;
 
         // Server resolution starts the asset and its transitive dependencies at node
         // activation; the decoded handle remains the fallback for serverless test fixtures.
@@ -235,14 +235,15 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         Ok(())
     });
     let registration = NodeComponentDescriptor::with_component_descriptor(
-        Terrain::COMPONENT_NAME,
-        Terrain::component_descriptor(),
-        ComponentTypeId::of::<Terrain>(),
+        Terrain3D::COMPONENT_NAME,
+        Terrain3D::component_descriptor(),
+        ComponentTypeId::of::<Terrain3D>(),
         deserialize_fn,
         Vec::new(),
     );
     #[cfg(any(feature = "authoring", test))]
-    let registration = acacia_node::node_component::with_authoring_codecs::<Terrain>(registration);
+    let registration =
+        acacia_node::node_component::with_authoring_codecs::<Terrain3D>(registration);
     registry.register_custom(registration);
 }
 

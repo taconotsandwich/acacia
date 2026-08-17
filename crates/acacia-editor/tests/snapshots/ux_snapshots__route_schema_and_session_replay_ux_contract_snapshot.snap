@@ -506,7 +506,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [
-        "acacia-render3d"
+        "acacia-rendering3d"
       ],
       "result": "list of { position: [x,y,z], irradiance: [r,g,b] }",
       "surfaces": [
@@ -530,7 +530,7 @@ expression: value
       "kind": "query",
       "refresh": [],
       "requirements": [
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "string: the generated WGSL fragment shader",
       "surfaces": [
@@ -1084,7 +1084,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-render3d"
+        "acacia-rendering3d"
       ],
       "result": "string AssetId",
       "surfaces": [
@@ -1111,7 +1111,7 @@ expression: value
       ],
       "requirements": [
         "open-project",
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "string AssetId",
       "surfaces": [
@@ -2100,7 +2100,7 @@ expression: value
         {
           "name": "options",
           "required": true,
-          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
+          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform3D, dimension: \"general\" | \"2d\" | \"3d\" }"
         }
       ],
       "kind": "command+value",
@@ -2301,7 +2301,7 @@ expression: value
       "requirements": [
         "active-world"
       ],
-      "result": "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+      "result": "object EditorTransform3D { position: vec3, rotation: quat, scale: vec3 }",
       "surfaces": [
         "host"
       ]
@@ -3074,7 +3074,7 @@ expression: value
       ],
       "requirements": [
         "acacia-graph",
-        "acacia-render"
+        "acacia-rendering"
       ],
       "result": "object: { assetId, snapshot }",
       "surfaces": [

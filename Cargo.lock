@@ -22,28 +22,50 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 name = "acacia"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation2d",
+ "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-behavior",
+ "acacia-cloth",
+ "acacia-collections",
  "acacia-core",
  "acacia-ecs",
+ "acacia-gpu",
+ "acacia-graph-view-ui",
+ "acacia-http",
+ "acacia-image",
  "acacia-input",
  "acacia-light2d",
  "acacia-light3d",
+ "acacia-line",
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
+ "acacia-net",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
  "acacia-physics3d",
  "acacia-physics3d-rapier",
+ "acacia-post",
  "acacia-render",
  "acacia-render2d",
  "acacia-render3d",
+ "acacia-shader",
+ "acacia-storage",
+ "acacia-terrain",
  "acacia-tilemap",
+ "acacia-tween",
+ "acacia-ui",
  "acacia-vfx",
+ "acacia-video",
  "acacia-window",
+ "acacia-winit",
  "glam 0.30.10",
  "uuid",
 ]
@@ -68,7 +90,7 @@ dependencies = [
  "acacia-input",
  "acacia-loader",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-net",
  "acacia-node",
  "acacia-paths",
@@ -85,6 +107,7 @@ dependencies = [
  "acacia-window",
  "base64 0.23.1",
  "cucumber",
+ "flate2",
  "futures",
  "glam 0.30.10",
  "goblin",
@@ -284,6 +307,7 @@ dependencies = [
 name = "acacia-bindgen"
 version = "0.1.0"
 dependencies = [
+ "acacia-editor-protocol",
  "insta",
  "serde",
  "thiserror 2.0.19",
@@ -311,7 +335,9 @@ dependencies = [
  "acacia-light2d",
  "acacia-light3d",
  "acacia-loader",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
@@ -470,6 +496,8 @@ name = "acacia-dev-bundle"
 version = "0.1.0"
 dependencies = [
  "acacia-engine-packages",
+ "acacia-scripting-build",
+ "acacia-scripting-core",
  "clap",
  "serde_json",
  "tempfile",
@@ -537,6 +565,7 @@ dependencies = [
  "acacia-paths",
  "acacia-pkg",
  "acacia-project",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-video",
@@ -587,7 +616,8 @@ dependencies = [
  "acacia-cloth",
  "acacia-engine-packages",
  "acacia-light2d",
- "acacia-navigation",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics2d-rapier",
@@ -658,7 +688,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-node",
  "acacia-paths",
  "acacia-physics2d",
@@ -728,7 +758,9 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-paths",
  "acacia-physics2d",
@@ -743,6 +775,7 @@ dependencies = [
  "acacia-rhi-wgpu",
  "acacia-runtime",
  "acacia-script-cs",
+ "acacia-scripting-build",
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-tilemap",
@@ -1258,30 +1291,64 @@ dependencies = [
 ]
 
 [[package]]
-name = "acacia-navigation"
+name = "acacia-navigation-core"
 version = "0.1.0"
 dependencies = [
- "acacia-api-desc",
  "acacia-app",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
- "acacia-node",
  "acacia-scripting-core",
  "bitflags 2.13.1",
  "criterion",
  "flume",
  "glam 0.30.10",
  "hashbrown 0.17.1",
- "insta",
  "proptest",
  "serde",
- "serde_json",
- "smallvec",
  "tempfile",
  "thiserror 2.0.19",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-navigation2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-navigation-core",
+ "acacia-navigation3d",
+ "acacia-node",
+ "acacia-scripting-core",
+ "glam 0.30.10",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "tracing",
+]
+
+[[package]]
+name = "acacia-navigation3d"
+version = "0.1.0"
+dependencies = [
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-navigation-core",
+ "acacia-node",
+ "glam 0.30.10",
+ "insta",
+ "serde",
+ "serde_json",
+ "smallvec",
  "tracing",
  "uuid",
 ]
@@ -1531,6 +1598,7 @@ dependencies = [
  "acacia-dylib",
  "acacia-engine-packages",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.19",
  "toml 0.8.23",
@@ -1706,7 +1774,7 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
  "acacia-net",
  "acacia-node",
  "acacia-physics2d",
@@ -1719,6 +1787,7 @@ dependencies = [
  "acacia-render3d",
  "acacia-script-cs",
  "acacia-script-rs",
+ "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-storage",
@@ -1798,11 +1867,19 @@ dependencies = [
 name = "acacia-scripting-build"
 version = "0.1.0"
 dependencies = [
+ "acacia-paths",
+ "acacia-scripting-core",
  "clap",
+ "flate2",
  "serde",
  "serde_json",
+ "sha2",
+ "tar",
  "tempfile",
  "thiserror 2.0.19",
+ "toml 0.8.23",
+ "ureq",
+ "zip",
 ]
 
 [[package]]
@@ -1853,7 +1930,9 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",
- "acacia-navigation",
+ "acacia-navigation-core",
+ "acacia-navigation2d",
+ "acacia-navigation3d",
  "acacia-node",
  "acacia-physics2d",
  "acacia-physics3d",
@@ -4696,6 +4775,7 @@ checksum = "843fba2746e448b37e26a819579957415c8cef339bf08564fe8b7ddbd959573c"
 dependencies = [
  "crc32fast",
  "miniz_oxide",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -10816,6 +10896,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "typed-path"
+version = "0.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e28f89b80c87b8fb0cf04ab448d5dd0dd0ade2f8891bae878de66a75a28600e"
+
+[[package]]
 name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -12604,10 +12690,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "zip"
+version = "8.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2d04a6b5381502aa6087c94c669499eb1602eb9c5e8198e534de571f7154809b"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "indexmap",
+ "memchr",
+ "typed-path",
+ "zopfli",
+]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "34b31d188d9d685a4f9c7b46d6e36631b07058d2cfe190267adce54dc230bf12"
+
+[[package]]
 name = "zmij"
 version = "1.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa"
+
+[[package]]
+name = "zopfli"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f05cd8797d63865425ff89b5c4a48804f35ba0ce8d125800027ad6017d2b5249"
+dependencies = [
+ "bumpalo",
+ "crc32fast",
+ "log",
+ "simd-adler32",
+]
 
 [[package]]
 name = "zstd"

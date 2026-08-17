@@ -56,6 +56,7 @@ pub struct RenderGraph {
     pub(crate) viewport_y: u32,
     pub(crate) viewport_width: u32,
     pub(crate) viewport_height: u32,
+    pub(crate) native_output_rect: (u32, u32, u32, u32),
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<Color>,
     pub(crate) clear_depth: bool,
@@ -79,6 +80,7 @@ impl RenderGraph {
             viewport_y: 0,
             viewport_width,
             viewport_height,
+            native_output_rect: (0, 0, viewport_width, viewport_height),
             sample_count: 1,
             color_clear: Some(Color::BLACK),
             clear_depth: true,
@@ -206,6 +208,10 @@ impl RenderGraph {
         self.viewport_height = height.max(1);
     }
 
+    pub fn set_native_output_rect(&mut self, x: u32, y: u32, width: u32, height: u32) {
+        self.native_output_rect = (x, y, width.max(1), height.max(1));
+    }
+
     /// Configure the render-pass sample count for graph-managed attachments.
     pub fn set_sample_count(&mut self, sample_count: u32) {
         assert!(
@@ -228,6 +234,10 @@ impl RenderGraph {
             self.viewport_width,
             self.viewport_height,
         )
+    }
+
+    pub fn native_output_rect(&self) -> (u32, u32, u32, u32) {
+        self.native_output_rect
     }
 
     /// Current viewport x origin in pixels.

@@ -1,0 +1,388 @@
+use std::ffi::OsString;
+use std::fs::OpenOptions;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use acacia_paths::{AcaciaPathError, AcaciaPaths};
+
+#[path = "dotnet_sdk/archive.rs"]
+mod archive;
+#[path = "dotnet_sdk/download.rs"]
+mod download;
+#[path = "dotnet_sdk/install.rs"]
+mod install;
+#[path = "dotnet_sdk/manifest.rs"]
+mod manifest;
+#[path = "dotnet_sdk/workload.rs"]
+mod workload;
+
+#[cfg(test)]
+#[path = "dotnet_sdk/tests.rs"]
+mod tests;
+
+const TOOLCHAIN_CACHE_COMPONENTS: [&str; 2] = ["toolchains", "dotnet"];
+const MAX_COMMAND_OUTPUT_BYTES: usize = 64 * 1024;
+static NEXT_ATOMIC_FILE: AtomicU64 = AtomicU64::new(1);
+
+#[derive(Debug, thiserror::Error)]
+pub enum DotnetSdkError {
+    #[error(transparent)]
+    Paths(#[from] AcaciaPathError),
+    #[error("unsupported .NET SDK host {os}/{arch}")]
+    UnsupportedHost { os: String, arch: String },
+    #[error("invalid embedded .NET SDK manifest: {0}")]
+    Manifest(String),
+    #[error(".NET SDK download from {url} failed: {detail}")]
+    Network { url: String, detail: String },
+    #[error(".NET SDK download from {url} returned HTTP {status}")]
+    HttpStatus { url: String, status: u16 },
+    #[error(".NET SDK download exceeded the {limit_bytes}-byte limit")]
+    DownloadTooLarge { limit_bytes: u64 },
+    #[error(".NET SDK archive SHA-512 mismatch: expected {expected}, found {actual}")]
+    ChecksumMismatch { expected: String, actual: String },
+    #[error("invalid .NET SDK archive: {0}")]
+    Archive(String),
+    #[error("invalid provisioned .NET SDK: {0}")]
+    InvalidInstall(String),
+    #[error("installing the pinned wasm-tools workload failed with {status}: {detail}")]
+    WorkloadFailed { status: String, detail: String },
+    #[error("{operation} at {path}: {source}")]
+    Io {
+        operation: &'static str,
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+impl DotnetSdkError {
+    pub(crate) fn io(
+        operation: &'static str,
+        path: impl Into<PathBuf>,
+        source: std::io::Error,
+    ) -> Self {
+        Self::Io {
+            operation,
+            path: path.into(),
+            source,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DotnetSdk {
+    root: PathBuf,
+    executable: PathBuf,
+    version: String,
+    host: String,
+    cli_home: PathBuf,
+}
+
+impl DotnetSdk {
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn executable(&self) -> &Path {
+        &self.executable
+    }
+
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
+    pub fn host(&self) -> &str {
+        &self.host
+    }
+
+    pub fn cli_home(&self) -> &Path {
+        &self.cli_home
+    }
+
+    pub fn hostfxr_path(&self) -> Result<PathBuf, DotnetSdkError> {
+        install::hostfxr_path(&self.root, &self.host)
+    }
+
+    pub fn write_hostfxr_marker(&self, runtime_config: &Path) -> Result<PathBuf, DotnetSdkError> {
+        if !runtime_config.is_file() {
+            return Err(DotnetSdkError::InvalidInstall(format!(
+                "runtime config does not exist: {}",
+                runtime_config.display()
+            )));
+        }
+        let directory = runtime_config.parent().ok_or_else(|| {
+            DotnetSdkError::InvalidInstall(format!(
+                "runtime config has no parent: {}",
+                runtime_config.display()
+            ))
+        })?;
+        let marker_path = directory.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE);
+        let hostfxr = self.hostfxr_path()?;
+        let mut marker_bytes = hostfxr
+            .to_str()
+            .ok_or_else(|| {
+                DotnetSdkError::InvalidInstall(format!(
+                    "private hostfxr path is not UTF-8: {}",
+                    hostfxr.display()
+                ))
+            })?
+            .as_bytes()
+            .to_vec();
+        marker_bytes.push(b'\n');
+        if marker_path.is_file()
+            && std::fs::read(&marker_path).ok().as_deref() == Some(marker_bytes.as_slice())
+        {
+            return Ok(marker_path);
+        }
+        write_file_atomically(&marker_path, &marker_bytes, ".acacia-hostfxr-marker")?;
+        Ok(marker_path)
+    }
+
+    pub fn command_in(&self, working_directory: &Path) -> Command {
+        let mut command = Command::new(&self.executable);
+        self.configure_child(&mut command);
+        command.current_dir(working_directory);
+        command
+    }
+
+    pub fn ensure_wasm_tools(&self) -> Result<(), DotnetSdkError> {
+        workload::ensure_wasm_tools(self)
+    }
+
+    fn configure_child<'a>(&self, command: &'a mut Command) -> &'a mut Command {
+        command
+            .env("DOTNET_ROOT", &self.root)
+            .env("DOTNET_HOST_PATH", &self.executable)
+            .env("DOTNET_MULTILEVEL_LOOKUP", "0")
+            .env("DOTNET_CLI_HOME", &self.cli_home)
+            .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+            .env("DOTNET_NOLOGO", "1")
+            .env("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1")
+            .env("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH", "0")
+            .env("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE", "1")
+            .env_remove("DOTNET_ROOT_X64")
+            .env_remove("DOTNET_ROOT_X86")
+            .env_remove("DOTNET_ROOT_ARM64")
+            .env_remove("DOTNET_ROOT(x86)")
+            .env_remove("MSBuildSDKsPath")
+            .env_remove("DOTNET_MSBUILD_SDK_RESOLVER_CLI_DIR")
+            .env("PATH", root_first_path(&self.root));
+        command
+    }
+
+    pub(crate) fn from_install(
+        root: PathBuf,
+        executable: PathBuf,
+        version: String,
+        host: String,
+        cli_home: PathBuf,
+    ) -> Self {
+        Self {
+            root,
+            executable,
+            version,
+            host,
+            cli_home,
+        }
+    }
+}
+
+pub fn pinned_dotnet_version() -> &'static str {
+    manifest::pinned_version()
+}
+
+pub fn pinned_global_json() -> &'static str {
+    manifest::pinned_global_json()
+}
+
+pub fn ensure_pinned_dotnet_sdk() -> Result<DotnetSdk, DotnetSdkError> {
+    #[cfg(feature = "dotnet-sdk-acceptance")]
+    if let Some(request) = manifest::acceptance_request()? {
+        let resolved = manifest::load_acceptance(&request.spec_path)?;
+        return install::ensure(&request.cache_root, resolved);
+    }
+
+    let host = manifest::Host::detect()?;
+    let resolved = manifest::load_embedded(host)?;
+    let paths = AcaciaPaths::discover()?;
+    let cache_root = TOOLCHAIN_CACHE_COMPONENTS
+        .iter()
+        .fold(paths.cache_dir().to_path_buf(), |root, component| {
+            root.join(component)
+        });
+    install::ensure(&cache_root, resolved)
+}
+
+fn root_first_path(root: &Path) -> OsString {
+    let mut paths = vec![root.to_path_buf()];
+    if let Some(inherited) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&inherited));
+    }
+    std::env::join_paths(paths).unwrap_or_else(|_| root.as_os_str().to_os_string())
+}
+
+pub(crate) struct BoundedOutput {
+    pub(crate) status: ExitStatus,
+    pub(crate) stdout: Vec<u8>,
+    pub(crate) stderr: Vec<u8>,
+    pub(crate) truncated: bool,
+}
+
+pub(crate) fn run_bounded(command: &mut Command) -> std::io::Result<BoundedOutput> {
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| std::io::Error::other("child stdout was not piped"))?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| std::io::Error::other("child stderr was not piped"))?;
+    let stdout_reader = std::thread::spawn(move || read_bounded(stdout));
+    let stderr_reader = std::thread::spawn(move || read_bounded(stderr));
+    let status = child.wait()?;
+    let (stdout, stdout_truncated) = stdout_reader
+        .join()
+        .map_err(|_| std::io::Error::other("stdout reader panicked"))??;
+    let (stderr, stderr_truncated) = stderr_reader
+        .join()
+        .map_err(|_| std::io::Error::other("stderr reader panicked"))??;
+    Ok(BoundedOutput {
+        status,
+        stdout,
+        stderr,
+        truncated: stdout_truncated || stderr_truncated,
+    })
+}
+
+fn read_bounded(mut reader: impl Read) -> std::io::Result<(Vec<u8>, bool)> {
+    let mut retained = Vec::new();
+    let mut truncated = false;
+    let mut chunk = [0_u8; 8 * 1024];
+    loop {
+        let count = reader.read(&mut chunk)?;
+        if count == 0 {
+            break;
+        }
+        let available = MAX_COMMAND_OUTPUT_BYTES.saturating_sub(retained.len());
+        let keep = available.min(count);
+        retained.extend_from_slice(&chunk[..keep]);
+        truncated |= keep != count;
+    }
+    Ok((retained, truncated))
+}
+
+pub(crate) fn write_file_atomically(
+    path: &Path,
+    bytes: &[u8],
+    temporary_stem: &str,
+) -> Result<(), DotnetSdkError> {
+    let directory = path.parent().ok_or_else(|| {
+        DotnetSdkError::InvalidInstall(format!("atomic file has no parent: {}", path.display()))
+    })?;
+    let (temporary_path, mut temporary) = (0..64)
+        .find_map(|_| {
+            let sequence = NEXT_ATOMIC_FILE.fetch_add(1, Ordering::Relaxed);
+            let temporary_path = directory.join(format!(
+                "{temporary_stem}-{}-{sequence}.tmp",
+                std::process::id()
+            ));
+            match OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary_path)
+            {
+                Ok(file) => Some(Ok((temporary_path, file))),
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => None,
+                Err(error) => Some(Err(DotnetSdkError::io(
+                    "create temporary private SDK metadata",
+                    temporary_path,
+                    error,
+                ))),
+            }
+        })
+        .transpose()?
+        .ok_or_else(|| {
+            DotnetSdkError::InvalidInstall(
+                "could not allocate temporary private SDK metadata".to_owned(),
+            )
+        })?;
+    let write_result = temporary
+        .write_all(bytes)
+        .and_then(|()| temporary.sync_all());
+    drop(temporary);
+    if let Err(source) = write_result {
+        let _ = std::fs::remove_file(&temporary_path);
+        return Err(DotnetSdkError::io(
+            "write temporary private SDK metadata",
+            temporary_path,
+            source,
+        ));
+    }
+    if let Err(source) = replace_file(&temporary_path, path) {
+        let _ = std::fs::remove_file(&temporary_path);
+        return Err(DotnetSdkError::io(
+            "publish private SDK metadata atomically",
+            path,
+            source,
+        ));
+    }
+    sync_directory(directory).map_err(|source| {
+        DotnetSdkError::io("sync private SDK metadata directory", directory, source)
+    })
+}
+
+#[cfg(not(windows))]
+fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
+    std::fs::rename(source, destination)
+}
+
+#[cfg(windows)]
+fn replace_file(source: &Path, destination: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+
+    const MOVE_FILE_REPLACE_EXISTING: u32 = 0x1;
+    const MOVE_FILE_WRITE_THROUGH: u32 = 0x8;
+    #[link(name = "Kernel32")]
+    extern "system" {
+        fn MoveFileExW(existing: *const u16, replacement: *const u16, flags: u32) -> i32;
+    }
+    let existing = source
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect::<Vec<_>>();
+    let replacement = destination
+        .as_os_str()
+        .encode_wide()
+        .chain(Some(0))
+        .collect::<Vec<_>>();
+    // SAFETY: both buffers are live, NUL-terminated UTF-16 paths for the duration of the call.
+    let result = unsafe {
+        MoveFileExW(
+            existing.as_ptr(),
+            replacement.as_ptr(),
+            MOVE_FILE_REPLACE_EXISTING | MOVE_FILE_WRITE_THROUGH,
+        )
+    };
+    if result == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn sync_directory(directory: &Path) -> std::io::Result<()> {
+    std::fs::File::open(directory)?.sync_all()
+}
+
+#[cfg(not(unix))]
+pub(crate) fn sync_directory(_directory: &Path) -> std::io::Result<()> {
+    Ok(())
+}

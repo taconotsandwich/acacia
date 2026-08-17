@@ -8,26 +8,26 @@ use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiVec2};
 
 #[derive(Clone, Copy, Debug)]
-pub struct Camera2DProjectionError {
+pub struct CameraProjectionError2D {
     pub status: StatusCode,
     pub message: &'static str,
 }
 
-impl Camera2DProjectionError {
+impl CameraProjectionError2D {
     pub fn new(status: StatusCode, message: &'static str) -> Self {
         Self { status, message }
     }
 }
 
-pub type Camera2DProjectionFn =
-    fn(&acacia_ecs::World, Entity, FfiVec2) -> Result<FfiVec2, Camera2DProjectionError>;
+pub type CameraProjectionFn2D =
+    fn(&acacia_ecs::World, Entity, FfiVec2) -> Result<FfiVec2, CameraProjectionError2D>;
 
-static CAMERA2D_SCREEN_TO_WORLD: OnceLock<Camera2DProjectionFn> = OnceLock::new();
-static CAMERA2D_WORLD_TO_SCREEN: OnceLock<Camera2DProjectionFn> = OnceLock::new();
+static CAMERA2D_SCREEN_TO_WORLD: OnceLock<CameraProjectionFn2D> = OnceLock::new();
+static CAMERA2D_WORLD_TO_SCREEN: OnceLock<CameraProjectionFn2D> = OnceLock::new();
 
 pub fn install_camera2d_projection_adapters(
-    screen_to_world: Camera2DProjectionFn,
-    world_to_screen: Camera2DProjectionFn,
+    screen_to_world: CameraProjectionFn2D,
+    world_to_screen: CameraProjectionFn2D,
 ) {
     let _ = CAMERA2D_SCREEN_TO_WORLD.set(screen_to_world);
     let _ = CAMERA2D_WORLD_TO_SCREEN.set(world_to_screen);
@@ -37,7 +37,7 @@ fn project_camera2d_point(
     entity: FfiEntity,
     input: *const FfiVec2,
     out: *mut FfiVec2,
-    adapter: Option<Camera2DProjectionFn>,
+    adapter: Option<CameraProjectionFn2D>,
     missing_adapter_message: &'static str,
 ) -> StatusCode {
     if input.is_null() || out.is_null() {

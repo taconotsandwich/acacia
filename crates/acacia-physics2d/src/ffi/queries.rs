@@ -4,7 +4,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiVec2, StatusCode};
 
-use crate::components::World2DId;
+use crate::components::WorldId2D;
 use crate::queries::{
     OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D, QueryTriggerMode2D,
 };
@@ -97,7 +97,7 @@ fn copy_overlap_entities_to_buf(
 fn with_physics_world<R>(world_id: u32, f: impl FnOnce(&World, &PhysicsWorld2D) -> R) -> Option<R> {
     with_world(|world| {
         let worlds = world.get_resource::<PhysicsWorlds2D>()?;
-        let pw = worlds.get(World2DId(world_id))?;
+        let pw = worlds.get(WorldId2D(world_id))?;
         Some(f(world, pw))
     })
     .flatten()

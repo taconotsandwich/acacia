@@ -13,6 +13,9 @@ pub enum CargoFeatureContext {
     EditorManifest,
     EditorRuntime,
     EditorShell,
+    /// The `acacia` facade crate: the Rust-library distribution surface for
+    /// games. Transposes the runtime projection without the C# scripting host.
+    Facade,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +52,7 @@ pub fn cargo_features_for_package(
             CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
             CargoFeatureContext::EditorShell => spec.editor_shell_features,
+            CargoFeatureContext::Facade => spec.facade_features,
         })
         .unwrap_or(&[])
 }
@@ -67,6 +71,7 @@ pub fn cargo_feature_entries_for_package(
             CargoFeatureContext::EditorManifest => spec.editor_manifest_feature_entries,
             CargoFeatureContext::EditorRuntime => spec.editor_runtime_feature_entries,
             CargoFeatureContext::EditorShell => spec.editor_shell_feature_entries,
+            CargoFeatureContext::Facade => spec.facade_feature_entries,
         })
         .unwrap_or(&[])
 }
@@ -102,7 +107,8 @@ pub fn generated_default_cargo_features_for_context(
         ),
         CargoFeatureContext::Runtime
         | CargoFeatureContext::Scripting
-        | CargoFeatureContext::ScriptingFfi => None,
+        | CargoFeatureContext::ScriptingFfi
+        | CargoFeatureContext::Facade => None,
     }
 }
 
@@ -230,10 +236,10 @@ mod tests {
             packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |feature| {
                 matches!(
                     feature,
-                    "editor-package-acacia-render" | "editor-package-acacia-post"
+                    "editor-package-acacia-rendering" | "editor-package-acacia-post"
                 )
             }),
-            vec!["acacia-render", "acacia-post"]
+            vec!["acacia-rendering", "acacia-post"]
         );
         assert!(
             packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorShell, |_| false)

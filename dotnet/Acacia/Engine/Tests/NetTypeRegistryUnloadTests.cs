@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::callback::{require_managed_abi, resolve_callback};
+use super::managed_types;
 use super::CoreClrHost;
 use crate::hosting::runtime::ScriptingError;
 
@@ -15,7 +16,10 @@ impl CoreClrHost {
             .file_stem()
             .and_then(|value| value.to_str())
             .ok_or_else(|| ScriptingError::AssemblyNotFound(assembly.display().to_string()))?;
-        let bootstrap_type = format!("Acacia.Engine.GeneratedRuntimeBootstrap, {assembly_stem}");
+        let bootstrap_type = format!(
+            "{}, {assembly_stem}",
+            managed_types::GENERATED_RUNTIME_BOOTSTRAP
+        );
         require_managed_abi(
             &self.runtime,
             self.host_kind,
@@ -48,13 +52,13 @@ impl CoreClrHost {
             &self.runtime,
             self.host_kind,
             engine_dll,
-            "Acacia.Engine.NativeEntry, Acacia.Engine",
+            managed_types::NATIVE_ENTRY,
             "GetVersion",
         )?;
         let init = resolve_callback::<ManagedInitializeGameplayAssemblyFn>(
             &self.runtime,
             engine_dll,
-            "Acacia.Engine.ReloadBridge, Acacia.Engine",
+            managed_types::RELOAD_BRIDGE,
             "InitializeGameplayAssembly",
         )?;
         let assembly_path = assembly
@@ -77,7 +81,7 @@ impl CoreClrHost {
         let shutdown = resolve_callback::<ManagedShutdownGameplayAssemblyFn>(
             &self.runtime,
             engine_dll,
-            "Acacia.Engine.ReloadBridge, Acacia.Engine",
+            managed_types::RELOAD_BRIDGE,
             "ShutdownGameplayAssembly",
         )?;
         // Safety: The pointer was resolved from an UnmanagedCallersOnly method

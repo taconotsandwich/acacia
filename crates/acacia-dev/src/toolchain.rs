@@ -28,10 +28,6 @@ impl Version {
             patch: parse_component(patch, label, value)?,
         })
     }
-
-    fn feature_band(self) -> u32 {
-        self.patch / 100
-    }
 }
 
 impl fmt::Display for Version {
@@ -85,6 +81,8 @@ struct DotnetSdk {
     version: String,
     #[serde(rename = "rollForward")]
     roll_forward: String,
+    #[serde(rename = "allowPrerelease")]
+    allow_prerelease: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,11 +148,17 @@ impl ToolchainPins {
         let dotnet_file = read_text(&dotnet_path)?;
         let dotnet_config: GlobalJson = serde_json::from_str(&dotnet_file)
             .map_err(|error| format!("parse {}: {error}", dotnet_path.display()))?;
-        if dotnet_config.sdk.roll_forward != "latestPatch" {
+        if dotnet_config.sdk.roll_forward != "disable" {
             return Err(format!(
-                "{} must set sdk.rollForward to `latestPatch`, found `{}`",
+                "{} must set sdk.rollForward to `disable`, found `{}`",
                 dotnet_path.display(),
                 dotnet_config.sdk.roll_forward
+            ));
+        }
+        if dotnet_config.sdk.allow_prerelease {
+            return Err(format!(
+                "{} must set sdk.allowPrerelease to false",
+                dotnet_path.display()
             ));
         }
         let dotnet = Version::parse(&dotnet_config.sdk.version, "global.json SDK version")?;
@@ -182,9 +186,9 @@ pub(crate) fn check(args: Vec<String>) -> Result<(), String> {
 
     let dotnet_output = command_output(&root, OsStr::new("dotnet"), &["--version"])?;
     let active_dotnet = Version::parse(dotnet_output.trim(), "active dotnet SDK version")?;
-    if !satisfies_latest_patch(active_dotnet, pins.dotnet) {
+    if active_dotnet != pins.dotnet {
         return Err(format!(
-            "active dotnet SDK {active_dotnet} does not satisfy global.json latestPatch pin {}",
+            "active dotnet SDK {active_dotnet} does not match global.json exact pin {}",
             pins.dotnet
         ));
     }
@@ -263,13 +267,6 @@ fn parse_rustc_output(output: &str) -> Result<Version, String> {
     Version::parse(version, "active rustc version")
 }
 
-fn satisfies_latest_patch(active: Version, pinned: Version) -> bool {
-    active.major == pinned.major
-        && active.minor == pinned.minor
-        && active.feature_band() == pinned.feature_band()
-        && active.patch >= pinned.patch
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -302,30 +299,6 @@ mod tests {
     }
 
     #[test]
-    fn latest_patch_accepts_exact_and_newer_servicing_patches() {
-        let pinned = Version::parse("10.0.302", "pin").unwrap();
-        assert!(satisfies_latest_patch(
-            Version::parse("10.0.302", "active").unwrap(),
-            pinned
-        ));
-        assert!(satisfies_latest_patch(
-            Version::parse("10.0.399", "active").unwrap(),
-            pinned
-        ));
-    }
-
-    #[test]
-    fn latest_patch_rejects_older_patches_and_other_feature_bands() {
-        let pinned = Version::parse("10.0.302", "pin").unwrap();
-        for active in ["10.0.301", "10.0.400", "10.1.302", "11.0.302"] {
-            assert!(!satisfies_latest_patch(
-                Version::parse(active, "active").unwrap(),
-                pinned
-            ));
-        }
-    }
-
-    #[test]
     fn pin_formats_deserialize_expected_fields() {
         let rust: RustToolchainFile = toml::from_str(
             "[toolchain]\nchannel = \"1.94.1\"\nprofile = \"minimal\"\ncomponents = [\"clippy\"]\ntargets = [\"wasm32-unknown-unknown\"]\n",
@@ -335,11 +308,13 @@ mod tests {
         assert_eq!(rust.toolchain.components, ["clippy"]);
         assert_eq!(rust.toolchain.targets, ["wasm32-unknown-unknown"]);
 
-        let dotnet: GlobalJson =
-            serde_json::from_str(r#"{"sdk":{"version":"10.0.302","rollForward":"latestPatch"}}"#)
-                .unwrap();
+        let dotnet: GlobalJson = serde_json::from_str(
+            r#"{"sdk":{"version":"10.0.302","rollForward":"disable","allowPrerelease":false}}"#,
+        )
+        .unwrap();
         assert_eq!(dotnet.sdk.version, "10.0.302");
-        assert_eq!(dotnet.sdk.roll_forward, "latestPatch");
+        assert_eq!(dotnet.sdk.roll_forward, "disable");
+        assert!(!dotnet.sdk.allow_prerelease);
 
         let path = Path::new("rust-toolchain.toml");
         let missing_target = require_pinned_entries(

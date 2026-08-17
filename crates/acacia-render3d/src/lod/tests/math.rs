@@ -200,9 +200,9 @@ fn select_lod_level_transitions_after_leaving_band() {
 #[test]
 fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     use crate::camera3d::{Camera3D, Projection};
-    use crate::components::MeshFilter;
+    use crate::components::MeshFilter3D;
     use acacia_render::frame_target::{FrameTarget, FrameTargetKind};
-    use crate::visibility::VisibilityBitset;
+    use crate::visibility::VisibilityBitset3D;
     use acacia_core::AssetId;
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
     use acacia_gpu::TextureHandle;
@@ -235,10 +235,10 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<LodIndex>("LodIndex");
     world.register_component::<LodCrossfade>("LodCrossfade");
-    world.insert_resource(VisibilityBitset::new());
+    world.insert_resource(VisibilityBitset3D::new());
     world.insert_resource(LodConfig::default());
     world.insert_resource(FrameTarget::imported(
         FrameTargetKind::Swapchain,
@@ -283,13 +283,13 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
     );
     world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: mesh_handle,
             lod_meshes: lod_handles,
         },
     );
     world
-        .resource_mut::<VisibilityBitset>()
+        .resource_mut::<VisibilityBitset3D>()
         .set(entity.index(), true);
 
     let mut system = lod_select_system.into_system();

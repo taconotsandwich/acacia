@@ -8,7 +8,9 @@
 
 use std::ffi::c_void;
 
-use acacia_scripting_core::{FfiAabb, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle};
+use acacia_scripting_core::{
+    FfiAabb3D, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle,
+};
 use acacia_scripting_ffi::ffi::collections::{
     acacia_collections_bvh_tree_build, acacia_collections_bvh_tree_dispose,
     acacia_collections_bvh_tree_insert, acacia_collections_bvh_tree_len,
@@ -22,15 +24,15 @@ use acacia_scripting_ffi::ffi::collections::{
 };
 use glam::Vec3;
 
-fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb {
-    FfiAabb { min, max }
+fn ffi_aabb(min: Vec3, max: Vec3) -> FfiAabb3D {
+    FfiAabb3D { min, max }
 }
 
-fn world_bounds() -> FfiAabb {
+fn world_bounds() -> FfiAabb3D {
     ffi_aabb(Vec3::splat(-128.0), Vec3::splat(128.0))
 }
 
-fn unit_aabb_at(center: Vec3) -> FfiAabb {
+fn unit_aabb_at(center: Vec3) -> FfiAabb3D {
     ffi_aabb(center - Vec3::splat(0.5), center + Vec3::splat(0.5))
 }
 
@@ -48,7 +50,7 @@ fn spatial_map_insert_query_remove_round_trip() {
         assert!(!map.is_null());
 
         // Insert three elements clustered around the origin.
-        let inputs: [(FfiAabb, u64); 3] = [
+        let inputs: [(FfiAabb3D, u64); 3] = [
             (unit_aabb_at(Vec3::new(0.0, 0.0, 0.0)), 100),
             (unit_aabb_at(Vec3::new(1.0, 0.0, 0.0)), 200),
             (unit_aabb_at(Vec3::new(50.0, 50.0, 50.0)), 300),

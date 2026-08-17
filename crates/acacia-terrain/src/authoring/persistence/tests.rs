@@ -10,7 +10,7 @@ mod tests {
     use acacia_loader::Handle;
 
     fn register(world: &mut World) {
-        world.register_component::<Terrain>("Terrain");
+        world.register_component::<Terrain3D>("Terrain3D");
         world.register_component::<TerrainTile>("TerrainTile");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
@@ -102,7 +102,7 @@ mod tests {
         };
         world.add_component(
             entity,
-            Terrain {
+            Terrain3D {
                 terrain_data: data_handle,
                 grid_size: UVec2::new(2, 1),
                 tile_world_size: 64.0,

@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{LocalTransform2D, LocalTransform3D, World};
-use acacia_node::{NodeData, Transform2DData, Transform3DData};
+use acacia_node::{NodeData, TransformData2D, TransformData3D};
 use glam::{Quat, Vec2, Vec3};
 
 pub(super) fn apply_live_node_transform(
@@ -35,7 +35,7 @@ pub(super) fn apply_live_node_transform(
 
 fn local_transform_3d_from_data(
     node: &NodeData,
-    transform: &Transform3DData,
+    transform: &TransformData3D,
 ) -> Result<LocalTransform3D, String> {
     validate_finite(node, "position", &transform.position)?;
     validate_finite(node, "rotation", &transform.rotation)?;
@@ -66,7 +66,7 @@ fn local_transform_3d_from_data(
 
 fn local_transform_2d_from_data(
     node: &NodeData,
-    transform: &Transform2DData,
+    transform: &TransformData2D,
 ) -> Result<LocalTransform2D, String> {
     validate_finite(node, "position", &transform.position)?;
     validate_finite(node, "scale", &transform.scale)?;

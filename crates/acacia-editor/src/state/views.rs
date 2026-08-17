@@ -66,7 +66,7 @@ pub struct AnimationKeyView {
 }
 
 /// One editable/readable animation property lane. 2D sprite clips expose
-/// `SpriteRenderer2D/Sprite`; 3D clips expose authored bone, morph, and
+/// `SpriteRenderer/Sprite`; 3D clips expose authored bone, morph, and
 /// root-motion curve lanes when those curves exist in the clip source.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AnimationLaneView {

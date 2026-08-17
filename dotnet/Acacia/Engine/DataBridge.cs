@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine;
 

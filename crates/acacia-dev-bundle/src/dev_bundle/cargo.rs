@@ -140,7 +140,7 @@ mod tests {
         assert_eq!(
             import_worker_cargo_args(
                 true,
-                &["acacia-core".to_string(), "acacia-render".to_string()]
+                &["acacia-core".to_string(), "acacia-rendering".to_string()]
             ),
             vec![
                 "build",
@@ -151,7 +151,7 @@ mod tests {
                 "--no-default-features",
                 "--release",
                 "--features",
-                "import-worker,acacia-core,acacia-render",
+                "import-worker,acacia-core,acacia-rendering",
             ]
         );
     }

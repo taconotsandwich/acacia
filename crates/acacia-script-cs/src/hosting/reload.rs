@@ -2,6 +2,7 @@
 use std::ffi::c_void;
 use std::path::Path;
 
+use super::bridge::managed_types;
 use super::runtime::{CoreClrRuntime, ScriptingError};
 
 /// Function pointer types for reload operations.
@@ -43,7 +44,7 @@ pub struct ReloadCallbacks {
 impl ReloadCallbacks {
     /// Resolve all reload callbacks from the managed assembly.
     pub fn resolve(runtime: &CoreClrRuntime, engine_dll: &Path) -> Result<Self, ScriptingError> {
-        let bridge_type = "Acacia.Engine.ReloadBridge, Acacia.Engine";
+        let bridge_type = managed_types::RELOAD_BRIDGE;
 
         Ok(Self {
             serialize_all: resolve_fn(runtime, engine_dll, bridge_type, "SerializeAll")?,

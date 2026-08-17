@@ -91,7 +91,7 @@ mod tests {
         hash_bytes, AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore,
     };
     use acacia_core::AssetId;
-    use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+    use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
     use uuid::Uuid;
 
     fn node_file(components: acacia_binary::Table, scripts: acacia_binary::Table) -> NodeFile {
@@ -183,7 +183,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: Some("3d".to_string()),
-                transform_3d: Some(Transform3DData::default()),
+                transform_3d: Some(TransformData3D::default()),
                 transform_2d: None,
                 components: acacia_binary::Table::new(),
                 scripts: acacia_binary::Table::new(),

@@ -493,7 +493,7 @@ fn selected_animation_clip2d_view(
     let lanes = vec![AnimationLaneView {
         index: 0,
         id: "sprite".to_string(),
-        group: "SpriteRenderer2D".to_string(),
+        group: "SpriteRenderer".to_string(),
         name: "Sprite".to_string(),
         value_kind: "AssetRef<Sprite>".to_string(),
         summary: format!("{} sprite keys", keys.len()),

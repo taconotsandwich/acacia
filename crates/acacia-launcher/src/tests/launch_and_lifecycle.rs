@@ -121,7 +121,7 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
         "project",
         PackageScaffoldOptions {
             force: false,
-            engine_packages: packages(&["acacia-render3d"]),
+            engine_packages: packages(&["acacia-rendering3d"]),
             skip_git_init: true,
             engine_paths: None,
         },
@@ -134,7 +134,7 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
         err,
         LauncherError::UnsupportedEditorPackages { .. }
     ));
-    assert!(err.to_string().contains("acacia-render3d"));
+    assert!(err.to_string().contains("acacia-rendering3d"));
 }
 
 #[test]

@@ -903,15 +903,8 @@ manifest::tests::parse_minimal_manifest
 manifest::tests::parse_native_plugins
 manifest::tests::persistence_settings_load_from_player_scope
 manifest::tests::removed_build_keys_return_error
-manifest::tests::rendering_2d_angle_set_resolves_to_cos_sin
-manifest::tests::rendering_2d_angle_set_to_45_matches_legacy_proportional
-manifest::tests::rendering_2d_defaults_when_file_absent
-manifest::tests::rendering_2d_y_sort_scale_parses
 manifest::tests::required_engine_package_cannot_be_listed
 manifest::tests::settings_sections_are_rejected_in_manifest
-manifest::tests::sort_layers_default_when_absent
-manifest::tests::sort_layers_default_when_empty_order
-manifest::tests::sort_layers_user_provided_order_honored
 manifest::tests::startup_scene_returns_error
 manifest::tests::unknown_engine_package_is_rejected
 native_plugins::tests::builds_declared_importer_for_the_rust_host
@@ -946,6 +939,7 @@ scaffold::tests::ensure_csproj_noop_when_exists
 scaffold::tests::ensure_csproj_sanitizes_digit_leading_project_name
 scaffold::tests::ensure_sln_creates_when_missing
 scaffold::tests::ensure_sln_finds_existing
+scaffold::tests::exact_dotnet_global_json_is_accepted_without_replacement
 scaffold::tests::existing_dir_without_force_fails
 scaffold::tests::explicit_csharp_package_creates_csharp_project
 scaffold::tests::force_flag_allows_overwrite
@@ -958,6 +952,7 @@ scaffold::tests::gitconfig_has_merge_driver
 scaffold::tests::gitignore_excludes_cache_and_build_and_directory_build_props
 scaffold::tests::managed_package_projects_are_modules_in_the_single_entry_graph
 scaffold::tests::manifest_is_parseable
+scaffold::tests::mismatched_dotnet_global_json_is_rejected_and_preserved
 scaffold::tests::package_driven_empty_scaffold_extends_the_core_sample
 scaffold::tests::package_driven_registry_uses_the_strict_v1_shape
 scaffold::tests::package_driven_scaffold_rejects_required_package_selection

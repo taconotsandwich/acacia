@@ -1,18 +1,59 @@
 use std::{
     collections::BTreeSet,
+    ffi::OsStr,
     io,
     path::{Path, PathBuf},
     process::Command,
 };
 
+#[cfg(not(unix))]
+use std::ffi::OsString;
+
 #[cfg(windows)]
-use std::{ffi::OsString, os::windows::ffi::OsStringExt as _};
+use std::os::windows::ffi::OsStringExt as _;
+
+#[cfg(unix)]
+const VERIFY_PROCESS_TOKEN_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
 
 pub(in crate::scenario) fn prepare_command_environment(
     command: &mut Command,
     filesystem_root: &Path,
 ) -> Result<(), String> {
+    #[cfg(unix)]
+    let verify_process_token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
+    #[cfg(not(unix))]
+    let verify_process_token: Option<OsString> = None;
+    prepare_command_environment_with_verifier_token(
+        command,
+        filesystem_root,
+        verify_process_token.as_deref(),
+    )
+}
+
+pub(in crate::scenario) fn prepare_command_environment_with_verifier_token(
+    command: &mut Command,
+    filesystem_root: &Path,
+    verify_process_token: Option<&OsStr>,
+) -> Result<(), String> {
     let cargo_home = validated_cargo_home(filesystem_root)?;
+    prepare_command_environment_with_cargo_home(
+        command,
+        filesystem_root,
+        &cargo_home,
+        verify_process_token,
+    )
+}
+
+pub(in crate::scenario) fn prepare_command_environment_with_cargo_home(
+    command: &mut Command,
+    filesystem_root: &Path,
+    cargo_home: &Path,
+    verify_process_token: Option<&OsStr>,
+) -> Result<(), String> {
+    require_no_cargo_config(cargo_home, "child Cargo home")?;
+    for ancestor in filesystem_root.ancestors() {
+        require_no_cargo_config(&ancestor.join(".cargo"), "fixture ancestor")?;
+    }
     let scenario_root = scenario_root(filesystem_root)?;
     let home = validated_scenario_directory(
         &scenario_root.join(".acacia-acceptance-platform-home"),
@@ -24,7 +65,6 @@ pub(in crate::scenario) fn prepare_command_environment(
     )?;
     #[cfg(windows)]
     let windows = validated_windows_root()?;
-
     command.env_clear();
     command.current_dir(filesystem_root);
     command
@@ -36,7 +76,12 @@ pub(in crate::scenario) fn prepare_command_environment(
         .env("CARGO_ENCODED_RUSTFLAGS", "")
         .env("CARGO_INCREMENTAL", "0");
     #[cfg(unix)]
-    command.env("TMPDIR", temporary);
+    {
+        command.env("TMPDIR", temporary);
+        if let Some(token) = verify_process_token {
+            command.env(VERIFY_PROCESS_TOKEN_ENV, token);
+        }
+    }
     #[cfg(windows)]
     command
         .env("TEMP", &temporary)
@@ -54,9 +99,6 @@ pub(super) fn validated_cargo_home(filesystem_root: &Path) -> Result<PathBuf, St
         "platform Cargo home",
     )?;
     require_no_cargo_config(&cargo_home, "scenario-owned Cargo home")?;
-    for ancestor in filesystem_root.ancestors() {
-        require_no_cargo_config(&ancestor.join(".cargo"), "fixture ancestor")?;
-    }
     Ok(cargo_home)
 }
 
@@ -137,7 +179,10 @@ fn scenario_root(filesystem_root: &Path) -> Result<&Path, String> {
     })
 }
 
-fn validated_scenario_directory(candidate: &Path, label: &str) -> Result<PathBuf, String> {
+pub(in crate::scenario) fn validated_scenario_directory(
+    candidate: &Path,
+    label: &str,
+) -> Result<PathBuf, String> {
     match candidate.symlink_metadata() {
         Ok(metadata) if !metadata.file_type().is_dir() => {
             return Err(format!(

@@ -15,7 +15,7 @@ use acacia_physics3d::ffi::rigidbody::{
     acacia_rigidbody3d_move_rotation, acacia_rigidbody3d_sleep, acacia_rigidbody3d_wake_up,
 };
 use acacia_physics3d::{
-    BodyType, Collider3D, ColliderProps3D, CollisionMatrix3D, Physics3DConfig, PhysicsWorld3D,
+    BodyType3D, Collider3D, ColliderProps3D, CollisionMatrix3D, PhysicsConfig3D, PhysicsWorld3D,
     Rigidbody3D,
 };
 use acacia_physics3d_rapier::RapierBackend3D;
@@ -55,7 +55,7 @@ fn sync_body(
     props: Option<ColliderProps3D>,
 ) {
     let matrix = CollisionMatrix3D::all();
-    let config = Physics3DConfig::default();
+    let config = PhysicsConfig3D::default();
     world.resource_mut::<PhysicsWorld3D>().sync_entity(
         e,
         &rb,
@@ -73,7 +73,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
         world,
         e,
         Rigidbody3D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType3D::Kinematic,
             ..Rigidbody3D::default()
         },
         Vec3::ZERO,
@@ -88,7 +88,7 @@ fn sync_kinematic(world: &mut World, e: acacia_core::Entity) {
 fn stepped_pose(world: &mut World, e: acacia_core::Entity) -> (Vec3, Quat) {
     world
         .resource_mut::<PhysicsWorld3D>()
-        .step(&Physics3DConfig::default());
+        .step(&PhysicsConfig3D::default());
     world.resource::<PhysicsWorld3D>().body_pose(e).unwrap()
 }
 

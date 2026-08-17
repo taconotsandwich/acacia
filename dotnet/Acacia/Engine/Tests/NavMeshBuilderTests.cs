@@ -1,12 +1,14 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// Argument-validation tests for <see cref="NavMeshBuilder"/> (pure managed,
+/// Argument-validation tests for <see cref="NavMeshBuilder3D"/> (pure managed,
 /// no native dependency) plus a small FFI round-trip suite gated on the
 /// availability probe so the test pass survives without a hosted native
 /// library. Behavioural correctness lives in the Rust crate's bake_tiled
@@ -23,7 +25,7 @@ public class NavMeshBuilderTests
     public void AddObstacleCapsule_NonPositiveDimensions_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddObstacleCapsule(Vector3.Zero, 0f, 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -38,7 +40,7 @@ public class NavMeshBuilderTests
     public void AddOffMeshLink_NonPositiveRadius_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             builder.AddOffMeshLink(Vector3.Zero, Vector3.UnitX, 0f, true, 2));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -49,7 +51,7 @@ public class NavMeshBuilderTests
     public void AddBuilderInputs_WithNonFiniteGeometry_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -74,7 +76,7 @@ public class NavMeshBuilderTests
     public void AddSurface_EmptyVertices_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentException>(() =>
             builder.AddSurface(ReadOnlySpan<Vector3>.Empty, new uint[] { 0, 1, 2 }.AsSpan()));
     }
@@ -83,7 +85,7 @@ public class NavMeshBuilderTests
     public void AddSurface_EmptyIndices_Throws()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
         Assert.Throws<ArgumentException>(() =>
             builder.AddSurface(verts.AsSpan(), ReadOnlySpan<uint>.Empty));
@@ -93,7 +95,7 @@ public class NavMeshBuilderTests
     public void Disposed_Operations_Throw()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        var builder = new NavMeshBuilder();
+        var builder = new NavMeshBuilder3D();
         builder.Dispose();
         var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
         var inds = new uint[] { 0, 1, 2 };
@@ -114,30 +116,30 @@ public class NavMeshBuilderTests
     [Fact]
     public void NavMesh_ExposesBuilderBakeTiledOverload()
     {
-        // Reflection check: the static overload that takes a NavMeshBuilder
+        // Reflection check: the static overload that takes a NavMeshBuilder3D
         // must exist alongside the flat (Vector3[], uint[]) overload.
-        var methods = typeof(NavMesh).GetMethods();
+        var methods = typeof(NavMesh3D).GetMethods();
         bool found = false;
         foreach (var m in methods)
         {
             if (m.Name != "BakeTiled" || !m.IsStatic) continue;
             var pars = m.GetParameters();
-            if (pars.Length >= 1 && pars[0].ParameterType == typeof(NavMeshBuilder))
+            if (pars.Length >= 1 && pars[0].ParameterType == typeof(NavMeshBuilder3D))
             {
                 found = true;
                 break;
             }
         }
-        Assert.True(found, "NavMesh.BakeTiled(NavMeshBuilder, ...) overload must exist");
+        Assert.True(found, "NavMesh3D.BakeTiled(NavMeshBuilder3D, ...) overload must exist");
     }
 
     [Fact]
     public void NavMeshBuilder_DoesNotExposeAreaInheritSentinel()
     {
-        var field = typeof(NavMeshBuilder).GetField("AreaInherit");
+        var field = typeof(NavMeshBuilder3D).GetField("AreaInherit");
         Assert.Null(field);
 
-        var method = typeof(NavMeshBuilder).GetMethod(nameof(NavMeshBuilder.AddSurface));
+        var method = typeof(NavMeshBuilder3D).GetMethod(nameof(NavMeshBuilder3D.AddSurface));
         Assert.NotNull(method);
         var areaId = method!.GetParameters()[2];
         Assert.Equal(typeof(byte?), areaId.ParameterType);
@@ -164,7 +166,7 @@ public class NavMeshBuilderTests
         };
         var inds = new uint[] { 0, 2, 1, 0, 3, 2 };
 
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         builder.AddSurface(verts.AsSpan(), inds.AsSpan());
         // 4m x 4m box obstacle near the tile boundary at (32, 32). Half-
         // extents (2, 2, 2) gives a 4m cube.
@@ -175,7 +177,7 @@ public class NavMeshBuilderTests
         settings.MinRegionArea = 4;
         settings.MergeRegionArea = 8;
 
-        using var mesh = NavMesh.BakeTiled(builder, settings, 32f);
+        using var mesh = NavMesh3D.BakeTiled(builder, settings, 32f);
         Assert.NotNull(mesh);
 
         // Path must route diagonally around the obstacle, crossing tile (1,0)
@@ -183,7 +185,7 @@ public class NavMeshBuilderTests
         bool ok = mesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(60f, 0f, 60f),
-            out NavPath path);
+            out NavPath3D path);
         Assert.True(ok);
         Assert.True(path.IsComplete);
         Assert.NotEmpty(path.Waypoints);
@@ -208,17 +210,17 @@ public class NavMeshBuilderTests
         settings.MinRegionArea = 4;
         settings.MergeRegionArea = 8;
 
-        using var control = new NavMeshBuilder();
+        using var control = new NavMeshBuilder3D();
         control.AddSurface(verts.AsSpan(), inds.AsSpan());
-        using var controlMesh = NavMesh.BakeTiled(control, settings, 32f);
+        using var controlMesh = NavMesh3D.BakeTiled(control, settings, 32f);
 
-        using var carved = new NavMeshBuilder();
+        using var carved = new NavMeshBuilder3D();
         carved.AddSurface(verts.AsSpan(), inds.AsSpan());
         // A 12x12m box obstacle centered on the surface; large enough that
         // the carved tile should report a meaningfully smaller pathable
         // region than the control bake.
         carved.AddObstacleBox(new Vector3(32f, 1f, 32f), new Vector3(6f, 2f, 6f), 0f);
-        using var carvedMesh = NavMesh.BakeTiled(carved, settings, 32f);
+        using var carvedMesh = NavMesh3D.BakeTiled(carved, settings, 32f);
 
         // The center of the obstacle must NOT be reachable from a starting
         // point on the carved mesh. Pathing into the center is the
@@ -235,7 +237,7 @@ public class NavMeshBuilderTests
         bool controlOk = controlMesh.TryFindPath(
             new Vector3(2f, 0f, 2f),
             new Vector3(32f, 0f, 32f),
-            out NavPath controlPath);
+            out NavPath3D controlPath);
         Assert.True(controlOk, "control bake (no obstacle) must reach the surface center");
         if (foundPathToObstacleCenter)
         {
@@ -244,7 +246,7 @@ public class NavMeshBuilderTests
             carvedMesh.TryFindPath(
                 new Vector3(2f, 0f, 2f),
                 new Vector3(32f, 0f, 32f),
-                out NavPath carvedPath);
+                out NavPath3D carvedPath);
             Assert.True(
                 carvedPath.TotalLength >= controlPath.TotalLength,
                 $"carved path length ({carvedPath.TotalLength}) must be >= control ({controlPath.TotalLength})");
@@ -255,19 +257,19 @@ public class NavMeshBuilderTests
     public void BakeTiled_WithBuilder_RejectsNullBuilder()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            NavMesh.BakeTiled(null!, NavMesh.DefaultBakeSettings, 32f));
+            NavMesh3D.BakeTiled(null!, NavMesh.DefaultBakeSettings, 32f));
     }
 
     [Fact]
     public void BakeTiled_WithBuilder_RejectsNonPositiveTileSize()
     {
         if (!TiledNavMeshFfiAvailability.BuilderIsAvailable) return;
-        using var builder = new NavMeshBuilder();
+        using var builder = new NavMeshBuilder3D();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavMesh.BakeTiled(builder, NavMesh.DefaultBakeSettings, 0f));
+            NavMesh3D.BakeTiled(builder, NavMesh.DefaultBakeSettings, 0f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavMesh.BakeTiled(builder, NavMesh.DefaultBakeSettings, -1f));
+            NavMesh3D.BakeTiled(builder, NavMesh.DefaultBakeSettings, -1f));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NavMesh.BakeTiled(builder, NavMesh.DefaultBakeSettings, float.NaN));
+            NavMesh3D.BakeTiled(builder, NavMesh.DefaultBakeSettings, float.NaN));
     }
 }

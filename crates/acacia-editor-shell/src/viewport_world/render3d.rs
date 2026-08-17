@@ -4,12 +4,12 @@ use acacia_material::UnlitPlugin;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
 use acacia_render::ImmediateOverlayFeature;
-use acacia_render3d::Render3DPlugin;
+use acacia_render3d::RenderPlugin3D;
 
 use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
-    app.add_plugin(Render3DPlugin);
+    app.add_plugin(RenderPlugin3D);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
     // The shared post effects are owned by the neutral acacia-post package and
@@ -19,7 +19,7 @@ pub fn add_plugins(app: &mut App) {
         RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
     );
     acacia_post::install_fullscreen_pipelines(&mut app.world);
-    #[cfg(feature = "editor-package-acacia-render3d")]
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
     app.add_plugin(acacia_line::LinePlugin);
 }
 

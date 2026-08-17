@@ -1,7 +1,7 @@
 use acacia_light2d::{AmbientLight2D, DirectionalLight2D, PointLight2D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLight2DType, StatusCode};
+use acacia_scripting_core::{FfiEntity, FfiLight2D, FfiLightType2D, StatusCode};
 use glam::Vec2;
 
 fn invalid_light2d<T>(message: &str) -> Result<T, StatusCode> {
@@ -40,7 +40,7 @@ fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
 
 pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     match data.light_type {
-        FfiLight2DType::POINT | FfiLight2DType::DIRECTIONAL | FfiLight2DType::AMBIENT => {}
+        FfiLightType2D::POINT | FfiLightType2D::DIRECTIONAL | FfiLightType2D::AMBIENT => {}
         _ => return invalid_light2d("invalid Light2DType"),
     }
 
@@ -50,12 +50,12 @@ pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     require_non_negative(data.intensity, "2D light intensity")?;
     require_bool_byte(data.enabled, "2D light enabled")?;
 
-    if data.light_type == FfiLight2DType::POINT {
+    if data.light_type == FfiLightType2D::POINT {
         require_positive(data.radius, "2D point light radius")?;
         require_positive(data.falloff, "2D point light falloff")?;
     }
 
-    if data.light_type == FfiLight2DType::DIRECTIONAL {
+    if data.light_type == FfiLightType2D::DIRECTIONAL {
         if !data.direction_x.is_finite() || !data.direction_y.is_finite() {
             return invalid_light2d("2D directional light direction must be finite");
         }
@@ -76,7 +76,7 @@ pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
 fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Option<FfiLight2D> {
     if let Some(pl) = world.get_component::<PointLight2D>(entity) {
         return Some(FfiLight2D {
-            light_type: FfiLight2DType::POINT,
+            light_type: FfiLightType2D::POINT,
             color_r: pl.color.x,
             color_g: pl.color.y,
             color_b: pl.color.z,
@@ -90,7 +90,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
     }
     if let Some(dl) = world.get_component::<DirectionalLight2D>(entity) {
         return Some(FfiLight2D {
-            light_type: FfiLight2DType::DIRECTIONAL,
+            light_type: FfiLightType2D::DIRECTIONAL,
             color_r: dl.color.x,
             color_g: dl.color.y,
             color_b: dl.color.z,
@@ -104,7 +104,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
     }
     if let Some(al) = world.get_component::<AmbientLight2D>(entity) {
         return Some(FfiLight2D {
-            light_type: FfiLight2DType::AMBIENT,
+            light_type: FfiLightType2D::AMBIENT,
             color_r: al.color.x,
             color_g: al.color.y,
             color_b: al.color.z,
@@ -130,7 +130,7 @@ pub(crate) fn write_light2d(
 ) {
     let color = glam::Vec3::new(data.color_r, data.color_g, data.color_b);
 
-    if data.light_type == FfiLight2DType::POINT {
+    if data.light_type == FfiLightType2D::POINT {
         world.add_component(
             entity,
             PointLight2D {
@@ -141,7 +141,7 @@ pub(crate) fn write_light2d(
                 falloff: data.falloff,
             },
         );
-    } else if data.light_type == FfiLight2DType::DIRECTIONAL {
+    } else if data.light_type == FfiLightType2D::DIRECTIONAL {
         world.add_component(
             entity,
             DirectionalLight2D {
@@ -151,7 +151,7 @@ pub(crate) fn write_light2d(
                 direction: Vec2::new(data.direction_x, data.direction_y),
             },
         );
-    } else if data.light_type == FfiLight2DType::AMBIENT {
+    } else if data.light_type == FfiLightType2D::AMBIENT {
         world.add_component(
             entity,
             AmbientLight2D {

@@ -14,7 +14,7 @@ pub(crate) fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConf
 
 /// Wire the `acacia-post` package into a 2D-only composition: the standard path
 /// reaches the same wiring through [`add_platform_plugins_after_gpu`].
-#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
     packages::add_post_plugins(app, config);
 }
@@ -24,7 +24,7 @@ pub(crate) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
 /// each frame from `Phase::Render`. Shared by the native and web 2D-only boot
 /// paths; must run before the `2D` plugin group so the sprite/tilemap render
 /// features have a `RenderPipeline` to register into.
-#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 pub(crate) fn add_2d_render_pipeline(app: &mut App) {
     if app
         .world

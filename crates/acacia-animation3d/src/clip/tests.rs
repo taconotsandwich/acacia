@@ -180,7 +180,7 @@ fn test_animation_clip_loader_round_trip() {
     });
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
 
-    let loader = AnimationClip3DLoader;
+    let loader = AnimationClipLoader3D;
     let mut ctx = LoadContext::new(AssetId::new());
     let loaded = loader.load(&bytes, &mut ctx).expect("load clip");
 

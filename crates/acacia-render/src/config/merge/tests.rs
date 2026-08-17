@@ -24,7 +24,8 @@ fn config(asset_type: &str, features: Vec<(&str, bool, Table)>) -> PipelineConfi
     PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path: None,
-        render_target: crate::RenderTargetConfig::default(),
+        y_sort_scale: None,
+        isometric_angle: None,
         features: features
             .into_iter()
             .map(|(id, enabled, settings)| crate::FeatureConfig {
@@ -54,7 +55,7 @@ fn keep_repositions_present_feature_after_composite_without_constructing() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![("acacia::ui_overlay", true, Table::new())],
     );
 
@@ -97,7 +98,7 @@ fn non_empty_settings_reconstruct_present_feature() {
     let mut settings = Table::new();
     settings.insert("exposure".to_string(), Value::Integer(1));
     let config = config(
-        "AcaciaRenderer3DAsset",
+        "AcaciaRendererAsset3D",
         vec![("acacia::tonemap", true, settings)],
     );
 
@@ -134,7 +135,7 @@ fn empty_settings_keep_merges_without_a_registered_constructor() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![
             ("acacia::render2d", true, Table::new()),
             ("acacia::ui_overlay", true, Table::new()),
@@ -177,7 +178,7 @@ fn canonical_2d_context_prefers_2d_ranks() {
     );
 }
 
-/// Every id the 3D/Standard table ranks, in the order it ranks them.
+/// Every id the 3D renderer table ranks, in the order it ranks them.
 const CANONICAL_3D_IDS: [&str; 20] = [
     "acacia::shadow_csm",
     "acacia::forward_plus_lighting",
@@ -239,7 +240,7 @@ fn canonical_3d_ranks_are_distinct_and_ordered() {
 }
 
 #[test]
-fn standard_insert_places_anti_aliasing_after_the_ui_passes() {
+fn renderer_3d_insert_places_anti_aliasing_after_the_ui_passes() {
     // The regression: anti_aliasing ranked before the UI passes, so an absent
     // authored anti_aliasing was inserted between tonemap and the HUD. It then
     // snapshotted the pre-UI "ldr" into "anti_aliased_ldr", composite bound to
@@ -260,7 +261,7 @@ fn standard_insert_places_anti_aliasing_after_the_ui_passes() {
     }
 
     let config = config(
-        "AcaciaRenderer3DAsset",
+        "AcaciaRendererAsset3D",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -344,7 +345,7 @@ fn two_d_insert_places_anti_aliasing_before_composite() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![("acacia::anti_aliasing", true, Table::new())],
     );
 
@@ -386,7 +387,7 @@ fn two_d_baseline_merges_the_full_authored_post_chain() {
     }
 
     let config = config(
-        "AcaciaRenderer2DAsset",
+        "AcaciaRendererAsset2D",
         vec![
             ("acacia::render2d", true, Table::new()),
             ("acacia::bloom", true, Table::new()),

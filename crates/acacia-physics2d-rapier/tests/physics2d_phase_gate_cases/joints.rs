@@ -258,7 +258,7 @@ fn joint_2d_cleanup_when_body_despawned() {
     }
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert_eq!(
-        pw.get(World2DId(0)).unwrap().joint_count(),
+        pw.get(WorldId2D(0)).unwrap().joint_count(),
         1,
         "joint should be tracked after sync"
     );
@@ -267,7 +267,7 @@ fn joint_2d_cleanup_when_body_despawned() {
     app.update();
     let pw = app.world.resource::<PhysicsWorlds2D>();
     assert_eq!(
-        pw.get(World2DId(0)).unwrap().joint_count(),
+        pw.get(WorldId2D(0)).unwrap().joint_count(),
         0,
         "joint must be dropped after one of its bodies is despawned"
     );

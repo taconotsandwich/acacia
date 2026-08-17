@@ -1,6 +1,6 @@
 #![allow(dead_code, unused_imports)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[path = "managed_editor/bootstrap.rs"]
 mod bootstrap;
@@ -19,6 +19,46 @@ pub use declarations::{
 
 use bootstrap::{resolve_callback, StartupShutdownFn, StartupStringFn};
 use paths::resolve_dotnet_dir;
+
+static MANAGED_EDITOR_DOTNET: std::sync::OnceLock<acacia_scripting_build::DotnetSdk> =
+    std::sync::OnceLock::new();
+
+fn managed_editor_dotnet() -> Result<
+    &'static acacia_scripting_build::DotnetSdk,
+    acacia_script_cs::hosting::runtime::ScriptingError,
+> {
+    if let Some(dotnet) = MANAGED_EDITOR_DOTNET.get() {
+        return Ok(dotnet);
+    }
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk().map_err(|error| {
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+            "prepare pinned .NET SDK for managed editor: {error}"
+        ))
+    })?;
+    let _ = MANAGED_EDITOR_DOTNET.set(dotnet);
+    Ok(MANAGED_EDITOR_DOTNET
+        .get()
+        .expect("successful managed editor SDK provisioning must be cached"))
+}
+
+fn shared_managed_editor_host(
+    runtime_config: &Path,
+) -> Result<
+    &'static acacia_script_cs::hosting::bridge::CoreClrHost,
+    acacia_script_cs::hosting::runtime::ScriptingError,
+> {
+    let dotnet = managed_editor_dotnet()?;
+    let hostfxr = dotnet.hostfxr_path().map_err(|error| {
+        acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+            "resolve pinned hostfxr for managed editor: {error}"
+        ))
+    })?;
+    acacia_runtime::shared_coreclr_host_with_hostfxr(
+        runtime_config,
+        &hostfxr,
+        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
+    )
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManagedEditorLoadError {
@@ -75,10 +115,7 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     let runtime_config =
         required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
     let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
-    let host = acacia_runtime::shared_coreclr_host(
-        &runtime_config,
-        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
-    )?;
+    let host = shared_managed_editor_host(&runtime_config)?;
     let shutdown = resolve_callback::<StartupShutdownFn>(
         host.runtime(),
         &editor_dll,
@@ -96,10 +133,7 @@ fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorI
     let bytes = value.as_bytes();
     let bytes_len =
         i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
-    let host = acacia_runtime::shared_coreclr_host(
-        &runtime_config,
-        acacia_script_cs::hosting::abi::ManagedHostKind::Editor,
-    )?;
+    let host = shared_managed_editor_host(&runtime_config)?;
     let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
     let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
     if rc != 0 {

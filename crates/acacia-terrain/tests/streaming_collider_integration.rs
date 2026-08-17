@@ -17,7 +17,7 @@ use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, StreamingConfig,
-    Terrain, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
+    Terrain3D, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
 };
 use glam::{UVec2, Vec3};
 
@@ -34,7 +34,7 @@ fn flat_tile(resolution: u32) -> TerrainTileData {
     }
 }
 
-fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) -> Terrain {
+fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) -> Terrain3D {
     let data = TerrainData {
         grid_size: grid,
         tile_world_size,
@@ -53,7 +53,7 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
     let handle = Handle::<TerrainData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
-    Terrain {
+    Terrain3D {
         terrain_data: handle,
         grid_size: grid,
         tile_world_size,
@@ -75,12 +75,12 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
 }
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider3D>("Collider");
-    world.register_component::<ColliderProps3D>("ColliderProps");
-    world.register_component::<Layers3D>("Layers");
+    world.register_component::<Collider3D>("Collider3D");
+    world.register_component::<ColliderProps3D>("ColliderProps3D");
+    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<acacia_ecs::LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
     world.register_component::<Parent>("Parent");

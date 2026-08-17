@@ -1,6 +1,6 @@
 use glam::Vec3;
 
-use crate::aabb::Aabb;
+use crate::aabb::Aabb3D;
 
 use super::SpatialMapConfig;
 
@@ -14,7 +14,7 @@ pub(super) const ROOT: u32 = 0;
 /// query path branch-free over a single bool.
 #[derive(Clone, Debug)]
 pub(super) struct Slot<T> {
-    pub(super) aabb: Aabb,
+    pub(super) aabb: Aabb3D,
     pub(super) value: Option<T>,
     pub(super) octant: u32,
     pub(super) generation: u32,
@@ -28,14 +28,14 @@ pub(super) struct Slot<T> {
 /// `Vec<u32>`s without touching the slot's storage.
 #[derive(Clone, Debug)]
 pub(super) struct Octant {
-    pub(super) bounds: Aabb,
+    pub(super) bounds: Aabb3D,
     pub(super) depth: u32,
     pub(super) children: Option<[u32; 8]>,
     pub(super) element_slots: Vec<u32>,
 }
 
 impl Octant {
-    pub(super) fn leaf(bounds: Aabb, depth: u32) -> Self {
+    pub(super) fn leaf(bounds: Aabb3D, depth: u32) -> Self {
         Self {
             bounds,
             depth,
@@ -52,19 +52,19 @@ impl Octant {
 /// Compute the 8 child bounds by splitting `parent` at its center.
 ///
 /// Child index encoding: bit 0 = +x half, bit 1 = +y half, bit 2 = +z half.
-pub(super) fn child_bounds(parent: &Aabb) -> [Aabb; 8] {
+pub(super) fn child_bounds(parent: &Aabb3D) -> [Aabb3D; 8] {
     let c = parent.center();
     let mn = parent.min;
     let mx = parent.max;
     [
-        Aabb::from_min_max(Vec3::new(mn.x, mn.y, mn.z), Vec3::new(c.x, c.y, c.z)),
-        Aabb::from_min_max(Vec3::new(c.x, mn.y, mn.z), Vec3::new(mx.x, c.y, c.z)),
-        Aabb::from_min_max(Vec3::new(mn.x, c.y, mn.z), Vec3::new(c.x, mx.y, c.z)),
-        Aabb::from_min_max(Vec3::new(c.x, c.y, mn.z), Vec3::new(mx.x, mx.y, c.z)),
-        Aabb::from_min_max(Vec3::new(mn.x, mn.y, c.z), Vec3::new(c.x, c.y, mx.z)),
-        Aabb::from_min_max(Vec3::new(c.x, mn.y, c.z), Vec3::new(mx.x, c.y, mx.z)),
-        Aabb::from_min_max(Vec3::new(mn.x, c.y, c.z), Vec3::new(c.x, mx.y, mx.z)),
-        Aabb::from_min_max(Vec3::new(c.x, c.y, c.z), Vec3::new(mx.x, mx.y, mx.z)),
+        Aabb3D::from_min_max(Vec3::new(mn.x, mn.y, mn.z), Vec3::new(c.x, c.y, c.z)),
+        Aabb3D::from_min_max(Vec3::new(c.x, mn.y, mn.z), Vec3::new(mx.x, c.y, c.z)),
+        Aabb3D::from_min_max(Vec3::new(mn.x, c.y, mn.z), Vec3::new(c.x, mx.y, c.z)),
+        Aabb3D::from_min_max(Vec3::new(c.x, c.y, mn.z), Vec3::new(mx.x, mx.y, c.z)),
+        Aabb3D::from_min_max(Vec3::new(mn.x, mn.y, c.z), Vec3::new(c.x, c.y, mx.z)),
+        Aabb3D::from_min_max(Vec3::new(c.x, mn.y, c.z), Vec3::new(mx.x, c.y, mx.z)),
+        Aabb3D::from_min_max(Vec3::new(mn.x, c.y, c.z), Vec3::new(c.x, mx.y, mx.z)),
+        Aabb3D::from_min_max(Vec3::new(c.x, c.y, c.z), Vec3::new(mx.x, mx.y, mx.z)),
     ]
 }
 
@@ -74,7 +74,7 @@ pub(super) fn child_bounds(parent: &Aabb) -> [Aabb; 8] {
 /// "Fully contains" is judged by classifying each face of `element` against the
 /// parent's center on each axis. If both `element.min` and `element.max` lie on
 /// the same side of the center on every axis, exactly one child encloses it.
-pub(super) fn enclosing_child_index(parent: &Aabb, element: &Aabb) -> Option<usize> {
+pub(super) fn enclosing_child_index(parent: &Aabb3D, element: &Aabb3D) -> Option<usize> {
     let c = parent.center();
     let x = side(element.min.x, element.max.x, c.x)?;
     let y = side(element.min.y, element.max.y, c.y)?;
@@ -128,7 +128,7 @@ impl<T: Clone> Octree<T> {
     }
 
     /// Allocate a slot, returning `(slot_index, generation)`.
-    fn allocate_slot(&mut self, aabb: Aabb, value: T) -> (u32, u32) {
+    fn allocate_slot(&mut self, aabb: Aabb3D, value: T) -> (u32, u32) {
         if let Some(idx) = self.free_slots.pop() {
             let slot = &mut self.slots[idx as usize];
             slot.generation = slot.generation.wrapping_add(1);
@@ -151,7 +151,7 @@ impl<T: Clone> Octree<T> {
     }
 
     /// Insert an element and return the stable `(slot_index, generation)`.
-    pub(super) fn insert(&mut self, aabb: Aabb, value: T) -> (u32, u32) {
+    pub(super) fn insert(&mut self, aabb: Aabb3D, value: T) -> (u32, u32) {
         let (slot_idx, generation) = self.allocate_slot(aabb, value);
         let target = self.descend_for_insert(ROOT, aabb);
         self.slots[slot_idx as usize].octant = target;
@@ -164,7 +164,7 @@ impl<T: Clone> Octree<T> {
     /// Walk down from `start` looking for the deepest existing octant whose
     /// single child fully contains `aabb`. Stops at leaves or when the element
     /// straddles the center plane.
-    fn descend_for_insert(&self, start: u32, aabb: Aabb) -> u32 {
+    fn descend_for_insert(&self, start: u32, aabb: Aabb3D) -> u32 {
         let mut cur = start;
         loop {
             let octant = &self.octants[cur as usize];
@@ -268,7 +268,7 @@ impl<T: Clone> Octree<T> {
     }
 
     /// Update the AABB of an existing element. Silent no-op for stale handles.
-    pub(super) fn update(&mut self, index: u32, generation: u32, new_aabb: Aabb) {
+    pub(super) fn update(&mut self, index: u32, generation: u32, new_aabb: Aabb3D) {
         let slot_pos = index as usize;
         let Some(slot) = self.slots.get(slot_pos) else {
             return;
@@ -298,31 +298,32 @@ mod tests {
 
     #[test]
     fn enclosing_child_picks_corner_octants() {
-        let parent = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
-        let a = Aabb::from_min_max(Vec3::new(-0.9, -0.9, -0.9), Vec3::new(-0.1, -0.1, -0.1));
+        let parent = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let a = Aabb3D::from_min_max(Vec3::new(-0.9, -0.9, -0.9), Vec3::new(-0.1, -0.1, -0.1));
         assert_eq!(enclosing_child_index(&parent, &a), Some(0));
-        let h = Aabb::from_min_max(Vec3::new(0.1, 0.1, 0.1), Vec3::new(0.9, 0.9, 0.9));
+        let h = Aabb3D::from_min_max(Vec3::new(0.1, 0.1, 0.1), Vec3::new(0.9, 0.9, 0.9));
         assert_eq!(enclosing_child_index(&parent, &h), Some(7));
     }
 
     #[test]
     fn enclosing_child_rejects_straddlers() {
-        let parent = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
-        let crosses_x = Aabb::from_min_max(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(0.5, -0.1, -0.1));
+        let parent = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let crosses_x =
+            Aabb3D::from_min_max(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(0.5, -0.1, -0.1));
         assert!(enclosing_child_index(&parent, &crosses_x).is_none());
     }
 
     #[test]
     fn enclosing_child_touches_center_resolves_left() {
-        let parent = Aabb::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
+        let parent = Aabb3D::from_min_max(Vec3::splat(-1.0), Vec3::splat(1.0));
         // max.x == center -> goes into the negative-x half.
-        let touch = Aabb::from_min_max(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(0.0, -0.1, -0.1));
+        let touch = Aabb3D::from_min_max(Vec3::new(-0.5, -0.5, -0.5), Vec3::new(0.0, -0.1, -0.1));
         assert_eq!(enclosing_child_index(&parent, &touch), Some(0));
     }
 
     #[test]
     fn child_bounds_cover_parent_disjointly() {
-        let parent = Aabb::from_min_max(Vec3::splat(-2.0), Vec3::splat(2.0));
+        let parent = Aabb3D::from_min_max(Vec3::splat(-2.0), Vec3::splat(2.0));
         let cs = child_bounds(&parent);
         let mut sum_vol = 0.0;
         for c in &cs {

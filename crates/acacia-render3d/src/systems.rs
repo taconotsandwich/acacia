@@ -6,17 +6,17 @@ use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
 
 use crate::camera3d::Camera3D;
-use crate::components::MeshFilter;
-use crate::visibility::{bounding_sphere, VisibilityBitset};
+use crate::components::MeshFilter3D;
+use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///
-/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter` starts
+/// Node files store stable mesh IDs. When a node is loaded, `MeshFilter3D` starts
 /// with an unloaded handle containing that ID; this pass replaces it with the
 /// server-owned handle so culling and GPU upload can observe the loaded mesh.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
+    mut mesh_filters: Query<'_, &mut MeshFilter3D, Active>,
 ) {
     let Some(server) = server else {
         return;
@@ -50,11 +50,11 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 ///
 /// Finds the highest-priority enabled camera, extracts its frustum, then tests
 /// each renderable entity's bounding sphere against the frustum. Results are
-/// written to the `VisibilityBitset` resource -- one bit per entity index.
+/// written to the `VisibilityBitset3D` resource -- one bit per entity index.
 pub fn frustum_cull_system(
     cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
-    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>), Active>,
-    mut visibility: ResMut<VisibilityBitset>,
+    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter3D, Option<&Layers>), Active>,
+    mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     let Some((camera, cam_transform)) = cameras
         .iter()
@@ -90,7 +90,7 @@ mod tests {
 
     use crate::camera3d::{Camera3D, Projection};
     use crate::systems::sync_mesh_handle;
-    use crate::visibility::{bounding_sphere, VisibilityBitset};
+    use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 
     fn make_camera() -> Camera3D {
         Camera3D {
@@ -158,7 +158,7 @@ mod tests {
         let mesh = mesh_handle.get().unwrap();
         let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
 
-        let mut vis = VisibilityBitset::new();
+        let mut vis = VisibilityBitset3D::new();
         vis.set(0, frustum.contains_sphere(center, radius));
         assert!(vis.test(0), "entity in front of camera should be visible");
     }
@@ -179,7 +179,7 @@ mod tests {
         let mesh = mesh_handle.get().unwrap();
         let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
 
-        let mut vis = VisibilityBitset::new();
+        let mut vis = VisibilityBitset3D::new();
         vis.set(0, frustum.contains_sphere(center, radius));
         assert!(!vis.test(0), "entity behind camera should not be visible");
     }
@@ -199,7 +199,7 @@ mod tests {
         let mesh = mesh_handle.get().unwrap();
         let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
 
-        let mut vis = VisibilityBitset::new();
+        let mut vis = VisibilityBitset3D::new();
         vis.set(0, frustum.contains_sphere(center, radius));
         assert!(
             !vis.test(0),
@@ -222,7 +222,7 @@ mod tests {
         let mesh = mesh_handle.get().unwrap();
         let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
 
-        let mut vis = VisibilityBitset::new();
+        let mut vis = VisibilityBitset3D::new();
         vis.set(0, frustum.contains_sphere(center, radius));
         assert!(!vis.test(0), "entity far to the left should not be visible");
     }
@@ -298,7 +298,7 @@ mod tests {
         let (center, radius) = bounding_sphere(&mesh.bounds, &entity_transform);
         let layers = Layers(0b0100);
 
-        let mut vis = VisibilityBitset::new();
+        let mut vis = VisibilityBitset3D::new();
         if layers.intersects(camera.culling_mask) {
             vis.set(0, frustum.contains_sphere(center, radius));
         }

@@ -59,7 +59,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
         state_metadata: Vec::new(),
     };
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);
@@ -320,7 +320,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     };
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     server.register_loader(MontageLoader);
     add_asset_catalog(
         &mut server,
@@ -425,7 +425,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     };
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     server.register_loader(MotionDatabaseLoader);
     add_asset_catalog(
         &mut server,
@@ -540,7 +540,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
         state_metadata: Vec::new(),
     };
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     let bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
     let handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &bytes);
     assert_eq!(handle.state(), HandleState::Loaded);

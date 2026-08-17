@@ -3,7 +3,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Commands, Component, Resource};
 use acacia_gpu::{BufferHandle, BufferStore, BufferUsages, GpuDevice};
 use acacia_mesh::{generate_normals, generate_tangents, Mesh, SurfaceVertex};
-use acacia_render3d::{MeshFilter, MeshVertexOverrideStore};
+use acacia_render3d::{MeshFilter3D, MeshVertexOverrideStore};
 use std::collections::{HashMap, HashSet};
 
 use crate::cloth_data::ClothData;
@@ -186,7 +186,7 @@ impl ClothMeshGpuStore {
 type ClothMeshOutputSyncQuery<'a> = (
     Entity,
     Option<&'a ClothData>,
-    Option<&'a MeshFilter>,
+    Option<&'a MeshFilter3D>,
     Option<&'a mut ClothMeshOutput>,
 );
 
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn sync_system_adds_mesh_output_component() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(
@@ -339,7 +339,7 @@ mod tests {
     #[test]
     fn sync_system_updates_existing_mesh_output() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(
@@ -366,7 +366,7 @@ mod tests {
     #[test]
     fn sync_system_removes_output_when_cloth_is_removed() {
         let mut world = World::new();
-        world.register_component::<ClothData>("Cloth3D");
+        world.register_component::<ClothData>("Cloth");
         world.register_component::<ClothMeshOutput>("ClothMeshOutput");
         let entity = world.spawn();
         world.add_component(

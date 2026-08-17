@@ -50,15 +50,15 @@ public sealed partial class ImportFacadePass : IWeaverPass
     private static readonly string SystemAssemblyName =
         typeof(NonSerializedAttribute).Assembly.GetName().Name!;
     private const string EngineAssemblyName = "Acacia.Engine";
-    private const string ScriptRuntimeFullName = "Acacia.Engine.ScriptRuntime";
-    private const string AcaciaScriptFullName = "Acacia.Engine.AcaciaScript";
-    private const string AcaciaDataFullName = "Acacia.Engine.AcaciaData";
+    private const string ScriptRuntimeFullName = ManagedTypeNames.ScriptRuntime;
+    private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
+    private const string AcaciaDataFullName = ManagedTypeNames.AcaciaData;
     private const string SerializeFieldAttributeFullName =
-        "Acacia.Engine.SerializeFieldAttribute";
+        ManagedTypeNames.SerializeFieldAttribute;
     private const string ExecutionOrderAttributeFullName =
-        "Acacia.Engine.ExecutionOrderAttribute";
+        ManagedTypeNames.ExecutionOrderAttribute;
     private const string RequireComponentAttributeFullName =
-        "Acacia.Engine.RequireComponentAttribute";
+        ManagedTypeNames.RequireComponentAttribute;
     private const byte CbAwake = 1 << 0;
     private const byte CbStart = 1 << 1;
     private const byte CbUpdate = 1 << 2;
@@ -250,9 +250,9 @@ public sealed partial class ImportFacadePass : IWeaverPass
 
     private static string ScriptDimension(TypeDefinition script)
     {
-        if (InheritsEngineType(script, "Acacia.Engine.AcaciaScript2D"))
+        if (InheritsEngineType(script, ManagedTypeNames.AcaciaScript2D))
             return "2d";
-        if (InheritsEngineType(script, "Acacia.Engine.AcaciaScript3D"))
+        if (InheritsEngineType(script, ManagedTypeNames.AcaciaScript3D))
             return "3d";
         return "general";
     }

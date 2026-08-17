@@ -10,9 +10,9 @@ use crate::systems::{
     AnimationControllerOutputCache,
 };
 
-pub struct AnimationPlugin;
+pub struct AnimationPlugin3D;
 
-impl Plugin for AnimationPlugin {
+impl Plugin for AnimationPlugin3D {
     fn build(&self, app: &mut App) {
         app.add_plugin(AnimationRuntimePlugin);
         if app.world.get_resource::<SocketAttachmentCache>().is_none() {
@@ -201,7 +201,7 @@ mod tests {
     use acacia_node::NodePlugin;
     use glam::{Quat, Vec3};
 
-    use super::AnimationPlugin;
+    use super::AnimationPlugin3D;
     use crate::components::{Animator3D, SocketAttachment};
     use crate::graph::parameter::ParameterLayout;
     use crate::root_motion::RootMotionDelta;
@@ -210,7 +210,7 @@ mod tests {
     fn make_app() -> App {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(AnimationPlugin);
+        app.add_plugin(AnimationPlugin3D);
         app
     }
 

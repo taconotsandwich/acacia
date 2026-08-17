@@ -5,17 +5,17 @@ use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_physics2d::{BodyType, Collider2D, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Collider2D, Rigidbody2D};
 use acacia_render2d::{PixelsPerUnit, Rect2, TextureAtlas};
 use acacia_tilemap::{
     generate_tilemap_colliders_system, Projection, TileCell, TileCollision, TileData, TileDef,
-    Tilemap, TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
+    Tilemap2D, TilemapColliderChild, TilemapColliderState, TilemapCollisionChunk, Tileset,
 };
 use glam::{UVec2, Vec2};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<Tilemap>("Tilemap");
+    world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
     world.register_component::<Collider2D>("Collider2D");
     world.register_component::<LocalTransform2D>("LocalTransform2D");
@@ -56,7 +56,7 @@ fn spawn_tilemap(
     size: UVec2,
     tiles: Vec<TileCell>,
 ) -> Entity {
-    let tilemap = Tilemap::with_tiles(
+    let tilemap = Tilemap2D::with_tiles(
         tileset,
         Handle::<TileData>::new(AssetId::new()),
         size,
@@ -70,7 +70,7 @@ fn spawn_tilemap(
     world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -170,7 +170,7 @@ fn one_boundary_edit_preserves_unaffected_chunk_ids_and_geometry() {
     assert_eq!(before[&TilemapCollisionChunk { x: 1, y: 0 }].len(), 1);
 
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .set_tile(63, 0, TileCell::new(1))
         .unwrap();
@@ -200,7 +200,7 @@ fn edit_on_first_cell_of_next_chunk_regenerates_that_chunk_only() {
     let before = children_by_chunk(&world, entity);
 
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .set_tile(64, 0, TileCell::new(1))
         .unwrap();
@@ -242,7 +242,7 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
         )));
 
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .set_tile(0, 0, TileCell::EMPTY)
         .unwrap();
@@ -271,7 +271,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
 
     let mut before = all_children(&world, entity);
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .set_projection(Projection::Isometric);
     generate_tilemap_colliders_system(&mut world);
@@ -302,7 +302,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
     replacement[4] = TileCell::EMPTY;
     replacement[80] = TileCell::EMPTY;
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .apply_tile_data(&TileData { tiles: replacement })
         .unwrap();
@@ -312,7 +312,7 @@ fn full_dependencies_and_bulk_data_replace_all_children() {
 
     before = after;
     world
-        .get_component_mut::<Tilemap>(entity)
+        .get_component_mut::<Tilemap2D>(entity)
         .unwrap()
         .replace_grid(UVec2::new(129, 1), vec![TileCell::new(0); 129])
         .unwrap();

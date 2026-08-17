@@ -1,8 +1,8 @@
-//! `Tilemap` runtime component.
+//! `Tilemap2D` runtime component.
 //!
-//! Per the 2D spec, a `Tilemap` references a [`Tileset`] asset, carries a
+//! Per the 2D spec, a `Tilemap2D` references a [`Tileset`] asset, carries a
 //! grid size, a flat row-major tile array, and sort metadata. Multiple
-//! `Tilemap` components on separate entities make up multi-layer scenes
+//! `Tilemap2D` components on separate entities make up multi-layer scenes
 //! (ground, decoration, foreground).
 //!
 //! `tile_data` is a runtime-only handle that points at the [`TileData`]
@@ -108,7 +108,7 @@ pub fn iso_local_to_grid(local: Vec2, tile_world_size: Vec2) -> Vec2 {
     )
 }
 
-/// Result of attempting to mutate a tile out of bounds via [`Tilemap::set_tile`].
+/// Result of attempting to mutate a tile out of bounds via [`Tilemap2D::set_tile`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutOfBounds {
     pub x: u32,
@@ -148,9 +148,9 @@ impl std::fmt::Display for TileDataLenMismatch {
 
 impl std::error::Error for TileDataLenMismatch {}
 
-/// Tilemap layer component. One entity per visual layer.
+/// Tilemap2D layer component. One entity per visual layer.
 #[derive(Debug, Clone, Component)]
-pub struct Tilemap {
+pub struct Tilemap2D {
     tileset: Handle<Tileset>,
     /// Handle to the binary tile grid asset. Until hydration, `tiles` may be
     /// an empty placeholder of length `size.x * size.y`.
@@ -164,14 +164,14 @@ pub struct Tilemap {
     /// Programmatic constructors initialize it to `Orthogonal`.
     projection: Projection,
     /// Runtime content revision. Mutating tile data or render-affecting
-    /// tilemap metadata through Tilemap methods increments this so render
+    /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
     revision: u64,
     #[cfg(feature = "physics-2d")]
     collision_dirty: TilemapCollisionDirty,
 }
 
-impl Tilemap {
+impl Tilemap2D {
     /// Empty placeholder tilemap. All cells start as [`TileCell::EMPTY`]; the hydration
     /// system fills them in once the referenced [`TileData`] asset loads.
     /// Allocates a zero-sized buffer when `size.x * size.y` overflows a

@@ -16,19 +16,19 @@ pub(super) fn analyze(
         other => format!("type:{other}"),
     };
     #[cfg(any(
-        feature = "acacia-render2d",
+        feature = "acacia-rendering2d",
         feature = "acacia-animation3d",
         feature = "acacia-graph"
     ))]
     let mut analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     #[cfg(not(any(
-        feature = "acacia-render2d",
+        feature = "acacia-rendering2d",
         feature = "acacia-animation3d",
         feature = "acacia-graph"
     )))]
     let analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-rendering2d")]
         "AnimationClip2D" if importer.render2d_enabled => {
             let text = fs::read_to_string(source)?;
             let document: AnimationClip2DDocument = toml::from_str(&text).map_err(|error| {

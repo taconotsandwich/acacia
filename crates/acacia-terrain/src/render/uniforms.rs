@@ -12,7 +12,7 @@ use super::*;
 /// hole-mask layout, `use_precomputed_normals`) is derived from the
 /// terrain itself.
 pub(super) fn build_frame_uniform(
-    terrain: &Terrain,
+    terrain: &Terrain3D,
     terrain_data: &TerrainData,
     storage: &TerrainGpuStorage,
     render_settings: TerrainRenderSettings,

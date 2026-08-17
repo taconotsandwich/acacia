@@ -1,5 +1,6 @@
 [[types]]
 name = "RootMotionMode"
+namespace = "Acacia.Engine.Animation3D"
 kind = "enum"
 repr = "u8"
 generate_ffi = true
@@ -8,6 +9,7 @@ variants = ["None", "Transform", "Physics", "Script"]
 
 [[types]]
 name = "RootMotionDelta"
+namespace = "Acacia.Engine.Animation3D"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiRootMotionDelta"
@@ -18,6 +20,7 @@ fields = [
 
 [[types]]
 name = "MontageHandle"
+namespace = "Acacia.Engine.Animation3D"
 kind = "struct"
 generate_ffi = true
 csharp_name = "FfiMontageHandle"

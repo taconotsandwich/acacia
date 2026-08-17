@@ -1,7 +1,7 @@
-use acacia_navigation::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
-use acacia_navigation::components::AreaModifierShape;
-use acacia_navigation::obstacle::ObstacleShape;
-use acacia_navigation::off_mesh_link::OffMeshLink;
+use acacia_navigation_core::bake::{BakeAreaModifier, BakeObstacle, BakeSurface};
+use acacia_navigation_core::obstacle::ObstacleShape3D;
+use acacia_navigation_core::off_mesh_link::OffMeshLink;
+use acacia_navigation_core::AreaModifierShape;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::FfiVec3;
 use glam::{Quat, Vec3};
@@ -87,7 +87,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
     };
     registry::with_builder_mut(handle, |entry| {
         entry.add_obstacle(BakeObstacle {
-            shape: ObstacleShape::Box {
+            shape: ObstacleShape3D::Box {
                 half_extents: vec3_from_ffi(half_extents),
             },
             transform: (vec3_from_ffi(center), rot),
@@ -99,7 +99,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_box(
 /// Append a cylinder obstacle ("capsule" in C# convention) to the builder.
 /// The cylinder is vertically oriented and `base` is the world-space origin
 /// of the cylinder's axis -- the carving pipeline interprets this as the
-/// center for cylinders, matching [`ObstacleShape::Cylinder`].
+/// center for cylinders, matching [`ObstacleShape3D::Cylinder`].
 #[no_mangle]
 pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
     handle: u64,
@@ -116,7 +116,7 @@ pub extern "C" fn acacia_nav_builder_add_obstacle_capsule(
     }
     registry::with_builder_mut(handle, |entry| {
         entry.add_obstacle(BakeObstacle {
-            shape: ObstacleShape::Cylinder { radius, height },
+            shape: ObstacleShape3D::Cylinder { radius, height },
             transform: (vec3_from_ffi(base), Quat::IDENTITY),
         });
     })
@@ -157,7 +157,7 @@ pub extern "C" fn acacia_nav_builder_add_area_modifier(
 }
 
 /// Append an off-mesh link to the builder. `area_id` is the link's traversal
-/// area (use [`acacia_navigation::area::AREA_JUMP`] = 2 for the default
+/// area (use [`acacia_navigation_core::area::AREA_JUMP`] = 2 for the default
 /// jump tag). The tag is left blank; callers needing tag metadata should
 /// stamp it via a future tag-aware export.
 #[no_mangle]

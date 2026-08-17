@@ -1,17 +1,17 @@
-//! Integration test verifying `Physics3DPlugin` and `Physics2DPlugin` can
+//! Integration test verifying `PhysicsPlugin3D` and `PhysicsPlugin2D` can
 //! coexist in the same `App` with disjoint archetypes.
 
 use acacia::app::App;
 use acacia::ecs::{GlobalTransform2D, GlobalTransform3D, LocalTransform2D, LocalTransform3D};
-use acacia::physics::{Collider3D, Physics3DPlugin, Rigidbody3D};
-use acacia::physics2d::{Collider2D, Physics2DPlugin, Rigidbody2D};
-use glam::{Quat, Vec2, Vec3};
+use acacia::mathematics::{Quat, Vec2, Vec3};
+use acacia::physics2d::{Collider2D, PhysicsPlugin2D, Rigidbody2D};
+use acacia::physics3d::{Collider3D, PhysicsPlugin3D, Rigidbody3D};
 
 #[test]
 fn physics_2d_and_3d_step_independently_in_one_app() {
     let mut app = App::new();
-    app.add_plugin(Physics3DPlugin);
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
+    app.add_plugin(PhysicsPlugin2D);
     app.world
         .register_component::<LocalTransform2D>("LocalTransform2D");
     app.world

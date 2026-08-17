@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::RenderPass;
 use acacia_gpu::{GpuDevice, TextureStore};
-use acacia_render2d::{Render2DDraw, Render2DDrawContributor, SpriteViewBuffer};
+use acacia_render2d::{RenderDraw2D, RenderDrawContributor2D, SpriteViewBuffer};
 
 use crate::frame_prep::TilemapPreparedFrame;
 use crate::gpu_frame::TilemapGpuPreparedFrame;
@@ -9,13 +9,13 @@ use crate::render_resources::TilemapRenderResources;
 
 pub const TILEMAP_DRAW_CONTRIBUTOR_ID: &str = "acacia::tilemap";
 
-pub const TILEMAP_DRAW_CONTRIBUTOR: Render2DDrawContributor = Render2DDrawContributor::new(
+pub const TILEMAP_DRAW_CONTRIBUTOR: RenderDrawContributor2D = RenderDrawContributor2D::new(
     TILEMAP_DRAW_CONTRIBUTOR_ID,
     collect_tilemap_draws,
     submit_tilemap_draw,
 );
 
-fn collect_tilemap_draws(world: &World, output: &mut Vec<Render2DDraw>) {
+fn collect_tilemap_draws(world: &World, output: &mut Vec<RenderDraw2D>) {
     let Some(prepared) = world.get_resource::<TilemapPreparedFrame>() else {
         return;
     };
@@ -25,7 +25,7 @@ fn collect_tilemap_draws(world: &World, output: &mut Vec<Render2DDraw>) {
 
     for (draw_index, draw) in gpu_frame.draws().iter().enumerate() {
         if let Some(tilemap) = prepared.tilemaps.get(draw.prepared_index) {
-            output.push(Render2DDraw::new(tilemap.sort_key, draw_index));
+            output.push(RenderDraw2D::new(tilemap.sort_key, draw_index));
         }
     }
 }

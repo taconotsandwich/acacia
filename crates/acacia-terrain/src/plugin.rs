@@ -5,11 +5,11 @@
 //! [`TerrainPlugin`] is the data + simulation half of the engine
 //! integration. It is responsible for:
 //!
-//! - registering the [`Terrain`], [`TerrainStreamingSource`], [`TerrainTile`],
+//! - registering the [`Terrain3D`], [`TerrainStreamingSource`], [`TerrainTile`],
 //!   [`TerrainCollider`], and [`Collider3D`] components so scene-loaded
 //!   entities can carry them and the collider-sync system can attach a
-//!   Rapier heightfield even when `Physics3DPlugin` is omitted (spec §4
-//!   table makes `Physics3DPlugin` a soft dep);
+//!   Rapier heightfield even when `PhysicsPlugin3D` is omitted (spec §4
+//!   table makes `PhysicsPlugin3D` a soft dep);
 //! - registering [`TerrainTileDataLoader`] with the shared
 //!   [`AssetServer`] so the asset pipeline can resolve baked
 //!   `*.terrain-tile` imports;
@@ -48,7 +48,7 @@ use glam::Vec3;
 
 #[cfg(feature = "authoring")]
 use crate::authoring::persist_tile_edits_system;
-use crate::components::{Terrain, TerrainStreamingSource, TerrainTile};
+use crate::components::{Terrain3D, TerrainStreamingSource, TerrainTile};
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 use crate::physics::{sync_terrain_colliders_system, TerrainCollider};
@@ -64,7 +64,7 @@ use crate::tile_loader::TerrainTileDataLoader;
 ///
 /// Depends on [`acacia_loader::AssetLoaderPlugin`] for the
 /// [`AssetServer`] resource. Should be added after `AssetLoaderPlugin`
-/// and `Physics3DPlugin` (so the [`Collider3D`] component type is already
+/// and `PhysicsPlugin3D` (so the [`Collider3D`] component type is already
 /// registered) but before any system that consumes loaded
 /// [`TerrainData`].
 ///
@@ -80,11 +80,11 @@ impl Plugin for TerrainPlugin {
         // site. `register_component` is idempotent
         // (`World::register_component` calls
         // `ComponentRegistry::get_or_register`), so re-registering
-        // `Collider3D` here is safe even when `Physics3DPlugin` already
+        // `Collider3D` here is safe even when `PhysicsPlugin3D` already
         // owns it — and required when it does not, otherwise
         // `sync_terrain_colliders_system` panics the first time any
         // tile reaches `Active`.
-        app.world.register_component::<Terrain>("Terrain");
+        app.world.register_component::<Terrain3D>("Terrain3D");
         app.world
             .register_component::<TerrainStreamingSource>("TerrainStreamingSource");
         app.world.register_component::<TerrainTile>("TerrainTile");
@@ -99,16 +99,16 @@ impl Plugin for TerrainPlugin {
         {
             app.world
                 .register_component::<TerrainCollider>("TerrainCollider");
-            app.world.register_component::<Collider3D>("Collider");
-            // `ColliderProps3D` and `Layers3D` are owned by `Physics3DPlugin`
+            app.world.register_component::<Collider3D>("Collider3D");
+            // `ColliderProps3D` and `Layers3D` are owned by `PhysicsPlugin3D`
             // but `register_component` is idempotent, and the terrain
             // collider sync system writes both onto each tile entity
             // when its state becomes `Active` (per spec §7 `[physics]`).
             // Registering here keeps tests + plugin-less embeddings
-            // working when `Physics3DPlugin` is absent.
+            // working when `PhysicsPlugin3D` is absent.
             app.world
-                .register_component::<ColliderProps3D>("ColliderProps");
-            app.world.register_component::<Layers3D>("Layers");
+                .register_component::<ColliderProps3D>("ColliderProps3D");
+            app.world.register_component::<Layers3D>("Layers3D");
         }
 
         // Node-file descriptor registration. Silently no-op when the
@@ -198,7 +198,7 @@ mod tests {
     use glam::UVec2;
 
     use crate::components::{
-        StreamingConfig, Terrain, TerrainStreamingSource, TerrainTile, TileState,
+        StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TileState,
     };
     use crate::data::TerrainData;
 
@@ -219,7 +219,7 @@ mod tests {
         let terrain_entity = app.world.spawn();
         app.world.add_component(
             terrain_entity,
-            Terrain {
+            Terrain3D {
                 terrain_data: Handle::<TerrainData>::new(AssetId::new()),
                 grid_size: grid,
                 tile_world_size,
@@ -335,7 +335,7 @@ mod tests {
         let terrain_entity = find_terrain_entity(&app);
         let terrain = app
             .world
-            .get_component_mut::<Terrain>(terrain_entity)
+            .get_component_mut::<Terrain3D>(terrain_entity)
             .unwrap();
         terrain.streaming_config.load_distance = 25.0;
         terrain.streaming_config.hysteresis_margin = 10.0;
@@ -434,7 +434,7 @@ mod tests {
     }
 
     fn find_terrain_entity(app: &App) -> acacia_core::Entity {
-        let tid = acacia_core::ComponentTypeId::of::<Terrain>();
+        let tid = acacia_core::ComponentTypeId::of::<Terrain3D>();
         for table in app.world.archetypes().tables_iter() {
             if !table.has_component(tid) {
                 continue;

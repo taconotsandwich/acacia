@@ -23,7 +23,7 @@
 //!    `backend == Gpu` emitter, ensure buffers (admit under budget, possibly
 //!    reducing capacity or falling back to CPU), compute the CPU-side spawn
 //!    count (reusing the shared accumulator/burst logic via
-//!    [`ParticleEmitter::gpu_spawn_step`](crate::emitter::ParticleEmitter::gpu_spawn_step)),
+//!    [`ParticleSystem3D::gpu_spawn_step`](crate::emitter::ParticleSystem3D::gpu_spawn_step)),
 //!    upload `SimParams`, and record the spawn->simulate->compact dispatches.
 //! 2. [`VfxGpuRenderFeature`]: a render feature whose pass issues one
 //!    `draw_indexed_indirect` per GPU emitter from its `indirect_args` buffer,
@@ -34,7 +34,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use crate::effect::{EmitterShapeDesc, ParticleEffect, RenderMode};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
+use crate::emitter::{EmitterState, ParticleBackend, ParticleSystem3D};
 use crate::gpu::variant::WORKGROUP_SIZE;
 use crate::gpu::{
     dispatch_size, GpuParticleState, OverLifetimeLuts, ParticleVariantKey, SimParams,

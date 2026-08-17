@@ -61,7 +61,7 @@ fn apply_node_rejects_short_disabled_component_key() {
 
 #[test]
 fn authoring_world_drops_unknown_components_with_warnings() {
-    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
+    use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, TransformData3D};
 
     let mut components = acacia_binary::Table::new();
     components.insert(
@@ -81,7 +81,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
             order: 0,
             parent: None,
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
             scripts: acacia_binary::Table::new(),

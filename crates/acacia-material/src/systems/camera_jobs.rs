@@ -195,7 +195,7 @@ pub(super) fn upload_camera_uniforms_for_job(
 pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
     let frustum = job.camera.frustum(&job.transform);
     let mut visibility = world
-        .remove_resource::<VisibilityBitset>()
+        .remove_resource::<VisibilityBitset3D>()
         .unwrap_or_default();
     visibility.clear();
 
@@ -204,7 +204,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
-        let Some(mesh_filter) = world.get_component::<MeshFilter>(entity) else {
+        let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
             continue;
         };
         let entity_layers = world

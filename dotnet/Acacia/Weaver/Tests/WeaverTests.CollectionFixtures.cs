@@ -84,7 +84,7 @@ public sealed partial class WeaverTests
             method => method.IsConstructor && method.Parameters.Count == 0));
         TypeReference intType = module.TypeSystem.Int32;
         TypeReference nodeType = module.ImportReference(engine.MainModule.GetType("Acacia.Engine.Node"));
-        TypeReference cameraType = module.ImportReference(engine.MainModule.GetType("Acacia.Engine.Camera3D"));
+        TypeReference cameraType = module.ImportReference(engine.MainModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         TypeReference nodeAssetType = module.ImportReference(engine.MainModule.GetType("Acacia.Engine.NodeAsset"));
         TypeReference assetRefType = Close(
             engine.MainModule.GetType("Acacia.Engine.AssetRef`1"), nodeAssetType);

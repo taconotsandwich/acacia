@@ -3,6 +3,8 @@
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
+use acacia_script_cs::hosting::abi::ManagedHostKind;
+use acacia_script_cs::hosting::bridge::CoreClrHost;
 use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr};
 use acacia_script_cs::hosting::runtime::CoreClrRuntime;
 
@@ -19,15 +21,26 @@ fn build_test_assembly() -> std::path::PathBuf {
         .join("fixtures")
         .join("TestAssembly");
 
-    let status = std::process::Command::new("dotnet")
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .expect("pinned dotnet SDK must be available");
+    let status = dotnet
+        .command_in(&fixture_dir)
         .arg("build")
         .arg("-c")
         .arg("Release")
-        .current_dir(&fixture_dir)
         .status()
         .expect("failed to run dotnet build");
 
     assert!(status.success(), "dotnet build failed");
+
+    let runtime_config = fixture_dir
+        .join("bin")
+        .join("Release")
+        .join("net10.0")
+        .join("TestAssembly.runtimeconfig.json");
+    dotnet
+        .write_hostfxr_marker(&runtime_config)
+        .expect("write exact hostfxr marker");
 
     fixture_dir
         .join("bin")
@@ -58,9 +71,10 @@ fn shared_runtime() -> &'static CoreClrRuntime {
         .get_or_init(|| {
             build_test_assembly();
             let config = runtime_config_path();
-            let hostfxr =
-                Hostfxr::load(&discover_hostfxr(None).expect("hostfxr must be discoverable"))
-                    .expect("hostfxr must load");
+            let hostfxr = Hostfxr::load(
+                &discover_hostfxr(config.parent()).expect("hostfxr must be discoverable"),
+            )
+            .expect("hostfxr must load");
             let runtime =
                 CoreClrRuntime::init(&hostfxr, &config).expect("runtime init should succeed");
             (hostfxr, runtime)
@@ -69,14 +83,62 @@ fn shared_runtime() -> &'static CoreClrRuntime {
 }
 
 #[test]
-fn discover_hostfxr_succeeds() {
-    let path = discover_hostfxr(None).expect("hostfxr should be discoverable");
-    assert!(path.exists(), "hostfxr path should exist: {:?}", path);
+fn discover_hostfxr_uses_exact_recorded_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let recorded = dir.path().join("sdk").join(hostfxr_lib_name_for_test());
+    std::fs::create_dir_all(recorded.parent().unwrap()).unwrap();
+    std::fs::write(&recorded, b"hostfxr").unwrap();
+    std::fs::write(
+        dir.path()
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        format!("{}\n", recorded.display()),
+    )
+    .unwrap();
+
+    assert_eq!(
+        discover_hostfxr(Some(dir.path())).unwrap(),
+        recorded.canonicalize().unwrap()
+    );
+}
+
+#[test]
+fn coreclr_host_explicit_path_does_not_consult_the_runtime_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime_config = dir.path().join("Game.runtimeconfig.json");
+    std::fs::write(&runtime_config, b"{}").unwrap();
+    let recorded = dir
+        .path()
+        .join("recorded")
+        .join(hostfxr_lib_name_for_test());
+    std::fs::create_dir_all(recorded.parent().unwrap()).unwrap();
+    std::fs::write(&recorded, b"recorded hostfxr").unwrap();
+    std::fs::write(
+        dir.path()
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        format!("{}\n", recorded.display()),
+    )
+    .unwrap();
+    let explicit = dir
+        .path()
+        .join("recipient")
+        .join(hostfxr_lib_name_for_test());
+
+    let error =
+        match CoreClrHost::init_with_hostfxr(&runtime_config, &explicit, ManagedHostKind::Editor) {
+            Ok(_) => panic!("missing explicit hostfxr must not initialize CoreCLR"),
+            Err(error) => error,
+        };
+
+    let message = error.to_string();
+    assert!(message.contains(&explicit.display().to_string()));
+    assert!(!message.contains(&recorded.display().to_string()));
 }
 
 #[test]
 fn load_hostfxr_succeeds() {
-    let path = discover_hostfxr(None).unwrap();
+    build_test_assembly();
+    let config = runtime_config_path();
+    let path = discover_hostfxr(config.parent()).unwrap();
     let _hostfxr = Hostfxr::load(&path).expect("should load hostfxr");
 }
 
@@ -84,13 +146,88 @@ fn load_hostfxr_succeeds() {
 fn discover_hostfxr_prefers_bundled_app_dir() {
     // A self-contained publish drops `libhostfxr` next to the runtime config;
     // discovery must resolve that bundled copy before any host-installed runtime.
-    let dir = std::env::temp_dir().join(format!("acacia-hostfxr-bundle-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("create temp app dir");
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
     let bundled = dir.join(hostfxr_lib_name_for_test());
     std::fs::write(&bundled, b"stub").expect("write stub hostfxr");
-    let resolved = discover_hostfxr(Some(&dir)).expect("bundled hostfxr should resolve");
-    let _ = std::fs::remove_dir_all(&dir);
+    let recorded = dir.join("other").join(hostfxr_lib_name_for_test());
+    std::fs::create_dir_all(recorded.parent().unwrap()).unwrap();
+    std::fs::write(&recorded, b"recorded").unwrap();
+    std::fs::write(
+        dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        format!("{}\n", recorded.display()),
+    )
+    .unwrap();
+    let resolved = discover_hostfxr(Some(dir)).expect("bundled hostfxr should resolve");
     assert_eq!(resolved, bundled);
+}
+
+#[test]
+fn discover_hostfxr_rejects_malformed_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path()
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        "relative/hostfxr\nsecond-line\n",
+    )
+    .unwrap();
+
+    assert!(discover_hostfxr(Some(dir.path())).is_err());
+}
+
+#[test]
+fn discover_hostfxr_rejects_missing_recorded_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing").join(hostfxr_lib_name_for_test());
+    std::fs::write(
+        dir.path()
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        format!("{}\n", missing.display()),
+    )
+    .unwrap();
+
+    assert!(discover_hostfxr(Some(dir.path())).is_err());
+}
+
+#[test]
+fn discover_hostfxr_tooling_probe_uses_explicit_dotnet_root() {
+    let _guard = BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("hostfxr discovery lock must not be poisoned");
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .expect("pinned dotnet SDK must be available");
+    let previous = std::env::var_os("DOTNET_ROOT");
+    std::env::set_var("DOTNET_ROOT", dotnet.root());
+    let resolved = discover_hostfxr(None);
+    match previous {
+        Some(value) => std::env::set_var("DOTNET_ROOT", value),
+        None => std::env::remove_var("DOTNET_ROOT"),
+    }
+
+    assert_eq!(
+        resolved.unwrap().canonicalize().unwrap(),
+        dotnet.hostfxr_path().unwrap()
+    );
+}
+
+#[test]
+fn discover_hostfxr_has_no_implicit_system_fallback() {
+    let _guard = BUILD_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .expect("hostfxr discovery lock must not be poisoned");
+    let previous = std::env::var_os("DOTNET_ROOT");
+    std::env::remove_var("DOTNET_ROOT");
+    let tooling_result = discover_hostfxr(None);
+    match previous {
+        Some(value) => std::env::set_var("DOTNET_ROOT", value),
+        None => std::env::remove_var("DOTNET_ROOT"),
+    }
+
+    assert!(tooling_result.is_err());
+    let dir = tempfile::tempdir().unwrap();
+    assert!(discover_hostfxr(Some(dir.path())).is_err());
 }
 
 fn hostfxr_lib_name_for_test() -> &'static str {

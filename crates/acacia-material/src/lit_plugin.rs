@@ -2,12 +2,12 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
-use acacia_light3d::{luminous_intensity, DirectionalLight, PointLight, SpotLight};
+use acacia_light3d::{luminous_intensity, DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render::RenderPipeline;
 use glam::Vec3;
 
 use crate::gpu_driven_lit::{build_gpu_driven_lit_batches, GpuDrivenLitConfig, LitGpuCullFeature};
-use crate::light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
 /// active scene lights to the GPU light buffer each frame, plus the GPU-driven
@@ -59,33 +59,33 @@ impl Plugin for LitPlugin {
     }
 }
 
-/// Runs in PreRender. Queries all enabled lights, packs them into GpuLight
+/// Runs in PreRender. Queries all enabled lights, packs them into GpuLight3D
 /// array, and uploads to the light buffer resource.
 pub fn prepare_lights(
-    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D), Active>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform3D), Active>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D), Active>,
+    dir_lights: Query<'_, (&DirectionalLight3D, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (&PointLight3D, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (&SpotLight3D, &GlobalTransform3D), Active>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
-    light_buf: Option<ResMut<LightBuffer>>,
+    light_buf: Option<ResMut<LightBuffer3D>>,
 ) {
     let (Some(gpu), Some(buffers), Some(mut light_buf)) = (gpu, buffers, light_buf) else {
         return;
     };
 
-    let mut lights = Vec::with_capacity(MAX_LIGHTS);
+    let mut lights = Vec::with_capacity(MAX_LIGHTS_3D);
 
     // Directional lights
     for (light, transform) in dir_lights.iter() {
         if !light.enabled {
             continue;
         }
-        if lights.len() >= MAX_LIGHTS {
+        if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         // Forward direction is +Z in local space, rotated by the entity's rotation
         let direction = transform.rotation * Vec3::Z;
-        lights.push(GpuLight {
+        lights.push(GpuLight3D {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
@@ -98,11 +98,11 @@ pub fn prepare_lights(
         if !light.enabled {
             continue;
         }
-        if lights.len() >= MAX_LIGHTS {
+        if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         let pos = transform.position;
-        lights.push(GpuLight {
+        lights.push(GpuLight3D {
             position_range: [pos.x, pos.y, pos.z, light.range],
             direction_type: [0.0, 0.0, 0.0, 1.0],
             color_intensity: [
@@ -120,12 +120,12 @@ pub fn prepare_lights(
         if !light.enabled {
             continue;
         }
-        if lights.len() >= MAX_LIGHTS {
+        if lights.len() >= MAX_LIGHTS_3D {
             break;
         }
         let pos = transform.position;
         let direction = transform.rotation * Vec3::Z;
-        lights.push(GpuLight {
+        lights.push(GpuLight3D {
             position_range: [pos.x, pos.y, pos.z, light.range],
             direction_type: [direction.x, direction.y, direction.z, 2.0],
             color_intensity: [
@@ -156,19 +156,19 @@ mod tests {
             &gpu,
             &BufferDescriptor {
                 label: "test_light_buffer",
-                size: 16 + (MAX_LIGHTS * std::mem::size_of::<GpuLight>()) as u64,
+                size: 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64,
                 usage: BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
             },
         );
 
         let mut world = World::new();
         world.register_component::<GlobalTransform3D>("GlobalTransform3D");
-        world.register_component::<DirectionalLight>("DirectionalLight3D");
-        world.register_component::<PointLight>("PointLight3D");
-        world.register_component::<SpotLight>("SpotLight3D");
+        world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+        world.register_component::<PointLight3D>("PointLight3D");
+        world.register_component::<SpotLight3D>("SpotLight3D");
         world.insert_resource(gpu);
         world.insert_resource(buffers);
-        world.insert_resource(LightBuffer {
+        world.insert_resource(LightBuffer3D {
             buffer,
             bind_group: BindGroupHandle::PLACEHOLDER,
             bind_group_layout: BindGroupLayoutHandle::PLACEHOLDER,
@@ -177,16 +177,16 @@ mod tests {
         Some(world)
     }
 
-    fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight> {
+    fn read_uploaded_lights(world: &mut World) -> Vec<GpuLight3D> {
         let mut system = prepare_lights.into_system();
         system.initialize(world);
         system.run(world);
         system.flush_commands(world);
 
-        let light_buffer = world.resource::<LightBuffer>();
+        let light_buffer = world.resource::<LightBuffer3D>();
         let count = light_buffer.count as usize;
         let handle = light_buffer.buffer;
-        let byte_len = count * std::mem::size_of::<GpuLight>();
+        let byte_len = count * std::mem::size_of::<GpuLight3D>();
         let gpu = world.resource::<GpuDevice>();
         let buffers = world.resource::<BufferStore>();
         let buffer = buffers.get(handle).expect("test light buffer exists");
@@ -194,8 +194,8 @@ mod tests {
             .expect("uploaded lights can be read back");
 
         bytes
-            .chunks_exact(std::mem::size_of::<GpuLight>())
-            .map(bytemuck::pod_read_unaligned::<GpuLight>)
+            .chunks_exact(std::mem::size_of::<GpuLight3D>())
+            .map(bytemuck::pod_read_unaligned::<GpuLight3D>)
             .collect()
     }
 
@@ -209,7 +209,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_directional() {
-        let light = DirectionalLight {
+        let light = DirectionalLight3D {
             color: Vec3::new(1.0, 0.9, 0.8),
             intensity: 2.0,
             enabled: true,
@@ -221,7 +221,7 @@ mod tests {
         };
         // Forward is +Z rotated by identity = (0, 0, 1)
         let direction = transform.rotation * Vec3::Z;
-        let gpu_light = GpuLight {
+        let gpu_light = GpuLight3D {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_point() {
-        let light = PointLight {
+        let light = PointLight3D {
             color: Vec3::ONE,
             intensity: 800.0,
             range: 20.0,
@@ -244,7 +244,7 @@ mod tests {
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         };
-        let gpu_light = GpuLight {
+        let gpu_light = GpuLight3D {
             position_range: [
                 transform.position.x,
                 transform.position.y,
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn gpu_light_from_spot() {
-        let light = SpotLight {
+        let light = SpotLight3D {
             color: Vec3::ONE,
             intensity: 800.0,
             range: 20.0,
@@ -269,7 +269,7 @@ mod tests {
             outer_angle: 0.698,
             enabled: true,
         };
-        let gpu_light = GpuLight {
+        let gpu_light = GpuLight3D {
             position_range: [0.0, 0.0, 0.0, light.range],
             direction_type: [0.0, 0.0, -1.0, 2.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn disabled_lights_are_skipped() {
-        let light = DirectionalLight {
+        let light = DirectionalLight3D {
             color: Vec3::ONE,
             intensity: 1.0,
             enabled: false,
@@ -298,7 +298,7 @@ mod tests {
             return;
         };
         let entity = world.spawn();
-        world.add_component(entity, PointLight::default());
+        world.add_component(entity, PointLight3D::default());
         world.add_component(entity, GlobalTransform3D::identity());
 
         let lights = read_uploaded_lights(&mut world);
@@ -316,17 +316,17 @@ mod tests {
         };
 
         let point = world.spawn();
-        world.add_component(point, PointLight::default());
+        world.add_component(point, PointLight3D::default());
         world.add_component(point, GlobalTransform3D::identity());
 
         let outer_30 = 30.0_f32.to_radians();
         let spot_30 = world.spawn();
         world.add_component(
             spot_30,
-            SpotLight {
+            SpotLight3D {
                 inner_angle: 20.0_f32.to_radians(),
                 outer_angle: outer_30,
-                ..SpotLight::default()
+                ..SpotLight3D::default()
             },
         );
         world.add_component(spot_30, GlobalTransform3D::identity());
@@ -335,10 +335,10 @@ mod tests {
         let spot_15 = world.spawn();
         world.add_component(
             spot_15,
-            SpotLight {
+            SpotLight3D {
                 inner_angle: 10.0_f32.to_radians(),
                 outer_angle: outer_15,
-                ..SpotLight::default()
+                ..SpotLight3D::default()
             },
         );
         world.add_component(spot_15, GlobalTransform3D::identity());
@@ -379,9 +379,9 @@ mod tests {
         let entity = world.spawn();
         world.add_component(
             entity,
-            DirectionalLight {
+            DirectionalLight3D {
                 intensity: authored_intensity,
-                ..DirectionalLight::default()
+                ..DirectionalLight3D::default()
             },
         );
         world.add_component(entity, GlobalTransform3D::identity());

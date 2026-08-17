@@ -12,6 +12,7 @@ using Acacia.Editor.Launcher;
 using Acacia.Editor.Packages;
 using Acacia.Editor.World;
 using Acacia.Engine;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
 
@@ -151,14 +152,14 @@ internal static partial class NativeEditorHostWire
             return SessionValue(value);
         }
 
-        if (nonNullableExpectedType == typeof(EditorTransform))
+        if (nonNullableExpectedType == typeof(EditorTransform3D))
         {
-            return EditorTransformValue(value);
+            return EditorTransformValue3D(value);
         }
 
         if (nonNullableExpectedType == typeof(EditorTransform2D))
         {
-            return EditorTransform2DValue(value);
+            return EditorTransformValue2D(value);
         }
 
         if (nonNullableExpectedType == typeof(ComponentTypeRef))

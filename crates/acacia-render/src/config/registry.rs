@@ -126,7 +126,6 @@ mod tests {
     use super::*;
     use crate::graph::RenderGraph;
     use crate::FeatureConfig;
-    use crate::RenderTargetConfig;
 
     struct StubFeature {
         id: &'static str,
@@ -153,7 +152,8 @@ mod tests {
         PipelineConfig {
             asset_type: None,
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
+            y_sort_scale: None,
+            isometric_angle: None,
             features,
         }
     }
@@ -174,12 +174,20 @@ mod tests {
         assert!(registry.contains("acacia::tonemap"));
 
         let feature = registry
-            .construct("acacia::tonemap", &Table::new(), RendererContext::Standard)
+            .construct(
+                "acacia::tonemap",
+                &Table::new(),
+                RendererContext::Renderer3D,
+            )
             .expect("registered feature constructs");
         assert_eq!(feature.id(), "acacia::tonemap");
 
         let err = registry
-            .construct("acacia::missing", &Table::new(), RendererContext::Standard)
+            .construct(
+                "acacia::missing",
+                &Table::new(),
+                RendererContext::Renderer3D,
+            )
             .map(|_| ())
             .unwrap_err();
         assert!(

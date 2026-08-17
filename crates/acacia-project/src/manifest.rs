@@ -73,57 +73,6 @@ pub struct ProjectManifest {
     pub registry: Option<RegistryConfig>,
 }
 
-/// `settings/project/sort_layers.acaciadata`. Maps the project's 2D sort layer
-/// names to `u8` indices used by sprites and tilemaps.
-///
-/// The default (when missing or `order` is empty) is `["Default", "UI"]`,
-/// matching the pinned 2D conventions.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SortLayersConfig {
-    /// Ordered list of layer names. Index `i` corresponds to `sort_layer = i`.
-    pub order: Option<Vec<String>>,
-}
-
-impl SortLayersConfig {
-    /// Resolve the effective layer list — user-provided `order` if non-empty,
-    /// otherwise the project default `["Default", "UI"]`.
-    pub fn resolved(&self) -> Vec<String> {
-        match &self.order {
-            Some(v) if !v.is_empty() => v.clone(),
-            _ => vec!["Default".to_string(), "UI".to_string()],
-        }
-    }
-}
-
-/// `settings/project/rendering_2d.acaciadata`. Project-wide 2D rendering knobs.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Rendering2DConfig {
-    /// When set, the projection axis used by `IsometricSort` becomes
-    /// `(cos(angle), sin(angle))` with `angle` in degrees. When unset, the
-    /// renderer falls back to the default `x + y` formula
-    /// (`axis = (1, 1)`).
-    pub isometric_angle: Option<f32>,
-    /// When set, scales the world-space depth of `YSort`/`IsometricSort`
-    /// entities before the renderer quantizes it to an `i16` draw order.
-    /// Raise it when meaningful depth differences are smaller than one
-    /// world unit (e.g. `100.0` for 100-pixels-per-unit maps). When unset,
-    /// the renderer uses `1.0`.
-    pub y_sort_scale: Option<f32>,
-}
-
-impl Rendering2DConfig {
-    /// Compute the projection axis. Returns `None` when no override is
-    /// configured, signalling "use the default `x + y` formula".
-    pub fn isometric_axis(&self) -> Option<[f32; 2]> {
-        self.isometric_angle.map(|deg| {
-            let rad = deg.to_radians();
-            [rad.cos(), rad.sin()]
-        })
-    }
-}
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativePluginDep {
@@ -360,14 +309,6 @@ where
 
 pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSection, ManifestError> {
     load_settings_file(project_dir, "settings/player/persistence.acaciadata")
-}
-
-pub fn load_rendering_2d_settings(project_dir: &Path) -> Result<Rendering2DConfig, ManifestError> {
-    load_settings_file(project_dir, "settings/project/rendering_2d.acaciadata")
-}
-
-pub fn load_sort_layers_settings(project_dir: &Path) -> Result<SortLayersConfig, ManifestError> {
-    load_settings_file(project_dir, "settings/project/sort_layers.acaciadata")
 }
 
 impl ProjectManifest {

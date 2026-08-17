@@ -109,7 +109,7 @@ route_group! {
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::World(WorldRoute::WorldWorldNodesCreateNode)),
         description: "Create a world node.",
         arguments: [
-            ("options", "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }", true, "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error."),
+            ("options", "object { name?: string, parent?: string NodeId, transform?: EditorTransform3D, dimension: \"general\" | \"2d\" | \"3d\" }", true, "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error."),
         ],
         result: "string NodeId | null",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],
@@ -219,7 +219,7 @@ route_group! {
         arguments: [
             ("node", "string NodeId", true, "Node id."),
         ],
-        result: "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+        result: "object EditorTransform3D { position: vec3, rotation: quat, scale: vec3 }",
         requirements: [crate::routes::RouteRequirement::ActiveWorld],
         refresh: [],
         notes: ["Strictly 3D. A 2D node must use GetTransform2D. A general node has no transform of any kind and is a State error."],

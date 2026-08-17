@@ -150,7 +150,7 @@ pub struct FfiClothSkinningCoefficient {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAabb {
+pub struct FfiAabb3D {
     pub min: Vec3,
     pub max: Vec3,
 }
@@ -351,9 +351,9 @@ pub struct FfiControlValue {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiJointType(pub u8);
+pub struct FfiJointType3D(pub u8);
 
-impl FfiJointType {
+impl FfiJointType3D {
     pub const FIXED: Self = Self(0);
     pub const REVOLUTE: Self = Self(1);
     pub const PRISMATIC: Self = Self(2);
@@ -367,7 +367,7 @@ impl FfiJointType {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiJoint {
     pub connected_entity: u64,
-    pub joint_type: FfiJointType,
+    pub joint_type: FfiJointType3D,
     pub anchor_a_x: f32,
     pub anchor_a_y: f32,
     pub anchor_a_z: f32,
@@ -632,9 +632,9 @@ pub struct FfiRaycastHit2DFfi {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiBodyType(pub u8);
+pub struct FfiBodyType3D(pub u8);
 
-impl FfiBodyType {
+impl FfiBodyType3D {
     pub const DYNAMIC: Self = Self(0);
     pub const KINEMATIC: Self = Self(1);
     pub const STATIC: Self = Self(2);
@@ -657,9 +657,19 @@ pub struct FfiRigidbody3D {
     pub mass_override: f32,
     pub freeze_rotation: FfiBVec3,
     pub freeze_position: FfiBVec3,
-    pub body_type: FfiBodyType,
+    pub body_type: FfiBodyType3D,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiBodyType2D(pub u8);
+
+impl FfiBodyType2D {
+    pub const DYNAMIC: Self = Self(0);
+    pub const KINEMATIC: Self = Self(1);
+    pub const STATIC: Self = Self(2);
 }
 
 #[repr(C)]
@@ -678,7 +688,7 @@ pub struct FfiRigidbody2D {
     pub mass_override: f32,
     pub world_id: u32,
     pub freeze_position: FfiBVec2,
-    pub body_type: FfiBodyType,
+    pub body_type: FfiBodyType2D,
     pub freeze_rotation: u8,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,

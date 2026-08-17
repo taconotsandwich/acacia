@@ -1,4 +1,4 @@
-use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer};
+use acacia_render3d::{SkinInfluence, SkinnedMeshRenderer3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_component_or_report, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -67,12 +67,12 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_matrices(
             return StatusCode::EntityDead;
         }
 
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) {
+        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
             renderer.skin_matrices = skin_matrices;
         } else {
             world.add_component(
                 e,
-                SkinnedMeshRenderer {
+                SkinnedMeshRenderer3D {
                     skin_matrices,
                     influences: Vec::new(),
                     morph_position_deltas: Vec::new(),
@@ -104,7 +104,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_matrix_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer, _>(
+    read_component_or_report::<SkinnedMeshRenderer3D, _>(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {
@@ -143,12 +143,12 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_skin_influences(
             return StatusCode::EntityDead;
         }
 
-        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) {
+        if let Some(renderer) = world.get_component_mut::<SkinnedMeshRenderer3D>(e) {
             renderer.influences = skin_influences;
         } else {
             world.add_component(
                 e,
-                SkinnedMeshRenderer {
+                SkinnedMeshRenderer3D {
                     skin_matrices: Vec::new(),
                     influences: skin_influences,
                     morph_position_deltas: Vec::new(),
@@ -180,7 +180,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
     }
 
     let e = acacia_core::Entity::from(entity);
-    read_component_or_report::<SkinnedMeshRenderer, _>(
+    read_component_or_report::<SkinnedMeshRenderer3D, _>(
         e,
         "entity has no SkinnedMeshRenderer",
         |renderer| {

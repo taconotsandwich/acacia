@@ -1,4 +1,4 @@
-//! The shared post chain in a 3D/Standard composition: an authored
+//! The shared post chain in a 3D renderer composition: an authored
 //! `acacia::anti_aliasing` must land after every UI pass that paints `ldr`, so
 //! the `anti_aliased_ldr` snapshot composite binds to still carries the HUD.
 //!
@@ -16,8 +16,7 @@ use acacia_render::debug::compiled_pass_names;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{
-    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, RenderTargetSettings,
-    FRAME_TARGET_GRAPH_OUTPUT,
+    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT,
 };
 use acacia_ui_paint::UiOverlayTargetFeature;
 
@@ -79,9 +78,10 @@ fn baseline_3d_world() -> World {
 /// anti-aliasing, none of which the baseline pre-registers.
 fn authored_3d_ui_chain() -> PipelineConfig {
     PipelineConfig {
-        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+        asset_type: Some("AcaciaRendererAsset3D".to_string()),
         rendering_path: None,
-        render_target: RenderTargetConfig::default(),
+        y_sort_scale: None,
+        isometric_angle: None,
         features: [
             "acacia::ui_world_space",
             "acacia::ui_screen_camera",
@@ -108,7 +108,7 @@ fn merged_pipeline_ids(world: &World) -> Vec<&'static str> {
 }
 
 #[test]
-fn standard_chain_merges_anti_aliasing_after_every_ui_pass() {
+fn renderer_3d_chain_merges_anti_aliasing_after_every_ui_pass() {
     let mut world = baseline_3d_world();
 
     apply_authored_pipeline(&mut world, &authored_3d_ui_chain())
@@ -130,7 +130,7 @@ fn standard_chain_merges_anti_aliasing_after_every_ui_pass() {
 }
 
 #[test]
-fn standard_chain_schedules_the_ui_passes_before_anti_aliasing() {
+fn renderer_3d_chain_schedules_the_ui_passes_before_anti_aliasing() {
     let mut world = baseline_3d_world();
 
     apply_authored_pipeline(&mut world, &authored_3d_ui_chain())

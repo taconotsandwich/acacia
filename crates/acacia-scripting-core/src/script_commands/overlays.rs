@@ -28,7 +28,7 @@ type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
 /// read-your-writes results merged field-wise over the live component.
 #[derive(Debug, Default, Clone, Copy)]
 #[cfg(feature = "dimension-3d")]
-pub struct PendingTransform {
+pub struct PendingTransform3D {
     pub position: Option<Vec3>,
     pub rotation: Option<Quat>,
     pub scale: Option<Vec3>,
@@ -36,7 +36,7 @@ pub struct PendingTransform {
 
 /// Per-entity pending 2D transform writes for the currently-dispatching script.
 ///
-/// Mirrors [`PendingTransform`] for `LocalTransform2D` (2D rotation is a scalar
+/// Mirrors [`PendingTransform3D`] for `LocalTransform2D` (2D rotation is a scalar
 /// in radians). Each field is `Some` only when this script wrote it during the
 /// current deferred dispatch scope, so the 2D getters can return
 /// read-your-writes results merged field-wise over the live component.
@@ -138,7 +138,7 @@ pub struct PendingCamera2D {
     pub clear_mode: u8,
 }
 
-/// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
+/// Per-entity pending `SpriteRenderer` writes for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-2d")]
 pub struct PendingSpriteRenderer {
@@ -163,7 +163,7 @@ pub struct PendingMeshRenderer {
     pub color: Option<[f32; 4]>,
 }
 
-/// Per-entity pending `Decal3D` write for the currently-dispatching script.
+/// Per-entity pending `Decal` write for the currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-3d")]
 pub struct PendingDecal {
@@ -174,7 +174,7 @@ pub struct PendingDecal {
     pub enabled: u8,
 }
 
-/// Per-entity pending `BillboardRenderer3D` write for the
+/// Per-entity pending `BillboardRenderer` write for the
 /// currently-dispatching script.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 #[cfg(feature = "dimension-3d")]
@@ -215,7 +215,7 @@ thread_local! {
 
 #[cfg(feature = "dimension-3d")]
 thread_local! {
-    static OVERLAY: RefCell<HashMap<Entity, PendingTransform>> = RefCell::new(HashMap::new());
+    static OVERLAY: RefCell<HashMap<Entity, PendingTransform3D>> = RefCell::new(HashMap::new());
     static CAMERA_OVERLAY: RefCell<HashMap<Entity, PendingCamera3D>> =
         RefCell::new(HashMap::new());
     static RIGIDBODY_OVERLAY: RefCell<HashMap<Entity, FfiRigidbody3D>> =

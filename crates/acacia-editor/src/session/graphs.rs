@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use acacia_api_desc::DescriptorKey;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_graph::GraphPort;
 use acacia_graph::{
     descriptor, CoalesceKey, EdgeId, GraphCommand, GraphEdge, GraphElementId, GraphEndpoint,

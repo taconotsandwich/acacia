@@ -4,7 +4,7 @@ pub mod handle;
 pub mod kd_tree;
 pub mod spatial_map;
 
-pub use aabb::{Aabb, Frustum, Plane};
+pub use aabb::{Aabb3D, Frustum, Plane};
 pub use bvh_tree::{BvhTree, RayHit};
 pub use handle::{BvhHandle, SpatialHandle};
 pub use kd_tree::{KdTree, NearestResult};

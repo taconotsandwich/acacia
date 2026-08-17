@@ -2,8 +2,8 @@
 //!
 //! Particles are not individual ECS entities. Each emitter component owns a
 //! contiguous [`ParticleBuffer<V>`] of its live particles (SoA layout). There
-//! are two concrete, dimension-specific components — [`ParticleEmitter`] (3D,
-//! `Vec3`) and [`ParticleEmitter2D`] (2D, `Vec2`) — so the public component API
+//! are two concrete, dimension-specific components — [`ParticleSystem3D`] (3D,
+//! `Vec3`) and [`ParticleSystem2D`] (2D, `Vec2`) — so the public component API
 //! stays free of runtime generics (NativeAOT-safe, per the engine conventions).
 //!
 //! ## Serialization
@@ -17,7 +17,7 @@
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
 //! `acacia-render2d` store asset references in their serde components. The
-//! ergonomic [`new`](ParticleEmitter::new) constructor still accepts a
+//! ergonomic [`new`](ParticleSystem3D::new) constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.
 

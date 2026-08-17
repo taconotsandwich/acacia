@@ -1,7 +1,7 @@
 use acacia_core::AssetId;
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
-use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{MaterialId, MeshFilter3D, MeshRenderer3D};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
@@ -12,17 +12,17 @@ pub struct FfiMeshFilter {
     pub mesh: [u8; 16],
 }
 
-impl From<MeshFilter> for FfiMeshFilter {
-    fn from(filter: MeshFilter) -> Self {
+impl From<MeshFilter3D> for FfiMeshFilter {
+    fn from(filter: MeshFilter3D) -> Self {
         FfiMeshFilter {
             mesh: *filter.mesh.id().uuid().as_bytes(),
         }
     }
 }
 
-impl From<FfiMeshFilter> for MeshFilter {
+impl From<FfiMeshFilter> for MeshFilter3D {
     fn from(ffi: FfiMeshFilter) -> Self {
-        MeshFilter {
+        MeshFilter3D {
             mesh: Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.mesh))),
             lod_meshes: Vec::new(),
         }
@@ -34,7 +34,7 @@ pub(crate) fn write_mesh_filter(
     entity: acacia_core::Entity,
     data: &FfiMeshFilter,
 ) {
-    world.add_component(entity, MeshFilter::from(*data));
+    world.add_component(entity, MeshFilter3D::from(*data));
 }
 
 /// FFI-safe mesh renderer component.
@@ -48,8 +48,8 @@ pub struct FfiMeshRenderer {
     pub casts_shadows: u8,
 }
 
-impl From<MeshRenderer> for FfiMeshRenderer {
-    fn from(mr: MeshRenderer) -> Self {
+impl From<MeshRenderer3D> for FfiMeshRenderer {
+    fn from(mr: MeshRenderer3D) -> Self {
         FfiMeshRenderer {
             material: *mr.material.0.uuid().as_bytes(),
             sort_order: mr.sort_order,
@@ -60,9 +60,9 @@ impl From<MeshRenderer> for FfiMeshRenderer {
     }
 }
 
-impl From<FfiMeshRenderer> for MeshRenderer {
+impl From<FfiMeshRenderer> for MeshRenderer3D {
     fn from(ffi: FfiMeshRenderer) -> Self {
-        MeshRenderer {
+        MeshRenderer3D {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
             sort_order: ffi.sort_order,
             enabled: ffi.enabled != 0,
@@ -77,7 +77,7 @@ pub(crate) fn write_mesh_renderer(
     entity: acacia_core::Entity,
     data: &FfiMeshRenderer,
 ) {
-    world.add_component(entity, MeshRenderer::from(*data));
+    world.add_component(entity, MeshRenderer3D::from(*data));
 }
 
 pub(super) fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {

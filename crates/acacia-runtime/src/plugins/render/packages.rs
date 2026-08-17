@@ -6,24 +6,24 @@ pub(super) fn add_platform_render_plugins_after_gpu(app: &mut App, config: &Runt
     let _ = (&mut *app, config);
 
     add_post_plugins(app, config);
-    #[cfg(all(feature = "acacia-render3d", not(feature = "server")))]
-    if config.has_package("acacia-render3d") {
+    #[cfg(all(feature = "acacia-rendering3d", not(feature = "server")))]
+    if config.has_package("acacia-rendering3d") {
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
         app.add_plugin(acacia_line::LinePlugin);
     }
-    #[cfg(all(feature = "acacia-terrain", not(feature = "server")))]
-    if config.has_package("acacia-terrain") {
+    #[cfg(all(feature = "acacia-terrain3d", not(feature = "server")))]
+    if config.has_package("acacia-terrain3d") {
         app.add_plugin(acacia_terrain_runtime::TerrainRenderPlugin);
     }
     #[cfg(all(
         feature = "acacia-animation3d",
-        feature = "acacia-render3d",
+        feature = "acacia-rendering3d",
         not(feature = "server")
     ))]
-    if config.has_package("acacia-animation3d") && config.has_package("acacia-render3d") {
-        app.add_plugin(acacia_animation3d::AnimationPlugin);
+    if config.has_package("acacia-animation3d") && config.has_package("acacia-rendering3d") {
+        app.add_plugin(acacia_animation3d::AnimationPlugin3D);
     }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
@@ -49,7 +49,7 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
             acacia_render::config::RenderFeatureConstructorRegistry::ensure_in(&mut app.world),
         );
         acacia_post::install_fullscreen_pipelines(&mut app.world);
-        #[cfg(feature = "acacia-render2d")]
+        #[cfg(feature = "acacia-rendering2d")]
         add_2d_post_chain(app, config);
     }
 }
@@ -59,11 +59,11 @@ pub(super) fn add_post_plugins(app: &mut App, config: &RuntimeConfig) {
 /// hdr target.
 #[cfg(all(
     feature = "acacia-post",
-    feature = "acacia-render2d",
+    feature = "acacia-rendering2d",
     not(feature = "server")
 ))]
 fn add_2d_post_chain(app: &mut App, config: &RuntimeConfig) {
-    if !config.is_2d_only() || config.has_package("acacia-light2d") {
+    if !config.is_2d_only() || config.has_package("acacia-lighting2d") {
         return;
     }
     let Some(pipeline) = app

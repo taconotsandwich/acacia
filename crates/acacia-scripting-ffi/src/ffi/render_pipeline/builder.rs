@@ -1,13 +1,13 @@
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_light3d::shadow::{ShadowConfig, ShadowQuality};
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_material::SkyboxCubemapConfig;
 use acacia_render::config::{
-    is_2d_renderer_config, render_target_settings_from_config, validate_authored_pipeline_order,
-    validate_renderer_asset_type, RendererContext,
+    is_2d_renderer_config, validate_authored_pipeline_order, validate_renderer_asset_type,
+    RendererContext,
 };
-use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline, RenderTargetSettings};
-#[cfg(feature = "acacia-render3d")]
+use acacia_render::{PipelineConfig, RenderFeature, RenderPipeline};
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawConfig};
 
 // The full-replace builder configures shadows, indirect draw, and the skybox
@@ -15,7 +15,7 @@ use acacia_render3d::{indirect_draw_config_from_settings, IndirectDrawConfig};
 // concrete feature, so the helpers are unused in a render2d-only build. They
 // live with the render packages now, so this crate reads authored settings the
 // same way every player does.
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_render::config::settings::{
     setting_f32_in_range, setting_non_negative_f32, setting_positive_f32, setting_string,
     setting_u32, setting_u32_at_least, setting_u32_in_range,
@@ -56,21 +56,20 @@ fn is_unsupported_feature(id: &str) -> bool {
 
 pub(super) struct BuiltPipeline {
     pub(super) pipeline: RenderPipeline,
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     pub(super) shadow_config: Option<ShadowConfig>,
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     pub(super) indirect_draw_config: Option<IndirectDrawConfig>,
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     pub(super) skybox_config: Option<SkyboxCubemapConfig>,
-    pub(super) target_settings: RenderTargetSettings,
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 const SKYBOX_FACE_KEYS: [&str; 6] = [
     "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
 ];
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn skybox_config_from_settings(
     settings: &acacia_binary::Table,
 ) -> Result<Option<SkyboxCubemapConfig>, String> {
@@ -95,7 +94,7 @@ fn skybox_config_from_settings(
     }))
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<ShadowConfig, String> {
     let quality = shadow_quality_from_settings(settings)?;
     let defaults = shadow_quality_defaults(quality);
@@ -124,7 +123,7 @@ fn shadow_config_from_settings(settings: &acacia_binary::Table) -> Result<Shadow
     })
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn shadow_quality_from_settings(settings: &acacia_binary::Table) -> Result<ShadowQuality, String> {
     match setting_u32(settings, "quality", 1)? {
         0 => Ok(ShadowQuality::Low),
@@ -137,7 +136,7 @@ fn shadow_quality_from_settings(settings: &acacia_binary::Table) -> Result<Shado
     }
 }
 
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 fn shadow_quality_defaults(quality: ShadowQuality) -> ShadowConfig {
     let mut config = ShadowConfig {
         quality,
@@ -179,19 +178,18 @@ pub(super) fn build_pipeline_from_config(
     ) -> Result<Box<dyn RenderFeature>, String>,
 ) -> Result<BuiltPipeline, String> {
     let mut pipeline = RenderPipeline::new();
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     let mut shadow_config = None;
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     let mut indirect_draw_config = None;
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     let mut skybox_config = None;
-    let target_settings = render_target_settings_from_config(&config.render_target)?;
     validate_renderer_asset_type(config)?;
     validate_authored_pipeline_order(config)?;
     let builtin_context = if is_2d_renderer_config(config) {
         RendererContext::Renderer2D
     } else {
-        RendererContext::Standard
+        RendererContext::Renderer3D
     };
     for feature_config in &config.features {
         if !is_native_feature(&feature_config.id) {
@@ -210,20 +208,20 @@ pub(super) fn build_pipeline_from_config(
             ));
         }
 
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         if feature_config.id == "acacia::shadow_csm" {
             let config = shadow_config_from_settings(&feature_config.settings)?;
             if feature_config.enabled {
                 shadow_config = Some(config);
             }
         }
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         if feature_config.id == "acacia::indirect_draw" && feature_config.enabled {
             indirect_draw_config = Some(indirect_draw_config_from_settings(
                 &feature_config.settings,
             )?);
         }
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         if feature_config.id == "acacia::skybox" && feature_config.enabled {
             skybox_config = skybox_config_from_settings(&feature_config.settings)?;
         }
@@ -246,12 +244,11 @@ pub(super) fn build_pipeline_from_config(
 
     Ok(BuiltPipeline {
         pipeline,
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         shadow_config,
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         indirect_draw_config,
-        #[cfg(feature = "acacia-render3d")]
+        #[cfg(feature = "acacia-rendering3d")]
         skybox_config,
-        target_settings,
     })
 }

@@ -66,6 +66,12 @@ pub struct EnginePackageSpec {
     pub editor_manifest_features: &'static [&'static str],
     pub editor_runtime_features: &'static [&'static str],
     pub editor_shell_features: &'static [&'static str],
+    /// Features projected into the `acacia` facade crate — the Rust-library
+    /// distribution surface for games. Explicit and opt-in like
+    /// `server_runtime_features`: the facade never inherits presentation
+    /// features from the runtime context, it transposes them without the C#
+    /// scripting host.
+    pub facade_features: &'static [&'static str],
     pub runtime_feature_entries: &'static [&'static str],
     pub import_feature_entries: &'static [&'static str],
     pub scripting_feature_entries: &'static [&'static str],
@@ -74,6 +80,7 @@ pub struct EnginePackageSpec {
     pub editor_manifest_feature_entries: &'static [&'static str],
     pub editor_runtime_feature_entries: &'static [&'static str],
     pub editor_shell_feature_entries: &'static [&'static str],
+    pub facade_feature_entries: &'static [&'static str],
 }
 
 const CATALOG_TOML: &str = include_str!("../catalog/packages.toml");
@@ -121,6 +128,8 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     editor_shell_features: Vec<String>,
     #[serde(default)]
+    facade_features: Vec<String>,
+    #[serde(default)]
     runtime_feature_entries: Vec<String>,
     #[serde(default)]
     import_feature_entries: Vec<String>,
@@ -136,6 +145,8 @@ struct RawEnginePackageSpec {
     editor_runtime_feature_entries: Vec<String>,
     #[serde(default)]
     editor_shell_feature_entries: Vec<String>,
+    #[serde(default)]
+    facade_feature_entries: Vec<String>,
 }
 
 fn parsed_catalog() -> &'static [EnginePackageSpec] {
@@ -184,6 +195,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_manifest_features: leak_string_slice(editor_manifest_features),
                     editor_runtime_features: leak_string_slice(editor_runtime_features),
                     editor_shell_features: leak_string_slice(editor_shell_features),
+                    facade_features: leak_string_slice(raw.facade_features),
                     runtime_feature_entries: leak_string_slice(raw.runtime_feature_entries),
                     import_feature_entries: leak_string_slice(raw.import_feature_entries),
                     scripting_feature_entries: leak_string_slice(raw.scripting_feature_entries),
@@ -200,6 +212,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
                     editor_shell_feature_entries: leak_string_slice(
                         raw.editor_shell_feature_entries,
                     ),
+                    facade_feature_entries: leak_string_slice(raw.facade_feature_entries),
                 }
             })
             .collect::<Vec<_>>();
@@ -211,7 +224,7 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
 /// `crates` ownership list. Kept to genuinely shared-domain crates (e.g. a
 /// mesh crate consumed by both the 2D and 3D render packages).
 pub(crate) const ALLOWED_SHARED_CRATES: &[&str] =
-    &["acacia-mesh", "acacia-vfx", "acacia-navigation"];
+    &["acacia-mesh", "acacia-navigation-core", "acacia-vfx"];
 
 fn validate_raw_catalog(packages: &[RawEnginePackageSpec]) {
     let mut ids = HashSet::new();
@@ -404,6 +417,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec]) -> String {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
+        for feature in spec.facade_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
         for entry in spec.runtime_feature_entries {
             feed_hash(&mut hash, entry);
         }
@@ -433,6 +450,10 @@ fn catalog_hash_for(specs: &[EnginePackageSpec]) -> String {
         }
         feed_hash(&mut hash, "|");
         for entry in spec.editor_shell_feature_entries {
+            feed_hash(&mut hash, entry);
+        }
+        feed_hash(&mut hash, "|");
+        for entry in spec.facade_feature_entries {
             feed_hash(&mut hash, entry);
         }
         feed_hash(&mut hash, "\n");
@@ -484,6 +505,60 @@ mod tests {
         let original = *package_spec("acacia-tilemap").unwrap();
         let mut changed = original;
         changed.managed_feature_inherits_requires = !original.managed_feature_inherits_requires;
+
+        assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    }
+
+    /// A catalog-independent spec: the facade hash contracts below prove the
+    /// hash function covers their field for any spec, without inspecting the
+    /// authored catalog source.
+    fn facade_probe_spec() -> EnginePackageSpec {
+        EnginePackageSpec {
+            id: "acacia-probe",
+            display_name: "Probe",
+            description: "facade hash probe",
+            kind: EnginePackageKind::Optional,
+            domain: EnginePackageDomain::Feature,
+            requires: &[],
+            managed_feature_inherits_requires: true,
+            crates: &[],
+            bundle_artifacts: &[],
+            runtime_features: &[],
+            server_runtime_features: &[],
+            import_features: &[],
+            scripting_features: &[],
+            scripting_ffi_features: &[],
+            editor_features: &[],
+            editor_manifest_features: &[],
+            editor_runtime_features: &[],
+            editor_shell_features: &[],
+            facade_features: &[],
+            runtime_feature_entries: &[],
+            import_feature_entries: &[],
+            scripting_feature_entries: &[],
+            scripting_ffi_feature_entries: &[],
+            editor_feature_entries: &[],
+            editor_manifest_feature_entries: &[],
+            editor_runtime_feature_entries: &[],
+            editor_shell_feature_entries: &[],
+            facade_feature_entries: &[],
+        }
+    }
+
+    #[test]
+    fn catalog_hash_includes_facade_features() {
+        let original = facade_probe_spec();
+        let mut changed = original;
+        changed.facade_features = &["different-facade-feature"];
+
+        assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
+    }
+
+    #[test]
+    fn catalog_hash_includes_facade_feature_entries() {
+        let original = facade_probe_spec();
+        let mut changed = original;
+        changed.facade_feature_entries = &["different-facade-entry"];
 
         assert_ne!(catalog_hash_for(&[original]), catalog_hash_for(&[changed]));
     }

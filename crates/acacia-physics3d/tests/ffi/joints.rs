@@ -6,11 +6,11 @@ use acacia_scripting_core::script_commands::{
     begin_script_overlay, clear_world_commands, end_script_overlay, enter_deferred, exit_deferred,
     flush_world_commands, take_commands,
 };
-use acacia_scripting_core::{FfiJoint, FfiJointType, StatusCode};
+use acacia_scripting_core::{FfiJoint, FfiJointType3D, StatusCode};
 
 fn setup_world() -> World {
     let mut world = World::new();
-    world.register_component::<acacia_physics3d::Joint3D>("Joint");
+    world.register_component::<acacia_physics3d::Joint3D>("Joint3D");
     world
 }
 
@@ -24,7 +24,7 @@ fn reset_dispatch_state() {
 fn sample_joint(max_limit: f32) -> FfiJoint {
     FfiJoint {
         connected_entity: 0,
-        joint_type: FfiJointType::ROPE,
+        joint_type: FfiJointType3D::ROPE,
         anchor_a_x: 0.0,
         anchor_a_y: 0.0,
         anchor_a_z: 0.0,

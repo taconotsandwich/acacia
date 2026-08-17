@@ -2,6 +2,7 @@ pub mod api_sources;
 pub mod audio_bus_gen;
 pub mod emit_c_header;
 pub mod emit_csharp;
+pub mod emit_editor_routes;
 pub mod emit_layout_hashes;
 pub mod emit_rust;
 pub mod emit_timeline;

@@ -150,7 +150,7 @@ pub(super) fn wire_viewport_input(surface: ActionSurface<'_>, context: &ActionCo
             let viewport = window.global::<ViewportContract>();
             if !viewport.get_can_use_render_view_mode() {
                 bridge.set_viewport_status(SharedString::from(
-                    "Viewport view mode failed: project packages do not enable acacia-render.",
+                    "Viewport view mode failed: project packages do not enable acacia-rendering.",
                 ));
                 return;
             }

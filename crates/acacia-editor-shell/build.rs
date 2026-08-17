@@ -1,5 +1,5 @@
 fn main() {
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     bake_editor_shader_library();
     rerun_if_changed_recursive(std::path::Path::new("ui"));
     // The dock chrome uses Slint's native DragArea/DropArea for panel
@@ -12,7 +12,7 @@ fn main() {
         .expect("failed to compile ui/main.slint");
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn bake_editor_shader_library() {
     let enabled_packages = acacia_engine_packages::packages_enabled_by_cargo_features(
         acacia_engine_packages::CargoFeatureContext::EditorShell,

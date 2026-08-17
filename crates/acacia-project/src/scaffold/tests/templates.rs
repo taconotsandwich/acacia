@@ -17,7 +17,7 @@ fn template_2d_writes_engine_packages() {
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert_eq!(
         manifest.engine.packages.enabled,
-        vec!["acacia-render2d"],
+        vec!["acacia-rendering2d"],
         "2D minimal must declare only its direct renderer package"
     );
 }
@@ -157,10 +157,10 @@ fn template_2d_manifest_parses_with_engine_packages() {
     let packages = manifest.resolve_engine_packages().unwrap();
     assert!(packages.contains("acacia-core"));
     assert!(!packages.contains("acacia-editor"));
-    assert!(packages.contains("acacia-render"));
-    assert!(packages.contains("acacia-render2d"));
+    assert!(packages.contains("acacia-rendering"));
+    assert!(packages.contains("acacia-rendering2d"));
     assert!(!packages.contains("acacia-navigation2d"));
-    assert!(!packages.contains("acacia-render3d"));
+    assert!(!packages.contains("acacia-rendering3d"));
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn package_driven_empty_scaffold_extends_the_core_sample() {
     let packages = manifest.resolve_engine_packages().unwrap();
     assert!(packages.contains("acacia-core"));
     assert!(!packages.contains("acacia-editor"));
-    assert!(!packages.contains("acacia-render"));
+    assert!(!packages.contains("acacia-rendering"));
     assert!(!packages.contains("acacia-platform-build"));
 
     let world = std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
@@ -270,9 +270,10 @@ fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
     let project_path = dir.path().join("package-driven-2d");
     let engine_packages = vec![
         "acacia-input".to_string(),
-        "acacia-render2d".to_string(),
+        "acacia-rendering2d".to_string(),
         "acacia-ui".to_string(),
-        "acacia-camera".to_string(),
+        "acacia-tweening".to_string(),
+        "acacia-cameras".to_string(),
         "acacia-platform-macos".to_string(),
     ];
 
@@ -310,7 +311,7 @@ fn package_driven_scaffold_uses_transitive_renderer_sample() {
     let dir = tempfile::tempdir().unwrap();
 
     for (package, sample_id) in [
-        ("acacia-light2d", "2d-minimal"),
+        ("acacia-lighting2d", "2d-minimal"),
         ("acacia-particles3d", "3d-minimal"),
     ] {
         let project_path = dir.path().join(package);
@@ -358,8 +359,8 @@ fn package_driven_scaffold_writes_managed_package_defines() {
         PackageScaffoldOptions {
             engine_packages: vec![
                 "acacia-input".to_string(),
-                "acacia-render2d".to_string(),
-                "acacia-render3d".to_string(),
+                "acacia-rendering2d".to_string(),
+                "acacia-rendering3d".to_string(),
                 "acacia-script-cs".to_string(),
                 "acacia-ui".to_string(),
             ],
@@ -370,12 +371,20 @@ fn package_driven_scaffold_writes_managed_package_defines() {
     )
     .unwrap();
 
+    let global_json_path = project_path.join("global.json");
+    let generated_pin = std::fs::read(&global_json_path).unwrap();
+    write_dotnet_global_json(&project_path).unwrap();
+    assert_eq!(
+        std::fs::read(global_json_path).unwrap(),
+        generated_pin,
+        "the generated managed SDK pin must be semantically accepted without replacement"
+    );
     let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
     assert!(content.contains("<AcaciaEnginePackageDefines>"));
     assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
-    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D"));
+    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
+    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"));
+    assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D"));
     assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS"));
     assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
     assert!(content.contains(
@@ -448,18 +457,18 @@ fn default_template_writes_3d_engine_packages_without_plugins_section() {
         "default manifest must write [engine.packages]"
     );
     assert!(
-        manifest.contains("\"acacia-render3d\""),
-        "default manifest must opt into acacia-render3d"
+        manifest.contains("\"acacia-rendering3d\""),
+        "default manifest must opt into acacia-rendering3d"
     );
 
     let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     assert_eq!(
         parsed.engine.packages.enabled,
-        vec!["acacia-render3d"],
+        vec!["acacia-rendering3d"],
         "3D minimal must declare only its direct renderer package"
     );
     let packages = parsed.resolve_engine_packages().unwrap();
-    assert!(packages.contains("acacia-render"));
-    assert!(packages.contains("acacia-render3d"));
-    assert!(!packages.contains("acacia-render2d"));
+    assert!(packages.contains("acacia-rendering"));
+    assert!(packages.contains("acacia-rendering3d"));
+    assert!(!packages.contains("acacia-rendering2d"));
 }

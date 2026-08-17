@@ -1,24 +1,24 @@
 use acacia_ecs::LocalTransform3D;
-use acacia_navigation::NavMeshAgent;
+use acacia_navigation3d::NavMeshAgent3D;
 
 use super::*;
 
-/// Set the destination for an entity's NavMeshAgent. Returns true if the
+/// Set the destination for an entity's NavMeshAgent3D. Returns true if the
 /// destination changed.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_set_destination(entity: FfiEntity, target: FfiVec3) -> u8 {
     let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
         ffi_bool(agent.set_destination(vec3_from_ffi(target)))
     })
     .unwrap_or(FFI_ERROR)
 }
 
-/// Cancel the active path on the entity's NavMeshAgent.
+/// Cancel the active path on the entity's NavMeshAgent3D.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
         agent.reset_path();
         StatusCode::Ok
     })
@@ -26,7 +26,7 @@ pub extern "C" fn acacia_nav_agent_reset_path(entity: FfiEntity) -> StatusCode {
 }
 
 /// Move the entity by a relative offset, without touching its
-/// `NavMeshAgent` destination or cached path. Used by gameplay code that
+/// `NavMeshAgent3D` destination or cached path. Used by gameplay code that
 /// wants to nudge the agent (e.g. knockback, dodge) while preserving the
 /// pathfinding state. Updates `LocalTransform3D.position` in place.
 #[no_mangle]
@@ -38,8 +38,8 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        if world.get_component::<NavMeshAgent>(e).is_none() {
-            set_last_error("entity has no NavMeshAgent");
+        if world.get_component::<NavMeshAgent3D>(e).is_none() {
+            set_last_error("entity has no NavMeshAgent3D");
             return StatusCode::ComponentNotFound;
         }
         match world.get_component_mut::<LocalTransform3D>(e) {
@@ -61,11 +61,11 @@ pub extern "C" fn acacia_nav_agent_move(entity: FfiEntity, offset: FfiVec3) -> S
     }
 }
 
-/// Teleport the entity's NavMeshAgent and invalidate its cached path.
+/// Teleport the entity's NavMeshAgent3D and invalidate its cached path.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) -> StatusCode {
     let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
         agent.warp(vec3_from_ffi(position));
         StatusCode::Ok
     })
@@ -73,18 +73,18 @@ pub extern "C" fn acacia_nav_agent_warp(entity: FfiEntity, position: FfiVec3) ->
 }
 
 /// Mark the active off-mesh link traversal complete on the entity's
-/// NavMeshAgent.
+/// NavMeshAgent3D.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_complete_off_mesh_link(entity: FfiEntity) -> StatusCode {
     let e = entity_or_default(entity);
-    write_component_or_report::<NavMeshAgent, _>(e, "entity has no NavMeshAgent", |agent| {
+    write_component_or_report::<NavMeshAgent3D, _>(e, "entity has no NavMeshAgent3D", |agent| {
         agent.complete_off_mesh_link();
         StatusCode::Ok
     })
     .unwrap_or_else(|status| status)
 }
 
-/// Read the current velocity of the entity's NavMeshAgent.
+/// Read the current velocity of the entity's NavMeshAgent3D.
 ///
 /// # Safety
 ///
@@ -98,7 +98,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.velocity())
     });
     match velocity {
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
             FFI_TRUE
         }
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -117,7 +117,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_velocity(entity: FfiEntity, out: *
     }
 }
 
-/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Differs
+/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent3D. Differs
 /// from [`acacia_nav_agent_get_velocity`] only when RVO avoidance has
 /// adjusted the velocity to avoid collisions.
 ///
@@ -136,7 +136,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
     let e = entity_or_default(entity);
     let velocity = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.desired_velocity())
     });
     match velocity {
@@ -146,7 +146,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
             FFI_TRUE
         }
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -156,18 +156,18 @@ pub unsafe extern "C" fn acacia_nav_agent_get_desired_velocity(
     }
 }
 
-/// Whether the entity's NavMeshAgent currently has a computed path.
+/// Whether the entity's NavMeshAgent3D currently has a computed path.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| !agent.path().is_empty())
     }) {
         Some(Some(has_path)) => ffi_bool(has_path),
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -177,19 +177,19 @@ pub extern "C" fn acacia_nav_agent_has_path(entity: FfiEntity) -> u8 {
     }
 }
 
-/// Whether the entity's NavMeshAgent has an active destination but no path
+/// Whether the entity's NavMeshAgent3D has an active destination but no path
 /// computed yet.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.destination().is_some() && agent.path().is_empty())
     }) {
         Some(Some(pending)) => ffi_bool(pending),
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -199,18 +199,18 @@ pub extern "C" fn acacia_nav_agent_path_pending(entity: FfiEntity) -> u8 {
     }
 }
 
-/// Whether the entity's NavMeshAgent is currently paused at an off-mesh link.
+/// Whether the entity's NavMeshAgent3D is currently paused at an off-mesh link.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_is_on_off_mesh_link(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.is_on_off_mesh_link())
     }) {
         Some(Some(on_link)) => ffi_bool(on_link),
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
     let e = entity_or_default(entity);
     let snapshot = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .and_then(|agent| agent.current_off_mesh_link().cloned())
     });
     match snapshot {
@@ -270,11 +270,12 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link(
             FFI_TRUE
         }
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent>(e).is_some()).unwrap_or(false)
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
+                .unwrap_or(false)
             {
                 FFI_FALSE
             } else {
-                set_last_error("entity has no NavMeshAgent");
+                set_last_error("entity has no NavMeshAgent3D");
                 FFI_ERROR
             }
         }
@@ -304,17 +305,18 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     let e = entity_or_default(entity);
     let tag = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .and_then(|agent| agent.current_off_mesh_link().map(|l| l.tag.clone()))
     });
     let tag = match tag {
         Some(Some(t)) => t,
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent>(e).is_some()).unwrap_or(false)
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
+                .unwrap_or(false)
             {
                 return 0;
             }
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             return ERROR_INVALID_ARG;
         }
         None => {
@@ -338,18 +340,18 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     total as i32
 }
 
-/// Whether the entity's NavMeshAgent has reached its destination.
+/// Whether the entity's NavMeshAgent3D has reached its destination.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.has_reached_destination())
     }) {
         Some(Some(reached)) => ffi_bool(reached),
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             FFI_ERROR
         }
         None => {
@@ -359,7 +361,7 @@ pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
     }
 }
 
-/// Read the destination of the entity's NavMeshAgent. Returns true and fills
+/// Read the destination of the entity's NavMeshAgent3D. Returns true and fills
 /// `out` if a destination is set.
 ///
 /// # Safety
@@ -377,7 +379,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_destination(
     let e = entity_or_default(entity);
     let destination = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .and_then(|agent| agent.destination())
     });
     match destination {
@@ -386,11 +388,12 @@ pub unsafe extern "C" fn acacia_nav_agent_get_destination(
             FFI_TRUE
         }
         Some(None) => {
-            if with_world(|world| world.get_component::<NavMeshAgent>(e).is_some()).unwrap_or(false)
+            if with_world(|world| world.get_component::<NavMeshAgent3D>(e).is_some())
+                .unwrap_or(false)
             {
                 FFI_FALSE
             } else {
-                set_last_error("entity has no NavMeshAgent");
+                set_last_error("entity has no NavMeshAgent3D");
                 FFI_ERROR
             }
         }
@@ -402,18 +405,18 @@ pub unsafe extern "C" fn acacia_nav_agent_get_destination(
 }
 
 /// Distance from the next waypoint through the remaining path on the entity's
-/// NavMeshAgent. Returns 0.0 for an idle agent and NaN on invalid runtime state.
+/// NavMeshAgent3D. Returns 0.0 for an idle agent and NaN on invalid runtime state.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.remaining_distance())
     }) {
         Some(Some(distance)) => distance,
         Some(None) => {
-            set_last_error("entity has no NavMeshAgent");
+            set_last_error("entity has no NavMeshAgent3D");
             f32::NAN
         }
         None => {
@@ -423,7 +426,7 @@ pub extern "C" fn acacia_nav_agent_remaining_distance(entity: FfiEntity) -> f32 
     }
 }
 
-/// Copy the entity's NavMeshAgent path into the caller buffer. See
+/// Copy the entity's NavMeshAgent3D path into the caller buffer. See
 /// `acacia_nav_find_path` for the return-code contract.
 ///
 /// # Safety
@@ -442,7 +445,7 @@ pub unsafe extern "C" fn acacia_nav_agent_get_path(
     let e = entity_or_default(entity);
     let path_owned = with_world(|world| {
         world
-            .get_component::<NavMeshAgent>(e)
+            .get_component::<NavMeshAgent3D>(e)
             .map(|agent| agent.path().clone())
     });
     match path_owned {

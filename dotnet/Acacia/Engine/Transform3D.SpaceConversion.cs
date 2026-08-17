@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 public sealed partial class Transform3D {
 
     /// <summary>Read full world-space transforms for a batch of 3D transforms.</summary>
-    internal static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose> poses)
+    internal static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose3D> poses)
     {
         var count = transforms.Length;
         if (poses.Length < count)
@@ -46,7 +46,7 @@ public sealed partial class Transform3D {
             for (var i = 0; i < count; i++)
             {
                 var (position, rotation, scale) = FromFfiTransform(ffiTransforms[i]);
-                poses[i] = new NodePose(position, rotation, scale);
+                poses[i] = new NodePose3D(position, rotation, scale);
             }
         }
         finally
@@ -57,8 +57,8 @@ public sealed partial class Transform3D {
         }
     }
 
-    /// <summary>Set this node's full world-space transform.</summary>
-    public void SetWorldPose(NodePose pose)
+    /// <summary>Set this node's full world-space 3D transform.</summary>
+    public void SetWorldPose(NodePose3D pose)
     {
         EnsureAlive();
         if (TryGetParentWorldTransform(out var parentPosition, out var parentRotation, out var parentScale))
@@ -77,30 +77,22 @@ public sealed partial class Transform3D {
         SetLocalTransform(pose.Position, pose.Rotation, pose.Scale);
     }
 
-    /// <summary>Set this node's full world-space 3D transform.</summary>
-    public void SetWorldPose(NodePose3D pose)
-    {
-        WorldPosition = pose.Position;
-        WorldRotation = pose.Rotation;
-        WorldScale = pose.Scale;
-    }
-
-    public NodePose LocalPose
+    public NodePose3D LocalPose
     {
         get
         {
             var (position, rotation, scale) = GetLocalTransform();
-            return new NodePose(position, rotation, scale);
+            return new NodePose3D(position, rotation, scale);
         }
         set => SetLocalTransform(value.Position, value.Rotation, value.Scale);
     }
 
-    public NodePose WorldPose
+    public NodePose3D WorldPose
     {
         get
         {
             var (position, rotation, scale) = GetWorldTransform();
-            return new NodePose(position, rotation, scale);
+            return new NodePose3D(position, rotation, scale);
         }
         set => SetWorldPose(value);
     }

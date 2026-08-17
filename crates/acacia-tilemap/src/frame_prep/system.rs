@@ -109,7 +109,7 @@ pub(super) struct TilemapPreparedCacheKey {
 #[allow(clippy::too_many_arguments)]
 pub(super) fn tilemap_prepared_cache_key(
     entity: acacia_core::Entity,
-    tilemap: &Tilemap,
+    tilemap: &Tilemap2D,
     world_origin: Vec2,
     range: TileRange,
     atlas_index: u32,
@@ -180,7 +180,7 @@ impl TilemapFramePrepScratch {
     }
 }
 
-/// `PreRender` system. Walks every entity with `Tilemap + GlobalTransform2D`,
+/// `PreRender` system. Walks every entity with `Tilemap2D + GlobalTransform2D`,
 /// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
 /// handles, computes the per-tilemap visible range and packed tile buffer,
 /// assigns a per-frame dense atlas index, and stores a sorted list of
@@ -199,7 +199,7 @@ impl TilemapFramePrepScratch {
 /// identical sort keys across runs.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
     let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
-    let tilemap_tid = TypedComponentTypeId::<Tilemap>::of();
+    let tilemap_tid = TypedComponentTypeId::<Tilemap2D>::of();
 
     let viewport = match active_viewport(world) {
         Some(rect) => rect,

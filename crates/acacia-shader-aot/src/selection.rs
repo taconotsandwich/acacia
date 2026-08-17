@@ -7,39 +7,39 @@ struct PlayerShaderGroup {
 
 const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render"],
+        enabled_by_any: &["acacia-rendering"],
         registry: (
             "acacia-render/shared",
             acacia_render::shader_registry::SHARED_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: (
             "acacia-render/render3d",
             acacia_render::shader_registry::RENDER3D_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: (
             "acacia-render3d",
             acacia_render3d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: (
             "acacia-light3d",
             acacia_light3d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: (
             "acacia-material/render3d",
             acacia_material::shader_registry::RENDER3D_VARIANT_SETS,
@@ -53,18 +53,18 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render3d"],
+        enabled_by_any: &["acacia-rendering3d"],
         registry: (
             "acacia-post/post3d",
             acacia_post::shader_registry::POST3D_VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-render2d"],
+        enabled_by_any: &["acacia-rendering2d"],
         registry: ("acacia-render2d", acacia_render2d::SPRITE_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-light2d"],
+        enabled_by_any: &["acacia-lighting2d"],
         registry: (
             "acacia-render2d/light2d",
             acacia_render2d::SPRITE_LIT_SHADER_VARIANTS,
@@ -75,15 +75,15 @@ const PLAYER_SHADER_GROUPS: &[PlayerShaderGroup] = &[
         registry: ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-light2d"],
+        enabled_by_any: &["acacia-lighting2d"],
         registry: (
-            "acacia-light2d",
+            "acacia-lighting2d",
             acacia_light2d::shader_registry::VARIANT_SETS,
         ),
     },
     PlayerShaderGroup {
-        enabled_by_any: &["acacia-terrain"],
-        registry: ("acacia-terrain", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+        enabled_by_any: &["acacia-terrain3d"],
+        registry: ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
     },
     PlayerShaderGroup {
         enabled_by_any: &["acacia-ui"],
@@ -137,7 +137,7 @@ mod tests {
 
     #[test]
     fn render_only_selects_no_draw_shaders() {
-        let registries = player_shader_registries(&["acacia-core", "acacia-render"]);
+        let registries = player_shader_registries(&["acacia-core", "acacia-rendering"]);
         assert!(set_names(&registries).is_empty());
         assert_eq!(variant_count(&registries), 0);
     }
@@ -145,16 +145,16 @@ mod tests {
     #[test]
     fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
         let registries =
-            player_shader_registries(&["acacia-core", "acacia-render", "acacia-render2d"]);
+            player_shader_registries(&["acacia-core", "acacia-rendering", "acacia-rendering2d"]);
         assert_eq!(set_names(&registries), BTreeSet::from(["sprite"]));
         assert_eq!(variant_count(&registries), 2);
     }
 
     #[test]
     fn tilemap_package_adds_only_its_shader_to_render2d() {
-        let render2d = player_shader_registries(&["acacia-render", "acacia-render2d"]);
+        let render2d = player_shader_registries(&["acacia-rendering", "acacia-rendering2d"]);
         let tilemap =
-            player_shader_registries(&["acacia-render", "acacia-render2d", "acacia-tilemap"]);
+            player_shader_registries(&["acacia-rendering", "acacia-rendering2d", "acacia-tilemap"]);
 
         let added = set_names(&tilemap)
             .difference(&set_names(&render2d))
@@ -167,7 +167,7 @@ mod tests {
     #[test]
     fn post_package_selects_the_shared_effects_without_the_3d_passes() {
         let registries =
-            player_shader_registries(&["acacia-render", "acacia-render2d", "acacia-post"]);
+            player_shader_registries(&["acacia-rendering", "acacia-rendering2d", "acacia-post"]);
         let names = set_names(&registries);
         assert!(names.is_superset(&BTreeSet::from([
             "anti_aliasing",
@@ -185,13 +185,13 @@ mod tests {
     #[test]
     fn all_render_capabilities_cover_the_whole_validation_corpus_once() {
         let registries = player_shader_registries(&[
-            "acacia-render",
-            "acacia-render2d",
+            "acacia-rendering",
+            "acacia-rendering2d",
             "acacia-tilemap",
-            "acacia-render3d",
+            "acacia-rendering3d",
             "acacia-post",
-            "acacia-light2d",
-            "acacia-terrain",
+            "acacia-lighting2d",
+            "acacia-terrain3d",
             "acacia-ui",
             "acacia-particles2d",
             "acacia-particles3d",

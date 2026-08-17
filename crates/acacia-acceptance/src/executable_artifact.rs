@@ -145,6 +145,26 @@ impl ExecutableFileIdentity {
         }
     }
 
+    pub(crate) fn validate_expected_content(
+        &self,
+        label: &str,
+        expected_byte_length: u64,
+        expected_sha256: &Sha256Digest,
+    ) -> Result<(), String> {
+        if self.byte_length == expected_byte_length && &self.sha256 == expected_sha256 {
+            Ok(())
+        } else {
+            Err(format!(
+                "{label} `{}` does not match its build-time identity: expected {} bytes {}, observed {} bytes {}",
+                self.canonical_path.display(),
+                expected_byte_length,
+                expected_sha256,
+                self.byte_length,
+                self.sha256
+            ))
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn copy_into(&self, destination: &Path) -> Result<Self, String> {
         let mut source = capture_executable(self.canonical_path.clone())

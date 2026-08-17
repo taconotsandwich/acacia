@@ -303,7 +303,7 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/data/physics.acaciadata",
-        "type = \"Acacia.Engine.Physics2DSettings\"\n",
+        "type = \"Acacia.Engine.PhysicsSettings2D\"\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
     let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
@@ -316,18 +316,18 @@ fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,
         "assets/rendering/default_renderer.acaciadata",
-        "type = \"AcaciaRenderer3DAsset\"\nrendering_path = 2\nrender_scale = 1.0\nsample_count = 1\nfeature_assets = []\n",
+        "type = \"AcaciaRendererAsset3D\"\nrendering_path = 2\nfeature_assets = []\n",
     );
     let rows = inspector_rows_for(&state, &asset_id);
 
     assert!(rows
         .iter()
-        .any(|field| field.group == "AcaciaRenderer3DAsset"
+        .any(|field| field.group == "AcaciaRendererAsset3D"
             && field.name == "rendering_path"
             && field.editable));
     assert!(rows
         .iter()
-        .any(|field| field.group == "AcaciaRenderer3DAsset"
+        .any(|field| field.group == "AcaciaRendererAsset3D"
             && field.name == "feature_assets"
             && !field.editable));
     assert!(!rows
@@ -551,7 +551,7 @@ fn data_asset_with_unbuilt_schema_is_not_editable() {
     assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn material_header_wins_over_data_dispatch() {
     // A `.acaciadata` whose header is a material variant is edited through the

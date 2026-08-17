@@ -175,13 +175,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
     #[cfg(feature = "particles3d")]
     {
-        let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+        let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
         for table in world.archetypes().tables_iter() {
             if !table.has_component(emitter_tid) {
                 continue;
             }
             for &entity in table.entities() {
-                let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+                let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                     continue;
                 };
                 if emitter.backend != ParticleBackend::Cpu {
@@ -274,13 +274,13 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
     #[cfg(feature = "particles2d")]
     {
-        let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+        let emitter2d_tid = ComponentTypeId::of::<ParticleSystem2D>();
         for table in world.archetypes().tables_iter() {
             if !table.has_component(emitter2d_tid) {
                 continue;
             }
             for &entity in table.entities() {
-                let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                     continue;
                 };
                 if emitter.backend != ParticleBackend::Cpu {

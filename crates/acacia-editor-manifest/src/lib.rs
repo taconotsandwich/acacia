@@ -15,8 +15,8 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
-#[cfg(feature = "editor-package-acacia-render2d")]
-use acacia_animation2d::Animation2DPlugin;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
+use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
 use acacia_api_desc::{
@@ -29,23 +29,22 @@ use acacia_audio::AudioPlugin;
 #[cfg(feature = "editor-package-acacia-cloth")]
 use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
-#[cfg(feature = "editor-package-acacia-light2d")]
-use acacia_light2d::Light2DPlugin;
-#[cfg(any(
-    feature = "editor-package-acacia-navigation2d",
-    feature = "editor-package-acacia-navigation3d"
-))]
-use acacia_navigation::NavigationPlugin;
+#[cfg(feature = "editor-package-acacia-lighting2d")]
+use acacia_light2d::LightPlugin2D;
+#[cfg(feature = "editor-package-acacia-navigation2d")]
+use acacia_navigation2d::NavigationPlugin2D;
+#[cfg(feature = "editor-package-acacia-navigation3d")]
+use acacia_navigation3d::NavigationPlugin3D;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 #[cfg(feature = "editor-package-acacia-physics2d")]
-use acacia_physics2d_rapier::Physics2DPlugin;
+use acacia_physics2d_rapier::PhysicsPlugin2D;
 #[cfg(feature = "editor-package-acacia-physics3d")]
-use acacia_physics3d_rapier::Physics3DPlugin;
-#[cfg(feature = "editor-package-acacia-render2d")]
+use acacia_physics3d_rapier::PhysicsPlugin3D;
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render2d::SpritePlugin;
-#[cfg(feature = "editor-package-acacia-render3d")]
-use acacia_render3d::Render3DPlugin;
-#[cfg(feature = "editor-package-acacia-terrain")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
+use acacia_render3d::RenderPlugin3D;
+#[cfg(feature = "editor-package-acacia-terrain3d")]
 use acacia_terrain::TerrainPlugin;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use acacia_tilemap::TilemapPlugin;
@@ -68,10 +67,10 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Layers / transforms). The render, physics, and audio plugins only add
     // their descriptors when the registry already exists.
     app.add_plugin(NodePlugin);
-    #[cfg(feature = "editor-package-acacia-render3d")]
-    app.add_plugin(Render3DPlugin);
+    #[cfg(feature = "editor-package-acacia-rendering3d")]
+    app.add_plugin(RenderPlugin3D);
     #[cfg(feature = "editor-package-acacia-physics3d")]
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     #[cfg(feature = "editor-package-acacia-cloth")]
     app.add_plugin(ClothPlugin);
     #[cfg(feature = "editor-package-acacia-animation3d")]
@@ -85,50 +84,48 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // authoring component descriptors into the registry during `build` and is
     // headless-safe (descriptor registration is guarded on the registry; the
     // GPU render paths live in separate *RenderPlugin types we don't add here).
-    // VFX particles (ParticleEmitter / ParticleEmitter2D).
+    // VFX particles (ParticleSystem3D / ParticleSystem2D).
     #[cfg(any(
         feature = "editor-package-acacia-particles2d",
         feature = "editor-package-acacia-particles3d"
     ))]
     app.add_plugin(VfxPlugin);
     // Heightmap terrain (Terrain).
-    #[cfg(feature = "editor-package-acacia-terrain")]
+    #[cfg(feature = "editor-package-acacia-terrain3d")]
     app.add_plugin(TerrainPlugin);
-    // Navigation (NavMeshSurface / Agent / Obstacle / AreaModifier / OffMeshLink).
-    #[cfg(any(
-        feature = "editor-package-acacia-navigation2d",
-        feature = "editor-package-acacia-navigation3d"
-    ))]
-    app.add_plugin(NavigationPlugin);
+    #[cfg(feature = "editor-package-acacia-navigation2d")]
+    app.add_plugin(NavigationPlugin2D);
+    #[cfg(feature = "editor-package-acacia-navigation3d")]
+    app.add_plugin(NavigationPlugin3D);
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
     // GPU render paths live in separate *RenderPlugin types we don't add here
-    // (`Render2DPlugin`, `TilemapRenderPlugin`; `Light2DPlugin::try_init_gpu`
+    // (`RenderPlugin2D`, `TilemapRenderPlugin`; `LightPlugin2D::try_init_gpu`
     // no-ops without a `GpuDevice`). Without these, the editor's Add Component
     // picker and node presets could attach ZERO 2D components.
     //
     // Ordering: `SpritePlugin` first (it owns the shared 2D transform / sort
-    // registrations the tilemap relies on); `Physics2DPlugin` before
+    // registrations the tilemap relies on); `PhysicsPlugin2D` before
     // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
     // Collider2D — idempotent either way, but keeping physics ahead matches the
-    // normal install order). `Light2DPlugin` is independent.
-    // Sprite (SpriteRenderer2D / Camera2D / YSort / IsometricSort /
+    // normal install order). `LightPlugin2D` is independent.
+    // Sprite (SpriteRenderer / Camera2D / YSort / IsometricSort /
     // ParallaxLayer) plus the 2D animation domain (Animator2D).
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(SpritePlugin);
-    #[cfg(feature = "editor-package-acacia-render2d")]
-    app.add_plugin(Animation2DPlugin);
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    app.add_plugin(AnimationPlugin2D);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(Physics2DPlugin);
+    app.add_plugin(PhysicsPlugin2D);
     // Tilemap (Tilemap).
     #[cfg(feature = "editor-package-acacia-tilemap")]
     app.add_plugin(TilemapPlugin);
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
-    #[cfg(feature = "editor-package-acacia-light2d")]
-    app.add_plugin(Light2DPlugin);
+    #[cfg(feature = "editor-package-acacia-lighting2d")]
+    app.add_plugin(LightPlugin2D);
     // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
     // UI resources and registers the UICanvas descriptor without requiring a
     // window or GPU device.
@@ -173,33 +170,30 @@ pub fn build_builtin_manifest_for_packages(
 
 pub fn component_package_id(component_name: &str) -> &'static str {
     match component_name {
-        "LocalTransform2D" | "GlobalTransform2D" => "acacia-render2d",
-        "LocalTransform3D" | "GlobalTransform3D" => "acacia-render3d",
+        "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
+        "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
 
-        "Camera2D" | "SpriteRenderer2D" | "Animator2D" | "YSort" | "IsometricSort"
-        | "ParallaxLayer" => "acacia-render2d",
+        "Camera2D" | "SpriteRenderer" | "Animator2D" | "YSort" | "IsometricSort"
+        | "ParallaxLayer" => "acacia-rendering2d",
 
         "Camera3D"
         | "MeshFilter3D"
         | "MeshRenderer3D"
         | "SkinnedMeshRenderer3D"
-        | "BillboardRenderer3D"
-        | "Decal3D"
+        | "BillboardRenderer"
+        | "Decal"
         | "DirectionalLight3D"
         | "PointLight3D"
         | "SpotLight3D"
-        | "ShadowCaster"
         | "LodGroup"
         | "LodIndex"
-        | "LodCrossfade" => "acacia-render3d",
+        | "LodCrossfade" => "acacia-rendering3d",
 
         "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "Layers2D" | "CharacterController2D" => {
             "acacia-physics2d"
         }
 
-        // NB: the 3D collider-props authoring descriptor registers under the
-        // bare name `ColliderProps` (its `Component::name`), not `ColliderProps3D`.
-        "Rigidbody3D" | "Collider3D" | "ColliderProps" | "CharacterController3D" | "Joint3D" => {
+        "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => {
             "acacia-physics3d"
         }
 
@@ -217,32 +211,32 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "MorphWeights"
         | "TransformAnimationTarget3D" => "acacia-animation3d",
 
-        "Tilemap"
+        "Tilemap2D"
         | "TilemapAnimator"
         | "TilemapHydrationState"
         | "TilemapColliderState"
         | "TilemapColliderChild" => "acacia-tilemap",
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            "acacia-light2d"
+            "acacia-lighting2d"
         }
 
-        "NavMeshSurface"
-        | "NavMeshAgent"
-        | "NavMeshObstacle"
+        "NavMeshSurface3D"
+        | "NavMeshAgent3D"
+        | "NavMeshObstacle3D"
         | "NavMeshAreaModifier"
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
-        "Terrain"
+        "Terrain3D"
         | "TerrainTile"
         | "TerrainCollider"
         | "TerrainGpuStorage"
-        | "TerrainStreamingSource" => "acacia-terrain",
-        "Cloth3D" | "ClothMeshOutput" => "acacia-cloth",
+        | "TerrainStreamingSource" => "acacia-terrain3d",
+        "Cloth" | "ClothMeshOutput" => "acacia-cloth",
 
-        "ParticleEmitter" => "acacia-particles3d",
-        "ParticleEmitter2D" => "acacia-particles2d",
+        "ParticleSystem3D" => "acacia-particles3d",
+        "ParticleSystem2D" => "acacia-particles2d",
 
         "UICanvas" => "acacia-ui",
         "GraphView" => "acacia-graph",
@@ -267,14 +261,14 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// INVARIANT: every entry must be `(component_name, field_name, asset_type)`
 /// where `field_name` commits an asset id (a `parse_asset_id_field` value), so
 /// the picker's kind-filtered asset list and the field's value domain agree.
-/// `SpriteRenderer2D.Sprite` is included: its serialized value is the sprite
+/// `SpriteRenderer.Sprite` is included: its serialized value is the sprite
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
 /// `Sprite` assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("Animator2D", "Clip", "AnimationClip2D"),
-    ("SpriteRenderer2D", "Sprite", "Sprite"),
-    ("Tilemap", "Tileset", "Tileset"),
-    ("Tilemap", "TileData", "TileData"),
+    ("SpriteRenderer", "Sprite", "Sprite"),
+    ("Tilemap2D", "Tileset", "Tileset"),
+    ("Tilemap2D", "TileData", "TileData"),
     ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
 ];
 

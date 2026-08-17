@@ -1,0 +1,38 @@
+[package]
+name = "acacia-navigation3d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+    "acacia-navigation-core/authoring",
+    "acacia-node/authoring",
+    "dep:serde_json",
+]
+ffi = ["acacia-navigation-core/ffi"]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app", features = ["dimension-3d"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-3d"] }
+acacia-navigation-core = { path = "../acacia-navigation-core" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-3d"] }
+glam.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, optional = true }
+smallvec = { workspace = true, features = ["serde"] }
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-3d"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-node = { path = "../acacia-node", features = ["authoring", "dimension-3d"] }
+insta.workspace = true
+uuid.workspace = true

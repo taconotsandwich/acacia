@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -158,27 +159,27 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void NodePose_RejectsNonFiniteAndZeroQuaternion()
+    public void NodePose3D_RejectsNonFiniteAndZeroQuaternion()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One));
+            new NodePose3D(new Vector3(float.NaN, 0f, 0f), Quaternion.Identity, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One));
+            new NodePose3D(Vector3.Zero, new Quaternion(0f, 0f, 0f, float.PositiveInfinity), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, default, Vector3.One));
+            new NodePose3D(Vector3.Zero, default, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new NodePose(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
+            new NodePose3D(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
     }
 
     [Fact]
-    public void Bounds_RejectsInvalidGeometry()
+    public void Bounds3D_RejectsInvalidGeometry()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+            new Bounds3D(new Vector3(float.NaN, 0f, 0f), Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Bounds(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+            new Bounds3D(Vector3.Zero, new Vector3(1f, -1f, 1f)));
 
-        var bounds = new Bounds(Vector3.Zero, Vector3.One);
+        var bounds = new Bounds3D(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(new Vector3(float.NaN, 0f, 0f)));
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(-2f));

@@ -321,14 +321,17 @@ fn build_player_engine_dll(
     configuration: &str,
     package_defines: &str,
 ) -> Result<PathBuf, CliError> {
-    let project = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let workspace = workspace_root();
+    let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     let output_dir = ctx.build_dir.join("engine-managed");
     if output_dir.exists() {
         std::fs::remove_dir_all(&output_dir)?;
     }
     std::fs::create_dir_all(&output_dir)?;
 
-    let output = std::process::Command::new("dotnet")
+    let dotnet = super::dotnet_sdk()?;
+    let output = dotnet
+        .command_in(&workspace)
         .arg("build")
         .arg(&project)
         .arg("-c")
@@ -373,7 +376,8 @@ fn require_weaver_dll(
 }
 
 fn ensure_engine_dll_for_scripts() -> Result<(), CliError> {
-    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let workspace = workspace_root();
+    let csproj = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
     if !csproj.exists() {
         return Ok(());
     }

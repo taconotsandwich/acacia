@@ -1,5 +1,5 @@
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
-namespace Acacia.Engine;
+namespace Acacia.Engine.Http;
 
 public static class ServerHttp
 {

@@ -17,6 +17,8 @@ public partial class SourceGeneratorTests
     [Fact]
     public void BehaviourRegistrationGenerator_EmitsCanonicalDeclarationDefaultsAcrossManifests()
     {
+        AssertEngineTypeKeysResolveAgainstEngineMetadata();
+
         const string userCode = """
             #nullable enable
             using System;
@@ -187,6 +189,7 @@ public partial class SourceGeneratorTests
             #nullable enable
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Cameras3D;
 
             namespace MyGame
             {

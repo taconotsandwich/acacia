@@ -7,10 +7,10 @@ use acacia_binary::Table;
 use acacia_core::AssetId;
 use acacia_engine_packages::{package_spec, EnginePackageDomain};
 use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy};
-use acacia_navigation::NavigationConfig;
-use acacia_physics2d::Physics2DConfig;
-use acacia_physics3d::Physics3DConfig;
-use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
+use acacia_navigation_core::NavigationConfig;
+use acacia_physics2d::PhysicsConfig2D;
+use acacia_physics3d::PhysicsConfig3D;
+use acacia_project::manifest::load_persistence_settings;
 use acacia_render::camera_source::CameraSourceKind;
 use acacia_render::config::{
     authored_feature_required_package, compile_authored_renderer, PipelineConfig,
@@ -31,7 +31,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .map(packed_node_path_for_startup_world)
         .transpose()?;
     let persistence = load_persistence_settings(&ctx.project_dir)?;
-    let rendering_2d = load_rendering_2d_settings(&ctx.project_dir)?;
     let persistence_encryption = persistence
         .encryption
         .parse::<acacia_storage::PersistenceEncryption>()
@@ -69,8 +68,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
                 ctx.manifest.graphics.software_adapter.as_str(),
             )?,
         },
-        isometric_angle: rendering_2d.isometric_angle,
-        y_sort_scale: rendering_2d.y_sort_scale,
         max_save_slots: persistence.max_save_slots,
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
@@ -169,7 +166,7 @@ fn validate_renderer_packages(
 fn build_is_2d_only(ctx: &BuildContext) -> bool {
     let enabled = ctx.engine_packages.enabled();
     let has = |id: &str| enabled.iter().any(|package| package == id);
-    has("acacia-render2d") && !has("acacia-render3d")
+    has("acacia-rendering2d") && !has("acacia-rendering3d")
 }
 
 fn load_project_import_store(ctx: &BuildContext) -> Result<ProjectImportStore, CliError> {
@@ -231,17 +228,15 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
 }
 
 /// Authored settings files the build pipeline itself consumes rather than
-/// staging for the runtime: `persistence` and `rendering_2d` bake into
-/// `runtime.bin` fields, and `sort_layers` and `tags` bake into asset and world
-/// data at import. None of them has a runtime `SettingsProvider`, and the
+/// staging for the runtime: `persistence` bakes into `runtime.bin`, and
+/// `tags` bakes into asset and world data at import. None of them has a runtime
+/// `SettingsProvider`, and the
 /// player's settings loader rejects any staged key without a provider, so
 /// staging them would fail every boot. Provider-owned keys whose registering
 /// package may be compiled out of the player are gated separately by
 /// [`PROVIDER_OWNED_SETTINGS`].
 const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
     (SettingsScope::Player, "persistence.acaciadata"),
-    (SettingsScope::Project, "rendering_2d.acaciadata"),
-    (SettingsScope::Project, "sort_layers.acaciadata"),
     (SettingsScope::Project, "tags.acaciadata"),
 ];
 
@@ -302,31 +297,31 @@ const PROVIDER_OWNED_SETTINGS: &[ProviderOwnedSettings] = &[
     },
     // RenderCorePlugin registers RenderPipelineSettings and is `not(server)`
     // gated (crates/acacia-runtime/src/plugins/base/render_support.rs); every
-    // rendering package transitively enables acacia-render.
+    // rendering package transitively enables acacia-rendering.
     ProviderOwnedSettings {
         key: <RenderPipelineSettings as SettingsProvider>::KEY,
-        client_packages: &["acacia-render"],
+        client_packages: &["acacia-rendering"],
         server_packages: &[],
     },
-    // Physics3DPlugin registers Physics3DConfig with no server gate, and the
+    // PhysicsPlugin3D registers PhysicsConfig3D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/base/domain.rs).
     ProviderOwnedSettings {
-        key: <Physics3DConfig as SettingsProvider>::KEY,
+        key: <PhysicsConfig3D as SettingsProvider>::KEY,
         client_packages: &["acacia-physics3d"],
         server_packages: &["acacia-physics3d"],
     },
-    // Physics2DPlugin registers Physics2DConfig with no server gate, and the
+    // PhysicsPlugin2D registers PhysicsConfig2D with no server gate, and the
     // package carries its feature in server_runtime_features
     // (crates/acacia-runtime/src/plugins/packages/data.rs).
     ProviderOwnedSettings {
-        key: <Physics2DConfig as SettingsProvider>::KEY,
+        key: <PhysicsConfig2D as SettingsProvider>::KEY,
         client_packages: &["acacia-physics2d"],
         server_packages: &["acacia-physics2d"],
     },
-    // NavigationPlugin registers NavigationConfig only in the editor
-    // (crates/acacia-editor-manifest/src/lib.rs); no player registers it, so a
-    // built player of either role could never decode a navigation settings file.
+    // The dimension navigation plugins register NavigationConfig only in editor
+    // apps (crates/acacia-editor-manifest/src/lib.rs); no player registers it,
+    // so a built player of either role could never decode a navigation settings file.
     ProviderOwnedSettings {
         key: <NavigationConfig as SettingsProvider>::KEY,
         client_packages: &[],

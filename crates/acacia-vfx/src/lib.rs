@@ -39,10 +39,10 @@ pub use effect::{
     Burst, EmitterShapeDesc, InheritModeDesc, ModifierDesc, ParticleEffect, RenderMode, SortMode,
     SubEmitterDesc, SubEmitterEventDesc,
 };
-#[cfg(feature = "particles3d")]
-pub use emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-pub use emitter::ParticleEmitter2D;
+pub use emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+pub use emitter::ParticleSystem3D;
 pub use emitter::{EmitterState, GpuSpawnStep, ParticleBackend};
 pub use events::{
     CollisionConfig, CollisionProvider, EventConfig, NoCollisions, ParticleCollisionEvent,

@@ -8,9 +8,9 @@ use acacia_ecs::world::World;
 
 /// Layout-compatible stand-in for `acacia_render2d::Camera2D`. The FFI looks
 /// the component up by the registered name "Camera2D" and reinterprets it as
-/// `Camera2DLayout`, so the test crate (which cannot depend on
+/// `CameraLayout2D`, so the test crate (which cannot depend on
 /// `acacia-render2d`) registers this identical-layout type under that name.
-/// The layout is pinned by `Camera2DLayout` and the workspace layout
+/// The layout is pinned by `CameraLayout2D` and the workspace layout
 /// assertions; a mismatch here would scramble fields exactly as in prod.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]

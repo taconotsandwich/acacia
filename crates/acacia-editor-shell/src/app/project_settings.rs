@@ -8,7 +8,7 @@ use acacia_editor::settings_fields::SettingsCategory;
 /// the editable fields.
 ///
 /// Each provider crate is a shell dependency so its `(key, label, schema)` can
-/// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation`
+/// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation-core`
 /// (`NavigationConfig`) are linked solely for their settings categories. Order:
 /// Player first (the most-edited category), then the rest roughly by domain.
 ///
@@ -32,7 +32,7 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
             acacia_app::PlayerConfig::schema(),
         )
         .with_scope(acacia_app::PlayerConfig::SCOPE),
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-rendering")]
         SettingsCategory::new(
             acacia_render::RenderPipelineSettings::KEY,
             acacia_render::RenderPipelineSettings::DISPLAY_NAME,
@@ -47,15 +47,15 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
     ];
     #[cfg(feature = "editor-package-acacia-physics3d")]
     categories.push(SettingsCategory::new(
-        acacia_physics3d::Physics3DConfig::KEY,
-        acacia_physics3d::Physics3DConfig::DISPLAY_NAME,
-        acacia_physics3d::Physics3DConfig::schema(),
+        acacia_physics3d::PhysicsConfig3D::KEY,
+        acacia_physics3d::PhysicsConfig3D::DISPLAY_NAME,
+        acacia_physics3d::PhysicsConfig3D::schema(),
     ));
     #[cfg(feature = "editor-package-acacia-physics2d")]
     categories.push(SettingsCategory::new(
-        acacia_physics2d::Physics2DConfig::KEY,
-        acacia_physics2d::Physics2DConfig::DISPLAY_NAME,
-        acacia_physics2d::Physics2DConfig::schema(),
+        acacia_physics2d::PhysicsConfig2D::KEY,
+        acacia_physics2d::PhysicsConfig2D::DISPLAY_NAME,
+        acacia_physics2d::PhysicsConfig2D::schema(),
     ));
     #[cfg(feature = "editor-package-acacia-audio")]
     categories.push(SettingsCategory::new(
@@ -74,9 +74,9 @@ pub(super) fn project_settings_categories() -> Vec<SettingsCategory> {
         feature = "editor-package-acacia-navigation3d"
     ))]
     categories.push(SettingsCategory::new(
-        acacia_navigation::NavigationConfig::KEY,
-        acacia_navigation::NavigationConfig::DISPLAY_NAME,
-        acacia_navigation::NavigationConfig::schema(),
+        acacia_navigation_core::NavigationConfig::KEY,
+        acacia_navigation_core::NavigationConfig::DISPLAY_NAME,
+        acacia_navigation_core::NavigationConfig::schema(),
     ));
     categories
 }

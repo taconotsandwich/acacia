@@ -9,11 +9,11 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::{AssetServer, Handle, HandleState, MemoryProvider, TomlCatalog};
-use acacia_physics2d::{BodyType, Rigidbody2D};
+use acacia_physics2d::{BodyType2D, Rigidbody2D};
 use acacia_render2d::{
     AlphaMode, FilterMode, Rect2, StoredAtlasEntry, StoredTextureAtlas, TextureAtlas,
 };
-use acacia_tilemap::{TileCell, TileData, Tilemap, TilemapColliderChild, TilemapPlugin, Tileset};
+use acacia_tilemap::{TileCell, TileData, Tilemap2D, TilemapColliderChild, TilemapPlugin, Tileset};
 use glam::{UVec2, Vec2};
 use serde::Serialize;
 
@@ -186,15 +186,17 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         tiles: vec![TileCell::new(0)],
     });
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, Tilemap::empty(tileset, tile_data, UVec2::ONE, 0, 0));
+    app.world.add_component(
+        entity,
+        Tilemap2D::empty(tileset, tile_data, UVec2::ONE, 0, 0),
+    );
     app.world.add_component(entity, LocalTransform2D::default());
     app.world
         .add_component(entity, GlobalTransform2D::default());
     app.world.add_component(
         entity,
         Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Default::default()
         },
     );
@@ -202,7 +204,10 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     app.run_once();
 
     assert_eq!(
-        app.world.get_component::<Tilemap>(entity).unwrap().tiles(),
+        app.world
+            .get_component::<Tilemap2D>(entity)
+            .unwrap()
+            .tiles(),
         vec![TileCell::new(0)],
     );
     assert!(app.world.collect_descendants(entity).iter().any(|child| app

@@ -1,4 +1,4 @@
-//! `Animation2DPlugin` — the 2D animation domain's registration surface.
+//! `AnimationPlugin2D` — the 2D animation domain's registration surface.
 //!
 //! Registers the `Animator2D` component, its `.node` descriptor, the
 //! `.acaciadata` animation loader, the `Phase::Update` tick, and the
@@ -18,7 +18,7 @@ use acacia_render2d::effective_sprite::{
 use acacia_render2d::sprite_asset::Sprite;
 
 use crate::animator::{animator2d_tick_system, Animator2D};
-use crate::loader::AnimationClip2DLoader;
+use crate::loader::AnimationClipLoader2D;
 use crate::node_descriptors::register_animator2d_descriptor;
 
 /// Id this crate registers its effective-sprite override under. Stable so a
@@ -53,9 +53,9 @@ pub fn register_animator2d_effective_sprite(app: &mut App) {
         ));
 }
 
-pub struct Animation2DPlugin;
+pub struct AnimationPlugin2D;
 
-impl Plugin for Animation2DPlugin {
+impl Plugin for AnimationPlugin2D {
     fn build(&self, app: &mut App) {
         app.world.register_component::<Animator2D>("Animator2D");
 
@@ -70,7 +70,7 @@ impl Plugin for Animation2DPlugin {
         }
         app.world
             .resource_mut::<AssetServer>()
-            .register_loader(AnimationClip2DLoader);
+            .register_loader(AnimationClipLoader2D);
 
         register_animator2d_effective_sprite(app);
 
@@ -87,8 +87,8 @@ mod tests {
     #[test]
     fn installing_twice_keeps_one_effective_sprite_override() {
         let mut app = App::new();
-        app.add_plugin(Animation2DPlugin);
-        app.add_plugin(Animation2DPlugin);
+        app.add_plugin(AnimationPlugin2D);
+        app.add_plugin(AnimationPlugin2D);
 
         let registry = app.world.resource::<EffectiveSpriteRegistry>();
         assert!(registry.contains(ANIMATOR2D_OVERRIDE_ID));
@@ -101,7 +101,7 @@ mod tests {
         use acacia_core::AssetId;
 
         let mut app = App::new();
-        app.add_plugin(Animation2DPlugin);
+        app.add_plugin(AnimationPlugin2D);
 
         let frames: Vec<Handle<Sprite>> = (0..2)
             .map(|_| Handle::<Sprite>::new(AssetId::new()))

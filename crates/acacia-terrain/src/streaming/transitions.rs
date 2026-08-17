@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn apply_transitions_for_terrain(
     world: &mut World,
     terrain_entity: Entity,
-    terrain: &Terrain,
+    terrain: &Terrain3D,
     source_index: &TerrainStreamingSourceIndex,
     asset_server: Option<&AssetServer>,
 ) {

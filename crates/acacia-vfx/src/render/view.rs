@@ -329,12 +329,12 @@ pub(crate) fn resolve_effect_texture(
 }
 
 #[cfg(feature = "particles3d")]
-fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
+fn resolve_effect(world: &World, emitter: &ParticleSystem3D) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
 
 #[cfg(feature = "particles2d")]
-fn resolve_effect_2d(world: &World, emitter: &ParticleEmitter2D) -> ParticleEffect {
+fn resolve_effect_2d(world: &World, emitter: &ParticleSystem2D) -> ParticleEffect {
     resolve_effect_ref(world, emitter.effect)
 }
 
@@ -459,14 +459,14 @@ fn stretch_for_mode(mode: RenderMode) -> f32 {
 /// Largest [`stretch_for_mode`] across all active 3D CPU emitters this frame.
 #[cfg(feature = "particles3d")]
 fn max_active_stretch_3d(world: &World) -> f32 {
-    let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
+    let emitter_tid = ComponentTypeId::of::<ParticleSystem3D>();
     let mut stretch = 0.0f32;
     for table in world.archetypes().tables_iter() {
         if !table.has_component(emitter_tid) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(emitter) = world.get_component::<ParticleEmitter>(entity) else {
+            let Some(emitter) = world.get_component::<ParticleSystem3D>(entity) else {
                 continue;
             };
             if emitter.backend != ParticleBackend::Cpu
@@ -485,14 +485,14 @@ fn max_active_stretch_3d(world: &World) -> f32 {
 /// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
 #[cfg(feature = "particles2d")]
 fn max_active_stretch_2d(world: &World) -> f32 {
-    let emitter_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+    let emitter_tid = ComponentTypeId::of::<ParticleSystem2D>();
     let mut stretch = 0.0f32;
     for table in world.archetypes().tables_iter() {
         if !table.has_component(emitter_tid) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+            let Some(emitter) = world.get_component::<ParticleSystem2D>(entity) else {
                 continue;
             };
             if emitter.backend != ParticleBackend::Cpu

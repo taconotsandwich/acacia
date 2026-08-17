@@ -49,8 +49,8 @@ pub(crate) fn editor_build_profile_contract_report(
 
     for selection in [
         "acacia-ui",
-        "acacia-render2d,acacia-ui",
-        "acacia-render3d,acacia-animation3d",
+        "acacia-rendering2d,acacia-ui",
+        "acacia-rendering3d,acacia-animation3d",
         "acacia-import-gltf",
         "acacia-import-fbx,acacia-animation3d",
         "acacia-import-obj",

@@ -255,7 +255,7 @@ public sealed partial class WeaverTests
         module.Types.Add(script);
 
         var nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
-        var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Camera3D"));
+        var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         var assetRefInstance = new GenericInstanceType(
             module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1")));
         assetRefInstance.GenericArguments.Add(
@@ -385,7 +385,7 @@ public sealed partial class WeaverTests
         module.Types.Add(script);
 
         var nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
-        var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Camera3D"));
+        var cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         var assetRefInstance = new GenericInstanceType(
             module.ImportReference(engineModule.GetType("Acacia.Engine.AssetRef`1")));
         assetRefInstance.GenericArguments.Add(

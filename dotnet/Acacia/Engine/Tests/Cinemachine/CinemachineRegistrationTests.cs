@@ -1,5 +1,6 @@
 using System.Reflection;
-using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Cameras2D;
+using Acacia.Engine.Cameras3D;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -19,7 +20,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// </para>
 /// <list type="bullet">
 ///   <item>the <b>engine</b> assembly's generated <c>ScriptRegistration</c> is the
-///   one that registers <see cref="CameraBrain"/> and <see cref="VirtualCamera3D"/>;</item>
+///   one that registers <see cref="CameraBrain3D"/> and <see cref="VirtualCamera3D"/>;</item>
 ///   <item>the <b>test</b> assembly gets its own same-named <c>ScriptRegistration</c>
 ///   that only knows about test-local scripts.</item>
 /// </list>
@@ -51,9 +52,9 @@ public class CinemachineRegistrationTests
     }
 
     [Fact]
-    public void CameraBrain_IsRegisteredScriptType()
+    public void CameraBrain3D_IsRegisteredScriptType()
     {
-        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain>(out ulong typeId));
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain3D>(out ulong typeId));
         Assert.NotEqual(0UL, typeId);
     }
 
@@ -79,9 +80,9 @@ public class CinemachineRegistrationTests
     }
 
     [Fact]
-    public void CameraBrain_And_VirtualCamera_HaveDistinctTypeIds()
+    public void CameraBrain3D_And_VirtualCamera_HaveDistinctTypeIds()
     {
-        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain>(out ulong brainId));
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain3D>(out ulong brainId));
         Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera3D>(out ulong vcamId));
         Assert.NotEqual(brainId, vcamId);
     }

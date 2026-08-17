@@ -1,5 +1,5 @@
 use super::*;
-use acacia_animation3d::clip::AnimationClip3DLoader;
+use acacia_animation3d::clip::AnimationClipLoader3D;
 use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 use acacia_animation3d::graph::parameter::ParameterLayout;
 use acacia_animation3d::morph::{MorphTarget, MorphTargetData};
@@ -63,7 +63,7 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
     ]));
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     let runtime_clip_id = AssetId::new();
     let runtime_clip = AnimationClip3D::new(skeleton_id, 3.0, 30.0);
     assert_eq!(
@@ -353,7 +353,7 @@ fn failed_seeded_clip_recovers_and_referenced_missing_clip_stays_owned() {
     ]));
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     let mut world = World::new();
     world.insert_resource(server);
     world.register_component::<Animator3D>("Animator3D");
@@ -448,7 +448,7 @@ fn direct_cache_does_not_seize_a_failed_external_clip_handle() {
     ]);
 
     let mut server = AssetServer::new();
-    server.register_loader(AnimationClip3DLoader);
+    server.register_loader(AnimationClipLoader3D);
     assert_eq!(
         server
             .load_from_bytes::<AnimationClip3D>(clip_id, b"invalid external clip")

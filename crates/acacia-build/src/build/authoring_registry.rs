@@ -40,7 +40,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-render3d"],
+        &["acacia-rendering3d"],
         |registry| {
             acacia_render3d::camera_serde::register_camera_descriptor(registry);
             acacia_render3d::mesh_renderer_serde::register_mesh_renderer_descriptor(registry);
@@ -57,7 +57,7 @@ pub(super) fn authoring_components() -> AuthoringComponents {
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-render2d"],
+        &["acacia-rendering2d"],
         |registry| {
             acacia_render2d::camera2d_serde::register_camera2d_descriptor(registry);
             acacia_render2d::sprite_renderer_serde::register_sprite_renderer_descriptor(registry);
@@ -102,29 +102,28 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         },
     );
 
-    // The navigation crate registers all eight descriptors unconditionally under
-    // either dimension package, so a build that decodes them fine only needs one
-    // of the two nav packages enabled (any-of attribution).
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-navigation2d", "acacia-navigation3d"],
+        &["acacia-navigation2d"],
         |registry| {
-            acacia_navigation::register_nav_mesh_surface_descriptor(registry);
-            acacia_navigation::register_nav_mesh_surface_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_agent_descriptor(registry);
-            acacia_navigation::register_nav_mesh_agent_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_obstacle_descriptor(registry);
-            acacia_navigation::register_nav_mesh_obstacle_2d_descriptor(registry);
-            acacia_navigation::register_nav_mesh_area_modifier_descriptor(registry);
-            acacia_navigation::register_off_mesh_link_descriptor(registry);
+            acacia_navigation2d::register_navigation2d_node_descriptors(registry);
         },
     );
 
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-terrain"],
+        &["acacia-navigation3d"],
+        |registry| {
+            acacia_navigation3d::register_navigation3d_node_descriptors(registry);
+        },
+    );
+
+    register_owned(
+        &mut registry,
+        &mut owners,
+        &["acacia-terrain3d"],
         |registry| {
             acacia_terrain::register_terrain_descriptor(registry);
         },
@@ -159,16 +158,16 @@ pub(super) fn authoring_components() -> AuthoringComponents {
         acacia_cloth::register_cloth_descriptor(registry);
     });
 
-    // The 2D lights ship in their own package, not acacia-render2d.
+    // The 2D lights ship in their own package, not acacia-rendering2d.
     register_owned(
         &mut registry,
         &mut owners,
-        &["acacia-light2d"],
+        &["acacia-lighting2d"],
         |registry| {
-            acacia_light2d::node_descriptors::register_ambientlight2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_directionallight2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_pointlight2d_descriptor(registry);
-            acacia_light2d::node_descriptors::register_shadowcaster2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_ambient_light2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_directional_light2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_point_light2d_descriptor(registry);
+            acacia_light2d::node_descriptors::register_shadow_caster2d_descriptor(registry);
         },
     );
 
@@ -281,21 +280,21 @@ mod tests {
             "Camera3D",
             "MeshRenderer3D",
             "Camera2D",
-            "SpriteRenderer2D",
+            "SpriteRenderer",
             "Animator2D",
-            "Tilemap",
+            "Tilemap2D",
             "TilemapAnimator",
             "UICanvas",
             "AudioSource2D",
             "AudioSource3D",
-            "NavMeshAgent",
-            "Terrain",
+            "NavMeshAgent3D",
+            "Terrain3D",
             "Rigidbody3D",
             "Rigidbody2D",
-            "Cloth3D",
+            "Cloth",
             "PointLight2D",
-            "ParticleEmitter",
-            "ParticleEmitter2D",
+            "ParticleSystem3D",
+            "ParticleSystem2D",
         ] {
             let descriptor = registry
                 .get_by_name(name)
@@ -351,14 +350,12 @@ mod tests {
                 .unwrap_or_else(|| panic!("'{name}' must be attributed to a package"))
         };
         // 2D lights are their own package, not render2d.
-        assert_eq!(owner_of("PointLight2D"), &["acacia-light2d"][..]);
-        assert_eq!(owner_of("Camera3D"), &["acacia-render3d"][..]);
+        assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
+        assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
         // The 3D emitter is particles3d only.
-        assert_eq!(owner_of("ParticleEmitter"), &["acacia-particles3d"][..]);
-        assert_eq!(
-            owner_of("NavMeshAgent"),
-            &["acacia-navigation2d", "acacia-navigation3d"][..]
-        );
+        assert_eq!(owner_of("ParticleSystem3D"), &["acacia-particles3d"][..]);
+        assert_eq!(owner_of("NavMeshAgent2D"), &["acacia-navigation2d"][..]);
+        assert_eq!(owner_of("NavMeshAgent3D"), &["acacia-navigation3d"][..]);
         assert_eq!(owner_of("Layers"), &["acacia-core"][..]);
     }
 
@@ -397,8 +394,8 @@ Priority = 0
             "unexpected canonicalize issues: {issues:?}"
         );
 
-        let enabled =
-            authoring.validate_enabled_packages(&canonical, |package| package == "acacia-render2d");
+        let enabled = authoring
+            .validate_enabled_packages(&canonical, |package| package == "acacia-rendering2d");
         assert!(
             enabled.is_empty(),
             "an enabled owner must pass: {enabled:?}"
@@ -413,7 +410,7 @@ Priority = 0
         );
         assert!(message.contains("MainCamera"), "names the node: {message}");
         assert!(
-            message.contains("acacia-render2d"),
+            message.contains("acacia-rendering2d"),
             "names the package: {message}"
         );
         assert!(

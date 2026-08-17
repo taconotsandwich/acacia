@@ -8,7 +8,7 @@ namespace Acacia.Weaver.Passes;
 internal static class LifecycleManagedStateKeys
 {
     private const string EngineAssemblyName = "Acacia.Engine";
-    private const string ScriptBaseFullName = "Acacia.Engine.AcaciaScript";
+    private const string ScriptBaseFullName = ManagedTypeNames.AcaciaScript;
 
     internal static bool TryCollect(
         TypeDefinition script,

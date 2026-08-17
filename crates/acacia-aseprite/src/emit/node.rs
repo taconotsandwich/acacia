@@ -6,7 +6,7 @@ use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_binary::{Table, Value};
 use acacia_core::AssetId;
 use acacia_node::file::{
-    NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, COMPONENT_FIELDS_FIELD,
+    NodeData, NodeFile, NodeHeader, NodeSettings, TransformData2D, COMPONENT_FIELDS_FIELD,
 };
 use acacia_node::NodeDimension;
 use uuid::Uuid;
@@ -34,7 +34,7 @@ pub(super) fn emit_primary(
     let root_id = stable_node_id(ctx.asset_id(), "root");
     let mut root_components = Table::new();
     let (sprite_key, sprite_payload) = component_payload(
-        "acacia.render2d.SpriteRenderer2D",
+        "acacia.render2d.SpriteRenderer",
         &[
             (
                 "Sprite",
@@ -73,7 +73,7 @@ pub(super) fn emit_primary(
         parent: None,
         dimension: Some(NodeDimension::D2.as_serialized_key().to_string()),
         transform_3d: None,
-        transform_2d: Some(Transform2DData {
+        transform_2d: Some(TransformData2D {
             position: [0.0, 0.0],
             rotation: 0.0,
             scale: [pixel_scale, 1.0],
@@ -105,7 +105,7 @@ pub(super) fn emit_primary(
             LayerKind::Tilemap { tileset_id } => {
                 native_tilemap_node(ctx, document, settings, assets, index, *tileset_id)?
             }
-            LayerKind::Image | LayerKind::Group => (Table::new(), Transform2DData::default()),
+            LayerKind::Image | LayerKind::Group => (Table::new(), TransformData2D::default()),
         };
         nodes.push(NodeData {
             id: layer_node_ids[index],
@@ -168,7 +168,7 @@ fn native_tilemap_node(
     assets: &EmittedAssets,
     layer_index: usize,
     source_tileset_id: u32,
-) -> Result<(Table, Transform2DData), AsepriteError> {
+) -> Result<(Table, TransformData2D), AsepriteError> {
     let (source_tileset, tileset_asset) = document
         .tilesets
         .iter()
@@ -221,7 +221,7 @@ fn native_tilemap_node(
 
     let mut components = Table::new();
     let (tilemap_key, tilemap_payload) = component_payload(
-        "acacia.render2d.Tilemap",
+        "acacia.render2d.Tilemap2D",
         &[
             ("Tileset", Value::String(tileset_asset.to_string())),
             ("TileData", Value::String(tile_data.asset_id.to_string())),
@@ -247,7 +247,7 @@ fn native_tilemap_node(
 
     Ok((
         components,
-        Transform2DData {
+        TransformData2D {
             position,
             rotation: 0.0,
             scale: [1.0, 1.0],

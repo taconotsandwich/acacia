@@ -2,7 +2,7 @@
 fn test_animation_evaluate_samples_loaded_clip_asset() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let graph_id = AssetId::new();
     let clip_id = AssetId::new();
@@ -68,7 +68,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
 fn test_animation_evaluate_autoloads_catalog_graph() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let graph_id = AssetId::new();
     let graph = make_simple_graph();
@@ -161,7 +161,7 @@ keys = ["project://assets/graphs/simple.acag-test"]
 fn test_animation_evaluate_uses_loaded_graph_handle_without_server_lookup() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let graph_id = AssetId::new();
     let graph = make_simple_graph();
@@ -201,7 +201,7 @@ fn test_animation_evaluate_uses_loaded_graph_handle_without_server_lookup() {
 fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let graph_id = AssetId::new();
     let skeleton = make_test_skeleton(2);
@@ -240,7 +240,7 @@ fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
 fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manual_weights() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(AnimationPlugin);
+    app.add_plugin(AnimationPlugin3D);
 
     let skeleton = make_test_skeleton(1);
     let missing_graph_id = AssetId::new();

@@ -1,3 +1,6 @@
+using Acacia.Engine.Animation;
+using Acacia.Engine.Mathematics;
+
 namespace Acacia.Engine.Timeline;
 
 public partial class TimelinePlayer {

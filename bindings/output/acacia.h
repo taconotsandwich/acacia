@@ -123,10 +123,10 @@ typedef struct acacia_cloth_skinning_coefficient {
     float collision_sphere_distance;
 } acacia_cloth_skinning_coefficient;
 
-typedef struct acacia_aabb {
+typedef struct acacia_aabb3_d {
     acacia_vec3 min;
     acacia_vec3 max;
-} acacia_aabb;
+} acacia_aabb3_d;
 
 typedef struct acacia_spatial_handle {
     uint32_t index;
@@ -276,18 +276,18 @@ typedef struct acacia_control_value {
     int32_t payload_len;
 } acacia_control_value;
 
-typedef uint8_t acacia_joint_type;
-#define ACACIA_JOINT_TYPE_FIXED 0
-#define ACACIA_JOINT_TYPE_REVOLUTE 1
-#define ACACIA_JOINT_TYPE_PRISMATIC 2
-#define ACACIA_JOINT_TYPE_SPHERICAL 3
-#define ACACIA_JOINT_TYPE_GENERIC 4
-#define ACACIA_JOINT_TYPE_ROPE 5
-#define ACACIA_JOINT_TYPE_SPRING 6
+typedef uint8_t acacia_joint_type3_d;
+#define ACACIA_JOINT_TYPE3_D_FIXED 0
+#define ACACIA_JOINT_TYPE3_D_REVOLUTE 1
+#define ACACIA_JOINT_TYPE3_D_PRISMATIC 2
+#define ACACIA_JOINT_TYPE3_D_SPHERICAL 3
+#define ACACIA_JOINT_TYPE3_D_GENERIC 4
+#define ACACIA_JOINT_TYPE3_D_ROPE 5
+#define ACACIA_JOINT_TYPE3_D_SPRING 6
 
 typedef struct acacia_joint {
     uint64_t connected_entity;
-    acacia_joint_type joint_type;
+    acacia_joint_type3_d joint_type;
     float anchor_a_x;
     float anchor_a_y;
     float anchor_a_z;
@@ -564,10 +564,10 @@ typedef struct acacia_raycast_hit2_d_ffi {
     uint64_t entity;
 } acacia_raycast_hit2_d_ffi;
 
-typedef uint8_t acacia_body_type;
-#define ACACIA_BODY_TYPE_DYNAMIC 0
-#define ACACIA_BODY_TYPE_KINEMATIC 1
-#define ACACIA_BODY_TYPE_STATIC 2
+typedef uint8_t acacia_body_type3_d;
+#define ACACIA_BODY_TYPE3_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE3_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE3_D_STATIC 2
 
 typedef struct acacia_b_vec3 {
     uint8_t x;
@@ -582,10 +582,15 @@ typedef struct acacia_rigidbody3_d {
     float mass_override;
     acacia_b_vec3 freeze_rotation;
     acacia_b_vec3 freeze_position;
-    acacia_body_type body_type;
+    acacia_body_type3_d body_type;
     uint8_t ccd_enabled;
     uint8_t has_mass_override;
 } acacia_rigidbody3_d;
+
+typedef uint8_t acacia_body_type2_d;
+#define ACACIA_BODY_TYPE2_D_DYNAMIC 0
+#define ACACIA_BODY_TYPE2_D_KINEMATIC 1
+#define ACACIA_BODY_TYPE2_D_STATIC 2
 
 typedef struct acacia_b_vec2 {
     uint8_t x;
@@ -599,7 +604,7 @@ typedef struct acacia_rigidbody2_d {
     float mass_override;
     uint32_t world_id;
     acacia_b_vec2 freeze_position;
-    acacia_body_type body_type;
+    acacia_body_type2_d body_type;
     uint8_t freeze_rotation;
     uint8_t ccd_enabled;
     uint8_t has_mass_override;
@@ -958,15 +963,15 @@ acacia_status_code acacia_cloth_add_capsule_collider(acacia_entity entity, acaci
 acacia_status_code acacia_cloth_add_sphere_collider(acacia_entity entity, acacia_entity collider, float x, float y, float z, float radius);
 acacia_status_code acacia_cloth_remove_collider(acacia_entity entity, acacia_entity collider);
 acacia_status_code acacia_cloth_clear_colliders(acacia_entity entity);
-void* acacia_collections_spatial_map_new(acacia_aabb bounds, uint32_t max_leaf_elements, uint32_t max_depth);
+void* acacia_collections_spatial_map_new(acacia_aabb3_d bounds, uint32_t max_leaf_elements, uint32_t max_depth);
 void acacia_collections_spatial_map_dispose(void* map);
-uint8_t acacia_collections_spatial_map_insert(void* map, acacia_aabb aabb, uint64_t value, acacia_spatial_handle* out_handle);
+uint8_t acacia_collections_spatial_map_insert(void* map, acacia_aabb3_d aabb, uint64_t value, acacia_spatial_handle* out_handle);
 uint8_t acacia_collections_spatial_map_remove(void* map, acacia_spatial_handle handle, uint64_t* out_value);
-void acacia_collections_spatial_map_update(void* map, acacia_spatial_handle handle, acacia_aabb new_aabb);
+void acacia_collections_spatial_map_update(void* map, acacia_spatial_handle handle, acacia_aabb3_d new_aabb);
 void acacia_collections_spatial_map_clear(void* map);
 void acacia_collections_spatial_map_rebuild(void* map);
 int32_t acacia_collections_spatial_map_len(const void* map);
-int32_t acacia_collections_spatial_map_query_aabb(const void* map, acacia_aabb query, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_spatial_map_query_aabb(const void* map, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
 int32_t acacia_collections_spatial_map_query_sphere(const void* map, acacia_vec3 center, float radius, uint64_t* out_buf, int32_t buf_len);
 void* acacia_collections_kd_tree_build(const acacia_vec3* points, const uint64_t* values, int32_t count);
 void acacia_collections_kd_tree_dispose(void* tree);
@@ -974,15 +979,15 @@ int32_t acacia_collections_kd_tree_len(const void* tree);
 uint8_t acacia_collections_kd_tree_nearest(const void* tree, acacia_vec3 query, acacia_nearest_result* out_result);
 int32_t acacia_collections_kd_tree_k_nearest(const void* tree, acacia_vec3 query, int32_t k, acacia_nearest_result* out_buf, int32_t buf_len);
 int32_t acacia_collections_kd_tree_within_radius(const void* tree, acacia_vec3 query, float radius, acacia_nearest_result* out_buf, int32_t buf_len);
-void* acacia_collections_bvh_tree_build(const acacia_aabb* aabbs, const uint64_t* values, int32_t count);
+void* acacia_collections_bvh_tree_build(const acacia_aabb3_d* aabbs, const uint64_t* values, int32_t count);
 void acacia_collections_bvh_tree_dispose(void* tree);
 int32_t acacia_collections_bvh_tree_len(const void* tree);
-uint8_t acacia_collections_bvh_tree_insert(void* tree, acacia_aabb aabb, uint64_t value, acacia_bvh_handle* out_handle);
+uint8_t acacia_collections_bvh_tree_insert(void* tree, acacia_aabb3_d aabb, uint64_t value, acacia_bvh_handle* out_handle);
 uint8_t acacia_collections_bvh_tree_remove(void* tree, acacia_bvh_handle handle, uint64_t* out_value);
-void acacia_collections_bvh_tree_update(void* tree, acacia_bvh_handle handle, acacia_aabb new_aabb);
+void acacia_collections_bvh_tree_update(void* tree, acacia_bvh_handle handle, acacia_aabb3_d new_aabb);
 void acacia_collections_bvh_tree_clear(void* tree);
 void acacia_collections_bvh_tree_rebuild(void* tree);
-int32_t acacia_collections_bvh_tree_query_aabb(const void* tree, acacia_aabb query, uint64_t* out_buf, int32_t buf_len);
+int32_t acacia_collections_bvh_tree_query_aabb(const void* tree, acacia_aabb3_d query, uint64_t* out_buf, int32_t buf_len);
 int32_t acacia_collections_bvh_tree_raycast(const void* tree, acacia_vec3 origin, acacia_vec3 direction, float max_distance, acacia_ray_hit* out_buf, int32_t buf_len);
 acacia_status_code acacia_collider_props_get(acacia_entity entity, acacia_collider_props* out);
 acacia_status_code acacia_collider_props_set(acacia_entity entity, const acacia_collider_props* data);
@@ -1199,14 +1204,14 @@ float acacia_audio_voice_get_pan(uint32_t voice_id);
 uint8_t acacia_audio_voice_get_state(uint32_t voice_id);
 acacia_status_code acacia_audio_mixer_set_bus_paused(uint32_t bus_id, uint8_t paused);
 uint8_t acacia_audio_mixer_get_bus_paused(uint32_t bus_id);
-acacia_status_code acacia_render2d_sprite_renderer2d_set_flip_x(acacia_entity entity, uint8_t flip);
-uint8_t acacia_render2d_sprite_renderer2d_get_flip_x(acacia_entity entity);
-acacia_status_code acacia_render2d_sprite_renderer2d_set_flip_y(acacia_entity entity, uint8_t flip);
-uint8_t acacia_render2d_sprite_renderer2d_get_flip_y(acacia_entity entity);
-acacia_status_code acacia_render2d_sprite_renderer2d_set_visible(acacia_entity entity, uint8_t visible);
-uint8_t acacia_render2d_sprite_renderer2d_get_visible(acacia_entity entity);
-acacia_status_code acacia_render2d_sprite_renderer2d_set_sorting_order(acacia_entity entity, int32_t order);
-int32_t acacia_render2d_sprite_renderer2d_get_sorting_order(acacia_entity entity);
+acacia_status_code acacia_render2d_sprite_renderer_set_flip_x(acacia_entity entity, uint8_t flip);
+uint8_t acacia_render2d_sprite_renderer_get_flip_x(acacia_entity entity);
+acacia_status_code acacia_render2d_sprite_renderer_set_flip_y(acacia_entity entity, uint8_t flip);
+uint8_t acacia_render2d_sprite_renderer_get_flip_y(acacia_entity entity);
+acacia_status_code acacia_render2d_sprite_renderer_set_visible(acacia_entity entity, uint8_t visible);
+uint8_t acacia_render2d_sprite_renderer_get_visible(acacia_entity entity);
+acacia_status_code acacia_render2d_sprite_renderer_set_sorting_order(acacia_entity entity, int32_t order);
+int32_t acacia_render2d_sprite_renderer_get_sorting_order(acacia_entity entity);
 acacia_status_code acacia_light2d_get(acacia_entity entity, acacia_light2_d* out_data);
 acacia_status_code acacia_light2d_set(acacia_entity entity, const acacia_light2_d* data);
 size_t acacia_shadow_caster2d_get(acacia_entity entity, acacia_vec2* buf, size_t cap);
@@ -1523,8 +1528,8 @@ acacia_status_code acacia_script_set_execution_order(acacia_script_type_id type_
 acacia_status_code acacia_script_set_lifecycle_descriptor(acacia_script_type_id type_id, uint8_t callback_bit, uint8_t access_mode, const uint64_t* read_keys, int32_t read_key_count, const uint64_t* write_keys, int32_t write_key_count);
 acacia_status_code acacia_script_set_required_components(acacia_script_type_id type_id, const uint64_t* component_ids, int32_t count);
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
-acacia_status_code acacia_render2d_sprite_renderer2d_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
-acacia_status_code acacia_render2d_sprite_renderer2d_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
+acacia_status_code acacia_render2d_sprite_renderer_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_render2d_sprite_renderer_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain_is_hole(acacia_entity entity, float world_x, float world_z);
 acacia_status_code acacia_terrain_sample_normal(acacia_entity entity, float world_x, float world_z, float* out_nx, float* out_ny, float* out_nz);

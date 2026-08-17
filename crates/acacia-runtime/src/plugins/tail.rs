@@ -25,7 +25,7 @@ pub(crate) fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// Tail plugins for the 2D-only render path: the UI overlays the 2D
 /// pipeline's graph-output target, then windowing closes out the plugin set.
 /// Shared by the native and web 2D-only boot paths.
-#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 pub(crate) fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 

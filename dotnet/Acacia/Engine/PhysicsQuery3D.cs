@@ -1,5 +1,18 @@
 namespace Acacia.Engine;
 
+/// <summary>Controls whether 3D physics queries include trigger colliders.</summary>
+public enum QueryTriggerMode3D : byte
+{
+    /// <summary>Use the global physics setting.</summary>
+    UseGlobal = 0,
+    /// <summary>Ignore trigger colliders.</summary>
+    Ignore = 1,
+    /// <summary>Include trigger and non-trigger colliders.</summary>
+    Collide = 2,
+    /// <summary>Hit only trigger colliders.</summary>
+    Only = 3,
+}
+
 /// <summary>Controls which 3D colliders are considered by a physics query.</summary>
 /// <param name="Layers">Layers that the query can hit. A null layer mask means all layers.</param>
 /// <param name="Triggers">Controls whether trigger colliders are included.</param>
@@ -7,7 +20,7 @@ namespace Acacia.Engine;
 /// <param name="Ignore">A node to exclude from the query.</param>
 public readonly record struct PhysicsQuery3D(
     LayerMask? Layers = null,
-    QueryTriggerMode Triggers = QueryTriggerMode.UseGlobal,
+    QueryTriggerMode3D Triggers = QueryTriggerMode3D.UseGlobal,
     bool HitBackfaces = false,
     Node? Ignore = null)
 {
@@ -15,7 +28,7 @@ public readonly record struct PhysicsQuery3D(
 }
 
 [Flags]
-public enum PhysicsDebugFlags : uint
+public enum PhysicsDebugFlags3D : uint
 {
     None = 0,
     ColliderShapes = 1 << 0,

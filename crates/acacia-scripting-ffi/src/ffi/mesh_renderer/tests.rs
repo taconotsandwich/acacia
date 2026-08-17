@@ -10,7 +10,8 @@ mod cases {
     #[cfg(feature = "acacia-animation3d")]
     use acacia_loader::Handle;
     use acacia_render3d::{
-        BillboardRenderer, Decal, DecalChannels, MeshFilter, MeshRenderer, SkinnedMeshRenderer,
+        BillboardRenderer, Decal, DecalChannels, MeshFilter3D, MeshRenderer3D,
+        SkinnedMeshRenderer3D,
     };
 
     use super::*;
@@ -20,15 +21,15 @@ mod cases {
 
     fn setup_world() -> World {
         let mut world = World::new();
-        world.register_component::<BillboardRenderer>("BillboardRenderer3D");
-        world.register_component::<Decal>("Decal3D");
-        world.register_component::<MeshFilter>("MeshFilter3D");
-        world.register_component::<MeshRenderer>("MeshRenderer3D");
+        world.register_component::<BillboardRenderer>("BillboardRenderer");
+        world.register_component::<Decal>("Decal");
+        world.register_component::<MeshFilter3D>("MeshFilter3D");
+        world.register_component::<MeshRenderer3D>("MeshRenderer3D");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphTargetRef>("MorphTargetRef");
         #[cfg(feature = "acacia-animation3d")]
         world.register_component::<MorphWeights>("MorphWeights");
-        world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
+        world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
         world
     }
 

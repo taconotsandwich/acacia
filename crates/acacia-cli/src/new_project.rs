@@ -168,13 +168,13 @@ mod tests {
             .packages
             .enabled
             .iter()
-            .any(|id| id == "acacia-render2d"));
+            .any(|id| id == "acacia-rendering2d"));
         assert!(!manifest
             .engine
             .packages
             .enabled
             .iter()
-            .any(|id| id == "acacia-render3d"));
+            .any(|id| id == "acacia-rendering3d"));
     }
 
     #[test]

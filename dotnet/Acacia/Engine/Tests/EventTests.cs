@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Particles;
 using static global::Acacia.Engine.Events;
 using EventBus_TestEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.TestEvent>;
 using EventBus_OtherEvent = global::Acacia.Engine.EventBus<Acacia.Engine.Tests.OtherEvent>;

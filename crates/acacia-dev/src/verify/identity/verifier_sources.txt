@@ -14,9 +14,11 @@ crates/acacia-acceptance/src/contract/catalog/checked_in.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/build_platform.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/editor.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/managed_gpu.rs
+crates/acacia-acceptance/src/contract/catalog/checked_in/managed_sdk.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/navigation.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_core.rs
 crates/acacia-acceptance/src/contract/catalog/checked_in/runtime_io.rs
+crates/acacia-acceptance/src/contract/catalog/checked_in/rust_facade.rs
 crates/acacia-acceptance/src/contract/catalog/evidence_authority.rs
 crates/acacia-acceptance/src/contract/catalog/policy.rs
 crates/acacia-acceptance/src/contract/catalog/reviewed_corpus.rs
@@ -41,6 +43,7 @@ crates/acacia-acceptance/src/contract/execution/probes/toolchain/web_linker.rs
 crates/acacia-acceptance/src/contract/execution/probes/web.rs
 crates/acacia-acceptance/src/contract/execution_identity.rs
 crates/acacia-acceptance/src/contract/metadata.rs
+crates/acacia-acceptance/src/contract/metadata/scenario_adapter.rs
 crates/acacia-acceptance/src/contract/schema.rs
 crates/acacia-acceptance/src/contract/schema/metadata_values.rs
 crates/acacia-acceptance/src/contract/steps.rs
@@ -131,6 +134,13 @@ crates/acacia-acceptance/src/qualification/run_authority.rs
 crates/acacia-acceptance/src/scenario.rs
 crates/acacia-acceptance/src/scenario/adapters.rs
 crates/acacia-acceptance/src/scenario/adapters/asset_server.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/action.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/outer_owner.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_cache.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_toolchain.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/scope.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/test_support.rs
 crates/acacia-acceptance/src/scenario/adapters/cli_process.rs
 crates/acacia-acceptance/src/scenario/adapters/editor_ndjson_process.rs
 crates/acacia-acceptance/src/scenario/adapters/editor_session.rs
@@ -147,6 +157,7 @@ crates/acacia-acceptance/src/scenario/adapters/persistence_store.rs
 crates/acacia-acceptance/src/scenario/adapters/platform_build.rs
 crates/acacia-acceptance/src/scenario/adapters/platform_build/environment.rs
 crates/acacia-acceptance/src/scenario/adapters/platform_build/target_device.rs
+crates/acacia-acceptance/src/scenario/adapters/process_boundary.rs
 crates/acacia-acceptance/src/scenario/adapters/runtime_play.rs
 crates/acacia-acceptance/src/scenario/adapters/semantic_ui.rs
 crates/acacia-acceptance/src/scenario/adapters/semantic_ui/canvas.rs
@@ -216,6 +227,10 @@ crates/acacia-acceptance/src/scenario/reviewed_managed/field.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/lifecycle.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_managed/protocol.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/fixture.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/negative_control.rs
+crates/acacia-acceptance/src/scenario/reviewed_managed_sdk/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/artifact.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/fixture.rs
@@ -242,6 +257,12 @@ crates/acacia-acceptance/src/scenario/reviewed_platform_runtime/projection.rs
 crates/acacia-acceptance/src/scenario/reviewed_runtime.rs
 crates/acacia-acceptance/src/scenario/reviewed_runtime/observations.rs
 crates/acacia-acceptance/src/scenario/reviewed_runtime/partition.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade/cases.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade/fixture.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade/model.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade/model/provenance.rs
+crates/acacia-acceptance/src/scenario/reviewed_rust_facade/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_semantic_ui.rs
 crates/acacia-acceptance/src/scenario/reviewed_semantic_ui/oracle.rs
 crates/acacia-acceptance/src/scenario/reviewed_unroutable_script.rs

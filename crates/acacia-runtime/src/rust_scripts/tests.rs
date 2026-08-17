@@ -40,7 +40,7 @@ use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_scripting_core::PendingScriptFields;
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 use std::any::TypeId;
 
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
@@ -57,7 +57,7 @@ const TICKER: &str = "script_plugin::Ticker";
 #[cfg(feature = "native-plugin-dylib")]
 const TRAIL: &str = "script_plugin::Trail";
 
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
     let resources = super::wiring::build_resource_access_registry();

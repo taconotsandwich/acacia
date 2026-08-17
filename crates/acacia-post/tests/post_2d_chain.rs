@@ -10,10 +10,8 @@ use acacia_post::{install_fullscreen_pipelines, CompositeFeature, FullscreenPipe
 use acacia_render::config::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
 use acacia_render::debug::compiled_pass_names;
 use acacia_render::graph::RenderGraph;
-use acacia_render::{
-    FeatureConfig, PipelineConfig, RenderPipeline, RenderTargetConfig, FRAME_TARGET_GRAPH_OUTPUT,
-};
-use acacia_render2d::Render2DPlugin;
+use acacia_render::{FeatureConfig, PipelineConfig, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
+use acacia_render2d::RenderPlugin2D;
 
 /// The 2D-only runtime path installs the shared chain before the 2D package
 /// plugins; see `add_2d_post_chain` in acacia-runtime.
@@ -23,7 +21,7 @@ fn two_d_app_with_post_chain() -> App {
     pipeline.add_feature(Box::new(acacia_post::TonemapFeature::new()));
     pipeline.add_feature(Box::new(CompositeFeature));
     app.add_resource(pipeline);
-    app.add_plugin(Render2DPlugin);
+    app.add_plugin(RenderPlugin2D);
     app
 }
 
@@ -31,9 +29,10 @@ fn two_d_app_with_post_chain() -> App {
 /// settings, the shape the editor bakes from ordered feature assets.
 fn authored_2d_post_chain() -> PipelineConfig {
     PipelineConfig {
-        asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+        asset_type: Some("AcaciaRendererAsset2D".to_string()),
         rendering_path: None,
-        render_target: RenderTargetConfig::default(),
+        y_sort_scale: None,
+        isometric_angle: None,
         features: [
             "acacia::render2d",
             "acacia::bloom",

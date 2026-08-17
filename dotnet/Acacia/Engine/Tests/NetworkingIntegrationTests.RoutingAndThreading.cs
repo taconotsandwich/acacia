@@ -14,9 +14,9 @@
 //   crates/acacia-net/examples/smoke.rs            -- the Rust-side pattern
 //   crates/acacia-net/src/ffi.rs                   -- the C ABI we bind
 //   crates/acacia-net/src/core/message.rs          -- the locked Rust hash
-//   dotnet/Acacia/Engine/AcaciaNet.cs              -- the public managed API
-//   dotnet/Acacia/Engine/NetSession.cs             -- the session backing
-//   dotnet/Acacia/Engine/AcaciaNetPostcard.cs      -- the postcard codec
+//   dotnet/Acacia/Engine/Networking/AcaciaNet.cs         -- the public managed API
+//   dotnet/Acacia/Engine/Networking/NetSession.cs        -- the session backing
+//   dotnet/Acacia/Engine/Networking/AcaciaNetPostcard.cs -- the postcard codec
 
 using System;
 using System.Buffers.Binary;
@@ -31,6 +31,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 using Acacia.SourceGenerator;
 using Xunit;
 

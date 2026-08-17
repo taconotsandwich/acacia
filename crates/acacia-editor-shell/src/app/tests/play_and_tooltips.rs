@@ -14,7 +14,7 @@ fn play_controls_are_not_render_package_gated_in_every_surface() {
         let play_item = &play_item[..handler_end];
         assert!(
             !play_item.contains("EditorBridge.can-use-render-view-mode"),
-            "{label}: entering Play must not be gated on acacia-render; server/headless projects still run"
+            "{label}: entering Play must not be gated on acacia-rendering; server/headless projects still run"
         );
     }
 
@@ -29,7 +29,7 @@ fn play_controls_are_not_render_package_gated_in_every_surface() {
     let cluster_play = &cluster[..cluster_end];
     assert!(
         !cluster_play.contains("can-use-render-view-mode"),
-        "transport.slint: the transport Play button must not be gated on acacia-render"
+        "transport.slint: the transport Play button must not be gated on acacia-rendering"
     );
 }
 

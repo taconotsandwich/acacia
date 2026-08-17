@@ -91,9 +91,9 @@ pub struct FfiGCHandle(pub u64);
 /// Discriminator for [`FfiLight2D`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiLight2DType(pub i32);
+pub struct FfiLightType2D(pub i32);
 
-impl FfiLight2DType {
+impl FfiLightType2D {
     pub const POINT: Self = Self(0);
     pub const DIRECTIONAL: Self = Self(1);
     pub const AMBIENT: Self = Self(2);
@@ -105,7 +105,7 @@ impl FfiLight2DType {
 /// padding / alignment parity and should be treated as zero on read.
 ///
 /// Layout (40 bytes on all targets, all fields `f32` or `i32`/`u8`):
-///   - `light_type`  : i32  — FfiLight2DType discriminator
+///   - `light_type`  : i32  — FfiLightType2D discriminator
 ///   - `color_r/g/b` : f32  — linear-RGB, no alpha
 ///   - `intensity`   : f32  — linear multiplier
 ///   - `radius`      : f32  — PointLight2D attenuation cutoff (world units)
@@ -118,7 +118,7 @@ impl FfiLight2DType {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiLight2D {
-    pub light_type: FfiLight2DType,
+    pub light_type: FfiLightType2D,
     pub color_r: f32,
     pub color_g: f32,
     pub color_b: f32,
@@ -251,9 +251,9 @@ mod tests {
 
     #[test]
     fn ffi_light2d_type_discriminants() {
-        assert_eq!(FfiLight2DType::POINT, FfiLight2DType(0));
-        assert_eq!(FfiLight2DType::DIRECTIONAL, FfiLight2DType(1));
-        assert_eq!(FfiLight2DType::AMBIENT, FfiLight2DType(2));
+        assert_eq!(FfiLightType2D::POINT, FfiLightType2D(0));
+        assert_eq!(FfiLightType2D::DIRECTIONAL, FfiLightType2D(1));
+        assert_eq!(FfiLightType2D::AMBIENT, FfiLightType2D(2));
     }
 
     #[test]
@@ -279,8 +279,9 @@ mod tests {
     }
 
     #[test]
-    fn ffi_body_type_size() {
-        assert_eq!(mem::size_of::<FfiBodyType>(), 1);
+    fn ffi_body_type_sizes() {
+        assert_eq!(mem::size_of::<FfiBodyType2D>(), 1);
+        assert_eq!(mem::size_of::<FfiBodyType3D>(), 1);
     }
 
     #[test]

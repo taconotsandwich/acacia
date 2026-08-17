@@ -2,7 +2,7 @@
 ///
 /// `SkinningData` is produced by animation evaluation; `SkinRef` supplies the
 /// per-vertex influences imported with the mesh. The render pipeline consumes
-/// the resulting `SkinnedMeshRenderer` when building draw lists.
+/// the resulting `SkinnedMeshRenderer3D` when building draw lists.
 pub fn sync_skinned_mesh_renderers(
     mut query: Query<SkinnedMeshSyncItem<'_>>,
     server: Res<AssetServer>,
@@ -44,7 +44,7 @@ pub fn sync_skinned_mesh_renderers(
 
 /// Resolve morph target weights into render-visible vertex data.
 ///
-/// Skinned meshes keep the accumulated morph deltas on `SkinnedMeshRenderer`
+/// Skinned meshes keep the accumulated morph deltas on `SkinnedMeshRenderer3D`
 /// so skinning can apply them before bone matrices. Static meshes publish a
 /// per-entity vertex-buffer override for the render collector.
 pub fn sync_morph_targets_to_render(
@@ -165,7 +165,7 @@ pub fn sync_morph_targets_to_render(
 
 fn clear_morph_output(
     entity: Entity,
-    renderer: Option<&mut SkinnedMeshRenderer>,
+    renderer: Option<&mut SkinnedMeshRenderer3D>,
     overrides: Option<&mut MeshVertexOverrideStore>,
     buffers: Option<&mut BufferStore>,
 ) {

@@ -32,7 +32,7 @@ pub(in super::super) fn draw_line(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(in super::super) fn draw_cross(
     frame: &mut [u8],
     width: u32,
@@ -162,7 +162,7 @@ pub(in super::super) fn clear_rgba_rect(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 pub(in super::super) fn draw_polyline(
     frame: &mut [u8],
     width: u32,

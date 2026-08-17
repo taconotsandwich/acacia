@@ -7,8 +7,8 @@ use crate::backend::{
 };
 use acacia_ecs::GlobalTransform3D;
 use acacia_physics3d::{
-    BodyType, Collider3D as EcsCollider, ColliderProps3D, CollisionMatrix3D, Layers3D,
-    Physics3DConfig, PhysicsBackend3D, Rigidbody3D,
+    BodyType3D, Collider3D as EcsCollider, ColliderProps3D, CollisionMatrix3D, Layers3D,
+    PhysicsBackend3D, PhysicsConfig3D, Rigidbody3D,
 };
 
 fn make_transform(pos: Vec3) -> GlobalTransform3D {
@@ -21,7 +21,7 @@ fn make_transform(pos: Vec3) -> GlobalTransform3D {
 
 fn make_dynamic_rb() -> Rigidbody3D {
     Rigidbody3D {
-        body_type: BodyType::Dynamic,
+        body_type: BodyType3D::Dynamic,
         ..Rigidbody3D::default()
     }
 }
@@ -30,25 +30,25 @@ fn default_matrix() -> CollisionMatrix3D {
     CollisionMatrix3D::all()
 }
 
-fn default_config() -> Physics3DConfig {
-    Physics3DConfig::default()
+fn default_config() -> PhysicsConfig3D {
+    PhysicsConfig3D::default()
 }
 
 #[test]
 fn body_type_to_rapier_dynamic() {
-    let bt = body_type_to_rapier(BodyType::Dynamic);
+    let bt = body_type_to_rapier(BodyType3D::Dynamic);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::Dynamic);
 }
 
 #[test]
 fn body_type_to_rapier_kinematic() {
-    let bt = body_type_to_rapier(BodyType::Kinematic);
+    let bt = body_type_to_rapier(BodyType3D::Kinematic);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::KinematicPositionBased);
 }
 
 #[test]
 fn body_type_to_rapier_static() {
-    let bt = body_type_to_rapier(BodyType::Static);
+    let bt = body_type_to_rapier(BodyType3D::Static);
     assert_eq!(bt, rapier3d::prelude::RigidBodyType::Fixed);
 }
 
@@ -76,7 +76,7 @@ fn build_rapier_body_gravity_scale() {
 #[test]
 fn build_rapier_body_static_is_fixed() {
     let rb = Rigidbody3D {
-        body_type: BodyType::Static,
+        body_type: BodyType3D::Static,
         ..Rigidbody3D::default()
     };
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
@@ -86,7 +86,7 @@ fn build_rapier_body_static_is_fixed() {
 #[test]
 fn build_rapier_body_kinematic() {
     let rb = Rigidbody3D {
-        body_type: BodyType::Kinematic,
+        body_type: BodyType3D::Kinematic,
         ..Rigidbody3D::default()
     };
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &default_config());
@@ -223,10 +223,10 @@ fn ccd_enabled_propagates_to_rapier_body() {
 
 #[test]
 fn sleep_thresholds_applied_to_body() {
-    let config = Physics3DConfig {
+    let config = PhysicsConfig3D {
         linear_sleep_threshold: 0.2,
         angular_sleep_threshold: 0.3,
-        ..Physics3DConfig::default()
+        ..PhysicsConfig3D::default()
     };
     let rb = make_dynamic_rb();
     let body = build_rapier_body(&rb, &make_transform(Vec3::ZERO), &config);

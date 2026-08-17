@@ -88,7 +88,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         role: PanelRole::Render,
         region: PanelRegion::Center,
         closable: false,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-rendering"),
         refresh: &[EditorRefreshHint::World, EditorRefreshHint::Inspector],
     },
     PanelDescriptor {
@@ -98,7 +98,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         role: PanelRole::Render,
         region: PanelRegion::Center,
         closable: true,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-rendering"),
         refresh: &[
             EditorRefreshHint::World,
             EditorRefreshHint::Inspector,
@@ -112,7 +112,7 @@ pub static PANELS: &[PanelDescriptor] = &[
         role: PanelRole::Render,
         region: PanelRegion::Center,
         closable: true,
-        owner: PanelOwner::ProjectPackage("acacia-render"),
+        owner: PanelOwner::ProjectPackage("acacia-rendering"),
         // Deliberately empty: presented outside hint-driven snapshot sync.
         refresh: &[],
     },

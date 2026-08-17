@@ -1,6 +1,6 @@
 use super::registry;
 
-/// Allocate a fresh empty [`NavMeshBuilder`] and return its non-zero handle.
+/// Allocate a fresh empty [`NavMeshBuilder3D`] and return its non-zero handle.
 /// Returns 0 only if the registry exhausts the u64 id space (effectively
 /// never).
 #[no_mangle]

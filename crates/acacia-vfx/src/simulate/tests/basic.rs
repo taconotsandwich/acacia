@@ -2,7 +2,7 @@
 fn simulate_spawns_at_rate() {
     // rate 100, dt 0.01 over 100 steps => 100 spawns; long lifetime so none
     // die. (Hand-checked: 1 spawn per step.)
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let effect = point_effect(100.0, 1000.0);
     for _ in 0..100 {
@@ -14,7 +14,7 @@ fn simulate_spawns_at_rate() {
 #[test]
 fn age_kill_invariant_holds_after_step() {
     // Mixed lifetimes; after a step every live particle has age < lifetime.
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(500.0, 0.05);
     effect.lifetime_range = (0.02, 0.1);
@@ -35,7 +35,7 @@ fn age_kill_invariant_holds_after_step() {
 #[test]
 fn zero_lifetime_keeps_count_zero() {
     // lifetime_range [0,0]: spawned then immediately killed each frame.
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let effect = point_effect(100.0, 0.0);
     for _ in 0..50 {
@@ -47,7 +47,7 @@ fn zero_lifetime_keeps_count_zero() {
 #[test]
 fn capacity_does_not_overflow_and_keeps_running() {
     // rate far exceeds capacity; count saturates at max_particles, no panic.
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 10;
     let effect = point_effect(100000.0, 1000.0);
     for _ in 0..5 {
@@ -61,7 +61,7 @@ fn capacity_does_not_overflow_and_keeps_running() {
 fn burst_spawns_exactly_count_on_crossing() {
     // count 50, time 0, cycles 0: exactly 50 on the frame crossing t=0,
     // none after. spawn_rate is 0 so only the burst contributes.
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0);
     effect.bursts = vec![Burst {
@@ -87,7 +87,7 @@ fn zero_dt_first_frame_fires_time_zero_burst_once() {
     // two steps. A one-shot `time: 0` burst must still fire exactly N total
     // (not 2N): once on the zero-dt step, and never again on the next step.
     const N: u32 = 50;
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0); // no continuous rate
     effect.bursts = vec![Burst {
@@ -115,7 +115,7 @@ fn normal_first_frame_fires_time_zero_burst_once() {
     // The normal case (first frame already has dt > 0) still fires the
     // time:0 burst exactly once.
     const N: u32 = 25;
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let mut effect = point_effect(0.0, 1000.0);
     effect.bursts = vec![Burst {
@@ -132,8 +132,8 @@ fn normal_first_frame_fires_time_zero_burst_once() {
 
 /// Inject a single particle by hand (no spawn) with a known velocity and a
 /// long lifetime, matching the gravity test's setup.
-fn emitter_with_one_particle(velocity: Vec3) -> ParticleEmitter {
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+fn emitter_with_one_particle(velocity: Vec3) -> ParticleSystem3D {
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1;
     *emitter.particles_mut() = ParticleBuffer::with_capacity(1);
     emitter.particles_mut().push(Vec3::ZERO, velocity, 1.0e9);
@@ -199,7 +199,7 @@ fn non_finite_dt_produces_no_nan_and_does_not_integrate() {
 
 #[test]
 fn pending_emit_is_drained_on_next_step() {
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     let effect = point_effect(0.0, 1000.0);
     emitter.emit(7);
@@ -211,7 +211,7 @@ fn pending_emit_is_drained_on_next_step() {
 
 #[test]
 fn gpu_backend_skips_simulation() {
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     emitter.backend = ParticleBackend::Gpu;
     let effect = point_effect(100.0, 1000.0);
@@ -223,7 +223,7 @@ fn gpu_backend_skips_simulation() {
 
 #[test]
 fn paused_emitter_does_not_spawn() {
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     emitter.pause();
     let effect = point_effect(100.0, 1000.0);
@@ -242,7 +242,7 @@ fn gravity_integration_matches_semi_implicit_euler() {
     let steps = 120;
     let g = -9.81_f32;
 
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1;
     // No continuous spawn or bursts; inject one particle by hand. The
     // default buffer has zero capacity, so size it to 1 first (matching
@@ -301,9 +301,9 @@ fn lod_reduced_band_halves_spawn_count() {
     let mut effect = point_effect(100.0, 1000.0);
     effect.lod = Some(lod);
 
-    let mut full = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut full = ParticleSystem3D::new(Handle::new(AssetId::new()));
     full.max_particles = 10_000;
-    let mut reduced = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut reduced = ParticleSystem3D::new(Handle::new(AssetId::new()));
     reduced.max_particles = 10_000;
 
     for _ in 0..100 {
@@ -343,7 +343,7 @@ fn lod_culled_band_spawns_nothing() {
     };
     let mut effect = point_effect(100.0, 1000.0);
     effect.lod = Some(lod);
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     for _ in 0..50 {
         // distance 100 => beyond far => scale 0.0.
@@ -366,7 +366,7 @@ fn lod_absent_distance_uses_full_rate() {
     // An effect with LOD but no camera distance falls back to full rate.
     let mut effect = point_effect(100.0, 1000.0);
     effect.lod = Some(crate::lod::LodConfig::default());
-    let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+    let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
     emitter.max_particles = 1000;
     for _ in 0..100 {
         emitter.simulate_step_with(&effect, 0.01, Vec3::ZERO, |v| v, None, true, None, None);

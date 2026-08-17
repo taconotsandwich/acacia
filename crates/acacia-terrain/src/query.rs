@@ -231,7 +231,7 @@ where
 ///
 /// Unlike [`try_sample_height_with_holes`], this query does not collapse
 /// "near a hole" into "is a hole" — it only checks the *nearest*
-/// vertex. Use it for the C# `Terrain.IsHole` contract where a
+/// vertex. Use it for the C# `Terrain3D.IsHole` contract where a
 /// gameplay script needs an unambiguous hole/solid/OOB tri-state
 /// instead of height sampling's no-height result.
 pub fn is_hole_at_world_xz<'a, F>(
@@ -391,7 +391,7 @@ pub struct TerrainRaycastHit {
 /// frame budget; for batch queries (AI line-of-sight at 10 km)
 /// use a DDA over tile coordinates with per-tile heightmap traversal instead.
 ///
-/// Spec §12 "C# API" / `Terrain.Raycast(origin, direction,
+/// Spec §12 "C# API" / `Terrain3D.Raycast(origin, direction,
 /// maxDistance, out hitPoint, out hitNormal)`.
 #[allow(clippy::too_many_arguments)]
 pub fn raycast_terrain<'a, F>(

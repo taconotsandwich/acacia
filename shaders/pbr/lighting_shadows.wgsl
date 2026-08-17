@@ -185,11 +185,11 @@ fn point_shadow_face_index(light_to_fragment: vec3<f32>) -> u32 {
     return 5u;
 }
 
-fn shadow_slot_start(light: GpuLight) -> u32 {
+fn shadow_slot_start(light: GpuLight3D) -> u32 {
     return u32(max(light.spot_angles.z, 0.0));
 }
 
-fn local_shadow_enabled(light: GpuLight, required_slots: u32) -> bool {
+fn local_shadow_enabled(light: GpuLight3D, required_slots: u32) -> bool {
     return light.spot_angles.z >= 0.0 && u32(light.spot_angles.w) >= required_slots;
 }
 
@@ -275,7 +275,7 @@ fn sample_point_cube(dir: vec3<f32>, array_index: u32, compare_depth: f32) -> f3
     return total / max(count, 1.0);
 }
 
-fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
+fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D) -> f32 {
     if !local_shadow_enabled(light, 6u) {
         return 1.0;
     }
@@ -348,7 +348,7 @@ fn sample_spot_layer(light_clip: vec4<f32>, layer: u32) -> f32 {
     return total / max(count, 1.0);
 }
 
-fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight) -> f32 {
+fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D) -> f32 {
     if !local_shadow_enabled(light, 1u) {
         return 1.0;
     }

@@ -2,6 +2,10 @@
 
 #nullable enable
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+using Acacia.Engine.Rendering;
+#endif
+
 namespace Acacia.Engine;
 
 internal enum ManagedComponentKind : uint
@@ -17,7 +21,7 @@ internal enum ManagedComponentKind : uint
     MeshCollider3D = 8,
     HeightfieldCollider3D = 9,
     CharacterController3D = 10,
-    Cloth3D = 11,
+    Cloth = 11,
     Camera3D = 12,
     DirectionalLight3D = 13,
     PointLight3D = 14,
@@ -34,11 +38,11 @@ internal enum ManagedComponentKind : uint
     RopeJoint3D = 25,
     SpringJoint3D = 26,
     MeshFilter3D = 27,
-    Decal3D = 28,
+    Decal = 28,
     SkinnedMeshRenderer3D = 29,
-    BillboardRenderer3D = 30,
-    ParticleEmitter = 31,
-    SpriteRenderer2D = 32,
+    BillboardRenderer = 30,
+    ParticleSystem3D = 31,
+    SpriteRenderer = 32,
     Transform3D = 33,
     Camera2D = 34,
     Rigidbody2D = 35,
@@ -62,12 +66,12 @@ internal enum ManagedComponentKind : uint
     Transform2D = 53,
     AudioSource2D = 54,
     AudioListener2D = 55,
-    NavMeshAgent = 56,
-    NavMeshSurface = 57,
-    NavMeshObstacle = 58,
-    ParticleEmitter2D = 59,
+    NavMeshAgent3D = 56,
+    NavMeshSurface3D = 57,
+    NavMeshObstacle3D = 58,
+    ParticleSystem2D = 59,
     ParticleSystemRenderer3D = 60,
-    Tilemap = 61,
+    Tilemap2D = 61,
     NavMeshAgent2D = 62,
     NavMeshSurface2D = 63,
     NavMeshObstacle2D = 64,
@@ -88,13 +92,13 @@ internal enum NativeComponentCategory : uint
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     Joint3D = 4,
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     Renderer = 5,
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     Renderer2D = 6,
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     Renderer3D = 7,
 #endif
 }
@@ -112,7 +116,7 @@ internal static partial class ComponentRegistry
     static ComponentRegistry()
     {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterNativeKind<Animator3D>(ManagedComponentKind.Animator3D);
+        RegisterNativeKind<global::Acacia.Engine.Animation3D.Animator3D>(ManagedComponentKind.Animator3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
         RegisterNativeKind<AudioSource3D>(ManagedComponentKind.AudioSource3D);
@@ -145,34 +149,34 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<CharacterController3D>(ManagedComponentKind.CharacterController3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);
+        RegisterNativeKind<Cloth>(ManagedComponentKind.Cloth);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<Camera3D>(ManagedComponentKind.Camera3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Cameras3D.Camera3D>(ManagedComponentKind.Camera3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<DirectionalLight3D>(ManagedComponentKind.DirectionalLight3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.DirectionalLight3D>(ManagedComponentKind.DirectionalLight3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<PointLight3D>(ManagedComponentKind.PointLight3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.PointLight3D>(ManagedComponentKind.PointLight3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<SpotLight3D>(ManagedComponentKind.SpotLight3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.SpotLight3D>(ManagedComponentKind.SpotLight3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<LineRenderer3D>(ManagedComponentKind.LineRenderer3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.LineRenderer3D>(ManagedComponentKind.LineRenderer3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<TrailRenderer3D>(ManagedComponentKind.TrailRenderer3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.TrailRenderer3D>(ManagedComponentKind.TrailRenderer3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<MeshRenderer3D>(ManagedComponentKind.MeshRenderer3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.MeshRenderer3D>(ManagedComponentKind.MeshRenderer3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<Rigidbody3D>(ManagedComponentKind.Rigidbody3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-        RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);
+        RegisterNativeKind<global::Acacia.Engine.UI.UICanvas>(ManagedComponentKind.UICanvas);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<FixedJoint3D>(ManagedComponentKind.FixedJoint3D);
@@ -192,44 +196,44 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeKind<SpringJoint3D>(ManagedComponentKind.SpringJoint3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<MeshFilter3D>(ManagedComponentKind.MeshFilter3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.MeshFilter3D>(ManagedComponentKind.MeshFilter3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<Decal3D>(ManagedComponentKind.Decal3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.Decal>(ManagedComponentKind.Decal);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-        RegisterNativeKind<BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.BillboardRenderer>(ManagedComponentKind.BillboardRenderer);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);
+        RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystem3D>(ManagedComponentKind.ParticleSystem3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        RegisterNativeKind<SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+        RegisterNativeKind<global::Acacia.Engine.Rendering2D.SpriteRenderer>(ManagedComponentKind.SpriteRenderer);
 #endif
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+        RegisterNativeKind<global::Acacia.Engine.Cameras2D.Camera2D>(ManagedComponentKind.Camera2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<Rigidbody2D>(ManagedComponentKind.Rigidbody2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-        RegisterNativeKind<Animator2D>(ManagedComponentKind.Animator2D);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+        RegisterNativeKind<global::Acacia.Engine.Animation2D.Animator2D>(ManagedComponentKind.Animator2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.PointLight2D>(ManagedComponentKind.PointLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.DirectionalLight2D>(ManagedComponentKind.DirectionalLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.AmbientLight2D>(ManagedComponentKind.AmbientLight2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.ShadowCaster2D>(ManagedComponentKind.ShadowCaster2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -276,31 +280,31 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-        RegisterNativeKind<NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle);
+        RegisterNativeKind<global::Acacia.Engine.Navigation3D.NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
+        RegisterNativeKind<global::Acacia.Engine.Particles2D.ParticleSystem2D>(ManagedComponentKind.ParticleSystem2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
+        RegisterNativeKind<global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-        RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);
+        RegisterNativeKind<global::Acacia.Engine.Tilemap2D.Tilemap2D>(ManagedComponentKind.Tilemap2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-        RegisterNativeKind<NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
+        RegisterNativeKind<global::Acacia.Engine.Navigation2D.NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -315,13 +319,13 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeCategory<Joint3D>(NativeComponentCategory.Joint3D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
         RegisterNativeCategory<Renderer>(NativeComponentCategory.Renderer);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeCategory<Renderer3D>(NativeComponentCategory.Renderer3D);
 #endif
     }
@@ -356,7 +360,7 @@ internal static partial class ComponentRegistry
         return kind switch
         {
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-            ManagedComponentKind.Animator3D => new Animator3D(entityRef),
+            ManagedComponentKind.Animator3D => new global::Acacia.Engine.Animation3D.Animator3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
             ManagedComponentKind.AudioSource3D => new AudioSource3D(entityRef),
@@ -389,34 +393,34 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.CharacterController3D => new CharacterController3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
-            ManagedComponentKind.Cloth3D => new Cloth3D(entityRef),
+            ManagedComponentKind.Cloth => new Cloth(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.Camera3D => new Camera3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.Camera3D => new global::Acacia.Engine.Cameras3D.Camera3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.DirectionalLight3D => new DirectionalLight3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.DirectionalLight3D => new global::Acacia.Engine.Lighting3D.DirectionalLight3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.PointLight3D => new PointLight3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.PointLight3D => new global::Acacia.Engine.Lighting3D.PointLight3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.SpotLight3D => new SpotLight3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.SpotLight3D => new global::Acacia.Engine.Lighting3D.SpotLight3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.LineRenderer3D => new LineRenderer3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.LineRenderer3D => new global::Acacia.Engine.Rendering3D.LineRenderer3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.TrailRenderer3D => new TrailRenderer3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.TrailRenderer3D => new global::Acacia.Engine.Rendering3D.TrailRenderer3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.MeshRenderer3D => new MeshRenderer3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.MeshRenderer3D => new global::Acacia.Engine.Rendering3D.MeshRenderer3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.Rigidbody3D => new Rigidbody3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
-            ManagedComponentKind.UICanvas => new UICanvas(entityRef),
+            ManagedComponentKind.UICanvas => new global::Acacia.Engine.UI.UICanvas(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.FixedJoint3D => new FixedJoint3D(entityRef),
@@ -436,44 +440,44 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
             ManagedComponentKind.SpringJoint3D => new SpringJoint3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.MeshFilter3D => new MeshFilter3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.MeshFilter3D => new global::Acacia.Engine.Rendering3D.MeshFilter3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.Decal3D => new Decal3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.Decal => new global::Acacia.Engine.Rendering3D.Decal(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.SkinnedMeshRenderer3D => new SkinnedMeshRenderer3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.SkinnedMeshRenderer3D => new global::Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
-            ManagedComponentKind.BillboardRenderer3D => new BillboardRenderer3D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.BillboardRenderer => new global::Acacia.Engine.Rendering3D.BillboardRenderer(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-            ManagedComponentKind.ParticleEmitter => new ParticleSystem3D(entityRef),
+            ManagedComponentKind.ParticleSystem3D => new global::Acacia.Engine.Particles3D.ParticleSystem3D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-            ManagedComponentKind.SpriteRenderer2D => new SpriteRenderer2D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            ManagedComponentKind.SpriteRenderer => new global::Acacia.Engine.Rendering2D.SpriteRenderer(entityRef),
 #endif
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-            ManagedComponentKind.Camera2D => new Camera2D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            ManagedComponentKind.Camera2D => new global::Acacia.Engine.Cameras2D.Camera2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.Rigidbody2D => new Rigidbody2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
-            ManagedComponentKind.Animator2D => new Animator2D(entityRef),
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+            ManagedComponentKind.Animator2D => new global::Acacia.Engine.Animation2D.Animator2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.PointLight2D => new global::Acacia.Engine.Lighting2D.PointLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.DirectionalLight2D => new global::Acacia.Engine.Lighting2D.DirectionalLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.AmbientLight2D => new global::Acacia.Engine.Lighting2D.AmbientLight2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHT2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
             ManagedComponentKind.ShadowCaster2D => new global::Acacia.Engine.Lighting2D.ShadowCaster2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -520,31 +524,31 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshAgent => new NavMeshAgent3D(entityRef),
+            ManagedComponentKind.NavMeshAgent3D => new global::Acacia.Engine.Navigation3D.NavMeshAgent3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshSurface => new NavMeshSurface3D(entityRef),
+            ManagedComponentKind.NavMeshSurface3D => new global::Acacia.Engine.Navigation3D.NavMeshSurface3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
-            ManagedComponentKind.NavMeshObstacle => new NavMeshObstacle3D(entityRef),
+            ManagedComponentKind.NavMeshObstacle3D => new global::Acacia.Engine.Navigation3D.NavMeshObstacle3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D
-            ManagedComponentKind.ParticleEmitter2D => new ParticleSystem2D(entityRef),
+            ManagedComponentKind.ParticleSystem2D => new global::Acacia.Engine.Particles2D.ParticleSystem2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
-            ManagedComponentKind.ParticleSystemRenderer3D => new ParticleSystemRenderer3D(entityRef),
+            ManagedComponentKind.ParticleSystemRenderer3D => new global::Acacia.Engine.Particles3D.ParticleSystemRenderer3D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
-            ManagedComponentKind.Tilemap => new Tilemap(entityRef),
+            ManagedComponentKind.Tilemap2D => new global::Acacia.Engine.Tilemap2D.Tilemap2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshAgent2D => new NavMeshAgent2D(entityRef),
+            ManagedComponentKind.NavMeshAgent2D => new global::Acacia.Engine.Navigation2D.NavMeshAgent2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshSurface2D => new NavMeshSurface2D(entityRef),
+            ManagedComponentKind.NavMeshSurface2D => new global::Acacia.Engine.Navigation2D.NavMeshSurface2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
-            ManagedComponentKind.NavMeshObstacle2D => new NavMeshObstacle2D(entityRef),
+            ManagedComponentKind.NavMeshObstacle2D => new global::Acacia.Engine.Navigation2D.NavMeshObstacle2D(entityRef),
 #endif
             _ => null,
         };

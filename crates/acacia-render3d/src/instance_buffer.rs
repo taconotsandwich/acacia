@@ -5,9 +5,9 @@ use acacia_gpu::{BufferDescriptor, BufferHandle, BufferStore, GpuDevice};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 
-use crate::components::{MeshFilter, MeshRenderer};
+use crate::components::{MeshFilter3D, MeshRenderer3D};
 use crate::lod::{LodCrossfade, LodIndex};
-use crate::visibility::{bounding_sphere, VisibilityBitset};
+use crate::visibility::{bounding_sphere, VisibilityBitset3D};
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
@@ -224,8 +224,8 @@ impl Default for InstanceBuffer {
 /// later pass when the buffer is bound to the PBR/Lit/Stylized pipelines.
 ///
 /// Entities are skipped when:
-/// - they fail the [`VisibilityBitset`] frustum-cull test,
-/// - they have no [`MeshFilter`] component (enforced by the query),
+/// - they fail the [`VisibilityBitset3D`] frustum-cull test,
+/// - they have no [`MeshFilter3D`] component (enforced by the query),
 /// - their mesh handle is not yet loaded (no usable bounding sphere).
 #[allow(clippy::type_complexity)]
 pub fn extract_instance_buffer_system(
@@ -234,13 +234,13 @@ pub fn extract_instance_buffer_system(
         (
             Entity,
             &GlobalTransform3D,
-            &MeshFilter,
-            Option<&MeshRenderer>,
+            &MeshFilter3D,
+            Option<&MeshRenderer3D>,
             Option<&LodIndex>,
             Option<&LodCrossfade>,
         ),
     >,
-    visibility: Res<VisibilityBitset>,
+    visibility: Res<VisibilityBitset3D>,
     mut buffer: ResMut<InstanceBuffer>,
 ) {
     buffer.clear();

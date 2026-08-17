@@ -16,7 +16,7 @@ mod tests {
     #[test]
     fn new_records_effect_id_and_starts_playing() {
         let id = AssetId::new();
-        let emitter = ParticleEmitter::new(Handle::new(id));
+        let emitter = ParticleSystem3D::new(Handle::new(id));
         assert_eq!(emitter.effect.id(), id);
         assert!(emitter.is_playing());
         assert!(!emitter.is_paused());
@@ -26,7 +26,7 @@ mod tests {
 
     #[test]
     fn taking_event_buffers_preserves_internal_capacity() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
 
         emitter.death_events.reserve(4);
         let death_capacity = emitter.death_events.capacity();
@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn draining_event_buffers_preserves_internal_capacity() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
 
         emitter.death_events.reserve(4);
         let death_capacity = emitter.death_events.capacity();
@@ -96,7 +96,7 @@ mod tests {
 
     #[test]
     fn state_machine_play_pause_stop_restart() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 16;
 
         // new -> playing
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn emit_queues_pending_and_accumulates() {
-        let mut emitter = ParticleEmitter2D::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem2D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 5;
         // emit no longer spawns directly; it accumulates a pending count that
         // the simulate step drains (and caps at max_particles).
@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn emit_while_stopped_queues_nothing() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.stop();
         emitter.emit(4);
         assert_eq!(emitter.pending_emit(), 0);
@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn clear_resets_particles_accumulator_and_pending() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 8;
         emitter.emit(3);
         emitter.clear();
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn emitter_2d_constructs_and_plays() {
         let id = AssetId::new();
-        let emitter = ParticleEmitter2D::new(Handle::new(id));
+        let emitter = ParticleSystem2D::new(Handle::new(id));
         assert_eq!(emitter.effect.id(), id);
         assert!(emitter.is_playing());
     }
@@ -173,14 +173,14 @@ mod tests {
     #[test]
     fn emitter_serde_round_trip_authored_fields() {
         let id = AssetId::new();
-        let mut emitter = ParticleEmitter::from_ref(AssetRef::new(id));
+        let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(id));
         emitter.backend = ParticleBackend::Gpu;
         emitter.seed = 42;
         emitter.max_particles = 512;
         emitter.auto_play = false;
 
         let json = serde_json::to_string(&emitter).expect("serialize");
-        let parsed: ParticleEmitter = serde_json::from_str(&json).expect("deserialize");
+        let parsed: ParticleSystem3D = serde_json::from_str(&json).expect("deserialize");
         assert_eq!(parsed.effect.id(), id);
         assert_eq!(parsed.backend, ParticleBackend::Gpu);
         assert_eq!(parsed.seed, 42);
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn auto_play_true_default_starts_playing() {
         // The default (and `new`/`from_ref`) keep auto_play = true -> Playing.
-        let emitter = ParticleEmitter::default();
+        let emitter = ParticleSystem3D::default();
         assert!(emitter.auto_play);
         assert!(emitter.is_playing());
         assert_eq!(emitter.state(), EmitterState::Playing);
@@ -206,8 +206,8 @@ mod tests {
     /// Serializing a real emitter avoids hardcoding the (Uuid-string) `effect`
     /// wire format; the runtime `state` is rebuilt from `auto_play` on the way
     /// back in.
-    fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleEmitter {
-        let emitter = ParticleEmitter {
+    fn deserialize_emitter_with_auto_play(auto_play: bool) -> ParticleSystem3D {
+        let emitter = ParticleSystem3D {
             auto_play,
             ..Default::default()
         };
@@ -256,7 +256,7 @@ mod tests {
     fn auto_play_true_emits_immediately() {
         // The default auto_play = true emitter spawns on the first step without
         // any explicit Play() call.
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 64;
         assert!(emitter.is_playing());
         let effect = ParticleEffect {
@@ -287,7 +287,7 @@ mod tests {
     #[test]
     fn gpu_spawn_step_none_for_cpu_backend() {
         // The GPU spawn step only drives Gpu-backed emitters.
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         assert_eq!(emitter.backend, ParticleBackend::Cpu);
         let effect = gpu_point_effect(100.0);
@@ -300,7 +300,7 @@ mod tests {
     fn gpu_spawn_step_counts_match_cpu_rate() {
         // rate 100, dt 0.01 => exactly 1 spawn per step (same arithmetic as the
         // CPU spawn_rate accumulator), so 100 steps request 100 total.
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         let effect = gpu_point_effect(100.0);
@@ -317,7 +317,7 @@ mod tests {
 
     #[test]
     fn gpu_spawn_step_includes_bursts_and_pending() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         emitter.emit(7); // scripted pending
@@ -345,7 +345,7 @@ mod tests {
     fn gpu_spawn_step_clamped_by_budget() {
         // A tight global budget caps the GPU spawn count (existing particles are
         // never killed; only spawns are throttled — same rule as the CPU path).
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         let effect = gpu_point_effect(1000.0); // wants 100 at dt 0.1
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn gpu_spawn_step_paused_returns_none() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         emitter.pause();
@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn gpu_spawn_step_frozen_when_culled_offscreen_disabled() {
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         let mut effect = gpu_point_effect(100.0);
@@ -393,7 +393,7 @@ mod tests {
         // `time: 0` burst must fire exactly N total (not 2N): the dt==0 first
         // frame is SKIPPED (no spawn), and the following real frame fires it once.
         const N: u32 = 50;
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         let mut effect = gpu_point_effect(0.0); // no continuous rate
@@ -435,7 +435,7 @@ mod tests {
     fn gpu_spawn_step_skips_non_positive_dt_preserving_state() {
         // dt <= 0 (and non-finite) is skipped without draining pending or
         // advancing elapsed/accumulator — mirrors the CPU sim's dt guard.
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         emitter.emit(9); // scripted pending must survive a skipped step
@@ -472,7 +472,7 @@ mod tests {
     fn gpu_spawn_step_clamps_huge_dt() {
         // A huge dt (post-hitch) is clamped to MAX_DELTA_SECS so elapsed advances
         // by at most the cap, not the raw delta.
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.max_particles = 1000;
         emitter.backend = ParticleBackend::Gpu;
         let effect = gpu_point_effect(0.0);

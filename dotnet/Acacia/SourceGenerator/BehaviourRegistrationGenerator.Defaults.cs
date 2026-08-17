@@ -370,8 +370,8 @@ namespace Acacia.SourceGenerator
                     return "[0.0,0.0,0.0]";
                 case "System.Numerics.Vector4":
                 case "System.Numerics.Quaternion":
-                case "Acacia.Engine.Color":
-                case "Acacia.Engine.Color32":
+                case "Acacia.Engine.Mathematics.Color":
+                case "Acacia.Engine.Mathematics.Color32":
                     return "[0.0,0.0,0.0,0.0]";
                 default:
                     return "null";

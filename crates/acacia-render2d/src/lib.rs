@@ -6,12 +6,12 @@
 //! - Asset types: [`Sprite`], [`TextureAtlas`]
 //! - Stored types and TOML loaders bridging on-disk importer artifacts to
 //!   runtime handles (see [`loader::SpriteLoader`])
-//! - Components: [`SpriteRenderer2D`], [`ParallaxOffset`]
+//! - Components: [`SpriteRenderer`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
 //! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
 //!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
-//! - [`Render2DPlugin`] — owns the single painter-ordered 2D render feature
+//! - [`RenderPlugin2D`] — owns the single painter-ordered 2D render feature
 
 pub mod atlas_loader;
 #[cfg(feature = "render")]
@@ -116,24 +116,24 @@ pub use plugin::SpritePlugin;
 pub use rect2::Rect2;
 #[cfg(feature = "render")]
 pub use render_feature::{
-    collect_sprites, CollectedFrame, CollectedSprite, Render2DDraw, Render2DDrawContributor,
-    Render2DDrawRegistry, Render2DFeature, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
+    collect_sprites, CollectedFrame, CollectedSprite, RenderDraw2D, RenderDrawContributor2D,
+    RenderDrawRegistry2D, RenderFeature2D, RENDER2D_FEATURE_ID, SPRITE_NORMAL_TARGET,
 };
 #[cfg(feature = "render")]
 pub use render_plugin::{
-    register_authored_feature_constructors, Render2DPlugin, SpriteRenderPrepPlugin,
+    register_authored_feature_constructors, RenderPlugin2D, SpriteRenderPrepPlugin,
 };
 #[cfg(feature = "render")]
 pub use render_resources::SpriteRenderResources;
 #[cfg(feature = "render")]
 pub use renderer::{
-    PivotMode, SpriteRenderer2D, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y,
-    FLAG_USE_ASSET_PIVOT, FLAG_VISIBLE,
+    PivotMode, SpriteRenderer, SpriteRendererFlags, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_USE_ASSET_PIVOT,
+    FLAG_VISIBLE,
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
-    YSortScale,
+    apply_sort_settings, IsometricProjection, IsometricSort, ParallaxLayer, SortLayers,
+    UnknownSortLayer, YSort, YSortScale,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{

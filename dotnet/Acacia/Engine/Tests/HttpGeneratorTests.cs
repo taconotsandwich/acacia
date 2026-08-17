@@ -1,3 +1,4 @@
+using Acacia.Engine.Http;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -44,10 +45,10 @@ internal partial class GameJsonContext : JsonSerializerContext
             "#if ACACIA_SERVER && !ACACIA_BROWSER && (!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP)",
             source);
         Assert.Contains(
-            "global::Acacia.Engine.ServerHttpRuntimeBootstrap.Initialize();",
+            "global::Acacia.Engine.Http.ServerHttpRuntimeBootstrap.Initialize();",
             source);
         Assert.Contains(
-            "global::Acacia.Engine.HttpTypeRegistry.Register(global::Game.GameJsonContext.Default);",
+            "global::Acacia.Engine.Http.HttpTypeRegistry.Register(global::Game.GameJsonContext.Default);",
             source);
     }
 

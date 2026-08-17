@@ -1,4 +1,4 @@
-//! FFI bridge for `acacia-navigation`. Mirrors the contract declared in
+//! FFI bridge for the navigation crates. Mirrors the contract declared in
 //! `crates/acacia-bindgen/api/navigation.toml`. All exported functions are
 //! callable from the C# scripting layer via `[DllImport("acacia_ffi")]`.
 //!
@@ -15,7 +15,7 @@ use acacia_scripting_core::ffi::access::{
 use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
 use glam::{Vec2, Vec3};
 
-/// FFI-safe navmesh hit result. Mirrors `acacia_navigation::NavMeshHit` but
+/// FFI-safe navmesh hit result. Mirrors `acacia_navigation_core::NavMeshHit3D` but
 /// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,7 +101,7 @@ fn write_vec2(out: *mut FfiVec2, v: Vec2) {
 /// null when capacity == 0). The other out-pointers must each be valid or
 /// null (in which case the field is skipped).
 unsafe fn write_path_into_buffer(
-    path: &acacia_navigation::NavPath,
+    path: &acacia_navigation_core::NavPath3D,
     out_waypoints: *mut FfiVec3,
     capacity: u32,
     out_count: *mut u32,
@@ -147,10 +147,14 @@ pub use path::*;
 #[cfg(test)]
 use path::{HandleRegistry, HandleState};
 
+#[cfg(feature = "acacia-navigation3d")]
 mod agent3d;
+#[cfg(feature = "acacia-navigation3d")]
 pub use agent3d::*;
 
+#[cfg(feature = "acacia-navigation2d")]
 mod agent2d;
+#[cfg(feature = "acacia-navigation2d")]
 pub use agent2d::*;
 
 mod bake;

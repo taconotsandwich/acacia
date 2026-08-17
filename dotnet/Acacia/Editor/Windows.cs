@@ -76,85 +76,88 @@ public abstract class EditorWindow
     {
     }
 
-    public void Repaint() => EditorApi.NotReady(EditorApi.Arg("window", this));
+    public void Repaint() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REPAINT, EditorApi.Arg("window", this));
 
-    public void Close() => EditorApi.NotReady(EditorApi.Arg("window", this));
+    public void Close() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_CLOSE, EditorApi.Arg("window", this));
 
-    public void SaveChanges() => EditorApi.NotReady(EditorApi.Arg("window", this));
+    public void SaveChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_SAVE_CHANGES, EditorApi.Arg("window", this));
 
-    public void DiscardChanges() => EditorApi.NotReady(EditorApi.Arg("window", this));
+    public void DiscardChanges() => EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_DISCARD_CHANGES, EditorApi.Arg("window", this));
 }
 
 public static class EditorWindowRegistry
 {
     public static void Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
         where TWindow : EditorWindow =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER,
             EditorApi.Arg("windowType", typeof(TWindow)),
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
-        EditorApi.NotReady<IReadOnlyList<EditorWindowDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS);
 
     public static void Open(string id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN, EditorApi.Arg("id", id));
 
     public static void Close(string id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE, EditorApi.Arg("id", id));
 
     public static IReadOnlyList<string> GetOpenWindows() =>
-        EditorApi.NotReady<IReadOnlyList<string>>();
+        EditorApi.Invoke<IReadOnlyList<string>>(EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS);
 }
 
 public static class EditorCommands
 {
     public static void Register(CommandDescriptor descriptor, Action<CommandContext> handler) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER,
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("handler", handler));
 
     public static void Execute(string commandId) =>
-        EditorApi.NotReady(EditorApi.Arg("commandId", commandId));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE, EditorApi.Arg("commandId", commandId));
 
     public static void Execute(CommandContext context) =>
-        EditorApi.NotReady(EditorApi.Arg("context", context));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_COMMANDS_EXECUTE, EditorApi.Arg("context", context));
 
     public static IReadOnlyList<CommandDescriptor> GetRegisteredCommands() =>
-        EditorApi.NotReady<IReadOnlyList<CommandDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_COMMANDS);
 
     public static IReadOnlyList<CommandDescriptor> Search(string query) =>
-        EditorApi.NotReady<IReadOnlyList<CommandDescriptor>>(EditorApi.Arg("query", query));
+        EditorApi.Invoke<IReadOnlyList<CommandDescriptor>>(EditorRoutes.WINDOWS_EDITOR_COMMANDS_SEARCH, EditorApi.Arg("query", query));
 
     public static void RegisterMenuItem(MenuItemDescriptor descriptor) =>
-        EditorApi.NotReady(EditorApi.Arg("descriptor", descriptor));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_MENU_ITEM, EditorApi.Arg("descriptor", descriptor));
 
     public static void RegisterShortcut(ShortcutBinding shortcut) =>
-        EditorApi.NotReady(EditorApi.Arg("shortcut", shortcut));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_EDITOR_COMMANDS_REGISTER_SHORTCUT, EditorApi.Arg("shortcut", shortcut));
 
     public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>
-        EditorApi.NotReady<IReadOnlyList<MenuItemDescriptor>>();
+        EditorApi.Invoke<IReadOnlyList<MenuItemDescriptor>>(EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_MENU_ITEMS);
 
     public static IReadOnlyList<ShortcutBinding> GetRegisteredShortcuts() =>
-        EditorApi.NotReady<IReadOnlyList<ShortcutBinding>>();
+        EditorApi.Invoke<IReadOnlyList<ShortcutBinding>>(EditorRoutes.WINDOWS_EDITOR_COMMANDS_GET_REGISTERED_SHORTCUTS);
 }
 
 public static class Docking
 {
     public static IReadOnlyList<DockLayout> GetLayouts() =>
-        EditorApi.NotReady<IReadOnlyList<DockLayout>>();
+        EditorApi.Invoke<IReadOnlyList<DockLayout>>(EditorRoutes.WINDOWS_DOCKING_GET_LAYOUTS);
 
     public static void SaveLayout(DockLayout layout) =>
-        EditorApi.NotReady(EditorApi.Arg("layout", layout));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_SAVE_LAYOUT, EditorApi.Arg("layout", layout));
 
     public static void LoadLayout(string id) =>
-        EditorApi.NotReady(EditorApi.Arg("id", id));
+        EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_LOAD_LAYOUT, EditorApi.Arg("id", id));
 
     public static void ResetLayout() =>
-        EditorApi.NotReady();
+        EditorApi.Invoke(EditorRoutes.WINDOWS_DOCKING_RESET_LAYOUT);
 
     public static void MoveWindow(string windowId, DockTarget target) =>
-        EditorApi.NotReady(
+        EditorApi.Invoke(
+            EditorRoutes.WINDOWS_DOCKING_MOVE_WINDOW,
             EditorApi.Arg("windowId", windowId),
             EditorApi.Arg("target", target));
 }

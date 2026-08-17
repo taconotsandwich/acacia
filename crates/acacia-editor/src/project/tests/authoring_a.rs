@@ -86,6 +86,7 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
     let mut state = EditorState::default();
 
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    enable_test_engine_package(&project_dir, "acacia-script-cs");
     create_project_script_asset(&service, &mut state, "PlayerController").unwrap();
     let script_path = project_dir.join("assets/scripts/PlayerController.cs");
 
@@ -99,6 +100,23 @@ fn create_project_script_asset_creates_file_and_registry_entry() {
         .iter()
         .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
     assert!(state.snapshot().are_scripts_dirty);
+}
+
+#[test]
+fn create_project_script_asset_rejects_rust_only_project_before_scaffolding() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("sample-project");
+    let mut state = EditorState::default();
+
+    let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
+    let result = create_project_script_asset(&service, &mut state, "PlayerController");
+
+    assert!(matches!(
+        result,
+        Err(EditorProjectError::EnginePackageDisabled("acacia-script-cs"))
+    ));
+    assert!(!project_dir.join("global.json").exists());
+    assert!(!project_dir.join("assets/scripts").exists());
 }
 
 #[test]
@@ -156,7 +174,7 @@ fn script_namespace_from_project_name_is_csharp_valid() {
 
 /// Create a project plus a single unlit material, returning the project dir,
 /// state, project service, material asset id, and absolute material source file.
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn project_with_material() -> (
     tempfile::TempDir,
     EditorState,
@@ -175,7 +193,7 @@ fn project_with_material() -> (
     (temp, state, service, asset_id.to_string(), source_file)
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn material_asset_exposes_editable_material_section() {
     let (_temp, state, _service, asset_id, _file) = project_with_material();

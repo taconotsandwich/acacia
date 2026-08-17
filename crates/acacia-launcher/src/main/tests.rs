@@ -176,7 +176,7 @@ fn build_create_package_rows_groups_platform_before_feature() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = test_state(temp.path().join("projects"));
     state.create_package_options = vec![
-        test_package_named("acacia-render2d", "Feature"),
+        test_package_named("acacia-rendering2d", "Feature"),
         test_package_named("acacia-platform-linux", "Platform"),
         test_package_named("acacia-core", "Core"),
     ];
@@ -217,21 +217,21 @@ fn build_create_package_rows_option_index_targets_the_underlying_package() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = test_state(temp.path().join("projects"));
     state.create_package_options = vec![
-        test_package_named("acacia-render2d", "Feature"),
-        test_package_named("acacia-render3d", "Feature"),
+        test_package_named("acacia-rendering2d", "Feature"),
+        test_package_named("acacia-rendering3d", "Feature"),
     ];
 
     let rows = build_create_package_rows(&state);
     let render3d_row = rows
         .iter()
-        .find(|row| row.id.as_str() == "acacia-render3d")
+        .find(|row| row.id.as_str() == "acacia-rendering3d")
         .unwrap();
 
     // Grouping/filtering reorders the display list, so toggling a row
     // must key off its stable option-index rather than its position here.
     assert_eq!(
         state.create_package_options[render3d_row.option_index as usize].id,
-        "acacia-render3d"
+        "acacia-rendering3d"
     );
 }
 
@@ -240,7 +240,7 @@ fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups()
     let temp = tempfile::tempdir().unwrap();
     let mut state = test_state(temp.path().join("projects"));
     state.create_package_options = vec![
-        test_package_named("acacia-render2d", "Feature"),
+        test_package_named("acacia-rendering2d", "Feature"),
         test_package_named("acacia-platform-linux", "Platform"),
     ];
     state.create_filter = "RENDER".to_string();
@@ -249,7 +249,7 @@ fn build_create_package_rows_filters_case_insensitively_and_drops_empty_groups()
 
     let packages = rows.iter().filter(|row| !row.is_header).collect::<Vec<_>>();
     assert_eq!(packages.len(), 1);
-    assert_eq!(packages[0].id.as_str(), "acacia-render2d");
+    assert_eq!(packages[0].id.as_str(), "acacia-rendering2d");
     assert!(rows
         .iter()
         .all(|row| !(row.is_header && row.name.as_str().contains("Platform"))));

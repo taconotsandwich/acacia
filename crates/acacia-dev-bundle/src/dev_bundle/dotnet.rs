@@ -4,11 +4,28 @@ use acacia_engine_packages::BundleArtifact;
 
 use super::{
     file_ops::{copy_dir_contents, copy_file_to_dir, remove_dir_if_exists},
-    process::run_status,
+    process::run_prepared_status,
 };
+
+fn run_dotnet_status(root: &Path, args: &[String]) -> Result<(), String> {
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+        .map_err(|error| format!("prepare pinned .NET SDK: {error}"))?;
+    run_prepared_status("dotnet", dotnet.command_in(root), args)
+}
 
 fn msbuild_property_value(value: &str) -> String {
     value.replace(';', "%3B")
+}
+
+fn copy_managed_editor_bundle(editor_dir: &Path, bundle_dir: &Path) -> Result<(), String> {
+    for name in [
+        "Acacia.Editor.dll",
+        "Acacia.Editor.deps.json",
+        "Acacia.Editor.runtimeconfig.json",
+    ] {
+        copy_file_to_dir(&editor_dir.join(name), bundle_dir)?;
+    }
+    Ok(())
 }
 
 pub(super) fn clean_dotnet(
@@ -25,9 +42,8 @@ pub(super) fn clean_dotnet(
         projects.push("dotnet/Acacia/Editor/Acacia.Editor.csproj");
     }
     for project in projects {
-        run_status(
+        run_dotnet_status(
             root,
-            "dotnet",
             &[
                 "clean".to_string(),
                 root.join(project).display().to_string(),
@@ -55,9 +71,8 @@ pub(super) fn build_dotnet(
         return Ok(());
     }
 
-    run_status(
+    run_dotnet_status(
         root,
-        "dotnet",
         &[
             "build".to_string(),
             root.join("dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj")
@@ -92,11 +107,10 @@ pub(super) fn build_dotnet(
                 msbuild_property_value(managed_defines)
             ));
         }
-        run_status(root, "dotnet", &args)?;
+        run_dotnet_status(root, &args)?;
     }
-    run_status(
+    run_dotnet_status(
         root,
-        "dotnet",
         &[
             "build".to_string(),
             root.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj")
@@ -143,19 +157,49 @@ pub(super) fn copy_dotnet_bundle(
         .join("dotnet/Acacia/Weaver/bin")
         .join(dotnet_config)
         .join("net10.0");
-    let mut files = vec![
+    let files = vec![
         engine_dir.join("Acacia.Engine.dll"),
         source_generator_dir.join("Acacia.SourceGenerator.dll"),
     ];
-    if copy_editor {
-        files.extend([
-            editor_dir.join("Acacia.Editor.dll"),
-            editor_dir.join("Acacia.Editor.deps.json"),
-            editor_dir.join("Acacia.Editor.runtimeconfig.json"),
-        ]);
-    }
     for file in files {
         copy_file_to_dir(&file, bundle_dir)?;
     }
+    if copy_editor {
+        copy_managed_editor_bundle(&editor_dir, bundle_dir)?;
+    }
     copy_dir_contents(&weaver_dir, bundle_dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn managed_editor_bundle_does_not_copy_the_build_machine_hostfxr_marker() {
+        let temp = tempfile::tempdir().unwrap();
+        let editor_dir = temp.path().join("managed-editor");
+        let bundle_dir = temp.path().join("bundle");
+        std::fs::create_dir_all(&editor_dir).unwrap();
+        for name in [
+            "Acacia.Editor.dll",
+            "Acacia.Editor.deps.json",
+            "Acacia.Editor.runtimeconfig.json",
+        ] {
+            std::fs::write(editor_dir.join(name), name).unwrap();
+        }
+        std::fs::write(
+            editor_dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+            "/build-machine/private/libhostfxr\n",
+        )
+        .unwrap();
+
+        copy_managed_editor_bundle(&editor_dir, &bundle_dir).unwrap();
+
+        assert!(bundle_dir
+            .join("Acacia.Editor.runtimeconfig.json")
+            .is_file());
+        assert!(!bundle_dir
+            .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE)
+            .exists());
+    }
 }

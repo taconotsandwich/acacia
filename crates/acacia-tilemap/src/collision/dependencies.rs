@@ -4,7 +4,7 @@ use acacia_core::AssetId;
 use acacia_ecs::Component;
 use glam::UVec2;
 
-use crate::tilemap::{Projection, Tilemap};
+use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 
 #[derive(Debug, Clone)]
@@ -35,7 +35,7 @@ impl ColliderDependencies {
         }
     }
 
-    fn matches(&self, tilemap: &Tilemap, tileset: &Arc<Tileset>, ppu: f32) -> bool {
+    fn matches(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
         self.tileset_id == tilemap.tileset().id()
             && Arc::ptr_eq(&self.tileset, tileset)
             && self.tile_size == tileset.tile_size
@@ -72,14 +72,14 @@ impl TilemapColliderState {
 
     pub(super) fn dependencies_match(
         &self,
-        tilemap: &Tilemap,
+        tilemap: &Tilemap2D,
         tileset: &Arc<Tileset>,
         ppu: f32,
     ) -> bool {
         self.dependencies.matches(tilemap, tileset, ppu)
     }
 
-    pub(super) fn is_current(&self, tilemap: &Tilemap, tileset: &Arc<Tileset>, ppu: f32) -> bool {
+    pub(super) fn is_current(&self, tilemap: &Tilemap2D, tileset: &Arc<Tileset>, ppu: f32) -> bool {
         self.tilemap_revision == tilemap.revision()
             && self.dependencies_match(tilemap, tileset, ppu)
     }
@@ -113,8 +113,8 @@ mod tests {
         handle
     }
 
-    fn tilemap(tileset: Handle<Tileset>) -> Tilemap {
-        Tilemap::with_tiles(
+    fn tilemap(tileset: Handle<Tileset>) -> Tilemap2D {
+        Tilemap2D::with_tiles(
             tileset,
             Handle::<TileData>::new(AssetId::new()),
             UVec2::ONE,

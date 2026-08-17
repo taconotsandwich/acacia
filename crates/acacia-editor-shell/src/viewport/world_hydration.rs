@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use acacia_core::AssetId;
 use acacia_loader::AssetEvent;
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 
 #[cfg(feature = "editor-package-acacia-ui")]
 use crate::viewport_world::hydrate_ui_document_assets;
@@ -71,7 +71,7 @@ impl ViewportRenderer {
         let removed_lod_ids: HashSet<AssetId> = self
             .app
             .world
-            .iter_all_instances::<MeshFilter>()
+            .iter_all_instances::<MeshFilter3D>()
             .iter()
             .filter(|(_, filter)| removed.contains(&filter.mesh.id()))
             .flat_map(|(_, filter)| filter.lod_meshes.iter().map(|handle| handle.id()))
@@ -86,7 +86,7 @@ impl ViewportRenderer {
         let reloaded_lod_ids: HashSet<AssetId> = self
             .app
             .world
-            .iter_all_instances::<MeshFilter>()
+            .iter_all_instances::<MeshFilter3D>()
             .iter()
             .filter(|(_, filter)| changed.contains(&filter.mesh.id()))
             .flat_map(|(_, filter)| filter.lod_meshes.iter().map(|handle| handle.id()))

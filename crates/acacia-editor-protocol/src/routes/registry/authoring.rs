@@ -34,7 +34,7 @@ route_group! {
             ("pointLights", "list<object>", false, "Point lights, each { position: [x,y,z], color: [r,g,b], intensity, range }."),
         ],
         result: "list of { position: [x,y,z], irradiance: [r,g,b] }",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-render3d")],
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-rendering3d")],
         refresh: [],
         notes: ["Errors when 'probes' is missing or an entry is not a 3-number list."],
     }
@@ -48,7 +48,7 @@ route_group! {
             ("output", "u32", true, "Id of the node whose value the shader returns."),
         ],
         result: "string: the generated WGSL fragment shader",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-render")],
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-rendering")],
         refresh: [],
         notes: ["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
     }

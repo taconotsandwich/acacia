@@ -14,6 +14,7 @@ pub use catalog::{
     AuthoredFeatureDescriptor, AuthoredFeatureDomain, RendererContext,
 };
 pub use compiler::compile_authored_renderer;
+pub(crate) use compiler::{renderer_integer, renderer_number};
 pub use merge::merge_pipeline_config_into;
 pub use registry::{apply_authored_pipeline, RenderFeatureConstructorRegistry};
 pub use validation::{
@@ -35,19 +36,21 @@ pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
     /// Authored 3D rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
-    /// consumed for `AcaciaRenderer3DAsset` by the additive startup merge, which
+    /// consumed for `AcaciaRendererAsset3D` by the additive startup merge, which
     /// validates it against the plugin-assembled baseline shape. The 2D renderer
-    /// is identified by `type = "AcaciaRenderer2DAsset"` instead of a path value.
+    /// is identified by `type = "AcaciaRendererAsset2D"` instead of a path value.
     #[serde(default)]
     pub rendering_path: Option<i64>,
     #[serde(default)]
-    pub render_target: RenderTargetConfig,
+    pub y_sort_scale: Option<f32>,
+    #[serde(default)]
+    pub isometric_angle: Option<f32>,
     #[serde(default)]
     pub features: Vec<FeatureConfig>,
 }
 
-/// Native render target settings serialized by managed renderer assets.
-#[derive(Debug, Clone, Default, Deserialize)]
+/// Compiled render target settings owned by the project render pipeline.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct RenderTargetConfig {
     #[serde(default)]
@@ -116,9 +119,10 @@ mod tests {
     #[test]
     fn pipeline_config_roundtrip() {
         let config = PipelineConfig {
-            asset_type: Some("AcaciaRenderer3DAsset".into()),
+            asset_type: Some("AcaciaRendererAsset3D".into()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
+            y_sort_scale: None,
+            isometric_angle: None,
             features: vec![
                 FeatureConfig {
                     id: "acacia::gbuffer".into(),
@@ -144,9 +148,10 @@ mod tests {
     #[test]
     fn pipeline_config_binary_roundtrip() {
         let config = PipelineConfig {
-            asset_type: Some("AcaciaRenderer2DAsset".into()),
+            asset_type: Some("AcaciaRendererAsset2D".into()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
+            y_sort_scale: Some(100.0),
+            isometric_angle: Some(30.0),
             features: vec![FeatureConfig {
                 id: "acacia::render2d".into(),
                 enabled: true,
@@ -155,7 +160,9 @@ mod tests {
         };
         let bytes = config.to_binary().unwrap();
         let parsed = PipelineConfig::from_binary(&bytes).unwrap();
-        assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRenderer2DAsset"));
+        assert_eq!(parsed.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
+        assert_eq!(parsed.y_sort_scale, Some(100.0));
+        assert_eq!(parsed.isometric_angle, Some(30.0));
         assert_eq!(parsed.features.len(), 1);
         assert_eq!(parsed.features[0].id, "acacia::render2d");
     }
@@ -163,7 +170,7 @@ mod tests {
     #[test]
     fn pipeline_config_from_toml_string() {
         let toml_str = r#"
-type = "AcaciaRenderer3DAsset"
+type = "AcaciaRendererAsset3D"
 
 [[features]]
 id = "acacia::opaque_unlit"
@@ -174,7 +181,7 @@ id = "acacia::tonemap"
 enabled = true
 "#;
         let config = PipelineConfig::from_toml(toml_str).unwrap();
-        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRenderer3DAsset"));
+        assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset3D"));
         assert_eq!(config.features.len(), 2);
         assert_eq!(config.features[0].id, "acacia::opaque_unlit");
     }

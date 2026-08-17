@@ -4,8 +4,8 @@
 //! - Asset types: [`Tileset`], [`TileDef`], [`TileCollision`] (+ stored
 //!   siblings)
 //! - Baked `.acaciadata` loader: [`TilesetLoader`]
-//! - [`Tilemap`] component, [`TileData`] binary asset + [`TileDataLoader`]
-//! - Node-file descriptor for `Tilemap`
+//! - [`Tilemap2D`] component, [`TileData`] binary asset + [`TileDataLoader`]
+//! - Node-file descriptor for `Tilemap2D`
 //! - Pure-logic visible-tile-range culling ([`visible_tile_range`])
 //! - Per-tilemap CPU prep: [`prepare_tilemap`] → [`CollectedTilemap`] (sort
 //!   key, `TilemapInfo` uniform, packed visible-tile storage buffer payload)
@@ -102,7 +102,7 @@ pub use render_resources::{prepare_tilemap_render_resources_system, TilemapRende
 pub use sort::encode_tilemap_sort_key;
 pub use tile_data::{TileCell, TileData, TileDataDecodeError, TileDataLoader};
 pub use tilemap::{
-    iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap,
+    iso_grid_to_local, iso_local_to_grid, OutOfBounds, Projection, TileDataLenMismatch, Tilemap2D,
 };
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};

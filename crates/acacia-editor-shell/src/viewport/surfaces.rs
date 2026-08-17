@@ -1,7 +1,7 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
 
 #[path = "surfaces/editor_2d.rs"]
@@ -12,13 +12,13 @@ mod runtime_camera;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn has_2d_editor_surface(&self) -> bool {
         self.has_authored_camera2d()
             || !self
                 .app
                 .world
-                .iter_all_instances::<acacia_render2d::SpriteRenderer2D>()
+                .iter_all_instances::<acacia_render2d::SpriteRenderer>()
                 .is_empty()
             || self.has_tilemap_surface()
             || self.has_world_space_canvas2d()
@@ -29,7 +29,7 @@ impl ViewportRenderer {
         !self
             .app
             .world
-            .iter_all_instances::<acacia_tilemap::Tilemap>()
+            .iter_all_instances::<acacia_tilemap::Tilemap2D>()
             .is_empty()
     }
 
@@ -38,7 +38,7 @@ impl ViewportRenderer {
         false
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(super) fn has_2d_editor_surface(&self) -> bool {
         self.has_world_space_canvas2d()
     }
@@ -54,7 +54,11 @@ impl ViewportRenderer {
                     .world
                     .get_component::<LocalTransform3D>(entity)
                     .is_some()
-                || self.app.world.get_component::<MeshFilter>(entity).is_some()
+                || self
+                    .app
+                    .world
+                    .get_component::<MeshFilter3D>(entity)
+                    .is_some()
                 || self.app.world.get_component::<Camera3D>(entity).is_some()
         }) || self.has_world_space_canvas3d()
     }
@@ -94,7 +98,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
@@ -113,7 +117,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        not(feature = "editor-package-acacia-render2d"),
+        not(feature = "editor-package-acacia-rendering2d"),
         feature = "editor-package-acacia-ui"
     ))]
     fn canvas_has_2d_world_placement(&self, canvas: &acacia_ui::UICanvas) -> bool {
@@ -138,7 +142,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     pub(super) fn canvas_world_placement_transform_2d(
@@ -158,7 +162,7 @@ impl ViewportRenderer {
         self.app.world.get_component::<GlobalTransform3D>(placement)
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn has_authored_camera2d(&self) -> bool {
         self.app
             .world

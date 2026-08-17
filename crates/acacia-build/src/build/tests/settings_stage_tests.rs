@@ -82,17 +82,7 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "settings/project/input.acaciadata",
         "gamepad_deadzone = 0.25\n",
     );
-    write_settings_file(
-        project_dir,
-        "settings/project/sort_layers.acaciadata",
-        "order = [\"Default\", \"UI\"]\n",
-    );
     write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
-    write_settings_file(
-        project_dir,
-        "settings/project/rendering_2d.acaciadata",
-        "y_sort_scale = 100.0\n",
-    );
     write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
     write_settings_file(
         project_dir,
@@ -106,12 +96,7 @@ fn runtime_settings_skip_authoring_consumed_files() {
 
     let staged_project = ctx.build_dir.join("data/settings/project");
     assert!(staged_project.join("input.acaciadata").is_file());
-    for consumed in [
-        "sort_layers.acaciadata",
-        "tags.acaciadata",
-        "rendering_2d.acaciadata",
-        "terrain.acaciadata",
-    ] {
+    for consumed in ["tags.acaciadata", "terrain.acaciadata"] {
         assert!(
             !staged_project.join(consumed).exists(),
             "authoring-consumed '{consumed}' must not be staged"
@@ -262,7 +247,7 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
     let project_dir = dir.path();
     std::fs::write(
         project_dir.join("acacia.toml"),
-        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain\"]\n",
+        "[project]\nname = \"undecodable\"\n[engine.packages]\nenabled = [\"acacia-navigation2d\", \"acacia-terrain3d\"]\n",
     )
     .unwrap();
     write_settings_file(

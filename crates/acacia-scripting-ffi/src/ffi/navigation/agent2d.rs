@@ -1,10 +1,10 @@
 use acacia_ecs::LocalTransform2D;
-use acacia_navigation::NavMeshAgent2D;
+use acacia_navigation2d::{NavMeshAgent2D, NavPath2D};
 
 use super::*;
 
 unsafe fn write_path2d_into_buffer(
-    path: &acacia_navigation::NavPath,
+    path: &NavPath2D,
     out_waypoints: *mut FfiVec2,
     capacity: u32,
     out_count: *mut u32,
@@ -17,7 +17,7 @@ unsafe fn write_path2d_into_buffer(
     if !out_waypoints.is_null() && writeable > 0 {
         for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
             unsafe {
-                *out_waypoints.add(i) = FfiVec2 { x: w.x, y: w.z };
+                *out_waypoints.add(i) = FfiVec2 { x: w.x, y: w.y };
             }
         }
     }

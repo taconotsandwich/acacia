@@ -138,7 +138,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     );
 
     let node_file = emitted_node(&result);
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("tilemap key")
         .descriptor_id()
         .to_string();
@@ -148,7 +148,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         .find(|node| node.components.contains_key(&tilemap_key))
         .expect("external-only map should emit a Tilemap node");
     let tileset_field = FieldId::from_component_field(
-        &DescriptorKey::new("acacia.render2d.Tilemap").expect("tilemap key"),
+        &DescriptorKey::new("acacia.render2d.Tilemap2D").expect("tilemap key"),
         "Tileset",
     )
     .to_string();
@@ -214,7 +214,7 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
         .iter()
         .any(|output| output.type_name == "TileData"));
     let node = emitted_node(&result);
-    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap")
+    let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("tilemap key")
         .descriptor_id()
         .to_string();

@@ -1,30 +1,32 @@
 use acacia::app::{App, MinimalPlugins, Time};
+use acacia::audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
 use acacia::core::AssetId;
 use acacia::ecs::{GlobalTransform3D, LocalTransform3D};
 use acacia::input::{InputPlugin, InputResource};
-use acacia::light3d::DirectionalLight;
+use acacia::lighting3d::DirectionalLight3D;
 use acacia::loader::{AssetLoaderPlugin, AssetServer, Handle};
-use acacia::physics::{Collider3D, ColliderProps3D, Physics3DPlugin, PhysicsWorld3D, Rigidbody3D};
-use acacia::render::{RenderGraph, RenderPipeline};
-use acacia::render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer, Render3DPlugin};
-use acacia_audio::{AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings, AudioState};
-use acacia_material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
-use acacia_mesh::Mesh;
-use acacia_node::{
-    create_node, is_node_entity, load_node_into_world, save_world_node, to_toml_string,
-    NodeComponentRegistry, NodeDimension, NodePlugin,
+use acacia::material::{DrawLists, LitPlugin, PbrPlugin, UnlitPlugin};
+use acacia::mathematics::Uuid;
+use acacia::mesh::Mesh;
+use acacia::node::{create_node, is_node_entity, NodeComponentRegistry, NodeDimension, NodePlugin};
+use acacia::physics3d::{
+    Collider3D, ColliderProps3D, PhysicsPlugin3D, PhysicsWorld3D, Rigidbody3D,
 };
-use uuid::Uuid;
+use acacia::rendering::{RenderGraph, RenderPipeline};
+use acacia::rendering3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, RenderPlugin3D};
+// Authoring-only round-trip helpers: the facade surface has no `authoring`
+// feature, so the save/load symbols come from the dev-dep built with it.
+use acacia_node::{load_node_into_world, save_world_node, to_toml_string};
 
 fn install_core_plugins(app: &mut App) {
     app.add_plugins(MinimalPlugins);
     app.add_plugin(AssetLoaderPlugin);
     app.add_plugin(NodePlugin);
-    app.add_plugin(Render3DPlugin);
+    app.add_plugin(RenderPlugin3D);
     app.add_plugin(UnlitPlugin);
     app.add_plugin(LitPlugin);
     app.add_plugin(PbrPlugin);
-    app.add_plugin(Physics3DPlugin);
+    app.add_plugin(PhysicsPlugin3D);
     app.add_plugin(InputPlugin);
     app.add_plugin(AudioPlugin::without_output());
 }
@@ -38,14 +40,14 @@ fn spawn_vertical_entity(
     app.world.assign_id(entity);
     app.world.add_component(
         entity,
-        MeshFilter {
+        MeshFilter3D {
             mesh: Handle::<Mesh>::new(mesh_id),
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
         entity,
-        MeshRenderer {
+        MeshRenderer3D {
             material: MaterialId(material_id),
             enabled: true,
             sort_layer: 1,
@@ -74,7 +76,8 @@ fn spawn_camera(app: &mut App) -> acacia::core::Entity {
     let camera = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(camera);
     app.world.add_component(camera, Camera3D::default());
-    app.world.add_component(camera, DirectionalLight::default());
+    app.world
+        .add_component(camera, DirectionalLight3D::default());
     app.world.add_component(camera, AudioListener3D::default());
     camera
 }
@@ -109,7 +112,7 @@ fn core_plugins_bootstrap_headless_scene_and_run_frame() {
     assert!(app.world.is_alive(camera));
     assert!(app
         .world
-        .get_component::<MeshRenderer>(renderable)
+        .get_component::<MeshRenderer3D>(renderable)
         .is_some());
     assert!(app.world.get_component::<Rigidbody3D>(renderable).is_some());
     assert!(app
@@ -129,7 +132,8 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     let material_id = AssetId::new();
     let entity = spawn_vertical_entity(&mut app, mesh_id, material_id);
     app.world.add_component(entity, Camera3D::default());
-    app.world.add_component(entity, DirectionalLight::default());
+    app.world
+        .add_component(entity, DirectionalLight3D::default());
     app.world
         .add_component(entity, AudioListener3D { volume: 0.5 });
 
@@ -157,16 +161,16 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
     assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
     assert!(loaded_app
         .world
-        .get_component::<DirectionalLight>(loaded)
+        .get_component::<DirectionalLight3D>(loaded)
         .is_some());
     let loaded_filter = loaded_app
         .world
-        .get_component::<MeshFilter>(loaded)
+        .get_component::<MeshFilter3D>(loaded)
         .expect("mesh filter should load");
     assert_eq!(loaded_filter.mesh.id(), mesh_id);
     let loaded_renderer = loaded_app
         .world
-        .get_component::<MeshRenderer>(loaded)
+        .get_component::<MeshRenderer3D>(loaded)
         .expect("mesh renderer should load");
     assert_eq!(loaded_renderer.material.0, material_id);
     assert_eq!(loaded_renderer.sort_layer, 1);
@@ -210,7 +214,7 @@ fn core_node_registry_contains_initial_authoring_components() {
         "PointLight3D",
         "SpotLight3D",
         "Collider3D",
-        "ColliderProps",
+        "ColliderProps3D",
         "Rigidbody3D",
         "CharacterController3D",
         "AudioSource3D",

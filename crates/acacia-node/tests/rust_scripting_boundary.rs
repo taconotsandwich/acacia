@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_node::{
     ensure_node_runtime, instantiate_node_file_with_sources, NodeComponentRegistry, NodeData,
-    NodeError, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, Transform2DData,
+    NodeError, NodeFile, NodeHeader, NodeSettings, SerializedReferenceTable, TransformData2D,
     NODE_FILE_FORMAT,
 };
 use acacia_scripting_core::{
@@ -22,7 +22,7 @@ fn node(id: Uuid, parent: Option<Uuid>, scripts: acacia_binary::Table) -> NodeDa
         #[cfg(feature = "dimension-3d")]
         transform_3d: None,
         #[cfg(feature = "dimension-2d")]
-        transform_2d: Some(Transform2DData::default()),
+        transform_2d: Some(TransformData2D::default()),
         components: acacia_binary::Table::new(),
         scripts,
         refs: SerializedReferenceTable::new(),

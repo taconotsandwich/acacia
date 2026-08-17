@@ -9,8 +9,8 @@ use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
-    BodyType, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
-    World2DId,
+    BodyType2D, Collider2D, ColliderProps2D, Interpolation2D, PrevGlobalTransform2D, Rigidbody2D,
+    WorldId2D,
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::resources::PhysicsWorlds2D;
@@ -60,7 +60,7 @@ const MAX_PARENT_CHAIN_DEPTH: usize = 32;
 /// Snapshot of an entity's sync-relevant components captured before mutating
 /// the world. Built upfront so the query borrow is released before we touch
 /// `PhysicsWorlds2D` mutably.
-pub(crate) type Rigidbody2DSnapshot = (
+pub(crate) type RigidbodySnapshot2D = (
     Entity,
     Rigidbody2D,
     GlobalTransform2D,
@@ -81,11 +81,11 @@ type ChildColliderSnapshot2D = (
 
 #[derive(Default)]
 pub struct PhysicsSyncScratch2D {
-    routing: Vec<Rigidbody2DSnapshot>,
+    routing: Vec<RigidbodySnapshot2D>,
     child_colliders: Vec<ChildColliderSnapshot2D>,
     parent_map: HashMap<Entity, Entity>,
-    body_world_map: HashMap<Entity, World2DId>,
-    stale_migrations: Vec<(World2DId, Entity)>,
+    body_world_map: HashMap<Entity, WorldId2D>,
+    stale_migrations: Vec<(WorldId2D, Entity)>,
     interpolation_changes: Vec<(Entity, PrevGlobalTransform2D)>,
 }
 
@@ -224,7 +224,7 @@ pub fn physics_sync_2d(
         .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world)));
 
     let static_rigidbody = Rigidbody2D {
-        body_type: BodyType::Static,
+        body_type: BodyType2D::Static,
         ..Rigidbody2D::default()
     };
     for (entity, collider, props, layers, immediate_parent, lt, gt) in &scratch.child_colliders {
@@ -264,11 +264,11 @@ pub fn physics_sync_2d(
         } else {
             remove_entity_from_other_worlds(
                 &mut worlds,
-                World2DId(0),
+                WorldId2D(0),
                 *entity,
                 &mut scratch.stale_migrations,
             );
-            worlds.get_or_default(World2DId(0)).sync_entity(
+            worlds.get_or_default(WorldId2D(0)).sync_entity(
                 *entity,
                 &static_rigidbody,
                 gt.position,
@@ -292,8 +292,8 @@ pub fn physics_sync_2d(
 fn resolve_owning_body(
     start: Entity,
     parent_map: &HashMap<Entity, Entity>,
-    body_world_map: &HashMap<Entity, World2DId>,
-) -> Option<(Entity, World2DId)> {
+    body_world_map: &HashMap<Entity, WorldId2D>,
+) -> Option<(Entity, WorldId2D)> {
     let mut current = start;
     for _ in 0..MAX_PARENT_CHAIN_DEPTH {
         if let Some(world) = body_world_map.get(&current) {
@@ -340,7 +340,7 @@ pub fn sync_2d_exclusive(world: &mut World) {
         }
 
         let static_rigidbody = Rigidbody2D {
-            body_type: BodyType::Static,
+            body_type: BodyType2D::Static,
             ..Rigidbody2D::default()
         };
         for (entity, collider, props, layers, immediate_parent, lt, gt) in &scratch.child_colliders
@@ -381,11 +381,11 @@ pub fn sync_2d_exclusive(world: &mut World) {
             } else {
                 remove_entity_from_other_worlds(
                     worlds,
-                    World2DId(0),
+                    WorldId2D(0),
                     *entity,
                     &mut scratch.stale_migrations,
                 );
-                worlds.get_or_default(World2DId(0)).sync_entity(
+                worlds.get_or_default(WorldId2D(0)).sync_entity(
                     *entity,
                     &static_rigidbody,
                     gt.position,
@@ -460,7 +460,7 @@ fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
     }
 }
 
-fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigidbody2DSnapshot>) {
+fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<RigidbodySnapshot2D>) {
     out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
@@ -534,7 +534,7 @@ fn collect_interpolation_toggles_into(
 
 fn insert_prev_global_transforms(
     world: &mut World,
-    snapshots: &[Rigidbody2DSnapshot],
+    snapshots: &[RigidbodySnapshot2D],
     interpolation_init: &[(Entity, PrevGlobalTransform2D)],
 ) {
     // Init: insert PrevGlobalTransform2D where it was missing OR toggled.
@@ -564,8 +564,8 @@ fn insert_prev_global_transforms(
 /// holding a rapier handle for that entity, drop it. Bounded work because we
 /// iterate over rapier handle counts, not entity counts.
 fn populate_body_world_map_from_routing(
-    routing: &[Rigidbody2DSnapshot],
-    out: &mut HashMap<Entity, World2DId>,
+    routing: &[RigidbodySnapshot2D],
+    out: &mut HashMap<Entity, WorldId2D>,
 ) {
     out.clear();
     out.extend(routing.iter().map(|(e, rb, _, _, _, _)| (*e, rb.world)));
@@ -573,8 +573,8 @@ fn populate_body_world_map_from_routing(
 
 fn migrate_or_drop_stale_handles(
     worlds: &mut PhysicsWorlds2D,
-    want: &HashMap<Entity, World2DId>,
-    to_remove: &mut Vec<(World2DId, Entity)>,
+    want: &HashMap<Entity, WorldId2D>,
+    to_remove: &mut Vec<(WorldId2D, Entity)>,
 ) {
     to_remove.clear();
     for (wid, w) in worlds.iter() {
@@ -595,9 +595,9 @@ fn migrate_or_drop_stale_handles(
 
 fn remove_entity_from_other_worlds(
     worlds: &mut PhysicsWorlds2D,
-    target_world: World2DId,
+    target_world: WorldId2D,
     entity: Entity,
-    to_remove: &mut Vec<(World2DId, Entity)>,
+    to_remove: &mut Vec<(WorldId2D, Entity)>,
 ) {
     to_remove.clear();
     for (world_id, world) in worlds.iter() {
@@ -615,7 +615,7 @@ fn remove_entity_from_other_worlds(
 /// Used by the scheduled step system and the exclusive simulate helper to
 /// route force-buffer entries to the right world via the entity's
 /// `Rigidbody2D.world`.
-pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, World2DId> {
+pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, WorldId2D> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let mut out = HashMap::new();
     for table in world.archetypes().tables_iter() {

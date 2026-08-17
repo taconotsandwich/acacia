@@ -1,5 +1,7 @@
 use super::*;
 
+mod dimension_marker_contract;
+
 fn build_builtin_manifest() -> DescriptorManifest {
     super::build_builtin_manifest().unwrap()
 }
@@ -41,8 +43,8 @@ fn builtin_manifest_contains_core_authoring_components() {
 
 /// The subsystems that landed after the editor branched (vfx particles,
 /// terrain, cloth, navigation) must also surface in the manifest. This guards
-/// the `VfxPlugin` / `TerrainPlugin` / `ClothPlugin` / `NavigationPlugin` additions to the
-/// harvest: drop one and its components disappear from the inspector.
+/// the `VfxPlugin` / `TerrainPlugin` / `ClothPlugin` / dimension navigation plugin additions
+/// to the harvest: drop one and its components disappear from the inspector.
 #[test]
 fn builtin_manifest_contains_new_subsystem_components() {
     let manifest = build_builtin_manifest();
@@ -53,13 +55,13 @@ fn builtin_manifest_contains_new_subsystem_components() {
         .collect();
 
     for expected in [
-        "ParticleEmitter",
-        "ParticleEmitter2D",
-        "Terrain",
-        "Cloth3D",
-        "NavMeshSurface",
-        "NavMeshAgent",
-        "NavMeshObstacle",
+        "ParticleSystem3D",
+        "ParticleSystem2D",
+        "Terrain3D",
+        "Cloth",
+        "NavMeshSurface3D",
+        "NavMeshAgent3D",
+        "NavMeshObstacle3D",
         "NavMeshAreaModifier",
         "OffMeshLink",
     ] {
@@ -70,8 +72,8 @@ fn builtin_manifest_contains_new_subsystem_components() {
     }
 }
 
-/// The 2D family (`SpritePlugin` / `Physics2DPlugin` / `TilemapPlugin` /
-/// `Light2DPlugin`) must surface in the manifest with the right categories.
+/// The 2D family (`SpritePlugin` / `PhysicsPlugin2D` / `TilemapPlugin` /
+/// `LightPlugin2D`) must surface in the manifest with the right categories.
 /// Before these plugins were harvested the editor's Add Component picker and
 /// node presets could attach ZERO 2D components. Drop a plugin here and the
 /// whole sub-family vanishes from the inspector.
@@ -85,14 +87,14 @@ fn builtin_manifest_contains_2d_components() {
     // component. The category drives the Add Component picker grouping.
     let expected: &[(&str, ComponentCategory)] = &[
         // Sprite (rendering).
-        ("SpriteRenderer2D", ComponentCategory::Rendering),
+        ("SpriteRenderer", ComponentCategory::Rendering),
         ("Camera2D", ComponentCategory::Rendering),
         ("Animator2D", ComponentCategory::Rendering),
         ("YSort", ComponentCategory::Rendering),
         ("IsometricSort", ComponentCategory::Rendering),
         ("ParallaxLayer", ComponentCategory::Rendering),
         // Tilemap (rendering).
-        ("Tilemap", ComponentCategory::Rendering),
+        ("Tilemap2D", ComponentCategory::Rendering),
         ("TilemapAnimator", ComponentCategory::Rendering),
         // 2D physics.
         ("Rigidbody2D", ComponentCategory::Physics),
@@ -166,9 +168,9 @@ fn manifest_types_2d_asset_ref_fields() {
 
     let expected: &[(&str, &str, &str)] = &[
         ("Animator2D", "Clip", "AnimationClip2D"),
-        ("SpriteRenderer2D", "Sprite", "Sprite"),
-        ("Tilemap", "Tileset", "Tileset"),
-        ("Tilemap", "TileData", "TileData"),
+        ("SpriteRenderer", "Sprite", "Sprite"),
+        ("Tilemap2D", "Tileset", "Tileset"),
+        ("Tilemap2D", "TileData", "TileData"),
         ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
     ];
 
@@ -191,7 +193,7 @@ fn manifest_types_2d_asset_ref_fields() {
 }
 
 /// Sanity-check the harvested defaults for the two preset-backing 2D
-/// components. A fresh `SpriteRenderer2D` must arrive visible with a unit
+/// components. A fresh `SpriteRenderer` must arrive visible with a unit
 /// tint and a centered pivot (not all-zero / invisible), and a fresh
 /// `Camera2D` must arrive enabled at unit zoom. This guards that the
 /// `default_fn` harvest threads real defaults through for the 2D family the
@@ -200,11 +202,11 @@ fn manifest_types_2d_asset_ref_fields() {
 fn sprite_and_camera_2d_defaults_are_sane() {
     let manifest = build_builtin_manifest();
 
-    let sprite = component(&manifest, "SpriteRenderer2D");
+    let sprite = component(&manifest, "SpriteRenderer");
     assert_eq!(
         field(sprite, "Visible").default_value,
         Some(DescriptorValue::new(true)),
-        "a fresh SpriteRenderer2D must be Visible"
+        "a fresh SpriteRenderer must be Visible"
     );
     assert_eq!(
         field(sprite, "UseAssetPivot").default_value,
@@ -214,14 +216,14 @@ fn sprite_and_camera_2d_defaults_are_sane() {
         assert_eq!(
             field(sprite, channel).default_value,
             Some(DescriptorValue::new(1.0_f64)),
-            "SpriteRenderer2D.{channel} should default to a unit (white, opaque) tint"
+            "SpriteRenderer.{channel} should default to a unit (white, opaque) tint"
         );
     }
     for axis in ["PivotX", "PivotY"] {
         assert_eq!(
             field(sprite, axis).default_value,
             Some(DescriptorValue::new(0.5_f64)),
-            "SpriteRenderer2D.{axis} should default to a centered pivot"
+            "SpriteRenderer.{axis} should default to a centered pivot"
         );
     }
 
@@ -251,20 +253,20 @@ fn builtin_manifest_carries_component_dimensions() {
 
     let expected: &[(&str, ComponentDimension)] = &[
         // 2D renderers / physics / lights require a 2D node.
-        ("SpriteRenderer2D", ComponentDimension::Requires2D),
-        ("Tilemap", ComponentDimension::Requires2D),
+        ("SpriteRenderer", ComponentDimension::Requires2D),
+        ("Tilemap2D", ComponentDimension::Requires2D),
         ("TilemapAnimator", ComponentDimension::Requires2D),
         ("Camera2D", ComponentDimension::Requires2D),
         ("Rigidbody2D", ComponentDimension::Requires2D),
         ("PointLight2D", ComponentDimension::Requires2D),
-        ("ParticleEmitter2D", ComponentDimension::Requires2D),
+        ("ParticleSystem2D", ComponentDimension::Requires2D),
         // 3D renderers / physics / lights require a 3D node.
         ("MeshRenderer3D", ComponentDimension::Requires3D),
         ("Camera3D", ComponentDimension::Requires3D),
         ("DirectionalLight3D", ComponentDimension::Requires3D),
         ("Rigidbody3D", ComponentDimension::Requires3D),
-        ("ParticleEmitter", ComponentDimension::Requires3D),
-        ("NavMeshSurface", ComponentDimension::Requires3D),
+        ("ParticleSystem3D", ComponentDimension::Requires3D),
+        ("NavMeshSurface3D", ComponentDimension::Requires3D),
         ("AudioListener3D", ComponentDimension::Requires3D),
         // Dimension-agnostic components are `Any` and may attach to a general
         // node. Layers is a bare mask; UICanvas consumes a transform only
@@ -290,59 +292,61 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer2D").is_none());
+    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 }
 
 #[test]
 fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-render2d", "acacia-ui"]).unwrap();
+        acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"])
+            .unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera2D");
-    component(&manifest, "SpriteRenderer2D");
+    component(&manifest, "SpriteRenderer");
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 
     let packages =
-        acacia_engine_packages::resolve_engine_packages(["acacia-render3d", "acacia-ui"]).unwrap();
+        acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"])
+            .unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
     component(&manifest, "MeshRenderer3D");
     component(&manifest, "UICanvas");
     assert!(component_opt(&manifest, "Camera2D").is_none());
-    assert!(component_opt(&manifest, "SpriteRenderer2D").is_none());
+    assert!(component_opt(&manifest, "SpriteRenderer").is_none());
 }
 
 #[test]
 fn package_filtered_manifest_requires_explicit_terrain_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "Camera3D");
-    assert!(component_opt(&manifest, "Terrain").is_none());
+    assert!(component_opt(&manifest, "Terrain3D").is_none());
 
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "Terrain");
+    component(&manifest, "Terrain3D");
     component(&manifest, "Camera3D");
 }
 
 #[test]
 fn package_filtered_manifest_requires_explicit_cloth_package() {
-    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    assert!(component_opt(&manifest, "Cloth3D").is_none());
+    assert!(component_opt(&manifest, "Cloth").is_none());
 
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-cloth"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "Cloth3D");
+    component(&manifest, "Cloth");
     component(&manifest, "MeshRenderer3D");
     component(&manifest, "Rigidbody3D");
 }
@@ -354,14 +358,21 @@ fn package_filtered_manifest_separates_navigation_dimensions() {
     let manifest = build_builtin_manifest_for_packages(&packages);
 
     component(&manifest, "NavMeshAgent2D");
-    assert!(component_opt(&manifest, "NavMeshAgent").is_none());
+    assert!(component_opt(&manifest, "NavMeshAgent3D").is_none());
 
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
     let manifest = build_builtin_manifest_for_packages(&packages);
 
-    component(&manifest, "NavMeshAgent");
+    component(&manifest, "NavMeshAgent3D");
     assert!(component_opt(&manifest, "NavMeshAgent2D").is_none());
+}
+
+#[test]
+fn navigation_component_package_routes_use_terminal_dimensions() {
+    for name in ["NavMeshAgent3D", "NavMeshSurface3D", "NavMeshObstacle3D"] {
+        assert_eq!(component_package_id(name), "acacia-navigation3d");
+    }
 }
 
 #[test]
@@ -380,7 +391,7 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
         (
-            "ParticleEmitter2D",
+            "ParticleSystem2D",
             "acacia.particles2d.ParticleSystem2D",
             acacia_api_desc::ComponentDimension::Requires2D,
         ),
@@ -390,8 +401,8 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
         (
-            "Cloth3D",
-            "acacia.cloth.Cloth3D",
+            "Cloth",
+            "acacia.cloth.Cloth",
             acacia_api_desc::ComponentDimension::Requires3D,
         ),
     ] {
@@ -463,7 +474,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 }
 
 /// Spot-check the corrected attributions against the build-side authoring
-/// provenance: the 2D lights belong to `acacia-light2d` (not `acacia-render2d`),
+/// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
 /// `GraphView` to `acacia-graph`, and `Layers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
@@ -475,8 +486,8 @@ fn spot_check_component_package_attributions() {
     ] {
         assert_eq!(
             component_package_id(light),
-            "acacia-light2d",
-            "{light} belongs to acacia-light2d"
+            "acacia-lighting2d",
+            "{light} belongs to acacia-lighting2d"
         );
     }
     assert_eq!(component_package_id("GraphView"), "acacia-graph");

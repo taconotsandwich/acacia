@@ -20,6 +20,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace MyGame.Combat
             {
@@ -76,7 +77,7 @@ public partial class SourceGeneratorTests
         Assert.Contains($"public const ulong MessageTypeId = 0x{requestFireHash:X16}UL;", source);
         Assert.Contains($"public const ulong MessageTypeId = 0x{chatMessageHash:X16}UL;", source);
         Assert.Contains($"new MessageEntry(0x{requestFireHash:X16}UL, \"MyGame.Combat::RequestFire\", \"MyGame.Combat.RequestFire\", 2, 0),", source);
-        Assert.Contains("(global::Acacia.Engine.ChannelKind)2,", source);
+        Assert.Contains("(global::Acacia.Engine.Networking.ChannelKind)2,", source);
         Assert.Contains("internal static class RequestFire_Net", source);
         Assert.Contains("internal static class ChatMessage_Net", source);
         Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
@@ -103,6 +104,7 @@ public partial class SourceGeneratorTests
         const string userCode = """
             using System.Collections.Generic;
             using Acacia.Engine;
+            using Acacia.Engine.Networking;
 
             namespace MyGame.Combat
             {

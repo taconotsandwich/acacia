@@ -41,8 +41,8 @@ fn make_terrain_data(height: f32) -> TerrainData {
     }
 }
 
-fn make_terrain(terrain_data_handle: Handle<TerrainData>) -> Terrain {
-    Terrain {
+fn make_terrain(terrain_data_handle: Handle<TerrainData>) -> Terrain3D {
+    Terrain3D {
         terrain_data: terrain_data_handle,
         grid_size: UVec2::new(1, 1),
         tile_world_size: 64.0,

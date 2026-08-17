@@ -1,8 +1,8 @@
-//! Integration tests for `Light2DPlugin`.
+//! Integration tests for `LightPlugin2D`.
 
 use acacia_app::App;
 use acacia_light2d::{
-    AmbientLight2D, DirectionalLight2D, GpuLight2D, Light2DActive, Light2DPlugin, Light2DViewport,
+    AmbientLight2D, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D,
     PointLight2D, ShadowCaster2D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -13,14 +13,14 @@ use glam::{Vec2, Vec3};
 fn light2d_plugin_instantiates() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 }
 
 #[test]
 fn light2d_registers_all_components() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let reg = app.world.component_registry();
     assert!(
@@ -45,7 +45,7 @@ fn light2d_registers_all_components() {
 fn light2d_registers_all_node_descriptors() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     assert!(
@@ -70,11 +70,11 @@ fn light2d_registers_all_node_descriptors() {
 fn light2d_inserts_active_resource() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     assert!(
-        app.world.get_resource::<Light2DActive>().is_some(),
-        "Light2DActive resource not inserted by Light2DPlugin"
+        app.world.get_resource::<LightActive2D>().is_some(),
+        "LightActive2D resource not inserted by LightPlugin2D"
     );
 }
 
@@ -82,7 +82,7 @@ fn light2d_inserts_active_resource() {
 fn light2d_round_trips_components_on_entity() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let entity = app.world.spawn();
 
@@ -114,7 +114,7 @@ fn light2d_round_trips_components_on_entity() {
 fn light2d_round_trips_non_default_values() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let entity = app.world.spawn();
 
@@ -167,19 +167,19 @@ fn light2d_round_trips_non_default_values() {
     );
 }
 
-/// `Light2DViewport` is this crate's resource even though `acacia-render2d`'s
+/// `LightViewport2D` is this crate's resource even though `acacia-render2d`'s
 /// `PrepareLight2DViewport` system is what writes it, so the default must come
-/// from `Light2DPlugin` and not from the sprite layer.
+/// from `LightPlugin2D` and not from the sprite layer.
 #[test]
 fn light2d_inserts_viewport_resource() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let viewport = app
         .world
-        .get_resource::<Light2DViewport>()
-        .expect("Light2DViewport resource not inserted by Light2DPlugin");
+        .get_resource::<LightViewport2D>()
+        .expect("LightViewport2D resource not inserted by LightPlugin2D");
     assert_eq!(viewport.world_rect, [0.0; 4]);
     assert_eq!(viewport.cam_uniform, [0.0; 4]);
 }
@@ -188,39 +188,39 @@ fn light2d_inserts_viewport_resource() {
 fn light2d_active_absent_without_plugin() {
     let app = App::new();
     assert!(
-        app.world.get_resource::<Light2DActive>().is_none(),
-        "Light2DActive must not be present in a bare App — Light2DPlugin is opt-in"
+        app.world.get_resource::<LightActive2D>().is_none(),
+        "LightActive2D must not be present in a bare App — LightPlugin2D is opt-in"
     );
 }
 
 // -- Phase 2 tests ---------------------------------------------------------
 
-/// `Light2DBuffer` requires real GPU access to initialise, so we verify the
+/// `LightBuffer2D` requires real GPU access to initialise, so we verify the
 /// feature registration path instead: when `RenderPipeline` is present the
-/// plugin must register `Light2DRenderFeature` under id `"acacia::light2d"`.
+/// plugin must register `LightRenderFeature2D` under id `"acacia::light2d"`.
 #[test]
 fn light2d_render_feature_registers_when_pipeline_present() {
     let mut app = App::new();
     app.add_resource(RenderPipeline::new());
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
     let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
     assert!(
         ids.contains(&"acacia::light2d"),
-        "Light2DPlugin failed to register acacia::light2d into RenderPipeline; features: {ids:?}"
+        "LightPlugin2D failed to register acacia::light2d into RenderPipeline; features: {ids:?}"
     );
 }
 
 /// Phase 3 contract: the light2d render feature `requires` both
 /// `sprite_color` AND `sprite_normal` (the latter is the normal-map MRT
-/// attachment the sprite pass emits when `Light2DActive` is in the world).
+/// attachment the sprite pass emits when `LightActive2D` is in the world).
 #[test]
 fn light2d_render_feature_requires_sprite_color_and_normal() {
     use acacia_render::feature::{PipelineSlot, RenderFeature};
 
-    let feature = acacia_light2d::Light2DRenderFeature::default();
+    let feature = acacia_light2d::LightRenderFeature2D::default();
     let requires = feature.requires();
     assert!(
         requires.contains(&PipelineSlot::Color("sprite_color".into())),
@@ -237,7 +237,7 @@ fn light2d_render_feature_requires_sprite_color_and_normal() {
 fn light2d_no_panic_without_render_pipeline() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
     // No RenderPipeline — should be a silent no-op for render feature registration.
 }
 
@@ -334,14 +334,14 @@ fn gpu_light2d_ambient_field_encoding() {
 }
 
 /// Phase 7 contract: when a live `GpuDevice` + `BufferStore` + `BindGroupStore`
-/// exist in the world, `Light2DPlugin::build` must bootstrap both
-/// `Light2DBuffer` (per-frame light storage) and `ShadowMap2D` (shadow upload
+/// exist in the world, `LightPlugin2D::build` must bootstrap both
+/// `LightBuffer2D` (per-frame light storage) and `ShadowMap2D` (shadow upload
 /// buffers) so the render features are actually drivable. Without this hook
 /// the `light2d` and `shadow2d` passes warn-and-skip every frame.
 #[test]
 fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
     use acacia_gpu::{BindGroupStore, BufferStore};
-    use acacia_light2d::{Light2DBuffer, ShadowMap2D};
+    use acacia_light2d::{LightBuffer2D, ShadowMap2D};
 
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -352,15 +352,15 @@ fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
     app.add_resource(gpu);
     app.add_resource(BufferStore::new());
     app.add_resource(BindGroupStore::new());
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     assert!(
-        app.world.get_resource::<Light2DBuffer>().is_some(),
-        "Light2DPlugin must insert Light2DBuffer when GpuDevice is present"
+        app.world.get_resource::<LightBuffer2D>().is_some(),
+        "LightPlugin2D must insert LightBuffer2D when GpuDevice is present"
     );
     assert!(
         app.world.get_resource::<ShadowMap2D>().is_some(),
-        "Light2DPlugin must insert ShadowMap2D when GpuDevice is present"
+        "LightPlugin2D must insert ShadowMap2D when GpuDevice is present"
     );
 }
 
@@ -369,15 +369,15 @@ fn light2d_plugin_bootstraps_gpu_resources_when_device_present() {
 /// the sprite render plugin.
 #[test]
 fn light2d_plugin_skips_gpu_init_in_headless_mode() {
-    use acacia_light2d::{Light2DBuffer, ShadowMap2D};
+    use acacia_light2d::{LightBuffer2D, ShadowMap2D};
 
     let mut app = App::new();
     app.add_plugin(NodePlugin);
-    app.add_plugin(Light2DPlugin);
+    app.add_plugin(LightPlugin2D);
 
     assert!(
-        app.world.get_resource::<Light2DBuffer>().is_none(),
-        "Light2DBuffer must not be inserted without a GpuDevice"
+        app.world.get_resource::<LightBuffer2D>().is_none(),
+        "LightBuffer2D must not be inserted without a GpuDevice"
     );
     assert!(
         app.world.get_resource::<ShadowMap2D>().is_none(),

@@ -245,7 +245,7 @@ pub(super) enum CrateActivation<'a> {
 /// Catch package-graph/compile-graph drift hidden in crates the catalog
 /// activates without owning: a `dep:` entry can pull in a crate whose own
 /// Cargo.toml links further engine packages (the way `acacia-tilemap`,
-/// activated by the `acacia-render2d` package, once unconditionally linked
+/// activated by the `acacia-rendering2d` package, once unconditionally linked
 /// `acacia-physics2d`). Every engine dependency such a crate activates must
 /// sit inside the activating package's requires closure.
 pub(super) fn activated_crate_target<'a>(
@@ -318,17 +318,19 @@ fn validate_activated_crate_dependencies_match_catalog(
                         // already active. Include that package's own closure,
                         // but still inspect the forwarded feature for edges
                         // outside both the activator and target packages.
-                        if let Some(target_spec) = package_spec(crate_name) {
+                        if let Some(target_packages) = owners.get(crate_name) {
                             let target_context = if forwarded_feature == Some("ffi") {
                                 CargoFeatureContext::ScriptingFfi
                             } else {
                                 context.context
                             };
-                            entry_allowed.insert(target_spec.id);
-                            entry_allowed.extend(package_dependency_closure_for_context(
-                                target_spec.id,
-                                target_context,
-                            ));
+                            for target_package in target_packages {
+                                entry_allowed.insert(*target_package);
+                                entry_allowed.extend(package_dependency_closure_for_context(
+                                    target_package,
+                                    target_context,
+                                ));
+                            }
                         }
                     }
                     let manifest = read_cargo_manifest_info_optional_features(target_manifest)?;
@@ -620,11 +622,19 @@ pub(super) fn package_features_for_context(
         CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
         CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
         CargoFeatureContext::EditorShell => spec.editor_shell_features,
+        CargoFeatureContext::Facade => spec.facade_features,
     }
 }
 
+mod edge_feature_purity;
 mod profiles;
 mod server_headless;
 
+pub(super) use edge_feature_purity::edge_feature_purity_contract_report;
 pub(super) use profiles::{editor_build_profile_contract_report, managed_define_contract_report};
 pub(super) use server_headless::managed_server_headlessness_contract_report;
+
+#[cfg(test)]
+pub(super) use edge_feature_purity::{
+    edge_feature_purity_mismatches, first_party_edges, is_tooling_feature, GraphEdge, GraphNode,
+};

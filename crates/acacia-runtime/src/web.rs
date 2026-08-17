@@ -8,7 +8,7 @@ mod fetch;
 #[path = "web/managed.rs"]
 mod managed;
 
-#[cfg(feature = "acacia-storage")]
+#[cfg(feature = "acacia-persistence")]
 use crate::persistence::configure_persistence;
 #[cfg(feature = "scripting")]
 use crate::retain_managed_pinvoke_exports;
@@ -118,12 +118,12 @@ async fn build_web_app(
     let (app, ()) = run_owned_web_boot(App::new(), |app| {
         app.add_plugins(DefaultPlugins);
         // `add_2d_render_pipeline` / `add_2d_tail_plugins` only exist under
-        // `acacia-render2d`; folding the
+        // `acacia-rendering2d`; folding the
         // feature check into the flag itself keeps a render2d-off web build (e.g. the
         // stock render3d scaffold) statically on the standard path below regardless
         // of what `is_2d_only()` reports, mirroring the native gate in
         // `plugins::pipeline::add_platform_plugins_for_config`.
-        let web_2d_only = cfg!(feature = "acacia-render2d") && config.is_2d_only();
+        let web_2d_only = cfg!(feature = "acacia-rendering2d") && config.is_2d_only();
         plugins::base::add_platform_plugins_before_gpu(app, &config);
         acacia_gpu::GpuPlugin::insert_device(app, gpu);
         #[cfg(feature = "acacia-compute")]
@@ -131,7 +131,7 @@ async fn build_web_app(
             app.add_plugin(acacia_gpu::GpuComputePlugin);
         }
         if web_2d_only {
-            #[cfg(feature = "acacia-render2d")]
+            #[cfg(feature = "acacia-rendering2d")]
             {
                 plugins::render::add_2d_render_pipeline(app);
                 plugins::render::add_post_plugins(app, &config);
@@ -141,11 +141,11 @@ async fn build_web_app(
         }
         plugins::packages::apply_runtime_config(app, &config);
         if web_2d_only {
-            #[cfg(feature = "acacia-render2d")]
+            #[cfg(feature = "acacia-rendering2d")]
             plugins::tail::add_2d_tail_plugins(app, &config);
         }
         apply_project_name(app, &config);
-        #[cfg(feature = "acacia-storage")]
+        #[cfg(feature = "acacia-persistence")]
         configure_persistence(app, &config).map_err(RuntimeError::Web)?;
         mount_asset_data_web(app, catalog, provider);
         let settings_report =
@@ -173,7 +173,7 @@ async fn build_web_app(
         // plugin-assembled pipeline before loading the startup node, the same
         // additive merge the native players run. Previously the web boot decoded
         // the baked payload and dropped it; the wasm player now honors it. The
-        // web module only compiles with `acacia-render`, so the merge fn is
+        // web module only compiles with `acacia-rendering`, so the merge fn is
         // always present here.
         apply_project_renderer_merge(&mut app.world, &config).map_err(RuntimeError::Web)?;
         if let Some((path, bytes)) = startup_node {

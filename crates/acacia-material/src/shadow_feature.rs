@@ -9,7 +9,7 @@ use acacia_light3d::shadow::{
     MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
     SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS,
 };
-use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
 use acacia_render::context::RenderResources;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -20,7 +20,7 @@ use acacia_render3d::{dispatch_indirect_draws, IndirectDrawBuffer, RenderPassDis
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::draw::DrawLists;
-use crate::light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+use crate::light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 use crate::material::MaterialPassMask;
 
 mod pipeline;

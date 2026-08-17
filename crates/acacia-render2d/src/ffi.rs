@@ -1,6 +1,6 @@
-//! FFI exports for the `SpriteRenderer2D` 2D component.
+//! FFI exports for the `SpriteRenderer` 2D component.
 //!
-//! Scripts use `acacia_render2d_sprite_renderer2d_set_sprite` to swap the
+//! Scripts use `acacia_render2d_sprite_renderer_set_sprite` to swap the
 //! displayed sprite each frame (the typical animation-driven path), and the
 //! flag entry points to drive flip, visibility and sort order. The sprite
 //! setter routes through the world's [`AssetServer`] so the component's
@@ -26,7 +26,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiBool, StatusCode};
 
 use crate::sprite_asset::Sprite;
-use crate::SpriteRenderer2D;
+use crate::SpriteRenderer;
 
 pub(super) const FFI_ERROR_BOOL: FfiBool = FfiBool(u8::MAX);
 pub(super) const FFI_ERROR_I32: i32 = i32::MIN;
@@ -72,7 +72,7 @@ pub(super) fn write_sprite_renderer_sprite(
     sprite: AssetId,
 ) {
     let handle = sprite_handle(world, sprite);
-    if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(entity) {
+    if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(entity) {
         renderer.sprite = handle;
     }
 }
@@ -81,29 +81,27 @@ mod properties;
 mod sprite;
 
 pub use properties::{
-    acacia_render2d_sprite_renderer2d_get_flip_x, acacia_render2d_sprite_renderer2d_get_flip_y,
-    acacia_render2d_sprite_renderer2d_get_sorting_order,
-    acacia_render2d_sprite_renderer2d_get_visible, acacia_render2d_sprite_renderer2d_set_flip_x,
-    acacia_render2d_sprite_renderer2d_set_flip_y,
-    acacia_render2d_sprite_renderer2d_set_sorting_order,
-    acacia_render2d_sprite_renderer2d_set_visible,
+    acacia_render2d_sprite_renderer_get_flip_x, acacia_render2d_sprite_renderer_get_flip_y,
+    acacia_render2d_sprite_renderer_get_sorting_order, acacia_render2d_sprite_renderer_get_visible,
+    acacia_render2d_sprite_renderer_set_flip_x, acacia_render2d_sprite_renderer_set_flip_y,
+    acacia_render2d_sprite_renderer_set_sorting_order, acacia_render2d_sprite_renderer_set_visible,
 };
 pub use sprite::{
-    acacia_render2d_sprite_renderer2d_get_sprite, acacia_render2d_sprite_renderer2d_set_sprite,
+    acacia_render2d_sprite_renderer_get_sprite, acacia_render2d_sprite_renderer_set_sprite,
 };
 
 acacia_scripting_core::domain_ffi_exports! {
     domain: "render2d",
     exports: [
-        acacia_render2d_sprite_renderer2d_get_flip_x,
-        acacia_render2d_sprite_renderer2d_get_flip_y,
-        acacia_render2d_sprite_renderer2d_get_sorting_order,
-        acacia_render2d_sprite_renderer2d_get_sprite,
-        acacia_render2d_sprite_renderer2d_get_visible,
-        acacia_render2d_sprite_renderer2d_set_flip_x,
-        acacia_render2d_sprite_renderer2d_set_flip_y,
-        acacia_render2d_sprite_renderer2d_set_sorting_order,
-        acacia_render2d_sprite_renderer2d_set_sprite,
-        acacia_render2d_sprite_renderer2d_set_visible,
+        acacia_render2d_sprite_renderer_get_flip_x,
+        acacia_render2d_sprite_renderer_get_flip_y,
+        acacia_render2d_sprite_renderer_get_sorting_order,
+        acacia_render2d_sprite_renderer_get_sprite,
+        acacia_render2d_sprite_renderer_get_visible,
+        acacia_render2d_sprite_renderer_set_flip_x,
+        acacia_render2d_sprite_renderer_set_flip_y,
+        acacia_render2d_sprite_renderer_set_sorting_order,
+        acacia_render2d_sprite_renderer_set_sprite,
+        acacia_render2d_sprite_renderer_set_visible,
     ],
 }

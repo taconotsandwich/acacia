@@ -9,7 +9,7 @@ use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::PlayUiDocumentSnapshot;
 use acacia_loader::{AssetServer, BinaryCatalog, LocalProvider};
 use acacia_node::{load_node_file_into_world_with_sources, NodeComponentRegistry, NodeFile};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::Camera3D;
 use glam::Vec3;
 
@@ -299,7 +299,7 @@ impl ViewportRenderer {
             .filter(|entity| {
                 self.app
                     .world
-                    .get_component::<MeshFilter>(**entity)
+                    .get_component::<MeshFilter3D>(**entity)
                     .and_then(|filter| filter.mesh.get())
                     .is_some()
             })
@@ -319,7 +319,7 @@ impl ViewportRenderer {
             let Some(mesh) = self
                 .app
                 .world
-                .get_component::<MeshFilter>(entity)
+                .get_component::<MeshFilter3D>(entity)
                 .and_then(|filter| filter.mesh.get())
             else {
                 continue;
@@ -471,7 +471,7 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 /// GPU fixtures (`model_thumbnails::gpu_tests`) author their fragments with
 /// friendly component names, so this is the only shell test exercising the
 /// canonical encoding end to end.
-#[cfg(all(test, feature = "editor-package-acacia-render"))]
+#[cfg(all(test, feature = "editor-package-acacia-rendering"))]
 #[path = "world_loading/canonical_fragment_tests.rs"]
 mod canonical_fragment_tests;
 

@@ -301,12 +301,12 @@ internal static class TransformFrameCache
         if (dirtyLocal3D.Count > 0)
         {
             var transforms = new Transform3D[dirtyLocal3D.Count];
-            var values = new NodePose[dirtyLocal3D.Count];
+            var values = new NodePose3D[dirtyLocal3D.Count];
             int i = 0;
             foreach (var (bits, transform) in dirtyLocal3D)
             {
                 transforms[i] = Transform3D.For(new Entity { Bits = bits });
-                values[i] = new NodePose(
+                values[i] = new NodePose3D(
                     new Vector3(transform.Position.X, transform.Position.Y, transform.Position.Z),
                     new Quaternion(transform.Rotation.X, transform.Rotation.Y, transform.Rotation.Z, transform.Rotation.W),
                     new Vector3(transform.Scale.X, transform.Scale.Y, transform.Scale.Z));

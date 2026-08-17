@@ -171,6 +171,11 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     std::fs::write(scripts_dir.join("Acacia.Engine.dll"), "fake").unwrap();
     std::fs::write(scripts_dir.join("GameAssembly.dll"), "fake").unwrap();
     std::fs::write(scripts_dir.join("GameAssembly.runtimeconfig.json"), "fake").unwrap();
+    std::fs::write(
+        scripts_dir.join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE),
+        "/private/acacia/libhostfxr\n",
+    )
+    .unwrap();
     std::fs::write(scripts_dir.join("field_map.bin"), "field-map").unwrap();
     std::fs::write(
         scripts_dir.join("behavior_manifest.json"),
@@ -209,6 +214,9 @@ fn prune_drops_source_generator_artifacts_and_keeps_entry_assembly() {
     assert!(scripts_dir.join("Acacia.Engine.dll").exists());
     assert!(scripts_dir.join("GameAssembly.dll").exists());
     assert!(scripts_dir.join("GameAssembly.runtimeconfig.json").exists());
+    assert!(scripts_dir
+        .join(acacia_scripting_core::DOTNET_HOSTFXR_MARKER_FILE)
+        .exists());
     assert!(scripts_dir.join("field_map.bin").exists());
     assert!(scripts_dir.join("behavior_manifest.json").exists());
     assert!(!scripts_dir.join("script_fields.rs").exists());

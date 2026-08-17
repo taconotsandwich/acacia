@@ -124,16 +124,16 @@ pub(crate) struct ReviewedCliDriver {
 }
 
 #[derive(Debug)]
-struct CliOutput {
-    exit_code: Option<i32>,
-    stdout: DecodedOutput,
-    stderr: DecodedOutput,
+pub(in crate::scenario) struct CliOutput {
+    pub(in crate::scenario) exit_code: Option<i32>,
+    pub(in crate::scenario) stdout: DecodedOutput,
+    pub(in crate::scenario) stderr: DecodedOutput,
 }
 
 #[derive(Debug)]
-struct DecodedOutput {
-    text: String,
-    valid_utf8: bool,
+pub(in crate::scenario) struct DecodedOutput {
+    pub(in crate::scenario) text: String,
+    pub(in crate::scenario) valid_utf8: bool,
 }
 
 impl DecodedOutput {
@@ -304,7 +304,7 @@ impl AcceptanceWorld {
     }
 }
 
-fn run_cli(
+pub(in crate::scenario) fn run_cli(
     scope: &mut ScenarioScope,
     process_name: &str,
     description: &str,
@@ -329,16 +329,15 @@ fn run_cli(
         description,
         CLI_TIMEOUT,
     );
-    let drain = drain_worker_processes(scope.processes_mut());
     let output = capture.finish(description);
     let mut failures = output.issues;
     if let Err(error) = &wait {
         failures.push(error.clone());
     }
-    if let Err(error) = drain {
-        failures.push(error);
-    }
     if !failures.is_empty() {
+        if let Err(error) = drain_worker_processes(scope.processes_mut()) {
+            failures.push(error);
+        }
         return Err(format!(
             "{}; stdout: {}; stderr: {}",
             failures.join("; "),

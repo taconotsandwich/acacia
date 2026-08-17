@@ -193,7 +193,11 @@ fn default_descriptor_keys_use_package_owned_namespaces() {
     );
     assert_eq!(
         default_descriptor_key_for_component("NavMeshAgent3D").as_str(),
-        "acacia.navigation3d.NavMeshAgent"
+        "acacia.navigation3d.NavMeshAgent3D"
+    );
+    assert_eq!(
+        default_descriptor_key_for_component("UnmappedComponent").as_str(),
+        "acacia.component.UnmappedComponent"
     );
     assert_eq!(
         default_descriptor_key_for_component("LineRenderer3D").as_str(),

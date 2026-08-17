@@ -184,7 +184,7 @@ fn registry_routes_acaciadata_to_typed_data_importer() {
 fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = crate::test_support::fixture_importer_registry(
         ImportTarget::default(),
-        &["acacia-render2d"],
+        &["acacia-rendering2d"],
     );
     let importer = registry.resolve(Path::new("buttons.spriteatlas")).unwrap();
     assert!(importer
@@ -204,7 +204,7 @@ fn import_pipeline_from_registry_runs_full_set() {
     write_solid_png(&asset_dir.join("plain.png"), 4, 4, [255, 0, 0, 255]);
     let registry = crate::test_support::fixture_importer_registry(
         ImportTarget::default(),
-        &["acacia-render"],
+        &["acacia-rendering"],
     );
     let mut pipeline = ImportPipeline::with_importer_registry(&project_root, registry, None);
     pipeline.import_all().expect("pipeline runs");

@@ -25,7 +25,7 @@ route_group! {
             ("name", "string", true, "Asset file stem; the mesh is written to assets/meshes/<name>.mesh."),
         ],
         result: "string AssetId",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-render3d")],
+        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-rendering3d")],
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Set MeshFilter3D.Mesh on a node to the returned id to render the primitive."],
     }
@@ -39,7 +39,7 @@ route_group! {
             ("baseColor", "list<number>[4] (RGBA)", false, "Base color; defaults to white [1,1,1,1]."),
         ],
         result: "string AssetId",
-        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-render")],
+        requirements: [crate::routes::RouteRequirement::OpenProject, crate::routes::RouteRequirement::EnginePackage("acacia-rendering")],
         refresh: [crate::routes::RefreshTarget::Assets],
         notes: ["Set MeshRenderer3D.Material on a node to the returned id."],
     }

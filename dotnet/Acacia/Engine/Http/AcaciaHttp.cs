@@ -5,7 +5,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Http;
 
 public enum AcaciaHttpError : byte
 {

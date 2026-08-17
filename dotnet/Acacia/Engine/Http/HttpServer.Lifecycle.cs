@@ -4,7 +4,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.ExceptionServices;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Http;
 
 public sealed partial class HttpServer {
 

@@ -59,10 +59,10 @@ mod tests {
         use acacia_core::AssetRef;
 
         let mut world = World::new();
-        world.register_component::<ParticleEmitter>("ParticleEmitter");
+        world.register_component::<ParticleSystem3D>("ParticleSystem3D");
         let bare = world.spawn();
         let emitting = world.spawn();
-        let mut emitter = ParticleEmitter::from_ref(AssetRef::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::from_ref(AssetRef::new(AssetId::new()));
         emitter.backend = ParticleBackend::Gpu;
         world.add_component(emitting, emitter);
 
@@ -150,7 +150,7 @@ mod tests {
         use acacia_core::AssetId;
         use acacia_loader::Handle;
 
-        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        let mut emitter = ParticleSystem3D::new(Handle::new(AssetId::new()));
         emitter.backend = ParticleBackend::Gpu;
         emitter.max_particles = 64;
         emitter.emit(11); // scripted pending queued this frame

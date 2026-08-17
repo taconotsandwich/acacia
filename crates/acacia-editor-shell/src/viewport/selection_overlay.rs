@@ -1,5 +1,5 @@
 use acacia_ecs::GlobalTransform3D;
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::{Camera3D, Projection};
 use glam::{Mat4, Vec3};
 
@@ -12,7 +12,7 @@ impl ViewportRenderer {
         let Some(entity) = self.selected_entity() else {
             return;
         };
-        let Some(filter) = self.app.world.get_component::<MeshFilter>(entity) else {
+        let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
             return;
         };
         let Some(mesh) = filter.mesh.get() else {

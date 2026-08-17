@@ -1,5 +1,5 @@
 use crate::queries::{PhysicsQueryFilter3D, QueryTriggerMode3D};
-use crate::{Physics3DConfig, PhysicsHit3D};
+use crate::{PhysicsConfig3D, PhysicsHit3D};
 use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -103,7 +103,7 @@ fn physics_query_filter(
     query: FfiPhysicsQuery,
 ) -> Result<PhysicsQueryFilter3D, StatusCode> {
     let queries_hit_triggers = world
-        .get_resource::<Physics3DConfig>()
+        .get_resource::<PhysicsConfig3D>()
         .map(|config| config.queries_hit_triggers)
         .unwrap_or(true);
 
@@ -169,7 +169,7 @@ pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -
 
     match with_world(|world| {
         world
-            .get_resource::<Physics3DConfig>()
+            .get_resource::<PhysicsConfig3D>()
             .map(|config| config.gravity)
     }) {
         Some(Some(gravity)) => {
@@ -188,7 +188,7 @@ pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
         Err(status) => return status,
     };
     match with_world_mut(|world| {
-        if let Some(config) = world.get_resource_mut::<Physics3DConfig>() {
+        if let Some(config) = world.get_resource_mut::<PhysicsConfig3D>() {
             config.gravity = gravity;
             StatusCode::Ok
         } else {

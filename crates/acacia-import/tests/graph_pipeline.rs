@@ -1,6 +1,6 @@
 #![cfg(all(
     feature = "acacia-graph",
-    feature = "acacia-render",
+    feature = "acacia-rendering",
     feature = "import-worker-fixtures"
 ))]
 
@@ -109,7 +109,7 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     let service = support::import_service(
         project.path(),
         acacia_asset::ImportTarget::default(),
-        &["acacia-graph", "acacia-render"],
+        &["acacia-graph", "acacia-rendering"],
     );
     let asset_id = service
         .import_file(&source_path)
@@ -168,7 +168,7 @@ fn graph_route_remains_reserved_when_graph_package_is_disabled() {
     let service = support::import_service(
         project.path(),
         acacia_asset::ImportTarget::default(),
-        &["acacia-render"],
+        &["acacia-rendering"],
     );
     let error = service
         .import_file(&source_path)

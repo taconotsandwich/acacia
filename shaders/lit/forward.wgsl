@@ -114,7 +114,7 @@ struct MaterialParams {
 // fragment (which passes the per-instance `MaterialParams.shininess`). This
 // keeps the specular response byte-identical between the two paths.
 fn blinn_phong_directional(
-    light: GpuLight,
+    light: GpuLight3D,
     normal: vec3<f32>,
     view_dir: vec3<f32>,
     shininess: f32,
@@ -143,7 +143,7 @@ fn attenuation(distance: f32, range: f32) -> f32 {
 }
 
 fn blinn_phong_point(
-    light: GpuLight,
+    light: GpuLight3D,
     normal: vec3<f32>,
     view_dir: vec3<f32>,
     world_pos: vec3<f32>,
@@ -173,7 +173,7 @@ fn blinn_phong_point(
 }
 
 fn blinn_phong_spot(
-    light: GpuLight,
+    light: GpuLight3D,
     normal: vec3<f32>,
     view_dir: vec3<f32>,
     world_pos: vec3<f32>,

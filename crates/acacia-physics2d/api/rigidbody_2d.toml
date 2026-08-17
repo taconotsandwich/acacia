@@ -1,4 +1,12 @@
 [[types]]
+name = "BodyType2D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["Dynamic", "Kinematic", "Static"]
+
+[[types]]
 name = "BVec2"
 kind = "struct"
 generate_ffi = true
@@ -20,7 +28,7 @@ fields = [
     { name = "mass_override", type = "f32" },
     { name = "world_id", type = "u32" },
     { name = "freeze_position", type = "BVec2" },
-    { name = "body_type", type = "BodyType" },
+    { name = "body_type", type = "BodyType2D" },
     { name = "freeze_rotation", type = "u8" },
     { name = "ccd_enabled", type = "u8" },
     { name = "has_mass_override", type = "u8" },

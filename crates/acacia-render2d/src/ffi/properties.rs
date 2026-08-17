@@ -3,18 +3,18 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::script_commands::push_world_command;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
 
-use crate::{SpriteRenderer2D, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
+use crate::{SpriteRenderer, FLAG_FLIP_X, FLAG_FLIP_Y, FLAG_VISIBLE};
 
 use super::{bool_from_ffi, FFI_ERROR_BOOL, FFI_ERROR_I32};
 
-/// Set the horizontal flip flag on an entity's `SpriteRenderer2D` component.
+/// Set the horizontal flip flag on an entity's `SpriteRenderer` component.
 ///
 /// `flip` must be 0 or 1 (`FfiBool::TRUE` = flipped). The renderer's
 /// world anchor is unchanged — only the sprite UVs swap — so child entities
 /// and physics colliders stay put. Mirrors the C# setter
-/// `SpriteRenderer2D.FlipX = ...`.
+/// `SpriteRenderer.FlipX = ...`.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
+pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_x(
     entity: FfiEntity,
     flip: FfiBool,
 ) -> StatusCode {
@@ -27,7 +27,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_x(e, flip);
         push_world_command(move |world| {
             if world.is_alive(e) {
-                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) {
                     renderer.flags.set(FLAG_FLIP_X, flip);
                 }
             }
@@ -41,8 +41,8 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
         renderer.flags.set(FLAG_FLIP_X, flip);
@@ -56,20 +56,20 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_x(
     }
 }
 
-/// Read the horizontal flip flag from an entity's `SpriteRenderer2D` component.
+/// Read the horizontal flip flag from an entity's `SpriteRenderer` component.
 ///
 /// Returns `FfiBool(u8::MAX)` if the entity is dead, missing the component,
 /// or no world pointer is installed.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_get_flip_x(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_x(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return FFI_ERROR_BOOL;
         }
-        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return FFI_ERROR_BOOL;
         };
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -91,12 +91,12 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_get_flip_x(entity: FfiEntity
     }
 }
 
-/// Set the vertical flip flag on an entity's `SpriteRenderer2D` component.
+/// Set the vertical flip flag on an entity's `SpriteRenderer` component.
 ///
-/// Same semantics as [`acacia_render2d_sprite_renderer2d_set_flip_x`] — mirrors the C#
-/// setter `SpriteRenderer2D.FlipY = ...`.
+/// Same semantics as [`acacia_render2d_sprite_renderer_set_flip_x`] — mirrors the C#
+/// setter `SpriteRenderer.FlipY = ...`.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
+pub extern "C" fn acacia_render2d_sprite_renderer_set_flip_y(
     entity: FfiEntity,
     flip: FfiBool,
 ) -> StatusCode {
@@ -109,7 +109,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_flip_y(e, flip);
         push_world_command(move |world| {
             if world.is_alive(e) {
-                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) {
                     renderer.flags.set(FLAG_FLIP_Y, flip);
                 }
             }
@@ -123,8 +123,8 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
         renderer.flags.set(FLAG_FLIP_Y, flip);
@@ -138,20 +138,20 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_flip_y(
     }
 }
 
-/// Read the vertical flip flag from an entity's `SpriteRenderer2D` component.
+/// Read the vertical flip flag from an entity's `SpriteRenderer` component.
 ///
 /// Returns `FfiBool(u8::MAX)` if the entity is dead, missing the component,
 /// or no world pointer is installed.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_get_flip_y(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_render2d_sprite_renderer_get_flip_y(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return FFI_ERROR_BOOL;
         }
-        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return FFI_ERROR_BOOL;
         };
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -173,12 +173,12 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_get_flip_y(entity: FfiEntity
     }
 }
 
-/// Set the visibility flag on an entity's `SpriteRenderer2D` component.
+/// Set the visibility flag on an entity's `SpriteRenderer` component.
 ///
 /// This only controls sprite emission; it does not disable the entity, scripts,
 /// child nodes, physics, or animation state.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
+pub extern "C" fn acacia_render2d_sprite_renderer_set_visible(
     entity: FfiEntity,
     visible: FfiBool,
 ) -> StatusCode {
@@ -191,7 +191,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_visible(e, visible);
         push_world_command(move |world| {
             if world.is_alive(e) {
-                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) {
                     renderer.flags.set(FLAG_VISIBLE, visible);
                 }
             }
@@ -205,8 +205,8 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
         renderer.flags.set(FLAG_VISIBLE, visible);
@@ -220,20 +220,20 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_visible(
     }
 }
 
-/// Read the visibility flag from an entity's `SpriteRenderer2D` component.
+/// Read the visibility flag from an entity's `SpriteRenderer` component.
 ///
 /// Returns `FfiBool(u8::MAX)` if the entity is dead, missing the component,
 /// or no world pointer is installed.
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_get_visible(entity: FfiEntity) -> FfiBool {
+pub extern "C" fn acacia_render2d_sprite_renderer_get_visible(entity: FfiEntity) -> FfiBool {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return FFI_ERROR_BOOL;
         }
-        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return FFI_ERROR_BOOL;
         };
         if acacia_scripting_core::script_commands::is_deferred() {
@@ -256,7 +256,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_get_visible(entity: FfiEntit
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
+pub extern "C" fn acacia_render2d_sprite_renderer_set_sorting_order(
     entity: FfiEntity,
     order: i32,
 ) -> StatusCode {
@@ -270,7 +270,7 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
         acacia_scripting_core::script_commands::overlay_record_sprite_renderer_order(e, order);
         push_world_command(move |world| {
             if world.is_alive(e) {
-                if let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) {
+                if let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) {
                     renderer.order_in_layer = order;
                 }
             }
@@ -284,8 +284,8 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let Some(renderer) = world.get_component_mut::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component_mut::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return StatusCode::ComponentNotFound;
         };
         renderer.order_in_layer = order;
@@ -300,15 +300,15 @@ pub extern "C" fn acacia_render2d_sprite_renderer2d_set_sorting_order(
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_render2d_sprite_renderer2d_get_sorting_order(entity: FfiEntity) -> i32 {
+pub extern "C" fn acacia_render2d_sprite_renderer_get_sorting_order(entity: FfiEntity) -> i32 {
     match with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return FFI_ERROR_I32;
         }
-        let Some(renderer) = world.get_component::<SpriteRenderer2D>(e) else {
-            set_last_error("entity has no SpriteRenderer2D");
+        let Some(renderer) = world.get_component::<SpriteRenderer>(e) else {
+            set_last_error("entity has no SpriteRenderer");
             return FFI_ERROR_I32;
         };
         if acacia_scripting_core::script_commands::is_deferred() {

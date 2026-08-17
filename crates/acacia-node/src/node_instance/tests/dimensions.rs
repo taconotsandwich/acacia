@@ -24,7 +24,7 @@ fn node_dim(id: u128, name: &str, parent: Option<u128>, dim: &str) -> NodeData {
     match dim {
         "2d" => {
             n.transform_3d = None;
-            n.transform_2d = Some(Transform2DData::default());
+            n.transform_2d = Some(TransformData2D::default());
         }
         "general" => {
             n.transform_3d = None;
@@ -190,7 +190,7 @@ fn override_transform_2d_on_2d_node_applies() {
     let mut inst = instance_of("p", 0xF0);
     inst.dimension = Some("2d".to_string());
     inst.transform_3d = None;
-    inst.transform_2d = Some(Transform2DData::default());
+    inst.transform_2d = Some(TransformData2D::default());
     let child_key = Uuid::from_u128(0x11).to_string();
     let mut overrides = acacia_binary::Table::new();
     overrides.insert(

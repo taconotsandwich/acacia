@@ -37,13 +37,6 @@ internal static class RuntimeReferenceGuards
         return delay;
     }
 
-    internal static void RequireNodePose(NodePose pose, string name)
-    {
-        RequireFinite(pose.Position, $"{name}.{nameof(NodePose.Position)}");
-        RequireFinite(pose.Rotation, $"{name}.{nameof(NodePose.Rotation)}");
-        RequireFinite(pose.Scale, $"{name}.{nameof(NodePose.Scale)}");
-    }
-
     internal static void RequireNodePose(NodePose2D pose, string name)
     {
         RequireFinite(pose.Position, $"{name}.{nameof(NodePose2D.Position)}");

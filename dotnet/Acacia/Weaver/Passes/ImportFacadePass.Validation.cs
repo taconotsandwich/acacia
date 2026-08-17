@@ -176,14 +176,14 @@ public sealed partial class ImportFacadePass
         {
             switch (name)
             {
-                case "Acacia.Engine.IStart": mask |= CbStart; break;
-                case "Acacia.Engine.IUpdate": mask |= CbUpdate; break;
-                case "Acacia.Engine.IFixedUpdate": mask |= CbFixed; break;
-                case "Acacia.Engine.ILateUpdate": mask |= CbLate; break;
-                case "Acacia.Engine.IOnDestroy": mask |= CbDestroy; break;
-                case "Acacia.Engine.IAwake": mask |= CbAwake; break;
-                case "Acacia.Engine.IOnEnable": mask |= CbOnEnable; break;
-                case "Acacia.Engine.IOnDisable": mask |= CbOnDisable; break;
+                case ManagedTypeNames.IStart: mask |= CbStart; break;
+                case ManagedTypeNames.IUpdate: mask |= CbUpdate; break;
+                case ManagedTypeNames.IFixedUpdate: mask |= CbFixed; break;
+                case ManagedTypeNames.ILateUpdate: mask |= CbLate; break;
+                case ManagedTypeNames.IOnDestroy: mask |= CbDestroy; break;
+                case ManagedTypeNames.IAwake: mask |= CbAwake; break;
+                case ManagedTypeNames.IOnEnable: mask |= CbOnEnable; break;
+                case ManagedTypeNames.IOnDisable: mask |= CbOnDisable; break;
             }
         }
         return mask;
@@ -199,7 +199,9 @@ public sealed partial class ImportFacadePass
         {
             return;
         }
-        if (interfaceRef.FullName.StartsWith("Acacia.Engine.I", StringComparison.Ordinal) &&
+        if (interfaceRef.FullName.StartsWith(
+                ManagedTypeNames.EngineInterfacePrefix,
+                StringComparison.Ordinal) &&
             IsEngineType(interfaceRef, interfaceRef.FullName))
         {
             accumulator.Add(interfaceRef.FullName);

@@ -70,8 +70,8 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 if draw_lists.forward_pbr.is_empty() {
                     return;
                 }
-                let Some(light_buffer) = world.get_resource::<LightBuffer>() else {
-                    tracing::warn!("forward_opaque_pbr: LightBuffer missing");
+                let Some(light_buffer) = world.get_resource::<LightBuffer3D>() else {
+                    tracing::warn!("forward_opaque_pbr: LightBuffer3D missing");
                     return;
                 };
                 let Some(instance_buffer) = world.get_resource::<InstanceGpuBuffer>() else {

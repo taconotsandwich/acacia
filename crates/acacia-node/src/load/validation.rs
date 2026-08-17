@@ -22,7 +22,7 @@ use acacia_scripting_core::ScriptReferenceTable;
 use crate::error::NodeError;
 use crate::file::validate_script_table_metadata;
 #[cfg(all(test, feature = "dimension-3d"))]
-use crate::file::Transform3DData;
+use crate::file::TransformData3D;
 use crate::file::{
     decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
     NodeFile,

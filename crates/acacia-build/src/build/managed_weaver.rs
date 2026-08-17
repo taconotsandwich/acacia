@@ -15,7 +15,8 @@ use super::{workspace_root, CliError};
 /// `Acacia.Weaver.dll` and, if none is found, omits the weave target with a
 /// warning rather than failing the build.
 pub(super) fn ensure_weaver_dll() -> Result<(), CliError> {
-    let csproj = workspace_root().join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
+    let workspace = workspace_root();
+    let csproj = workspace.join("dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
     if !csproj.exists() {
         return Ok(());
     }

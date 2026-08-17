@@ -14,7 +14,7 @@ pub(super) fn retain_supplemental_ffi_exports() {
     retain_navigation_test_exports();
     #[cfg(feature = "internal-server-http")]
     retain_http_exports();
-    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-net"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
     retain_net_exports();
 }
 
@@ -25,10 +25,10 @@ fn retain_script_quarantine_exports() {
 
 #[cfg(feature = "internal-navigation")]
 fn retain_navigation_test_exports() {
-    retain!(acacia_navigation::ffi::acacia_tiled_nav_bake_test_grid_tile);
-    retain!(acacia_navigation::ffi::acacia_tiled_nav_free_test_bytes);
-    retain!(acacia_navigation::ffi::acacia_test_world_install);
-    retain!(acacia_navigation::ffi::acacia_test_world_uninstall);
+    retain!(acacia_navigation_core::ffi::acacia_tiled_nav_bake_test_grid_tile);
+    retain!(acacia_navigation_core::ffi::acacia_tiled_nav_free_test_bytes);
+    retain!(acacia_navigation_core::ffi::acacia_test_world_install);
+    retain!(acacia_navigation_core::ffi::acacia_test_world_uninstall);
 }
 
 #[cfg(feature = "internal-server-http")]
@@ -51,7 +51,7 @@ fn retain_http_exports() {
     retain!(acacia_http::ffi::acacia_http_server_complete);
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-net"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-networking"))]
 fn retain_net_exports() {
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_stop);

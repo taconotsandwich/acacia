@@ -6,14 +6,14 @@ use acacia_api_manifest::DescriptorManifest;
 #[cfg(test)]
 use acacia_node::script_table_enabled;
 #[cfg(test)]
-use acacia_node::Transform2DData;
+use acacia_node::TransformData2D;
 #[cfg(test)]
 use acacia_node::SCRIPT_METADATA_TABLE;
 #[cfg(test)]
 use acacia_node::{NodeError, NodeInstanceResolver};
 use acacia_node::{NodeFile, NODE_FILE_FORMAT};
 #[cfg(test)]
-use acacia_node::{NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = 256;

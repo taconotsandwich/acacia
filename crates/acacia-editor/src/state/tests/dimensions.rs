@@ -6,8 +6,8 @@ use super::*;
 /// first). A 2D root also carries an identity `transform_2d` so the file is
 /// internally consistent, though the gate keys solely on the `dimension` key.
 fn rooted_node_file(dimension: NodeDimension) -> NodeFile {
-    let transform_2d = (dimension == NodeDimension::D2).then(Transform2DData::default);
-    let transform_3d = (dimension == NodeDimension::D3).then(Transform3DData::default);
+    let transform_2d = (dimension == NodeDimension::D2).then(TransformData2D::default);
+    let transform_3d = (dimension == NodeDimension::D3).then(TransformData3D::default);
     NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
@@ -48,7 +48,7 @@ fn dimension_gate_state(
     let parent_id = Uuid::new_v4().to_string();
     let mut host = Node::new_with_dimension(parent_id.clone(), "Host", parent_dim);
     if parent_dim == NodeDimension::D2 {
-        host = host.with_transform_2d(Transform2DData::default());
+        host = host.with_transform_2d(TransformData2D::default());
     }
     state.set_nodes(vec![host]);
     (state, path, parent_id)

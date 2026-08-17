@@ -226,9 +226,9 @@ pub struct AnimationClip3D {
 impl acacia_core::Resource for AnimationClip3D {}
 impl acacia_core::Asset for AnimationClip3D {}
 
-pub struct AnimationClip3DLoader;
+pub struct AnimationClipLoader3D;
 
-impl AssetLoader for AnimationClip3DLoader {
+impl AssetLoader for AnimationClipLoader3D {
     type Asset = AnimationClip3D;
 
     fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<AnimationClip3D, AssetError> {

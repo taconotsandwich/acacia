@@ -1,8 +1,8 @@
 step_id	name	package	selection	args	target	required	ignored	timeout	fixture	capability
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia	doc:acacia	-	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia	lib	-	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia	test:core_vertical	core_node_registry_contains_initial_authoring_components	-	600	none	none
-breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia	test:physics_2d_3d_parallel	physics_2d_and_3d_step_independently_in_one_app	-	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	doc:acacia	-	-	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	lib	-	-	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:core_vertical	core_node_registry_contains_initial_authoring_components	-	600	none	none
+breadth.e11.acacia	E11 acacia breadth tests	acacia	wide	test|-p|acacia|--features|acacia-audio,acacia-physics2d,acacia-physics3d	test:physics_2d_3d_parallel	physics_2d_and_3d_step_independently_in_one_app	-	600	none	none
 breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	doc:acacia_app	-	-	600	none	none
 breadth.e11.acacia-app	E11 acacia-app breadth tests	acacia-app	wide	test|-p|acacia-app	lib	app::tests::add_event_registers_event	-	600	none	none
 breadth.e11.acacia-console	E11 acacia-console breadth tests	acacia-console	wide	test|-p|acacia-console	doc:acacia_console	-	-	600	none	none

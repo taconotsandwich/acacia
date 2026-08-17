@@ -7,7 +7,7 @@ use super::validation::{is_2d_renderer_config, validate_renderer_asset_type};
 use super::{PipelineConfig, RendererContext};
 
 /// Authored 3D rendering paths that the additive merge understands. Mirrors the
-/// managed `AcaciaRenderer3DPath` enum.
+/// managed `AcaciaRendererPath` enum.
 const RENDERING_PATH_FORWARD: i64 = 0;
 const RENDERING_PATH_FORWARD_PLUS: i64 = 1;
 const RENDERING_PATH_DEFERRED: i64 = 2;
@@ -91,7 +91,7 @@ fn canonical_2d_feature_rank(id: &str) -> Option<u32> {
 
 fn canonical_feature_rank_in_context(id: &str, context: RendererContext) -> Option<u32> {
     match context {
-        RendererContext::Standard => canonical_feature_rank(id),
+        RendererContext::Renderer3D => canonical_feature_rank(id),
         RendererContext::Renderer2D => {
             canonical_2d_feature_rank(id).or_else(|| canonical_feature_rank(id))
         }
@@ -110,7 +110,7 @@ fn canonical_feature_rank_in_context(id: &str, context: RendererContext) -> Opti
 /// thus skipped), the feature appends at the end.
 #[cfg(test)]
 pub(crate) fn canonical_insert_index(existing_ids: &[&str], new_rank: u32) -> usize {
-    canonical_insert_index_in_context(existing_ids, new_rank, RendererContext::Standard)
+    canonical_insert_index_in_context(existing_ids, new_rank, RendererContext::Renderer3D)
 }
 
 fn canonical_insert_index_in_context(
@@ -180,7 +180,7 @@ fn validate_rendering_path(
             Ok(())
         } else {
             Err(
-                "authored AcaciaRenderer2DAsset does not match the plugin-assembled baseline; \
+                "authored AcaciaRendererAsset2D does not match the plugin-assembled baseline; \
                  the live pipeline does not host acacia::render2d"
                     .to_string(),
             )
@@ -313,7 +313,7 @@ where
     let context = if baseline_is_pure_2d(&pipeline.feature_info()) {
         RendererContext::Renderer2D
     } else {
-        RendererContext::Standard
+        RendererContext::Renderer3D
     };
     for feature_config in &config.features {
         let id = feature_config.id.as_str();

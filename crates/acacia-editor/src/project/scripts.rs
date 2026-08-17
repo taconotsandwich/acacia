@@ -98,6 +98,7 @@ pub fn create_project_script_asset(
     let project_dir = open_project_dir_from_state(state)?;
     let manifest = ProjectManifest::load(&project_dir)?;
     let class_name = normalize_script_class_name(script_name)?;
+    require_csharp_scripting_package(&manifest)?;
     scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
     write_directory_build_props_if_available(&project_dir)?;
     let namespace = project_script_namespace(&manifest.project.name);
@@ -120,6 +121,21 @@ pub fn create_project_script_asset(
     state.report_info(format!("Created C# script {class_name}."), "scripting");
     state.mark_scripts_dirty();
     Ok(())
+}
+
+pub(super) fn require_csharp_scripting_package(
+    manifest: &ProjectManifest,
+) -> Result<(), EditorProjectError> {
+    if manifest
+        .resolve_engine_packages()?
+        .contains("acacia-script-cs")
+    {
+        Ok(())
+    } else {
+        Err(EditorProjectError::EnginePackageDisabled(
+            "acacia-script-cs",
+        ))
+    }
 }
 
 pub(super) fn normalize_script_class_name(value: &str) -> Result<String, EditorProjectError> {

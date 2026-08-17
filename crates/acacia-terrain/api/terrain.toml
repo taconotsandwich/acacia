@@ -182,11 +182,11 @@ params = [
 doc = "Set or clear terrain hole bits inside an editor brush footprint."
 
 # -------------------------------------------------------------------------
-# Terrain tile content surface. Terrain STRUCTURE stays authored (the
+# Terrain3D tile content surface. Terrain3D STRUCTURE stays authored (the
 # TerrainData asset); these let a script supply tile CONTENT into an
 # authored grid cell. All pointer params marshal as IntPtr (terrain is in
 # the default `Acacia.Engine` namespace, so the `out_` out-param convention
-# does not apply); the high-level `Terrain` wrapper pins the buffers and
+# does not apply); the high-level `Terrain3D` wrapper pins the buffers and
 # passes `(nint)`. Mirrors `acacia-terrain/src/ffi.rs`.
 # -------------------------------------------------------------------------
 

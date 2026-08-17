@@ -4,10 +4,10 @@ use acacia_gpu::{GpuDevice, GpuPlugin};
 use acacia_node::NodePlugin;
 #[cfg(test)]
 use acacia_render::RenderPipeline;
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 use std::sync::Arc;
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::render2d;
 #[cfg(feature = "editor-package-acacia-tilemap")]
 use super::tilemap;
@@ -17,7 +17,7 @@ use super::ui;
 use super::video;
 use super::{pipeline, render3d};
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 pub(crate) fn create_editor_gpu() -> Result<GpuDevice, acacia_gpu::GpuError> {
     let config = acacia_gpu::adapter::graphics_config_from_adapter_env()?;
     let device = GpuDevice::new_with_backend_factory(
@@ -50,7 +50,7 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     app.add_plugin(NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_image::ImagePlugin);
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::new(
         acacia_shader::ShaderLibrary::decode(include_bytes!(env!(
             "ACACIA_EDITOR_SHADER_LIBRARY_PATH"
@@ -60,19 +60,22 @@ pub fn build_editor_viewport_app_with_gpu(gpu: Option<GpuDevice>) -> App {
     render3d::add_plugins(&mut app);
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        feature = "editor-package-acacia-render3d"
+        feature = "editor-package-acacia-rendering3d"
     ))]
-    app.add_plugin(acacia_animation3d::AnimationPlugin);
+    app.add_plugin(acacia_animation3d::AnimationPlugin3D);
     #[cfg(all(
         feature = "editor-package-acacia-animation3d",
-        not(feature = "editor-package-acacia-render3d")
+        not(feature = "editor-package-acacia-rendering3d")
     ))]
     app.add_plugin(acacia_animation3d::AnimationRuntimePlugin);
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     render2d::add_plugins(&mut app);
     #[cfg(feature = "editor-package-acacia-physics2d")]
-    app.add_plugin(acacia_physics2d_rapier::Physics2DPlugin);
-    #[cfg(feature = "editor-package-acacia-navigation3d")]
+    app.add_plugin(acacia_physics2d_rapier::PhysicsPlugin2D);
+    #[cfg(any(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    ))]
     super::navigation::add_plugin(&mut app);
     #[cfg(feature = "editor-package-acacia-tilemap")]
     tilemap::add_plugins(&mut app);
@@ -516,7 +519,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     #[test]
     fn editor_viewport_registers_render2d_authored_constructor() {
         use acacia_render::config::RenderFeatureConstructorRegistry;
@@ -535,15 +538,14 @@ mod tests {
 
     #[test]
     fn game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing() {
-        use acacia_render::config::{
-            apply_authored_pipeline, FeatureConfig, PipelineConfig, RenderTargetConfig,
-        };
+        use acacia_render::config::{apply_authored_pipeline, FeatureConfig, PipelineConfig};
 
         let mut app = build_editor_viewport_app();
         let config = PipelineConfig {
-            asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+            asset_type: Some("AcaciaRendererAsset3D".to_string()),
             rendering_path: None,
-            render_target: RenderTargetConfig::default(),
+            y_sort_scale: None,
+            isometric_angle: None,
             features: vec![FeatureConfig {
                 id: "acacia::bloom".to_string(),
                 enabled: true,

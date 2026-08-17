@@ -17,7 +17,7 @@
 //!    matching the spec (capacity loss is dropped, the sub-1 remainder is kept).
 //! 2. **Bursts** — one-shot or repeating [`Burst`]s whose scheduled time(s) fall
 //!    in the half-open window `(elapsed_prev, elapsed_now]`.
-//! 3. **Pending emits** — counts queued by `ParticleEmitter::emit` (script
+//! 3. **Pending emits** — counts queued by `ParticleSystem3D::emit` (script
 //!    `Emit(n)`), drained in full (subject to capacity) the same frame.
 
 use crate::buffer::{ParticleBuffer, ParticleVec};

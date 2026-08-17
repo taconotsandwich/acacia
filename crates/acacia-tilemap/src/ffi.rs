@@ -1,4 +1,4 @@
-//! FFI exports for the `Tilemap` 2D component.
+//! FFI exports for the `Tilemap2D` 2D component.
 //!
 //! Scripts read and write cells (`acacia_tilemap_get_tile` /
 //! `acacia_tilemap_set_tile`), query collision and tile properties off the

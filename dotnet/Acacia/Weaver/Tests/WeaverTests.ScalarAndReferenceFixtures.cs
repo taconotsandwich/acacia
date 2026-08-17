@@ -167,7 +167,7 @@ public sealed partial class WeaverTests
         module.Types.Add(mover);
 
         TypeReference nodeType = module.ImportReference(engineModule.GetType("Acacia.Engine.Node"));
-        TypeReference cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Camera3D"));
+        TypeReference cameraType = module.ImportReference(engineModule.GetType("Acacia.Engine.Cameras3D.Camera3D"));
         TypeReference assetRefOpen = module.ImportReference(
             engineModule.GetType("Acacia.Engine.AssetRef`1"));
         if (foreignIdentity == Tier2ForeignIdentity.AssetRef)
@@ -200,7 +200,7 @@ public sealed partial class WeaverTests
                 TypeAttributes.Public | TypeAttributes.Class,
                 module.TypeSystem.Object);
             var foreignCamera = new TypeDefinition(
-                "Acacia.Engine",
+                "Acacia.Engine.Cameras3D",
                 "Camera3D",
                 TypeAttributes.Public | TypeAttributes.Class,
                 foreignComponent);

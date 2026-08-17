@@ -40,6 +40,6 @@ fn tilemap_managed_server_features_are_data_only() {
     );
 
     let client_tilemap = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-tilemap");
-    assert!(client_tilemap.contains(&"acacia-render2d".to_string()));
+    assert!(client_tilemap.contains(&"acacia-rendering2d".to_string()));
     assert!(client_tilemap.contains(&"acacia-tilemap/render".to_string()));
 }

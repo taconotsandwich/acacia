@@ -101,7 +101,7 @@ params = [
     { name = "matrices", type = "*const f32" },
     { name = "matrix_count", type = "u32" },
 ]
-doc = "Set column-major skin matrices on a SkinnedMeshRenderer."
+doc = "Set column-major skin matrices on a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_skin_matrix_count"
@@ -110,7 +110,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the skin matrix count from a SkinnedMeshRenderer."
+doc = "Read the skin matrix count from a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_skin_influences"
@@ -120,7 +120,7 @@ params = [
     { name = "influences", type = "*const SkinInfluence" },
     { name = "influence_count", type = "u32" },
 ]
-doc = "Set per-vertex skin influences on a SkinnedMeshRenderer."
+doc = "Set per-vertex skin influences on a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_skin_influence_count"
@@ -129,7 +129,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the skin influence count from a SkinnedMeshRenderer."
+doc = "Read the skin influence count from a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_set_blend_shape_weight"
@@ -140,7 +140,7 @@ params = [
     { name = "name_len", type = "i32" },
     { name = "weight", type = "f32" },
 ]
-doc = "Set a named blend shape weight on a SkinnedMeshRenderer."
+doc = "Set a named blend shape weight on a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_weight"
@@ -151,7 +151,7 @@ params = [
     { name = "name_len", type = "i32" },
     { name = "out_weight", type = "*mut f32" },
 ]
-doc = "Read a named blend shape weight from a SkinnedMeshRenderer."
+doc = "Read a named blend shape weight from a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_clear_blend_shape_weights"
@@ -159,7 +159,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
 ]
-doc = "Clear all explicit blend shape weights on a SkinnedMeshRenderer."
+doc = "Clear all explicit blend shape weights on a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_count"
@@ -168,7 +168,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out_count", type = "*mut u32" },
 ]
-doc = "Read the blend shape target count from a SkinnedMeshRenderer."
+doc = "Read the blend shape target count from a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_name"
@@ -200,7 +200,7 @@ params = [
     { name = "index", type = "u32" },
     { name = "weight", type = "f32" },
 ]
-doc = "Set a blend shape weight by target index on a SkinnedMeshRenderer."
+doc = "Set a blend shape weight by target index on a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index"
@@ -210,7 +210,7 @@ params = [
     { name = "index", type = "u32" },
     { name = "out_weight", type = "*mut f32" },
 ]
-doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer."
+doc = "Read a blend shape weight by target index from a SkinnedMeshRenderer3D."
 
 [[functions]]
 name = "acacia_mesh_filter_get"

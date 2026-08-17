@@ -125,7 +125,7 @@ fn run_build_args(args: &[&str]) -> Vec<String> {
     while index < head.len() {
         let token = head[index];
         match token {
-            "-p" | "--package" => {
+            "-p" | "--package" | "--target-dir" => {
                 result.push(token.to_string());
                 if let Some(value) = head.get(index + 1) {
                     result.push((*value).to_string());

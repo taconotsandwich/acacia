@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Acacia.Engine.Http;
+using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -126,6 +128,47 @@ public sealed class NetworkAbiTests
 
         Assert.NotEmpty(imports);
         Assert.All(imports, entry => Assert.Equal("acacia_net", entry.Value.LibraryName));
+
+        (Type Type, string Namespace)[] movedTypes =
+        {
+            (typeof(ChannelKind), "Acacia.Engine.Networking"),
+            (typeof(SendTarget), "Acacia.Engine.Networking"),
+            (typeof(NetworkTransportKind), "Acacia.Engine.Networking"),
+            (typeof(NetworkEndpoint), "Acacia.Engine.Networking"),
+            (typeof(NetworkClientOptions), "Acacia.Engine.Networking"),
+            (typeof(NetworkServerOptions), "Acacia.Engine.Networking"),
+            (typeof(DisconnectReason), "Acacia.Engine.Networking"),
+            (typeof(NetError), "Acacia.Engine.Networking"),
+            (typeof(ClientId), "Acacia.Engine.Networking"),
+            (typeof(INetMessage), "Acacia.Engine.Networking"),
+            (typeof(Network), "Acacia.Engine.Networking"),
+            (typeof(NetworkIdentity), "Acacia.Engine.Networking"),
+            (typeof(PostcardWriter), "Acacia.Engine.Networking"),
+            (typeof(PostcardReader), "Acacia.Engine.Networking"),
+            (typeof(NetSession), "Acacia.Engine.Networking"),
+            (typeof(NetException), "Acacia.Engine.Networking"),
+            (typeof(NetTypeRegistry), "Acacia.Engine.Networking"),
+            (typeof(NetTypeRegistry.EncodeDelegate<>), "Acacia.Engine.Networking"),
+            (typeof(NetTypeRegistry.DecodeDelegate<>), "Acacia.Engine.Networking"),
+            (typeof(NetworkCredentialTransportPolicy), "Acacia.Engine.Networking"),
+            (typeof(NetworkCredentials), "Acacia.Engine.Networking"),
+            (typeof(JoinTicketSigningKey), "Acacia.Engine.Networking"),
+            (typeof(JoinTicketValidationOptions), "Acacia.Engine.Networking"),
+            (typeof(JoinTicketIssuer), "Acacia.Engine.Networking"),
+            (typeof(IssuedJoinTicket), "Acacia.Engine.Networking"),
+            (typeof(JoinTicketIdentity), "Acacia.Engine.Networking"),
+            (typeof(JoinTicketAuthenticator), "Acacia.Engine.Networking"),
+            (typeof(QuicServerIdentity), "Acacia.Engine.Networking"),
+            (typeof(QuicClientTrust), "Acacia.Engine.Networking"),
+            (typeof(QuicLocalDevelopmentIdentity), "Acacia.Engine.Networking"),
+        };
+        var engineAssembly = typeof(AcaciaScript).Assembly;
+
+        foreach ((Type type, string expectedNamespace) in movedTypes)
+        {
+            Assert.Equal(expectedNamespace, type.Namespace);
+            Assert.Null(engineAssembly.GetType($"Acacia.Engine.{type.Name}", throwOnError: false));
+        }
     }
 
     private static string NetworkLibraryFileName()

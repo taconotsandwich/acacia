@@ -1,17 +1,17 @@
 #[cfg(all(
-    feature = "editor-package-acacia-render2d",
+    feature = "editor-package-acacia-rendering2d",
     feature = "editor-package-acacia-ui"
 ))]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::draw_polyline;
 use super::ViewportRenderer;
 
 impl ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn draw_world_rect_2d(
         &self,
         frame: &mut [u8],
@@ -29,7 +29,7 @@ impl ViewportRenderer {
     }
 
     #[cfg(all(
-        feature = "editor-package-acacia-render2d",
+        feature = "editor-package-acacia-rendering2d",
         feature = "editor-package-acacia-ui"
     ))]
     pub(super) fn draw_canvas2d_rect(
@@ -59,7 +59,7 @@ impl ViewportRenderer {
         self.draw_polyline_2d(frame, view_rect, &corners, color);
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn draw_polyline_2d(
         &self,
         frame: &mut [u8],

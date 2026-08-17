@@ -4,12 +4,6 @@ namespace Acacia.Editor;
 
 internal sealed class ManagedEditorWindowHost
 {
-    private const string RegisterApi = "Acacia.Editor.Windows.EditorWindowRegistry.Register";
-    private const string GetRegisteredWindowsApi = "Acacia.Editor.Windows.EditorWindowRegistry.GetRegisteredWindows";
-    private const string OpenApi = "Acacia.Editor.Windows.EditorWindowRegistry.Open";
-    private const string CloseApi = "Acacia.Editor.Windows.EditorWindowRegistry.Close";
-    private const string GetOpenWindowsApi = "Acacia.Editor.Windows.EditorWindowRegistry.GetOpenWindows";
-
     private readonly Dictionary<string, ManagedWindowRegistration> registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, EditorWindow> openWindows = new(StringComparer.Ordinal);
 
@@ -19,11 +13,11 @@ internal sealed class ManagedEditorWindowHost
         {
             response = request.Api switch
             {
-                RegisterApi => Register(request),
-                GetRegisteredWindowsApi => EditorHostResponse.Success(GetRegisteredWindows()),
-                OpenApi => Open(request),
-                CloseApi => Close(request),
-                GetOpenWindowsApi => EditorHostResponse.Success(GetOpenWindows()),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER => Register(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorHostResponse.Success(GetRegisteredWindows()),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN => Open(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE => Close(request),
+                EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS => EditorHostResponse.Success(GetOpenWindows()),
                 _ => EditorHostResponse.Success(),
             };
         }
@@ -38,11 +32,11 @@ internal sealed class ManagedEditorWindowHost
             return true;
         }
 
-        return request.Api is RegisterApi
-            or GetRegisteredWindowsApi
-            or OpenApi
-            or CloseApi
-            or GetOpenWindowsApi;
+        return request.Api is EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_REGISTER
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_OPEN
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_CLOSE
+            or EditorRoutes.WINDOWS_EDITOR_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
     }
 
     private IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>

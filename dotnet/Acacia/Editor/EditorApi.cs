@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Diagnostics;
 using System.Threading;
 using Acacia.Engine;
 
@@ -23,16 +22,6 @@ internal static class EditorApi
 {
     private static readonly AsyncLocal<IEditorBridge?> InstalledBridge = new();
 
-    internal static T NotReady<T>() => Invoke<T>(CurrentApiName());
-
-    internal static T NotReady<T>(params EditorApiArgument[] arguments) =>
-        Invoke<T>(CurrentApiName(), arguments);
-
-    internal static void NotReady() => Invoke(CurrentApiName());
-
-    internal static void NotReady(params EditorApiArgument[] arguments) =>
-        Invoke(CurrentApiName(), arguments);
-
     internal static IDisposable InstallBridge(IEditorBridge bridge)
     {
         var previous = InstalledBridge.Value;
@@ -40,7 +29,7 @@ internal static class EditorApi
         return new EditorBridgeScope(previous);
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDER)
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || (ACACIA_ENGINE_PACKAGE_ACACIA_UI && ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING)
     internal static IDisposable InstallNativeHost(IEditorHostTransport transport) =>
         InstallBridge(new EditorHostBridge(new NativeEditorHost(transport)));
 #endif
@@ -59,12 +48,6 @@ internal static class EditorApi
 
     internal static EditorApiArgument Arg(string name, object? value) => new(name, value);
 
-    internal static string ApiName(Type declaringType, string memberName) =>
-        $"{declaringType.FullName ?? throw new ArgumentException("Editor API type must have a full name.", nameof(declaringType))}.{memberName}";
-
-    internal static bool IsApi(string api, Type declaringType, string memberName) =>
-        api == ApiName(declaringType, memberName);
-
     private static IReadOnlyDictionary<string, object?> ToArgumentDictionary(EditorApiArgument[] arguments)
     {
         if (arguments.Length == 0)
@@ -73,20 +56,6 @@ internal static class EditorApi
         }
 
         return arguments.ToDictionary(argument => argument.Name, argument => argument.Value);
-    }
-
-    private static string CurrentApiName()
-    {
-        var method = new StackFrame(2, false).GetMethod();
-        var memberName = method?.Name ?? "Unknown";
-        if (memberName.StartsWith("get_", StringComparison.Ordinal)
-            || memberName.StartsWith("set_", StringComparison.Ordinal))
-        {
-            memberName = memberName[4..];
-        }
-
-        var declaringType = method?.DeclaringType?.FullName ?? "Acacia.Editor.Unknown";
-        return $"{declaringType}.{memberName}";
     }
 
     private sealed class EditorBridgeScope : IDisposable
@@ -233,27 +202,27 @@ public static class EditorApplication
     public static event Action<EditorEvent>? EventReceived;
     public static event Action? Quitting;
 
-    public static EditorSession Session => EditorApi.NotReady<EditorSession>();
+    public static EditorSession Session => EditorApi.Invoke<EditorSession>(EditorRoutes.EDITOR_APPLICATION_SESSION);
 
-    public static PlayModeState PlayModeState => EditorApi.NotReady<PlayModeState>();
+    public static PlayModeState PlayModeState => EditorApi.Invoke<PlayModeState>(EditorRoutes.EDITOR_APPLICATION_PLAY_MODE_STATE);
 
     public static bool IsPlaying => PlayModeState is PlayModeState.Playing or PlayModeState.Paused;
 
     public static bool IsPaused => PlayModeState is PlayModeState.Paused;
 
-    public static void EnterPlayMode() => EditorApi.NotReady();
+    public static void EnterPlayMode() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_ENTER_PLAY_MODE);
 
-    public static void PausePlayMode() => EditorApi.NotReady();
+    public static void PausePlayMode() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_PAUSE_PLAY_MODE);
 
-    public static void StepFrame() => EditorApi.NotReady();
+    public static void StepFrame() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_STEP_FRAME);
 
-    public static void ExitPlayMode() => EditorApi.NotReady();
+    public static void ExitPlayMode() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_EXIT_PLAY_MODE);
 
-    public static void SaveCurrentWorld() => EditorApi.NotReady();
+    public static void SaveCurrentWorld() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_SAVE_CURRENT_WORLD);
 
-    public static void SaveAll() => EditorApi.NotReady();
+    public static void SaveAll() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_SAVE_ALL);
 
-    public static void RepaintAll() => EditorApi.NotReady();
+    public static void RepaintAll() => EditorApi.Invoke(EditorRoutes.EDITOR_APPLICATION_REPAINT_ALL);
 
     internal static void RaisePlayModeChanged(PlayModeState state) => PlayModeChanged?.Invoke(state);
 
@@ -267,12 +236,12 @@ public static class EditorApplication
 }
 
 /// <summary>Serializable transform snapshot used by hierarchy, inspector, viewport, and undo operations.</summary>
-public readonly record struct EditorTransform(
+public readonly record struct EditorTransform3D(
     Vector3 Position,
     Quaternion Rotation,
     Vector3 Scale)
 {
-    public static EditorTransform Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
+    public static EditorTransform3D Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
 }
 
 /// <summary>Serializable planar transform snapshot used by 2D hierarchy, inspector, viewport, and undo operations.</summary>

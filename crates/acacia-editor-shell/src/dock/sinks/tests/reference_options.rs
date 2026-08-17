@@ -314,7 +314,7 @@ fn reference_options_prune_empty_folders_and_honor_collapse() {
 
 #[test]
 fn reference_options_group_subassets_under_their_owning_file_branch() {
-    // The BrowserQuest shape: a SpriteRenderer2D "Sprite" field whose only
+    // The BrowserQuest shape: a SpriteRenderer "Sprite" field whose only
     // candidates are sub-assets packed in `.png` sheets (path `<file>#<name>`).
     // The unsearched tree must not be empty: each sheet renders as a
     // collapsible file branch in its real folder, with its sprites as leaves.

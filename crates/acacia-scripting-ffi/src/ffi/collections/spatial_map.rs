@@ -2,7 +2,7 @@ use std::ffi::c_void;
 
 use acacia_collections::{SpatialHandle, SpatialMap, SpatialMapConfig};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::{FfiAabb, FfiSpatialHandle};
+use acacia_scripting_core::{FfiAabb3D, FfiSpatialHandle};
 use glam::Vec3;
 
 use super::{aabb_from_ffi, validate_aabb, validate_non_negative_radius, vec3_is_finite};
@@ -21,7 +21,7 @@ fn spatial_handle_to_ffi(h: SpatialHandle) -> FfiSpatialHandle {
 /// [`acacia_collections_spatial_map_dispose`].
 #[no_mangle]
 pub extern "C" fn acacia_collections_spatial_map_new(
-    bounds: FfiAabb,
+    bounds: FfiAabb3D,
     max_leaf_elements: u32,
     max_depth: u32,
 ) -> *mut c_void {
@@ -69,7 +69,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_dispose(map: *mut c_void
 #[no_mangle]
 pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
     map: *mut c_void,
-    aabb: FfiAabb,
+    aabb: FfiAabb3D,
     value: u64,
     out_handle: *mut FfiSpatialHandle,
 ) -> bool {
@@ -126,7 +126,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_remove(
 pub unsafe extern "C" fn acacia_collections_spatial_map_update(
     map: *mut c_void,
     handle: FfiSpatialHandle,
-    new_aabb: FfiAabb,
+    new_aabb: FfiAabb3D,
 ) {
     if map.is_null() {
         return;
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_len(map: *const c_void) 
 #[no_mangle]
 pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     map: *const c_void,
-    query: FfiAabb,
+    query: FfiAabb3D,
     out_buf: *mut u64,
     buf_len: i32,
 ) -> i32 {

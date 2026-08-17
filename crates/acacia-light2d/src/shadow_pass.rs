@@ -107,9 +107,9 @@ impl ShadowMap2D {
 /// The shadow-map generation feature. Adds a compute pass that writes
 /// [`SHADOW_MAP_2D_NAME`] from [`ShadowPreparedFrame`] data.
 #[derive(Default)]
-pub struct Shadow2DRenderFeature;
+pub struct ShadowRenderFeature2D;
 
-impl RenderFeature for Shadow2DRenderFeature {
+impl RenderFeature for ShadowRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d::shadow"
     }
@@ -341,13 +341,13 @@ mod tests {
 
     #[test]
     fn feature_id_is_stable() {
-        let f = Shadow2DRenderFeature;
+        let f = ShadowRenderFeature2D;
         assert_eq!(f.id(), "acacia::light2d::shadow");
     }
 
     #[test]
     fn feature_produces_shadow_map_2d() {
-        let f = Shadow2DRenderFeature;
+        let f = ShadowRenderFeature2D;
         let produces = f.produces();
         assert_eq!(
             produces,
@@ -363,7 +363,7 @@ mod tests {
         let mut graph = RenderGraph::new(1920, 1080);
         let world = World::new();
 
-        Shadow2DRenderFeature.build(&mut graph, &world);
+        ShadowRenderFeature2D.build(&mut graph, &world);
 
         assert!(graph.has_resource(SHADOW_MAP_2D_NAME));
         assert_eq!(graph.pass_count(), 1);

@@ -25,7 +25,7 @@
 //!   emitter.
 //!
 //! These lazy-init / prep systems are registered by `VfxRenderPlugin`
-//! (`plugin.rs`), exactly like `Render2DPlugin` registers the 2D
+//! (`plugin.rs`), exactly like `RenderPlugin2D` registers the 2D
 //! equivalents. The systems are silent no-ops without a `GpuDevice`, so the
 //! plugin is safe to bundle into headless / server builds.
 //!
@@ -67,10 +67,10 @@ use std::sync::Arc;
 
 use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::effect::{ParticleEffect, RenderMode};
-#[cfg(feature = "particles3d")]
-use crate::emitter::ParticleEmitter;
 #[cfg(feature = "particles2d")]
-use crate::emitter::ParticleEmitter2D;
+use crate::emitter::ParticleSystem2D;
+#[cfg(feature = "particles3d")]
+use crate::emitter::ParticleSystem3D;
 use crate::emitter::{EmitterState, ParticleBackend};
 use crate::geometry::VfxGeometryVertex;
 use crate::instance::{self, ParticleInstance3D};

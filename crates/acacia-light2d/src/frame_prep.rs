@@ -1,5 +1,5 @@
 //! `PreRender`-phase system that collects active 2D lights and uploads them
-//! to the `Light2DBuffer` each frame.
+//! to the `LightBuffer2D` each frame.
 //!
 //! Ordering mirrors `crates/acacia-material/src/lit_plugin.rs:15-24`:
 //! the system is registered under the label `"PrepareLights2D"` in `PreRender`,
@@ -11,9 +11,9 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::Active;
 use acacia_gpu::{BufferStore, GpuDevice};
 
-use crate::components::{AmbientLight2D, DirectionalLight2D, Light2DViewport, PointLight2D};
+use crate::components::{AmbientLight2D, DirectionalLight2D, LightViewport2D, PointLight2D};
 use crate::light_buffer::{
-    GpuLight2D, Light2DBuffer, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL,
+    GpuLight2D, LightBuffer2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL,
     LIGHT_2D_TYPE_POINT, MAX_LIGHTS_2D,
 };
 use crate::shadow::ShadowPreparedFrame;
@@ -23,7 +23,7 @@ use crate::shadow::ShadowPreparedFrame;
 /// `MAX_LIGHTS_2D` is the hard cap for all lights in the fullscreen pass.
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
-type Light2DQueries<'w> = (
+type LightQueries2D<'w> = (
     Query<'w, &'static AmbientLight2D, Active>,
     Query<'w, (&'static GlobalTransform2D, &'static DirectionalLight2D), Active>,
     Query<'w, (Entity, &'static GlobalTransform2D, &'static PointLight2D), Active>,
@@ -31,22 +31,22 @@ type Light2DQueries<'w> = (
 
 /// Runs in `PreRender`. Collects all 2D light components, packs them into a
 /// `Vec<GpuLight2D>` (ambient first, then directional, then point), and
-/// uploads the result to `Light2DBuffer`.
+/// uploads the result to `LightBuffer2D`.
 ///
 /// Point lights are CPU-culled against the camera viewport (read from
-/// [`Light2DViewport`]). When `Light2DViewport` is absent (no camera this
+/// [`LightViewport2D`]). When `LightViewport2D` is absent (no camera this
 /// frame, or the sprite prep hasn't run yet), all point lights pass through.
 ///
 /// No-ops when any required GPU resource is absent (headless builds, or before
 /// lazy GPU init completes). Mirrors `prepare_lights` in
 /// `crates/acacia-material/src/lit_plugin.rs:29-96`.
 pub fn prepare_lights_2d(
-    (ambient_lights, dir_lights, point_lights): Light2DQueries<'_>,
-    viewport: Option<Res<Light2DViewport>>,
+    (ambient_lights, dir_lights, point_lights): LightQueries2D<'_>,
+    viewport: Option<Res<LightViewport2D>>,
     shadow_frame: Option<Res<ShadowPreparedFrame>>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
-    light_buf: Option<ResMut<Light2DBuffer>>,
+    light_buf: Option<ResMut<LightBuffer2D>>,
 ) {
     let (Some(gpu), Some(buffers), Some(mut light_buf)) = (gpu, buffers, light_buf) else {
         return;
@@ -129,7 +129,7 @@ pub fn prepare_lights_2d(
 /// AABB (expanded by the light's radius on each side, which is equivalent to
 /// testing the circle center against the Minkowski-expanded rect).
 ///
-/// The viewport is read from `Light2DViewport.world_rect = [min_x, min_y,
+/// The viewport is read from `LightViewport2D.world_rect = [min_x, min_y,
 /// max_x, max_y]`. No additional margin is added beyond the radius itself —
 /// a point light is visible iff any part of its lit circle overlaps the
 /// viewport. Consequently, an off-screen light is culled even when its shadow
@@ -138,7 +138,7 @@ fn point_light_intersects_viewport(
     light_x: f32,
     light_y: f32,
     radius: f32,
-    vp: &Light2DViewport,
+    vp: &LightViewport2D,
 ) -> bool {
     let [vp_min_x, vp_min_y, vp_max_x, vp_max_y] = vp.world_rect;
     // Closest point on the rect to the circle center:
@@ -150,7 +150,7 @@ fn point_light_intersects_viewport(
 }
 
 /// Register the `prepare_lights_2d` system into `PreRender`, ordered before
-/// draw-list collection. Called from `Light2DPlugin::build`.
+/// draw-list collection. Called from `LightPlugin2D::build`.
 pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
     app.schedule.add_system_to_set(
         acacia_ecs::Phase::PreRender,
@@ -212,19 +212,19 @@ mod tests {
     #[test]
     fn prepare_lights_2d_no_op_without_gpu() {
         let world = World::new();
-        // No GpuDevice, BufferStore, or Light2DBuffer in the world.
+        // No GpuDevice, BufferStore, or LightBuffer2D in the world.
         // The system should not panic — it exits early via the Option guards.
         // We can't drive the system through the scheduler in a unit test, so
         // validate the guard logic through the type constraints instead.
         assert!(world.get_resource::<GpuDevice>().is_none());
         assert!(world.get_resource::<BufferStore>().is_none());
-        assert!(world.get_resource::<Light2DBuffer>().is_none());
+        assert!(world.get_resource::<LightBuffer2D>().is_none());
     }
 
     // -- point-light intersection tests (pure math, no GPU) ------------------
 
-    fn make_viewport(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> Light2DViewport {
-        Light2DViewport {
+    fn make_viewport(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> LightViewport2D {
+        LightViewport2D {
             world_rect: [min_x, min_y, max_x, max_y],
             cam_uniform: [0.0; 4],
         }

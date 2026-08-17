@@ -37,7 +37,8 @@ pub(super) fn emit_script_metadata(
     std::fs::create_dir_all(rust_output_dir)?;
     std::fs::create_dir_all(binary_output_dir)?;
 
-    let mut command = std::process::Command::new("dotnet");
+    let dotnet = super::dotnet_sdk()?;
+    let mut command = dotnet.command_in(binary_output_dir);
     command.arg(weaver_dll).arg("--metadata");
     for assembly in &assemblies {
         command.arg("--assembly").arg(assembly);

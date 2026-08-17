@@ -11,7 +11,7 @@ using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Acacia.Engine;
+namespace Acacia.Engine.Http;
 
 public sealed class HttpServerException : Exception
 {

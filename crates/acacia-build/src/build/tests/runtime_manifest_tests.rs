@@ -164,7 +164,7 @@ name = "web-runtime-platform-filter-test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
+enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
 "#,
     )
     .unwrap();
@@ -178,7 +178,7 @@ enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
         .contains(&"acacia-core".to_string()));
     assert!(manifest
         .engine_packages
-        .contains(&"acacia-render2d".to_string()));
+        .contains(&"acacia-rendering2d".to_string()));
     assert!(!manifest
         .engine_packages
         .contains(&"acacia-platform-build".to_string()));
@@ -188,73 +188,6 @@ enabled = ["acacia-render2d", "acacia-import-gltf", "acacia-platform-macos"]
     assert!(!manifest
         .engine_packages
         .contains(&"acacia-import-gltf".to_string()));
-}
-
-#[test]
-fn runtime_manifest_serialises_isometric_angle_when_set() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
-
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        r#"
-[project]
-name = "iso-game"
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = []
-"#,
-    )
-    .unwrap();
-    write_settings_file(
-        project_dir,
-        "settings/project/rendering_2d.acaciadata",
-        "isometric_angle = 30.0\ny_sort_scale = 100.0\n",
-    );
-    write_settings_file(
-        project_dir,
-        "settings/player/persistence.acaciadata",
-        "max_save_slots = 7\n",
-    );
-
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_write_runtime_manifest(&ctx).unwrap();
-
-    let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(manifest.isometric_angle, Some(30.0));
-    assert_eq!(manifest.y_sort_scale, Some(100.0));
-    assert_eq!(manifest.max_save_slots, 7);
-    assert_eq!(manifest.persistence_encryption, "none");
-    assert_eq!(manifest.persistence_integrity, "none");
-}
-
-#[test]
-fn runtime_manifest_omits_isometric_angle_when_not_set() {
-    let dir = tempfile::tempdir().unwrap();
-    let project_dir = dir.path();
-
-    std::fs::write(
-        project_dir.join("acacia.toml"),
-        r#"
-[project]
-name = "plain-game"
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = []
-"#,
-    )
-    .unwrap();
-
-    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
-    step_write_runtime_manifest(&ctx).unwrap();
-
-    let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(manifest.isometric_angle, None);
-    assert_eq!(manifest.y_sort_scale, None);
 }
 
 #[test]

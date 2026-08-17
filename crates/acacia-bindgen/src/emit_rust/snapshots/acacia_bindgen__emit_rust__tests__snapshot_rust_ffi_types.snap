@@ -6,9 +6,9 @@ expression: output
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FfiBodyType(pub u8);
+pub struct FfiBodyType3D(pub u8);
 
-impl FfiBodyType {
+impl FfiBodyType3D {
     pub const DYNAMIC: Self = Self(0);
     pub const KINEMATIC: Self = Self(1);
     pub const STATIC: Self = Self(2);
@@ -31,7 +31,7 @@ pub struct FfiRigidbody3D {
     pub mass_override: f32,
     pub freeze_rotation: FfiBVec3,
     pub freeze_position: FfiBVec3,
-    pub body_type: FfiBodyType,
+    pub body_type: FfiBodyType3D,
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
 }

@@ -31,7 +31,7 @@ pub extern "C" fn fixture_export_first() -> u32 {
 /// Doc comment between the attribute and the item.
 #[no_mangle]
 // A line comment too.
-#[cfg(feature = "acacia-tween")]
+#[cfg(feature = "acacia-tweening")]
 pub unsafe extern "C" fn fixture_export_second(value: *mut u32) -> u32 {
     0
 }

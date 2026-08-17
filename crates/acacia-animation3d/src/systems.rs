@@ -11,7 +11,8 @@ use acacia_gpu::{BufferStore, BufferUsages, GpuDevice};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_mesh::Mesh;
 use acacia_render3d::{
-    MeshFilter, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence, SkinnedMeshRenderer,
+    MeshFilter3D, MeshVertexOverrideStore, SkinInfluence as RenderSkinInfluence,
+    SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec3};
 

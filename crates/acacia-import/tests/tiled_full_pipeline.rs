@@ -1,4 +1,4 @@
-#![cfg(all(feature = "acacia-render2d", feature = "import-worker-fixtures"))]
+#![cfg(all(feature = "acacia-rendering2d", feature = "import-worker-fixtures"))]
 
 //! End-to-end pipeline test for the Tiled (`.tmj` / `.tmx`) importer.
 //!
@@ -104,12 +104,12 @@ fn write_solid_png(path: &PathBuf, w: u32, h: u32, rgba: [u8; 4]) {
 }
 
 fn tilemap_field_key(name: &str) -> String {
-    let key = DescriptorKey::new("acacia.render2d.Tilemap").expect("valid descriptor key");
+    let key = DescriptorKey::new("acacia.render2d.Tilemap2D").expect("valid descriptor key");
     FieldId::from_component_field(&key, name).to_string()
 }
 
 fn tilemap_descriptor_id() -> String {
-    DescriptorKey::new("acacia.render2d.Tilemap")
+    DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("valid descriptor key")
         .descriptor_id()
         .to_string()
@@ -142,7 +142,7 @@ fn tiled_map_round_trips_through_acacia_node_loader() {
             .parent()
             .expect("asset directory has project root"),
         acacia_asset::ImportTarget::default(),
-        &["acacia-render2d", "acacia-tilemap"],
+        &["acacia-rendering2d", "acacia-tilemap"],
     );
     let asset_id = service
         .import_file(&map_path)

@@ -7,7 +7,7 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = [
-  "acacia-render2d",
+  "acacia-rendering2d",
 ]
 
 [build]

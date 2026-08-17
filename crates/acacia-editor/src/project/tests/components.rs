@@ -35,7 +35,7 @@ fn project_for_create(
     (temp, state, service)
 }
 
-#[cfg(feature = "editor-package-acacia-render3d")]
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     let temp = tempfile::tempdir().unwrap();
@@ -60,7 +60,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
 
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-render2d"
+    feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
 fn create_data_asset_writes_typed_defaults_and_imports() {
@@ -98,7 +98,7 @@ fn create_data_asset_writes_typed_defaults_and_imports() {
 
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-render2d"
+    feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
 fn create_data_asset_accepts_fully_qualified_type_name() {
@@ -126,7 +126,7 @@ fn create_data_asset_rejects_when_no_manifest() {
 
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-render2d"
+    feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
 fn create_data_asset_rejects_name_collision() {
@@ -156,7 +156,7 @@ fn refresh_populates_cached_data_asset_type_names() {
 
 #[cfg(any(
     feature = "editor-package-acacia-animation3d",
-    feature = "editor-package-acacia-render2d"
+    feature = "editor-package-acacia-rendering2d"
 ))]
 #[test]
 fn empty_field_set_writes_header_only() {
@@ -190,7 +190,7 @@ fn project_with_source(
     let project_dir = temp.path().join("sample-project");
     let mut state = EditorState::default();
     let (_, service) = create_project_into_state(&mut state, &project_dir, None).unwrap();
-    // The default scaffold enables only `acacia-render3d`; a wav source needs
+    // The default scaffold enables only `acacia-rendering3d`; a wav source needs
     // the audio package so the strict importer catalog owns the extension and
     // the edit path can reimport it.
     if rel.ends_with(".wav") {
@@ -406,7 +406,7 @@ fn set_project_setting_creates_typed_settings_file() {
                 fields: vec![field(
                     "default_camera3d_renderer",
                     SettingsFieldType::AssetRef {
-                        asset_type: Some("AcaciaRenderer3DAsset".to_string()),
+                        asset_type: Some("AcaciaRendererAsset3D".to_string()),
                     },
                     None,
                 )],

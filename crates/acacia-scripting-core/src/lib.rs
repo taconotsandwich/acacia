@@ -1,4 +1,6 @@
 pub mod authored_fields;
+
+pub const DOTNET_HOSTFXR_MARKER_FILE: &str = ".acacia-hostfxr-path";
 #[cfg(feature = "managed")]
 pub mod conversions;
 #[cfg(feature = "managed")]

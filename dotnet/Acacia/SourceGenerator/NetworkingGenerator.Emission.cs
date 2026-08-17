@@ -176,9 +176,9 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
                 string helperName = m.SimpleName + "_Net";
-                sb.AppendLine($"            global::Acacia.Engine.NetTypeRegistry.Register<{m.CodeQualifiedName}>(");
+                sb.AppendLine($"            global::Acacia.Engine.Networking.NetTypeRegistry.Register<{m.CodeQualifiedName}>(");
                 sb.AppendLine($"                global::Acacia.Engine.Generated.{helperName}.MessageTypeId,");
-                sb.AppendLine($"                (global::Acacia.Engine.ChannelKind){m.DefaultChannel},");
+                sb.AppendLine($"                (global::Acacia.Engine.Networking.ChannelKind){m.DefaultChannel},");
                 sb.AppendLine($"                static (in {m.CodeQualifiedName} value, global::System.Span<byte> destination) =>");
                 sb.AppendLine($"                {{");
                 sb.AppendLine($"                    byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in value);");
@@ -211,14 +211,14 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"        internal static uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
-                sb.AppendLine($"            return global::Acacia.Engine.Network.SendRaw(new global::Acacia.Engine.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.ChannelKind)channel, bytes);");
+                sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRaw(new global::Acacia.Engine.Networking.ClientId(connection), global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
                 sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.FullyQualifiedName}\"/> to all peers.</summary>");
                 sb.AppendLine($"        internal static uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
-                sb.AppendLine($"            return global::Acacia.Engine.Network.BroadcastRaw(global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.ChannelKind)channel, bytes);");
+                sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.BroadcastRaw(global::Acacia.Engine.Generated.{helperName}.MessageTypeId, (global::Acacia.Engine.Networking.ChannelKind)channel, bytes);");
                 sb.AppendLine("        }");
                 sb.AppendLine();
             }
@@ -261,11 +261,11 @@ namespace Acacia.SourceGenerator
                     }
                     if (r.Direction == RpcDirection.ClientRpc)
                     {
-                        sb.AppendLine($"            return global::Acacia.Engine.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, bytes);");
+                        sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, ffiTargetKind, targetConn, bytes);");
                     }
                     else
                     {
-                        sb.AppendLine($"            return global::Acacia.Engine.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, /*Server=*/0, serverConn, bytes);");
+                        sb.AppendLine($"            return global::Acacia.Engine.Networking.Network.SendRpcRaw(0x{r.DispatchId:X16}UL, /*Server=*/0, serverConn, bytes);");
                     }
                     sb.AppendLine("        }");
                     sb.AppendLine();
@@ -277,7 +277,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            {");
             sb.AppendLine("                0 => 1, // RpcTarget.All -> FFI All");
             sb.AppendLine("                3 when targetConn != 0UL => 0, // RpcTarget.Single -> FFI Single");
-            sb.AppendLine("                3 when global::Acacia.Engine.Network.IsHost => 0, // ClientId.None is the local host");
+            sb.AppendLine("                3 when global::Acacia.Engine.Networking.Network.IsHost => 0, // ClientId.None is the local host");
             sb.AppendLine("                3 => throw new global::System.ArgumentException(\"RpcTarget.Single requires a non-zero targetConn unless the target is the local host.\", nameof(targetConn)),");
             sb.AppendLine("                1 or 2 => throw new global::System.InvalidOperationException(\"RpcTarget.Owner/Others must be resolved to Single or All before crossing the C ABI.\"),");
             sb.AppendLine("                _ => throw new global::System.ArgumentOutOfRangeException(nameof(rpcTarget), rpcTarget, \"Invalid RpcTarget discriminant.\"),");

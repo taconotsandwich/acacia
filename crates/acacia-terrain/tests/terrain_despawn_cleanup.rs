@@ -1,5 +1,5 @@
 //! Integration tests for `despawn_orphaned_terrain_tiles_system`:
-//! despawning a [`Terrain`] entity (or removing the component) must
+//! despawning a [`Terrain3D`] entity (or removing the component) must
 //! cause its child [`TerrainTile`] entities to be despawned and any
 //! GPU slots they held on the parent's [`TerrainGpuStorage`] to be
 //! released. Mirrors the gap noted in `streaming.rs`'s top-of-file
@@ -16,18 +16,18 @@ use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::{
     despawn_orphaned_terrain_tiles_system, sync_terrain_colliders_system, terrain_streaming_system,
-    HeightmapFormat, HoleMask, StreamingConfig, Terrain, TerrainCollider, TerrainData,
+    HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainCollider, TerrainData,
     TerrainGpuStorage, TerrainTile, TerrainTileData, TileState,
 };
 use glam::{UVec2, Vec2, Vec3};
 
 fn register_components(world: &mut World) {
-    world.register_component::<Terrain>("Terrain");
+    world.register_component::<Terrain3D>("Terrain3D");
     world.register_component::<TerrainTile>("TerrainTile");
     world.register_component::<TerrainCollider>("TerrainCollider");
-    world.register_component::<Collider3D>("Collider");
-    world.register_component::<ColliderProps3D>("ColliderProps");
-    world.register_component::<Layers3D>("Layers");
+    world.register_component::<Collider3D>("Collider3D");
+    world.register_component::<ColliderProps3D>("ColliderProps3D");
+    world.register_component::<Layers3D>("Layers3D");
     world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<Children>("Children");
@@ -69,7 +69,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Terrain {
+        Terrain3D {
             terrain_data: handle,
             grid_size: grid,
             tile_world_size: 64.0,
@@ -216,7 +216,7 @@ fn despawning_terrain_drops_tile_colliders() {
     );
 }
 
-/// Removing the `Terrain` component from a still-alive parent
+/// Removing the `Terrain3D` component from a still-alive parent
 /// entity orphans its tiles too. The cleanup system must release
 /// the GPU slot the tile held on the parent's
 /// [`TerrainGpuStorage`] (because the parent and its storage are
@@ -257,19 +257,19 @@ fn removing_terrain_component_releases_gpu_slots() {
     assert_eq!(storage.slot_count(), 0);
     world.add_component(terrain_entity, storage);
 
-    // Remove the `Terrain` component — the entity itself stays
-    // alive (the embedder might re-add a different Terrain
+    // Remove the `Terrain3D` component — the entity itself stays
+    // alive (the embedder might re-add a different Terrain3D
     // configuration, or simply repurpose the entity).
-    let _ = world.remove_component::<Terrain>(terrain_entity);
+    let _ = world.remove_component::<Terrain3D>(terrain_entity);
     assert!(world.is_alive(terrain_entity));
-    assert!(world.get_component::<Terrain>(terrain_entity).is_none());
+    assert!(world.get_component::<Terrain3D>(terrain_entity).is_none());
 
     // Cleanup: orphan tiles despawn even though the parent stays.
     despawn_orphaned_terrain_tiles_system(&mut world);
     for tile in &tile_entities {
         assert!(
             !world.is_alive(*tile),
-            "tile {tile:?} should be despawned after Terrain component removal",
+            "tile {tile:?} should be despawned after Terrain3D component removal",
         );
     }
 

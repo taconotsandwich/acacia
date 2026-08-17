@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Acacia.Engine.Navigation;
+using Acacia.Engine.Navigation3D;
 
 using Xunit;
 
@@ -132,27 +134,27 @@ public class NavMeshStressTests
     }
 
     // ---------------------------------------------------------------------
-    // NavMeshHit
+    // NavMeshHit3D
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMeshHit_With_NaN_Distance_Throws()
+    public void NavMeshHit3D_With_NaN_Distance_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit(Vector3.Zero, Vector3.UnitY, float.NaN, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, float.NaN, 0));
     }
 
     [Fact]
-    public void NavMeshHit_Negative_Area_Throws()
+    public void NavMeshHit3D_Negative_Area_Throws()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit(Vector3.Zero, Vector3.UnitY, 1.0f, -7));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit3D(Vector3.Zero, Vector3.UnitY, 1.0f, -7));
     }
 
     // ---------------------------------------------------------------------
-    // NavPath
+    // NavPath3D
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavPath_From_Constructor_Round_Trips_Properties()
+    public void NavPath3D_From_Constructor_Round_Trips_Properties()
     {
         var waypoints = new[]
         {
@@ -160,7 +162,7 @@ public class NavMeshStressTests
             new Vector3(1, 0, 0),
             new Vector3(1, 0, 1),
         };
-        var path = new NavPath(waypoints, isComplete: true, totalLength: 2f);
+        var path = new NavPath3D(waypoints, isComplete: true, totalLength: 2f);
         Assert.False(path.IsEmpty);
         Assert.True(path.IsComplete);
         Assert.Equal(2f, path.TotalLength);
@@ -168,25 +170,25 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void NavPath_With_Invalid_Data_Throws()
+    public void NavPath3D_With_Invalid_Data_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => new NavPath(null!, isComplete: false, totalLength: 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath(new[] { new Vector3(float.NaN, 0f, 0f) }, false, 0f));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath(new[] { Vector3.Zero }, false, -1f));
+        Assert.Throws<ArgumentNullException>(() => new NavPath3D(null!, isComplete: false, totalLength: 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath3D(new[] { new Vector3(float.NaN, 0f, 0f) }, false, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath3D(new[] { Vector3.Zero }, false, -1f));
     }
 
     [Fact]
-    public void NavPath_With_Zero_Waypoints_Defaults_To_Empty()
+    public void NavPath3D_With_Zero_Waypoints_Defaults_To_Empty()
     {
-        var path = new NavPath(new Vector3[0], isComplete: false, totalLength: 0f);
+        var path = new NavPath3D(new Vector3[0], isComplete: false, totalLength: 0f);
         Assert.True(path.IsEmpty);
         Assert.False(path.IsComplete);
     }
 
     [Fact]
-    public void NavPath_Empty_Singleton_Is_Always_Same_Reference()
+    public void NavPath3D_Empty_Singleton_Is_Always_Same_Reference()
     {
-        Assert.Same(NavPath.Empty.Waypoints, NavPath.Empty.Waypoints);
+        Assert.Same(NavPath3D.Empty.Waypoints, NavPath3D.Empty.Waypoints);
     }
 
     // ---------------------------------------------------------------------
@@ -194,7 +196,7 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMeshAgent_Speed_Setter_Round_Trips()
+    public void NavMeshAgent3D_Speed_Setter_Round_Trips()
     {
         var agent = new NavMeshAgent3D(new EntityRef())
         {
@@ -204,7 +206,7 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void NavMeshAgent_AvoidancePriority_Setter_Round_Trips()
+    public void NavMeshAgent3D_AvoidancePriority_Setter_Round_Trips()
     {
         var agent = new NavMeshAgent3D(new EntityRef())
         {
@@ -214,7 +216,7 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void NavMeshAgent_AgentTypeId_Setter_Round_Trips()
+    public void NavMeshAgent3D_AgentTypeId_Setter_Round_Trips()
     {
         var agent = new NavMeshAgent3D(new EntityRef())
         {
@@ -224,7 +226,7 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void NavMeshAgent_Invalid_Config_Throws()
+    public void NavMeshAgent3D_Invalid_Config_Throws()
     {
         var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Throws<ArgumentOutOfRangeException>(() => agent.AgentTypeId = -1);
@@ -247,7 +249,7 @@ public class NavMeshStressTests
     // (`acacia_ffi` is built only when the full engine launches). Calling
     // through `NavMesh3D.FindPathAsync` would throw EntryPointNotFoundException.
     // The async / lifecycle scenarios live in the Rust integration tests
-    // (`crates/acacia-navigation/tests/stress_lifecycle.rs::
+    // (`crates/acacia-navigation3d/tests/stress_lifecycle.rs::
     //  multiple_async_path_queries_in_parallel_all_resolve` etc.); the
     // C# side relies on the wrappers being thin (no extra state to leak).
     //
@@ -259,14 +261,14 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMeshAgent_NavPath_Sentinel_Capacity_Constants_Are_Sane()
+    public void NavMeshAgent3D_NavPath3D_Sentinel_Capacity_Constants_Are_Sane()
     {
         // The path-reading loop in NavMesh3D.FindPath / .Path expects an
         // initial 64-waypoint buffer and grows by doubling on the
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally
         // collide with.
-        Assert.True(NavPath.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
+        Assert.True(NavPath3D.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
     }
 
     [Fact]

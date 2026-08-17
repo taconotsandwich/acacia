@@ -399,7 +399,7 @@ mod wiring {
         // Engine frame time - the canonical script-facing resource (a script reads
         // it for delta/elapsed via `cx.resource::<TimeResource>()`).
         resources.register::<TimeResource>();
-        #[cfg(feature = "acacia-render")]
+        #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]

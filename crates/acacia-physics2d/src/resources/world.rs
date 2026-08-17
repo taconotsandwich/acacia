@@ -18,7 +18,7 @@ use glam::Vec2;
 use hashbrown::{HashMap, HashSet};
 
 use crate::backend::PhysicsBackend2D;
-use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, World2DId};
+use crate::components::{Collider2D, ColliderProps2D, Joint2D, Rigidbody2D, WorldId2D};
 use crate::events::{CollisionEvent2D, JointBreakEvent2D, TriggerEvent2D};
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::queries::{OverlapHit2D, PhysicsHit2D, PhysicsQuery2D, QueryShape2D};
@@ -26,12 +26,12 @@ use crate::resources::force_buffer::ForceEntry2D;
 
 /// Factory that mints a fresh backend for a newly-created world, seeded with the
 /// world's gravity. Provided by the concrete backend crate (via the plugin).
-pub type PhysicsBackend2DFactory = Arc<dyn Fn(Vec2) -> Box<dyn PhysicsBackend2D> + Send + Sync>;
+pub type PhysicsBackendFactory2D = Arc<dyn Fn(Vec2) -> Box<dyn PhysicsBackend2D> + Send + Sync>;
 
 /// One world's simulation, driven through a boxed [`PhysicsBackend2D`].
 ///
 /// Per-world `gravity` is `pub` so callers can override it per world; it is
-/// initialized from `Physics2DConfig.gravity` (or the registry's
+/// initialized from `PhysicsConfig2D.gravity` (or the registry's
 /// `default_gravity`) at world creation and passed to `backend.step` each tick.
 pub struct PhysicsWorld2D {
     backend: Box<dyn PhysicsBackend2D>,
@@ -343,17 +343,17 @@ impl PhysicsWorld2D {
 
 impl Resource for PhysicsWorld2D {}
 
-/// Registry mapping `World2DId` → `PhysicsWorld2D`. World 0 is created at
+/// Registry mapping `WorldId2D` → `PhysicsWorld2D`. World 0 is created at
 /// plugin build time; additional worlds are created lazily on first sync,
 /// each minted through the injected `backend_factory`.
 pub struct PhysicsWorlds2D {
-    worlds: HashMap<World2DId, PhysicsWorld2D>,
+    worlds: HashMap<WorldId2D, PhysicsWorld2D>,
     cleanup_live_entities: HashSet<Entity>,
     /// Gravity applied to newly-created worlds. Set once at plugin build from
-    /// `Physics2DConfig.gravity`. Runtime mutation does NOT retroactively
+    /// `PhysicsConfig2D.gravity`. Runtime mutation does NOT retroactively
     /// affect existing worlds.
     pub default_gravity: Vec2,
-    backend_factory: PhysicsBackend2DFactory,
+    backend_factory: PhysicsBackendFactory2D,
 }
 
 impl Resource for PhysicsWorlds2D {}
@@ -361,7 +361,7 @@ impl Resource for PhysicsWorlds2D {}
 impl PhysicsWorlds2D {
     /// Build a registry that mints new worlds through `factory`, seeding each
     /// with the world's gravity (`default_gravity` unless overridden).
-    pub fn from_backend_factory(factory: PhysicsBackend2DFactory, default_gravity: Vec2) -> Self {
+    pub fn from_backend_factory(factory: PhysicsBackendFactory2D, default_gravity: Vec2) -> Self {
         Self {
             worlds: HashMap::new(),
             cleanup_live_entities: HashSet::new(),
@@ -370,17 +370,17 @@ impl PhysicsWorlds2D {
         }
     }
 
-    pub fn get(&self, id: World2DId) -> Option<&PhysicsWorld2D> {
+    pub fn get(&self, id: WorldId2D) -> Option<&PhysicsWorld2D> {
         self.worlds.get(&id)
     }
 
-    pub fn get_mut(&mut self, id: World2DId) -> Option<&mut PhysicsWorld2D> {
+    pub fn get_mut(&mut self, id: WorldId2D) -> Option<&mut PhysicsWorld2D> {
         self.worlds.get_mut(&id)
     }
 
     /// Lazily creates a world with `default_gravity` (via the backend factory)
     /// if absent.
-    pub fn get_or_default(&mut self, id: World2DId) -> &mut PhysicsWorld2D {
+    pub fn get_or_default(&mut self, id: WorldId2D) -> &mut PhysicsWorld2D {
         let gravity = self.default_gravity;
         let factory = self.backend_factory.clone();
         self.worlds
@@ -388,15 +388,15 @@ impl PhysicsWorlds2D {
             .or_insert_with(|| PhysicsWorld2D::from_backend(factory(gravity), gravity))
     }
 
-    pub fn contains(&self, id: World2DId) -> bool {
+    pub fn contains(&self, id: WorldId2D) -> bool {
         self.worlds.contains_key(&id)
     }
 
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&World2DId, &mut PhysicsWorld2D)> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&WorldId2D, &mut PhysicsWorld2D)> {
         self.worlds.iter_mut()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&World2DId, &PhysicsWorld2D)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&WorldId2D, &PhysicsWorld2D)> {
         self.worlds.iter()
     }
 

@@ -7,18 +7,18 @@ use serde::{Deserialize, Serialize};
 /// Body type for a 2D rigid body. Matches spec section 3 line 105-111.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum BodyType {
+pub enum BodyType2D {
     #[default]
     Dynamic,
     Kinematic,
     Static,
 }
 
-/// Multi-world physics registry key. Default `World2DId(0)` is the engine's
+/// Multi-world physics registry key. Default `WorldId2D(0)` is the engine's
 /// implicit world. See spec deviation §5 in the plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct World2DId(pub u32);
+pub struct WorldId2D(pub u32);
 
 /// Per-body render-rate interpolation toggle. Default `None` matches spec
 /// behavior; `Interpolate` causes writeback to additionally publish the
@@ -47,7 +47,7 @@ pub enum ForceMode2D {
 /// (`world`, `interpolation`) — see plan deviations §5 and §7.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Component)]
 pub struct Rigidbody2D {
-    pub body_type: BodyType,
+    pub body_type: BodyType2D,
     pub gravity_scale: f32,
     pub linear_damping: f32,
     pub angular_damping: f32,
@@ -57,9 +57,9 @@ pub struct Rigidbody2D {
     /// tunneling at high speed.
     pub ccd_enabled: bool,
     pub mass_override: Option<f32>,
-    /// Which physics world this body lives in. Default `World2DId(0)`.
+    /// Which physics world this body lives in. Default `WorldId2D(0)`.
     #[serde(default)]
-    pub world: World2DId,
+    pub world: WorldId2D,
     /// Render-rate interpolation mode. Default `None`.
     #[serde(default)]
     pub interpolation: Interpolation2D,
@@ -68,7 +68,7 @@ pub struct Rigidbody2D {
 impl Default for Rigidbody2D {
     fn default() -> Self {
         Self {
-            body_type: BodyType::Dynamic,
+            body_type: BodyType2D::Dynamic,
             gravity_scale: 1.0,
             linear_damping: 0.0,
             angular_damping: 0.05,
@@ -76,7 +76,7 @@ impl Default for Rigidbody2D {
             freeze_position: BVec2::FALSE,
             ccd_enabled: false,
             mass_override: None,
-            world: World2DId(0),
+            world: WorldId2D(0),
             interpolation: Interpolation2D::None,
         }
     }
@@ -99,7 +99,7 @@ mod tests {
     #[test]
     fn rigidbody_defaults_match_spec() {
         let rb = Rigidbody2D::default();
-        assert_eq!(rb.body_type, BodyType::Dynamic);
+        assert_eq!(rb.body_type, BodyType2D::Dynamic);
         assert_eq!(rb.gravity_scale, 1.0);
         assert_eq!(rb.linear_damping, 0.0);
         assert_eq!(rb.angular_damping, 0.05);
@@ -107,19 +107,19 @@ mod tests {
         assert_eq!(rb.freeze_position, BVec2::FALSE);
         assert!(!rb.ccd_enabled);
         assert!(rb.mass_override.is_none());
-        assert_eq!(rb.world, World2DId(0));
+        assert_eq!(rb.world, WorldId2D(0));
         assert_eq!(rb.interpolation, Interpolation2D::None);
     }
 
     #[test]
     fn body_type_default_is_dynamic() {
-        assert_eq!(BodyType::default(), BodyType::Dynamic);
+        assert_eq!(BodyType2D::default(), BodyType2D::Dynamic);
     }
 
     #[test]
     fn rigidbody_serde_round_trip() {
         let rb = Rigidbody2D {
-            body_type: BodyType::Kinematic,
+            body_type: BodyType2D::Kinematic,
             gravity_scale: 0.5,
             linear_damping: 0.1,
             angular_damping: 0.2,
@@ -127,7 +127,7 @@ mod tests {
             freeze_position: BVec2::new(false, true),
             ccd_enabled: true,
             mass_override: Some(10.0),
-            world: World2DId(7),
+            world: WorldId2D(7),
             interpolation: Interpolation2D::Interpolate,
         };
         let json = serde_json::to_string(&rb).unwrap();
@@ -142,11 +142,11 @@ mod tests {
 
     #[test]
     fn body_type_serializes_lowercase() {
-        let s = serde_json::to_string(&BodyType::Dynamic).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Dynamic).unwrap();
         assert_eq!(s, "\"dynamic\"");
-        let s = serde_json::to_string(&BodyType::Kinematic).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Kinematic).unwrap();
         assert_eq!(s, "\"kinematic\"");
-        let s = serde_json::to_string(&BodyType::Static).unwrap();
+        let s = serde_json::to_string(&BodyType2D::Static).unwrap();
         assert_eq!(s, "\"static\"");
     }
 
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn world2d_id_serializes_as_transparent_int() {
-        let s = serde_json::to_string(&World2DId(42)).unwrap();
+        let s = serde_json::to_string(&WorldId2D(42)).unwrap();
         assert_eq!(s, "42");
     }
 }

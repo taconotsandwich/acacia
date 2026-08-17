@@ -1,7 +1,7 @@
 use acacia_animation3d::{MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_render3d::SkinnedMeshRenderer;
+use acacia_render3d::SkinnedMeshRenderer3D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -28,7 +28,10 @@ fn require_blend_shape_entity(
         set_last_error("entity is not alive");
         return Err(StatusCode::EntityDead);
     }
-    if world.get_component::<SkinnedMeshRenderer>(entity).is_none() {
+    if world
+        .get_component::<SkinnedMeshRenderer3D>(entity)
+        .is_none()
+    {
         set_last_error("entity has no SkinnedMeshRenderer");
         return Err(StatusCode::ComponentNotFound);
     }

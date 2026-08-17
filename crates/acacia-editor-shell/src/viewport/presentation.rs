@@ -7,9 +7,9 @@ use acacia_editor::viewport::{
 use acacia_gpu::GpuDevice;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::clear_rgba_rect;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::drawing::draw_editor_2d_grid;
 use super::drawing::restore_rgba_rect;
 use super::readback::poll_readback;
@@ -114,7 +114,7 @@ impl ViewportRenderer {
             .map(|(_, rect)| rect);
         #[cfg(not(feature = "editor-package-acacia-ui"))]
         let protected_rect: Option<[u32; 4]> = None;
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
             if let Some(rect) = self.editor_2d_view_rect() {
                 draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
@@ -126,7 +126,7 @@ impl ViewportRenderer {
                 self.draw_2d_gizmo(&mut frame, rect);
             }
         }
-        #[cfg(not(feature = "editor-package-acacia-render2d"))]
+        #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
         let _ = protected_rect;
         self.draw_authoring_guides(&mut frame);
         self.draw_selection_overlay(&mut frame);
@@ -143,7 +143,7 @@ impl ViewportRenderer {
                 .map(|(_, rect)| rect);
             #[cfg(not(feature = "editor-package-acacia-ui"))]
             let protected_rect: Option<[u32; 4]> = None;
-            #[cfg(feature = "editor-package-acacia-render2d")]
+            #[cfg(feature = "editor-package-acacia-rendering2d")]
             {
                 if let Some(rect) = self.editor_2d_view_rect() {
                     draw_editor_2d_grid(&mut frame, self.width, self.height, rect);
@@ -155,7 +155,7 @@ impl ViewportRenderer {
                     self.draw_2d_gizmo(&mut frame, rect);
                 }
             }
-            #[cfg(not(feature = "editor-package-acacia-render2d"))]
+            #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
             if let Some(rect) = protected_rect {
                 restore_rgba_rect(&base_frame, &mut frame, self.width, self.height, rect);
             }

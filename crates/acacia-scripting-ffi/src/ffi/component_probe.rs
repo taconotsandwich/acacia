@@ -125,7 +125,7 @@ pub fn managed_component_at(
 mod tests {
     #[cfg(any(
         feature = "dimension-3d",
-        all(feature = "acacia-render2d", feature = "acacia-physics2d"),
+        all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
         feature = "acacia-particles3d"
     ))]
     use super::*;
@@ -135,14 +135,14 @@ mod tests {
     use acacia_ecs::LocalTransform3D;
     #[cfg(any(
         feature = "dimension-3d",
-        all(feature = "acacia-render2d", feature = "acacia-physics2d"),
+        all(feature = "acacia-rendering2d", feature = "acacia-physics2d"),
         feature = "acacia-particles3d"
     ))]
     use acacia_ecs::World;
 
     #[cfg(feature = "dimension-3d")]
     const COMPONENT_CATEGORY: u32 = 0;
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+    #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
     const COLLIDER_2D_CATEGORY: u32 = 1;
     #[cfg(feature = "acacia-particles3d")]
     const RENDERER_3D_CATEGORY: u32 = 7;
@@ -150,11 +150,11 @@ mod tests {
     const PARTICLE_EMITTER_KIND: u32 = 31;
     #[cfg(feature = "dimension-3d")]
     const TRANSFORM_3D_KIND: u32 = 33;
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+    #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
     const CAMERA_2D_KIND: u32 = 34;
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+    #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
     const RIGIDBODY_2D_KIND: u32 = 35;
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+    #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
     const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
     #[cfg(all(feature = "dimension-3d", feature = "dimension-2d"))]
     const TRANSFORM_2D_KIND: u32 = 53;
@@ -221,7 +221,7 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "acacia-render2d", feature = "acacia-physics2d"))]
+    #[cfg(all(feature = "acacia-rendering2d", feature = "acacia-physics2d"))]
     #[test]
     fn generated_probe_exposes_2d_components_and_categories() {
         let mut world = World::new();
@@ -260,10 +260,10 @@ mod tests {
     #[test]
     fn generated_probe_exposes_particle_renderer_facade() {
         let mut world = World::new();
-        world.register_component::<acacia_vfx::emitter::ParticleEmitter>("ParticleEmitter");
+        world.register_component::<acacia_vfx::emitter::ParticleSystem3D>("ParticleSystem3D");
 
         let entity = world.spawn();
-        world.add_component(entity, acacia_vfx::emitter::ParticleEmitter::default());
+        world.add_component(entity, acacia_vfx::emitter::ParticleSystem3D::default());
 
         assert_eq!(
             managed_component_exists(&world, entity, PARTICLE_EMITTER_KIND),

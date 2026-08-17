@@ -12,7 +12,7 @@ use acacia_api_desc::{DescriptorKey, FieldId};
 use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use acacia_light3d::luminous_power;
-use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::{NodeData, NodeDimension, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
 
 use crate::document::{ModelCamera, ModelDocument, ModelLight, ModelTransform, NodeAttachment};
@@ -57,7 +57,7 @@ pub(crate) fn build_node_file(
         // The canonical node format requires `dimension` on every node;
         // imported model content is always 3D.
         dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-        transform_3d: Some(Transform3DData::default()),
+        transform_3d: Some(TransformData3D::default()),
         transform_2d: None,
         components: acacia_binary::Table::new(),
         scripts: acacia_binary::Table::new(),
@@ -436,7 +436,7 @@ fn add_skin_animation_components(
     components.insert(skin_ref_component, skin_ref_payload);
 
     let (skinned_renderer_component, skinned_renderer_payload) =
-        stable_component_payload("acacia.render3d.SkinnedMeshRenderer", &[])?;
+        stable_component_payload("acacia.render3d.SkinnedMeshRenderer3D", &[])?;
     components.insert(skinned_renderer_component, skinned_renderer_payload);
     Ok(())
 }
@@ -487,8 +487,8 @@ fn stable_component_payload(
     ))
 }
 
-fn transform_data(transform: ModelTransform) -> Transform3DData {
-    Transform3DData {
+fn transform_data(transform: ModelTransform) -> TransformData3D {
+    TransformData3D {
         position: transform.position,
         rotation: transform.rotation,
         scale: transform.scale,
@@ -507,6 +507,33 @@ mod tests {
     use std::f32::consts::PI;
 
     use super::*;
+
+    #[test]
+    fn skinned_mesh_import_uses_registered_renderer_key() {
+        let mut components = acacia_binary::Table::new();
+        add_skin_animation_components(
+            &mut components,
+            AssetId::new(),
+            AnimationNodeBinding {
+                skeleton_id: AssetId::new(),
+                graph_id: None,
+                bone_count: 1,
+            },
+        )
+        .expect("skin components");
+
+        let mut registry = acacia_node::NodeComponentRegistry::new();
+        registry.register_runtime::<()>("SkinnedMeshRenderer3D");
+        let descriptor = registry
+            .get_by_name("SkinnedMeshRenderer3D")
+            .expect("registered skinned mesh renderer");
+
+        assert!(
+            components.contains_key(&acacia_node::file::component_storage_key(
+                descriptor.descriptor.id
+            ))
+        );
+    }
 
     fn imported_light_intensity(light: ModelLight, component_key: &str) -> f64 {
         let mut components = acacia_binary::Table::new();

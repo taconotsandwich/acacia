@@ -178,7 +178,7 @@ fn collision_event_sequence_snapshot() {
     app.world.insert(
         floor,
         Rigidbody3D {
-            body_type: BodyType::Static,
+            body_type: BodyType3D::Static,
             ..Rigidbody3D::default()
         },
     );

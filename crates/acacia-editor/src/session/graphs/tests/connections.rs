@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 #[test]
 fn shader_graph_creation_seeds_compilable_unlit_nodes() {
     let temp = tempfile::tempdir().unwrap();

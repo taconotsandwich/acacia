@@ -7,43 +7,43 @@ pub(super) fn exists(
 
     match kind {
         32 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
-                .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
+                .get_component::<acacia_render2d::SpriteRenderer>(entity)
                 .is_some()
         ),
         34 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
                 .get_component::<acacia_render2d::Camera2D>(entity)
                 .is_some()
         ),
         36 => gated_component_exists!(
-            feature = "acacia-render2d",
+            feature = "acacia-rendering2d",
             world
                 .get_component::<acacia_animation2d::Animator2D>(entity)
                 .is_some()
         ),
         37 => gated_component_exists!(
-            feature = "acacia-light2d",
+            feature = "acacia-lighting2d",
             world
                 .get_component::<acacia_light2d::PointLight2D>(entity)
                 .is_some()
         ),
         38 => gated_component_exists!(
-            feature = "acacia-light2d",
+            feature = "acacia-lighting2d",
             world
                 .get_component::<acacia_light2d::DirectionalLight2D>(entity)
                 .is_some()
         ),
         39 => gated_component_exists!(
-            feature = "acacia-light2d",
+            feature = "acacia-lighting2d",
             world
                 .get_component::<acacia_light2d::AmbientLight2D>(entity)
                 .is_some()
         ),
         40 => gated_component_exists!(
-            feature = "acacia-light2d",
+            feature = "acacia-lighting2d",
             world
                 .get_component::<acacia_light2d::ShadowCaster2D>(entity)
                 .is_some()
@@ -51,7 +51,7 @@ pub(super) fn exists(
         61 => gated_component_exists!(
             feature = "acacia-tilemap",
             world
-                .get_component::<acacia_tilemap::Tilemap>(entity)
+                .get_component::<acacia_tilemap::Tilemap2D>(entity)
                 .is_some()
         ),
         _ => None,

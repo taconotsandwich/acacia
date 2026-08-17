@@ -1,0 +1,44 @@
+[package]
+name = "acacia-navigation2d"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+authoring = [
+    "acacia-api-desc/authoring",
+    "acacia-app/authoring",
+    "acacia-binary/authoring",
+    "acacia-navigation-core/authoring",
+    "acacia-node/authoring",
+    "dep:serde_json",
+]
+ffi = [
+    "dep:acacia-scripting-core",
+    "acacia-scripting-core/managed",
+    "acacia-scripting-core/dimension-2d",
+]
+
+[dependencies]
+acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
+acacia-binary = { path = "../acacia-binary" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
+acacia-navigation-core = { path = "../acacia-navigation-core" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+glam.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, optional = true }
+smallvec = { workspace = true, features = ["serde"] }
+tracing.workspace = true
+
+[dev-dependencies]
+acacia-navigation3d = { path = "../acacia-navigation3d" }
+
+[[test]]
+name = "ffi"
+path = "tests/ffi.rs"
+required-features = ["ffi"]

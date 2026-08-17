@@ -1,4 +1,4 @@
-// A world authoring a Camera2D (owned by acacia-render2d). With the package
+// A world authoring a Camera2D (owned by acacia-rendering2d). With the package
 // disabled the component packs cleanly through the superset authoring registry
 // but no player could decode it, so `step_pack_nodes` must fail here instead.
 const CAMERA2D_WORLD: &str = r#"[node_file]
@@ -52,7 +52,7 @@ enabled = []
     assert!(message.contains("MainCamera"), "names the node: {message}");
     assert!(message.contains("main.acacia"), "names the file: {message}");
     assert!(
-        message.contains("acacia-render2d"),
+        message.contains("acacia-rendering2d"),
         "names the package to enable: {message}"
     );
     assert!(
@@ -73,7 +73,7 @@ name = "camera-gate"
 [engine]
 version = "0.1.0"
 [engine.packages]
-enabled = ["acacia-render2d"]
+enabled = ["acacia-rendering2d"]
 "#,
     )
     .unwrap();

@@ -3,13 +3,13 @@ use std::cell::RefCell;
 #[cfg(feature = "acacia-animation3d")]
 #[path = "domain_commands/animation.rs"]
 mod animation;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[path = "domain_commands/animation2d.rs"]
 mod animation2d;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 #[path = "domain_commands/render2d.rs"]
 mod render2d;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 #[path = "domain_commands/render3d.rs"]
 mod render3d;
 
@@ -17,14 +17,14 @@ mod render3d;
 mod apply;
 mod types;
 
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 pub use types::Animation2dCommand;
 #[cfg(feature = "acacia-animation3d")]
 pub use types::AnimationCommand;
 pub use types::DomainCommand;
-#[cfg(feature = "acacia-render2d")]
+#[cfg(feature = "acacia-rendering2d")]
 pub use types::Render2dCommand;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(feature = "acacia-rendering3d")]
 pub use types::Render3dCommand;
 
 thread_local! {
@@ -63,7 +63,7 @@ pub fn flush_domain_commands(world: &mut acacia_ecs::World) {
     apply_domain_commands(world, commands);
 }
 
-#[cfg(all(test, feature = "acacia-render3d"))]
+#[cfg(all(test, feature = "acacia-rendering3d"))]
 mod tests {
     use super::*;
     use acacia_core::Entity;

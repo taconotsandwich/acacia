@@ -6,9 +6,9 @@ mod cases {
     #[cfg(feature = "acacia-audio")]
     use acacia_audio::AudioClip;
     use acacia_ecs::World;
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-rendering")]
     use acacia_image::Image;
-    #[cfg(any(feature = "acacia-audio", feature = "acacia-render"))]
+    #[cfg(any(feature = "acacia-audio", feature = "acacia-rendering"))]
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader, TomlCatalog};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
@@ -67,7 +67,7 @@ mod cases {
         alloc_asset_handle(UntypedHandle::from_typed(&handle))
     }
 
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-rendering")]
     fn make_loaded_image_handle(image: Image) -> u64 {
         let handle = Handle::<Image>::new(AssetId::new());
         handle.set_loading();
@@ -82,7 +82,7 @@ mod cases {
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
-    #[cfg(feature = "acacia-render")]
+    #[cfg(feature = "acacia-rendering")]
     #[test]
     fn texture_asset_metadata_reports_format_and_mips() {
         let handle = make_loaded_image_handle(Image {
@@ -474,7 +474,7 @@ keys = ["project://assets/texts/dependency.txt"]
         assert_eq!(len, -1);
     }
 
-    #[cfg(feature = "acacia-render3d")]
+    #[cfg(feature = "acacia-rendering3d")]
     #[test]
     fn material_asset_scalars_invalid_handle_return_negative() {
         assert_eq!(acacia_material_asset_metallic(99999), -1.0);

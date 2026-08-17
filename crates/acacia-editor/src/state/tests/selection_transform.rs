@@ -231,7 +231,7 @@ fn rotation_row_edit_rejects_invalid_input() {
 fn transform_section_for_2d_node_uses_native_2d_shape() {
     let mut state = EditorState::default();
     state.set_nodes(vec![Node::new("node-1", "Sprite").with_transform_2d(
-        Transform2DData {
+        TransformData2D {
             position: [3.0, 4.0],
             rotation: 1.5,
             scale: [2.0, 0.5],
@@ -281,7 +281,7 @@ fn transform_edit_on_2d_node_writes_transform_2d_undoably() {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![
-        Node::new(node_id.clone(), "Sprite").with_transform_2d(Transform2DData::default())
+        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default())
     ]);
     state.select_node(&node_id);
 
@@ -323,7 +323,7 @@ fn transform_edit_on_2d_node_rejects_invalid_input() {
     attach_world_document(&mut state);
     let node_id = Uuid::new_v4().to_string();
     state.set_nodes(vec![
-        Node::new(node_id.clone(), "Sprite").with_transform_2d(Transform2DData::default())
+        Node::new(node_id.clone(), "Sprite").with_transform_2d(TransformData2D::default())
     ]);
     state.select_node(&node_id);
 

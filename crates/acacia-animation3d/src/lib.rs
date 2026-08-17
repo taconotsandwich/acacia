@@ -62,7 +62,7 @@ pub use morph::{
     MorphTargetLoader, MorphTargetRef, MorphTrack, MorphWeights,
 };
 #[cfg(feature = "runtime-render")]
-pub use plugin::AnimationPlugin;
+pub use plugin::AnimationPlugin3D;
 #[cfg(feature = "runtime")]
 pub use pose::{BoneMask, PoseArena, PoseBuffer};
 #[cfg(feature = "runtime")]

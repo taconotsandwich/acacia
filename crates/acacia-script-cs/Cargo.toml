@@ -15,19 +15,6 @@ acacia-input = [
 ]
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
-acacia-render = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-render",
-]
-acacia-render2d = [
-    "acacia-render",
-    "acacia-scripting-ffi/acacia-render2d",
-]
-acacia-render3d = [
-    "acacia-render",
-    "acacia-post",
-    "acacia-scripting-ffi/acacia-render3d",
-]
 acacia-ui = [
     "acacia-window",
     "acacia-scripting-ffi/acacia-ui",
@@ -49,9 +36,10 @@ acacia-animation3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-animation3d",
 ]
-acacia-camera = [
+acacia-cameras = [
     "acacia-core",
-    "acacia-scripting-ffi/acacia-camera",
+    "acacia-tweening",
+    "acacia-scripting-ffi/acacia-cameras",
 ]
 acacia-timeline = [
     "acacia-animation3d",
@@ -67,27 +55,19 @@ acacia-navigation3d = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-navigation3d",
 ]
-acacia-terrain = [
-    "acacia-render3d",
-    "acacia-scripting-ffi/acacia-terrain",
-]
 internal-particles = ["acacia-scripting-ffi/internal-particles"]
 acacia-particles2d = [
-    "acacia-render2d",
+    "acacia-rendering2d",
     "acacia-scripting-ffi/acacia-particles2d",
 ]
 acacia-particles3d = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "acacia-scripting-ffi/acacia-particles3d",
 ]
 acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "acacia-scripting-ffi/acacia-video",
-]
-acacia-storage = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-storage",
 ]
 acacia-behavior = [
     "acacia-core",
@@ -97,22 +77,14 @@ acacia-collections = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-collections",
 ]
-acacia-net = [
-    "acacia-core",
-    "acacia-scripting-ffi/acacia-net",
-]
 acacia-cloth = [
-    "acacia-render3d",
+    "acacia-rendering3d",
     "acacia-physics3d",
     "acacia-scripting-ffi/acacia-cloth",
 ]
-acacia-light2d = [
-    "acacia-render2d",
-    "acacia-scripting-ffi/acacia-light2d",
-]
 acacia-window = [
     "acacia-input",
-    "acacia-render",
+    "acacia-rendering",
     "acacia-scripting-ffi/acacia-window",
 ]
 acacia-http = [
@@ -130,12 +102,45 @@ acacia-tilemap = [
     "acacia-scripting-ffi/acacia-tilemap",
 ]
 acacia-compute = [
-    "acacia-render",
+    "acacia-rendering",
     "acacia-scripting-ffi/acacia-compute",
 ]
 acacia-post = [
-    "acacia-render",
+    "acacia-rendering",
     "acacia-scripting-ffi/acacia-post",
+]
+acacia-rendering = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-rendering",
+]
+acacia-rendering2d = [
+    "acacia-rendering",
+    "acacia-scripting-ffi/acacia-rendering2d",
+]
+acacia-rendering3d = [
+    "acacia-rendering",
+    "acacia-post",
+    "acacia-scripting-ffi/acacia-rendering3d",
+]
+acacia-lighting2d = [
+    "acacia-rendering2d",
+    "acacia-scripting-ffi/acacia-lighting2d",
+]
+acacia-terrain3d = [
+    "acacia-rendering3d",
+    "acacia-scripting-ffi/acacia-terrain3d",
+]
+acacia-tweening = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-tweening",
+]
+acacia-networking = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-networking",
+]
+acacia-persistence = [
+    "acacia-core",
+    "acacia-scripting-ffi/acacia-persistence",
 ]
 
 [dependencies]

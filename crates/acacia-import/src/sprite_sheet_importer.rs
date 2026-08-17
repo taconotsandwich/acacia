@@ -81,7 +81,7 @@ impl Importer for SpriteSheetImporter {
         ImporterMetadata::new(
             "sprite-sheet",
             SPRITE_SHEET_IMPORTER_ALGORITHM,
-            "acacia-render2d",
+            "acacia-rendering2d",
             ["spritesheet"],
             ImportStage::Aggregate,
         )

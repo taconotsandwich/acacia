@@ -9,8 +9,8 @@ mod ui_documents;
 use acacia_editor_protocol::{routes::AssetsRoute, EditorHostRequest, EditorHostResponse};
 
 #[cfg(any(
-    not(feature = "editor-package-acacia-render3d"),
-    not(feature = "editor-package-acacia-render"),
+    not(feature = "editor-package-acacia-rendering3d"),
+    not(feature = "editor-package-acacia-rendering"),
     not(feature = "editor-package-acacia-ui"),
     not(feature = "editor-package-acacia-animation3d"),
     not(feature = "editor-package-acacia-timeline")
@@ -26,16 +26,16 @@ pub(in crate::host) fn dispatch(
 ) -> EditorHostResponse {
     match route {
         AssetsRoute::AssetsEditorAssetsImport => host.import_asset_route(request),
-        #[cfg(feature = "editor-package-acacia-render3d")]
+        #[cfg(feature = "editor-package-acacia-rendering3d")]
         AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => {
             host.assets_create_primitive_route(request)
         }
-        #[cfg(not(feature = "editor-package-acacia-render3d"))]
-        AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => unavailable("acacia-render3d"),
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+        AssetsRoute::AssetsEditorAssetsCreatePrimitiveMesh => unavailable("acacia-rendering3d"),
+        #[cfg(feature = "editor-package-acacia-rendering")]
         AssetsRoute::AssetsEditorAssetsCreateMaterial => host.assets_create_material_route(request),
-        #[cfg(not(feature = "editor-package-acacia-render"))]
-        AssetsRoute::AssetsEditorAssetsCreateMaterial => unavailable("acacia-render"),
+        #[cfg(not(feature = "editor-package-acacia-rendering"))]
+        AssetsRoute::AssetsEditorAssetsCreateMaterial => unavailable("acacia-rendering"),
         AssetsRoute::AssetsEditorAssetsCreateDataAsset => {
             host.assets_create_data_asset_route(request)
         }
@@ -132,8 +132,8 @@ fn with_ui_package(
 }
 
 #[cfg(any(
-    not(feature = "editor-package-acacia-render3d"),
-    not(feature = "editor-package-acacia-render"),
+    not(feature = "editor-package-acacia-rendering3d"),
+    not(feature = "editor-package-acacia-rendering"),
     not(feature = "editor-package-acacia-ui"),
     not(feature = "editor-package-acacia-animation3d"),
     not(feature = "editor-package-acacia-timeline")

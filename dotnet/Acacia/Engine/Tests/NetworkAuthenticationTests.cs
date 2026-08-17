@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Collections.Concurrent;
 using Acacia.Engine;
+using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;

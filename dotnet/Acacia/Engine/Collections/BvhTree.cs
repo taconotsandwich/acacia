@@ -32,7 +32,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     /// Build a BVH from a sequence of <c>(Bounds, Value)</c> pairs. Empty inputs produce an empty tree.
     /// </summary>
     /// <exception cref="InvalidOperationException"><c>sizeof(T) &gt; 8</c>, or the native allocator returned null.</exception>
-    public static BvhTree<T> Build(ReadOnlySpan<(Aabb Bounds, T Value)> elements)
+    public static BvhTree<T> Build(ReadOnlySpan<(Aabb3D Bounds, T Value)> elements)
     {
         ValueMarshal.EnsureValueSizeFits<T>();
 
@@ -48,7 +48,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
                 return new BvhTree<T>(emptyHandle, ownsHandle: true);
             }
 
-            Span<FfiAabb> aabbs = count <= 32 ? stackalloc FfiAabb[count] : new FfiAabb[count];
+            Span<FfiAabb3D> aabbs = count <= 32 ? stackalloc FfiAabb3D[count] : new FfiAabb3D[count];
             Span<ulong> values = count <= 64 ? stackalloc ulong[count] : new ulong[count];
             for (int i = 0; i < count; i++)
             {
@@ -56,7 +56,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
                 values[i] = ValueMarshal.PackValue(elements[i].Value);
             }
 
-            fixed (FfiAabb* pAabbs = aabbs)
+            fixed (FfiAabb3D* pAabbs = aabbs)
             fixed (ulong* pValues = values)
             {
                 IntPtr handle = NativeMethods.acacia_collections_bvh_tree_build(
@@ -70,7 +70,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
 
     /// <summary>Insert an element with its bounding box. Triggers a BVH rebuild.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
-    public BvhHandle Insert(Aabb aabb, T value)
+    public BvhHandle Insert(Aabb3D aabb, T value)
     {
         ThrowIfDisposed();
         unsafe
@@ -103,14 +103,14 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     /// Find elements whose AABBs overlap <paramref name="query"/>. Writes up to
     /// <c>results.Length</c> values into <paramref name="results"/> and returns the number written.
     /// </summary>
-    public int QueryAabb(Aabb query, Span<T> results)
+    public int QueryAabb(Aabb3D query, Span<T> results)
     {
         ThrowIfDisposed();
         if (results.IsEmpty) return 0;
 
         unsafe
         {
-            FfiAabb ffiQuery = query.AsFfi();
+            FfiAabb3D ffiQuery = query.AsFfi();
             int len = results.Length;
             Span<ulong> scratch = len <= 64 ? stackalloc ulong[len] : new ulong[len];
             fixed (ulong* p = scratch)

@@ -159,7 +159,7 @@ fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
     state.set_component_manifest(acacia_api_manifest::DescriptorManifest::new());
     let mut node = node("root", "Root", None, 0);
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
@@ -175,7 +175,7 @@ fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
         &issues,
     );
     assert_eq!(rows[0].issue_count, 1);
-    assert!(rows[0].issue_tooltip.contains("SpriteRenderer2D"));
+    assert!(rows[0].issue_tooltip.contains("SpriteRenderer"));
 
     let filtered = flatten_hierarchy(
         &snapshot.nodes,
@@ -186,7 +186,7 @@ fn flatten_carries_node_issue_summary_in_tree_and_filter_modes() {
         &issues,
     );
     assert_eq!(filtered[0].issue_count, 1);
-    assert!(filtered[0].issue_tooltip.contains("SpriteRenderer2D"));
+    assert!(filtered[0].issue_tooltip.contains("SpriteRenderer"));
 }
 
 #[test]

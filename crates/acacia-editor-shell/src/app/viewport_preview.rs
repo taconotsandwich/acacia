@@ -6,8 +6,8 @@ use acacia_core::AssetId;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 #[cfg(feature = "editor-package-acacia-ui")]
-use acacia_node::Transform2DData;
-use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform3DData};
+use acacia_node::TransformData2D;
+use acacia_node::{NodeData, NodeFile, NodeHeader, NodeSettings, TransformData3D};
 use glam::{Quat, Vec3};
 use slint::ComponentHandle;
 
@@ -305,7 +305,7 @@ const THUMBNAIL_CLEAR_COLOR: [f32; 4] = [0.16, 0.17, 0.20, 1.0];
 
 /// A finite camera pose plus depth range that frames an axis-aligned bounds box.
 pub(super) struct ThumbnailCameraFraming {
-    pub(super) transform: Transform3DData,
+    pub(super) transform: TransformData3D,
     pub(super) near: f32,
     pub(super) far: f32,
 }
@@ -351,7 +351,7 @@ pub(super) fn frame_thumbnail_camera(min: [f32; 3], max: [f32; 3]) -> ThumbnailC
     let far = (distance + radius * 2.0 + 1.0).max(near + 1e-2);
 
     ThumbnailCameraFraming {
-        transform: Transform3DData {
+        transform: TransformData3D {
             position: eye.to_array(),
             rotation: rotation.to_array(),
             scale: [1.0, 1.0, 1.0],
@@ -464,7 +464,7 @@ pub(super) fn thumbnail_light_node(parent: AssetId) -> NodeData {
         order: 2,
         parent: Some(parent.uuid()),
         dimension: Some("3d".to_string()),
-        transform_3d: Some(Transform3DData {
+        transform_3d: Some(TransformData3D {
             position: [0.0, 0.0, 0.0],
             rotation: rotation.to_array(),
             scale: [1.0, 1.0, 1.0],
@@ -495,7 +495,7 @@ pub(super) fn thumbnail_preview_world(
             order: 0,
             parent: None,
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),
@@ -509,7 +509,7 @@ pub(super) fn thumbnail_preview_world(
             order: 1,
             parent: Some(root_id.uuid()),
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),

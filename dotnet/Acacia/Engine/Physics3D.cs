@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Engine;
 
@@ -6,7 +7,7 @@ namespace Acacia.Engine;
 public static class Physics3D
 {
     private static bool _debugDraw;
-    private static PhysicsDebugFlags _debugFlags = PhysicsDebugFlags.ColliderShapes;
+    private static PhysicsDebugFlags3D _debugFlags = PhysicsDebugFlags3D.ColliderShapes;
 
     public static Vector3 Gravity
     {
@@ -19,18 +20,18 @@ public static class Physics3D
                     return new Vector3(gravity.X, gravity.Y, gravity.Z);
             }
 
-            return ProjectSettings.Get<Physics3DSettings>().gravity;
+            return ProjectSettings.Get<PhysicsSettings3D>().gravity;
         }
         set
         {
             value = PhysicsGuards.RequireFinite(value, nameof(value));
-            ProjectSettings.Get<Physics3DSettings>().gravity = value;
+            ProjectSettings.Get<PhysicsSettings3D>().gravity = value;
             NativeMethods.acacia_physics_set_gravity(ToVec3(value));
         }
     }
 
     public static bool Raycast(
-        Ray ray,
+        Ray3D ray,
         out PhysicsHit3D hit,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -66,7 +67,7 @@ public static class Physics3D
     }
 
     public static PhysicsHit3D[] RaycastAll(
-        Ray ray,
+        Ray3D ray,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
         RaycastAll(ray.Origin, ray.Direction, maxDistance, query);
@@ -120,7 +121,7 @@ public static class Physics3D
     }
 
     public static unsafe int Raycast(
-        Ray ray,
+        Ray3D ray,
         Span<PhysicsHit3D> hits,
         float maxDistance = float.PositiveInfinity,
         PhysicsQuery3D query = default) =>
@@ -311,7 +312,7 @@ public static class Physics3D
     }
 
     /// <summary>Set which debug visualization categories are drawn.</summary>
-    public static PhysicsDebugFlags DebugFlags
+    public static PhysicsDebugFlags3D DebugFlags
     {
         get => _debugFlags;
         set
@@ -410,7 +411,7 @@ public static class Physics3D
 
     private static FfiPhysicsQuery ToFfiQuery(PhysicsQuery3D query)
     {
-        QueryTriggerMode triggerMode = PhysicsGuards.RequireQueryTriggerMode(query.Triggers, nameof(query.Triggers));
+        QueryTriggerMode3D triggerMode = PhysicsGuards.RequireQueryTriggerMode3D(query.Triggers, nameof(query.Triggers));
         return new FfiPhysicsQuery
         {
             LayerMask = query.LayerMaskValue,

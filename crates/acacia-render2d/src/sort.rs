@@ -5,7 +5,8 @@
 //! branch. Foundation only defines the data.
 
 use acacia_core::Resource;
-use acacia_ecs::Component;
+use acacia_ecs::{Component, World};
+use acacia_render::PipelineConfig;
 use glam::Vec2;
 
 /// Marker component: sort by `GlobalTransform2D.position.y` within the entity's
@@ -70,8 +71,7 @@ impl Default for ParallaxLayer {
 pub struct SortLayers(pub Vec<String>);
 
 impl SortLayers {
-    /// Project default when `settings/project/sort_layers.acaciadata` is missing
-    /// or empty.
+    /// Return the project defaults.
     pub fn defaults() -> Self {
         Self(vec!["Default".to_string(), "UI".to_string()])
     }
@@ -155,9 +155,8 @@ impl Resource for SortLayers {}
 /// The default axis is `Vec2::new(1.0, 1.0)`, which makes the sort formula
 /// `position.x + position.y` — matching the pinned 2D conventions.
 ///
-/// To use a true isometric projection at angle θ from horizontal, install
-/// `IsometricProjection::from_angle_degrees(θ)` as a resource before
-/// `SpritePlugin` runs.
+/// The angle is authored on `AcaciaRendererAsset2D`; [`apply_sort_settings`]
+/// installs the derived projection resource when that renderer is applied.
 #[derive(Debug, Clone, Copy)]
 pub struct IsometricProjection {
     pub axis: Vec2,
@@ -182,7 +181,7 @@ impl IsometricProjection {
     }
 
     /// Project a 2D world position onto the iso axis. Returns the scalar
-    /// "depth along iso" used as the sort key in `Render2DFeature`.
+    /// "depth along iso" used as the sort key in `RenderFeature2D`.
     pub fn project(&self, position: Vec2) -> f32 {
         position.x * self.axis.x + position.y * self.axis.y
     }
@@ -198,8 +197,8 @@ impl IsometricProjection {
 /// 100-pixels-per-unit isometric maps) should raise it accordingly —
 /// `100.0` resolves differences of a hundredth of a unit.
 ///
-/// Configured via `settings/project/rendering_2d.acaciadata`; the runtime
-/// installs the resource before `SpritePlugin` runs.
+/// Authored as `y_sort_scale` on `AcaciaRendererAsset2D` and installed by
+/// [`apply_sort_settings`] when that renderer is applied.
 #[derive(Debug, Clone, Copy)]
 pub struct YSortScale(pub f32);
 
@@ -210,6 +209,16 @@ impl Default for YSortScale {
 }
 
 impl Resource for YSortScale {}
+
+/// Apply the sort settings carried by a compiled 2D renderer asset.
+pub fn apply_sort_settings(world: &mut World, config: &PipelineConfig) {
+    if let Some(scale) = config.y_sort_scale {
+        world.insert_resource(YSortScale(scale));
+    }
+    if let Some(angle) = config.isometric_angle {
+        world.insert_resource(IsometricProjection::from_angle_degrees(angle));
+    }
+}
 
 #[cfg(test)]
 mod tests {

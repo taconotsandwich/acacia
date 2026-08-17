@@ -14,19 +14,19 @@ pub(crate) fn combine_rule_2d(mode: CombineMode2D) -> CoefficientCombineRule {
     }
 }
 
-fn body_type_to_rapier(bt: BodyType) -> RigidBodyType {
+fn body_type_to_rapier(bt: BodyType2D) -> RigidBodyType {
     match bt {
-        BodyType::Dynamic => RigidBodyType::Dynamic,
-        BodyType::Kinematic => RigidBodyType::KinematicPositionBased,
-        BodyType::Static => RigidBodyType::Fixed,
+        BodyType2D::Dynamic => RigidBodyType::Dynamic,
+        BodyType2D::Kinematic => RigidBodyType::KinematicPositionBased,
+        BodyType2D::Static => RigidBodyType::Fixed,
     }
 }
 
 fn build_rapier_body(rb: &Rigidbody2D, pose: rapier2d::math::Pose) -> RigidBody {
     let mut builder = match rb.body_type {
-        BodyType::Dynamic => RigidBodyBuilder::dynamic(),
-        BodyType::Kinematic => RigidBodyBuilder::kinematic_position_based(),
-        BodyType::Static => RigidBodyBuilder::fixed(),
+        BodyType2D::Dynamic => RigidBodyBuilder::dynamic(),
+        BodyType2D::Kinematic => RigidBodyBuilder::kinematic_position_based(),
+        BodyType2D::Static => RigidBodyBuilder::fixed(),
     };
 
     builder = builder

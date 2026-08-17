@@ -137,7 +137,7 @@ fn imported_fragment_node_file() -> NodeFile {
             order: 0,
             parent: parent.map(Uuid::from_u128),
             dimension: Some("3d".to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components,
             scripts: acacia_binary::Table::new(),
@@ -151,9 +151,9 @@ fn imported_fragment_node_file() -> NodeFile {
         Some(0x801),
         canonical_mesh_components(KNOB_MESH_ID, KNOB_MATERIAL_ID),
     );
-    knob.transform_3d = Some(Transform3DData {
+    knob.transform_3d = Some(TransformData3D {
         position: [0.0, 1.0, 0.0],
-        ..Transform3DData::default()
+        ..TransformData3D::default()
     });
     NodeFile {
         header: NodeHeader {

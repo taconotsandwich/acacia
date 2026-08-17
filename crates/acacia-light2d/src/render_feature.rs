@@ -1,6 +1,6 @@
-//! `Light2DRenderFeature` — fullscreen ambient + directional lighting pass.
+//! `LightRenderFeature2D` — fullscreen ambient + directional lighting pass.
 //!
-//! Reads `sprite_color`, applies all 2D lights from `Light2DBuffer`, and
+//! Reads `sprite_color`, applies all 2D lights from `LightBuffer2D`, and
 //! writes the result to the configured present target. Mirrors the deferred lighting pattern
 //! at `crates/acacia-material/src/pbr_features.rs:130-294` but adapted for
 //! the 2D sprite pipeline.
@@ -10,8 +10,8 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 
-use crate::components::Light2DViewport;
-use crate::light_buffer::Light2DBuffer;
+use crate::components::LightViewport2D;
+use crate::light_buffer::LightBuffer2D;
 use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 
 /// Fullscreen pass that composites ambient and directional 2D lighting onto
@@ -20,13 +20,13 @@ use crate::shadow_pass::SHADOW_MAP_2D_NAME;
 /// `requires` — `sprite_color` and `sprite_normal` from the sprite forward
 /// pass, plus the 2D shadow map.
 /// `produces` — the configured final composited output.
-pub struct Light2DRenderFeature {
+pub struct LightRenderFeature2D {
     /// Graph resource that receives the lit 2D color. In a 2D-only runtime this
     /// is the frame target; inside the composite pipeline this is `"ldr"`.
     pub target: std::borrow::Cow<'static, str>,
 }
 
-impl Default for Light2DRenderFeature {
+impl Default for LightRenderFeature2D {
     fn default() -> Self {
         Self {
             target: acacia_render::FRAME_TARGET_GRAPH_OUTPUT.into(),
@@ -34,7 +34,7 @@ impl Default for Light2DRenderFeature {
     }
 }
 
-impl Light2DRenderFeature {
+impl LightRenderFeature2D {
     pub fn new() -> Self {
         Self::default()
     }
@@ -46,7 +46,7 @@ impl Light2DRenderFeature {
     }
 }
 
-impl RenderFeature for Light2DRenderFeature {
+impl RenderFeature for LightRenderFeature2D {
     fn id(&self) -> &'static str {
         "acacia::light2d"
     }
@@ -100,13 +100,13 @@ impl RenderFeature for Light2DRenderFeature {
             b.write_color(target, format);
 
             b.set_execute_with_world(move |ctx, world, res| {
-                let Some(light_buffer) = world.get_resource::<Light2DBuffer>() else {
-                    tracing::warn!("light2d: Light2DBuffer missing; skipping pass");
+                let Some(light_buffer) = world.get_resource::<LightBuffer2D>() else {
+                    tracing::warn!("light2d: LightBuffer2D missing; skipping pass");
                     return;
                 };
 
-                let Some(viewport) = world.get_resource::<Light2DViewport>().copied() else {
-                    tracing::warn!("light2d: Light2DViewport missing; skipping pass");
+                let Some(viewport) = world.get_resource::<LightViewport2D>().copied() else {
+                    tracing::warn!("light2d: LightViewport2D missing; skipping pass");
                     return;
                 };
 
@@ -191,7 +191,7 @@ impl RenderFeature for Light2DRenderFeature {
     }
 }
 
-struct Light2DDrawResources {
+struct LightDrawResources2D {
     sprite_bind_group: acacia_gpu::api::BindGroup,
     view_bind_group: acacia_gpu::api::BindGroup,
     pipeline: acacia_gpu::api::RenderPipeline,
@@ -207,7 +207,7 @@ fn build_draw_resources(
     shadow_view: &acacia_gpu::api::TextureView,
     camera: [f32; 4],
     format: acacia_gpu::api::TextureFormat,
-) -> Result<Light2DDrawResources, acacia_gpu::GpuError> {
+) -> Result<LightDrawResources2D, acacia_gpu::GpuError> {
     let sampler = gpu.create_sampler(&acacia_gpu::api::SamplerDescriptor {
         label: Some("light2d_sprite_sampler"),
         mag_filter: acacia_gpu::api::FilterMode::Nearest,
@@ -317,7 +317,7 @@ fn build_draw_resources(
         multiview_mask: None,
         cache: None,
     })?;
-    Ok(Light2DDrawResources {
+    Ok(LightDrawResources2D {
         sprite_bind_group,
         view_bind_group,
         pipeline,
@@ -345,13 +345,13 @@ mod tests {
 
     #[test]
     fn feature_id_is_stable() {
-        let feature = Light2DRenderFeature::default();
+        let feature = LightRenderFeature2D::default();
         assert_eq!(feature.id(), "acacia::light2d");
     }
 
     #[test]
     fn feature_requires_sprite_color_and_normal() {
-        let feature = Light2DRenderFeature::default();
+        let feature = LightRenderFeature2D::default();
         let requires = feature.requires();
         assert_eq!(
             requires,
@@ -365,7 +365,7 @@ mod tests {
 
     #[test]
     fn feature_produces_configured_target() {
-        let feature = Light2DRenderFeature::with_target("ldr");
+        let feature = LightRenderFeature2D::with_target("ldr");
         let produces = feature.produces();
         assert_eq!(produces, vec![PipelineSlot::Color("ldr".into())]);
     }
@@ -395,7 +395,7 @@ mod tests {
             );
         });
 
-        let feature = Light2DRenderFeature::default();
+        let feature = LightRenderFeature2D::default();
         feature.build(&mut graph, &world);
 
         assert_eq!(graph.pass_count(), 3);

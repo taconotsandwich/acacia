@@ -13,7 +13,7 @@ use acacia_scripting_core::script_commands::PendingRigidbody2D;
 use acacia_scripting_core::{FfiVec2, StatusCode};
 
 use crate::resources::{PhysicsWorld2D, PhysicsWorlds2D};
-use crate::{ForceMode2D, Rigidbody2D, World2DId};
+use crate::{ForceMode2D, Rigidbody2D, WorldId2D};
 
 use super::types::{FfiBVec2, FfiRigidbody2D, FORCE_MODE_2D_FORCE, FORCE_MODE_2D_IMPULSE};
 
@@ -84,10 +84,10 @@ pub(crate) fn rigidbody_from_overlay(p: PendingRigidbody2D) -> FfiRigidbody2D {
     }
 }
 
-/// Resolve the `World2DId` the entity's body lives in, reading the *live*
+/// Resolve the `WorldId2D` the entity's body lives in, reading the *live*
 /// `Rigidbody2D` component (mirrors the immediate path's `entity_world_id` and
 /// the 3D rigidbody FFI).
-pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> World2DId {
+pub(super) fn entity_world_id(world: &acacia_ecs::World, entity: Entity) -> WorldId2D {
     world
         .get_component::<Rigidbody2D>(entity)
         .map(|rb| rb.world)

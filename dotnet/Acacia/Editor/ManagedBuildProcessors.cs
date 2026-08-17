@@ -4,9 +4,6 @@ namespace Acacia.Editor;
 
 internal sealed class ManagedBuildProcessorRegistry
 {
-    private const string RegisterProcessorApi = "Acacia.Editor.Build.BuildPipeline.RegisterProcessor";
-    private const string GetProcessorsApi = "Acacia.Editor.Build.BuildPipeline.GetRegisteredProcessors";
-
     private readonly Dictionary<Type, Delegate> processorsByType = new();
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
@@ -15,11 +12,11 @@ internal sealed class ManagedBuildProcessorRegistry
         {
             response = request.Api switch
             {
-                RegisterProcessorApi => RegisterProcessor(request),
-                GetProcessorsApi => EditorHostResponse.Success(GetProcessors()),
-                "Acacia.Editor.Build.BuildPipeline.RunPreprocessProcessors" =>
+                EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR => RegisterProcessor(request),
+                EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS => EditorHostResponse.Success(GetProcessors()),
+                EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS =>
                     RunPreprocess(RequiredArgument<BuildProfile>(request, "profile")),
-                "Acacia.Editor.Build.BuildPipeline.RunPostprocessProcessors" =>
+                EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS =>
                     RunPostprocess(RequiredArgument<BuildReport>(request, "report")),
                 _ => EditorHostResponse.Success(),
             };
@@ -35,10 +32,10 @@ internal sealed class ManagedBuildProcessorRegistry
             return true;
         }
 
-        return request.Api is RegisterProcessorApi
-            or GetProcessorsApi
-            or "Acacia.Editor.Build.BuildPipeline.RunPreprocessProcessors"
-            or "Acacia.Editor.Build.BuildPipeline.RunPostprocessProcessors";
+        return request.Api is EditorRoutes.BUILD_BUILD_PIPELINE_REGISTER_PROCESSOR
+            or EditorRoutes.BUILD_BUILD_PIPELINE_GET_REGISTERED_PROCESSORS
+            or EditorRoutes.BUILD_BUILD_PIPELINE_RUN_PREPROCESS_PROCESSORS
+            or EditorRoutes.BUILD_BUILD_PIPELINE_RUN_POSTPROCESS_PROCESSORS;
     }
 
     private EditorHostResponse RegisterProcessor(EditorHostRequest request)

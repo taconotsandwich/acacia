@@ -1,5 +1,5 @@
 use super::common::{coord_in_grid, find_tile_child, tile_state_to_u32};
-use crate::{Terrain, TerrainGpuReleaseQueue, TerrainTile, TileState};
+use crate::{Terrain3D, TerrainGpuReleaseQueue, TerrainTile, TileState};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -22,8 +22,8 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
         let coord = UVec2::new(x, y);
@@ -90,8 +90,8 @@ pub unsafe extern "C" fn acacia_terrain_get_tile_state(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            set_last_error("entity has no Terrain component");
+        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+            set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
         let coord = UVec2::new(x, y);

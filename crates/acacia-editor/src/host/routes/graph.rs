@@ -18,12 +18,12 @@ pub(super) fn dispatch(
     request: &EditorHostRequest,
 ) -> EditorHostResponse {
     match route {
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-rendering")]
         GraphRoute::CreateShaderGraph => session.graph_create_shader_graph_route(request),
-        #[cfg(not(feature = "editor-package-acacia-render"))]
+        #[cfg(not(feature = "editor-package-acacia-rendering"))]
         GraphRoute::CreateShaderGraph => EditorHostResponse::error(
             EditorHostErrorKind::MissingRoute,
-            "This editor build does not include engine package 'acacia-render'.",
+            "This editor build does not include engine package 'acacia-rendering'.",
         ),
         GraphRoute::Open => session.graph_open_route(request),
         GraphRoute::Reload => session.graph_reload_route(),
@@ -48,7 +48,7 @@ pub(super) fn dispatch(
 }
 
 impl EditorSession {
-    #[cfg(feature = "editor-package-acacia-render")]
+    #[cfg(feature = "editor-package-acacia-rendering")]
     fn graph_create_shader_graph_route(
         &mut self,
         request: &EditorHostRequest,

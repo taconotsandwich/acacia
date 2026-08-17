@@ -4,8 +4,8 @@ use crate::RenderTargetSettings;
 
 use super::{PipelineConfig, RenderTargetConfig};
 
-const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRenderer3DAsset";
-const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRenderer2DAsset";
+const RENDERER_3D_ASSET_TYPE: &str = "AcaciaRendererAsset3D";
+const RENDERER_2D_ASSET_TYPE: &str = "AcaciaRendererAsset2D";
 const ABSTRACT_RENDERER_ASSET_TYPE: &str = "AcaciaRendererAsset";
 
 fn short_asset_type(asset_type: &str) -> &str {
@@ -21,11 +21,11 @@ pub fn validate_renderer_asset_type(config: &PipelineConfig) -> Result<(), Strin
     match short_asset_type(asset_type) {
         RENDERER_3D_ASSET_TYPE | RENDERER_2D_ASSET_TYPE => Ok(()),
         ABSTRACT_RENDERER_ASSET_TYPE => Err(
-            "AcaciaRendererAsset is abstract; use AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+            "AcaciaRendererAsset is abstract; use AcaciaRendererAsset3D or AcaciaRendererAsset2D"
                 .to_string(),
         ),
         other => Err(format!(
-            "unsupported renderer asset type \"{other}\"; expected AcaciaRenderer3DAsset or AcaciaRenderer2DAsset"
+            "unsupported renderer asset type \"{other}\"; expected AcaciaRendererAsset3D or AcaciaRendererAsset2D"
         )),
     }
 }

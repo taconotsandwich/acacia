@@ -21,7 +21,7 @@ impl Importer for MeshImporter {
         ImporterMetadata::new(
             "mesh",
             MESH_IMPORTER_ALGORITHM,
-            "acacia-render3d",
+            "acacia-rendering3d",
             ["mesh"],
             ImportStage::Source,
         )

@@ -94,7 +94,7 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
     for id in ["acacia::opaque_unlit", "acacia::tonemap"] {
         pipeline.add_feature(construct(registry, id));
     }
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_post::CompositeFeature));
@@ -103,7 +103,7 @@ fn baseline_combined_pipeline(registry: &RenderFeatureConstructorRegistry) -> Re
 
 fn construct(registry: &RenderFeatureConstructorRegistry, id: &str) -> Box<dyn RenderFeature> {
     registry
-        .construct(id, &Table::new(), RendererContext::Standard)
+        .construct(id, &Table::new(), RendererContext::Renderer3D)
         .unwrap_or_else(|err| panic!("baseline feature {id} constructs: {err}"))
 }
 
@@ -136,7 +136,7 @@ fn additive_no_features_is_noop() {
     let mut world = world_with_baseline();
     let before = pipeline_ids(&world);
 
-    let config = config_from_toml(r#"type = "AcaciaRenderer3DAsset""#);
+    let config = config_from_toml(r#"type = "AcaciaRendererAsset3D""#);
     apply_authored_pipeline(&mut world, &config).expect("apply succeeds");
 
     assert_eq!(pipeline_ids(&world), before);
@@ -147,7 +147,7 @@ fn additive_inserts_absent_bloom_before_tonemap() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -178,7 +178,7 @@ fn additive_preserves_plugin_features_and_order() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -210,7 +210,7 @@ fn additive_replaces_present_feature_in_place_with_authored_config() {
     // disable it. shadow_csm produces no slot another feature requires, so the
     // authored disable is valid; the merge must replace it in place.
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -242,7 +242,7 @@ fn additive_replacement_does_not_cross_plugin_only_feature() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -267,7 +267,7 @@ fn additive_unknown_feature_id_is_loud_error() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -286,7 +286,7 @@ fn additive_removed_volumetric_feature_is_loud_error() {
     let before = pipeline_ids(&world);
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -307,7 +307,7 @@ fn additive_inserts_advanced_features_in_canonical_order() {
     // config can no longer name it. bloom occupies the same post-lighting,
     // pre-tonemap slot and exercises the identical canonical-order insertion.
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 
 [[features]]
@@ -345,7 +345,7 @@ fn additive_rendering_path_mismatch_is_loud_error() {
 
     // Baseline is deferred; authoring Forward (0) is a loud mismatch.
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 0
 
 [[features]]
@@ -362,7 +362,7 @@ fn additive_matching_deferred_path_is_accepted() {
     let mut world = world_with_baseline();
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer3DAsset"
+        r#"type = "AcaciaRendererAsset3D"
 rendering_path = 2
 "#,
     );
@@ -373,7 +373,7 @@ rendering_path = 2
 fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -383,7 +383,7 @@ fn additive_2d_renderer_places_composite_before_swapchain_overlay() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer2DAsset"
+        r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
 id = "acacia::render2d"
@@ -426,7 +426,7 @@ enabled = true
 fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
@@ -437,7 +437,7 @@ fn additive_2d_renderer_reorders_present_composite_before_swapchain_overlay() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer2DAsset"
+        r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
 id = "acacia::render2d"
@@ -470,7 +470,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     // BrowserQuest shape: a 2D-only composition (render2d + ui, no render3d, no
     // light2d) whose authored 2D renderer lists render2d and ui_overlay with
     // empty settings tables. The plugin-built baseline targets the swapchain
-    // (Render2DFeature::default), matching the real 2D runtime's overlay flavor
+    // (RenderFeature2D::default), matching the real 2D runtime's overlay flavor
     // (UiOverlayTargetFeature::new(FRAME_TARGET_GRAPH_OUTPUT)). No composite
     // exists in a 2D-only player, so a render2d reconstructed to the ldr
     // intermediate would leave the swapchain-targeted overlay unsatisfiable.
@@ -478,7 +478,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     // stays on the swapchain and the merged pipeline validates.
     let mut world = World::new();
     let mut pipeline = RenderPipeline::new();
-    pipeline.add_feature(Box::new(acacia_render2d::Render2DFeature::default()));
+    pipeline.add_feature(Box::new(acacia_render2d::RenderFeature2D::default()));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiOverlayTargetFeature::new(
         FRAME_TARGET_GRAPH_OUTPUT,
     )));
@@ -486,7 +486,7 @@ fn additive_2d_only_keeps_swapchain_render2d_for_settingsless_authored_entries()
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer2DAsset"
+        r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
 id = "acacia::render2d"
@@ -533,7 +533,7 @@ fn additive_2d_config_merges_onto_combined_viewport_pipeline() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer2DAsset"
+        r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
 id = "acacia::render2d"
@@ -625,7 +625,7 @@ fn additive_2d_config_without_render2d_baseline_is_loud_error() {
     world.insert_resource(full_registry());
 
     let config = config_from_toml(
-        r#"type = "AcaciaRenderer2DAsset"
+        r#"type = "AcaciaRendererAsset2D"
 
 [[features]]
 id = "acacia::render2d"
@@ -654,6 +654,6 @@ fn additive_without_pipeline_resource_is_error() {
     let mut world = World::new();
     world.insert_resource(full_registry());
 
-    let config = config_from_toml(r#"type = "AcaciaRenderer3DAsset""#);
+    let config = config_from_toml(r#"type = "AcaciaRendererAsset3D""#);
     assert!(apply_authored_pipeline(&mut world, &config).is_err());
 }

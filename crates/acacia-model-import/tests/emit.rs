@@ -21,7 +21,7 @@ use acacia_model_import::{
 };
 use acacia_node::{
     binary::read_binary, expand_all_instances, NodeData, NodeDimension, NodeError, NodeFile,
-    NodeHeader, NodeInstanceResolver, NodeSettings, Transform3DData,
+    NodeHeader, NodeInstanceResolver, NodeSettings, TransformData3D,
 };
 use glam::{Mat4, Quat, Vec3};
 use mesh_fixtures::grid;
@@ -589,7 +589,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
             order: 0,
             parent: None,
             dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
-            transform_3d: Some(Transform3DData::default()),
+            transform_3d: Some(TransformData3D::default()),
             transform_2d: None,
             components: acacia_binary::Table::new(),
             scripts: acacia_binary::Table::new(),

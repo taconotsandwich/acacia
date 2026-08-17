@@ -37,8 +37,8 @@ pub(crate) const MANAGED_RUNTIME_LIBRARY: &str =
 pub(crate) const MANAGED_RUNTIME_LIBRARY: &str =
     "target/acacia-dev/managed-native-ffi/libacacia_runtime.so";
 
-const RUNTIME_FEATURES: &str = "acacia-ui,acacia-render2d,acacia-render3d,acacia-physics3d,\
-                                acacia-terrain,acacia-collections,internal-navigation";
+const RUNTIME_FEATURES: &str = "acacia-ui,acacia-rendering2d,acacia-rendering3d,acacia-physics3d,\
+                                acacia-terrain3d,acacia-collections,internal-navigation";
 
 struct ManagedNativeLibrary {
     package: &'static str,

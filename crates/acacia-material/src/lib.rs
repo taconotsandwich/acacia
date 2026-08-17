@@ -59,7 +59,7 @@ pub use ibl_build::{build_ibl_from_skybox, IblBuildState};
 pub use instance_gpu_buffer::{
     prepare_instance_buffer, InstanceGpuBuffer, DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE,
 };
-pub use light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
+pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{prepare_lights, LitPlugin};
 pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};

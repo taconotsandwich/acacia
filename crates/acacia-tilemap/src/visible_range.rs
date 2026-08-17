@@ -60,7 +60,7 @@ impl TileRange {
 /// - `tilemap_origin` — world position of the `(0, 0)` tile's min corner.
 /// - `tile_world_size` — size of one tile cell in world units
 ///   (`tileset.tile_size / pixels_per_unit` scaled by the tilemap transform).
-/// - `grid_size` — the `Tilemap.size` field.
+/// - `grid_size` — the `Tilemap2D.size` field.
 /// - `viewport` — the camera's world-space viewport rect (from
 ///   `acacia_render2d::camera2d::viewport_rect`).
 pub fn visible_tile_range(
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn viewport_spans_partial_grid_returns_exact_clamped_range() {
-        // Tilemap origin at (-10, -10), 8x8 grid, 1x1 tiles. View center at
+        // Tilemap2D origin at (-10, -10), 8x8 grid, 1x1 tiles. View center at
         // (0, 0), half extents (2.5, 2.5). View rect = [-2.5, 2.5]^2.
         // Local space relative to origin: [7.5, 12.5]^2 (cells 7..13).
         // Clamped to grid: cells 7..8 (only tile (7, 7) intersects).

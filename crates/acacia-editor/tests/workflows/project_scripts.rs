@@ -5,6 +5,7 @@ fn project_script_attach_save_reopen_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    enable_test_engine_package(&project_dir, "acacia-script-cs");
 
     assert!(session.create_script_asset("PlayerController").is_success());
     write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");

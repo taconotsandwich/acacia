@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::camera::spawn_editor_camera_2d;
 use super::camera::{EditorCamera, RenderSurface, EDITOR_CAMERA_CLEAR_COLOR};
 use super::display::{create_frame_target, sync_display_resources};
@@ -27,9 +27,9 @@ impl ViewportRenderer {
     pub fn new(width: u32, height: u32) -> Self {
         #[cfg(test)]
         let gpu = crate::viewport_world::shared_test_gpu();
-        #[cfg(all(not(test), feature = "editor-package-acacia-render"))]
+        #[cfg(all(not(test), feature = "editor-package-acacia-rendering"))]
         let gpu = crate::viewport_world::app::create_editor_gpu().ok();
-        #[cfg(all(not(test), not(feature = "editor-package-acacia-render")))]
+        #[cfg(all(not(test), not(feature = "editor-package-acacia-rendering")))]
         let gpu = None;
         Self::new_with_optional_gpu(width, height, gpu)
     }
@@ -47,7 +47,7 @@ impl ViewportRenderer {
         // profiler panel reads `ProfilerStateRes` back each tick, the same way
         // `render()` reads `GpuDevice`/`TextureStore` after `app.update()`.
         app.add_plugin(ProfilerPlugin);
-        // Camera3D is registered by Render3DPlugin and GlobalTransform3D by the
+        // Camera3D is registered by RenderPlugin3D and GlobalTransform3D by the
         // preview app; both registrations are idempotent.
         app.world.register_component::<Camera3D>("Camera3D");
         app.world
@@ -72,7 +72,7 @@ impl ViewportRenderer {
         app.world
             .add_component(camera, editor_camera.global_transform());
 
-        #[cfg(feature = "editor-package-acacia-render2d")]
+        #[cfg(feature = "editor-package-acacia-rendering2d")]
         let editor_camera_2d = spawn_editor_camera_2d(&mut app);
 
         let (gizmo_axes, gizmo_tips) = gizmo::spawn_gizmo_entities(&mut app);
@@ -95,7 +95,7 @@ impl ViewportRenderer {
         Self {
             app,
             camera,
-            #[cfg(feature = "editor-package-acacia-render2d")]
+            #[cfg(feature = "editor-package-acacia-rendering2d")]
             editor_camera_2d,
             editor_camera,
             editor_camera_2d_position: Vec2::ZERO,

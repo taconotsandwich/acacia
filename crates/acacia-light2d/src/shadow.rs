@@ -76,7 +76,7 @@ impl ShadowLightRange {
 /// Position + radius for one shadow-casting light, packed for GPU upload.
 ///
 /// The compute shader uses this instead of going through the full
-/// [`crate::light_buffer::Light2DBuffer`] (which is heterogeneous and ordered
+/// [`crate::light_buffer::LightBuffer2D`] (which is heterogeneous and ordered
 /// differently). Row `i` here corresponds to shadow-map row `i`.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]

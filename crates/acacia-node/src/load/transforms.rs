@@ -5,14 +5,14 @@ use uuid::Uuid;
 use crate::error::NodeError;
 
 #[cfg(feature = "dimension-2d")]
-use crate::file::Transform2DData;
+use crate::file::TransformData2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::transform2d::LocalTransform2D;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
 
 #[cfg(feature = "dimension-3d")]
-use crate::file::Transform3DData;
+use crate::file::TransformData3D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::transform3d::LocalTransform3D;
 #[cfg(feature = "dimension-3d")]
@@ -69,7 +69,7 @@ fn normalize_rotation(node_id: Uuid, rotation: [f32; 4]) -> Result<Quat, NodeErr
 #[cfg(feature = "dimension-3d")]
 pub(super) fn local_transform_from_data(
     node_id: Uuid,
-    transform: &Transform3DData,
+    transform: &TransformData3D,
 ) -> Result<LocalTransform3D, NodeError> {
     validate_finite_array(node_id, "LocalTransform3D", "position", &transform.position)?;
     validate_finite_array(node_id, "LocalTransform3D", "scale", &transform.scale)?;
@@ -83,7 +83,7 @@ pub(super) fn local_transform_from_data(
 #[cfg(feature = "dimension-2d")]
 pub(super) fn local_transform_2d_from_data(
     node_id: Uuid,
-    transform: &Transform2DData,
+    transform: &TransformData2D,
 ) -> Result<LocalTransform2D, NodeError> {
     validate_finite_array(node_id, "LocalTransform2D", "position", &transform.position)?;
     validate_finite_array(node_id, "LocalTransform2D", "scale", &transform.scale)?;

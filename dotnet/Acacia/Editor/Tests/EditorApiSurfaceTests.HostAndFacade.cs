@@ -310,7 +310,7 @@ public sealed partial class EditorApiSurfaceTests
             {
                 Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
                 EditorApi.Invoke(
-                    "Acacia.Editor.Launcher.Launcher.CreateProject",
+                    EditorRoutes.LAUNCHER_LAUNCHER_CREATE_PROJECT,
                     EditorApi.Arg(
                         "options",
                         new Acacia.Editor.Launcher.NewProjectOptions(

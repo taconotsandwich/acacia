@@ -1,6 +1,6 @@
 use super::*;
 
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn absent_renderer_payload_is_a_noop() {
     // A project that never authored a camera renderer bakes no payload. The
@@ -16,7 +16,7 @@ fn absent_renderer_payload_is_a_noop() {
         .expect("absent renderer payload must be a no-op");
 }
 
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn malformed_renderer_payload_is_an_error() {
     // A corrupt baked payload must abort boot rather than silently dropping the
@@ -37,7 +37,7 @@ fn malformed_renderer_payload_is_an_error() {
     );
 }
 
-#[cfg(feature = "acacia-render")]
+#[cfg(feature = "acacia-rendering")]
 #[test]
 fn present_payload_without_constructor_registry_is_an_error() {
     // A build whose render packages registered no feature constructors has a

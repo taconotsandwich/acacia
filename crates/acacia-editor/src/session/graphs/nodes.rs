@@ -94,11 +94,11 @@ fn node_for_domain(
         ));
     }
     if domain == "acacia.shader" {
-        #[cfg(feature = "editor-package-acacia-render")]
+        #[cfg(feature = "editor-package-acacia-rendering")]
         return shader_graph_node(kind, position);
-        #[cfg(not(feature = "editor-package-acacia-render"))]
+        #[cfg(not(feature = "editor-package-acacia-rendering"))]
         return Err(GraphAuthoringError::InvalidEdit(
-            "Shader Graph node creation requires the acacia-render package".to_string(),
+            "Shader Graph node creation requires the acacia-rendering package".to_string(),
         ));
     }
     let kind = descriptor(kind).map_err(|error| {
@@ -119,7 +119,7 @@ fn node_for_domain(
     })
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn shader_graph_node(
     requested_kind: &str,
     position: [f32; 2],
@@ -320,7 +320,7 @@ fn shader_graph_node(
     Ok(node)
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn shader_port(
     definition: &str,
     direction: PortDirection,
@@ -342,7 +342,7 @@ fn shader_port(
     }
 }
 
-#[cfg(feature = "editor-package-acacia-render")]
+#[cfg(feature = "editor-package-acacia-rendering")]
 fn graph_descriptor(key: &str) -> acacia_graph::DescriptorRef {
     descriptor(key).expect("static Shader Graph descriptor is valid")
 }

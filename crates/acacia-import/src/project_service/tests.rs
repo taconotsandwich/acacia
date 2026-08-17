@@ -154,7 +154,7 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
         &source,
     )
     .expect("copy image fixture");
-    write_project_manifest(&project_root, &["acacia-render"]);
+    write_project_manifest(&project_root, &["acacia-rendering"]);
 
     let target = ImportTarget::default();
     let service = ProjectImportService::open_with_worker(
@@ -177,7 +177,7 @@ fn reload_rejects_a_catalog_that_invalidates_the_persisted_registry() {
         acacia_import_protocol::ImportFailureKind::StoreRejected
     );
 
-    write_project_manifest(&project_root, &["acacia-render"]);
+    write_project_manifest(&project_root, &["acacia-rendering"]);
     service.reload_importers().expect("restore image catalog");
 }
 

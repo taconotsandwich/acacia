@@ -5,7 +5,7 @@ use crate::RuntimeConfig;
 use super::{base, packages, render};
 
 pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
-    #[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+    #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
     if config.is_2d_only() {
         add_2d_only_platform_plugins(app, config);
         return;
@@ -14,7 +14,7 @@ pub(crate) fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeCon
     add_standard_platform_plugins(app, config);
 }
 
-#[cfg(all(feature = "acacia-render2d", not(feature = "server")))]
+#[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig) {
     base::add_platform_plugins_before_gpu(app, config);
     if !add_gpu_plugin(app, config) {
@@ -41,7 +41,7 @@ fn add_gpu_plugin(app: &mut App, config: &RuntimeConfig) -> bool {
 
     #[cfg(all(
         not(target_arch = "wasm32"),
-        feature = "acacia-render",
+        feature = "acacia-rendering",
         not(feature = "server")
     ))]
     {

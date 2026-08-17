@@ -1,0 +1,92 @@
+use acacia::{
+    animation2d::Animator2D,
+    animation3d::Animator3D,
+    app::App,
+    asset::AssetKey,
+    audio::AudioPlugin,
+    behavior::BehaviorVm,
+    cloth::ClothData,
+    collections::Aabb3D,
+    core::AssetId,
+    ecs::World,
+    gpu::ComputeShaderRegistry,
+    graph::GraphViewUi,
+    http::HttpPlugin,
+    image::Image,
+    input::InputResource,
+    lighting2d::PointLight2D,
+    lighting3d::PointLight3D,
+    line::LinePlugin,
+    loader::AssetServer,
+    material::PbrPlugin,
+    mathematics::Vec3,
+    mesh::Mesh,
+    navigation2d::NavMeshAgent2D,
+    navigation3d::{NavMesh3D, NavMeshAgent3D},
+    networking::NetPlugin,
+    node::NodePlugin,
+    physics3d::Rigidbody3D,
+    physics2d::Rigidbody2D,
+    post::BloomConfig,
+    rendering::RenderGraph,
+    rendering2d::Camera2D,
+    rendering3d::Camera3D,
+    shader::ComputeShaderMetadata,
+    persistence::PersistenceManager,
+    terrain3d::TerrainData,
+    tilemap2d::Tilemap2D,
+    tweening::TweenPlugin,
+    ui::UiPlugin,
+    particles::VfxPlugin,
+    video::VideoPlugin,
+    window::WindowId,
+};
+
+fn existing_public_symbol<T: 'static>() {
+    let _ = std::any::TypeId::of::<T>();
+}
+
+fn main() {
+    existing_public_symbol::<Animator2D>();
+    existing_public_symbol::<Animator3D>();
+    existing_public_symbol::<App>();
+    existing_public_symbol::<AssetKey>();
+    existing_public_symbol::<AudioPlugin>();
+    existing_public_symbol::<BehaviorVm>();
+    existing_public_symbol::<ClothData>();
+    existing_public_symbol::<Aabb3D>();
+    existing_public_symbol::<AssetId>();
+    existing_public_symbol::<World>();
+    existing_public_symbol::<ComputeShaderRegistry>();
+    existing_public_symbol::<GraphViewUi>();
+    existing_public_symbol::<HttpPlugin>();
+    existing_public_symbol::<Image>();
+    existing_public_symbol::<InputResource>();
+    existing_public_symbol::<PointLight2D>();
+    existing_public_symbol::<PointLight3D>();
+    existing_public_symbol::<LinePlugin>();
+    existing_public_symbol::<AssetServer>();
+    existing_public_symbol::<PbrPlugin>();
+    existing_public_symbol::<Vec3>();
+    existing_public_symbol::<Mesh>();
+    existing_public_symbol::<NavMeshAgent2D>();
+    existing_public_symbol::<NavMesh3D>();
+    existing_public_symbol::<NavMeshAgent3D>();
+    existing_public_symbol::<NetPlugin>();
+    existing_public_symbol::<NodePlugin>();
+    existing_public_symbol::<Rigidbody3D>();
+    existing_public_symbol::<Rigidbody2D>();
+    existing_public_symbol::<BloomConfig>();
+    existing_public_symbol::<RenderGraph>();
+    existing_public_symbol::<Camera2D>();
+    existing_public_symbol::<Camera3D>();
+    existing_public_symbol::<ComputeShaderMetadata>();
+    existing_public_symbol::<PersistenceManager>();
+    existing_public_symbol::<TerrainData>();
+    existing_public_symbol::<Tilemap2D>();
+    existing_public_symbol::<TweenPlugin>();
+    existing_public_symbol::<UiPlugin>();
+    existing_public_symbol::<VfxPlugin>();
+    existing_public_symbol::<VideoPlugin>();
+    existing_public_symbol::<WindowId>();
+}

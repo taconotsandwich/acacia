@@ -58,7 +58,7 @@ fn raw_component_sections_keep_component_identity() {
     sprite.insert("Visible".to_string(), acacia_binary::Value::Boolean(true));
     sprite.insert("SortLayer".to_string(), acacia_binary::Value::Integer(1));
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(sprite),
     );
     state.set_nodes(vec![node]);
@@ -68,16 +68,16 @@ fn raw_component_sections_keep_component_identity() {
     let component = snapshot
         .inspector_sections
         .iter()
-        .find(|section| section.fold_key == "SpriteRenderer2D")
+        .find(|section| section.fold_key == "SpriteRenderer")
         .expect("raw component section");
     assert_eq!(component.kind, SectionKind::Component);
-    assert_eq!(component.title, "SpriteRenderer2D");
-    assert_eq!(component.component, "SpriteRenderer2D");
+    assert_eq!(component.title, "SpriteRenderer");
+    assert_eq!(component.component, "SpriteRenderer");
     assert!(component.is_removable);
     assert!(component
         .fields
         .iter()
-        .all(|field| field.component == "SpriteRenderer2D"));
+        .all(|field| field.component == "SpriteRenderer"));
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn diagnostics_skip_components_until_manifest_is_loaded() {
     let id = Uuid::from_u128(0x1).to_string();
     let mut node = Node::new(id.clone(), "Sprite");
     node.components.insert(
-        "SpriteRenderer2D".to_string(),
+        "SpriteRenderer".to_string(),
         acacia_binary::Value::Table(acacia_binary::Table::new()),
     );
     state.set_nodes(vec![node]);
@@ -104,7 +104,7 @@ fn diagnostics_skip_components_until_manifest_is_loaded() {
         EditorDiagnosticCode::MissingComponentDescriptor
     );
     assert_eq!(loaded.diagnostics[0].node_id(), Some(id.as_str()));
-    assert_eq!(loaded.diagnostics[0].subject, "SpriteRenderer2D");
+    assert_eq!(loaded.diagnostics[0].subject, "SpriteRenderer");
 }
 
 #[test]

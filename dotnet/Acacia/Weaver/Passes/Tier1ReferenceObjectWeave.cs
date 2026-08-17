@@ -8,13 +8,13 @@ namespace Acacia.Weaver.Passes;
 public sealed partial class Tier1FieldWeavePass
 {
     private const string ReferenceAttachmentFullName =
-        "Acacia.Engine.ReferenceAttachment";
+        ManagedTypeNames.ReferenceAttachment;
     private const string ReferenceAttachmentFieldName =
         "<AcaciaReferenceAttachment>k__AcaciaWeaver";
     private const string ReferencePayloadWriterFullName =
-        "Acacia.Engine.AcaciaReferencePayloadWriter";
+        ManagedTypeNames.AcaciaReferencePayloadWriter;
     private const string ReferenceRuntimeFullName =
-        "Acacia.Engine.ScriptReferenceRuntime";
+        ManagedTypeNames.ScriptReferenceRuntime;
 
     private static List<ReferenceObjectWeavePlan> BuildReferenceObjectPlans(
         ModuleDefinition module,

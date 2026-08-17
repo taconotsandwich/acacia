@@ -12,7 +12,7 @@ route_group! {
             ("name", "string", true, "Asset name created under assets/graphs."),
         ],
         result: "object: { assetId, snapshot }",
-        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph"), crate::routes::RouteRequirement::EnginePackage("acacia-render")],
+        requirements: [crate::routes::RouteRequirement::EnginePackage("acacia-graph"), crate::routes::RouteRequirement::EnginePackage("acacia-rendering")],
         refresh: [crate::routes::RefreshTarget::Assets, crate::routes::RefreshTarget::Graph, crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::History],
         notes: ["The created file is authored Graph source, never a runtime asset."],
     }

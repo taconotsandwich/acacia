@@ -176,7 +176,10 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
             .join("../acacia-script-cs/tests/fixtures/ScriptTestAssembly");
         let assembly_list = fixture_dir.join("obj/acacia-runtime-test-metadata-assemblies.txt");
         let _ = std::fs::remove_file(&assembly_list);
-        let build = std::process::Command::new("dotnet")
+        let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk()
+            .expect("prepare pinned .NET SDK for managed reference fixture");
+        let build = dotnet
+            .command_in(&fixture_dir)
             .arg("build")
             .arg("-c")
             .arg("Release")
@@ -185,7 +188,6 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
                 "-p:AcaciaMetadataAssemblyList={}",
                 assembly_list.display()
             ))
-            .current_dir(&fixture_dir)
             .output()
             .expect("build ScriptTestAssembly fixture");
         assert!(
@@ -228,6 +230,9 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
 
         let scripts_dir = tempfile::tempdir().expect("create isolated managed scripts directory");
         let fixture_bin = fixture_dir.join("bin/Release/net10.0");
+        dotnet
+            .write_hostfxr_marker(&fixture_bin.join("ScriptTestAssembly.runtimeconfig.json"))
+            .expect("record pinned hostfxr for managed reference fixture");
         for entry in std::fs::read_dir(&fixture_bin).expect("read ScriptTestAssembly output") {
             let entry = entry.expect("read ScriptTestAssembly output entry");
             if entry
@@ -242,7 +247,7 @@ fn build_managed_reference_scripts() -> &'static tempfile::TempDir {
 
         let weaver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj");
-        let mut metadata_command = std::process::Command::new("dotnet");
+        let mut metadata_command = dotnet.command_in(&fixture_dir);
         metadata_command
             .arg("run")
             .arg("-c")

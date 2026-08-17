@@ -5,10 +5,10 @@ fn project_resolution_includes_core_and_transitive_dependencies() {
     assert!(!resolved.contains("acacia-editor"));
     assert!(resolved.contains("acacia-ui"));
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
-    assert!(!resolved.contains("acacia-render2d"));
-    assert!(!resolved.contains("acacia-render3d"));
+    assert!(!resolved.contains("acacia-rendering2d"));
+    assert!(!resolved.contains("acacia-rendering3d"));
 }
 
 #[test]
@@ -21,13 +21,13 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
         server_runtime_cargo_features_for_package("acacia-script-cs"),
         &["scripting"]
     );
-    assert!(server_runtime_cargo_features_for_package("acacia-render2d").is_empty());
+    assert!(server_runtime_cargo_features_for_package("acacia-rendering2d").is_empty());
     assert_eq!(
         server_runtime_cargo_features_for_package("acacia-tilemap"),
         &["internal-server-tilemap"]
     );
     assert_eq!(
-        server_runtime_cargo_features_for_package("acacia-terrain"),
+        server_runtime_cargo_features_for_package("acacia-terrain3d"),
         &["internal-server-terrain"]
     );
     assert_eq!(
@@ -44,10 +44,10 @@ fn dedicated_server_runtime_features_are_explicit_and_headless() {
     );
     for presentation in [
         "acacia-input",
-        "acacia-render",
-        "acacia-render2d",
-        "acacia-light2d",
-        "acacia-render3d",
+        "acacia-rendering",
+        "acacia-rendering2d",
+        "acacia-lighting2d",
+        "acacia-rendering3d",
         "acacia-ui",
         "acacia-audio",
         "acacia-video",
@@ -102,9 +102,9 @@ fn editor_build_resolution_does_not_inject_editor_host_package() {
     assert!(!resolved.contains("acacia-editor"));
     assert!(resolved.contains("acacia-ui"));
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
-    assert!(!resolved.contains("acacia-render2d"));
+    assert!(!resolved.contains("acacia-rendering2d"));
 }
 
 #[test]
@@ -138,8 +138,8 @@ fn rejects_required_package_in_enabled_list() {
 fn ui_is_general_and_does_not_require_2d_or_3d_rendering() {
     let spec = package_spec("acacia-ui").unwrap();
     assert_eq!(spec.requires, ["acacia-window"]);
-    assert!(!spec.requires.contains(&"acacia-render2d"));
-    assert!(!spec.requires.contains(&"acacia-render3d"));
+    assert!(!spec.requires.contains(&"acacia-rendering2d"));
+    assert!(!spec.requires.contains(&"acacia-rendering3d"));
 }
 
 #[test]
@@ -147,11 +147,11 @@ fn window_package_owns_continuous_hosting_without_ui() {
     let resolved = resolve_engine_packages(["acacia-window"]).unwrap();
     assert!(resolved.contains("acacia-core"));
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
     assert!(!resolved.contains("acacia-ui"));
-    assert!(!resolved.contains("acacia-render2d"));
-    assert!(!resolved.contains("acacia-render3d"));
+    assert!(!resolved.contains("acacia-rendering2d"));
+    assert!(!resolved.contains("acacia-rendering3d"));
 
     let window = package_spec("acacia-window").unwrap();
     assert_eq!(window.crates, ["acacia-window", "acacia-winit"]);
@@ -168,9 +168,9 @@ fn window_package_owns_continuous_hosting_without_ui() {
     assert!(ui_entries.contains(&"acacia-window".to_string()));
     assert!(!ui_entries.contains(&"internal-window".to_string()));
 
-    let render = resolve_engine_packages(["acacia-render"]).unwrap();
+    let render = resolve_engine_packages(["acacia-rendering"]).unwrap();
     assert!(!render.contains("acacia-window"));
-    let render_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-render");
+    let render_entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, "acacia-rendering");
     assert!(!render_entries.contains(&"internal-window".to_string()));
     assert!(!render_entries.contains(&"acacia-window".to_string()));
 }
@@ -188,20 +188,20 @@ fn bundled_profiles_do_not_list_required_packages() {
 
 #[test]
 fn tilemap_is_opt_in_and_depends_on_render2d() {
-    let resolved = resolve_engine_packages(["acacia-render2d"]).unwrap();
-    assert!(resolved.contains("acacia-render"));
-    assert!(resolved.contains("acacia-render2d"));
+    let resolved = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(resolved.contains("acacia-rendering2d"));
     assert!(!resolved.contains("acacia-tilemap"));
-    assert!(!resolved.contains("acacia-light2d"));
+    assert!(!resolved.contains("acacia-lighting2d"));
 
-    let shared_features = runtime_cargo_features_for_package("acacia-render");
-    assert!(shared_features.contains(&"acacia-render"));
-    let features = runtime_cargo_features_for_package("acacia-render2d");
-    assert_eq!(features, ["acacia-render2d"]);
+    let shared_features = runtime_cargo_features_for_package("acacia-rendering");
+    assert!(shared_features.contains(&"acacia-rendering"));
+    let features = runtime_cargo_features_for_package("acacia-rendering2d");
+    assert_eq!(features, ["acacia-rendering2d"]);
 
     let with_tilemap = resolve_engine_packages(["acacia-tilemap"]).unwrap();
-    assert!(with_tilemap.contains("acacia-render"));
-    assert!(with_tilemap.contains("acacia-render2d"));
+    assert!(with_tilemap.contains("acacia-rendering"));
+    assert!(with_tilemap.contains("acacia-rendering2d"));
     assert!(with_tilemap.contains("acacia-tilemap"));
     assert_eq!(
         runtime_cargo_features_for_package("acacia-tilemap"),
@@ -211,25 +211,25 @@ fn tilemap_is_opt_in_and_depends_on_render2d() {
 
 #[test]
 fn light2d_package_is_opt_in_and_depends_on_render2d() {
-    let resolved = resolve_engine_packages(["acacia-light2d"]).unwrap();
-    assert!(resolved.contains("acacia-render"));
-    assert!(resolved.contains("acacia-render2d"));
-    assert!(resolved.contains("acacia-light2d"));
+    let resolved = resolve_engine_packages(["acacia-lighting2d"]).unwrap();
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(resolved.contains("acacia-rendering2d"));
+    assert!(resolved.contains("acacia-lighting2d"));
     assert_eq!(
-        runtime_cargo_features_for_package("acacia-light2d"),
-        ["acacia-light2d"]
+        runtime_cargo_features_for_package("acacia-lighting2d"),
+        ["acacia-lighting2d"]
     );
 }
 
 #[test]
 fn render3d_package_depends_on_shared_rendering() {
-    let resolved = resolve_engine_packages(["acacia-render3d"]).unwrap();
-    assert!(resolved.contains("acacia-render"));
-    assert!(resolved.contains("acacia-render3d"));
-    assert!(runtime_cargo_features_for_package("acacia-render").contains(&"acacia-render"));
-    assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"acacia-render3d"));
+    let resolved = resolve_engine_packages(["acacia-rendering3d"]).unwrap();
+    assert!(resolved.contains("acacia-rendering"));
+    assert!(resolved.contains("acacia-rendering3d"));
+    assert!(runtime_cargo_features_for_package("acacia-rendering").contains(&"acacia-rendering"));
+    assert!(runtime_cargo_features_for_package("acacia-rendering3d").contains(&"acacia-rendering3d"));
 
-    let render3d = package_spec("acacia-render3d").unwrap();
+    let render3d = package_spec("acacia-rendering3d").unwrap();
     for tooling_crate in [
         "acacia-gltf",
         "acacia-fbx",
@@ -251,7 +251,7 @@ fn model_format_importers_are_independent_tooling_packages() {
     ] {
         let spec = package_spec(package).unwrap();
         assert_eq!(spec.domain, EnginePackageDomain::Tooling);
-        assert_eq!(spec.requires, ["acacia-render3d"]);
+        assert_eq!(spec.requires, ["acacia-rendering3d"]);
         assert_eq!(spec.crates, [owned_crate]);
         assert!(spec.runtime_features.is_empty());
         assert_eq!(spec.import_features, [package]);
@@ -261,15 +261,15 @@ fn model_format_importers_are_independent_tooling_packages() {
 
 #[test]
 fn editor_cargo_features_follow_resolved_package_set() {
-    let resolved = resolve_editor_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
+    let resolved = resolve_editor_engine_packages(["acacia-ui", "acacia-rendering2d"]).unwrap();
     let features = editor_cargo_features_for_packages(&resolved);
 
     assert!(features.contains(&"editor-package-acacia-input".to_string()));
-    assert!(features.contains(&"editor-package-acacia-render".to_string()));
-    assert!(features.contains(&"editor-package-acacia-render2d".to_string()));
+    assert!(features.contains(&"editor-package-acacia-rendering".to_string()));
+    assert!(features.contains(&"editor-package-acacia-rendering2d".to_string()));
     assert!(features.contains(&"editor-package-acacia-window".to_string()));
     assert!(features.contains(&"editor-package-acacia-ui".to_string()));
-    assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    assert!(!features.contains(&"editor-package-acacia-rendering3d".to_string()));
     assert!(!features.contains(&"editor-package-acacia-audio".to_string()));
 }
 
@@ -279,17 +279,17 @@ fn ui_package_stays_render_dimension_neutral_for_editor_builds() {
     let features = editor_cargo_features_for_packages(&resolved);
 
     assert!(resolved.contains("acacia-input"));
-    assert!(resolved.contains("acacia-render"));
+    assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
     assert!(resolved.contains("acacia-ui"));
-    assert!(!resolved.contains("acacia-render2d"));
-    assert!(!resolved.contains("acacia-render3d"));
+    assert!(!resolved.contains("acacia-rendering2d"));
+    assert!(!resolved.contains("acacia-rendering3d"));
     assert!(features.contains(&"editor-package-acacia-input".to_string()));
-    assert!(features.contains(&"editor-package-acacia-render".to_string()));
+    assert!(features.contains(&"editor-package-acacia-rendering".to_string()));
     assert!(features.contains(&"editor-package-acacia-window".to_string()));
     assert!(features.contains(&"editor-package-acacia-ui".to_string()));
-    assert!(!features.contains(&"editor-package-acacia-render2d".to_string()));
-    assert!(!features.contains(&"editor-package-acacia-render3d".to_string()));
+    assert!(!features.contains(&"editor-package-acacia-rendering2d".to_string()));
+    assert!(!features.contains(&"editor-package-acacia-rendering3d".to_string()));
 }
 
 #[test]

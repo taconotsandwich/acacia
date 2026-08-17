@@ -193,7 +193,7 @@ mod tests {
             &[
                 "acacia-core".to_string(),
                 "acacia-input".to_string(),
-                "acacia-render".to_string(),
+                "acacia-rendering".to_string(),
                 "acacia-ui".to_string(),
                 "acacia-window".to_string(),
             ]

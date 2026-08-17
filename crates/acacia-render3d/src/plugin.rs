@@ -3,7 +3,7 @@ use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
 use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
-use acacia_light3d::Light3DPlugin;
+use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
 use acacia_render::camera_source::CameraSourceProviders;
@@ -16,7 +16,7 @@ use crate::camera3d::{
 };
 use crate::camera_serde::register_camera_descriptor;
 use crate::camera_source3d::camera3d_sources_into;
-use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer};
+use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_buffer::{extract_instance_buffer_system, InstanceBuffer};
@@ -27,9 +27,9 @@ use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor,
     register_skinned_mesh_renderer_descriptor,
 };
-use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
+use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer3D};
 use crate::systems::{frustum_cull_system, sync_referenced_mesh_assets};
-use crate::visibility::VisibilityBitset;
+use crate::visibility::VisibilityBitset3D;
 
 struct MeshGpuEvictionTick {
     frame: u8,
@@ -50,9 +50,9 @@ impl Default for MeshGpuEvictionTick {
 }
 
 /// Plugin that installs the 3D render domain on top of the shared render core.
-pub struct Render3DPlugin;
+pub struct RenderPlugin3D;
 
-impl Plugin for Render3DPlugin {
+impl Plugin for RenderPlugin3D {
     fn build(&self, app: &mut App) {
         app.add_plugin(RenderCorePlugin);
         install_render3d_domain(app);
@@ -102,7 +102,7 @@ impl Plugin for Render3DPlugin {
 fn install_render3d_domain(app: &mut App) {
     // Lights are their own dimension crate; the 3D render stack installs the
     // lighting domain rather than restating its registrations.
-    app.add_plugin(Light3DPlugin);
+    app.add_plugin(LightPlugin3D);
 
     if app.world.get_resource::<CameraOverlayStack>().is_none() {
         app.add_resource(CameraOverlayStack::default());
@@ -119,22 +119,22 @@ fn install_render3d_domain(app: &mut App) {
     if app.world.get_resource::<InstanceBuffer>().is_none() {
         app.add_resource(InstanceBuffer::new());
     }
-    if app.world.get_resource::<VisibilityBitset>().is_none() {
-        app.add_resource(VisibilityBitset::new());
+    if app.world.get_resource::<VisibilityBitset3D>().is_none() {
+        app.add_resource(VisibilityBitset3D::new());
     }
     if app.world.get_resource::<LodConfig>().is_none() {
         app.add_resource(LodConfig::default());
     }
 
     app.world.register_component::<Camera3D>("Camera3D");
-    app.world.register_component::<MeshFilter>("MeshFilter3D");
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
     app.world
-        .register_component::<MeshRenderer>("MeshRenderer3D");
+        .register_component::<MeshRenderer3D>("MeshRenderer3D");
     app.world
-        .register_component::<BillboardRenderer>("BillboardRenderer3D");
+        .register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
-        .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
-    app.world.register_component::<Decal>("Decal3D");
+        .register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    app.world.register_component::<Decal>("Decal");
     app.world.register_component::<LodIndex>("LodIndex");
     app.world.register_component::<LodCrossfade>("LodCrossfade");
 
@@ -184,7 +184,7 @@ fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
-    meshes: Query<&MeshFilter>,
+    meshes: Query<&MeshFilter3D>,
 ) {
     let Some(mut tick) = tick else {
         return;
@@ -214,7 +214,7 @@ mod tests {
     use acacia_app::SettingsProvider;
     use acacia_core::AssetId;
     use acacia_ecs::transform3d::LocalTransform3D;
-    use acacia_light3d::{DirectionalLight, PointLight, SpotLight};
+    use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
     use acacia_node::{
@@ -230,7 +230,7 @@ mod tests {
     #[test]
     fn plugin_registers_render_graph() {
         let mut app = App::new();
-        app.add_plugin(Render3DPlugin);
+        app.add_plugin(RenderPlugin3D);
         let graph = app.world.resource::<RenderGraph>();
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
@@ -244,7 +244,7 @@ mod tests {
 
         app.world.resource::<RenderPipelineSettings>();
         app.world.resource::<CameraSourceProviders>();
-        assert!(app.world.get_resource::<VisibilityBitset>().is_none());
+        assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
         assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
         assert!(app
             .world
@@ -271,7 +271,7 @@ mod tests {
             let entity = app.world.spawn();
             app.world.insert(
                 entity,
-                MeshFilter {
+                MeshFilter3D {
                     mesh: Handle::<Mesh>::new(AssetId::new()),
                     lod_meshes: vec![
                         Handle::<Mesh>::new(AssetId::new()),
@@ -304,7 +304,7 @@ mod tests {
     fn plugin_node_components_save_and_load_with_stable_fields() {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
-        app.add_plugin(Render3DPlugin);
+        app.add_plugin(RenderPlugin3D);
 
         let mesh = AssetId::new();
         let material = AssetId::new();
@@ -316,14 +316,14 @@ mod tests {
         app.world.add_component(entity, Camera3D::default());
         app.world.add_component(
             entity,
-            MeshFilter {
+            MeshFilter3D {
                 mesh: Handle::<Mesh>::new(mesh),
                 lod_meshes: Vec::new(),
             },
         );
         app.world.add_component(
             entity,
-            MeshRenderer {
+            MeshRenderer3D {
                 material: MaterialId(material),
                 enabled: false,
                 sort_layer: 2,
@@ -343,7 +343,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            DirectionalLight {
+            DirectionalLight3D {
                 color: Vec3::new(1.0, 0.95, 0.9),
                 intensity: 2.0,
                 enabled: true,
@@ -351,7 +351,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            PointLight {
+            PointLight3D {
                 color: Vec3::new(0.2, 0.4, 1.0),
                 intensity: 500.0,
                 range: 12.0,
@@ -360,7 +360,7 @@ mod tests {
         );
         app.world.add_component(
             entity,
-            SpotLight {
+            SpotLight3D {
                 color: Vec3::new(0.8, 0.9, 1.0),
                 intensity: 700.0,
                 range: 20.0,
@@ -386,7 +386,7 @@ mod tests {
 
         let mut loaded_app = App::new();
         loaded_app.add_plugin(NodePlugin);
-        loaded_app.add_plugin(Render3DPlugin);
+        loaded_app.add_plugin(RenderPlugin3D);
         let loaded_registry = loaded_app
             .world
             .remove_resource::<NodeComponentRegistry>()
@@ -398,12 +398,12 @@ mod tests {
         assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
         let loaded_filter = loaded_app
             .world
-            .get_component::<MeshFilter>(loaded)
+            .get_component::<MeshFilter3D>(loaded)
             .expect("mesh filter should load");
         assert_eq!(loaded_filter.mesh.id(), mesh);
         let loaded_renderer = loaded_app
             .world
-            .get_component::<MeshRenderer>(loaded)
+            .get_component::<MeshRenderer3D>(loaded)
             .expect("mesh renderer should load");
         assert_eq!(loaded_renderer.material.0, material);
         assert!(!loaded_renderer.enabled);
@@ -416,15 +416,15 @@ mod tests {
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<DirectionalLight>(loaded)
+            .get_component::<DirectionalLight3D>(loaded)
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<PointLight>(loaded)
+            .get_component::<PointLight3D>(loaded)
             .is_some());
         assert!(loaded_app
             .world
-            .get_component::<SpotLight>(loaded)
+            .get_component::<SpotLight3D>(loaded)
             .is_some());
     }
 }

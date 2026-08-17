@@ -1,4 +1,4 @@
-//! Render-disabled viewport contract for editor builds without acacia-render.
+//! Render-disabled viewport contract for editor builds without acacia-rendering.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -62,7 +62,7 @@ impl ViewportRenderer {
 
     pub fn execute_command(&mut self, _input: &str) -> CommandResult {
         CommandResult::Error(
-            "viewport commands require the acacia-render editor package".to_string(),
+            "viewport commands require the acacia-rendering editor package".to_string(),
         )
     }
 
@@ -98,7 +98,7 @@ impl ViewportRenderer {
         if ui_snapshots.is_empty() {
             Ok(())
         } else {
-            Err("runtime UI snapshots require the acacia-render editor package".to_string())
+            Err("runtime UI snapshots require the acacia-rendering editor package".to_string())
         }
     }
 

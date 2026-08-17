@@ -1,11 +1,11 @@
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_ecs::GlobalTransform2D;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use acacia_render::ScreenSize;
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
 
-#[cfg(feature = "editor-package-acacia-render2d")]
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 use super::super::camera::{
     EDITOR_CAMERA_2D_FALLBACK_ZOOM, EDITOR_CAMERA_CLEAR_COLOR, ZOOM_SENSITIVITY,
 };
@@ -13,7 +13,7 @@ use super::super::ViewportRenderer;
 use crate::viewport_contract::ViewportViewMode;
 
 impl ViewportRenderer {
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn editor_2d_view_active(&self) -> bool {
         self.app
             .world
@@ -21,7 +21,7 @@ impl ViewportRenderer {
             .is_some_and(|camera| camera.enabled)
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn editor_2d_view_active(&self) -> bool {
         false
     }
@@ -30,7 +30,7 @@ impl ViewportRenderer {
         self.effective_view_mode() == ViewportViewMode::D2
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn pixels_per_unit(&self) -> f32 {
         self.app
             .world
@@ -42,7 +42,7 @@ impl ViewportRenderer {
             .max(f32::EPSILON)
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn seed_editor_camera_2d(&mut self) {
         if self.editor_camera_2d_world_height.is_some() {
             return;
@@ -60,10 +60,10 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn seed_editor_camera_2d(&mut self) {}
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn configure_editor_camera_2d(&mut self) {
         if !self.has_2d_editor_surface() {
             self.disable_editor_camera_2d();
@@ -103,10 +103,10 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn configure_editor_camera_2d(&mut self) {}
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn disable_editor_camera_2d(&mut self) {
         if let Some(camera) = self
             .app
@@ -117,10 +117,10 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn disable_editor_camera_2d(&mut self) {}
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn editor_2d_view_rect(&self) -> Option<acacia_render2d::Rect2> {
         let camera = self
             .app
@@ -150,7 +150,7 @@ impl ViewportRenderer {
         ))
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn pan_editor_camera_2d(&mut self, dx: f32, dy: f32) {
         let Some(rect) = self.editor_2d_view_rect() else {
             return;
@@ -160,12 +160,12 @@ impl ViewportRenderer {
         self.editor_camera_2d_position.y += dy * world_per_pixel;
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn pan_editor_camera_2d(&mut self, dx: f32, dy: f32) {
         let _ = (dx, dy);
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn zoom_editor_camera_2d(&mut self, delta: f32) {
         self.seed_editor_camera_2d();
         let factor = (-delta * ZOOM_SENSITIVITY).exp();
@@ -179,12 +179,12 @@ impl ViewportRenderer {
         self.editor_camera_2d_world_height = Some((current * factor).clamp(0.01, 100_000.0));
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn zoom_editor_camera_2d(&mut self, delta: f32) {
         let _ = delta;
     }
 
-    #[cfg(feature = "editor-package-acacia-render2d")]
+    #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(in crate::viewport) fn fly_editor_camera_2d(&mut self, dir: glam::Vec3, dt: f32) {
         if dir == glam::Vec3::ZERO {
             return;
@@ -202,7 +202,7 @@ impl ViewportRenderer {
         }
     }
 
-    #[cfg(not(feature = "editor-package-acacia-render2d"))]
+    #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
     pub(in crate::viewport) fn fly_editor_camera_2d(&mut self, dir: glam::Vec3, dt: f32) {
         let _ = (dir, dt);
     }

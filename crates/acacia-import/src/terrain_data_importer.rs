@@ -19,7 +19,7 @@ impl Importer for TerrainTileImporter {
         ImporterMetadata::new(
             "terrain-tile",
             TERRAIN_TILE_IMPORTER_ALGORITHM,
-            "acacia-terrain",
+            "acacia-terrain3d",
             ["terrain-tile"],
             ImportStage::Source,
         )

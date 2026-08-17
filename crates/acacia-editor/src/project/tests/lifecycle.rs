@@ -147,7 +147,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = [
   "acacia-input",
-  "acacia-render2d",
+  "acacia-rendering2d",
   "acacia-ui",
 ]
 "#,
@@ -156,8 +156,8 @@ enabled = [
 
     let defines = managed_package_defines_for_manifest(&manifest).unwrap();
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
-    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING"));
+    assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D"));
     assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
     assert_eq!(
         msbuild_property_arg("AcaciaEnginePackageDefines", &defines),
@@ -176,7 +176,7 @@ fn ensure_source_generator_dll_aborts_when_already_cancelled() {
     // rest of run_build_scripts_blocking follows.
     let handle = BuildCancelHandle::new();
     handle.cancel();
-    let result = ensure_source_generator_dll(&handle, &std::env::temp_dir());
+    let result = ensure_source_generator_dll(&handle);
     assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
 }
 
