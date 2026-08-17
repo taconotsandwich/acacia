@@ -5,10 +5,14 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
+default = ["submit-validation"]
 compute = []
 editor-backend = []
 metal = []
+submit-validation = [
+    "acacia-rhi-metal/submit-validation",
+    "acacia-rhi-wgpu?/submit-validation",
+]
 wgpu = ["dep:acacia-rhi-wgpu"]
 # W7: workspace-wide `server` feature gate. See
 # the design notes (ServerPlugins exclusion list).
@@ -23,18 +27,18 @@ thiserror.workspace = true
 pollster.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-acacia-rhi-metal = { path = "../acacia-rhi-metal" }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
+acacia-rhi-metal = { path = "../acacia-rhi-metal", default-features = false }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, optional = true }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu" }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", features = ["authoring"] }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, features = ["authoring"] }
 criterion.workspace = true
 serde_json.workspace = true
 

@@ -398,6 +398,7 @@ fn validate_feature_tree(tree: &str) -> Result<(), String> {
         "naga v",
         "feature \"dimension-3d\"",
         "feature \"runtime-codecs\"",
+        "feature \"submit-validation\"",
         "acacia-runtime feature \"async-loading\"",
         "acacia-loader feature \"async-loading\"",
         "feature \"gamepad\"",

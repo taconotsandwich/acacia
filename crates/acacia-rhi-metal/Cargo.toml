@@ -5,8 +5,9 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
+default = ["submit-validation"]
 authoring = []
+submit-validation = []
 
 [dependencies]
 acacia-rhi = { path = "../acacia-rhi" }

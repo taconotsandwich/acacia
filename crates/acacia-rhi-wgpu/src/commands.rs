@@ -1,9 +1,11 @@
 use std::sync::atomic::Ordering;
 
+#[cfg(feature = "submit-validation")]
+use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
-    collect_access_plan, BufferDataLayout, BufferTextureCopyView, FrameOperation,
-    OrderedSubmission, RhiError, RhiResult, SubmissionId, TextureCopyView, TransferCommand,
-    TransferPacket,
+    BufferDataLayout, BufferTextureCopyView, FrameOperation, GraphicsCapabilities,
+    OrderedSubmission, RhiError, RhiResult, SubmissionCatalog, SubmissionId, TextureCopyView,
+    TransferCommand, TransferPacket,
 };
 
 use crate::{
@@ -13,12 +15,26 @@ use crate::{
     passes::{encode_compute, encode_render},
 };
 
+fn validate_submission<'a>(
+    submission: &OrderedSubmission,
+    validation_context: impl FnOnce() -> (&'a GraphicsCapabilities, &'a dyn SubmissionCatalog),
+) -> RhiResult<()> {
+    #[cfg(feature = "submit-validation")]
+    {
+        let (capabilities, catalog) = validation_context();
+        submission.validate(capabilities, catalog)?;
+        // The discarded plan keeps the access walk honest until a backend consumes it.
+        collect_access_plan(submission, catalog)?;
+    }
+    #[cfg(not(feature = "submit-validation"))]
+    let _ = (submission, validation_context);
+    Ok(())
+}
+
 impl WgpuDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
-        submission.validate(&self.info.capabilities, self)?;
-        // The discarded plan keeps the access walk honest until a backend consumes it.
-        collect_access_plan(&submission, self)?;
+        validate_submission(&submission, || (&self.info.capabilities, self))?;
         let mut submissions = self.submissions.lock();
         let mut stream = EncoderStream::new(&self.device, &self.queue, submission.label.as_deref());
         for command_packet in submission.packets {
@@ -258,5 +274,34 @@ fn data_layout(value: BufferDataLayout) -> wgpu::TexelCopyBufferLayout {
         offset: value.offset,
         bytes_per_row: value.bytes_per_row,
         rows_per_image: value.rows_per_image,
+    }
+}
+
+#[cfg(all(test, not(feature = "submit-validation")))]
+mod tests {
+    use acacia_rhi::{
+        CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission,
+    };
+
+    use super::validate_submission;
+
+    #[test]
+    fn invalid_submission_reaches_wgpu_when_submit_validation_is_disabled() {
+        let submission = OrderedSubmission {
+            label: None,
+            packets: vec![CommandPacket {
+                label: None,
+                operations: vec![FrameOperation::Compute(ComputePassPacket {
+                    label: None,
+                    timestamp_writes: None,
+                    commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
+                })],
+            }],
+        };
+
+        validate_submission(&submission, || {
+            panic!("disabled submit validation requested wgpu resources")
+        })
+        .expect("a dispatch without a pipeline passes the disabled submit validator");
     }
 }

@@ -1,8 +1,9 @@
 use std::{collections::VecDeque, sync::Arc};
 
 use acacia_rhi::{
-    collect_access_plan, FrameOperation, OrderedSubmission, PollMode, RenderCommand, RhiError,
-    RhiResult, SubmissionId, SubmissionProgress,
+    collect_access_plan, validation::ValidationResolver, FrameOperation, GraphicsCapabilities,
+    OrderedSubmission, PollMode, RenderCommand, RhiError, RhiResult, SubmissionId,
+    SubmissionProgress,
 };
 use ash::vk;
 
@@ -69,7 +70,7 @@ pub(super) struct SubmissionState {
 impl VulkanDevice {
     pub(super) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         validate_supported(&submission)?;
-        submission.validate(&self.adapter().capabilities, self)?;
+        validate_submission(&submission, || (&self.adapter().capabilities, self))?;
         let plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
 
@@ -135,6 +136,20 @@ impl VulkanDevice {
             submission.retire();
         }
     }
+}
+
+fn validate_submission<'a>(
+    submission: &OrderedSubmission,
+    validation_context: impl FnOnce() -> (&'a GraphicsCapabilities, &'a dyn ValidationResolver),
+) -> RhiResult<()> {
+    #[cfg(feature = "submit-validation")]
+    {
+        let (capabilities, resolver) = validation_context();
+        submission.validate(capabilities, resolver)?;
+    }
+    #[cfg(not(feature = "submit-validation"))]
+    let _ = (submission, validation_context);
+    Ok(())
 }
 
 pub(super) fn validate_supported(submission: &OrderedSubmission) -> RhiResult<()> {
@@ -203,4 +218,33 @@ fn reap_completed(
         completed.retire();
     }
     Ok(())
+}
+
+#[cfg(all(test, not(feature = "submit-validation")))]
+mod tests {
+    use acacia_rhi::{
+        CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission,
+    };
+
+    use super::validate_submission;
+
+    #[test]
+    fn invalid_submission_reaches_vulkan_when_submit_validation_is_disabled() {
+        let submission = OrderedSubmission {
+            label: None,
+            packets: vec![CommandPacket {
+                label: None,
+                operations: vec![FrameOperation::Compute(ComputePassPacket {
+                    label: None,
+                    timestamp_writes: None,
+                    commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
+                })],
+            }],
+        };
+
+        validate_submission(&submission, || {
+            panic!("disabled submit validation requested Vulkan resources")
+        })
+        .expect("a dispatch without a pipeline passes the disabled submit validator");
+    }
 }

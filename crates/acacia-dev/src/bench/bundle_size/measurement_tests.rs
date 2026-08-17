@@ -156,6 +156,10 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(validate_feature_tree(&format!("{exact}ash v0.38.0\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}tokio v1.53.1\n")).is_err());
     assert!(validate_feature_tree(&format!(
+        "{exact}acacia-runtime feature \"submit-validation\"\n"
+    ))
+    .is_err());
+    assert!(validate_feature_tree(&format!(
         "{exact}acacia-runtime feature \"async-loading\"\n"
     ))
     .is_err());

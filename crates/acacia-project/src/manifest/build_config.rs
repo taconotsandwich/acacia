@@ -49,6 +49,8 @@ pub struct BuildFeaturesSection {
     pub gamepad: bool,
     /// Keep the asset/plugin hot-reload machinery compiled in. Default `true`.
     pub hot_reload: bool,
+    /// Validate every RHI submission before sending it to the backend. Default `true`.
+    pub submit_validation: bool,
     /// Compile-time ceiling for `tracing` call sites. Default `"trace"`
     /// (every level stays compiled, matching current behavior; the runtime
     /// filter still defaults to `info`).
@@ -62,6 +64,7 @@ impl Default for BuildFeaturesSection {
             runtime_codecs: true,
             gamepad: true,
             hot_reload: true,
+            submit_validation: true,
             tracing_level: TracingLevel::default(),
         }
     }
@@ -423,6 +426,7 @@ pack_compression = "lz4"
         assert!(features.runtime_codecs);
         assert!(features.gamepad);
         assert!(features.hot_reload);
+        assert!(features.submit_validation);
         assert_eq!(features.tracing_level, TracingLevel::Trace);
         assert_eq!(features, BuildFeaturesSection::default());
     }
@@ -435,6 +439,7 @@ async_loading = false
 runtime_codecs = false
 gamepad = false
 hot_reload = false
+submit_validation = false
 tracing_level = "warn"
 "#,
         )
@@ -443,6 +448,7 @@ tracing_level = "warn"
         assert!(!features.runtime_codecs);
         assert!(!features.gamepad);
         assert!(!features.hot_reload);
+        assert!(!features.submit_validation);
         assert_eq!(features.tracing_level, TracingLevel::Warn);
     }
 

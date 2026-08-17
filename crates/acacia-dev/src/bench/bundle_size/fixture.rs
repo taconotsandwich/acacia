@@ -76,6 +76,10 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
     features.insert("gamepad".to_string(), toml::Value::Boolean(false));
     features.insert("hot_reload".to_string(), toml::Value::Boolean(false));
     features.insert(
+        "submit_validation".to_string(),
+        toml::Value::Boolean(false),
+    );
+    features.insert(
         "tracing_level".to_string(),
         toml::Value::String("off".to_string()),
     );
@@ -301,6 +305,7 @@ Priority = 0
         assert_eq!(features["runtime_codecs"].as_bool(), Some(false));
         assert_eq!(features["gamepad"].as_bool(), Some(false));
         assert_eq!(features["hot_reload"].as_bool(), Some(false));
+        assert_eq!(features["submit_validation"].as_bool(), Some(false));
         assert_eq!(features["tracing_level"].as_str(), Some("off"));
         assert_eq!(
             manifest["native_plugins"][PLUGIN_KEY]["path"].as_str(),

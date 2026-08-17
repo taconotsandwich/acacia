@@ -360,10 +360,9 @@ pub(super) fn runtime_cargo_features_for_build(
 /// `acacia-runtime` for a game (the engine workspace graph and the generated
 /// embedded-host workspace).
 ///
-/// The knobs only trim release builds: dev builds always carry the full
-/// default surface so a dev game behaves like an ordinary cargo build, and
-/// the default knob values re-add every feature, keeping an unconfigured
-/// release build byte-identical to the pre-knob baseline.
+/// Size-only knobs trim release builds while capabilities that projects may
+/// disable in either profile follow their knob directly. The default values
+/// re-add every feature, keeping an unconfigured build on the full surface.
 pub(super) fn build_features_cargo_features(
     features: &BuildFeaturesSection,
     profile: BuildProfile,
@@ -372,6 +371,9 @@ pub(super) fn build_features_cargo_features(
     let mut list = Vec::new();
     if features.async_loading {
         list.push("async-loading".to_string());
+    }
+    if features.submit_validation {
+        list.push("submit-validation".to_string());
     }
     if !release || features.runtime_codecs {
         // Weak forward to acacia-image: a no-op for graphs (headless server)

@@ -1,5 +1,8 @@
+#[cfg(feature = "submit-validation")]
+use acacia_rhi::collect_access_plan;
 use acacia_rhi::{
-    collect_access_plan, FrameOperation, OrderedSubmission, RhiError, RhiResult, SubmissionId,
+    FrameOperation, GraphicsCapabilities, OrderedSubmission, RhiError, RhiResult,
+    SubmissionCatalog, SubmissionId,
 };
 use objc2_foundation::NSString;
 use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
@@ -9,13 +12,27 @@ use super::{
     resources::NativeBuffer,
 };
 
+fn validate_submission<'a>(
+    submission: &OrderedSubmission,
+    validation_context: impl FnOnce() -> (&'a GraphicsCapabilities, &'a dyn SubmissionCatalog),
+) -> RhiResult<()> {
+    #[cfg(feature = "submit-validation")]
+    {
+        let (capabilities, catalog) = validation_context();
+        submission.validate(capabilities, catalog)?;
+        // The discarded plan keeps the access walk honest until a backend consumes it.
+        collect_access_plan(submission, catalog)?;
+    }
+    #[cfg(not(feature = "submit-validation"))]
+    let _ = (submission, validation_context);
+    Ok(())
+}
+
 impl MetalDevice {
     pub(crate) fn submit_impl(&self, submission: OrderedSubmission) -> RhiResult<SubmissionId> {
         self.check_lost()?;
         self.reap_completed()?;
-        submission.validate(&self.info.capabilities, self)?;
-        // The discarded plan keeps the access walk honest until a backend consumes it.
-        collect_access_plan(&submission, self)?;
+        validate_submission(&submission, || (&self.info.capabilities, self))?;
         let command_buffer = self
             .queue
             .commandBuffer()
@@ -59,5 +76,34 @@ impl MetalDevice {
             id
         };
         Ok(id)
+    }
+}
+
+#[cfg(all(test, not(feature = "submit-validation")))]
+mod tests {
+    use acacia_rhi::{
+        CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission,
+    };
+
+    use super::validate_submission;
+
+    #[test]
+    fn invalid_submission_reaches_metal_when_submit_validation_is_disabled() {
+        let submission = OrderedSubmission {
+            label: None,
+            packets: vec![CommandPacket {
+                label: None,
+                operations: vec![FrameOperation::Compute(ComputePassPacket {
+                    label: None,
+                    timestamp_writes: None,
+                    commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
+                })],
+            }],
+        };
+
+        validate_submission(&submission, || {
+            panic!("disabled submit validation requested Metal resources")
+        })
+        .expect("a dispatch without a pipeline passes the disabled submit validator");
     }
 }

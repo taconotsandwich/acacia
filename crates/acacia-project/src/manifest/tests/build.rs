@@ -20,6 +20,7 @@ pack_compression = "lz4"
 [build.features]
 async_loading = false
 gamepad = false
+submit_validation = false
 tracing_level = "info"
 "#;
     let manifest = parse_test_manifest(toml);
@@ -36,6 +37,7 @@ tracing_level = "info"
     assert!(manifest.build.features.runtime_codecs);
     assert!(!manifest.build.features.gamepad);
     assert!(manifest.build.features.hot_reload);
+    assert!(!manifest.build.features.submit_validation);
     assert_eq!(manifest.build.features.tracing_level, TracingLevel::Info);
 }
 

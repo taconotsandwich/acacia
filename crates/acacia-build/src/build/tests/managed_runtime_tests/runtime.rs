@@ -74,6 +74,7 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
     let features = BuildFeaturesSection::default();
     let release = vec![
         "async-loading".to_string(),
+        "submit-validation".to_string(),
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
     ];
@@ -103,6 +104,23 @@ fn async_loading_knob_controls_the_runtime_in_every_profile() {
         assert!(!build_features_cargo_features(&disabled, profile)
             .iter()
             .any(|feature| feature == "async-loading"));
+    }
+}
+
+#[test]
+fn submit_validation_knob_controls_the_runtime_in_every_profile() {
+    let enabled = BuildFeaturesSection::default();
+    let disabled = BuildFeaturesSection {
+        submit_validation: false,
+        ..BuildFeaturesSection::default()
+    };
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        assert!(build_features_cargo_features(&enabled, profile)
+            .iter()
+            .any(|feature| feature == "submit-validation"));
+        assert!(!build_features_cargo_features(&disabled, profile)
+            .iter()
+            .any(|feature| feature == "submit-validation"));
     }
 }
 
