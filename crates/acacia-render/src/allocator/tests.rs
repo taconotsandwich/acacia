@@ -1,5 +1,6 @@
 use super::*;
 use crate::graph::RenderGraph;
+use crate::target_settings::RenderTargetSettings;
 use acacia_gpu::TextureHandle;
 
 #[test]
@@ -37,6 +38,89 @@ fn viewport_relative_allocation() {
 
     let color_id = graph.resource_names["color"];
     assert!(allocs.texture_handle(color_id).is_some());
+    allocs.release_all(&mut pool, &mut buffer_pool);
+}
+
+#[test]
+fn render_scale_scales_viewport_relative_allocation_but_not_imported_output() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let mut pool = TexturePool::new();
+    let mut buffer_pool = BufferPool::new();
+    let settings = RenderTargetSettings {
+        render_scale: 0.5,
+        ..Default::default()
+    };
+    let native_width = 320;
+    let native_height = 180;
+    let swapchain = textures.create(
+        &gpu,
+        &TextureDescriptor {
+            label: "swapchain",
+            size: acacia_gpu::Extent3d {
+                width: native_width,
+                height: native_height,
+                depth_or_array_layers: 1,
+            },
+            format: acacia_gpu::TextureFormat::Rgba8Unorm,
+            usage: acacia_gpu::TextureUsages::RENDER_ATTACHMENT
+                | acacia_gpu::TextureUsages::TEXTURE_BINDING,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: acacia_gpu::TextureDimension::D2,
+        },
+    );
+
+    let mut graph = RenderGraph::new(native_width, native_height);
+    graph.set_native_output_rect(0, 0, native_width, native_height);
+    let (render_width, render_height) = settings.scaled_extent(native_width, native_height);
+    graph.set_viewport(render_width, render_height);
+    graph.add_pass("scene", |b| {
+        b.write_color("hdr", acacia_gpu::TextureFormat::Rgba16Float);
+    });
+    graph.import_texture("swapchain", swapchain);
+    graph.add_pass("composite", |b| {
+        b.read("hdr");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+
+    let compiled = graph.compile().unwrap();
+    let hdr_id = graph.resource_names["hdr"];
+    let swapchain_id = graph.resource_names["swapchain"];
+    assert!(compiled.resource_lifetimes.contains_key(&hdr_id));
+    assert!(compiled.resource_lifetimes.contains_key(&swapchain_id));
+
+    let allocs = ResourceAllocations::allocate(
+        &compiled,
+        &graph,
+        &mut pool,
+        &mut buffer_pool,
+        &mut textures,
+        &mut buffers,
+        &gpu,
+    )
+    .unwrap();
+    let hdr = allocs.texture_handle(hdr_id).unwrap();
+    let allocated_hdr_size = textures.size(hdr).unwrap();
+    let allocated_swapchain_size = textures.size(swapchain).unwrap();
+
+    assert_eq!(
+        (allocated_hdr_size.width, allocated_hdr_size.height),
+        (160, 90)
+    );
+    assert_eq!(
+        (
+            allocated_swapchain_size.width,
+            allocated_swapchain_size.height
+        ),
+        (native_width, native_height)
+    );
+    assert_eq!(allocs.texture_handle(swapchain_id), Some(swapchain));
+
     allocs.release_all(&mut pool, &mut buffer_pool);
 }
 

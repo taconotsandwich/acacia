@@ -82,8 +82,7 @@ impl RenderPipelineFrame<'_> {
         let viewport = output
             .viewport
             .pixel_rect(output_width.max(1), output_height.max(1));
-        self.graph
-            .set_viewport_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+        configure_graph_extents(self.graph, viewport, self.target_settings);
         self.graph
             .set_sample_count(self.target_settings.sample_count());
         let color_clear = if viewport_covers_target(viewport, output_width, output_height) {
@@ -120,6 +119,17 @@ impl RenderPipelineFrame<'_> {
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
     }
+}
+
+fn configure_graph_extents(
+    graph: &mut RenderGraph,
+    viewport: crate::camera::CameraViewportPixels,
+    target_settings: &RenderTargetSettings,
+) {
+    graph.set_native_output_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+    let (render_width, render_height) =
+        target_settings.scaled_extent(viewport.width, viewport.height);
+    graph.set_viewport_rect(viewport.x, viewport.y, render_width, render_height);
 }
 
 pub fn drive_render_pipeline(
@@ -348,6 +358,32 @@ mod tests {
         }
         .pixel_rect(1920, 1080);
         assert!(!viewport_covers_target(viewport, 1920, 1080));
+    }
+
+    #[test]
+    fn half_render_scale_sets_scaled_graph_extent_and_native_output_rect() {
+        let mut graph = RenderGraph::new(1, 1);
+        let viewport = CameraViewport::FULL.pixel_rect(1920, 1080);
+        let settings = RenderTargetSettings {
+            render_scale: 0.5,
+            ..Default::default()
+        };
+
+        configure_graph_extents(&mut graph, viewport, &settings);
+
+        assert_eq!(graph.viewport_rect(), (0, 0, 960, 540));
+        assert_eq!(graph.native_output_rect(), (0, 0, 1920, 1080));
+    }
+
+    #[test]
+    fn unit_render_scale_leaves_both_graph_extents_native() {
+        let mut graph = RenderGraph::new(1, 1);
+        let viewport = CameraViewport::FULL.pixel_rect(1920, 1080);
+
+        configure_graph_extents(&mut graph, viewport, &RenderTargetSettings::default());
+
+        assert_eq!(graph.viewport_rect(), (0, 0, 1920, 1080));
+        assert_eq!(graph.native_output_rect(), (0, 0, 1920, 1080));
     }
 
     #[test]

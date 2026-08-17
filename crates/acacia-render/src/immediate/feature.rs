@@ -118,7 +118,7 @@ impl RenderFeature for ImmediateOverlayFeature {
             return;
         }
         let batch = batch.clone();
-        let viewport = graph.viewport_rect();
+        let viewport = graph.native_output_rect();
 
         graph.add_pass("immediate_overlay", |builder| {
             builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
