@@ -10,7 +10,7 @@ use acacia_loader::{GraphicsManifest, GraphicsPreference, RuntimeManifest, Softw
 use acacia_navigation_core::NavigationConfig;
 use acacia_physics2d::PhysicsConfig2D;
 use acacia_physics3d::PhysicsConfig3D;
-use acacia_project::manifest::{load_persistence_settings, load_rendering_2d_settings};
+use acacia_project::manifest::load_persistence_settings;
 use acacia_render::camera_source::CameraSourceKind;
 use acacia_render::config::{
     authored_feature_required_package, compile_authored_renderer, PipelineConfig,
@@ -31,7 +31,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
         .map(packed_node_path_for_startup_world)
         .transpose()?;
     let persistence = load_persistence_settings(&ctx.project_dir)?;
-    let rendering_2d = load_rendering_2d_settings(&ctx.project_dir)?;
     let persistence_encryption = persistence
         .encryption
         .parse::<acacia_storage::PersistenceEncryption>()
@@ -69,8 +68,6 @@ pub(super) fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliE
                 ctx.manifest.graphics.software_adapter.as_str(),
             )?,
         },
-        isometric_angle: rendering_2d.isometric_angle,
-        y_sort_scale: rendering_2d.y_sort_scale,
         max_save_slots: persistence.max_save_slots,
         persistence_encryption: persistence_encryption.as_str().to_string(),
         persistence_integrity: persistence_integrity.as_str().to_string(),
@@ -231,16 +228,15 @@ fn runtime_manifest_engine_packages(ctx: &BuildContext) -> Vec<String> {
 }
 
 /// Authored settings files the build pipeline itself consumes rather than
-/// staging for the runtime: `persistence` and `rendering_2d` bake into
-/// `runtime.bin` fields, and `sort_layers` and `tags` bake into asset and world
-/// data at import. None of them has a runtime `SettingsProvider`, and the
+/// staging for the runtime: `persistence` bakes into `runtime.bin`, and
+/// `sort_layers` and `tags` bake into asset and world data at import. None of
+/// them has a runtime `SettingsProvider`, and the
 /// player's settings loader rejects any staged key without a provider, so
 /// staging them would fail every boot. Provider-owned keys whose registering
 /// package may be compiled out of the player are gated separately by
 /// [`PROVIDER_OWNED_SETTINGS`].
 const AUTHORING_CONSUMED_SETTINGS: &[(SettingsScope, &str)] = &[
     (SettingsScope::Player, "persistence.acaciadata"),
-    (SettingsScope::Project, "rendering_2d.acaciadata"),
     (SettingsScope::Project, "sort_layers.acaciadata"),
     (SettingsScope::Project, "tags.acaciadata"),
 ];

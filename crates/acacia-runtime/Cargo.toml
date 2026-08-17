@@ -484,5 +484,6 @@ web-sys = { workspace = true, features = [
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
 acacia-node = { path = "../acacia-node", features = ["authoring"] }
+acacia-render = { path = "../acacia-render", features = ["authoring"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 tempfile.workspace = true

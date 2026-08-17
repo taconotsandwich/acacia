@@ -40,6 +40,28 @@ where
     if rendering_path.is_some_and(|path| !(0..=2).contains(&path)) {
         return Err("renderer rendering_path must be 0, 1, or 2".to_string());
     }
+    let (y_sort_scale, isometric_angle) = if context == RendererContext::Renderer2D {
+        (
+            Some(renderer_number(renderer, "y_sort_scale", 1.0)?),
+            Some(renderer_number(renderer, "isometric_angle", 45.0)?),
+        )
+    } else {
+        (None, None)
+    };
+    if let Some(scale) = y_sort_scale {
+        if !scale.is_finite() || scale <= 0.0 {
+            return Err(format!(
+                "renderer y_sort_scale must be finite and greater than zero; got {scale}"
+            ));
+        }
+    }
+    if let Some(angle) = isometric_angle {
+        if !angle.is_finite() || !(0.0..=90.0).contains(&angle) {
+            return Err(format!(
+                "renderer isometric_angle must be finite and within [0, 90] degrees; got {angle}"
+            ));
+        }
+    }
 
     let feature_refs = feature_references(renderer)?;
     let mut seen_refs = HashSet::new();
@@ -97,6 +119,8 @@ where
     let config = PipelineConfig {
         asset_type: Some(asset_type.to_string()),
         rendering_path,
+        y_sort_scale,
+        isometric_angle,
         features: compiled
             .into_iter()
             .map(|(_, _, feature)| feature)
@@ -166,6 +190,7 @@ fn reject_unknown_renderer_fields(
 ) -> Result<(), String> {
     const SHARED: &[&str] = &["type", "feature_assets"];
     const RENDERER_3D_ONLY: &[&str] = &["rendering_path"];
+    const RENDERER_2D_ONLY: &[&str] = &["y_sort_scale", "isometric_angle"];
 
     for key in renderer.keys() {
         if SHARED.contains(&key.as_str()) {
@@ -179,6 +204,14 @@ fn reject_unknown_renderer_fields(
                 "renderer field \"rendering_path\" is only valid on AcaciaRendererAsset3D"
                     .to_string(),
             );
+        }
+        if RENDERER_2D_ONLY.contains(&key.as_str()) {
+            if context == RendererContext::Renderer2D {
+                continue;
+            }
+            return Err(format!(
+                "renderer field \"{key}\" is only valid on AcaciaRendererAsset2D"
+            ));
         }
         return Err(format!("renderer asset has unknown field \"{key}\""));
     }
@@ -252,6 +285,8 @@ feature_assets = ["render", "overlay"]
         .unwrap();
 
         assert_eq!(config.asset_type.as_deref(), Some("AcaciaRendererAsset2D"));
+        assert_eq!(config.y_sort_scale, Some(1.0));
+        assert_eq!(config.isometric_angle, Some(45.0));
         assert_eq!(config.features[0].id, "acacia::render2d");
         assert_eq!(config.features[1].id, "acacia::ui_overlay");
     }
@@ -298,6 +333,23 @@ type = "AcaciaRendererAsset2D"
         let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
 
         assert_eq!(config.rendering_path, None);
+        assert_eq!(config.y_sort_scale, Some(1.0));
+        assert_eq!(config.isometric_angle, Some(45.0));
+    }
+
+    #[test]
+    fn compiles_2d_renderer_with_sort_settings() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset2D"
+y_sort_scale = 100.0
+isometric_angle = 30.0
+"#,
+        );
+        let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
+
+        assert_eq!(config.y_sort_scale, Some(100.0));
+        assert_eq!(config.isometric_angle, Some(30.0));
     }
 
     #[test]
@@ -311,6 +363,57 @@ rendering_path = 2
         let config = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap();
 
         assert_eq!(config.rendering_path, Some(2));
+        assert_eq!(config.y_sort_scale, None);
+        assert_eq!(config.isometric_angle, None);
+    }
+
+    #[test]
+    fn rejects_2d_sort_field_on_3d_renderer() {
+        let renderer = table(
+            r#"
+type = "AcaciaRendererAsset3D"
+y_sort_scale = 2.0
+"#,
+        );
+        let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+
+        assert_eq!(
+            error,
+            "renderer field \"y_sort_scale\" is only valid on AcaciaRendererAsset2D"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_2d_sort_settings_with_exact_errors() {
+        for (field, value, expected) in [
+            (
+                "y_sort_scale",
+                Value::Float(0.0),
+                "renderer y_sort_scale must be finite and greater than zero; got 0",
+            ),
+            (
+                "y_sort_scale",
+                Value::Float(f64::NAN),
+                "renderer y_sort_scale must be finite and greater than zero; got NaN",
+            ),
+            (
+                "isometric_angle",
+                Value::Float(-1.0),
+                "renderer isometric_angle must be finite and within [0, 90] degrees; got -1",
+            ),
+            (
+                "isometric_angle",
+                Value::Float(f64::INFINITY),
+                "renderer isometric_angle must be finite and within [0, 90] degrees; got inf",
+            ),
+        ] {
+            let mut renderer = table("type = \"AcaciaRendererAsset2D\"");
+            renderer.insert(field.to_string(), value);
+
+            let error = compile_authored_renderer(&renderer, |_| unreachable!()).unwrap_err();
+
+            assert_eq!(error, expected);
+        }
     }
 
     #[test]

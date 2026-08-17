@@ -132,8 +132,8 @@ pub use renderer::{
 };
 #[cfg(feature = "render")]
 pub use sort::{
-    IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
-    YSortScale,
+    apply_sort_settings, IsometricProjection, IsometricSort, ParallaxLayer, SortLayers,
+    UnknownSortLayer, YSort, YSortScale,
 };
 #[cfg(feature = "render")]
 pub use sort_key::{

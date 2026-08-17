@@ -544,6 +544,8 @@ mod tests {
         let config = PipelineConfig {
             asset_type: Some("AcaciaRendererAsset3D".to_string()),
             rendering_path: None,
+            y_sort_scale: None,
+            isometric_angle: None,
             features: vec![FeatureConfig {
                 id: "acacia::bloom".to_string(),
                 enabled: true,

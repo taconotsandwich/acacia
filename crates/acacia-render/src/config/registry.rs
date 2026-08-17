@@ -152,6 +152,8 @@ mod tests {
         PipelineConfig {
             asset_type: None,
             rendering_path: None,
+            y_sort_scale: None,
+            isometric_angle: None,
             features,
         }
     }

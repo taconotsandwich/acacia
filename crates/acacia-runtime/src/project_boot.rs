@@ -258,8 +258,6 @@ pub(crate) fn encode_minimal_runtime_manifest() -> Vec<u8> {
             device_preference: GraphicsPreference::Auto,
             software_adapter: SoftwareAdapterPolicy::Forbid,
         },
-        isometric_angle: None,
-        y_sort_scale: None,
         max_save_slots: 10,
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),

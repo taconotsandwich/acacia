@@ -68,18 +68,6 @@ pub(crate) struct RuntimeConfig {
     /// populated by the CLI. Native builds continue scanning settings/project/.
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) project_settings: Vec<String>,
-    /// Project-configured iso projection angle in degrees, sourced from
-    /// `settings/project/rendering_2d.acaciadata`'s `isometric_angle`. The runtime installs
-    /// `IsometricProjection::from_angle_degrees(angle)` before `SpritePlugin`
-    /// runs when the `acacia-rendering2d` package is enabled.
-    #[cfg_attr(not(feature = "acacia-rendering2d"), allow(dead_code))]
-    pub(crate) isometric_angle: Option<f32>,
-    /// Project-configured YSort/IsometricSort depth scale, sourced from
-    /// `settings/project/rendering_2d.acaciadata`'s `y_sort_scale`. The runtime installs
-    /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
-    /// package is enabled.
-    #[cfg_attr(not(feature = "acacia-rendering2d"), allow(dead_code))]
-    pub(crate) y_sort_scale: Option<f32>,
     #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
     pub(crate) max_save_slots: u32,
     #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
@@ -131,8 +119,6 @@ impl Default for RuntimeConfig {
             startup_node_bin: None,
             engine_packages: vec!["acacia-core".to_string()],
             project_settings: Vec::new(),
-            isometric_angle: None,
-            y_sort_scale: None,
             max_save_slots: default_max_save_slots(),
             persistence_encryption: default_persistence_encryption(),
             persistence_integrity: default_persistence_integrity(),
@@ -230,8 +216,6 @@ impl RuntimeConfig {
             engine_packages: manifest.engine_packages,
             project_settings: manifest.project_settings,
             graphics: RuntimeGraphicsConfig::from_manifest(manifest.graphics),
-            isometric_angle: manifest.isometric_angle,
-            y_sort_scale: manifest.y_sort_scale,
             max_save_slots: manifest.max_save_slots,
             persistence_encryption: manifest.persistence_encryption,
             persistence_integrity: manifest.persistence_integrity,

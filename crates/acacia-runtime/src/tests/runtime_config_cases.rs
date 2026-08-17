@@ -60,8 +60,6 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
             device_preference: acacia_loader::GraphicsPreference::Auto,
             software_adapter: acacia_loader::SoftwareAdapterPolicy::Forbid,
         },
-        isometric_angle: None,
-        y_sort_scale: None,
         max_save_slots: 10,
         persistence_encryption: "none".to_string(),
         persistence_integrity: "none".to_string(),
@@ -81,7 +79,6 @@ fn runtime_config_load_maps_binary_manifest_fields() {
     manifest.engine_packages = vec!["acacia-core".to_string()];
     manifest.graphics.device_preference = acacia_loader::GraphicsPreference::Efficiency;
     manifest.graphics.software_adapter = acacia_loader::SoftwareAdapterPolicy::Require;
-    manifest.isometric_angle = Some(30.0);
     manifest.embedded_native_plugins = vec!["physics".to_string()];
     manifest.native_plugins = vec![("audio".to_string(), "plugins/audio.dylib".to_string())];
     std::fs::write(
@@ -100,7 +97,6 @@ fn runtime_config_load_maps_binary_manifest_fields() {
         config.graphics.software_adapter,
         acacia_loader::SoftwareAdapterPolicy::Require
     );
-    assert_eq!(config.isometric_angle, Some(30.0));
     assert_eq!(config.embedded_native_plugins, vec!["physics".to_string()]);
     assert_eq!(
         config.native_plugins.get("audio").map(String::as_str),

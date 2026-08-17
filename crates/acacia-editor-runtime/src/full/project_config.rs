@@ -9,9 +9,7 @@ use acacia_gpu::GpuPlugin;
 use acacia_paths::AcaciaPaths;
 #[cfg(feature = "editor-package-acacia-physics3d")]
 use acacia_physics3d_rapier::PhysicsPlugin3D;
-use acacia_project::manifest::{
-    load_persistence_settings, load_rendering_2d_settings, ManifestError, ProjectManifest,
-};
+use acacia_project::manifest::{load_persistence_settings, ManifestError, ProjectManifest};
 #[cfg(feature = "editor-package-acacia-rendering")]
 use acacia_project::manifest::{GraphicsDevicePreference, GraphicsSoftwareAdapterPolicy};
 use acacia_project::native_plugins::ResolvedNativePlugin;
@@ -124,16 +122,6 @@ pub(super) fn apply_engine_packages(_app: &mut App, project_root: &Path) -> Resu
     }
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     if packages.contains("acacia-rendering2d") {
-        let rendering_2d = load_rendering_2d_settings(project_root).map_err(|err| {
-            PlayError::backend(format!(
-                "failed to load 2D rendering settings for play mode: {err}"
-            ))
-        })?;
-        if let Some(angle) = rendering_2d.isometric_angle {
-            _app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
-                angle,
-            ));
-        }
         _app.add_plugin(acacia_render2d::SpritePlugin);
         _app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     }

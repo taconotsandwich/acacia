@@ -96,34 +96,6 @@ impl SortLayersConfig {
     }
 }
 
-/// `settings/project/rendering_2d.acaciadata`. Project-wide 2D rendering knobs.
-#[derive(Debug, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RenderingConfig2D {
-    /// When set, the projection axis used by `IsometricSort` becomes
-    /// `(cos(angle), sin(angle))` with `angle` in degrees. When unset, the
-    /// renderer falls back to the default `x + y` formula
-    /// (`axis = (1, 1)`).
-    pub isometric_angle: Option<f32>,
-    /// When set, scales the world-space depth of `YSort`/`IsometricSort`
-    /// entities before the renderer quantizes it to an `i16` draw order.
-    /// Raise it when meaningful depth differences are smaller than one
-    /// world unit (e.g. `100.0` for 100-pixels-per-unit maps). When unset,
-    /// the renderer uses `1.0`.
-    pub y_sort_scale: Option<f32>,
-}
-
-impl RenderingConfig2D {
-    /// Compute the projection axis. Returns `None` when no override is
-    /// configured, signalling "use the default `x + y` formula".
-    pub fn isometric_axis(&self) -> Option<[f32; 2]> {
-        self.isometric_angle.map(|deg| {
-            let rad = deg.to_radians();
-            [rad.cos(), rad.sin()]
-        })
-    }
-}
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NativePluginDep {
@@ -360,10 +332,6 @@ where
 
 pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSection, ManifestError> {
     load_settings_file(project_dir, "settings/player/persistence.acaciadata")
-}
-
-pub fn load_rendering_2d_settings(project_dir: &Path) -> Result<RenderingConfig2D, ManifestError> {
-    load_settings_file(project_dir, "settings/project/rendering_2d.acaciadata")
 }
 
 pub fn load_sort_layers_settings(project_dir: &Path) -> Result<SortLayersConfig, ManifestError> {

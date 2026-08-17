@@ -62,7 +62,6 @@ pub(super) fn create_startup_renderers(
             &mut play_renderer,
             "game view",
         );
-        #[cfg(feature = "editor-package-acacia-rendering3d")]
         apply_project_renderer_to_game_view(window, session, floating_windows, &mut play_renderer);
         configure_project_assets_for_renderer(
             window,
@@ -168,7 +167,6 @@ fn configure_project_assets_for_renderer(
 /// authored renderer and merge it into the game-view renderer once per project
 /// load. Compile or merge failures land in the game-view console rather than
 /// failing the editor, and an unauthored project changes nothing.
-#[cfg(feature = "editor-package-acacia-rendering3d")]
 fn apply_project_renderer_to_game_view(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,

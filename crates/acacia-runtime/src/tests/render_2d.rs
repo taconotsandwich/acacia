@@ -2,18 +2,36 @@
 use super::*;
 
 #[cfg(feature = "acacia-rendering2d")]
-#[test]
-fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
-    let config = RuntimeConfig {
+fn authored_2d_runtime_config() -> RuntimeConfig {
+    let pipeline = acacia_render::PipelineConfig {
+        asset_type: Some("AcaciaRendererAsset2D".to_string()),
+        rendering_path: None,
+        y_sort_scale: Some(100.0),
         isometric_angle: Some(30.0),
-        ..runtime_2d_config()
+        features: Vec::new(),
     };
+    RuntimeConfig {
+        renderer_pipeline: Some(pipeline.to_binary().expect("2D renderer payload encodes")),
+        ..runtime_2d_config()
+    }
+}
 
+#[cfg(feature = "acacia-rendering2d")]
+fn app_with_runtime_2d_plugins(config: &RuntimeConfig) -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    plugins::packages::apply_runtime_config(&mut app, &config);
+    app.add_resource(acacia_render::RenderPipeline::new());
+    plugins::packages::apply_runtime_config(&mut app, config);
+    app
+}
+
+#[cfg(feature = "acacia-rendering2d")]
+#[test]
+fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
+    let config = authored_2d_runtime_config();
+    let mut app = app_with_runtime_2d_plugins(&config);
+    apply_project_renderer_merge(&mut app.world, &config)
+        .expect("authored 2D renderer merge succeeds");
 
     let proj = app
         .world
@@ -35,17 +53,11 @@ fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
 
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
-fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
-    let config = RuntimeConfig {
-        y_sort_scale: Some(100.0),
-        ..runtime_2d_config()
-    };
-
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    plugins::packages::apply_runtime_config(&mut app, &config);
+fn y_sort_scale_from_authored_renderer_is_applied_after_sprite_plugin() {
+    let config = authored_2d_runtime_config();
+    let mut app = app_with_runtime_2d_plugins(&config);
+    apply_project_renderer_merge(&mut app.world, &config)
+        .expect("authored 2D renderer merge succeeds");
 
     let scale = app
         .world
@@ -56,20 +68,24 @@ fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
 
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
-fn y_sort_scale_defaults_to_one_when_unconfigured() {
-    let config = runtime_2d_config();
+fn authored_renderer_merge_overwrites_sprite_plugin_y_sort_scale_default() {
+    let config = authored_2d_runtime_config();
+    let mut app = app_with_runtime_2d_plugins(&config);
 
-    let mut app = App::new();
-    app.add_plugins(MinimalPlugins);
-    app.add_plugin(acacia_node::NodePlugin);
-    app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    plugins::packages::apply_runtime_config(&mut app, &config);
-
-    let scale = app
+    let default_scale = app
         .world
         .get_resource::<acacia_render2d::YSortScale>()
         .expect("SpritePlugin should default the YSortScale resource");
-    assert_eq!(scale.0, 1.0);
+    assert_eq!(default_scale.0, 1.0);
+
+    apply_project_renderer_merge(&mut app.world, &config)
+        .expect("authored 2D renderer merge succeeds");
+
+    let authored_scale = app
+        .world
+        .get_resource::<acacia_render2d::YSortScale>()
+        .expect("authored renderer should preserve the YSortScale resource");
+    assert_eq!(authored_scale.0, 100.0);
 }
 
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]

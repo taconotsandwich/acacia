@@ -88,11 +88,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
         "order = [\"Default\", \"UI\"]\n",
     );
     write_settings_file(project_dir, "settings/project/tags.acaciadata", "");
-    write_settings_file(
-        project_dir,
-        "settings/project/rendering_2d.acaciadata",
-        "y_sort_scale = 100.0\n",
-    );
     write_settings_file(project_dir, "settings/project/terrain.acaciadata", "");
     write_settings_file(
         project_dir,
@@ -109,7 +104,6 @@ fn runtime_settings_skip_authoring_consumed_files() {
     for consumed in [
         "sort_layers.acaciadata",
         "tags.acaciadata",
-        "rendering_2d.acaciadata",
         "terrain.acaciadata",
     ] {
         assert!(

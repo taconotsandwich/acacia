@@ -59,13 +59,7 @@ entry_assembly = "GameAssembly"
 
 #[test]
 fn settings_sections_are_rejected_in_manifest() {
-    for section in [
-        "audio",
-        "editor",
-        "persistence",
-        "sort_layers",
-        "rendering_2d",
-    ] {
+    for section in ["audio", "editor", "persistence", "sort_layers"] {
         let input = format!("[{section}]\nvalue = true\n");
         assert!(ProjectManifest::from_toml(&with_engine_packages(&input)).is_err());
     }
@@ -364,10 +358,6 @@ fn fixed_settings_documents_reject_unknown_fields() {
     std::fs::write(&sort_layers, "order = []\nunexpected = true\n").unwrap();
     assert!(load_sort_layers_settings(dir.path()).is_err());
 
-    let rendering = dir.path().join("settings/project/rendering_2d.acaciadata");
-    std::fs::write(&rendering, "isometric_angle = 30.0\nunexpected = true\n").unwrap();
-    assert!(load_rendering_2d_settings(dir.path()).is_err());
-
     let persistence = dir.path().join("settings/player/persistence.acaciadata");
     std::fs::create_dir_all(persistence.parent().unwrap()).unwrap();
     std::fs::write(&persistence, "max_save_slots = 3\nunexpected = true\n").unwrap();
@@ -481,49 +471,6 @@ fn sort_layers_user_provided_order_honored() {
 }
 
 #[test]
-fn rendering_2d_defaults_when_file_absent() {
-    let dir = tempfile::tempdir().unwrap();
-    let settings = load_rendering_2d_settings(dir.path()).unwrap();
-    assert!(settings.isometric_angle.is_none());
-    assert!(settings.isometric_axis().is_none());
-    assert!(settings.y_sort_scale.is_none());
-}
-
-#[test]
-fn rendering_2d_y_sort_scale_parses() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings/project/rendering_2d.acaciadata");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, "y_sort_scale = 100.0\n").unwrap();
-    let settings = load_rendering_2d_settings(dir.path()).unwrap();
-    assert_eq!(settings.y_sort_scale, Some(100.0));
-}
-
-#[test]
-fn rendering_2d_angle_set_resolves_to_cos_sin() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("settings/project/rendering_2d.acaciadata");
-    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(&path, "isometric_angle = 30.0\n").unwrap();
-    let settings = load_rendering_2d_settings(dir.path()).unwrap();
-    let axis = settings.isometric_axis().unwrap();
-    let expected_cos = 30_f32.to_radians().cos();
-    let expected_sin = 30_f32.to_radians().sin();
-    assert!(
-        (axis[0] - expected_cos).abs() < 1e-6,
-        "cos mismatch: {} vs {}",
-        axis[0],
-        expected_cos
-    );
-    assert!(
-        (axis[1] - expected_sin).abs() < 1e-6,
-        "sin mismatch: {} vs {}",
-        axis[1],
-        expected_sin
-    );
-}
-
-#[test]
 fn persistence_settings_load_from_player_scope() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings/player/persistence.acaciadata");
@@ -538,34 +485,6 @@ fn persistence_settings_load_from_player_scope() {
     assert_eq!(settings.encryption, "aes-256-gcm");
     assert_eq!(settings.integrity, "hmac-sha256");
     assert_eq!(settings.secret_key_env.as_deref(), Some("ACACIA_SAVE_KEY"));
-}
-
-#[test]
-fn rendering_2d_angle_set_to_45_matches_legacy_proportional() {
-    // The legacy formula `x + y` is proportional to the 45-degree
-    // projection axis `(cos(45°), sin(45°))` with a scale factor of √2.
-    // An `isometric_angle = 45.0` override produces an axis of
-    // `(≈0.7071, ≈0.7071)`, which is the unit-length version of the
-    // legacy `(1, 1)` axis. The difference in scale is intentional: the
-    // user is switching to a "real" iso projection with unit magnitude.
-    let cfg = RenderingConfig2D {
-        isometric_angle: Some(45.0),
-        y_sort_scale: None,
-    };
-    let axis = cfg.isometric_axis().unwrap();
-    let expected = std::f32::consts::FRAC_1_SQRT_2; // 1 / sqrt(2) ≈ 0.7071
-    assert!(
-        (axis[0] - expected).abs() < 1e-6,
-        "axis.x mismatch: {} vs {}",
-        axis[0],
-        expected
-    );
-    assert!(
-        (axis[1] - expected).abs() < 1e-6,
-        "axis.y mismatch: {} vs {}",
-        axis[1],
-        expected
-    );
 }
 
 mod action_cache;

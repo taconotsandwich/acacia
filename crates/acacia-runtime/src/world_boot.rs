@@ -262,6 +262,8 @@ pub(crate) fn apply_project_renderer_merge(
     let pipeline = acacia_render::PipelineConfig::from_binary(payload)
         .map_err(|error| format!("baked renderer pipeline payload is malformed: {error}"))?;
     acacia_render::config::apply_authored_pipeline(world, &pipeline)?;
+    #[cfg(feature = "acacia-rendering2d")]
+    acacia_render2d::apply_sort_settings(world, &pipeline);
     tracing::info!("applied build-compiled project renderer (additive startup merge)");
     Ok(())
 }
