@@ -905,9 +905,6 @@ manifest::tests::persistence_settings_load_from_player_scope
 manifest::tests::removed_build_keys_return_error
 manifest::tests::required_engine_package_cannot_be_listed
 manifest::tests::settings_sections_are_rejected_in_manifest
-manifest::tests::sort_layers_default_when_absent
-manifest::tests::sort_layers_default_when_empty_order
-manifest::tests::sort_layers_user_provided_order_honored
 manifest::tests::startup_scene_returns_error
 manifest::tests::unknown_engine_package_is_rejected
 native_plugins::tests::builds_declared_importer_for_the_rust_host

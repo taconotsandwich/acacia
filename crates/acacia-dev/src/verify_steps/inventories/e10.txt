@@ -2375,6 +2375,7 @@ color_grading::tests::color_grading_requires_and_produces_hdr
 color_grading::tests::color_grading_settings_are_bounded
 color_grading::tests::off_color_grading_is_inactive
 composite::tests::composite_feature_requires_ldr_and_produces_frame_target
+composite::tests::composite_output_rect_stays_native_when_render_extent_is_scaled
 depth_copy::tests::depth_copy_appears_in_compiled_graph
 depth_copy::tests::depth_copy_builds_compute_pass
 depth_copy::tests::depth_copy_id_and_name
@@ -2480,6 +2481,7 @@ allocator::tests::imported_passthrough
 allocator::tests::mixed_render_and_compute_writers_union_usage_flags
 allocator::tests::post_resources_stay_single_sampled_when_graph_uses_msaa
 allocator::tests::release_returns_to_pool
+allocator::tests::render_scale_scales_viewport_relative_allocation_but_not_imported_output
 allocator::tests::usage_flag_accumulation
 allocator::tests::viewport_relative_allocation
 builder::tests::duplicate_buffer_name_panics - should panic
@@ -2568,9 +2570,11 @@ debug::tests::pass_names_returns_all
 debug::tests::to_dot_contains_pass_names
 driver::tests::driver_noops_without_gpu
 driver::tests::full_viewport_covers_target
+driver::tests::half_render_scale_sets_scaled_graph_extent_and_native_output_rect
 driver::tests::neutral_exposure_leaves_clear_color_unchanged
 driver::tests::outdoor_exposure_round_trips_clear_color
 driver::tests::partial_viewport_does_not_cover_target
+driver::tests::unit_render_scale_leaves_both_graph_extents_native
 driver::tests::unusable_exposure_leaves_clear_color_unchanged
 error::tests::cyclic_dependency_display
 error::tests::duplicate_resource_display
