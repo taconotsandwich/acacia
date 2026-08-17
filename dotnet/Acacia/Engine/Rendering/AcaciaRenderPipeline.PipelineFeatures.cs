@@ -47,13 +47,13 @@ public static class AcaciaRenderPipeline
     }
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    public static void ApplyDefaultForward(bool includeUi = true) =>
+    public static void ApplyDefaultForward3D(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardDefaultConfigPayload(includeUi));
 
-    public static void ApplyDefaultForwardPlus(bool includeUi = true) =>
+    public static void ApplyDefaultForwardPlus3D(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRendererAsset3D.CreateForwardPlusDefaultConfigPayload(includeUi));
 
-    public static void ApplyDefaultDeferred(bool includeUi = true) =>
+    public static void ApplyDefaultDeferred3D(bool includeUi = true) =>
         ApplyConfigPayload(AcaciaRendererAsset3D.CreateDeferredDefaultConfigPayload(includeUi));
 #endif
 
