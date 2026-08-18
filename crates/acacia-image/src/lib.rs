@@ -182,15 +182,25 @@ fn mip_extent(width: u32, height: u32, level: u32) -> (u32, u32) {
 // ImageLoader
 // ---------------------------------------------------------------------------
 
-/// Loads an `Image` according to its exact registered extension. Baked
-/// `.acaciadata` assets contain ATEX data; source image formats are normalized
-/// to RGBA8.
+/// Loads an `Image` from its content first and its registered extension
+/// second. ATEX is self-describing, so bytes carrying the ATEX magic decode as
+/// a baked texture whatever the catalog key names them; the extension then
+/// selects a decoder for loose source images, which are normalized to RGBA8.
 pub struct ImageLoader;
 
 impl AssetLoader for ImageLoader {
     type Asset = Image;
 
     fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
+        // A catalog key names the *source* file an importer consumed, not the
+        // artifact it produced: an imported texture is keyed `hero.png` and an
+        // atlas page `bodies.spriteatlas`, while both hold the ATEX the import
+        // pipeline transcoded. Dispatching on that name alone rejects the very
+        // bytes a packed build ships, so the container decides first.
+        if bytes.starts_with(ATEX_MAGIC) {
+            return load_atex(bytes);
+        }
+
         let extension = ctx.extension.clone();
         match extension.as_deref() {
             Some("acaciadata") => load_atex(bytes),
@@ -198,7 +208,7 @@ impl AssetLoader for ImageLoader {
                 load_loose(bytes, ctx, extension)
             }
             Some(extension) => Err(AssetError::Deserialize(format!(
-                "unsupported image extension '.{extension}'"
+                "image extension '.{extension}' has no decoder and the bytes carry no ATEX magic"
             ))),
             None => Err(AssetError::Deserialize(format!(
                 "image asset {} has no registered extension",
@@ -396,6 +406,23 @@ mod tests {
         ctx
     }
 
+    /// A 2x2 RGBA8 ATEX texture with one extra mip, shaped exactly like a
+    /// transcoded import-pipeline artifact.
+    fn atex_rgba8_2x2_mips() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(ATEX_MAGIC);
+        bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&[255u8; 16]);
+        bytes.extend_from_slice(&4u32.to_le_bytes());
+        bytes.extend_from_slice(&[128u8; 4]);
+        bytes
+    }
+
     #[cfg(not(feature = "codecs"))]
     #[test]
     fn codec_less_loose_load_reports_the_asset_and_the_missing_codecs() {
@@ -487,8 +514,9 @@ mod tests {
     #[test]
     fn image_loader_requires_a_registered_extension() {
         let mut ctx = LoadContext::new(AssetId::new());
+        // Not ATEX: nothing in the bytes can stand in for the missing name.
         let error = ImageLoader
-            .load(ATEX_MAGIC, &mut ctx)
+            .load(b"\x89PNG\r\n\x1a\n", &mut ctx)
             .expect_err("missing extension must be rejected");
         assert!(error.to_string().contains("no registered extension"));
     }
@@ -512,17 +540,7 @@ mod tests {
 
     #[test]
     fn image_loader_decodes_atex_rgba_mips() {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(b"ATEX");
-        bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
-        bytes.extend_from_slice(&2u32.to_le_bytes());
-        bytes.extend_from_slice(&16u32.to_le_bytes());
-        bytes.extend_from_slice(&[255u8; 16]);
-        bytes.extend_from_slice(&4u32.to_le_bytes());
-        bytes.extend_from_slice(&[128u8; 4]);
+        let bytes = atex_rgba8_2x2_mips();
 
         let loader = ImageLoader;
         let mut ctx = load_context("acaciadata");
@@ -587,6 +605,33 @@ mod tests {
         assert!(err
             .to_string()
             .contains(&format!("unsupported ATEX version {UNSUPPORTED_VERSION}")));
+    }
+
+    /// A packed catalog keys an importer's primary output by the *source* file
+    /// it consumed, so the loader extension is `png` for an imported texture
+    /// and `spriteatlas` for an atlas page while the bytes are the ATEX the
+    /// import pipeline transcoded. Both must decode to exactly what the
+    /// `acaciadata` path yields. The `png` case holds with or without the
+    /// `codecs` feature: a packed build ships no loose-image decoder at all.
+    #[test]
+    fn image_loader_decodes_atex_under_source_file_extensions() {
+        let bytes = atex_rgba8_2x2_mips();
+        let baked = ImageLoader
+            .load(&bytes, &mut load_context("acaciadata"))
+            .expect("the baked extension must decode ATEX");
+
+        for extension in ["spriteatlas", "png"] {
+            let decoded = ImageLoader
+                .load(&bytes, &mut load_context(extension))
+                .unwrap_or_else(|error| panic!("ATEX keyed '.{extension}' must decode: {error}"));
+
+            assert_eq!(decoded.width, baked.width, "{extension}");
+            assert_eq!(decoded.height, baked.height, "{extension}");
+            assert_eq!(decoded.format, baked.format, "{extension}");
+            assert_eq!(decoded.data, baked.data, "{extension}");
+            assert_eq!(decoded.mips, baked.mips, "{extension}");
+            assert!(decoded.is_data_complete(), "{extension}");
+        }
     }
 
     #[cfg(feature = "codecs")]
