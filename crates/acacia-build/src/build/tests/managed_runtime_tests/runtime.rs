@@ -77,7 +77,6 @@ fn build_features_default_keeps_runtime_knobs_without_plugin_transport() {
         "submit-validation".to_string(),
         "runtime-codecs".to_string(),
         "gamepad".to_string(),
-        "boot-subscriber".to_string(),
     ];
     assert_eq!(
         build_features_cargo_features(&features, BuildProfile::Release),
@@ -128,8 +127,7 @@ fn submit_validation_knob_controls_the_runtime_in_every_profile() {
 #[test]
 fn env_filter_is_dev_only_and_never_a_release_feature() {
     // Not a [build.features] knob: no project setting re-adds it. Release
-    // games with tracing enabled boot a plain info-level subscriber (no regex
-    // matcher stack), while tracing_level = "off" omits the subscriber.
+    // games boot a plain info-level subscriber (no regex matcher stack).
     let features = BuildFeaturesSection::default();
     assert!(
         !build_features_cargo_features(&features, BuildProfile::Release)
@@ -139,31 +137,6 @@ fn env_filter_is_dev_only_and_never_a_release_feature() {
     assert!(build_features_cargo_features(&features, BuildProfile::Dev)
         .iter()
         .any(|f| f == "env-filter"));
-}
-
-#[test]
-fn boot_subscriber_is_omitted_only_for_release_tracing_off() {
-    use acacia_project::manifest::TracingLevel;
-
-    let has_boot_subscriber = |profile, tracing_level| {
-        let features = BuildFeaturesSection {
-            tracing_level,
-            ..BuildFeaturesSection::default()
-        };
-        build_features_cargo_features(&features, profile)
-            .iter()
-            .any(|feature| feature == "boot-subscriber")
-    };
-
-    assert!(!has_boot_subscriber(
-        BuildProfile::Release,
-        TracingLevel::Off
-    ));
-    assert!(has_boot_subscriber(
-        BuildProfile::Release,
-        TracingLevel::Warn
-    ));
-    assert!(has_boot_subscriber(BuildProfile::Dev, TracingLevel::Off));
 }
 
 #[test]

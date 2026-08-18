@@ -1,9 +1,12 @@
 // With `env-filter` (ordinary consumers and dev game builds) the boot
 // subscriber honors `RUST_LOG`, falling back to `info`. Without it (shipped
-// release games that keep the boot subscriber, where nothing sets `RUST_LOG`
-// and the matcher stack would link regex-automata + regex-syntax for nothing)
-// it applies the same `info` ceiling as a plain level filter.
-#[cfg(all(feature = "boot-subscriber", feature = "env-filter"))]
+// release games, where nothing sets `RUST_LOG` and the matcher stack would
+// link regex-automata + regex-syntax for nothing) it applies the same `info`
+// ceiling as a plain level filter.
+#[cfg(all(
+    feature = "env-filter",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 macro_rules! with_boot_filter {
     ($builder:expr) => {
         $builder.with_env_filter(
@@ -12,22 +15,25 @@ macro_rules! with_boot_filter {
         )
     };
 }
-#[cfg(all(feature = "boot-subscriber", not(feature = "env-filter")))]
+#[cfg(all(
+    not(feature = "env-filter"),
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 macro_rules! with_boot_filter {
     ($builder:expr) => {
         $builder.with_max_level(tracing_subscriber::filter::LevelFilter::INFO)
     };
 }
 
-#[cfg(not(feature = "boot-subscriber"))]
+#[cfg(all(feature = "tracing-max-off", not(debug_assertions)))]
 pub fn init_logging() {
-    // The boot subscriber and its dependency are omitted for this build.
+    // Release tracing call sites are compiled out, so no subscriber is needed.
 }
 
 #[cfg(all(
-    feature = "boot-subscriber",
     not(target_arch = "wasm32"),
-    not(target_os = "android")
+    not(target_os = "android"),
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
 ))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt()).try_init();
@@ -35,7 +41,10 @@ pub fn init_logging() {
 
 // On Android stdout/stderr are discarded, so route `tracing` through the
 // system log (`liblog`) where it surfaces in `adb logcat`.
-#[cfg(all(feature = "boot-subscriber", target_os = "android"))]
+#[cfg(all(
+    target_os = "android",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
@@ -43,7 +52,10 @@ pub fn init_logging() {
         .try_init();
 }
 
-#[cfg(all(feature = "boot-subscriber", target_arch = "wasm32"))]
+#[cfg(all(
+    target_arch = "wasm32",
+    not(all(feature = "tracing-max-off", not(debug_assertions)))
+))]
 pub fn init_logging() {
     let _ = with_boot_filter!(tracing_subscriber::fmt())
         .with_ansi(false)
@@ -63,7 +75,7 @@ mod tests {
     }
 }
 
-#[cfg(all(feature = "boot-subscriber", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 mod web_console {
     use std::io::{self, Write};
 
@@ -114,7 +126,7 @@ mod web_console {
 /// Bridges `tracing` formatted output to the Android system log so it is
 /// visible through `adb logcat`. Each event is buffered and emitted as a single
 /// `__android_log_write` call when the per-event writer is dropped.
-#[cfg(all(feature = "boot-subscriber", target_os = "android"))]
+#[cfg(target_os = "android")]
 mod logcat {
     use std::ffi::{c_char, c_int, CString};
     use std::io::{self, Write};

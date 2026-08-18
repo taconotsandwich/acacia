@@ -30,7 +30,6 @@ default = [
     "content-lz4",
     "gamepad",
     "hot-reload",
-    "boot-subscriber",
     "env-filter",
 ]
 scripting = [
@@ -125,18 +124,15 @@ hot-reload = ["native-plugin-dylib", "acacia-app/hot-reload", "acacia-dylib/hot-
 tracing-max-off = ["tracing/release_max_level_off"]
 tracing-max-error = ["tracing/release_max_level_error"]
 tracing-max-warn = ["tracing/release_max_level_warn"]
-# Boot logging subscriber. Default-on for ordinary consumers; release builds
-# with `tracing_level = "off"` omit it because every tracing call site is gone.
-boot-subscriber = ["dep:tracing-subscriber"]
 # RUST_LOG env-filter for the boot subscriber: strong forward, and the single
 # switch that decides whether tracing-subscriber's matcher stack
 # (regex-automata + regex-syntax) links into a game. Default-on so ordinary
 # consumers and dev game builds keep RUST_LOG semantics; the acacia-build
-# boundary only passes it for dev profiles, so shipped release games that keep
-# the boot subscriber initialize a plain info-level subscriber instead. Not a
-# [build.features] knob: a shipped game has no dev shell to set RUST_LOG from,
-# so there is nothing for a project to opt back into.
-env-filter = ["boot-subscriber", "tracing-subscriber?/env-filter"]
+# boundary only passes it for dev profiles, so shipped release games
+# initialize a plain info-level subscriber instead. Not a [build.features]
+# knob: a shipped game has no dev shell to set RUST_LOG from, so there is
+# nothing for a project to opt back into.
+env-filter = ["tracing-subscriber/env-filter"]
 # W7: workspace-wide `server` feature. Weakly forwards `server` to optional
 # downstream crates only when a package feature already enabled that crate; the
 # server feature itself must not pull render/window/GPU crates into a minimal
@@ -406,7 +402,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false }
 tracing.workspace = true
-tracing-subscriber = { workspace = true, optional = true }
+tracing-subscriber.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
 xxhash-rust.workspace = true
