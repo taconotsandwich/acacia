@@ -304,3 +304,57 @@ fn standalone_image_collection_error_is_explicit() {
     fs::remove_dir_all(&dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
 }
+
+/// The `tiled_json` slicing path reads the same `[texture] pixels_per_unit`
+/// key as the grid path.
+#[test]
+fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
+    for (texture_body, expected) in [("pixels_per_unit = 8.0", 8.0_f32), ("", 100.0_f32)] {
+        let dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        write_solid_png(&dir.join("terrain.png"), 16, 16, [80, 120, 160, 255]);
+        fs::write(
+            dir.join("terrain.tsj"),
+            r#"{
+                "version": "1.10",
+                "name": "Terrain",
+                "tilewidth": 8,
+                "tileheight": 8,
+                "image": "terrain.png",
+                "tiles": []
+            }"#,
+        )
+        .expect("write TSJ metadata");
+
+        let descriptor_path = dir.join("terrain.tilesetimport");
+        fs::write(
+            &descriptor_path,
+            format!(
+                "[tileset]\nmode = \"tiled_json\"\nsource = \"terrain.tsj\"\n\n[texture]\n{texture_body}\n"
+            ),
+        )
+        .expect("write descriptor");
+
+        let ctx = crate::test_support::execute_request(
+            AssetId::new(),
+            descriptor_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
+        );
+        let result = TilesetImporter.execute(&ctx).expect("import TSJ tileset");
+        let sprite = result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Sprite")
+            .expect("TSJ slicing emits at least one sprite");
+        assert_eq!(
+            read_stored_sprite(&sprite.output_path).pixels_per_unit,
+            expected,
+            "descriptor body: {texture_body:?}"
+        );
+
+        fs::remove_dir_all(&dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+}

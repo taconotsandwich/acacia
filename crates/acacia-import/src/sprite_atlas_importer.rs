@@ -6,6 +6,23 @@
 //! - one `StoredSprite` per packed source (with the rect inside the page)
 //! - one `StoredTextureAtlas` aggregating the per-sprite metadata
 //!
+//! Descriptor schema (the `[atlas]` table rejects any other key):
+//!
+//! ```toml
+//! [atlas]
+//! max_size = 2048                   # optional, default 2048
+//! padding = 1                       # optional, default 1
+//! trim = true                       # optional, default true
+//! compression = "auto"              # optional, default "auto"
+//! color_space = "srgb"              # optional, default "srgb"
+//! premultiply = true                # optional, default true
+//! filter = "nearest"                # optional, default "nearest"
+//! wrap = "clamp"                    # optional, default "clamp"
+//! pixels_per_unit = 100.0           # optional, default 100.0
+//!
+//! [[atlas.sources]]
+//! path = "ui/*.png"                 # required, asset-root-relative glob
+//! ```
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,6 +32,7 @@ use acacia_asset::{
     ImportStage, Importer, ImporterMetadata,
 };
 use acacia_render2d::rect2::Rect2;
+use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use glam::Vec2;
 use image::RgbaImage;
 use serde::Deserialize;
@@ -58,6 +76,10 @@ pub struct AtlasSection {
     pub filter: Option<TextureFilter>,
     #[serde(default)]
     pub wrap: Option<TextureWrap>,
+    /// Art pixels that span one world unit. `None` keeps the 2D convention of
+    /// [`DEFAULT_PIXELS_PER_UNIT`].
+    #[serde(default)]
+    pub pixels_per_unit: Option<f32>,
     #[serde(default)]
     pub sources: Vec<AtlasSource>,
 }
@@ -130,6 +152,10 @@ impl Importer for SpriteAtlasImporter {
         let compression = file.atlas.compression.unwrap_or(TextureCompression::Auto);
         let filter = file.atlas.filter.unwrap_or(TextureFilter::Nearest);
         let wrap = file.atlas.wrap.unwrap_or(TextureWrap::Clamp);
+        let pixels_per_unit = file
+            .atlas
+            .pixels_per_unit
+            .unwrap_or(DEFAULT_PIXELS_PER_UNIT);
 
         let mut packing_items: Vec<PackingItem> = Vec::with_capacity(resolved_sources.len());
         for (path, meta) in &resolved_sources {
@@ -286,7 +312,7 @@ impl Importer for SpriteAtlasImporter {
 
         // Emit sprite subassets and the binary atlas record.
         let common = StoredSpriteCommon {
-            pixels_per_unit: 100.0,
+            pixels_per_unit,
             color_space: map_color_space(color_space),
             premultiplied: premultiply,
             filter: map_filter(filter),
@@ -313,12 +339,22 @@ impl Importer for SpriteAtlasImporter {
 
 fn read_sprite_atlas_file(source: &Path) -> Result<SpriteAtlasFile, AssetRegistryError> {
     let text = fs::read_to_string(source)?;
-    toml::from_str(&text).map_err(|error| {
+    let file: SpriteAtlasFile = toml::from_str(&text).map_err(|error| {
         AssetRegistryError::Import(format!(
             "failed to parse sprite atlas '{}': {error}",
             source.display()
         ))
-    })
+    })?;
+    if let Some(pixels_per_unit) = file.atlas.pixels_per_unit {
+        if !pixels_per_unit.is_finite() || pixels_per_unit <= 0.0 {
+            return Err(AssetRegistryError::Import(format!(
+                "failed to parse sprite atlas '{}': \
+                 atlas.pixels_per_unit must be finite and greater than zero",
+                source.display()
+            )));
+        }
+    }
+    Ok(file)
 }
 
 struct PackingItem {
@@ -560,6 +596,77 @@ mod tests {
         fs::remove_dir_all(project_dir).ok();
         fs::remove_dir_all(cache_dir).ok();
     }
+
+    fn read_stored_sprite(path: &str) -> acacia_render2d::sprite_asset::StoredSprite {
+        let bytes = fs::read(path).expect("read sprite cache");
+        acacia_binary::from_value(
+            acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
+        )
+        .expect("convert sprite value")
+    }
+
+    /// Import a one-source atlas whose `[atlas]` table carries `atlas_body`,
+    /// and report the `pixels_per_unit` baked into the emitted sprite.
+    fn atlas_sprite_pixels_per_unit(atlas_body: &str) -> Result<f32, AssetRegistryError> {
+        let project_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let sources_dir = project_dir.join("ui");
+        fs::create_dir_all(&sources_dir).expect("source dir");
+        write_solid_png(&sources_dir.join("a.png"), 16, 16, [255, 0, 0, 255]);
+
+        let atlas_path = project_dir.join("buttons.spriteatlas");
+        fs::write(
+            &atlas_path,
+            format!("[atlas]\n{atlas_body}\n[[atlas.sources]]\npath = \"ui/*.png\"\n"),
+        )
+        .expect("write atlas");
+
+        let ctx = crate::test_support::execute_request_for(
+            AssetId::new(),
+            atlas_path.to_string_lossy().to_string(),
+            cache_dir.to_string_lossy().to_string(),
+            project_dir.to_string_lossy().to_string(),
+            acacia_asset::ImporterSettings::empty(),
+            ImportTarget::default(),
+        );
+
+        let outcome = SpriteAtlasImporter.execute(&ctx).map(|result| {
+            let sprite = result
+                .outputs
+                .iter()
+                .find(|output| output.type_name == "Sprite")
+                .expect("atlas emits at least one sprite");
+            read_stored_sprite(&sprite.output_path).pixels_per_unit
+        });
+
+        fs::remove_dir_all(&project_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+        outcome
+    }
+
+    #[test]
+    fn atlas_descriptor_sets_pixels_per_unit() {
+        assert_eq!(
+            atlas_sprite_pixels_per_unit("pixels_per_unit = 16.0\n")
+                .expect("an explicit pixels_per_unit must import"),
+            16.0
+        );
+        assert_eq!(
+            atlas_sprite_pixels_per_unit("").expect("an omitted pixels_per_unit must import"),
+            100.0
+        );
+        for invalid in ["0.0", "-8.0", "nan", "inf"] {
+            let error = atlas_sprite_pixels_per_unit(&format!("pixels_per_unit = {invalid}\n"))
+                .expect_err("an invalid pixels_per_unit must be rejected");
+            assert!(
+                error
+                    .to_string()
+                    .contains("atlas.pixels_per_unit must be finite and greater than zero"),
+                "unexpected error for pixels_per_unit = {invalid}: {error}"
+            );
+        }
+    }
+
     #[test]
     fn pack_four_pngs_fits_and_no_overlap() {
         let project_dir = make_temp_dir();

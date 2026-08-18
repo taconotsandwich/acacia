@@ -122,13 +122,20 @@ fn emit_one(
     Ok(())
 }
 
+/// Fixed texture baseline for the tilesets a map owns.
+///
+/// A Tiled map's tilesets are embedded in the map or referenced as sibling
+/// `.tsj`/`.tsx` metadata; neither is an acacia `.tilesetimport` descriptor, so
+/// there is no author-visible `[texture]` table to inherit from here. Every
+/// field below — colour space, premultiplication, filter, wrap and
+/// `pixels_per_unit` alike — is that same fixed baseline.
 fn texture_settings(ctx: &ImportExecuteRequest) -> TiledTilesetTextureSettings {
     TiledTilesetTextureSettings {
         format: ctx.target().texture_format(),
         input_color_space: InputColorSpace::Srgb,
         stored_color_space: acacia_render2d::sprite_asset::ColorSpace::Srgb,
         premultiplied: true,
-        pixels_per_unit: 100.0,
+        pixels_per_unit: acacia_render2d::DEFAULT_PIXELS_PER_UNIT,
         filter: acacia_render2d::sprite_asset::SpriteFilter::Nearest,
         wrap: acacia_render2d::sprite_asset::SpriteWrap::Clamp,
     }

@@ -25,6 +25,7 @@
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
+use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
 use acacia_tilemap::tileset::StoredTileCollision;
 use serde::Deserialize;
 use thiserror::Error;
@@ -64,6 +65,10 @@ pub enum TilesetSettingsError {
     /// `mode = "explicit"` requires every `[[tile]]` entry to set `rect`.
     #[error("tile {id} is missing required `rect` in explicit mode")]
     MissingExplicitRect { id: u16 },
+
+    /// `[texture] pixels_per_unit` was zero, negative, or not finite.
+    #[error("texture.pixels_per_unit must be finite and greater than zero")]
+    InvalidPixelsPerUnit,
 }
 
 // ---------------------------------------------------------------------------
@@ -270,6 +275,10 @@ pub struct TilesetTextureSettings {
     /// platform profile's choice.
     #[serde(default)]
     pub format: Option<TilesetFormatOverride>,
+    /// Art pixels that span one world unit on every emitted tile sprite.
+    /// `None` keeps the 2D convention of [`DEFAULT_PIXELS_PER_UNIT`].
+    #[serde(default)]
+    pub pixels_per_unit: Option<f32>,
 }
 
 impl TilesetTextureSettings {
@@ -281,6 +290,7 @@ impl TilesetTextureSettings {
         self.premultiplied = self.premultiplied.or(other.premultiplied);
         self.padding = self.padding.or(other.padding);
         self.format = self.format.or(other.format);
+        self.pixels_per_unit = self.pixels_per_unit.or(other.pixels_per_unit);
     }
 
     /// Apply engine defaults for any field still `None` after merging.
@@ -299,6 +309,9 @@ impl TilesetTextureSettings {
         }
         if self.padding.is_none() {
             self.padding = Some(1);
+        }
+        if self.pixels_per_unit.is_none() {
+            self.pixels_per_unit = Some(DEFAULT_PIXELS_PER_UNIT);
         }
     }
 }
@@ -408,6 +421,11 @@ pub fn merge_with_defaults(
     // Engine defaults are the lowest-priority layer — applied last so they only
     // fill fields no higher layer set.
     parsed.texture.apply_defaults();
+
+    match parsed.texture.pixels_per_unit {
+        Some(value) if value.is_finite() && value > 0.0 => {}
+        _ => return Err(TilesetSettingsError::InvalidPixelsPerUnit),
+    }
 
     Ok(parsed)
 }

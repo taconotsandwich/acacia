@@ -22,6 +22,72 @@ fn write_solid_png(path: &Path, w: u32, h: u32, color: [u8; 4]) {
     fs::write(path, &buf).expect("write png");
 }
 
+fn read_stored_sprite(path: &str) -> acacia_render2d::sprite_asset::StoredSprite {
+    let bytes = fs::read(path).expect("read sprite cache");
+    acacia_binary::from_value(
+        acacia_binary::binary_value::decode(&bytes).expect("decode sprite AVAL"),
+    )
+    .expect("convert sprite value")
+}
+
+/// Import a 2x2 grid tileset whose descriptor carries `texture_body` in its
+/// `[texture]` table, and report the `pixels_per_unit` baked into a tile sprite.
+fn grid_tileset_pixels_per_unit(texture_body: &str) -> Result<f32, AssetRegistryError> {
+    let dir = make_temp_dir();
+    let cache_dir = make_temp_dir();
+
+    write_solid_png(&dir.join("terrain.png"), 32, 32, [255, 128, 0, 255]);
+    let descriptor_path = dir.join("terrain.tilesetimport");
+    fs::write(
+        &descriptor_path,
+        format!("[tileset]\nmode = \"grid\"\ncell_size = [16, 16]\n\n[texture]\n{texture_body}\n"),
+    )
+    .expect("write descriptor");
+
+    let ctx = crate::test_support::execute_request(
+        AssetId::new(),
+        descriptor_path.to_string_lossy().to_string(),
+        cache_dir.to_string_lossy().to_string(),
+        acacia_asset::ImporterSettings::empty(),
+    );
+
+    let outcome = TilesetImporter.execute(&ctx).map(|result| {
+        let sprite = result
+            .outputs
+            .iter()
+            .find(|output| output.type_name == "Sprite")
+            .expect("grid slicing emits at least one sprite");
+        read_stored_sprite(&sprite.output_path).pixels_per_unit
+    });
+
+    fs::remove_dir_all(&dir).ok();
+    fs::remove_dir_all(&cache_dir).ok();
+    outcome
+}
+
+#[test]
+fn tileset_descriptor_sets_pixels_per_unit() {
+    assert_eq!(
+        grid_tileset_pixels_per_unit("pixels_per_unit = 16.0")
+            .expect("an explicit pixels_per_unit must import"),
+        16.0
+    );
+    assert_eq!(
+        grid_tileset_pixels_per_unit("").expect("an omitted pixels_per_unit must import"),
+        100.0
+    );
+    for invalid in ["0.0", "-8.0", "nan", "inf"] {
+        let error = grid_tileset_pixels_per_unit(&format!("pixels_per_unit = {invalid}"))
+            .expect_err("an invalid pixels_per_unit must be rejected");
+        assert!(
+            error
+                .to_string()
+                .contains("texture.pixels_per_unit must be finite and greater than zero"),
+            "unexpected error for pixels_per_unit = {invalid}: {error}"
+        );
+    }
+}
+
 // -----------------------------------------------------------------------
 // Test (a): grid emits one sprite per tile and a tileset
 // -----------------------------------------------------------------------

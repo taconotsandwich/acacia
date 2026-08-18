@@ -16,6 +16,19 @@
 //! The importer is registered on extension `tilesetimport`. It resolves the
 //! source PNG as a sibling file by stripping `.tilesetimport` from the
 //! descriptor path and searching for `<base>.{png,jpg,jpeg,tga,bmp,webp}`.
+//!
+//! The `[texture]` table carries the sampler and packing keys shared by both
+//! slicing paths:
+//!
+//! ```toml
+//! [texture]
+//! filter = "nearest"                # optional, default "nearest"
+//! wrap = "clamp"                    # optional, default "clamp"
+//! color_space = "srgb"              # optional, default "srgb"
+//! premultiplied = true              # optional, default true
+//! padding = 1                       # optional, default 1
+//! pixels_per_unit = 100.0           # optional, default 100.0
+//! ```
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -240,7 +253,7 @@ impl Importer for TilesetImporter {
         let filter = map_tileset_filter(settings.texture.filter);
         let wrap = map_tileset_wrap(settings.texture.wrap);
         let common = StoredSpriteCommon {
-            pixels_per_unit: 100.0,
+            pixels_per_unit: resolve_pixels_per_unit(&settings.texture),
             color_space: map_tileset_color_space(settings.texture.color_space),
             premultiplied: premultiply,
             filter,
@@ -330,7 +343,7 @@ fn import_tiled_metadata(
             },
             stored_color_space: map_tileset_color_space(texture_settings.color_space),
             premultiplied: texture_settings.premultiplied.unwrap_or(true),
-            pixels_per_unit: 100.0,
+            pixels_per_unit: resolve_pixels_per_unit(texture_settings),
             filter: map_tileset_filter(texture_settings.filter),
             wrap: map_tileset_wrap(texture_settings.wrap),
         },
@@ -342,6 +355,15 @@ fn import_tiled_metadata(
     Ok(ImportResult {
         outputs: emitted.outputs,
     })
+}
+
+/// `[texture] pixels_per_unit`, or the 2D convention when the descriptor left
+/// it unset. `merge_with_defaults` has already rejected a non-positive or
+/// non-finite value by the time this runs.
+fn resolve_pixels_per_unit(texture: &TilesetTextureSettings) -> f32 {
+    texture
+        .pixels_per_unit
+        .unwrap_or(acacia_render2d::DEFAULT_PIXELS_PER_UNIT)
 }
 
 fn tileset_source_inputs(
