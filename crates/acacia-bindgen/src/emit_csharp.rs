@@ -174,6 +174,9 @@ fn csharp_package_condition(package: &str) -> Option<&'static str> {
         "acacia-animation3d" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D",
         ),
+        "acacia-animation2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D",
+        ),
         "acacia-audio" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO")
         }
@@ -299,7 +302,8 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "Decal"
         | "SkinnedMeshRenderer3D"
         | "BillboardRenderer" => Some("acacia-rendering3d"),
-        "SpriteRenderer" | "Camera2D" | "Animator2D" => Some("acacia-rendering2d"),
+        "SpriteRenderer" | "Camera2D" => Some("acacia-rendering2d"),
+        "Animator2D" => Some("acacia-animation2d"),
         "Tilemap2D" => Some("acacia-tilemap"),
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
             Some("acacia-lighting2d")

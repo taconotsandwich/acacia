@@ -42,6 +42,7 @@ fn aseprite_import_is_an_independent_tooling_package() {
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-rendering2d"));
     assert!(resolved.contains("acacia-import-aseprite"));
+    assert!(!resolved.contains("acacia-animation2d"));
     assert!(runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
     assert!(server_runtime_cargo_features_for_package("acacia-import-aseprite").is_empty());
     let spec = package_spec("acacia-import-aseprite").unwrap();
@@ -164,6 +165,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     let two_d = resolve_editor_build_profile(&root, "2d").unwrap();
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
     assert!(two_d.packages.contains("acacia-rendering2d"));
+    assert!(two_d.packages.contains("acacia-animation2d"));
     assert!(two_d.packages.contains("acacia-rendering"));
     assert!(two_d.packages.contains("acacia-import-aseprite"));
     assert!(!two_d.packages.contains("acacia-timeline"));

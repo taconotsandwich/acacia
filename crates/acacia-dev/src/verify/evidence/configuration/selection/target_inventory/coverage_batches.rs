@@ -116,10 +116,10 @@ fn validate_assignment_policy(
     let expected = BTreeMap::from([
         (CoverageBatch::E9, 14),
         (CoverageBatch::E10, 45),
-        (CoverageBatch::E11, 26),
+        (CoverageBatch::E11, 27),
         (CoverageBatch::E12, 20),
     ]);
-    if actual != expected || assignments.len() != 105 {
+    if actual != expected || assignments.len() != 106 {
         return Err(format!(
             "durable coverage-batch package ratchet changed; expected={expected:?}, actual={actual:?}"
         ));

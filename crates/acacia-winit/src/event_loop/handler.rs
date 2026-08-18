@@ -46,12 +46,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         // frame-target sizing can keep reading it.
         #[cfg(target_arch = "wasm32")]
         if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID).cloned() {
-            if let Some(canvas) = self.canvas.clone() {
-                self.web_input_bridge = Some(WebInputBridge::install(
-                    &canvas,
-                    self.input_queue.clone(),
-                    window.clone(),
-                ));
+            if self.input_enabled {
+                if let Some(canvas) = self.canvas.clone() {
+                    self.web_input_bridge = Some(WebInputBridge::install(
+                        &canvas,
+                        self.input_queue.clone(),
+                        window.clone(),
+                    ));
+                }
             }
             self.web_frame_pump = Some(WebFramePump::start(
                 window.clone(),

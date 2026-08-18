@@ -3,6 +3,7 @@ impl AcaciaApp {
     fn new(
         app: AppOwner,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        input_enabled: bool,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {
@@ -12,6 +13,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             event_proxy,
             input_queue,
+            input_enabled,
             window_command_scratch: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
@@ -36,6 +38,7 @@ impl AcaciaApp {
     fn new_with_canvas(
         app: AppOwner,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        input_enabled: bool,
         canvas: web_sys::HtmlCanvasElement,
         primary_surface: Surface,
         event_proxy: EventLoopProxy<AcaciaEvent>,
@@ -47,6 +50,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             event_proxy,
             input_queue,
+            input_enabled,
             window_command_scratch: Vec::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
@@ -125,6 +129,9 @@ impl AcaciaApp {
     }
 
     fn push_input(&self, control_path: String, value: ActionValue) {
+        if !self.input_enabled {
+            return;
+        }
         let event = RawInputEvent {
             device_id: DeviceId(0),
             control_path,

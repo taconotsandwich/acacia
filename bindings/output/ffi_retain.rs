@@ -13,17 +13,17 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animation_clip_sample_rate();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animation_clip_track_count();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_current_frame();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_just_finished();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_pause();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_play();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_resume();
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         fn acacia_animator2d_set_speed();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_bool();
@@ -1665,17 +1665,17 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animation_clip_sample_rate as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animation_clip_track_count as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_current_frame as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_just_finished as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_pause as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_play as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_resume as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
+    #[cfg(feature = "acacia-animation2d")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_bool as *const () as usize);

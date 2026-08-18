@@ -43,6 +43,7 @@ members = [
     "crates/acacia-material",
     "crates/acacia-physics3d",
     "crates/acacia-physics3d-rapier",
+    "crates/acacia-input-core",
     "crates/acacia-input",
     "crates/acacia-audio",
     "crates/acacia-script-cs",

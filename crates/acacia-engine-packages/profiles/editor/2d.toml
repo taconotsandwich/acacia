@@ -6,6 +6,7 @@ packages = [
   "acacia-script-cs",
   "acacia-input",
   "acacia-rendering2d",
+  "acacia-animation2d",
   "acacia-tilemap",
   "acacia-import-aseprite",
   "acacia-ui",

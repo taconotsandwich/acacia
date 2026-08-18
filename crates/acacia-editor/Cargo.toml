@@ -42,6 +42,7 @@ default = [
     "editor-package-acacia-compute",
     "editor-package-acacia-window",
     "editor-package-acacia-rendering2d",
+    "editor-package-acacia-animation2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-lighting2d",
@@ -76,6 +77,7 @@ editor-package-acacia-import-aseprite = [
     "acacia-import/acacia-import-aseprite",
 ]
 editor-package-acacia-ui = [
+    "editor-package-acacia-input",
     "editor-package-acacia-window",
     "acacia-import/acacia-ui",
 ]
@@ -120,7 +122,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
 editor-package-acacia-editor = []
 editor-package-acacia-window = [
-    "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "acacia-import/acacia-window",
 ]
@@ -170,6 +171,10 @@ editor-package-acacia-terrain3d = [
 editor-package-acacia-tweening = ["acacia-import/acacia-tweening"]
 editor-package-acacia-networking = ["acacia-import/acacia-networking"]
 editor-package-acacia-persistence = ["acacia-import/acacia-persistence"]
+editor-package-acacia-animation2d = [
+    "editor-package-acacia-rendering2d",
+    "acacia-import/acacia-animation2d",
+]
 
 [dependencies]
 acacia-animation3d = { path = "../acacia-animation3d", optional = true }

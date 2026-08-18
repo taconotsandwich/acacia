@@ -9,7 +9,7 @@ pub(super) fn apply_domain_command(world: &mut acacia_ecs::World, cmd: DomainCom
         DomainCommand::Render2d(cmd) => super::render2d::apply(world, cmd),
         #[cfg(feature = "acacia-animation3d")]
         DomainCommand::Animation(cmd) => super::animation::apply(world, cmd),
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         DomainCommand::Animation2d(cmd) => super::animation2d::apply(world, cmd),
     }
 }

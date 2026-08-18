@@ -137,7 +137,7 @@ fn rejects_required_package_in_enabled_list() {
 #[test]
 fn ui_is_general_and_does_not_require_2d_or_3d_rendering() {
     let spec = package_spec("acacia-ui").unwrap();
-    assert_eq!(spec.requires, ["acacia-window"]);
+    assert_eq!(spec.requires, ["acacia-input", "acacia-window"]);
     assert!(!spec.requires.contains(&"acacia-rendering2d"));
     assert!(!spec.requires.contains(&"acacia-rendering3d"));
 }
@@ -146,7 +146,7 @@ fn ui_is_general_and_does_not_require_2d_or_3d_rendering() {
 fn window_package_owns_continuous_hosting_without_ui() {
     let resolved = resolve_engine_packages(["acacia-window"]).unwrap();
     assert!(resolved.contains("acacia-core"));
-    assert!(resolved.contains("acacia-input"));
+    assert!(!resolved.contains("acacia-input"));
     assert!(resolved.contains("acacia-rendering"));
     assert!(resolved.contains("acacia-window"));
     assert!(!resolved.contains("acacia-ui"));
@@ -154,7 +154,10 @@ fn window_package_owns_continuous_hosting_without_ui() {
     assert!(!resolved.contains("acacia-rendering3d"));
 
     let window = package_spec("acacia-window").unwrap();
-    assert_eq!(window.crates, ["acacia-window", "acacia-winit"]);
+    assert_eq!(
+        window.crates,
+        ["acacia-input-core", "acacia-window", "acacia-winit"]
+    );
     assert_eq!(
         runtime_cargo_features_for_package("acacia-window"),
         ["acacia-window"]
@@ -203,6 +206,7 @@ fn tilemap_is_opt_in_and_depends_on_render2d() {
     assert!(with_tilemap.contains("acacia-rendering"));
     assert!(with_tilemap.contains("acacia-rendering2d"));
     assert!(with_tilemap.contains("acacia-tilemap"));
+    assert!(!with_tilemap.contains("acacia-animation2d"));
     assert_eq!(
         runtime_cargo_features_for_package("acacia-tilemap"),
         ["acacia-tilemap"]

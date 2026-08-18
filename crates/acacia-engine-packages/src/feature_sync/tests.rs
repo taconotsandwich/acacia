@@ -537,7 +537,7 @@ fn crate_ownership_closure_allows_shared_crate_via_any_co_owner() {
 #[test]
 fn ui_package_uses_window_not_strong_render2d_boundary() {
     let ui = package_spec("acacia-ui").unwrap();
-    assert_eq!(ui.requires, ["acacia-window"]);
+    assert_eq!(ui.requires, ["acacia-input", "acacia-window"]);
     let resolved = crate::resolve_engine_packages(["acacia-ui"]).unwrap();
     assert!(resolved.contains("acacia-input"));
     assert!(resolved.contains("acacia-rendering"));

@@ -1,0 +1,273 @@
+use crate::control_path::DeviceId;
+use crate::types::{ActionValue, ActionValueType, ControlBindingKind};
+use acacia_ecs::Resource;
+
+pub struct RawInputEvent {
+    pub device_id: DeviceId,
+    pub control_path: String,
+    pub value: ActionValue,
+}
+
+#[derive(Clone)]
+pub struct ControlInfo {
+    pub name: &'static str,
+    pub binding_kind: ControlBindingKind,
+    pub value_type: ActionValueType,
+}
+
+impl ControlInfo {
+    pub fn new(name: &'static str, binding_kind: ControlBindingKind) -> Self {
+        Self {
+            name,
+            binding_kind,
+            value_type: ActionValueType::from_binding_kind(binding_kind),
+        }
+    }
+
+    pub fn typed(
+        name: &'static str,
+        binding_kind: ControlBindingKind,
+        value_type: ActionValueType,
+    ) -> Self {
+        Self {
+            name,
+            binding_kind,
+            value_type,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct DeviceInfo {
+    pub id: DeviceId,
+    pub device_type: &'static str,
+    pub name: String,
+    pub controls: Vec<ControlInfo>,
+}
+
+pub trait InputProvider: Send + Sync {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>);
+    fn devices(&self) -> &[DeviceInfo];
+    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32);
+    fn stop_haptics(&mut self, device_id: DeviceId);
+}
+
+/// Input providers handed over by a platform backend before the input pipeline
+/// runs. The action layer drains this; a backend never needs to know it exists.
+#[derive(Default)]
+pub struct PendingInputProviders(pub Vec<Box<dyn InputProvider>>);
+
+impl Resource for PendingInputProviders {}
+
+pub struct InputProviderRegistry {
+    providers: Vec<Box<dyn InputProvider>>,
+    devices: Vec<DeviceInfo>,
+}
+
+impl InputProviderRegistry {
+    pub fn new() -> Self {
+        Self {
+            providers: Vec::new(),
+            devices: Vec::new(),
+        }
+    }
+
+    pub fn add(&mut self, provider: Box<dyn InputProvider>) {
+        self.providers.push(provider);
+        self.refresh_devices();
+    }
+
+    pub fn replace_with(&mut self, provider: Box<dyn InputProvider>) {
+        self.providers.clear();
+        self.providers.push(provider);
+        self.refresh_devices();
+    }
+
+    pub fn clear(&mut self) {
+        self.providers.clear();
+        self.devices.clear();
+    }
+
+    fn refresh_devices(&mut self) -> bool {
+        if devices_match_providers(&self.devices, &self.providers) {
+            return false;
+        }
+        self.devices.clear();
+        for provider in &self.providers {
+            self.devices.extend(provider.devices().iter().cloned());
+        }
+        true
+    }
+}
+
+fn devices_match_providers(cached: &[DeviceInfo], providers: &[Box<dyn InputProvider>]) -> bool {
+    let mut cached = cached.iter();
+    for provider in providers {
+        for device in provider.devices() {
+            let Some(actual) = cached.next() else {
+                return false;
+            };
+            if !device_info_matches(actual, device) {
+                return false;
+            }
+        }
+    }
+    cached.next().is_none()
+}
+
+fn device_info_matches(a: &DeviceInfo, b: &DeviceInfo) -> bool {
+    a.id == b.id
+        && a.device_type == b.device_type
+        && a.name == b.name
+        && a.controls.len() == b.controls.len()
+        && a.controls
+            .iter()
+            .zip(&b.controls)
+            .all(|(a, b)| control_info_matches(a, b))
+}
+
+fn control_info_matches(a: &ControlInfo, b: &ControlInfo) -> bool {
+    a.name == b.name && a.binding_kind == b.binding_kind && a.value_type == b.value_type
+}
+
+impl Default for InputProviderRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl InputProvider for InputProviderRegistry {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+        for provider in &mut self.providers {
+            provider.poll(events);
+        }
+        self.refresh_devices();
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, device_id: DeviceId, low: f32, high: f32, duration_secs: f32) {
+        for provider in &mut self.providers {
+            if provider
+                .devices()
+                .iter()
+                .any(|device| device.id == device_id)
+            {
+                provider.set_haptics(device_id, low, high, duration_secs);
+                return;
+            }
+        }
+    }
+
+    fn stop_haptics(&mut self, device_id: DeviceId) {
+        for provider in &mut self.providers {
+            if provider
+                .devices()
+                .iter()
+                .any(|device| device.id == device_id)
+            {
+                provider.stop_haptics(device_id);
+                return;
+            }
+        }
+    }
+}
+
+pub struct NullProvider;
+
+impl InputProvider for NullProvider {
+    fn poll(&mut self, _events: &mut Vec<RawInputEvent>) {}
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &[]
+    }
+
+    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+
+    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+}
+
+pub struct MockProvider {
+    queue: Vec<RawInputEvent>,
+    devices: Vec<DeviceInfo>,
+}
+
+impl MockProvider {
+    pub fn new() -> Self {
+        Self {
+            queue: Vec::new(),
+            devices: Vec::new(),
+        }
+    }
+
+    pub fn with_devices(devices: Vec<DeviceInfo>) -> Self {
+        Self {
+            queue: Vec::new(),
+            devices,
+        }
+    }
+
+    pub fn enqueue(&mut self, event: RawInputEvent) {
+        self.queue.push(event);
+    }
+
+    pub fn with_keyboard_and_mouse() -> Self {
+        let keyboard = DeviceInfo {
+            id: DeviceId(0),
+            device_type: "Keyboard",
+            name: "Keyboard".to_string(),
+            controls: vec![
+                ControlInfo::new("Space", ControlBindingKind::Button),
+                ControlInfo::new("Enter", ControlBindingKind::Button),
+                ControlInfo::new("Escape", ControlBindingKind::Button),
+                ControlInfo::new("W", ControlBindingKind::Button),
+                ControlInfo::new("A", ControlBindingKind::Button),
+                ControlInfo::new("S", ControlBindingKind::Button),
+                ControlInfo::new("D", ControlBindingKind::Button),
+            ],
+        };
+
+        let mouse = DeviceInfo {
+            id: DeviceId(1),
+            device_type: "Mouse",
+            name: "Mouse".to_string(),
+            controls: vec![
+                ControlInfo::new("LeftButton", ControlBindingKind::Button),
+                ControlInfo::new("RightButton", ControlBindingKind::Button),
+                ControlInfo::new("MiddleButton", ControlBindingKind::Button),
+                ControlInfo::new("Delta", ControlBindingKind::Vector2),
+                ControlInfo::new("ScrollDelta", ControlBindingKind::Vector2),
+            ],
+        };
+
+        Self {
+            queue: Vec::new(),
+            devices: vec![keyboard, mouse],
+        }
+    }
+}
+
+impl Default for MockProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl InputProvider for MockProvider {
+    fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
+        events.append(&mut self.queue);
+    }
+
+    fn devices(&self) -> &[DeviceInfo] {
+        &self.devices
+    }
+
+    fn set_haptics(&mut self, _device_id: DeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
+
+    fn stop_haptics(&mut self, _device_id: DeviceId) {}
+}
+
+#[cfg(test)]
+mod tests;

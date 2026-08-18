@@ -1,4 +1,4 @@
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
 using Acacia.Engine.Animation2D;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
@@ -44,6 +44,8 @@ public static class Assets
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
         RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR

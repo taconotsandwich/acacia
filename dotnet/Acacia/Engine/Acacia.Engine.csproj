@@ -134,13 +134,15 @@
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D'))">
     <Compile Remove="Rendering2D/AcaciaRenderPipeline.RendererTypes2D.cs" />
-    <Compile Remove="Animation2D/AnimationClip2D.cs" />
-    <Compile Remove="Animation2D/Animator2D.cs" />
     <Compile Remove="Cameras2D/**/*.cs" />
     <Compile Remove="Rendering/Sprite.cs" />
     <Compile Remove="Rendering2D/SpriteRenderer.cs" />
     <Compile Remove="SpriteRendererNativeMethods.cs" />
     <Compile Remove="Rendering/TextureAtlas.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D'))">
+    <Compile Remove="Animation2D/AnimationClip2D.cs" />
+    <Compile Remove="Animation2D/Animator2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP'))">
     <Compile Remove="Tilemap2D/**/*.cs" />

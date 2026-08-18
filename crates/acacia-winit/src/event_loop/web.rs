@@ -6,9 +6,9 @@ use std::{
 };
 
 use acacia_app::{PlayerConfig, WebCanvasResizePolicy};
-use acacia_input::provider::RawInputEvent;
-use acacia_input::raw::touch::MAX_FINGERS;
-use acacia_input::types::ActionValue;
+use acacia_input_core::provider::RawInputEvent;
+use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::types::ActionValue;
 use wasm_bindgen::{closure::Closure, JsCast};
 use winit::dpi::PhysicalSize;
 use winit::event_loop::EventLoopProxy;

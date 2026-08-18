@@ -13,6 +13,7 @@ mod provenance;
 mod tests;
 
 pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[
+    "acacia-animation2d",
     "acacia-animation3d",
     "acacia-audio",
     "acacia-behavior",

@@ -263,7 +263,7 @@ mod tests {
             assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
         }
 
-        crate::provider::conformance::assert_events_match_descriptors(
+        crate::provider_conformance::assert_events_match_descriptors(
             &[device],
             &[
                 RawInputEvent {

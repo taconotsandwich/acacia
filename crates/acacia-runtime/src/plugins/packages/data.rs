@@ -9,6 +9,10 @@ pub(super) fn add_package_data_plugins(app: &mut App, config: &RuntimeConfig) {
     if config.has_package("acacia-rendering2d") {
         tracing::info!("registering acacia-rendering2d package data plugins");
         app.add_plugin(acacia_render2d::SpritePlugin);
+    }
+    #[cfg(feature = "acacia-animation2d")]
+    if config.has_package("acacia-animation2d") {
+        tracing::info!("registering acacia-animation2d package data plugins");
         app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     }
     #[cfg(any(feature = "acacia-tilemap", feature = "internal-server-tilemap"))]

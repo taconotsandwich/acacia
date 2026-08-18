@@ -186,12 +186,15 @@ fn resolve_pick_sprite(
     entity: Entity,
     sprite_renderer: &acacia_render2d::SpriteRenderer,
 ) -> Option<std::sync::Arc<acacia_render2d::Sprite>> {
+    #[cfg(feature = "editor-package-acacia-animation2d")]
     let handle = renderer
         .app
         .world
         .get_component::<acacia_animation2d::Animator2D>(entity)
         .and_then(|animator| animator.current_sprite())
         .unwrap_or_else(|| sprite_renderer.sprite.clone());
+    #[cfg(not(feature = "editor-package-acacia-animation2d"))]
+    let handle = sprite_renderer.sprite.clone();
     resolve_loaded_handle(renderer, &handle)
 }
 

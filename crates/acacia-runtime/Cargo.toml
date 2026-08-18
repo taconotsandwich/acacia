@@ -199,6 +199,7 @@ internal-server-http = [
     "dep:acacia-http",
 ]
 acacia-ui = [
+    "acacia-input",
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
@@ -307,7 +308,6 @@ acacia-cloth = [
     "acacia-script-cs?/acacia-cloth",
 ]
 acacia-window = [
-    "acacia-input",
     "acacia-rendering",
     "internal-window",
     "acacia-script-cs?/acacia-window",
@@ -351,7 +351,6 @@ acacia-rendering = [
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
-    "dep:acacia-animation2d",
     "dimension-2d",
     "acacia-script-cs?/acacia-rendering2d",
 ]
@@ -393,6 +392,11 @@ acacia-persistence = [
     "acacia-core",
     "dep:acacia-storage",
     "acacia-script-cs?/acacia-persistence",
+]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "dep:acacia-animation2d",
+    "acacia-script-cs?/acacia-animation2d",
 ]
 
 [dependencies]

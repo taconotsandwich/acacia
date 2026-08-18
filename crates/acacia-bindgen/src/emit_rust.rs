@@ -441,7 +441,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     }
 
     if name.starts_with("acacia_animator2d") {
-        return Some("acacia-rendering2d");
+        return Some("acacia-animation2d");
     }
     if name.starts_with("acacia_animator3d")
         || name.starts_with("acacia_animation_clip")

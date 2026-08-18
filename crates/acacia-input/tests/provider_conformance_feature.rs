@@ -1,11 +1,9 @@
 #![cfg(feature = "test-support")]
 
-use acacia_input::provider::{
-    conformance::{
-        assert_events_match_descriptors, assert_provider_descriptors, event_errors,
-        ExpectedControl, ExpectedDevice, ExpectedScheme,
-    },
-    ControlInfo, DeviceInfo, InputProvider, MockProvider, RawInputEvent,
+use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, MockProvider, RawInputEvent};
+use acacia_input::provider_conformance::{
+    assert_events_match_descriptors, assert_provider_descriptors, event_errors, ExpectedControl,
+    ExpectedDevice, ExpectedScheme,
 };
 use acacia_input::{ActionValue, ControlBindingKind, DeviceId};
 

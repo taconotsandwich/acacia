@@ -1,6 +1,6 @@
 use super::*;
-use acacia_input::control_path::DeviceId;
-use acacia_input::provider::{DeviceInfo, InputProvider};
+use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::provider::{DeviceInfo, InputProvider};
 
 #[test]
 fn requested_exit_code_observes_the_first_published_request() {
@@ -353,8 +353,8 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     // Regression guard for the runner wiring: `prepare_app` must *add* the
     // winit provider, not replace the registry, or the gamepad provider that
     // `InputPlugin` registered (gilrs) is silently dropped.
-    use acacia_input::provider::MockProvider;
-    use acacia_input::InputProviderRegistry;
+    use acacia_input_core::provider::MockProvider;
+    use acacia_input_core::InputProviderRegistry;
 
     let mut registry = InputProviderRegistry::new();
     let pad = DeviceInfo {
@@ -375,4 +375,29 @@ fn adding_winit_provider_preserves_existing_gamepad_provider() {
     assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
     assert!(types.contains(&"Keyboard"));
     assert!(types.contains(&"Mouse"));
+}
+
+#[test]
+fn prepare_app_queues_input_only_for_a_registered_consumer() {
+    let mut input_app = App::new();
+    input_app.add_resource(PendingInputProviders::default());
+
+    let (_, input_enabled) = prepare_app(&mut input_app);
+
+    assert!(input_enabled);
+    assert_eq!(
+        input_app.world.resource::<PendingInputProviders>().0.len(),
+        1
+    );
+    assert!(input_app.world.get_resource::<CursorState>().is_some());
+
+    let mut window_only_app = App::new();
+    let (queue, input_enabled) = prepare_app(&mut window_only_app);
+
+    assert!(!input_enabled);
+    assert!(queue.lock().expect("input queue lock poisoned").is_empty());
+    assert!(window_only_app
+        .world
+        .get_resource::<CursorState>()
+        .is_some());
 }

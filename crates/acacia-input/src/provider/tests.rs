@@ -1,6 +1,8 @@
-use super::*;
 use crate::config::InputConfig;
-use crate::types::{custom_value_type_id, ActionValueType};
+use crate::control_path::DeviceId;
+use crate::provider::*;
+use crate::provider_conformance as conformance;
+use crate::types::{custom_value_type_id, ActionValue, ActionValueType, ControlBindingKind};
 
 #[test]
 fn null_provider_poll_returns_empty() {
@@ -89,20 +91,6 @@ fn mock_provider_haptics_are_noops() {
     let mut provider = MockProvider::new();
     provider.set_haptics(DeviceId(0), 0.5, 0.8, 1.0);
     provider.stop_haptics(DeviceId(0));
-}
-
-#[test]
-fn registry_skips_device_refresh_when_descriptors_are_unchanged() {
-    let mut registry = InputProviderRegistry::new();
-    registry.add(Box::new(MockProvider::with_keyboard_and_mouse()));
-    let cached_ptr = registry.devices.as_ptr();
-    let cached_capacity = registry.devices.capacity();
-
-    assert!(!registry.refresh_devices());
-
-    assert_eq!(registry.devices.as_ptr(), cached_ptr);
-    assert_eq!(registry.devices.capacity(), cached_capacity);
-    assert_eq!(registry.devices.len(), 2);
 }
 
 struct ChangingDeviceProvider {

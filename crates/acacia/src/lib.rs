@@ -16,7 +16,7 @@ pub mod mathematics {
     pub use uuid::Uuid;
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 pub use acacia_animation2d as animation2d;
 #[cfg(feature = "acacia-audio")]
 pub use acacia_audio as audio;
