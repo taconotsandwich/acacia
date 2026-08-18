@@ -1,5 +1,6 @@
 use crate::{
-    GraphicsCapabilities, GraphicsFeatures, QueryType, RenderCommand, RenderPassPacket, RhiResult,
+    GraphicsCapabilities, GraphicsFeatures, QueryType, RenderCommand, RenderPassPacket, RhiError,
+    RhiResult,
 };
 
 use super::{
@@ -17,6 +18,37 @@ use crate::validation::{
 };
 
 pub(in crate::validation) fn validate_render(
+    operation: usize,
+    packet: &RenderPassPacket,
+    capabilities: &GraphicsCapabilities,
+    resolver: &dyn ValidationResolver,
+) -> RhiResult<()> {
+    validate_render_pass(operation, packet, capabilities, resolver)
+        .map_err(|error| name_failing_pass(error, packet.descriptor.label.as_deref()))
+}
+
+/// Name the render pass a command failure came from. A submission reports one
+/// flat operation index across every packet it merged, which on its own does
+/// not say which graph pass recorded the command that failed.
+fn name_failing_pass(error: RhiError, label: Option<&str>) -> RhiError {
+    let Some(label) = label else {
+        return error;
+    };
+    match error {
+        RhiError::InvalidCommand {
+            operation,
+            command,
+            reason,
+        } => RhiError::InvalidCommand {
+            operation,
+            command,
+            reason: format!("render pass `{label}`: {reason}"),
+        },
+        other => other,
+    }
+}
+
+fn validate_render_pass(
     operation: usize,
     packet: &RenderPassPacket,
     capabilities: &GraphicsCapabilities,
