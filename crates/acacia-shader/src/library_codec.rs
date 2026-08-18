@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -9,9 +10,20 @@ use acacia_rhi::{
 
 use crate::{ShaderLibrary, VariantKey};
 
+mod stream;
+
+use stream::Reader;
+#[cfg(any(feature = "authoring", test))]
+use stream::Writer;
+
 const MAGIC: &[u8; 4] = b"ACSL";
 const MAJOR: u16 = 1;
-const MINOR: u16 = 0;
+const MINOR: u16 = 1;
+const STORED: u8 = 0;
+const LZ4: u8 = 1;
+/// An LZ4 block never yields more than 255 output bytes per input byte, so a
+/// declared body length above this is a bad stream rather than a big library.
+const MAX_LZ4_EXPANSION: usize = 255;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid baked shader library: {reason}")]
@@ -30,6 +42,26 @@ impl ShaderLibraryCodecError {
 impl ShaderLibrary {
     #[cfg(any(feature = "authoring", test))]
     pub fn encode(&self) -> Result<Vec<u8>, ShaderLibraryCodecError> {
+        let body = self.encode_body()?;
+        let compressed = lz4_flex::block::compress(&body);
+        let (compression, payload) = if compressed.len() < body.len() {
+            (LZ4, compressed.as_slice())
+        } else {
+            (STORED, body.as_slice())
+        };
+
+        let mut writer = Writer::default();
+        writer.bytes(MAGIC);
+        writer.u16(MAJOR);
+        writer.u16(MINOR);
+        writer.u8(compression);
+        writer.u64(body.len() as u64);
+        writer.bytes(payload);
+        Ok(writer.output)
+    }
+
+    #[cfg(any(feature = "authoring", test))]
+    fn encode_body(&self) -> Result<Vec<u8>, ShaderLibraryCodecError> {
         let mut blobs = BlobTable::default();
         for (_, package) in self.iter() {
             for descriptor in package.artifacts() {
@@ -39,9 +71,6 @@ impl ShaderLibrary {
         }
 
         let mut writer = Writer::default();
-        writer.bytes(MAGIC);
-        writer.u16(MAJOR);
-        writer.u16(MINOR);
         writer.count(blobs.values.len(), "blob count")?;
         writer.count(self.len(), "variant count")?;
         for blob in &blobs.values {
@@ -65,6 +94,14 @@ impl ShaderLibrary {
                 "unsupported format version {major}.{minor}"
             )));
         }
+        let compression = reader.u8("compression tag")?;
+        let body_length = reader.u64("body length")?;
+        let body = decompress_body(compression, body_length, reader.rest())?;
+        Self::decode_body(&body)
+    }
+
+    fn decode_body(bytes: &[u8]) -> Result<Self, ShaderLibraryCodecError> {
+        let mut reader = Reader::new(bytes);
         let blob_count = reader.count("blob count", 8)?;
         let variant_count = reader.count("variant count", 4)?;
         let mut blobs = Vec::with_capacity(blob_count.min(4096));
@@ -216,6 +253,46 @@ fn decode_variant(
     Ok((VariantKey::new(shader, defines), package))
 }
 
+fn decompress_body(
+    compression: u8,
+    declared_length: u64,
+    payload: &[u8],
+) -> Result<Cow<'_, [u8]>, ShaderLibraryCodecError> {
+    let declared_length = usize::try_from(declared_length)
+        .map_err(|_| ShaderLibraryCodecError::new("body length exceeds this platform"))?;
+    match compression {
+        STORED => {
+            if payload.len() != declared_length {
+                return Err(ShaderLibraryCodecError::new(format!(
+                    "body length {declared_length} disagrees with the stored {} bytes",
+                    payload.len()
+                )));
+            }
+            Ok(Cow::Borrowed(payload))
+        }
+        LZ4 => {
+            if declared_length > payload.len().saturating_mul(MAX_LZ4_EXPANSION) {
+                return Err(ShaderLibraryCodecError::new(format!(
+                    "body length {declared_length} cannot come from {} compressed bytes",
+                    payload.len()
+                )));
+            }
+            let body = lz4_flex::block::decompress(payload, declared_length)
+                .map_err(|error| ShaderLibraryCodecError::new(format!("corrupt body: {error}")))?;
+            if body.len() != declared_length {
+                return Err(ShaderLibraryCodecError::new(format!(
+                    "body length {declared_length} disagrees with the {} decompressed bytes",
+                    body.len()
+                )));
+            }
+            Ok(Cow::Owned(body))
+        }
+        _ => Err(ShaderLibraryCodecError::new(format!(
+            "unknown compression tag {compression}"
+        ))),
+    }
+}
+
 fn blob(blobs: &[Arc<[u8]>], index: u32) -> Result<Arc<[u8]>, ShaderLibraryCodecError> {
     blobs
         .get(index as usize)
@@ -248,163 +325,6 @@ impl BlobTable {
             .position(|existing| existing.as_ref() == value)
             .and_then(|index| u32::try_from(index).ok())
             .ok_or_else(|| ShaderLibraryCodecError::new("artifact references an unknown blob"))
-    }
-}
-
-#[cfg(any(feature = "authoring", test))]
-#[derive(Default)]
-struct Writer {
-    output: Vec<u8>,
-}
-
-#[cfg(any(feature = "authoring", test))]
-impl Writer {
-    fn bytes(&mut self, value: &[u8]) {
-        self.output.extend_from_slice(value);
-    }
-
-    fn u8(&mut self, value: u8) {
-        self.output.push(value);
-    }
-
-    fn u16(&mut self, value: u16) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn u64(&mut self, value: u64) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn count(&mut self, value: usize, field: &str) -> Result<(), ShaderLibraryCodecError> {
-        self.u32(u32::try_from(value).map_err(|_| {
-            ShaderLibraryCodecError::new(format!("{field} exceeds the format limit"))
-        })?);
-        Ok(())
-    }
-
-    fn sized_bytes(&mut self, value: &[u8], field: &str) -> Result<(), ShaderLibraryCodecError> {
-        self.u64(u64::try_from(value.len()).map_err(|_| {
-            ShaderLibraryCodecError::new(format!("{field} exceeds the format limit"))
-        })?);
-        self.bytes(value);
-        Ok(())
-    }
-
-    fn string(&mut self, value: &str, field: &str) -> Result<(), ShaderLibraryCodecError> {
-        self.count(value.len(), field)?;
-        self.bytes(value.as_bytes());
-        Ok(())
-    }
-
-    fn optional_string(
-        &mut self,
-        value: Option<&str>,
-        field: &str,
-    ) -> Result<(), ShaderLibraryCodecError> {
-        match value {
-            Some(value) => {
-                self.u8(1);
-                self.string(value, field)
-            }
-            None => {
-                self.u8(0);
-                Ok(())
-            }
-        }
-    }
-}
-
-struct Reader<'a> {
-    remaining: &'a [u8],
-}
-
-impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { remaining: bytes }
-    }
-
-    fn take(&mut self, length: usize, field: &str) -> Result<&'a [u8], ShaderLibraryCodecError> {
-        if length > self.remaining.len() {
-            return Err(ShaderLibraryCodecError::new(format!("truncated {field}")));
-        }
-        let (value, remaining) = self.remaining.split_at(length);
-        self.remaining = remaining;
-        Ok(value)
-    }
-
-    fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], ShaderLibraryCodecError> {
-        self.take(N, field)?
-            .try_into()
-            .map_err(|_| ShaderLibraryCodecError::new(format!("truncated {field}")))
-    }
-
-    fn u8(&mut self, field: &str) -> Result<u8, ShaderLibraryCodecError> {
-        Ok(self.array::<1>(field)?[0])
-    }
-
-    fn u16(&mut self, field: &str) -> Result<u16, ShaderLibraryCodecError> {
-        Ok(u16::from_le_bytes(self.array(field)?))
-    }
-
-    fn u32(&mut self, field: &str) -> Result<u32, ShaderLibraryCodecError> {
-        Ok(u32::from_le_bytes(self.array(field)?))
-    }
-
-    fn u64(&mut self, field: &str) -> Result<u64, ShaderLibraryCodecError> {
-        Ok(u64::from_le_bytes(self.array(field)?))
-    }
-
-    fn count(
-        &mut self,
-        field: &str,
-        minimum_size: usize,
-    ) -> Result<usize, ShaderLibraryCodecError> {
-        let count = self.u32(field)? as usize;
-        if minimum_size > 0 && count > self.remaining.len() / minimum_size {
-            return Err(ShaderLibraryCodecError::new(format!(
-                "{field} exceeds remaining input"
-            )));
-        }
-        Ok(count)
-    }
-
-    fn sized_bytes(&mut self, field: &str) -> Result<&'a [u8], ShaderLibraryCodecError> {
-        let length = usize::try_from(self.u64(field)?)
-            .map_err(|_| ShaderLibraryCodecError::new(format!("{field} is too large")))?;
-        self.take(length, field)
-    }
-
-    fn string(&mut self, field: &str) -> Result<String, ShaderLibraryCodecError> {
-        let length = self.u32(field)? as usize;
-        let bytes = self.take(length, field)?;
-        std::str::from_utf8(bytes)
-            .map(str::to_owned)
-            .map_err(|_| ShaderLibraryCodecError::new(format!("{field} is not UTF-8")))
-    }
-
-    fn optional_string(&mut self, field: &str) -> Result<Option<String>, ShaderLibraryCodecError> {
-        match self.u8(field)? {
-            0 => Ok(None),
-            1 => self.string(field).map(Some),
-            value => Err(ShaderLibraryCodecError::new(format!(
-                "{field} has invalid presence tag {value}"
-            ))),
-        }
-    }
-
-    fn zero(&mut self, length: usize, field: &str) -> Result<(), ShaderLibraryCodecError> {
-        if self.take(length, field)?.iter().any(|byte| *byte != 0) {
-            return Err(ShaderLibraryCodecError::new(format!("{field} is not zero")));
-        }
-        Ok(())
-    }
-
-    fn is_empty(&self) -> bool {
-        self.remaining.is_empty()
     }
 }
 
@@ -507,6 +427,105 @@ mod tests {
             &a.artifacts()[0].artifact.payload,
             &b.artifacts()[0].artifact.payload
         ));
+    }
+
+    #[test]
+    fn compresses_a_repetitive_library_and_round_trips_it() {
+        let library = ShaderLibrary::from_packages((0..64).map(|index| {
+            let payload: Arc<[u8]> = Arc::from(vec![index as u8; 512]);
+            (
+                VariantKey::new(format!("variant_{index}"), BTreeSet::new()),
+                package(payload),
+            )
+        }))
+        .unwrap();
+
+        let encoded = library.encode().unwrap();
+        let body_length = u64::from_le_bytes(encoded[9..17].try_into().unwrap());
+        assert_eq!(encoded[8], LZ4, "a repetitive body must take the lz4 path");
+        assert!(
+            (encoded.len() as u64) < body_length,
+            "container of {} bytes did not beat the {body_length} byte body",
+            encoded.len()
+        );
+        assert_eq!(encoded, library.encode().unwrap());
+
+        let decoded = ShaderLibrary::decode(&encoded).unwrap();
+        assert_eq!(decoded.len(), 64);
+        assert_eq!(
+            decoded
+                .package(&VariantKey::new("variant_7", BTreeSet::new()))
+                .unwrap()
+                .artifacts()[0]
+                .artifact
+                .payload
+                .as_ref(),
+            vec![7_u8; 512].as_slice()
+        );
+    }
+
+    #[test]
+    fn rejects_an_unknown_compression_tag() {
+        let library = ShaderLibrary::from_packages([(
+            VariantKey::new("one", BTreeSet::new()),
+            package(Arc::from(*b"shader")),
+        )])
+        .unwrap();
+        let mut encoded = library.encode().unwrap();
+        encoded[8] = 9;
+        let Err(error) = ShaderLibrary::decode(&encoded) else {
+            panic!("the decoder accepted a container it must reject");
+        };
+        assert_eq!(
+            error.to_string(),
+            "invalid baked shader library: unknown compression tag 9"
+        );
+    }
+
+    #[test]
+    fn rejects_a_body_length_that_disagrees_with_the_payload() {
+        let library = ShaderLibrary::from_packages([(
+            VariantKey::new("one", BTreeSet::new()),
+            package(Arc::from(*b"shader")),
+        )])
+        .unwrap();
+        let mut encoded = library.encode().unwrap();
+        let body_length = u64::from_le_bytes(encoded[9..17].try_into().unwrap());
+        encoded[9..17].copy_from_slice(&(body_length + 1).to_le_bytes());
+        let Err(error) = ShaderLibrary::decode(&encoded) else {
+            panic!("the decoder accepted a container it must reject");
+        };
+        assert!(
+            error.to_string().contains("disagrees"),
+            "unexpected error: {error}"
+        );
+
+        encoded[9..17].copy_from_slice(&u64::MAX.to_le_bytes());
+        assert!(ShaderLibrary::decode(&encoded).is_err());
+    }
+
+    #[test]
+    fn rejects_a_minor_version_it_does_not_know() {
+        let library = ShaderLibrary::from_packages([(
+            VariantKey::new("one", BTreeSet::new()),
+            package(Arc::from(*b"shader")),
+        )])
+        .unwrap();
+        let mut encoded = library.encode().unwrap();
+        encoded[6..8].copy_from_slice(&(MINOR - 1).to_le_bytes());
+        let Err(error) = ShaderLibrary::decode(&encoded) else {
+            panic!("the decoder accepted a container it must reject");
+        };
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "invalid baked shader library: unsupported format version {MAJOR}.{}",
+                MINOR - 1
+            )
+        );
+
+        encoded[6..8].copy_from_slice(&(MINOR + 1).to_le_bytes());
+        assert!(ShaderLibrary::decode(&encoded).is_err());
     }
 
     #[test]

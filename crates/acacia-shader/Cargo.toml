@@ -19,6 +19,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 acacia-graph = { path = "../acacia-graph", optional = true }
 naga = { version = "=29.0.4", features = ["wgsl-in"], optional = true }
+lz4_flex = { workspace = true }
 xxhash-rust = { workspace = true, optional = true }
 thiserror.workspace = true
 

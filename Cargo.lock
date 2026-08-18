@@ -1988,6 +1988,7 @@ dependencies = [
  "acacia-loader",
  "acacia-rhi",
  "acacia-rhi-wgpu",
+ "lz4_flex",
  "naga",
  "serde_json",
  "thiserror 2.0.19",
