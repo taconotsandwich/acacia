@@ -22,8 +22,10 @@ use acacia_script_rs::{
 use acacia_scripting_core::glam::Vec3;
 
 // The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
-// baked defaults - is asserted in [`fields`].
+// baked defaults - is asserted in [`fields`]; that the expansion resolves its
+// own support names rather than the author's is asserted in [`shadowing`].
 mod fields;
+mod shadowing;
 
 // --- The plugin: a spread of scripts exercising every macro responsibility. ---
 
@@ -199,8 +201,10 @@ export_scripts!();
 
 // --- Harness ---------------------------------------------------------------
 
-/// The number of `#[script]` types declared above.
-const SCRIPT_COUNT: usize = 7;
+/// The number of `#[script]` types in this test binary - the ones declared
+/// above plus the two name-shadowing scripts in [`shadowing`]. Registration is
+/// per-binary, so every module's scripts land in the one manifest.
+const SCRIPT_COUNT: usize = 9;
 
 fn crate_name() -> &'static str {
     env!("CARGO_CRATE_NAME")
@@ -252,6 +256,8 @@ fn manifest_registers_every_script() {
         "Accessor",
         "Listener",
         "Spy",
+        "Probe",
+        "UpdateSlot",
     ] {
         assert!(
             registry.contains(id_of(&derived(ty))),

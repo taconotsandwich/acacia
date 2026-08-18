@@ -57,7 +57,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
     let execution_order = input.execution_order;
 
-    let slots = callback_slots(ident);
+    let (probe_traits, slots) = callback_slots(ident);
 
     quote! {
         #item
@@ -155,7 +155,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             // concrete type, which `const` context cannot express - and the
             // concrete type, which `const` context cannot express.
             fn __acacia_build() -> ::acacia_script_rs::__private::ScriptRecord {
-                use ::acacia_script_rs::__private::*;
+                #probe_traits
                 let mut __acacia_record = ::acacia_script_rs::__private::make_record::<#ident>(
                     __ACACIA_SCRIPT_NAME,
                     ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
@@ -200,26 +200,54 @@ fn script_name(input: &ScriptInput) -> TokenStream {
 
 /// The eight probe callsites, in `Callback::ALL` order, one per lifecycle trait.
 /// Each resolves to `Some(thunk)` or `None` by autoref specialization at the
-/// concrete type - the `None` arm never names the trait method.
-fn callback_slots(ident: &syn::Ident) -> TokenStream {
-    let methods = [
-        format_ident!("awake_slot"),
-        format_ident!("on_enable_slot"),
-        format_ident!("start_slot"),
-        format_ident!("update_slot"),
-        format_ident!("fixed_update_slot"),
-        format_ident!("late_update_slot"),
-        format_ident!("on_disable_slot"),
-        format_ident!("on_destroy_slot"),
+/// concrete type - the `None` arm never names the trait method. Returns the
+/// probe traits' imports and the callsites, in that order.
+fn callback_slots(ident: &syn::Ident) -> (TokenStream, TokenStream) {
+    let callbacks = [
+        ("Awake", "awake_slot"),
+        ("OnEnable", "on_enable_slot"),
+        ("Start", "start_slot"),
+        ("Update", "update_slot"),
+        ("FixedUpdate", "fixed_update_slot"),
+        ("LateUpdate", "late_update_slot"),
+        ("OnDisable", "on_disable_slot"),
+        ("OnDestroy", "on_destroy_slot"),
     ];
+    let methods: Vec<syn::Ident> = callbacks
+        .iter()
+        .map(|(_, method)| format_ident!("{method}"))
+        .collect();
+    // Both arms of each probe pair, since method syntax only sees a trait that
+    // is in scope. Imported *anonymously*: a named import would bind sixteen
+    // `__private` names in the builder body, and those bindings shadow the
+    // enclosing module - including the script's own type, which the callsites
+    // below name.
+    let probe_traits: Vec<syn::Ident> = callbacks
+        .iter()
+        .flat_map(|(callback, _)| {
+            [
+                format_ident!("{callback}Slot"),
+                format_ident!("{callback}SlotFallback"),
+            ]
+        })
+        .collect();
+    let imports = quote! {
+        #( use ::acacia_script_rs::__private::#probe_traits as _; )*
+    };
     // The receiver is a `&Probe<_>`, not a value: the by-`&self` impl on
     // `Probe<T>` (gated on the trait) is then one autoref away and the
     // unconditional impl on `&Probe<T>` two, so method resolution prefers the
     // gated one when the trait is implemented and silently discards it (rather
     // than erroring on the unmet bound) when it is not - leaving the fallback.
-    quote! {
-        #( (&Probe::<#ident>(::core::marker::PhantomData)).#methods() ),*
-    }
+    let slots = quote! {
+        #(
+            (&::acacia_script_rs::__private::Probe::<#ident>(
+                ::core::marker::PhantomData,
+            ))
+            .#methods()
+        ),*
+    };
+    (imports, slots)
 }
 
 /// Build one declared-access axis: a backing `static [AccessName; N]` (empty
