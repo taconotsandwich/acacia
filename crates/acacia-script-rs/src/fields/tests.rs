@@ -249,6 +249,25 @@ fn a_malformed_reference_uuid_is_a_type_mismatch() {
 }
 
 #[test]
+fn a_reference_tolerates_ascii_padding_only() {
+    let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
+    let fields = parse(&format!("k = \" {uuid} \"\n"));
+    let read = <NodeRef as FieldValue>::read_authored(&fields, "k")
+        .unwrap()
+        .unwrap();
+    assert_eq!(read.uuid().to_string(), uuid);
+
+    // A no-break space rides into `Uuid::parse_str`, which rejects it - the
+    // same answer the host's `check_ref_uuid` gives at registration.
+    let fields = parse(&format!("k = \"\u{a0}{uuid}\"\n"));
+    let err = <NodeRef as FieldValue>::read_authored(&fields, "k").unwrap_err();
+    assert!(matches!(
+        err,
+        AuthoredFieldError::TypeMismatch { expected, .. } if expected == "NodeRef"
+    ));
+}
+
+#[test]
 fn asset_ref_reads_an_authored_uuid() {
     let id = Uuid::from_u128(0xdead_beef_dead_beef_dead_beef_dead_beef);
     let payload = acacia_scripting_core::field_tlv::encode_fields(&[(

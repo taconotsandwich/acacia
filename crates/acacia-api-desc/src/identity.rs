@@ -16,6 +16,9 @@ pub enum DescriptorError {
     #[error("descriptor key cannot be empty")]
     EmptyKey,
 
+    #[error("descriptor key contains a non-ASCII character: {0}")]
+    KeyNonAscii(String),
+
     #[error("descriptor key contains leading or trailing whitespace: {0}")]
     KeyWhitespace(String),
 
@@ -57,6 +60,12 @@ impl DescriptorKey {
         let key = key.into();
         if key.is_empty() {
             return Err(DescriptorError::EmptyKey);
+        }
+        // ASCII first: the whitespace comparison below only sees leading and
+        // trailing ASCII, so a key padded - or interrupted - by U+00A0 would
+        // otherwise be stored verbatim and never match a lookup by its name.
+        if !key.is_ascii() {
+            return Err(DescriptorError::KeyNonAscii(key));
         }
         if key.trim_ascii() != key {
             return Err(DescriptorError::KeyWhitespace(key));

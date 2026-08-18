@@ -37,9 +37,16 @@ fn descriptor_key_padding_is_ascii_whitespace_only() {
         DescriptorKey::new(" acacia.core.Transform3D"),
         Err(DescriptorError::KeyWhitespace(_))
     ));
-    // A no-break space is not ASCII whitespace, so it belongs to the key.
-    let key = DescriptorKey::new("\u{a0}acacia.core.Transform3D").unwrap();
-    assert_eq!(key.as_str(), "\u{a0}acacia.core.Transform3D");
+    // A no-break space is not ASCII whitespace, so the whitespace comparison
+    // would keep it; the ASCII rule refuses it wherever it sits, padding or not.
+    assert!(matches!(
+        DescriptorKey::new("\u{a0}acacia.core.Transform3D"),
+        Err(DescriptorError::KeyNonAscii(_))
+    ));
+    assert!(matches!(
+        DescriptorKey::new("acacia.core.Transform\u{a0}3D"),
+        Err(DescriptorError::KeyNonAscii(_))
+    ));
 }
 
 #[test]

@@ -328,7 +328,7 @@ fn parse_ref_uuid(
     field: String,
     expected: &'static str,
 ) -> Result<Uuid, AuthoredFieldError> {
-    let trimmed = text.trim();
+    let trimmed = text.trim_ascii();
     if trimmed.is_empty() {
         return Ok(Uuid::nil());
     }
