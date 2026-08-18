@@ -16,7 +16,9 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
-    release_profile::{release_build_std_env, release_profile_cargo_env},
+    release_profile::{
+        cargo_uses_host_default_layout, release_build_std_env, release_profile_cargo_env,
+    },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
 };
@@ -52,7 +54,7 @@ pub(super) fn step_compile_runtime(
 
     let is_host = runtime_uses_host_target(ctx.target, ctx.is_server());
     let uses_host_default_layout =
-        is_host && !(ctx.profile == BuildProfile::Release && ctx.manifest.build.release.build_std);
+        cargo_uses_host_default_layout(is_host, ctx.profile, &ctx.manifest.build.release);
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
     } else {

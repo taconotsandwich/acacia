@@ -20,7 +20,10 @@ use crate::platform::BuildProfile;
 
 use super::{
     cargo_jobs::append_explicit_jobs,
-    release_profile::{release_profile_cargo_env, release_profile_tables_toml},
+    release_profile::{
+        cargo_uses_host_default_layout, release_build_std_env, release_profile_cargo_env,
+        release_profile_tables_toml,
+    },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
         remove_runtime_build_receipt, runtime_cargo_features_for_build,
@@ -53,6 +56,31 @@ pub(super) fn plugin_declares_server_feature(manifest: &toml::Value) -> bool {
         .get("features")
         .and_then(toml::Value::as_table)
         .is_some_and(|features| features.contains_key("server"))
+}
+
+#[derive(Debug, Eq, PartialEq)]
+struct EmbeddedHostCargoLayout<'a> {
+    cargo_artifact_dir: PathBuf,
+    target_args: Option<[&'a str; 2]>,
+}
+
+fn embedded_host_cargo_layout<'a>(
+    host_target_dir: &Path,
+    target_triple: &'a str,
+    profile_dir: &str,
+    uses_host_default_layout: bool,
+) -> EmbeddedHostCargoLayout<'a> {
+    if uses_host_default_layout {
+        EmbeddedHostCargoLayout {
+            cargo_artifact_dir: host_target_dir.join(profile_dir),
+            target_args: None,
+        }
+    } else {
+        EmbeddedHostCargoLayout {
+            cargo_artifact_dir: host_target_dir.join(target_triple).join(profile_dir),
+            target_args: Some(["--target", target_triple]),
+        }
+    }
 }
 
 /// Compile the release runtime and its native plugin in one cargo graph.
@@ -94,11 +122,18 @@ pub(super) fn compile_embedded_host_runtime(
     } else {
         ctx.profile.cargo_profile()
     };
-    // The generated crate is its own single-crate workspace and is built without
-    // `--target`, so cargo uses the host-default layout: the bin lands directly
-    // under `<target-dir>/<profile>/` with no triple subdirectory.
+    let uses_host_default_layout =
+        cargo_uses_host_default_layout(true, ctx.profile, &ctx.manifest.build.release);
     let host_target_dir = host_dir.join("target");
-    let cargo_artifact_dir = host_target_dir.join(profile_dir);
+    let EmbeddedHostCargoLayout {
+        cargo_artifact_dir,
+        target_args,
+    } = embedded_host_cargo_layout(
+        &host_target_dir,
+        target_triple,
+        profile_dir,
+        uses_host_default_layout,
+    );
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
 
@@ -109,7 +144,13 @@ pub(super) fn compile_embedded_host_runtime(
         .arg("--manifest-path")
         .arg(host_dir.join("Cargo.toml"))
         .arg("--bin")
-        .arg("acacia-runtime")
+        .arg("acacia-runtime");
+    if uses_host_default_layout {
+        command.env_remove("CARGO_BUILD_TARGET");
+    } else {
+        command.args(target_args.expect("explicit-target layout must include --target"));
+    }
+    command
         .arg("--profile")
         .arg(ctx.profile.cargo_profile())
         .arg("--target-dir")
@@ -124,11 +165,15 @@ pub(super) fn compile_embedded_host_runtime(
     }
     // Keep native host toolchain wiring shared with the ordinary runtime build.
     configure_runtime_build_env(ctx.target, &mut command)?;
-    // The embedded host deliberately omits `--target` for its host-default
-    // artifact layout, so it receives profile overrides but keeps the ordinary
-    // prebuilt standard library.
+    // A project with a native plugin ships this embedded host as its game
+    // executable, so it must honor the same build-std knobs as the ordinary
+    // runtime. Recompiling std requires an explicit target, which selects the
+    // triple-qualified artifact layout above.
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
+            command.env(key, value);
+        }
+        for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
     }
@@ -412,6 +457,45 @@ mod tests {
             carries_rust_scripts: true,
             server_feature: true,
         }
+    }
+
+    #[test]
+    fn embedded_host_layout_tracks_the_build_std_target_requirement() {
+        let host_target_dir = Path::new("/project/build/runtime-host/target");
+        let target_triple = "aarch64-apple-darwin";
+        let release = BuildReleaseSection::default();
+        let uses_host_default_layout =
+            cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
+        let layout = embedded_host_cargo_layout(
+            host_target_dir,
+            target_triple,
+            "release",
+            uses_host_default_layout,
+        );
+
+        assert!(uses_host_default_layout);
+        assert_eq!(layout.cargo_artifact_dir, host_target_dir.join("release"));
+        assert_eq!(layout.target_args, None);
+
+        let release = BuildReleaseSection {
+            build_std: true,
+            ..BuildReleaseSection::default()
+        };
+        let uses_host_default_layout =
+            cargo_uses_host_default_layout(true, BuildProfile::Release, &release);
+        let layout = embedded_host_cargo_layout(
+            host_target_dir,
+            target_triple,
+            "release",
+            uses_host_default_layout,
+        );
+
+        assert!(!uses_host_default_layout);
+        assert_eq!(
+            layout.cargo_artifact_dir,
+            host_target_dir.join(target_triple).join("release")
+        );
+        assert_eq!(layout.target_args, Some(["--target", target_triple]));
     }
 
     #[test]

@@ -12,6 +12,8 @@ use std::process::Command;
 
 use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
 
+use crate::platform::BuildProfile;
+
 use super::{workspace_root, CliError};
 
 /// Cargo profile environment overrides for a release build, derived from the
@@ -40,6 +42,14 @@ pub(super) fn release_profile_cargo_env(
             release.panic.as_cargo_str().to_string(),
         ),
     ]
+}
+
+pub(super) fn cargo_uses_host_default_layout(
+    is_host: bool,
+    profile: BuildProfile,
+    release: &BuildReleaseSection,
+) -> bool {
+    is_host && !(profile == BuildProfile::Release && release.build_std)
 }
 
 /// Cargo build-std flags and Rust toolchain override requested by
