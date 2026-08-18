@@ -7,6 +7,20 @@ use acacia_loader::catalog::{CatalogEntry, Compression, GroupId};
 
 use crate::error::BuildError as CliError;
 
+/// One asset staged into a content group: everything the group encoder needs
+/// to write its bytes and describe it in the catalog. Named rather than
+/// positional because the catalog entry mirrors these fields one for one, and
+/// a five-element tuple is exactly where a field goes missing unnoticed.
+pub(super) struct GroupAsset {
+    pub(super) asset_id: AssetId,
+    /// The asset's catalog key: the `project://` path it was imported from.
+    pub(super) source_path: String,
+    pub(super) type_name: String,
+    /// Assets this one declares in the import manifest.
+    pub(super) dependencies: Vec<AssetId>,
+    pub(super) data: Vec<u8>,
+}
+
 /// Write a single `.group` file and return catalog entries for the
 /// assets it contains.
 pub(super) fn write_group_file(
@@ -14,7 +28,7 @@ pub(super) fn write_group_file(
     group_name: &str,
     compression: Compression,
     zstd_level: i32,
-    assets: &[(AssetId, String, String, Vec<u8>)],
+    assets: &[GroupAsset],
     output_dir: &Path,
     asset_labels: &HashMap<String, Vec<AssetId>>,
 ) -> Result<(PathBuf, Vec<CatalogEntry>), CliError> {
@@ -23,22 +37,19 @@ pub(super) fn write_group_file(
 
     let compressed_assets = assets
         .iter()
-        .map(|(_, _, _, raw_data)| {
-            acacia_loader::compress_with_level(raw_data, compression, zstd_level)
-        })
+        .map(|asset| acacia_loader::compress_with_level(&asset.data, compression, zstd_level))
         .collect::<Result<Vec<_>, _>>()?;
     let encoded_inputs = assets
         .iter()
         .zip(&compressed_assets)
-        .map(|((asset_id, _, _, _), compressed)| (*asset_id, compressed.as_slice()))
+        .map(|(asset, compressed)| (asset.asset_id, compressed.as_slice()))
         .collect::<Vec<_>>();
     let encoded_group = encode_asset_group_v1(group_compression_v1(compression), &encoded_inputs)?;
 
     let mut entries = Vec::with_capacity(assets.len());
-    for ((asset_id, source_path, type_name, raw_data), record) in
-        assets.iter().zip(encoded_group.records())
-    {
-        let uncompressed_size = u32::try_from(raw_data.len()).map_err(|_| {
+    for (asset, record) in assets.iter().zip(encoded_group.records()) {
+        let asset_id = asset.asset_id;
+        let uncompressed_size = u32::try_from(asset.data.len()).map_err(|_| {
             CliError::Other(format!(
                 "asset {asset_id} is too large for an asset group V1 catalog entry"
             ))
@@ -46,21 +57,21 @@ pub(super) fn write_group_file(
 
         let mut labels_for_asset = Vec::new();
         for (label, ids) in asset_labels {
-            if ids.contains(asset_id) {
+            if ids.contains(&asset_id) {
                 labels_for_asset.push(label.clone());
             }
         }
         labels_for_asset.sort();
 
         entries.push(CatalogEntry {
-            asset_id: *asset_id,
-            type_name: type_name.clone(),
+            asset_id,
+            type_name: asset.type_name.clone(),
             content_group: group_id,
             offset: record.offset,
             compressed_size: record.compressed_size,
             uncompressed_size,
-            dependencies: Vec::new(),
-            keys: vec![source_path.clone()],
+            dependencies: asset.dependencies.clone(),
+            keys: vec![asset.source_path.clone()],
             labels: labels_for_asset,
         });
     }

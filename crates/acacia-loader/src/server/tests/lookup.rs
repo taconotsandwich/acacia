@@ -352,3 +352,40 @@ keys = ["project://assets/child.txt"]
     assert_eq!(server.dependencies_of(parent_id), vec![child_id]);
     assert_eq!(server.dependents_of(child_id), vec![parent_id]);
 }
+
+fn catalog_entry_with_keys(keys: &[&str]) -> crate::catalog::CatalogEntry {
+    crate::catalog::CatalogEntry {
+        asset_id: AssetId::new(),
+        type_name: "Image".to_string(),
+        content_group: GroupId(1),
+        offset: 0,
+        compressed_size: 1,
+        uncompressed_size: 1,
+        dependencies: Vec::new(),
+        keys: keys.iter().map(|key| (*key).to_string()).collect(),
+        labels: Vec::new(),
+    }
+}
+
+/// An importer's primary output carries no `#fragment`, so its loader
+/// extension is the extension of the *source* file the importer consumed --
+/// `spriteatlas` for an atlas page, never the artifact's own encoding. A
+/// loader that dispatches on this name alone cannot read a packed build.
+#[test]
+fn catalog_entry_extension_of_a_fragmentless_key_is_the_source_extension() {
+    let entry = catalog_entry_with_keys(&["project://assets/sprites/bodies.spriteatlas"]);
+
+    assert_eq!(
+        catalog_entry_extension(&entry),
+        Some("spriteatlas".to_string())
+    );
+    assert!(!catalog_entry_has_fragment(&entry));
+}
+
+#[test]
+fn catalog_entry_extension_prefers_a_fragment_extension() {
+    let entry = catalog_entry_with_keys(&["project://assets/sprites/bodies.spriteatlas#page0.png"]);
+
+    assert_eq!(catalog_entry_extension(&entry), Some("png".to_string()));
+    assert!(catalog_entry_has_fragment(&entry));
+}

@@ -7,7 +7,7 @@ use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 
 use super::authoring_registry::{authoring_components, AuthoringComponents};
 use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
-use super::content_group_format::write_group_file;
+use super::content_group_format::{write_group_file, GroupAsset};
 use super::shader_validation::ProjectShaderAssets;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
@@ -120,7 +120,7 @@ pub(super) fn step_pack_content_groups(
             }
         }
 
-        let mut assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
+        let mut assets: Vec<GroupAsset> = Vec::new();
         for asset_id in &group_asset_ids {
             if editor_only_graph_views.contains(asset_id) {
                 // Consume the label reference without packing: mark assigned so
@@ -146,7 +146,13 @@ pub(super) fn step_pack_content_groups(
                 continue;
             };
             let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
-            assets.push((*asset_id, key.to_string(), type_name, data));
+            assets.push(GroupAsset {
+                asset_id: *asset_id,
+                source_path: key.to_string(),
+                type_name,
+                dependencies: output_index.dependencies(*asset_id),
+                data,
+            });
             assigned.insert(*asset_id);
         }
 
@@ -181,7 +187,7 @@ pub(super) fn step_pack_content_groups(
         );
     }
 
-    let mut default_assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
+    let mut default_assets: Vec<GroupAsset> = Vec::new();
     for entry in registry.all_entries() {
         if assigned.contains(&entry.id()) || editor_only_graph_views.contains(&entry.id()) {
             continue;
@@ -193,7 +199,13 @@ pub(super) fn step_pack_content_groups(
                 continue;
             };
             let data = staged_node_data(&components, ctx, entry.path(), &type_name, data)?;
-            default_assets.push((entry.id(), key.to_string(), type_name, data));
+            default_assets.push(GroupAsset {
+                asset_id: entry.id(),
+                source_path: key.to_string(),
+                type_name,
+                dependencies: output_index.dependencies(entry.id()),
+                data,
+            });
         }
     }
 
@@ -222,6 +234,8 @@ pub(super) fn step_pack_content_groups(
         eprintln!("  group 'default': {} assets", default_assets.len());
     }
 
+    ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;
+
     let catalog_staging = ctx.build_dir.join("data/.catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;
 
@@ -234,6 +248,39 @@ pub(super) fn step_pack_content_groups(
     std::fs::write(catalog_staging.join("staging.toml"), entries_toml)?;
 
     eprintln!("  content group packing complete");
+    Ok(())
+}
+
+/// Every dependency a catalog entry declares must itself be an entry in the
+/// same catalog. Naming a dependency that lives in another content group is
+/// fine — the player resolves it through the catalog, not through the group
+/// file — so only an id that is in no group at all fails here. Shipping such
+/// an entry would hand the player a graph edge it can never follow, and the
+/// asset that depends on it would fail to load at runtime instead of at build
+/// time.
+fn ensure_dependencies_are_packed(
+    entries: &[CatalogEntry],
+    target_cache_key: &str,
+) -> Result<(), CliError> {
+    let packed: HashSet<AssetId> = entries.iter().map(|entry| entry.asset_id).collect();
+    for entry in entries {
+        for dependency in &entry.dependencies {
+            if packed.contains(dependency) {
+                continue;
+            }
+            let key = entry
+                .keys
+                .first()
+                .map(String::as_str)
+                .unwrap_or("<no catalog key>");
+            return Err(CliError::Other(format!(
+                "asset {} ('{key}') depends on asset {dependency}, but {dependency} was not packed into any content group. \
+A dependency may live in a different group, but it must be in the catalog: check that {dependency} is still listed in the project asset registry, \
+that it imported successfully for target '{target_cache_key}', and that it is not a build-only asset excluded from packing",
+                entry.asset_id
+            )));
+        }
+    }
     Ok(())
 }
 
