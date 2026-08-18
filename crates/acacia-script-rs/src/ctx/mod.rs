@@ -61,6 +61,7 @@ use crate::mask::Callback;
 
 use violation::{Violation, INSTANTIATE_GUIDANCE};
 
+pub use commands::CommandSeam;
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
 /// Context passed by reference into every lifecycle callback.

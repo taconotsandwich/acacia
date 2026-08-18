@@ -1,0 +1,248 @@
+//! Which queue a structural verb reaches.
+//!
+//! Every test here pins the *routing*, not the command semantics (those live in
+//! `crate::ctx::tests`): a verb must consult and feed the [`CommandSeam`] its
+//! context carries, never this image's own [`script_commands`] thread-local. The
+//! distinction is invisible in a single-image build - both are the same queue -
+//! and is the whole contract in a dlopen'd plugin, where they are not. So the
+//! sink here stands in for the host's queue seen from a plugin: it answers
+//! `is_deferred` independently of the local one and records what it is given.
+
+use std::cell::{Cell, RefCell};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World};
+
+use super::*;
+use crate::{ScriptCtx, ScriptSeams};
+
+/// One verb call, as the sink saw it. Deliberately *not* a [`CoreCommand`]:
+/// that enum's shape depends on `acacia-scripting-core`'s feature set, which is
+/// exactly what cannot cross the boundary, so the seam carries the arguments and
+/// the far side builds the command.
+#[derive(Debug, PartialEq)]
+enum Recorded {
+    Destroy(Entity),
+    DestroyDelayed(Entity, f32),
+    SetParent(Entity, Entity),
+    SetActive(Entity, bool),
+    CloneRecursiveInto(Entity, Entity),
+}
+
+thread_local! {
+    /// What the stand-in "other image" queue received.
+    static SINK: RefCell<Vec<Recorded>> = const { RefCell::new(Vec::new()) };
+    /// What the stand-in queue answers `is_deferred` with, independently of the
+    /// local thread-local's depth.
+    static SINK_DEFERRED: Cell<bool> = const { Cell::new(true) };
+    /// A second stand-in queue, for proving an install replaces the first.
+    static OTHER_SINK: RefCell<Vec<Recorded>> = const { RefCell::new(Vec::new()) };
+}
+
+fn record(entry: Recorded) {
+    SINK.with(|sink| sink.borrow_mut().push(entry));
+}
+
+fn drain_sink() -> Vec<Recorded> {
+    SINK.with(|sink| sink.borrow_mut().drain(..).collect())
+}
+
+/// A seam standing in for the queue-owning image: it reports its own deferred
+/// state and records every verb, touching the local queue never.
+fn sink_seam() -> CommandSeam {
+    CommandSeam {
+        is_deferred: || SINK_DEFERRED.with(Cell::get),
+        destroy: |entity| record(Recorded::Destroy(entity)),
+        destroy_delayed: |entity, delay| record(Recorded::DestroyDelayed(entity, delay)),
+        set_parent: |child, parent| record(Recorded::SetParent(child, parent)),
+        set_active: |entity, active| record(Recorded::SetActive(entity, active)),
+        clone_recursive_into: |source, root| record(Recorded::CloneRecursiveInto(source, root)),
+    }
+}
+
+/// A distinguishable second seam, feeding [`OTHER_SINK`].
+fn other_sink_seam() -> CommandSeam {
+    fn record_other(entry: Recorded) {
+        OTHER_SINK.with(|sink| sink.borrow_mut().push(entry));
+    }
+    CommandSeam {
+        is_deferred: || true,
+        destroy: |entity| record_other(Recorded::Destroy(entity)),
+        destroy_delayed: |entity, delay| record_other(Recorded::DestroyDelayed(entity, delay)),
+        set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
+        set_active: |entity, active| record_other(Recorded::SetActive(entity, active)),
+        clone_recursive_into: |source, root| {
+            record_other(Recorded::CloneRecursiveInto(source, root))
+        },
+    }
+}
+
+/// A world with the hierarchy columns the verbs touch, plus a prototype, a
+/// target and the calling entity.
+fn world_with_nodes() -> (World, Entity, Entity, Entity) {
+    let mut world = World::new();
+    world.register_component::<Parent>("Parent");
+    world.register_component::<Children>("Children");
+    world.register_component::<DisabledByParent>("DisabledByParent");
+    let prototype = world.spawn();
+    let target = world.spawn();
+    let caller = world.spawn();
+    (world, prototype, target, caller)
+}
+
+/// The proof. With **no** local deferred scope open - the state a plugin's own
+/// copy of the queue is always in, because the host opened its scope in the
+/// host's copy - every verb still reaches the installed seam. Reading the local
+/// thread-local instead would panic here, and did.
+#[test]
+fn verbs_enqueue_through_the_installed_seam_not_the_local_queue() {
+    let (mut world, prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    assert!(
+        !script_commands::is_deferred(),
+        "the local queue must be idle: that is the plugin's situation"
+    );
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let clone = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.destroy(target);
+        ctx.destroy_delayed(target, 2.5);
+        ctx.set_parent(target, prototype);
+        ctx.set_enabled(target, false);
+        ctx.instantiate(prototype).expect("prototype is clonable")
+    };
+
+    assert_eq!(
+        drain_sink(),
+        vec![
+            Recorded::Destroy(target),
+            Recorded::DestroyDelayed(target, 2.5),
+            Recorded::SetParent(target, prototype),
+            Recorded::SetActive(target, false),
+            Recorded::CloneRecursiveInto(prototype, clone),
+        ]
+    );
+    assert!(
+        script_commands::take_commands().is_empty(),
+        "nothing may land in the calling image's own queue"
+    );
+}
+
+/// The mirror: the deferred *check* is the seam's too. A local scope being open
+/// says nothing about the queue the verbs feed, so a seam reporting no scope
+/// must raise the missing-scope panic even here.
+#[test]
+fn the_deferred_check_asks_the_installed_seam_not_the_local_queue() {
+    let (mut world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    SINK_DEFERRED.with(|deferred| deferred.set(false));
+    script_commands::enter_deferred();
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.destroy(target);
+    }));
+
+    script_commands::exit_deferred();
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    let panic = result.expect_err("a seam with no scope open must refuse the command");
+    let message = panic
+        .downcast_ref::<&str>()
+        .copied()
+        .unwrap_or_else(|| panic.downcast_ref::<String>().map_or("", String::as_str));
+    assert_eq!(
+        message,
+        "structural commands require a deferred callback scope"
+    );
+    assert!(
+        drain_sink().is_empty(),
+        "the refused command must not be sent"
+    );
+    assert!(
+        script_commands::take_commands().is_empty(),
+        "nor may it fall back to the local queue"
+    );
+}
+
+/// Unchanged in-process behaviour: seams built without an install target this
+/// image's own queue, so the host path is the same indirect call to the same
+/// buffer it always pushed to.
+#[test]
+fn seams_default_to_this_images_own_queue() {
+    let (mut world, prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    script_commands::enter_deferred();
+
+    let seams = ScriptSeams::default();
+    let clone = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        assert!(seams.commands().is_deferred(), "the local scope is open");
+        ctx.destroy(target);
+        ctx.destroy_delayed(target, 2.5);
+        ctx.set_parent(target, prototype);
+        ctx.set_enabled(target, false);
+        ctx.instantiate(prototype).expect("prototype is clonable")
+    };
+
+    let commands = script_commands::take_commands();
+    script_commands::exit_deferred();
+    assert!(
+        drain_sink().is_empty(),
+        "no seam is installed, so no sink is fed"
+    );
+    assert_eq!(commands.len(), 5);
+    assert!(matches!(commands[0], CoreCommand::DespawnRecursive(entity) if entity == target));
+    assert!(matches!(
+        commands[1],
+        CoreCommand::DespawnDelayed { entity, delay_secs } if entity == target && delay_secs == 2.5
+    ));
+    assert!(matches!(
+        commands[2],
+        CoreCommand::SetParent { child, parent } if child == target && parent == prototype
+    ));
+    assert!(matches!(
+        commands[3],
+        CoreCommand::SetActive { entity, active } if entity == target && !active
+    ));
+    assert!(matches!(
+        commands[4],
+        CoreCommand::CloneRecursiveInto { source, root } if source == prototype && root == clone
+    ));
+}
+
+/// Installing is wholesale: the last install owns every verb, including over an
+/// earlier install and over the local default. There is no per-verb merge and no
+/// fallback to the queue a replaced seam named.
+#[test]
+fn installing_a_seam_replaces_every_verb() {
+    let (mut world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    OTHER_SINK.with(|sink| sink.borrow_mut().clear());
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+
+    let seams = ScriptSeams::default()
+        .with_commands(sink_seam())
+        .with_commands(other_sink_seam());
+    {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, &mut world, &seams);
+        ctx.destroy(target);
+        ctx.set_enabled(target, true);
+    }
+
+    assert_eq!(
+        OTHER_SINK.with(|sink| sink.borrow_mut().drain(..).collect::<Vec<_>>()),
+        vec![Recorded::Destroy(target), Recorded::SetActive(target, true)]
+    );
+    assert!(
+        drain_sink().is_empty(),
+        "the replaced seam must receive nothing"
+    );
+    assert!(script_commands::take_commands().is_empty());
+}

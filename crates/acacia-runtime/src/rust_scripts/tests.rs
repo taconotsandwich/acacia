@@ -16,6 +16,8 @@
 //! Gated on `scripting-rs`: without the feature the whole subsystem is stubbed
 //! out and there is nothing to exercise.
 
+#[cfg(feature = "native-plugin-dylib")]
+mod commands;
 #[cfg(all(feature = "native-plugin-dylib", feature = "acacia-physics3d"))]
 mod events;
 #[cfg(feature = "native-plugin-dylib")]
@@ -533,4 +535,5 @@ fn embedded_plugin_name_without_host_scripts_symbol_is_a_noop() {
 }
 
 // The registry-facing assertions - manifest metadata round-trip, shared id-space
-// claims, and the cross-language collision error - live in [`registry`].
+// claims, and the cross-language collision error - live in [`registry`]; the
+// structural commands a dylib script issues live in [`commands`].

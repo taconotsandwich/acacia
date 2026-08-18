@@ -4,8 +4,27 @@
 //! command queue the managed C# packets use
 //! ([`acacia_scripting_core::script_commands`]); this module never invents a
 //! parallel buffer. When dispatch runs in deferred mode
-//! ([`script_commands::is_deferred`]) each command is pushed and applied later
+//! ([`CommandSeam::is_deferred`]) each command is pushed and applied later
 //! at the host's flush point. Callback dispatch always opens that scope.
+//!
+//! # Why the verbs go through a seam
+//!
+//! The command queue is a `thread_local!` in `acacia-scripting-core`, which is
+//! linked statically into the host *and* into every plugin cdylib, so each image
+//! owns a separate queue. A plugin script calling its own copy therefore reads
+//! `deferred_depth == 0` while the host's scope is wide open on that very
+//! thread, and pushes into a buffer the host never drains. [`CommandSeam`] is
+//! the fix and follows the identity seams next door
+//! ([`ScriptSeams`](super::ScriptSeams)): the host fills it with pointers to its
+//! own queue functions, hands it to every context, and a script's verb is an
+//! ordinary in-process indirect call into the image that owns the queue.
+//!
+//! The seam names the five *verbs* rather than forwarding a [`CoreCommand`]:
+//! the enum's shape depends on `acacia-scripting-core`'s feature set, which
+//! differs between the two images (the host builds it with `managed` and both
+//! dimensions, a plugin with neither), so the value cannot cross. The verbs are
+//! feature-independent, and the enum is built on the far side of the pointer,
+//! in the image that owns the queue.
 //!
 //! [`ScriptCtx::set_script_enabled`] sits here as the odd one out: it is not a
 //! structural mutation but a flip of the instance's own lifecycle bit, so it
@@ -17,6 +36,78 @@ use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;
 
 use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
+
+#[cfg(test)]
+mod tests;
+
+/// The structural verbs a [`ScriptCtx`] issues, as pointers into the image that
+/// owns the deferred-command queue.
+///
+/// One is carried by every [`ScriptSeams`](super::ScriptSeams), so a context
+/// always has one and a plugin author cannot forget to install it. Its layout
+/// and the meaning of each entry are part of the script plugin contract, like
+/// the rest of the seams a `ScriptCtx` points at, so changing either bumps
+/// [`SCRIPT_ABI_REVISION`](crate::abi::SCRIPT_ABI_REVISION).
+///
+/// The entries are plain Rust `fn` pointers, not `extern "C"` ones: host and
+/// plugin are built by the same compiler from the same sources, which is the
+/// premise the whole `ScriptCtx` boundary already rests on. Every argument is
+/// feature-independent, so the call is sound across the two images even though
+/// their `CoreCommand` layouts are not.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CommandSeam {
+    /// Whether the owning queue is inside a deferred callback scope.
+    is_deferred: fn() -> bool,
+    /// Enqueue a recursive despawn of `entity`.
+    destroy: fn(Entity),
+    /// Enqueue a delayed recursive despawn of `entity` after `delay_secs`.
+    destroy_delayed: fn(Entity, f32),
+    /// Enqueue a reparent of `child` under `parent`.
+    set_parent: fn(Entity, Entity),
+    /// Enqueue an activeness flip on `entity`.
+    set_active: fn(Entity, bool),
+    /// Enqueue a deep clone of `source`'s subtree onto the reserved `root`.
+    clone_recursive_into: fn(Entity, Entity),
+}
+
+impl CommandSeam {
+    /// The seam for the image that owns the queue: every entry points at this
+    /// crate's own copy of [`script_commands`].
+    ///
+    /// The host builds its seams here, so the pointers it hands a plugin name
+    /// the host's queue. Built in the host image the calls are ordinary local
+    /// ones, so the host path costs an indirect jump and gains no lock.
+    pub fn local() -> Self {
+        Self {
+            is_deferred: script_commands::is_deferred,
+            destroy: |entity| script_commands::push_command(CoreCommand::DespawnRecursive(entity)),
+            destroy_delayed: |entity, delay_secs| {
+                script_commands::push_command(CoreCommand::DespawnDelayed { entity, delay_secs })
+            },
+            set_parent: |child, parent| {
+                script_commands::push_command(CoreCommand::SetParent { child, parent })
+            },
+            set_active: |entity, active| {
+                script_commands::push_command(CoreCommand::SetActive { entity, active })
+            },
+            clone_recursive_into: |source, root| {
+                script_commands::push_command(CoreCommand::CloneRecursiveInto { source, root })
+            },
+        }
+    }
+
+    /// Whether the owning queue is inside a deferred callback scope.
+    pub fn is_deferred(&self) -> bool {
+        (self.is_deferred)()
+    }
+}
+
+impl Default for CommandSeam {
+    fn default() -> Self {
+        Self::local()
+    }
+}
 
 impl ScriptCtx {
     /// Instantiate `prototype`: reserve a fresh entity id - returned immediately,
@@ -62,20 +153,14 @@ impl ScriptCtx {
         }
         // SAFETY: the exclusive context owns entity-allocator access.
         let root = unsafe { WorldAccess::with_raw(world, |world| world.reserve_entity()) };
-        self.enqueue(CoreCommand::CloneRecursiveInto {
-            source: prototype,
-            root,
-        });
+        self.enqueue(|seam| (seam.clone_recursive_into)(prototype, root));
         Ok(root)
     }
 
     /// Reparent `node` under `parent`. Deferred like every command here; the
     /// apply arm validates the edge before wiring it.
     pub fn set_parent(&mut self, node: Entity, parent: Entity) {
-        self.enqueue(CoreCommand::SetParent {
-            child: node,
-            parent,
-        });
+        self.enqueue(|seam| (seam.set_parent)(node, parent));
     }
 
     /// Destroy `node` and its descendants.
@@ -85,7 +170,7 @@ impl ScriptCtx {
     /// retiring through managed teardown, and - like every command here - runs
     /// at the callback flush point.
     pub fn destroy(&mut self, node: Entity) {
-        self.enqueue(CoreCommand::DespawnRecursive(node));
+        self.enqueue(|seam| (seam.destroy)(node));
     }
 
     /// Destroy `node` and its *current* descendants after `seconds`.
@@ -121,19 +206,13 @@ impl ScriptCtx {
             stack.extend(self.children(next));
         }
         for target in targets {
-            self.enqueue(CoreCommand::DespawnDelayed {
-                entity: target,
-                delay_secs: seconds,
-            });
+            self.enqueue(|seam| (seam.destroy_delayed)(target, seconds));
         }
     }
 
     /// Enable or disable `node`. Deferred like every command here.
     pub fn set_enabled(&mut self, node: Entity, enabled: bool) {
-        self.enqueue(CoreCommand::SetActive {
-            entity: node,
-            active: enabled,
-        });
+        self.enqueue(|seam| (seam.set_active)(node, enabled));
     }
 
     /// Enable or disable **this script instance** - the mirror of the managed
@@ -185,14 +264,24 @@ impl ScriptCtx {
         }
     }
 
-    /// Route one structural command through the shared managed queue: pushed
-    /// when dispatch is deferred, applied in place through the identical
-    /// [`apply_core_commands`] arm otherwise.
-    fn enqueue(&mut self, command: CoreCommand) {
-        if script_commands::is_deferred() {
-            script_commands::push_command(command);
-        } else {
+    /// Route one structural command through the queue-owning image's
+    /// [`CommandSeam`], which every context carries.
+    ///
+    /// Both the deferred check and the push go through the *same* seam, so a
+    /// plugin script asks the host whether the host's scope is open and then
+    /// pushes into that same host queue. Reading `script_commands` directly here
+    /// would consult the calling image's own thread-local, which is a different
+    /// queue in a plugin.
+    ///
+    /// # Panics
+    ///
+    /// If no deferred scope is open. Callback dispatch always opens one, so this
+    /// is unreachable from a script callback.
+    fn enqueue(&mut self, push: impl FnOnce(&CommandSeam)) {
+        let seam = *self.seams().commands();
+        if !seam.is_deferred() {
             panic!("structural commands require a deferred callback scope");
         }
+        push(&seam);
     }
 }

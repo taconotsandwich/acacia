@@ -58,6 +58,7 @@ use crate::access::{
     event_name, resource_name, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
     ResourceAccessor,
 };
+use crate::ctx::CommandSeam;
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -317,6 +318,7 @@ pub struct ScriptSeams {
     components: ComponentIds,
     resources: ResourceIds,
     events: EventIds,
+    commands: CommandSeam,
 }
 
 impl ScriptSeams {
@@ -327,7 +329,20 @@ impl ScriptSeams {
             components: ComponentIds::new(),
             resources: ResourceIds::new(resources),
             events: EventIds::new(events),
+            commands: CommandSeam::local(),
         }
+    }
+
+    /// Point the structural verbs at `commands` instead of this image's own
+    /// command queue.
+    ///
+    /// The host calls this on the seams it hands a plugin, so the plugin's
+    /// `ScriptCtx` enqueues into the queue the host will actually flush. Left
+    /// alone, seams route to the building image's own queue, which is right for
+    /// every in-process dispatch.
+    pub fn with_commands(mut self, commands: CommandSeam) -> Self {
+        self.commands = commands;
+        self
     }
 
     /// The component-id resolver.
@@ -344,6 +359,12 @@ impl ScriptSeams {
     pub fn events(&self) -> &EventIds {
         &self.events
     }
+
+    /// The structural-command seam: the image that owns the deferred queue
+    /// these seams enqueue into.
+    pub fn commands(&self) -> &CommandSeam {
+        &self.commands
+    }
 }
 
 impl Default for ScriptSeams {
@@ -355,6 +376,7 @@ impl Default for ScriptSeams {
             components: ComponentIds::new(),
             resources: ResourceIds::default(),
             events: EventIds::default(),
+            commands: CommandSeam::local(),
         }
     }
 }

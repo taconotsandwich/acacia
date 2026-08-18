@@ -128,7 +128,7 @@ pub use attach::{
 pub use callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };
-pub use ctx::{ComponentIds, EventIds, ResourceIds, ScriptCtx, ScriptSeams};
+pub use ctx::{CommandSeam, ComponentIds, EventIds, ResourceIds, ScriptCtx, ScriptSeams};
 pub use identity::{ScriptName, ScriptNameError, CS_PATH_SEPARATOR, RUST_PATH_SEPARATOR};
 pub use lifecycle::NativeScriptStates;
 pub use mask::{combine, Callback};
