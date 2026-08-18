@@ -28,11 +28,17 @@ pub(crate) fn resolve_worker_executable() -> Result<PathBuf, WorkerExecutableErr
 }
 
 fn resolve_worker_executable_for(host_executable: &Path) -> Result<PathBuf, WorkerExecutableError> {
+    // The host can be launched through a symlink -- an installed bundle links one
+    // command into `bin` and keeps the worker beside the real executable -- so the
+    // sibling lookup starts from the resolved path, not from the launch path.
+    let host_executable = host_executable
+        .canonicalize()
+        .map_err(WorkerExecutableError::CurrentExecutable)?;
     let directory =
         host_executable
             .parent()
             .ok_or_else(|| WorkerExecutableError::MissingHostDirectory {
-                path: host_executable.to_path_buf(),
+                path: host_executable.clone(),
             })?;
     validate_worker_executable(directory.join(format!(
         "acacia-import-worker{}",
@@ -102,6 +108,27 @@ mod tests {
 
         assert_eq!(
             resolve_worker_executable_for(&host).unwrap(),
+            worker.canonicalize().unwrap()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resolves_through_a_symlinked_host() {
+        let installed = tempfile::tempdir().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let host = directory.path().join("acacia");
+        executable(&host);
+        let worker = directory.path().join(format!(
+            "acacia-import-worker{}",
+            std::env::consts::EXE_SUFFIX
+        ));
+        executable(&worker);
+        let link = installed.path().join("acacia");
+        std::os::unix::fs::symlink(&host, &link).unwrap();
+
+        assert_eq!(
+            resolve_worker_executable_for(&link).unwrap(),
             worker.canonicalize().unwrap()
         );
     }
