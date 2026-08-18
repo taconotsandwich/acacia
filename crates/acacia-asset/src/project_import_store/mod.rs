@@ -181,4 +181,6 @@ mod garbage_collection_tests;
 #[cfg(test)]
 mod object_tests;
 #[cfg(test)]
+mod os_metadata_tests;
+#[cfg(test)]
 mod tests;

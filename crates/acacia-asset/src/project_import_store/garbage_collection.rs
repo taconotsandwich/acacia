@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use crate::{AssetRegistryError, Sha256Digest};
 
 use super::layout::{
-    optional_metadata, require_confined_directory, require_file, sync_directory, StoreLayout,
-    SHA256_DIR,
+    is_ignorable_os_metadata, optional_metadata, require_confined_directory, require_file,
+    sync_directory, StoreLayout, SHA256_DIR,
 };
 use super::read::load_generation;
 
@@ -101,7 +101,14 @@ fn collect_object_inventory(layout: &StoreLayout) -> Result<ObjectInventory, Ass
         )));
     }
 
-    let mut algorithm_entries = std::fs::read_dir(&objects)?.collect::<Result<Vec<_>, _>>()?;
+    let mut algorithm_entries = Vec::new();
+    for entry in std::fs::read_dir(&objects)? {
+        let entry = entry?;
+        if is_ignorable_os_metadata(&entry)? {
+            continue;
+        }
+        algorithm_entries.push(entry);
+    }
     algorithm_entries.sort_by_key(std::fs::DirEntry::file_name);
     for entry in &algorithm_entries {
         let path = entry.path();
@@ -125,7 +132,14 @@ fn collect_object_inventory(layout: &StoreLayout) -> Result<ObjectInventory, Ass
 }
 
 fn collect_sha256_inventory(sha256: &Path) -> Result<ObjectInventory, AssetRegistryError> {
-    let mut prefixes = std::fs::read_dir(sha256)?.collect::<Result<Vec<_>, _>>()?;
+    let mut prefixes = Vec::new();
+    for entry in std::fs::read_dir(sha256)? {
+        let entry = entry?;
+        if is_ignorable_os_metadata(&entry)? {
+            continue;
+        }
+        prefixes.push(entry);
+    }
     prefixes.sort_by_key(std::fs::DirEntry::file_name);
     let mut inventory = ObjectInventory::empty();
     for prefix in prefixes {
@@ -156,7 +170,14 @@ fn collect_prefix_inventory(
     prefix_path: &Path,
     prefix: &str,
 ) -> Result<Vec<StoredObject>, AssetRegistryError> {
-    let mut entries = std::fs::read_dir(prefix_path)?.collect::<Result<Vec<_>, _>>()?;
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(prefix_path)? {
+        let entry = entry?;
+        if is_ignorable_os_metadata(&entry)? {
+            continue;
+        }
+        entries.push(entry);
+    }
     entries.sort_by_key(std::fs::DirEntry::file_name);
     let mut objects = Vec::with_capacity(entries.len());
     for entry in entries {

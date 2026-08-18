@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
 use crate::{AssetRegistryError, Sha256Digest};
@@ -13,6 +14,17 @@ pub(super) const SHA256_DIR: &str = "sha256";
 pub(super) const STAGING_DIR: &str = "staging";
 pub(super) const GENERATION_FILE: &str = "generation.toml";
 pub(super) const REGISTRY_FILE: &str = "registry.toml";
+
+pub(super) fn is_ignorable_os_metadata(entry: &std::fs::DirEntry) -> std::io::Result<bool> {
+    let file_name = entry.file_name();
+    if !IGNORABLE_OS_METADATA_FILES
+        .iter()
+        .any(|name| file_name == OsStr::new(name))
+    {
+        return Ok(false);
+    }
+    Ok(entry.file_type()?.is_file())
+}
 
 #[derive(Debug, Clone)]
 pub(super) struct StoreLayout {
