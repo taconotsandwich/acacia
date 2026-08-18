@@ -177,15 +177,22 @@ build::content_groups::tests::unset_default_is_profile_and_knob_driven
 build::content_groups::tests::zstd_level_is_profile_driven
 build::embedded_host::tests::cargo_toml_pins_plugin_and_runtime_paths
 build::embedded_host::tests::default_host_profiles_match_the_engine_workspace_release_profile
+build::embedded_host::tests::embedded_host_layout_tracks_the_build_std_target_requirement
 build::embedded_host::tests::headless_main_calls_run_headless_once
 build::embedded_host::tests::host_profiles_are_the_shared_emission_for_the_same_config
 build::embedded_host::tests::non_script_plugin_has_only_the_manifest_anchor
 build::embedded_host::tests::server_main_runs_the_dedicated_server_loop
 build::embedded_host::tests::server_plugin_dependency_is_exact
 build::embedded_host::tests::windowed_main_calls_run_native
+build::release_profile::tests::build_std_emits_only_the_unstable_cargo_env
+build::release_profile::tests::build_std_rejects_a_toolchain_without_unstable_flag_support
+build::release_profile::tests::build_std_size_knobs_require_build_std
 build::release_profile::tests::default_knobs_inject_the_manifest_equal_env_overrides
 build::release_profile::tests::default_knobs_render_the_size_tuned_shipping_profile
+build::release_profile::tests::immediate_abort_panics_travel_as_encoded_rustflags
 build::release_profile::tests::overridden_knobs_render_cargo_syntax
+build::release_profile::tests::panic_immediate_abort_requires_abort_profile
+build::release_profile::tests::target_rustflags_key_matches_cargos_spelling
 build::runtime_toolchain::tests::linux_cross_defaults_preserve_explicit_overrides
 build::runtime_toolchain::tests::linux_cross_defaults_use_bfd_and_enable_pkg_config
 build::runtime_toolchain::tests::linux_cross_tool_resolver_accepts_both_common_prefixes
@@ -198,6 +205,7 @@ build::size_report::tests::scan_app_layout_reads_contents_tree
 build::size_report::tests::scan_plain_layout_categorizes_components_and_groups
 build::size_report::tests::scan_tolerates_missing_scripts_and_data
 build::tests::already_canonical_node_stages_unchanged
+build::tests::async_loading_knob_controls_the_runtime_in_every_profile
 build::tests::browser_managed_builds_are_owned_by_web_managed_module
 build::tests::browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices
 build::tests::browser_release_stages_only_runtime_files_and_managed_assemblies
@@ -230,6 +238,7 @@ build::tests::enabled_without_sources_hints_the_host_is_strippable
 build::tests::engine_shader_corpus_step_passes
 build::tests::env_filter_is_dev_only_and_never_a_release_feature
 build::tests::gamepad_knob_strips_the_feature_from_release_builds_only
+build::tests::generate_catalog_carries_declared_dependencies
 build::tests::generate_catalog_no_toml_in_release
 build::tests::generate_catalog_release_bin_lists_group_files
 build::tests::generate_catalog_round_trip
@@ -272,6 +281,7 @@ build::tests::pack_complex_tree_round_trip
 build::tests::pack_content_groups_default_group_for_unassigned
 build::tests::pack_content_groups_empty_project
 build::tests::pack_content_groups_excludes_graph_view_html_and_linked_css
+build::tests::pack_content_groups_rejects_a_dependency_that_is_not_packed
 build::tests::pack_content_groups_rejects_invalid_compression
 build::tests::pack_content_groups_rejects_labeled_asset_missing_registry_entry
 build::tests::pack_content_groups_writes_group_files
@@ -341,6 +351,7 @@ build::tests::step6_bundle_ios_creates_xcode_ready_project
 build::tests::step6_bundle_linux_creates_launch_script
 build::tests::step6_bundle_linux_server_uses_distinct_product_name
 build::tests::step6_bundle_macos_creates_app_bundle
+build::tests::submit_validation_knob_controls_the_runtime_in_every_profile
 build::tests::tracing_level_knob_maps_only_sub_info_levels_to_features
 build::tests::web_bridge_and_boot_config_are_split_from_web_managed_orchestrator
 build::tests::web_browser_exports_match_the_independent_inventory_and_signatures
