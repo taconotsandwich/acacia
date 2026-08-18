@@ -8,7 +8,11 @@
 //! embedded-host workspace (see `embedded_host`) emits its own `[profile.*]`
 //! tables from the same knobs so the two graphs can never drift.
 
-use acacia_project::manifest::BuildReleaseSection;
+use std::process::Command;
+
+use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
+
+use super::{workspace_root, CliError};
 
 /// Cargo profile environment overrides for a release build, derived from the
 /// project's `[build.release]` knobs. Applied to every release cargo
@@ -38,15 +42,90 @@ pub(super) fn release_profile_cargo_env(
     ]
 }
 
-/// Cargo unstable-feature environment flags requested by `[build.release]`.
-pub(super) fn release_unstable_cargo_env(
-    release: &BuildReleaseSection,
-) -> Vec<(&'static str, String)> {
-    if release.build_std {
-        vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
-    } else {
-        Vec::new()
+/// Cargo build-std flags and Rust toolchain override requested by
+/// `[build.release]`.
+pub(super) fn release_build_std_env(release: &BuildReleaseSection) -> Vec<(&'static str, String)> {
+    if !release.build_std {
+        return Vec::new();
     }
+
+    let mut env = vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())];
+    let mut features = Vec::new();
+    if release.panic_immediate_abort {
+        features.push("panic_immediate_abort");
+    }
+    if release.optimize_for_size {
+        features.push("optimize_for_size");
+    }
+    if !features.is_empty() {
+        env.push(("CARGO_UNSTABLE_BUILD_STD_FEATURES", features.join(",")));
+    }
+    if let Some(toolchain) = release.toolchain.as_ref() {
+        env.push(("RUSTUP_TOOLCHAIN", toolchain.clone()));
+    }
+    env
+}
+
+/// Reject release build-std configurations that cannot produce the requested
+/// runtime before any cargo build is started.
+pub(super) fn validate_release_build_config(release: &BuildReleaseSection) -> Result<(), CliError> {
+    validate_release_build_config_with_probe(release, rustc_accepts_unstable_flags)
+}
+
+fn validate_release_build_config_with_probe<F>(
+    release: &BuildReleaseSection,
+    probe: F,
+) -> Result<(), CliError>
+where
+    F: FnOnce(Option<&str>) -> std::io::Result<bool>,
+{
+    if (release.panic_immediate_abort || release.optimize_for_size) && !release.build_std {
+        return Err(CliError::Other(
+            "`panic_immediate_abort = true` and `optimize_for_size = true` both require `build_std = true`; enable `build_std` or disable the build-std size knobs"
+                .to_string(),
+        ));
+    }
+    if release.panic_immediate_abort && release.panic != PanicStrategy::Abort {
+        return Err(CliError::Other(
+            "`panic_immediate_abort = true` requires `panic = \"abort\"`; set the release panic strategy to abort or disable immediate-abort panics"
+                .to_string(),
+        ));
+    }
+    if !release.build_std {
+        return Ok(());
+    }
+
+    match probe(release.toolchain.as_deref()) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(build_std_toolchain_error(release, None)),
+        Err(error) => Err(build_std_toolchain_error(release, Some(&error))),
+    }
+}
+
+fn rustc_accepts_unstable_flags(toolchain: Option<&str>) -> std::io::Result<bool> {
+    let mut command = Command::new("rustc");
+    command.arg("-Z").arg("help").current_dir(workspace_root());
+    if let Some(toolchain) = toolchain {
+        command.env("RUSTUP_TOOLCHAIN", toolchain);
+    }
+    command.output().map(|output| output.status.success())
+}
+
+fn build_std_toolchain_error(
+    release: &BuildReleaseSection,
+    probe_error: Option<&std::io::Error>,
+) -> CliError {
+    let selected_toolchain = release
+        .toolchain
+        .as_deref()
+        .map(|toolchain| format!("configured toolchain `{toolchain}`"))
+        .unwrap_or_else(|| "inherited repository toolchain".to_string());
+    let probe_detail = probe_error
+        .map(|error| format!(" The `rustc -Z help` probe failed to run: {error}."))
+        .unwrap_or_default();
+    CliError::Other(format!(
+        "`build_std = true` requires the {selected_toolchain} to accept `-Z` flags.{probe_detail} Install a nightly toolchain with `rustup toolchain install nightly` and its standard-library sources with `rustup component add rust-src --toolchain nightly`, then set `toolchain = \"nightly\"` in `[build.release]` to point this build at it"
+    ))
 }
 
 /// The complete `[profile.release]` table for a generated single-crate
@@ -119,13 +198,81 @@ mod tests {
     #[test]
     fn build_std_emits_only_the_unstable_cargo_env() {
         let mut release = BuildReleaseSection::default();
-        assert!(release_unstable_cargo_env(&release).is_empty());
+        assert!(release_build_std_env(&release).is_empty());
 
         release.build_std = true;
         assert_eq!(
-            release_unstable_cargo_env(&release),
+            release_build_std_env(&release),
             vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
         );
+
+        release.panic_immediate_abort = true;
+        release.optimize_for_size = true;
+        release.toolchain = Some("nightly".to_string());
+        assert_eq!(
+            release_build_std_env(&release),
+            vec![
+                ("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string()),
+                (
+                    "CARGO_UNSTABLE_BUILD_STD_FEATURES",
+                    "panic_immediate_abort,optimize_for_size".to_string(),
+                ),
+                ("RUSTUP_TOOLCHAIN", "nightly".to_string()),
+            ]
+        );
         assert!(!release_profile_tables_toml(&release).contains("build-std"));
+    }
+
+    #[test]
+    fn build_std_size_knobs_require_build_std() {
+        let immediate_abort = BuildReleaseSection {
+            panic_immediate_abort: true,
+            ..BuildReleaseSection::default()
+        };
+        let error = validate_release_build_config_with_probe(&immediate_abort, |_| Ok(true))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("both require `build_std = true`"));
+
+        let size_optimized = BuildReleaseSection {
+            optimize_for_size: true,
+            ..BuildReleaseSection::default()
+        };
+        let error = validate_release_build_config_with_probe(&size_optimized, |_| Ok(true))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("both require `build_std = true`"));
+    }
+
+    #[test]
+    fn panic_immediate_abort_requires_abort_profile() {
+        let release = BuildReleaseSection {
+            build_std: true,
+            panic_immediate_abort: true,
+            ..BuildReleaseSection::default()
+        };
+        let error = validate_release_build_config_with_probe(&release, |_| Ok(true))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("requires `panic = \"abort\"`"));
+    }
+
+    #[test]
+    fn build_std_rejects_a_toolchain_without_unstable_flag_support() {
+        let release = BuildReleaseSection {
+            build_std: true,
+            toolchain: Some("stable".to_string()),
+            ..BuildReleaseSection::default()
+        };
+        let error = validate_release_build_config_with_probe(&release, |toolchain| {
+            assert_eq!(toolchain, Some("stable"));
+            Ok(false)
+        })
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("accept `-Z` flags"));
+        assert!(error.contains("rustup toolchain install nightly"));
+        assert!(error.contains("rustup component add rust-src --toolchain nightly"));
+        assert!(error.contains("toolchain = \"nightly\""));
     }
 }

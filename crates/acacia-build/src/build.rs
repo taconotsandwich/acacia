@@ -107,6 +107,7 @@ use managed_source_generator::{
 };
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
+use release_profile::validate_release_build_config;
 use runtime::step_compile_runtime;
 #[cfg(test)]
 use runtime::{
@@ -182,6 +183,9 @@ pub fn cmd_build_with_options(
         ImportRole::Server => BuildContext::new_server(project_dir, profile, target)?,
         ImportRole::Editor => unreachable!("editor role was rejected above"),
     };
+    if ctx.profile == BuildProfile::Release {
+        validate_release_build_config(&ctx.manifest.build.release)?;
+    }
     // An explicit `--managed-mode` override is only meaningful for desktop
     // release builds; reject it up front (before any build work) for web,
     // device, and dev-profile builds where the runtime is fixed. The manifest

@@ -20,9 +20,7 @@ use crate::platform::BuildProfile;
 
 use super::{
     cargo_jobs::append_explicit_jobs,
-    release_profile::{
-        release_profile_cargo_env, release_profile_tables_toml, release_unstable_cargo_env,
-    },
+    release_profile::{release_profile_cargo_env, release_profile_tables_toml},
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
         remove_runtime_build_receipt, runtime_cargo_features_for_build,
@@ -126,14 +124,11 @@ pub(super) fn compile_embedded_host_runtime(
     }
     // Keep native host toolchain wiring shared with the ordinary runtime build.
     configure_runtime_build_env(ctx.target, &mut command)?;
-    // Same `[build.release]` knob injection as the ordinary runtime build, so
-    // the embedded graph and the workspace graph resolve identical release
-    // profiles for the same project config.
+    // The embedded host deliberately omits `--target` for its host-default
+    // artifact layout, so it receives profile overrides but keeps the ordinary
+    // prebuilt standard library.
     if ctx.profile == BuildProfile::Release {
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
-            command.env(key, value);
-        }
-        for (key, value) in release_unstable_cargo_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
     }

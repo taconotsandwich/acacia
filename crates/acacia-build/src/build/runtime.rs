@@ -16,7 +16,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 
 use super::{
     cargo_jobs::append_explicit_jobs,
-    release_profile::{release_profile_cargo_env, release_unstable_cargo_env},
+    release_profile::{release_build_std_env, release_profile_cargo_env},
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
 };
@@ -51,20 +51,19 @@ pub(super) fn step_compile_runtime(
     );
 
     let is_host = runtime_uses_host_target(ctx.target, ctx.is_server());
+    let uses_host_default_layout =
+        is_host && !(ctx.profile == BuildProfile::Release && ctx.manifest.build.release.build_std);
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
     } else {
         ctx.profile.cargo_profile()
     };
 
-    // For a host-platform build, reuse the engine workspace's own target
-    // directory and omit `--target`: the ~400-crate runtime dependency closure
-    // is then shared with ordinary `cargo build` artifacts instead of being
-    // cold-compiled into a private per-project directory (and forked from the
-    // host-default layout by an explicit `--target <host triple>`). Cross
-    // compiles keep an explicit `--target` and an isolated per-project target
-    // dir.
-    let (target_dir, cargo_artifact_dir) = if is_host {
+    // Ordinary host-platform builds reuse the engine workspace's target
+    // directory and omit `--target`. Recompiling std requires an explicit
+    // target, so that opt-in follows the cross-build layout in the project's
+    // private target directory.
+    let (target_dir, cargo_artifact_dir) = if uses_host_default_layout {
         let ws_target = workspace_root().join("target");
         let artifact = ws_target.join(profile_dir);
         (ws_target, artifact)
@@ -76,7 +75,7 @@ pub(super) fn step_compile_runtime(
     std::fs::create_dir_all(&target_dir)?;
     // Cargo serializes writes to the shared target directory, but releases its
     // lock before this process can snapshot the feature-specific top-level bin.
-    let _host_build_lock = if is_host {
+    let _host_build_lock = if uses_host_default_layout {
         Some(acquire_host_runtime_build_lock(&target_dir, profile_dir)?)
     } else {
         None
@@ -100,7 +99,7 @@ pub(super) fn step_compile_runtime(
         // is unchanged; opting the package out drops the scripting host.
         .arg("--no-default-features")
         .args(runtime_cargo_target_args(ctx.target));
-    if is_host {
+    if uses_host_default_layout {
         // The host artifact path above assumes Cargo's host-default layout, so
         // an inherited CARGO_BUILD_TARGET must not fork the build into
         // `target/<triple>/<profile>` behind its back.
@@ -146,7 +145,7 @@ pub(super) fn step_compile_runtime(
         for (key, value) in release_profile_cargo_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
-        for (key, value) in release_unstable_cargo_env(&ctx.manifest.build.release) {
+        for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
     }

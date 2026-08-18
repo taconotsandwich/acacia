@@ -31,6 +31,14 @@ pub struct BuildReleaseSection {
     pub panic: PanicStrategy,
     /// Recompile the target standard library. Default `false`.
     pub build_std: bool,
+    /// Drop panic formatting and unwinding machinery from the recompiled
+    /// standard library. Default `false`.
+    pub panic_immediate_abort: bool,
+    /// Build `core` and `std` for size rather than speed. Default `false`.
+    pub optimize_for_size: bool,
+    /// Rust toolchain used to recompile the standard library. Default `None`,
+    /// which inherits the repository pin.
+    pub toolchain: Option<String>,
     /// Compression for content groups whose own setting is empty/unset:
     /// `"none"`, `"lz4"`, or `"zstd"`. Default `"zstd"` (smallest packs).
     pub pack_compression: PackCompression,
@@ -325,6 +333,9 @@ mod tests {
         assert_eq!(release.strip, StripMode::Symbols);
         assert_eq!(release.panic, PanicStrategy::Unwind);
         assert!(!release.build_std);
+        assert!(!release.panic_immediate_abort);
+        assert!(!release.optimize_for_size);
+        assert_eq!(release.toolchain, None);
         assert_eq!(release.pack_compression, PackCompression::Zstd);
         assert_eq!(release, BuildReleaseSection::default());
     }
@@ -338,6 +349,9 @@ lto = "thin"
 strip = "none"
 panic = "abort"
 build_std = true
+panic_immediate_abort = true
+optimize_for_size = true
+toolchain = "nightly"
 pack_compression = "lz4"
 "#,
         )
@@ -347,6 +361,9 @@ pack_compression = "lz4"
         assert_eq!(release.strip, StripMode::None);
         assert_eq!(release.panic, PanicStrategy::Abort);
         assert!(release.build_std);
+        assert!(release.panic_immediate_abort);
+        assert!(release.optimize_for_size);
+        assert_eq!(release.toolchain.as_deref(), Some("nightly"));
         assert_eq!(release.pack_compression, PackCompression::Lz4);
     }
 
@@ -401,6 +418,17 @@ pack_compression = "lz4"
     #[test]
     fn build_std_rejects_non_bool_values() {
         assert!(parse_release("build_std = \"yes\"").is_err());
+    }
+
+    #[test]
+    fn build_std_size_knobs_reject_non_bool_values() {
+        assert!(parse_release("panic_immediate_abort = \"yes\"").is_err());
+        assert!(parse_release("optimize_for_size = 1").is_err());
+    }
+
+    #[test]
+    fn build_std_toolchain_rejects_non_string_values() {
+        assert!(parse_release("toolchain = 1").is_err());
     }
 
     #[test]
