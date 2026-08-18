@@ -158,6 +158,13 @@ pub struct UiGpuBuffers {
     /// when its dimensions change.
     pub video_surfaces: HashMap<u32, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
 
+    /// The layouts the cached bind groups above were created from.
+    /// `UiPipelineRes` is rebuilt whenever the render target format changes,
+    /// and a bind group only works with the layout it was created from, so
+    /// every group is rebuilt when its layout is replaced.
+    bound_view_layout: Option<acacia_gpu::api::BindGroupLayout>,
+    bound_text_layout: Option<acacia_gpu::api::BindGroupLayout>,
+
     upload_cache: Mutex<UiUploadCache>,
 }
 

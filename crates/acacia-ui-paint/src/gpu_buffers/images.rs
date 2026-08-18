@@ -84,20 +84,7 @@ impl UiGpuBuffers {
 
         let view = texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
 
-        let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
-            label: Some("ui_image_texture_bg"),
-            layout: &pipeline_res.text_bg_layout,
-            entries: &[
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 0,
-                    resource: acacia_gpu::api::BindingResource::TextureView(&view),
-                },
-                acacia_gpu::api::BindGroupEntry {
-                    binding: 1,
-                    resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
-                },
-            ],
-        })?;
+        let bind_group = image_texture_bind_group(gpu, pipeline_res, &view)?;
 
         self.image_textures.insert(
             key.to_string(),
@@ -128,6 +115,20 @@ impl UiGpuBuffers {
         Ok(self.image_textures.contains_key(key))
     }
 
+    /// Recreate every loaded image texture's bind group from `pipeline_res`'s
+    /// current layout. The textures and their views are untouched, so no image
+    /// is decoded or uploaded again.
+    pub(super) fn rebuild_image_texture_bind_groups(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        for entry in self.image_textures.values_mut() {
+            entry.bind_group = image_texture_bind_group(gpu, pipeline_res, &entry.view)?;
+        }
+        Ok(())
+    }
+
     /// Resolve the image bind group for a draw-list `image_key`.
     ///
     /// Static background images are stored in `image_textures` keyed by path.
@@ -143,4 +144,25 @@ impl UiGpuBuffers {
         }
         self.image_textures.get(key).map(|entry| &entry.bind_group)
     }
+}
+
+fn image_texture_bind_group(
+    gpu: &acacia_gpu::GpuDevice,
+    pipeline_res: &UiPipelineRes,
+    view: &acacia_gpu::api::TextureView,
+) -> Result<acacia_gpu::api::BindGroup, acacia_gpu::GpuError> {
+    gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        label: Some("ui_image_texture_bg"),
+        layout: &pipeline_res.text_bg_layout,
+        entries: &[
+            acacia_gpu::api::BindGroupEntry {
+                binding: 0,
+                resource: acacia_gpu::api::BindingResource::TextureView(view),
+            },
+            acacia_gpu::api::BindGroupEntry {
+                binding: 1,
+                resource: acacia_gpu::api::BindingResource::Sampler(&pipeline_res.sampler),
+            },
+        ],
+    })
 }

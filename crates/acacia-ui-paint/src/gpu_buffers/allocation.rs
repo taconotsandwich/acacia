@@ -25,8 +25,38 @@ impl UiGpuBuffers {
             view_stride: 0,
             image_textures: HashMap::new(),
             video_surfaces: HashMap::new(),
+            bound_view_layout: None,
+            bound_text_layout: None,
             upload_cache: Mutex::new(UiUploadCache::default()),
         }
+    }
+
+    /// Rebuild every cached bind group whose layout has been replaced.
+    ///
+    /// `UiPipelineRes` is recreated whenever the render target format changes
+    /// -- a project whose authored renderer draws the UI overlay into the graph
+    /// output switches format once the authored pipeline is built -- and a bind
+    /// group is only valid for the layout it was created from. Buffers and
+    /// textures outlive that swap, so without this the next draw binds groups
+    /// belonging to a dead layout.
+    pub fn rebind_for_pipeline(
+        &mut self,
+        gpu: &acacia_gpu::GpuDevice,
+        pipeline_res: &UiPipelineRes,
+    ) -> Result<(), acacia_gpu::GpuError> {
+        if self.bound_view_layout.as_ref() != Some(&pipeline_res.view_bg_layout) {
+            self.rebuild_rect_bind_group(gpu, pipeline_res)?;
+            self.rebuild_text_bind_group(gpu, pipeline_res)?;
+            self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
+            self.rebuild_image_bind_group(gpu, pipeline_res)?;
+            self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
+        }
+        if self.bound_text_layout.as_ref() != Some(&pipeline_res.text_bg_layout) {
+            self.rebuild_text_atlas_bind_group(gpu, pipeline_res)?;
+            self.rebuild_image_texture_bind_groups(gpu, pipeline_res)?;
+            self.bound_text_layout = Some(pipeline_res.text_bg_layout.clone());
+        }
+        Ok(())
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -121,6 +151,7 @@ impl UiGpuBuffers {
             self.rebuild_text_bind_group(gpu, pipeline_res)?;
             self.rebuild_shadow_bind_group(gpu, pipeline_res)?;
             self.rebuild_image_bind_group(gpu, pipeline_res)?;
+            self.bound_view_layout = Some(pipeline_res.view_bg_layout.clone());
         }
 
         Ok(changed)
@@ -164,6 +195,7 @@ impl UiGpuBuffers {
         self.atlas_size = (atlas_width, atlas_height);
 
         self.rebuild_text_atlas_bind_group(gpu, pipeline_res)?;
+        self.bound_text_layout = Some(pipeline_res.text_bg_layout.clone());
 
         Ok(true)
     }

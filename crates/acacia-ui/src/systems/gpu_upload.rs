@@ -152,6 +152,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     let gpu_buffers = &mut *gpu_buffers;
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
         gpu_buffers.ensure_buffers(
             gpu,
             view_matrix_count,
@@ -284,6 +285,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     let gpu_buffers = &mut *gpu_buffers;
 
     let upload_result = (|| -> Result<(), acacia_gpu::GpuError> {
+        gpu_buffers.rebind_for_pipeline(gpu, pipeline_res)?;
         gpu_buffers.ensure_buffers(
             gpu,
             view_matrix_count,
