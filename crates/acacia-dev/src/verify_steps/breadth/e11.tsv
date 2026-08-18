@@ -18,6 +18,8 @@ breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-
 breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	lib	accessibility::tests::auto_repeat_canceled_emits_canceled_and_clears_timer	-	600	none	none
 breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:input_phase_gate	double_consume_is_noop	-	600	none	none
 breadth.e11.acacia-input	E11 acacia-input breadth tests	acacia-input	wide	test|-p|acacia-input|--features|authoring,test-support	test:provider_conformance_feature	provider_conformance_feature_is_publicly_usable	-	600	none	none
+breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	doc:acacia_input_core	-	-	600	none	none
+breadth.e11.acacia-input-core	E11 acacia-input-core breadth tests	acacia-input-core	wide	test|-p|acacia-input-core	lib	provider::tests::registry_skips_device_refresh_when_descriptors_are_unchanged	-	600	none	none
 breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	doc:acacia_loader	-	-	600	none	none
 breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	lib	binary_catalog::tests::binary_and_toml_catalog_agree	-	600	none	none
 breadth.e11.acacia-loader	E11 acacia-loader breadth tests	acacia-loader	wide	test|-p|acacia-loader|--features|authoring	test:integration	dlc::catalog::dlc_binary_catalog_round_trip	-	600	none	none

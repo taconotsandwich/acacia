@@ -45,6 +45,7 @@ acacia-import-protocol	E10
 acacia-import-support	E10
 acacia-import-test-support	E10
 acacia-input	E11
+acacia-input-core	E11
 acacia-launcher	E12
 acacia-light2d	E10
 acacia-light3d	E10

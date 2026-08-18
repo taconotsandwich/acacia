@@ -187,6 +187,7 @@ formal.breadth.e11.acacia-console	breadth	macos-aarch64
 formal.breadth.e11.acacia-dylib	breadth	macos-aarch64
 formal.breadth.e11.acacia-http	breadth	macos-aarch64
 formal.breadth.e11.acacia-input	breadth	macos-aarch64
+formal.breadth.e11.acacia-input-core	breadth	macos-aarch64
 formal.breadth.e11.acacia-loader	breadth	macos-aarch64
 formal.breadth.e11.acacia-net	breadth	macos-aarch64
 formal.breadth.e11.acacia-net-derive	breadth	macos-aarch64

@@ -50,6 +50,7 @@ pub(crate) const RUNTIME_PACKAGES: &[&str] = &[
     "acacia-import-support",
     "acacia-import-test-support",
     "acacia-input",
+    "acacia-input-core",
     "acacia-launcher",
     "acacia-light2d",
     "acacia-light3d",

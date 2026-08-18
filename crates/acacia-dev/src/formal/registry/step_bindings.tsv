@@ -187,6 +187,7 @@ breadth.e11.acacia-console	formal.breadth.e11.acacia-console
 breadth.e11.acacia-dylib	formal.breadth.e11.acacia-dylib
 breadth.e11.acacia-http	formal.breadth.e11.acacia-http
 breadth.e11.acacia-input	formal.breadth.e11.acacia-input
+breadth.e11.acacia-input-core	formal.breadth.e11.acacia-input-core
 breadth.e11.acacia-loader	formal.breadth.e11.acacia-loader
 breadth.e11.acacia-net	formal.breadth.e11.acacia-net
 breadth.e11.acacia-net-derive	formal.breadth.e11.acacia-net-derive
