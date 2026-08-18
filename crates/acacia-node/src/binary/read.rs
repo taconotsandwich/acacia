@@ -374,7 +374,6 @@ fn read_binary_body(data: &[u8]) -> Result<NodeFile, NodeError> {
         header: node_header,
         nodes,
     };
-    crate::load::validate_node_file(&node_file)?;
     Ok(node_file)
 }
 

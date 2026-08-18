@@ -1,6 +1,8 @@
 #[cfg(any(not(feature = "dimension-2d"), not(feature = "dimension-3d")))]
-use acacia_node::NodeError;
+use acacia_ecs::World;
 use acacia_node::{binary::read_binary, NODE_FILE_FORMAT};
+#[cfg(any(not(feature = "dimension-2d"), not(feature = "dimension-3d")))]
+use acacia_node::{load::load_node_file, NodeComponentRegistry, NodeError};
 use uuid::Uuid;
 
 const HEADER_SIZE: usize = 40;
@@ -73,7 +75,9 @@ fn packed_transformless_node(dimension: &str) -> Vec<u8> {
 #[cfg(not(feature = "dimension-2d"))]
 #[test]
 fn packed_2d_dimension_is_a_hard_error_when_2d_is_disabled() {
-    let error = read_binary(&packed_transformless_node("2d")).unwrap_err();
+    let file = read_binary(&packed_transformless_node("2d")).unwrap();
+    let error =
+        load_node_file(&mut World::new(), &NodeComponentRegistry::new(), &file).unwrap_err();
     assert!(matches!(
         error,
         NodeError::UnavailableDimension {
@@ -86,7 +90,9 @@ fn packed_2d_dimension_is_a_hard_error_when_2d_is_disabled() {
 #[cfg(not(feature = "dimension-3d"))]
 #[test]
 fn packed_3d_dimension_is_a_hard_error_when_3d_is_disabled() {
-    let error = read_binary(&packed_transformless_node("3d")).unwrap_err();
+    let file = read_binary(&packed_transformless_node("3d")).unwrap();
+    let error =
+        load_node_file(&mut World::new(), &NodeComponentRegistry::new(), &file).unwrap_err();
     assert!(matches!(
         error,
         NodeError::UnavailableDimension {

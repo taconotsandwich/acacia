@@ -135,7 +135,6 @@ pub fn load_node_file(
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
 ) -> Result<NodeLoadResult, NodeError> {
-    validate_node_file(node_file)?;
     #[cfg(feature = "dimension-3d")]
     let explicit_3d: HashSet<Uuid> = node_file
         .nodes
