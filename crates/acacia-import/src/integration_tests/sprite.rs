@@ -1,5 +1,5 @@
 #![cfg(all(
-    feature = "acacia-rendering2d",
+    feature = "acacia-animation2d",
     feature = "acacia-animation3d",
     feature = "import-worker-fixtures"
 ))]
@@ -164,7 +164,11 @@ fn texture_settings(
 fn image_registry(target: ImportTarget) -> ImporterRegistry {
     crate::test_support::fixture_importer_registry(
         target,
-        &["acacia-rendering", "acacia-rendering2d"],
+        &[
+            "acacia-rendering",
+            "acacia-rendering2d",
+            "acacia-animation2d",
+        ],
     )
 }
 

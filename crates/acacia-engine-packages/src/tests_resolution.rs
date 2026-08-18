@@ -203,6 +203,7 @@ fn tilemap_is_opt_in_and_depends_on_render2d() {
     assert!(with_tilemap.contains("acacia-rendering"));
     assert!(with_tilemap.contains("acacia-rendering2d"));
     assert!(with_tilemap.contains("acacia-tilemap"));
+    assert!(!with_tilemap.contains("acacia-animation2d"));
     assert_eq!(
         runtime_cargo_features_for_package("acacia-tilemap"),
         ["acacia-tilemap"]

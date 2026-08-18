@@ -142,6 +142,10 @@ acacia-persistence = [
     "acacia-core",
     "acacia-scripting-ffi/acacia-persistence",
 ]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "acacia-scripting-ffi/acacia-animation2d",
+]
 
 [dependencies]
 acacia-scripting-core = { path = "../acacia-scripting-core" }

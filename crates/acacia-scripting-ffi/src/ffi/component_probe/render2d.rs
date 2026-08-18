@@ -19,7 +19,7 @@ pub(super) fn exists(
                 .is_some()
         ),
         36 => gated_component_exists!(
-            feature = "acacia-rendering2d",
+            feature = "acacia-animation2d",
             world
                 .get_component::<acacia_animation2d::Animator2D>(entity)
                 .is_some()

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 #[cfg(feature = "acacia-animation3d")]
 #[path = "domain_commands/animation.rs"]
 mod animation;
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[path = "domain_commands/animation2d.rs"]
 mod animation2d;
 #[cfg(feature = "acacia-rendering2d")]
@@ -17,7 +17,7 @@ mod render3d;
 mod apply;
 mod types;
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 pub use types::Animation2dCommand;
 #[cfg(feature = "acacia-animation3d")]
 pub use types::AnimationCommand;

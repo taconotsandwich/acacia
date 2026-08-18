@@ -142,6 +142,7 @@ default = [
     "editor-package-acacia-compute",
     "editor-package-acacia-window",
     "editor-package-acacia-rendering2d",
+    "editor-package-acacia-animation2d",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-import-aseprite",
     "editor-package-acacia-lighting2d",
@@ -366,7 +367,6 @@ editor-package-acacia-rendering = [
 editor-package-acacia-rendering2d = [
     "editor-package-acacia-rendering",
     "dep:acacia-render2d",
-    "dep:acacia-animation2d",
     "acacia-editor?/editor-package-acacia-rendering2d",
     "acacia-editor-manifest/editor-package-acacia-rendering2d",
     "acacia-editor-runtime/editor-package-acacia-rendering2d",
@@ -411,4 +411,11 @@ editor-package-acacia-persistence = [
     "acacia-editor?/editor-package-acacia-persistence",
     "acacia-editor-manifest/editor-package-acacia-persistence",
     "acacia-editor-runtime/editor-package-acacia-persistence",
+]
+editor-package-acacia-animation2d = [
+    "editor-package-acacia-rendering2d",
+    "dep:acacia-animation2d",
+    "acacia-editor?/editor-package-acacia-animation2d",
+    "acacia-editor-manifest/editor-package-acacia-animation2d",
+    "acacia-editor-runtime/editor-package-acacia-animation2d",
 ]

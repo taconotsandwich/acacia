@@ -5,6 +5,7 @@ use super::pipeline::EditorViewportPipeline;
 
 pub fn add_plugins(app: &mut App) {
     app.add_plugin(acacia_render2d::SpritePlugin);
+    #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(acacia_animation2d::AnimationPlugin2D);
     app.add_plugin(acacia_render2d::SpriteRenderPrepPlugin);
     // The editor composes SpriteRenderPrepPlugin rather than RenderPlugin2D, so

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::BuiltinImporterRegistry;
 
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
+const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
 #[cfg(feature = "acacia-audio")]
 const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(feature = "acacia-rendering")]
@@ -178,7 +179,7 @@ fn register_acaciadata_importer(
     // even in projects that enable neither animation nor render2d, so its
     // importer is an unconditional authoring/build boundary.
     let importer = crate::acaciadata_importer::AcaciaDataImporter::for_packages(
-        package_enabled(PACKAGE_RENDER2D),
+        package_enabled(PACKAGE_ANIMATION2D),
         package_enabled(PACKAGE_ANIMATION),
     );
 

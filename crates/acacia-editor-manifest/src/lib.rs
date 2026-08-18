@@ -15,7 +15,7 @@
 //! come first because it creates the registry and the downstream plugins only
 //! register their descriptors when the registry already exists.
 
-#[cfg(feature = "editor-package-acacia-rendering2d")]
+#[cfg(feature = "editor-package-acacia-animation2d")]
 use acacia_animation2d::AnimationPlugin2D;
 #[cfg(feature = "editor-package-acacia-animation3d")]
 use acacia_animation3d::AnimationRuntimePlugin;
@@ -110,10 +110,11 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
     // Collider2D — idempotent either way, but keeping physics ahead matches the
     // normal install order). `LightPlugin2D` is independent.
     // Sprite (SpriteRenderer / Camera2D / YSort / IsometricSort /
-    // ParallaxLayer) plus the 2D animation domain (Animator2D).
+    // ParallaxLayer).
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     app.add_plugin(SpritePlugin);
-    #[cfg(feature = "editor-package-acacia-rendering2d")]
+    // 2D sprite animation (Animator2D).
+    #[cfg(feature = "editor-package-acacia-animation2d")]
     app.add_plugin(AnimationPlugin2D);
     // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
     // CharacterController2D).
@@ -173,8 +174,10 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "LocalTransform2D" | "GlobalTransform2D" => "acacia-rendering2d",
         "LocalTransform3D" | "GlobalTransform3D" => "acacia-rendering3d",
 
-        "Camera2D" | "SpriteRenderer" | "Animator2D" | "YSort" | "IsometricSort"
-        | "ParallaxLayer" => "acacia-rendering2d",
+        "Camera2D" | "SpriteRenderer" | "YSort" | "IsometricSort" | "ParallaxLayer" => {
+            "acacia-rendering2d"
+        }
+        "Animator2D" => "acacia-animation2d",
 
         "Camera3D"
         | "MeshFilter3D"

@@ -25,7 +25,6 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
             &[
                 "acacia-rendering",
                 "dep:acacia-render2d",
-                "dep:acacia-animation2d",
                 "acacia-app/dimension-2d",
                 "acacia-ecs/dimension-2d",
                 "acacia-node/dimension-2d",
@@ -33,6 +32,10 @@ fn facade_projection_matches_expected_entries_for_sampled_packages() {
                 "acacia-tween?/dimension-2d",
                 "acacia-ui?/dimension-2d",
             ],
+        ),
+        (
+            "acacia-animation2d",
+            &["acacia-rendering2d", "dep:acacia-animation2d"],
         ),
         (
             "acacia-rendering3d",

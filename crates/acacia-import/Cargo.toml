@@ -65,6 +65,7 @@ default = [
     "acacia-compute",
     "acacia-window",
     "acacia-rendering2d",
+    "acacia-animation2d",
     "acacia-tilemap",
     "acacia-import-aseprite",
     "acacia-lighting2d",
@@ -195,7 +196,6 @@ acacia-rendering = [
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
-    "dep:acacia-animation2d",
     "dep:crunch",
     "dep:glob",
     "acacia-import-support/sprite",
@@ -214,6 +214,10 @@ acacia-terrain3d = [
 acacia-tweening = ["acacia-core"]
 acacia-networking = ["acacia-core"]
 acacia-persistence = ["acacia-core"]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "dep:acacia-animation2d",
+]
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }

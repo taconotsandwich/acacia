@@ -306,8 +306,16 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     component(&manifest, "Camera2D");
     component(&manifest, "SpriteRenderer");
     component(&manifest, "UICanvas");
+    assert!(component_opt(&manifest, "Animator2D").is_none());
     assert!(component_opt(&manifest, "Camera3D").is_none());
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
+
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-animation2d"]).unwrap();
+    let manifest = build_builtin_manifest_for_packages(&packages);
+
+    component(&manifest, "Camera2D");
+    component(&manifest, "SpriteRenderer");
+    component(&manifest, "Animator2D");
 
     let packages =
         acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d", "acacia-ui"])

@@ -182,6 +182,10 @@ enabled = ["acacia-rendering2d", "acacia-physics2d"]
         "2D editor play must preserve authored SpriteRenderer components"
     );
     assert!(
+        registry.get_by_name("Animator2D").is_none(),
+        "2D editor play must not install animator components without the animation package"
+    );
+    assert!(
         registry.get_by_name("Tilemap2D").is_none(),
         "2D editor play must not install tilemap components without the tilemap package"
     );
@@ -213,6 +217,7 @@ enabled = ["acacia-tilemap"]
     assert!(registry.get_by_name("Tilemap2D").is_some());
 }
 
+#[cfg(feature = "editor-package-acacia-animation2d")]
 #[test]
 fn project_2d_engine_packages_expose_managed_component_probes() {
     const ANIMATOR_2D_KIND: u32 = 36;
@@ -222,7 +227,7 @@ fn project_2d_engine_packages_expose_managed_component_probes() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(
         project.path(),
-        &["acacia-rendering2d", "acacia-audio", "acacia-animation3d"],
+        &["acacia-animation2d", "acacia-audio", "acacia-animation3d"],
         "",
     );
 

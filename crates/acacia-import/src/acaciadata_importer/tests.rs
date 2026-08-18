@@ -27,7 +27,7 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::for_packages(false, false);
     for (type_name, package) in [
-        ("AnimationClip2D", "acacia-rendering2d"),
+        ("AnimationClip2D", "acacia-animation2d"),
         ("AnimationClip3D", "acacia-animation3d"),
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
@@ -74,7 +74,7 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
     );
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[test]
 fn animation_clip2d_document_requires_canonical_playback_fields() {
     let frame = "[[frames]]\nsprite = \"hero.png#sprite/idle\"\nduration = 0.1\n";
@@ -104,7 +104,7 @@ fn animation_clip2d_document_requires_canonical_playback_fields() {
     assert!(toml::from_str::<AnimationClip2DDocument>(&unknown_loop_mode).is_err());
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[test]
 fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
     let missing_duration = "type = \"AnimationClip2D\"\n\
@@ -126,7 +126,7 @@ fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
     assert!(toml::from_str::<AnimationClip2DDocument>(uniform_duration_field).is_err());
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[test]
 fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
     let dir = tempfile::tempdir().unwrap();

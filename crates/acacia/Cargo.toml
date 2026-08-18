@@ -215,7 +215,6 @@ acacia-rendering = [
 acacia-rendering2d = [
     "acacia-rendering",
     "dep:acacia-render2d",
-    "dep:acacia-animation2d",
     "acacia-app/dimension-2d",
     "acacia-ecs/dimension-2d",
     "acacia-node/dimension-2d",
@@ -262,6 +261,10 @@ acacia-networking = [
 acacia-persistence = [
     "acacia-core",
     "dep:acacia-storage",
+]
+acacia-animation2d = [
+    "acacia-rendering2d",
+    "dep:acacia-animation2d",
 ]
 
 [dev-dependencies]

@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::Path;
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 use acacia_animation2d::{
     playback_cycle_duration, playback_repeat_duration, PlaybackDirection, StoredAnimationClip2D,
 };
@@ -15,30 +15,30 @@ use acacia_animation2d::{
 use acacia_animation3d::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation3d")]
 use acacia_animation3d::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use acacia_asset::ImportOutput;
 use acacia_asset::{
     read_acaciadata_type_header, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest,
     ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
 };
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d", test))]
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d", test))]
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 use acacia_import_support::sprite_emit::encode_stored;
 #[cfg(feature = "acacia-animation3d")]
 use glam::{Quat, Vec3};
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 use serde::Deserialize;
 
 const ACACIADATA_IMPORTER_ALGORITHM: &str = "binary-value-typed-payload-canonical-output";
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 const ANIMATION_CLIP_2D_SCHEMA: &str = "acacia.animation_clip_2d";
 #[cfg(feature = "acacia-animation3d")]
 const ANIMATION_CLIP_3D_SCHEMA_V1: &str = "acacia.animation_clip_3d.v1";
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip2DDocument {
@@ -52,7 +52,7 @@ struct AnimationClip2DDocument {
     frames: Vec<AnimationClip2DFrame>,
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AnimationClip2DFrame {
@@ -234,8 +234,8 @@ fn animation_curve_f32_from_document(
 }
 
 pub struct AcaciaDataImporter {
-    render2d_enabled: bool,
-    animation_enabled: bool,
+    animation2d_enabled: bool,
+    animation3d_enabled: bool,
     /// Domain compilers used to bake authored `type = "Graph"` sources. `Graph`
     /// stays reserved even when this registry is empty: an unmatched domain
     /// fails with an explicit error rather than copying the topology through.
@@ -244,10 +244,10 @@ pub struct AcaciaDataImporter {
 }
 
 impl AcaciaDataImporter {
-    pub fn for_packages(render2d_enabled: bool, animation_enabled: bool) -> Self {
+    pub fn for_packages(animation2d_enabled: bool, animation3d_enabled: bool) -> Self {
         Self {
-            render2d_enabled,
-            animation_enabled,
+            animation2d_enabled,
+            animation3d_enabled,
             #[cfg(feature = "acacia-graph")]
             graph_compilers: GraphCompilerRegistry::new(),
         }
@@ -277,16 +277,16 @@ impl AcaciaDataImporter {
         &self,
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
-        if !self.render2d_enabled {
-            return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-rendering2d");
+        if !self.animation2d_enabled {
+            return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d");
         }
-        #[cfg(feature = "acacia-rendering2d")]
+        #[cfg(feature = "acacia-animation2d")]
         {
             import_animation_clip_2d(ctx)
         }
-        #[cfg(not(feature = "acacia-rendering2d"))]
+        #[cfg(not(feature = "acacia-animation2d"))]
         {
-            unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-rendering2d")
+            unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d")
         }
     }
 
@@ -294,7 +294,7 @@ impl AcaciaDataImporter {
         &self,
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
-        if !self.animation_enabled {
+        if !self.animation3d_enabled {
             return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation3d");
         }
         #[cfg(feature = "acacia-animation3d")]
@@ -311,7 +311,7 @@ impl AcaciaDataImporter {
 impl Default for AcaciaDataImporter {
     fn default() -> Self {
         Self::for_packages(
-            cfg!(feature = "acacia-rendering2d"),
+            cfg!(feature = "acacia-animation2d"),
             cfg!(feature = "acacia-animation3d"),
         )
     }
@@ -388,7 +388,7 @@ fn unsupported_typed_acaciadata(
     )))
 }
 
-#[cfg(feature = "acacia-rendering2d")]
+#[cfg(feature = "acacia-animation2d")]
 fn import_animation_clip_2d(
     ctx: &ImportExecuteRequest,
 ) -> Result<ImportResult, AssetRegistryError> {
@@ -572,7 +572,7 @@ fn import_animation_clip_3d(
     write_single_output(ctx, "AnimationClip3D", &bytes, dependencies)
 }
 
-#[cfg(any(feature = "acacia-animation3d", feature = "acacia-rendering2d"))]
+#[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
 fn write_single_output(
     ctx: &ImportExecuteRequest,
     type_name: &str,

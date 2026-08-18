@@ -75,10 +75,7 @@ fn pinned_manifest(text: &str) -> Result<String, String> {
     features.insert("runtime_codecs".to_string(), toml::Value::Boolean(false));
     features.insert("gamepad".to_string(), toml::Value::Boolean(false));
     features.insert("hot_reload".to_string(), toml::Value::Boolean(false));
-    features.insert(
-        "submit_validation".to_string(),
-        toml::Value::Boolean(false),
-    );
+    features.insert("submit_validation".to_string(), toml::Value::Boolean(false));
     features.insert(
         "tracing_level".to_string(),
         toml::Value::String("off".to_string()),
