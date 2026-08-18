@@ -130,19 +130,31 @@ pub fn prepare_android_assets(android_app: &AndroidApp) -> Option<std::path::Pat
     Some(data_dir)
 }
 
-fn prepare_app(app: &mut App) -> Arc<Mutex<Vec<RawInputEvent>>> {
+fn prepare_app(app: &mut App) -> (Arc<Mutex<Vec<RawInputEvent>>>, bool) {
     let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
 
-    if let Some(input) = app.world.get_resource_mut::<InputResource>() {
+    let input_enabled = if let Some(pending) = app
+        .world
+        .get_resource_mut::<PendingInputProviders>()
+    {
         // Add — don't replace — so the gamepad provider that `InputPlugin`
         // registered (gilrs, on by default) survives. `set_provider` clears the
         // whole registry, which silently dropped controller support.
-        input.add_provider(Box::new(WinitInputProvider::new(input_queue.clone())));
+        pending
+            .0
+            .push(Box::new(WinitInputProvider::new(input_queue.clone())));
+        true
+    } else {
+        false
+    };
+
+    if app.world.get_resource::<CursorState>().is_none() {
+        app.add_resource(CursorState::new());
     }
 
     app.schedule.initialize(&mut app.world);
 
-    input_queue
+    (input_queue, input_enabled)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -150,11 +162,11 @@ fn run_with_event_loop(
     mut app: AppOwner,
     event_loop: EventLoop<AcaciaEvent>,
 ) -> Result<(), WinitError> {
-    let input_queue = prepare_app(&mut app);
+    let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
-    let mut acacia_app = AcaciaApp::new(app, input_queue, event_proxy);
+    let mut acacia_app = AcaciaApp::new(app, input_queue, input_enabled, event_proxy);
     let event_loop_result = event_loop.run_app(&mut acacia_app);
     finish_event_loop_run(&mut acacia_app.app, event_loop_result)
 }
@@ -166,12 +178,18 @@ fn run_with_event_loop_and_canvas(
     canvas: web_sys::HtmlCanvasElement,
     primary_surface: Surface,
 ) -> Result<(), WinitError> {
-    let input_queue = prepare_app(&mut app);
+    let (input_queue, input_enabled) = prepare_app(&mut app);
     let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
-    let acacia_app =
-        AcaciaApp::new_with_canvas(app, input_queue, canvas, primary_surface, event_proxy);
+    let acacia_app = AcaciaApp::new_with_canvas(
+        app,
+        input_queue,
+        input_enabled,
+        canvas,
+        primary_surface,
+        event_proxy,
+    );
     event_loop.spawn_app(acacia_app);
     Ok(())
 }

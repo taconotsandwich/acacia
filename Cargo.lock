@@ -1108,9 +1108,8 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-ecs",
- "foldhash 0.2.0",
+ "acacia-input-core",
  "gilrs",
- "hashbrown 0.17.1",
  "insta",
  "serde",
  "serde_json",
@@ -1118,6 +1117,16 @@ dependencies = [
  "thiserror 2.0.19",
  "toml 0.8.23",
  "tracing",
+]
+
+[[package]]
+name = "acacia-input-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "foldhash 0.2.0",
+ "hashbrown 0.17.1",
+ "serde",
  "xxhash-rust",
 ]
 
@@ -2320,7 +2329,7 @@ dependencies = [
  "acacia-app",
  "acacia-ecs",
  "acacia-gpu",
- "acacia-input",
+ "acacia-input-core",
  "acacia-render",
  "acacia-window",
  "png",

@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 
-use acacia_input::control_path::DeviceId;
-use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
-use acacia_input::raw::touch::MAX_FINGERS;
-use acacia_input::types::{ActionValue, ControlBindingKind};
+use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::types::{ActionValue, ControlBindingKind};
 use winit::keyboard::KeyCode;
 
 const KEYBOARD_CONTROLS: &[(KeyCode, &str, &str)] = &[
@@ -116,7 +116,7 @@ impl WinitInputProvider {
                     ControlInfo::typed(
                         "Position",
                         ControlBindingKind::None,
-                        acacia_input::ActionValueType::Vector2,
+                        acacia_input_core::ActionValueType::Vector2,
                     ),
                     ControlInfo::new("ScrollWheel", ControlBindingKind::Vector2),
                 ],

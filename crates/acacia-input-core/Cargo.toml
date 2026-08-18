@@ -1,0 +1,12 @@
+[package]
+name = "acacia-input-core"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+acacia-ecs = { path = "../acacia-ecs" }
+foldhash.workspace = true
+hashbrown.workspace = true
+serde.workspace = true
+xxhash-rust.workspace = true

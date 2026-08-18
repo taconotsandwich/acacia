@@ -12,7 +12,7 @@ use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
 use crate::mapping::{resolve_bindings_for_map_names, ActionMapSet};
-use crate::provider::{InputProvider, InputProviderRegistry, RawInputEvent};
+use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProviders, RawInputEvent};
 use crate::raw::RawDeviceState;
 use crate::rebind::RebindState;
 use crate::snapshot::{capture, inject, FrameInput};
@@ -359,7 +359,15 @@ use event_processing::{apply_detected_scheme, detect_scheme};
 // input_poll system
 // ---------------------------------------------------------------------------
 
-pub fn input_poll(mut input: acacia_ecs::system::param::ResMut<InputResource>) {
+pub fn input_poll(
+    mut input: acacia_ecs::system::param::ResMut<InputResource>,
+    mut pending: acacia_ecs::system::param::ResMut<PendingInputProviders>,
+) {
+    if !pending.0.is_empty() {
+        for provider in pending.0.drain(..) {
+            input.add_provider(provider);
+        }
+    }
     input.poll_tick();
 }
 
@@ -372,6 +380,9 @@ pub struct InputPlugin;
 impl Plugin for InputPlugin {
     fn build(&self, app: &mut App) {
         app.register_settings::<crate::InputSettings>();
+        if app.world.get_resource::<PendingInputProviders>().is_none() {
+            app.add_resource(PendingInputProviders::default());
+        }
         if app.world.get_resource::<InputResource>().is_none() {
             #[allow(unused_mut)]
             let mut resource = InputResource::new();

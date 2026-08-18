@@ -21,13 +21,12 @@ use acacia_gpu::api::{
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
 use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
-use acacia_input::control_path::DeviceId;
-use acacia_input::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
-use acacia_input::plugin::InputResource;
-use acacia_input::provider::RawInputEvent;
+use acacia_input_core::control_path::DeviceId;
+use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
+use acacia_input_core::provider::{PendingInputProviders, RawInputEvent};
 #[cfg(any(not(target_arch = "wasm32"), test))]
-use acacia_input::raw::touch::MAX_FINGERS;
-use acacia_input::types::ActionValue;
+use acacia_input_core::raw::touch::MAX_FINGERS;
+use acacia_input_core::types::ActionValue;
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
     CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind,
@@ -174,6 +173,7 @@ struct AcaciaApp {
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    input_enabled: bool,
     window_command_scratch: Vec<WindowCommand>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,

@@ -16,10 +16,9 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-window = { path = "../acacia-window" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-# default-features = false keeps the gilrs choice at the game-compile
-# boundary (acacia-runtime's `gamepad` forward); the winit runner only pumps
-# the provider-agnostic input plugin.
-acacia-input = { path = "../acacia-input", default-features = false }
+# The window backend only needs raw device contracts. Action mapping and the
+# gilrs backend remain in acacia-input.
+acacia-input-core = { path = "../acacia-input-core", default-features = false }
 acacia-render = { path = "../acacia-render" }
 winit = { workspace = true, default-features = false, features = ["rwh_06"] }
 thiserror.workspace = true

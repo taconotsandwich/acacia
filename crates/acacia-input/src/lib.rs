@@ -1,21 +1,19 @@
 pub mod accessibility;
 pub mod config;
 pub mod context;
-pub mod control_path;
-pub mod cursor;
-pub mod hash;
 pub mod intent_log;
 pub mod interaction;
 pub mod mapping;
 pub mod plugin;
 pub mod processor;
-pub mod provider;
+#[cfg(any(test, feature = "test-support"))]
+pub mod provider_conformance;
 #[cfg(feature = "gilrs")]
 pub mod provider_gilrs;
-pub mod raw;
 pub mod rebind;
 pub mod snapshot;
-pub mod types;
+
+pub use acacia_input_core::{control_path, cursor, hash, provider, raw, types};
 
 pub use context::{ContextStack, InputContext, InputContextDescriptor};
 pub use control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
@@ -27,6 +25,10 @@ pub use plugin::{ActionEvent, InputPlugin, InputResource, SchemeChangedEvent};
 pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;
+
+#[cfg(test)]
+#[path = "provider/tests.rs"]
+mod provider_tests;
 
 // ---------------------------------------------------------------------------
 // InputSettings (project-level settings for input.acaciadata)
