@@ -401,6 +401,12 @@ mod wiring {
         resources.register::<TimeResource>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
+        // Framebuffer size in physical pixels, so a script can size content to the
+        // window it actually got. Only the 2D render package and the editor
+        // viewport insert it, so in a graph without them the name resolves and the
+        // resource is simply absent - `cx.resource` reads back `None`.
+        #[cfg(feature = "acacia-rendering")]
+        resources.register::<acacia_render::ScreenSize>();
         // Input state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
         resources.register::<acacia_input::InputResource>();

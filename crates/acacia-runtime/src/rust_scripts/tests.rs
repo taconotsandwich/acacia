@@ -70,6 +70,21 @@ fn declared_scripts_can_read_the_immutable_graphics_snapshot_only() {
     assert!(resources.resolve("GpuDevice").is_none());
 }
 
+/// The name a script writes in `resource_read(..)` is the bare type name, and it
+/// must resolve to the host's own `ScreenSize` id - the id the window and editor
+/// viewport layers insert the resource under.
+#[cfg(feature = "acacia-rendering")]
+#[test]
+fn declared_scripts_can_read_the_screen_size_by_its_bare_type_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources
+            .resolve("ScreenSize")
+            .map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_render::ScreenSize>())
+    );
+}
+
 /// Build a cdylib fixture under `acacia-dylib/tests/fixtures/<name>` (a sibling
 /// crate) and return the path to the compiled library. Mirrors the acacia-dylib
 /// `build_fixture` helper: the fixtures are standalone workspaces built into one
