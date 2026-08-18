@@ -561,3 +561,4 @@ assets = ["assets/**"]
 }
 
 include!("content_group_graph_view_tests.rs");
+include!("content_group_dependency_tests.rs");

@@ -83,6 +83,7 @@ fn record_import_output(
             asset_id,
             subasset,
             type_name,
+            dependencies: &[],
         },
         output_path
             .file_name()
@@ -96,12 +97,14 @@ fn record_import_output(
 }
 
 /// The manifest identity of a published test output: the source asset it was
-/// imported from, the asset the output itself is, and how it is typed.
+/// imported from, the asset the output itself is, how it is typed, and the
+/// assets it declares as dependencies.
 struct PublishedOutput<'a> {
     primary_asset_id: AssetId,
     asset_id: AssetId,
     subasset: Option<&'a str>,
     type_name: &'a str,
+    dependencies: &'a [AssetId],
 }
 
 fn publish_import_output(
@@ -116,6 +119,7 @@ fn publish_import_output(
         asset_id,
         subasset,
         type_name,
+        dependencies,
     } = output;
     let mut write = acacia_asset::ProjectImportStore::begin_write(project_root).unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -140,7 +144,12 @@ fn publish_import_output(
             )
             .unwrap(),
             Vec::new(),
-            Vec::new(),
+            dependencies
+                .iter()
+                .map(|asset_id| {
+                    acacia_asset::ImportAssetDependency::new(*asset_id, None, Vec::new()).unwrap()
+                })
+                .collect(),
             acacia_asset::ImporterSettings::empty(),
             target.clone(),
             acacia_asset::ImporterActionIdentity::new(
@@ -160,7 +169,7 @@ fn publish_import_output(
                 subasset: None,
                 type_name: type_name.to_string(),
                 object_sha256,
-                dependencies: Vec::new(),
+                dependencies: dependencies.to_vec(),
             }]
         } else {
             vec![
@@ -176,7 +185,7 @@ fn publish_import_output(
                     subasset: subasset.map(str::to_string),
                     type_name: type_name.to_string(),
                     object_sha256,
-                    dependencies: Vec::new(),
+                    dependencies: dependencies.to_vec(),
                 },
             ]
         },
@@ -197,6 +206,19 @@ fn write_import_output(
     file_name: &str,
     contents: &[u8],
 ) -> PathBuf {
+    write_import_output_with_dependencies(project_root, target, asset_id, file_name, contents, &[])
+}
+
+/// Publish an import output whose manifest record declares `dependencies`,
+/// the way a real importer records the assets its output references.
+fn write_import_output_with_dependencies(
+    project_root: &Path,
+    target: &acacia_asset::ImportTarget,
+    asset_id: AssetId,
+    file_name: &str,
+    contents: &[u8],
+    dependencies: &[AssetId],
+) -> PathBuf {
     publish_import_output(
         project_root,
         target,
@@ -205,6 +227,7 @@ fn write_import_output(
             asset_id,
             subasset: None,
             type_name: "TestAsset",
+            dependencies,
         },
         file_name,
         contents,
@@ -227,6 +250,7 @@ fn write_node_import_output(
             asset_id,
             subasset: Some("node.acacia"),
             type_name: "Node",
+            dependencies: &[],
         },
         file_name,
         contents,

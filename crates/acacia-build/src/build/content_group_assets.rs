@@ -164,4 +164,14 @@ impl ImportOutputIndex {
             .read_output(&self.target, asset_id)
             .map_err(|error| CliError::Other(format!("failed to read import output: {error}")))
     }
+
+    /// Assets that `asset_id` declares as its dependencies in this exact
+    /// target's import manifest. An id the manifest has no output for
+    /// declares nothing.
+    pub(super) fn dependencies(&self, asset_id: AssetId) -> Vec<AssetId> {
+        self.store
+            .manifest(&self.target)
+            .map(|manifest| manifest.dependencies_of(asset_id))
+            .unwrap_or_default()
+    }
 }
