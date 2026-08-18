@@ -15,6 +15,9 @@ lto = "thin"
 strip = "debuginfo"
 panic = "abort"
 build_std = true
+panic_immediate_abort = true
+optimize_for_size = true
+toolchain = "nightly"
 pack_compression = "lz4"
 
 [build.features]
@@ -29,6 +32,9 @@ tracing_level = "info"
     assert_eq!(manifest.build.release.strip, StripMode::Debuginfo);
     assert_eq!(manifest.build.release.panic, PanicStrategy::Abort);
     assert!(manifest.build.release.build_std);
+    assert!(manifest.build.release.panic_immediate_abort);
+    assert!(manifest.build.release.optimize_for_size);
+    assert_eq!(manifest.build.release.toolchain.as_deref(), Some("nightly"));
     assert_eq!(
         manifest.build.release.pack_compression,
         PackCompression::Lz4
