@@ -55,7 +55,14 @@ fn collect_referenced_objects(
         )));
     }
 
-    let mut entries = std::fs::read_dir(&generations)?.collect::<Result<Vec<_>, _>>()?;
+    let mut entries = Vec::new();
+    for entry in std::fs::read_dir(&generations)? {
+        let entry = entry?;
+        if is_ignorable_os_metadata(&entry)? {
+            continue;
+        }
+        entries.push(entry);
+    }
     entries.sort_by_key(std::fs::DirEntry::file_name);
     let mut referenced = BTreeSet::new();
     for entry in entries {

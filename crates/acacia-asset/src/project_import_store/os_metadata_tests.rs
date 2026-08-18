@@ -208,3 +208,60 @@ fn garbage_collection_ignores_os_metadata_regular_files_in_object_tree() {
         Some(b"referenced payload".to_vec())
     );
 }
+
+#[test]
+fn garbage_collection_ignores_os_metadata_regular_file_in_generations() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target();
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin write");
+    let (asset_id, _) = add_output(
+        &mut write,
+        &active,
+        "assets/data/item.bin",
+        b"referenced payload",
+    );
+    let committed = write.commit().expect("commit generation");
+    let metadata = committed.root().join("generations/.DS_Store");
+    std::fs::write(&metadata, b"finder metadata").expect("write metadata file");
+
+    let mut collector =
+        ProjectImportStore::begin_write(project.path()).expect("begin garbage collection");
+    assert_eq!(
+        collector
+            .collect_unreferenced_objects()
+            .expect("collect unreferenced objects"),
+        0
+    );
+    drop(collector);
+
+    assert_eq!(
+        std::fs::read(&metadata).expect("metadata file survives collection"),
+        b"finder metadata"
+    );
+    let reopened = ProjectImportStore::open(project.path()).expect("reopen after collection");
+    assert_eq!(
+        reopened
+            .read_output(&active, asset_id)
+            .expect("read output"),
+        Some(b"referenced payload".to_vec())
+    );
+}
+
+#[test]
+fn garbage_collection_rejects_os_metadata_directory_in_generations() {
+    let project = tempfile::tempdir().expect("project");
+    let store = ProjectImportStore::begin_write(project.path())
+        .expect("begin write")
+        .commit()
+        .expect("commit generation");
+    std::fs::create_dir_all(store.root().join("generations/.DS_Store"))
+        .expect("create metadata directory");
+
+    let error = ProjectImportStore::begin_write(project.path())
+        .expect("begin garbage collection")
+        .collect_unreferenced_objects()
+        .expect_err("reject metadata directory");
+    assert!(error
+        .to_string()
+        .contains("project import generation entry"));
+}
