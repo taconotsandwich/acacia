@@ -77,6 +77,7 @@ editor-package-acacia-import-aseprite = [
     "acacia-import/acacia-import-aseprite",
 ]
 editor-package-acacia-ui = [
+    "editor-package-acacia-input",
     "editor-package-acacia-window",
     "acacia-import/acacia-ui",
 ]
@@ -121,7 +122,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-collections = ["acacia-import/acacia-collections"]
 editor-package-acacia-editor = []
 editor-package-acacia-window = [
-    "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "acacia-import/acacia-window",
 ]

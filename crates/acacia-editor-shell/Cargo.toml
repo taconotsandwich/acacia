@@ -189,6 +189,7 @@ editor-package-acacia-import-aseprite = [
     "acacia-editor-runtime/editor-package-acacia-import-aseprite",
 ]
 editor-package-acacia-ui = [
+    "editor-package-acacia-input",
     "editor-package-acacia-window",
     "dep:acacia-ui",
     "dep:acacia-ui-paint",
@@ -295,7 +296,6 @@ editor-package-acacia-editor = [
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]
 editor-package-acacia-window = [
-    "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "dep:acacia-window",
     "acacia-editor?/editor-package-acacia-window",

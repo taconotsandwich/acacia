@@ -113,7 +113,10 @@ acacia-audio = [
     "dep:hound",
     "dep:lewton",
 ]
-acacia-ui = ["acacia-window"]
+acacia-ui = [
+    "acacia-input",
+    "acacia-window",
+]
 acacia-graph = [
     "acacia-ui",
     "dep:acacia-graph",
@@ -146,10 +149,7 @@ acacia-behavior = ["acacia-core"]
 acacia-particles2d = ["acacia-rendering2d"]
 acacia-particles3d = ["acacia-rendering3d"]
 acacia-collections = ["acacia-core"]
-acacia-window = [
-    "acacia-input",
-    "acacia-rendering",
-]
+acacia-window = ["acacia-rendering"]
 acacia-import-gltf = [
     "acacia-rendering3d",
     "dep:acacia-gltf",

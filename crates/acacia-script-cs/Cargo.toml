@@ -16,6 +16,7 @@ acacia-input = [
 dimension-2d = ["acacia-scripting-ffi/dimension-2d"]
 dimension-3d = ["acacia-scripting-ffi/dimension-3d"]
 acacia-ui = [
+    "acacia-input",
     "acacia-window",
     "acacia-scripting-ffi/acacia-ui",
 ]
@@ -83,7 +84,6 @@ acacia-cloth = [
     "acacia-scripting-ffi/acacia-cloth",
 ]
 acacia-window = [
-    "acacia-input",
     "acacia-rendering",
     "acacia-scripting-ffi/acacia-window",
 ]

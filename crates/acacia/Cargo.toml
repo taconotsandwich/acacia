@@ -73,7 +73,6 @@ acacia-input = [
     "dep:acacia-input",
 ]
 acacia-window = [
-    "acacia-input",
     "acacia-rendering",
     "dep:acacia-window",
     "dep:acacia-winit",
@@ -84,6 +83,7 @@ acacia-tilemap = [
     "acacia-tilemap/render",
 ]
 acacia-ui = [
+    "acacia-input",
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",

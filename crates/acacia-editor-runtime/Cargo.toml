@@ -58,6 +58,7 @@ editor-package-acacia-import-aseprite = [
     "editor-package-acacia-tilemap",
 ]
 editor-package-acacia-ui = [
+    "editor-package-acacia-input",
     "editor-package-acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
@@ -124,7 +125,6 @@ editor-package-acacia-particles3d = [
 editor-package-acacia-collections = ["acacia-runtime/acacia-collections"]
 editor-package-acacia-editor = ["acacia-runtime/editor-host"]
 editor-package-acacia-window = [
-    "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "dep:acacia-window",
     "acacia-runtime/acacia-window",

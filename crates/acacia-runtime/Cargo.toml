@@ -199,6 +199,7 @@ internal-server-http = [
     "dep:acacia-http",
 ]
 acacia-ui = [
+    "acacia-input",
     "acacia-window",
     "dep:acacia-ui",
     "acacia-render2d?/ui-integration",
@@ -307,7 +308,6 @@ acacia-cloth = [
     "acacia-script-cs?/acacia-cloth",
 ]
 acacia-window = [
-    "acacia-input",
     "acacia-rendering",
     "internal-window",
     "acacia-script-cs?/acacia-window",

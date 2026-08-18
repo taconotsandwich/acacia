@@ -30,6 +30,7 @@ dimension-3d = [
     "acacia-ui?/dimension-3d",
 ]
 acacia-ui = [
+    "acacia-input",
     "acacia-window",
     "dep:acacia-ui",
     "dep:acacia-ui-layout",
@@ -112,7 +113,6 @@ acacia-cloth = [
     "acacia-cloth/runtime-render",
 ]
 acacia-window = [
-    "acacia-input",
     "acacia-rendering",
     "internal-window",
 ]
