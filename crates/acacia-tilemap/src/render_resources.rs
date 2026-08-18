@@ -2,9 +2,11 @@
 //! the tilemap renderer, plus a shared sampler for atlas binding.
 //!
 //! Bootstrapped lazily by `prepare_tilemap_render_resources_system` during
-//! `EarlyUpdate`, mirroring `acacia-render2d::SpriteRenderResources`.
-//! Re-creates the pipeline if the target color format or sample count
-//! changes (e.g. MSAA toggle, swapchain reconfigure).
+//! `EarlyUpdate`, after `acacia-render2d::SpriteRenderResources` — the tilemap
+//! pipeline's group 0 is that resource's layout, because tilemap draws bind the
+//! sprite renderer's `SpriteViewBuffer` there. Re-creates the pipeline if the
+//! target color format or sample count changes (e.g. MSAA toggle, swapchain
+//! reconfigure), or if the sprite renderer replaced that layout.
 
 use std::sync::Arc;
 
@@ -13,7 +15,7 @@ use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
-use acacia_render2d::{atlas_bind_group_layout, view_bind_group_layout, RENDER2D_FEATURE_ID};
+use acacia_render2d::{atlas_bind_group_layout, SpriteRenderResources, RENDER2D_FEATURE_ID};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 
 use crate::pipeline::{
@@ -42,18 +44,25 @@ impl TilemapRenderResources {
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
+        view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
-        Self::with_color_format(gpu, shaders, settings, settings.hdr_format)
+        Self::with_color_format(gpu, shaders, settings, settings.hdr_format, view_bgl)
     }
 
+    /// `view_bgl` is the sprite renderer's group-0 layout, not a fresh one:
+    /// `submit_tilemap_draw` binds `SpriteViewBuffer`'s bind group at group 0,
+    /// and a bind group is only valid for the layout object it was created
+    /// from. A structurally identical layout is a different object and every
+    /// tilemap draw is rejected.
     pub fn with_color_format(
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
         settings: &RenderTargetSettings,
         color_format: acacia_gpu::api::TextureFormat,
+        view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> Result<Self, ShaderError> {
         let shader = compile_tilemap_shader(gpu, shaders, color_format)?;
-        let view_bgl = view_bind_group_layout(gpu)?;
+        let view_bgl = view_bgl.clone();
         let info_tiles_bgl = info_tiles_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
         let sample_count = settings.sample_count();
@@ -88,15 +97,21 @@ impl TilemapRenderResources {
         })
     }
 
-    /// True iff the cached pipeline matches `target_format` and the sample
-    /// count derived from `settings`. The lazy-init system uses this to
-    /// detect a stale cache after a runtime `RenderTargetSettings` change.
+    /// True iff the cached pipeline matches `target_format`, the sample count
+    /// derived from `settings`, and the sprite renderer's current group-0
+    /// layout. The lazy-init system uses this to detect a stale cache after a
+    /// runtime `RenderTargetSettings` change, or after a
+    /// `SpriteRenderResources` rebuild replaced the layout the tilemap draws
+    /// bind against.
     pub fn matches(
         &self,
         target_format: acacia_gpu::api::TextureFormat,
         settings: &RenderTargetSettings,
+        view_bgl: &acacia_gpu::api::BindGroupLayout,
     ) -> bool {
-        self.color_format == target_format && self.sample_count == settings.sample_count()
+        self.color_format == target_format
+            && self.sample_count == settings.sample_count()
+            && self.view_bgl == *view_bgl
     }
 }
 
@@ -110,9 +125,18 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
         return;
     };
     let target_format = tilemap_target_format(world, &settings);
+    // Group 0 comes from the sprite renderer, so the tilemap pipeline cannot be
+    // built before it exists. `RenderPlugin2D` registers its own lazy init
+    // first, so this is at most a one-frame wait on startup.
+    let Some(view_bgl) = world
+        .get_resource::<SpriteRenderResources>()
+        .map(|resources| resources.view_bgl.clone())
+    else {
+        return;
+    };
 
     if let Some(existing) = world.get_resource::<TilemapRenderResources>() {
-        if existing.matches(target_format, &settings) {
+        if existing.matches(target_format, &settings, &view_bgl) {
             return;
         }
     }
@@ -126,7 +150,13 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     else {
         return;
     };
-    match TilemapRenderResources::with_color_format(gpu, &shaders, &settings, target_format) {
+    match TilemapRenderResources::with_color_format(
+        gpu,
+        &shaders,
+        &settings,
+        target_format,
+        &view_bgl,
+    ) {
         Ok(resources) => {
             world.insert_resource(resources);
         }
@@ -199,6 +229,19 @@ mod tests {
         // still leave `TilemapRenderResources` unset without panicking.
         let mut world = World::new();
         world.insert_resource(RenderTargetSettings::default());
+        prepare_tilemap_render_resources_system(&mut world);
+        assert!(world.get_resource::<TilemapRenderResources>().is_none());
+    }
+
+    #[test]
+    fn lazy_init_waits_for_the_sprite_group_zero_layout() {
+        // The tilemap pipeline binds `SpriteViewBuffer` at group 0, so it has
+        // to be built from the sprite renderer's own layout object. Without
+        // `SpriteRenderResources` there is no such object, and building one
+        // here would produce a pipeline every tilemap draw is rejected against.
+        let mut world = World::new();
+        world.insert_resource(RenderTargetSettings::default());
+        assert!(world.get_resource::<SpriteRenderResources>().is_none());
         prepare_tilemap_render_resources_system(&mut world);
         assert!(world.get_resource::<TilemapRenderResources>().is_none());
     }

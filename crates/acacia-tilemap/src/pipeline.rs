@@ -2,11 +2,12 @@
 //!
 //! Mirrors the structure of `acacia-render2d::pipeline`: free functions that
 //! produce the shader module, the tilemap-specific bind group layouts, and
-//! the render pipeline. The view bind group layout and the atlas bind group
-//! layout are deliberately reused from `acacia-render2d` — the shader's
-//! group-0 view uniform and group-2 atlas (texture + sampler) bindings
-//! match the sprite renderer's bit-for-bit, so a `SpriteViewBuffer` and a
-//! sprite-side atlas bind group both bind cleanly into this pipeline.
+//! the render pipeline. The shader's group-0 view uniform and group-2 atlas
+//! (texture + sampler) bindings match the sprite renderer's bit-for-bit. Group
+//! 0 goes further and takes the sprite renderer's layout *object*: tilemap
+//! draws bind `SpriteViewBuffer`'s bind group there, and a bind group is only
+//! valid for the layout it was created from, so a structurally identical
+//! layout of its own would fail every draw.
 //!
 //! Tilemap-only group 1 holds the per-draw `TilemapInfo` uniform (binding 0),
 //! the visible-tile storage buffer (binding 1), the per-tile UV lookup table
