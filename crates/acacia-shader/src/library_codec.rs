@@ -25,6 +25,14 @@ const LZ4: u8 = 1;
 /// declared body length above this is a bad stream rather than a big library.
 const MAX_LZ4_EXPANSION: usize = 255;
 
+/// The bytes an empty library encodes to: `ACSL`, major 1, minor 1, `STORED`,
+/// a body length of 8, a zero blob count and a zero variant count.
+/// `crates/acacia-runtime/build.rs` hand-copies them for the fallback library
+/// it bakes when `ACACIA_SHADER_LIBRARY_PATH` is unset, so they stay readable
+/// without the `authoring` feature that gates the encoder.
+pub const EMPTY_SHADER_LIBRARY: &[u8; 25] =
+    b"ACSL\x01\x00\x01\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid baked shader library: {reason}")]
 pub struct ShaderLibraryCodecError {
@@ -542,5 +550,16 @@ mod tests {
         let mut trailing = encoded;
         trailing.push(0);
         assert!(ShaderLibrary::decode(&trailing).is_err());
+    }
+
+    #[test]
+    fn encodes_an_empty_library_to_the_fallback_constant() {
+        assert_eq!(
+            ShaderLibrary::new().encode().unwrap().as_slice(),
+            EMPTY_SHADER_LIBRARY.as_slice(),
+            "crates/acacia-runtime/build.rs writes these bytes by hand"
+        );
+        let decoded = ShaderLibrary::decode(EMPTY_SHADER_LIBRARY).unwrap();
+        assert!(decoded.is_empty());
     }
 }

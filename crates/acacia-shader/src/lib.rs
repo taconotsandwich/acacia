@@ -31,7 +31,7 @@ pub use graph_authoring::{
     shader_graph_domain, ShaderGraphCompiler, ShaderGraphDescriptorKeys,
     SHADER_GRAPH_COMPILER_VERSION, SHADER_GRAPH_DOMAIN_KEY, SHADER_GRAPH_DOMAIN_VERSION,
 };
-pub use library_codec::ShaderLibraryCodecError;
+pub use library_codec::{ShaderLibraryCodecError, EMPTY_SHADER_LIBRARY};
 #[cfg(feature = "authoring")]
 pub use preprocessor::{preprocess, PreprocessOutput};
 #[cfg(feature = "authoring")]
