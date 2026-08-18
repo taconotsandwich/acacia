@@ -21,10 +21,17 @@ use crate::render_resources::SpriteRenderResources;
 ///
 /// The buffer is created once (the bind group with it); the contents are
 /// rewritten each frame via `queue.write_buffer`. Survives across camera
-/// changes — only the matrix data needs updating.
+/// changes — only the matrix data needs updating — but not across a
+/// `SpriteRenderResources` rebuild, which replaces the bind group layout.
 pub struct SpriteViewBuffer {
     pub buffer: acacia_gpu::api::Buffer,
     pub bind_group: acacia_gpu::api::BindGroup,
+    /// The layout `bind_group` was created from. `SpriteRenderResources` is
+    /// rebuilt whenever the sprite target format changes -- a project whose
+    /// authored renderer draws into the graph output changes format once that
+    /// pipeline is built -- and a bind group only works with the layout it was
+    /// created from, so this buffer is rebuilt along with it.
+    layout: acacia_gpu::api::BindGroupLayout,
 }
 
 impl Resource for SpriteViewBuffer {}
@@ -53,7 +60,11 @@ impl SpriteViewBuffer {
                 resource: buffer.as_entire_binding(),
             }],
         })?;
-        Ok(Self { buffer, bind_group })
+        Ok(Self {
+            buffer,
+            bind_group,
+            layout: layout.clone(),
+        })
     }
 }
 
@@ -120,6 +131,17 @@ pub(crate) fn active_sprite_view_data(
     ))
 }
 
+/// Whether the cached view bind group is missing, or was created from a bind
+/// group layout that `SpriteRenderResources` has since replaced.
+fn sprite_view_buffer_is_stale(world: &World) -> bool {
+    let Some(buffer) = world.get_resource::<SpriteViewBuffer>() else {
+        return true;
+    };
+    world
+        .get_resource::<SpriteRenderResources>()
+        .is_some_and(|resources| buffer.layout != resources.view_bgl)
+}
+
 /// `EarlyUpdate` system: pick the active `Camera2D` (highest priority, then lower entity index), compute
 /// its world-space VP matrix, and write the result to `SpriteViewBuffer.buffer`.
 /// Creates `SpriteViewBuffer` lazily on first run once `SpriteRenderResources`
@@ -132,7 +154,7 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     // Phase 1: lazy buffer + bind group creation, gated on GpuDevice + the
     // sprite pipeline resource being present.
     let mut created_buffer = false;
-    if world.get_resource::<SpriteViewBuffer>().is_none() {
+    if sprite_view_buffer_is_stale(world) {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return;
         };
