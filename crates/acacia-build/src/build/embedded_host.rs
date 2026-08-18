@@ -21,8 +21,8 @@ use crate::platform::BuildProfile;
 use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{
-        cargo_uses_host_default_layout, release_build_std_env, release_profile_cargo_env,
-        release_profile_tables_toml,
+        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
+        release_profile_cargo_env, release_profile_tables_toml,
     },
     runtime::{
         build_features_cargo_features, content_compression_cargo_feature,
@@ -176,6 +176,7 @@ pub(super) fn compile_embedded_host_runtime(
         for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
+        apply_release_rustflags(&ctx.manifest.build.release, target_triple, &mut command);
     }
 
     let output = command

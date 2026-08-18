@@ -8,7 +8,7 @@
 //! embedded-host workspace (see `embedded_host`) emits its own `[profile.*]`
 //! tables from the same knobs so the two graphs can never drift.
 
-use std::process::Command;
+use std::{ffi::OsStr, process::Command};
 
 use acacia_project::manifest::{BuildReleaseSection, PanicStrategy};
 
@@ -52,28 +52,102 @@ pub(super) fn cargo_uses_host_default_layout(
     is_host && !(profile == BuildProfile::Release && release.build_std)
 }
 
+/// The compiler flags that select immediate-abort panics. The standard
+/// library used to expose this as the `panic_immediate_abort` build-std
+/// feature; it is now a panic strategy, and passing the old feature makes
+/// `core` refuse to compile. It still needs `build_std` because `core` has to
+/// be rebuilt for the strategy to take effect.
+const IMMEDIATE_ABORT_RUSTFLAGS: [&str; 2] = ["-Zunstable-options", "-Cpanic=immediate-abort"];
+
 /// Cargo build-std flags and Rust toolchain override requested by
-/// `[build.release]`.
+/// `[build.release]`. Immediate-abort panics are not among them: they travel
+/// through the rustflags channel, see [`apply_release_rustflags`].
 pub(super) fn release_build_std_env(release: &BuildReleaseSection) -> Vec<(&'static str, String)> {
     if !release.build_std {
         return Vec::new();
     }
 
     let mut env = vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())];
-    let mut features = Vec::new();
-    if release.panic_immediate_abort {
-        features.push("panic_immediate_abort");
-    }
     if release.optimize_for_size {
-        features.push("optimize_for_size");
-    }
-    if !features.is_empty() {
-        env.push(("CARGO_UNSTABLE_BUILD_STD_FEATURES", features.join(",")));
+        env.push((
+            "CARGO_UNSTABLE_BUILD_STD_FEATURES",
+            "optimize_for_size".to_string(),
+        ));
     }
     if let Some(toolchain) = release.toolchain.as_ref() {
         env.push(("RUSTUP_TOOLCHAIN", toolchain.clone()));
     }
     env
+}
+
+/// The `CARGO_ENCODED_RUSTFLAGS` value a release build needs, or `None` when
+/// the project asks for no rustflags of its own.
+///
+/// Cargo reads the encoded form in preference to `RUSTFLAGS`, so composing the
+/// encoded value is the only way to be sure the flags are not silently dropped
+/// in an environment that already exports it. Inherited flags are preserved
+/// ahead of ours.
+fn release_encoded_rustflags(
+    release: &BuildReleaseSection,
+    inherited_encoded: Option<&str>,
+    inherited_plain: Option<&str>,
+) -> Option<String> {
+    if !(release.build_std && release.panic_immediate_abort) {
+        return None;
+    }
+    let mut flags: Vec<&str> = match (inherited_encoded, inherited_plain) {
+        // An exported encoded value wins even when empty: that is cargo's own
+        // precedence, and reading `RUSTFLAGS` instead would add flags the
+        // surrounding environment deliberately cleared.
+        (Some(""), _) => Vec::new(),
+        (Some(encoded), _) => encoded.split('\x1f').collect(),
+        (None, Some(plain)) => plain.split_whitespace().collect(),
+        (None, None) => Vec::new(),
+    };
+    flags.extend(IMMEDIATE_ABORT_RUSTFLAGS);
+    Some(flags.join("\x1f"))
+}
+
+/// Apply the project's release rustflags to a cargo invocation.
+///
+/// A target-specific `CARGO_TARGET_<TRIPLE>_RUSTFLAGS` replaces the global
+/// flags rather than merging with them, so when the cross toolchain wiring has
+/// already set one for this target, the flags are appended there too.
+pub(super) fn apply_release_rustflags(
+    release: &BuildReleaseSection,
+    target_triple: &str,
+    command: &mut Command,
+) {
+    let Some(encoded) = release_encoded_rustflags(
+        release,
+        std::env::var("CARGO_ENCODED_RUSTFLAGS").ok().as_deref(),
+        std::env::var("RUSTFLAGS").ok().as_deref(),
+    ) else {
+        return;
+    };
+
+    let target_key = target_rustflags_key(target_triple);
+    let target_value = command
+        .get_envs()
+        .find(|(key, _)| *key == OsStr::new(target_key.as_str()))
+        .and_then(|(_, value)| value)
+        .map(|value| value.to_string_lossy().into_owned());
+
+    command.env("CARGO_ENCODED_RUSTFLAGS", encoded);
+    command.env_remove("RUSTFLAGS");
+    if let Some(target_value) = target_value {
+        command.env(
+            &target_key,
+            format!("{target_value} {}", IMMEDIATE_ABORT_RUSTFLAGS.join(" ")),
+        );
+    }
+}
+
+fn target_rustflags_key(target_triple: &str) -> String {
+    format!(
+        "CARGO_TARGET_{}_RUSTFLAGS",
+        target_triple.to_uppercase().replace('-', "_")
+    )
 }
 
 /// Reject release build-std configurations that cannot produce the requested
@@ -216,7 +290,14 @@ mod tests {
             vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
         );
 
+        // The panic strategy is a compiler flag, not a build-std feature, so
+        // turning it on must leave this emission alone.
         release.panic_immediate_abort = true;
+        assert_eq!(
+            release_build_std_env(&release),
+            vec![("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string())]
+        );
+
         release.optimize_for_size = true;
         release.toolchain = Some("nightly".to_string());
         assert_eq!(
@@ -225,12 +306,75 @@ mod tests {
                 ("CARGO_UNSTABLE_BUILD_STD", "std,panic_abort".to_string()),
                 (
                     "CARGO_UNSTABLE_BUILD_STD_FEATURES",
-                    "panic_immediate_abort,optimize_for_size".to_string(),
+                    "optimize_for_size".to_string(),
                 ),
                 ("RUSTUP_TOOLCHAIN", "nightly".to_string()),
             ]
         );
         assert!(!release_profile_tables_toml(&release).contains("build-std"));
+    }
+
+    #[test]
+    fn immediate_abort_panics_travel_as_encoded_rustflags() {
+        fn bare(release: &BuildReleaseSection) -> Option<String> {
+            release_encoded_rustflags(release, None, None)
+        }
+
+        assert_eq!(bare(&BuildReleaseSection::default()), None);
+        // The strategy needs a rebuilt core, so the flag is pointless alone.
+        let immediate_abort_only = BuildReleaseSection {
+            panic_immediate_abort: true,
+            ..BuildReleaseSection::default()
+        };
+        assert_eq!(bare(&immediate_abort_only), None);
+        let build_std_only = BuildReleaseSection {
+            build_std: true,
+            ..BuildReleaseSection::default()
+        };
+        assert_eq!(bare(&build_std_only), None);
+
+        let release = BuildReleaseSection {
+            build_std: true,
+            panic_immediate_abort: true,
+            ..BuildReleaseSection::default()
+        };
+        assert_eq!(
+            release_encoded_rustflags(&release, None, None).as_deref(),
+            Some("-Zunstable-options\x1f-Cpanic=immediate-abort")
+        );
+        // Inherited flags keep their place ahead of ours.
+        assert_eq!(
+            release_encoded_rustflags(&release, None, Some("-C target-cpu=native")).as_deref(),
+            Some("-C\x1ftarget-cpu=native\x1f-Zunstable-options\x1f-Cpanic=immediate-abort")
+        );
+        // An encoded flag carrying a space survives the round trip, and the
+        // encoded form wins over `RUSTFLAGS` exactly as cargo resolves it.
+        assert_eq!(
+            release_encoded_rustflags(
+                &release,
+                Some("-C\x1flink-arg=-Wl,-dead_strip"),
+                Some("-C target-cpu=native")
+            )
+            .as_deref(),
+            Some("-C\x1flink-arg=-Wl,-dead_strip\x1f-Zunstable-options\x1f-Cpanic=immediate-abort")
+        );
+        // An exported-but-empty encoded value means "no inherited flags".
+        assert_eq!(
+            release_encoded_rustflags(&release, Some(""), Some("-C target-cpu=native")).as_deref(),
+            Some("-Zunstable-options\x1f-Cpanic=immediate-abort")
+        );
+    }
+
+    #[test]
+    fn target_rustflags_key_matches_cargos_spelling() {
+        assert_eq!(
+            target_rustflags_key("x86_64-unknown-linux-gnu"),
+            "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"
+        );
+        assert_eq!(
+            target_rustflags_key("aarch64-apple-darwin"),
+            "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS"
+        );
     }
 
     #[test]

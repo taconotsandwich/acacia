@@ -17,7 +17,8 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use super::{
     cargo_jobs::append_explicit_jobs,
     release_profile::{
-        cargo_uses_host_default_layout, release_build_std_env, release_profile_cargo_env,
+        apply_release_rustflags, cargo_uses_host_default_layout, release_build_std_env,
+        release_profile_cargo_env,
     },
     runtime_toolchain::configure_runtime_build_env,
     workspace_root, BuildContext, CliError,
@@ -150,6 +151,7 @@ pub(super) fn step_compile_runtime(
         for (key, value) in release_build_std_env(&ctx.manifest.build.release) {
             command.env(key, value);
         }
+        apply_release_rustflags(&ctx.manifest.build.release, target_triple, &mut command);
     }
 
     let output = command
