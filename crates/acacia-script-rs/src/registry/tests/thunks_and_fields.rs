@@ -504,6 +504,45 @@ fn a_default_of_the_wrong_kind_is_rejected() {
     );
 }
 
+static REF_FIELD: [FieldMeta; 1] = [FieldMeta {
+    name_ptr: b"target".as_ptr(),
+    name_len: 6,
+    kind: FieldKind::NodeRef as u32,
+    flags: 0,
+}];
+
+/// A `bare_record` with the single `REF_FIELD` reference and the given defaults.
+fn ref_record(blob: &[u8]) -> ScriptRecord {
+    ScriptRecord {
+        fields: REF_FIELD.as_ptr(),
+        field_count: REF_FIELD.len(),
+        field_defaults: blob.as_ptr(),
+        field_defaults_len: blob.len(),
+        ..bare_record("test_game::Mover")
+    }
+}
+
+#[test]
+fn a_reference_default_tolerates_ascii_padding_only() {
+    let uuid = "0b7ff2b4-3d2f-4c62-9e3a-6f5f2c1a9d84";
+    let spaced = encode_fields(&[(
+        String::from("target"),
+        AuthoredValue::Str(format!(" {uuid} ")),
+    )]);
+    register_one(&ref_record(&spaced)).unwrap();
+
+    // A no-break space rides into `Uuid::parse_str`, which rejects it.
+    let padded = encode_fields(&[(
+        String::from("target"),
+        AuthoredValue::Str(format!("\u{a0}{uuid}")),
+    )]);
+    let err = register_err(&ref_record(&padded));
+    assert!(
+        malformed_reason(&err, "default for field `target` does not fit its declared kind"),
+        "expected a reference-UUID error, got {err:?}"
+    );
+}
+
 static CLAIMED_RESOURCE: [AccessName; 1] = [AccessName {
     ptr: b"test_game::Clock".as_ptr(),
     len: 16,

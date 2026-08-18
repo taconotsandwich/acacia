@@ -130,7 +130,7 @@ fn load_matching_settings_tables(
     let mut to_load = Vec::with_capacity(files.len());
     let mut errors = Vec::new();
     for (scope, key, table) in files {
-        if key.trim().is_empty() {
+        if key.trim_ascii().is_empty() {
             errors.push("Cannot load settings with an empty key".to_string());
             continue;
         }

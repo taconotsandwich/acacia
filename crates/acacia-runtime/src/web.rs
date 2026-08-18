@@ -244,7 +244,7 @@ impl raw_window_handle::HasWindowHandle for CanvasSurfaceTarget {
 fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {
     use wasm_bindgen::JsCast;
 
-    if id.trim().is_empty() {
+    if id.trim_ascii().is_empty() {
         return Err(RuntimeError::Web("canvas id is empty".to_string()));
     }
     let window = web_sys::window()
@@ -406,6 +406,22 @@ mod tests {
             reject_script_metadata_without_scripting(true),
             Err(RuntimeError::Web(message))
                 if message == "web script metadata requires the `scripting` feature"
+        ));
+    }
+
+    #[test]
+    fn a_canvas_id_of_only_a_non_ascii_space_is_not_empty() {
+        // Only ASCII whitespace blanks an id; a no-break space is looked up
+        // verbatim and fails later, against the DOM.
+        let error = match canvas_by_id("\u{a0}") {
+            Ok(_) => panic!("a no-break space must not resolve to a canvas"),
+            Err(error) => error,
+        };
+        assert!(!error.to_string().contains("canvas id is empty"));
+
+        assert!(matches!(
+            canvas_by_id(" "),
+            Err(RuntimeError::Web(message)) if message == "canvas id is empty"
         ));
     }
 }

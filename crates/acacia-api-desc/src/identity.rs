@@ -58,7 +58,7 @@ impl DescriptorKey {
         if key.is_empty() {
             return Err(DescriptorError::EmptyKey);
         }
-        if key.trim() != key {
+        if key.trim_ascii() != key {
             return Err(DescriptorError::KeyWhitespace(key));
         }
         if key.chars().any(char::is_control) {

@@ -168,7 +168,7 @@ pub(super) fn u64_value(value: &AuthoredValue, slot: Slot<'_>) -> Result<u64, Au
         AuthoredValue::Integer(n) => u64::try_from(*n)
             .map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64"))),
         AuthoredValue::Str(s) => s
-            .trim()
+            .trim_ascii()
             .parse::<u64>()
             .map_err(|_| mismatch(slot, "u64", format!("string {s:?} is not a u64 in decimal"))),
         other => Err(mismatch(

@@ -154,7 +154,7 @@ fn scan_settings_dir_with(
                 ));
                 continue;
             };
-            if key.trim().is_empty() {
+            if key.trim_ascii().is_empty() {
                 errors.push(format!(
                     "Settings file {} has an empty file stem",
                     path.display()

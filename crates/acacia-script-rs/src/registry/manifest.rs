@@ -443,7 +443,7 @@ fn check_default_value(
 /// reference reader's rule, restated here because that reader lives behind the
 /// `plugin` feature the host does not enable.
 fn check_ref_uuid(text: &str, slot: &str) -> Result<(), AuthoredFieldError> {
-    let trimmed = text.trim();
+    let trimmed = text.trim_ascii();
     if trimmed.is_empty() {
         return Ok(());
     }

@@ -78,6 +78,21 @@ fn u64_accepts_integer_and_large_decimal_string() {
 }
 
 #[test]
+fn u64_decimal_string_padding_is_ascii_whitespace_only() {
+    let f = fields("spaced = \" 42 \"\nnbsp = \"\u{a0}42\"\n");
+    assert_eq!(f.read_u64("spaced").unwrap(), Some(42));
+    // A no-break space stays in the string, so it is not a decimal u64.
+    let err = f.read_u64("nbsp").unwrap_err();
+    assert!(matches!(
+        err,
+        AuthoredFieldError::TypeMismatch {
+            expected: "u64",
+            ..
+        }
+    ));
+}
+
+#[test]
 fn integer_out_of_range_is_a_hard_error() {
     let f = fields("a = 200\n");
     let err = f.read_i8("a").unwrap_err();

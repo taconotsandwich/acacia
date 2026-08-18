@@ -32,6 +32,17 @@ fn descriptor_id_is_deterministic_from_key() {
 }
 
 #[test]
+fn descriptor_key_padding_is_ascii_whitespace_only() {
+    assert!(matches!(
+        DescriptorKey::new(" acacia.core.Transform3D"),
+        Err(DescriptorError::KeyWhitespace(_))
+    ));
+    // A no-break space is not ASCII whitespace, so it belongs to the key.
+    let key = DescriptorKey::new("\u{a0}acacia.core.Transform3D").unwrap();
+    assert_eq!(key.as_str(), "\u{a0}acacia.core.Transform3D");
+}
+
+#[test]
 fn descriptor_rejects_wrong_id() {
     let mut descriptor = transform_descriptor();
     descriptor.id = DescriptorId::from_key(&DescriptorKey::new("acacia.core.Camera").unwrap());

@@ -304,6 +304,24 @@ fn scan_settings_dir_rejects_empty_setting_stems() {
     assert!(error.to_string().contains("empty file stem"));
 }
 
+#[test]
+fn scan_settings_dir_keeps_a_stem_of_non_ascii_whitespace() {
+    let dir = tempfile::tempdir().unwrap();
+    let settings_dir = SettingsScope::Project.directory(dir.path());
+    std::fs::create_dir_all(&settings_dir).unwrap();
+    std::fs::write(
+        settings_dir.join("\u{a0}.acaciadata"),
+        bake_settings_fixture("value = 1\n"),
+    )
+    .unwrap();
+
+    // A no-break space is not ASCII whitespace: the stem is a key, not blank.
+    let result = scan_settings_dir(dir.path()).unwrap();
+
+    assert_eq!(result.len(), 1);
+    assert_eq!(result[0].key, "\u{a0}");
+}
+
 #[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn scan_settings_dir_rejects_non_utf8_setting_stems() {
@@ -415,6 +433,25 @@ fn settings_batch_rejects_empty_keys_before_world_mutation() {
 
     assert!(!report.is_success());
     assert!(report.summary().contains("empty key"));
+    assert_eq!(world.resource::<TestConfig>().value, 42);
+}
+
+#[test]
+fn settings_batch_treats_a_non_ascii_space_key_as_unregistered() {
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(TestConfig::default());
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    world.insert_resource(registry);
+
+    let report = load_settings_tables(&mut world, [("\u{a0}".to_string(), Table::new())]);
+
+    // The key is no longer blank, so it fails the registry lookup instead.
+    assert!(!report.is_success());
+    assert!(!report.summary().contains("empty key"));
+    assert!(report
+        .summary()
+        .contains("no registered settings provider owns that key"));
     assert_eq!(world.resource::<TestConfig>().value, 42);
 }
 
