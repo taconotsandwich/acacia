@@ -115,7 +115,12 @@ pub(super) fn compile_embedded_host_runtime(
         &ctx.manifest.build.release,
         ctx.is_server(),
     )?;
-    super::cargo_graph::validate_release_host_graph(ctx, &host_dir.join("Cargo.toml"))?;
+    // The generated host is the one graph that carries this CLI's engine crates
+    // and the plugin's side by side, so a plugin anchored to another acacia
+    // checkout collides here rather than in the plugin's own build.
+    super::cargo_graph::validate_release_host_graph(ctx, &host_dir.join("Cargo.toml")).map_err(
+        |error| super::native_plugins::explain_engine_checkout(&plugin.crate_dir, error),
+    )?;
 
     let profile_dir = if ctx.profile.cargo_profile() == "dev" {
         "debug"
@@ -184,10 +189,13 @@ pub(super) fn compile_embedded_host_runtime(
         .map_err(|e| CliError::Other(format!("failed to run embedded host cargo build: {e}")))?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(CliError::Other(format!(
-            "embedded host cargo build failed: {}",
-            stderr.trim()
-        )));
+        return Err(super::native_plugins::explain_engine_checkout(
+            &plugin.crate_dir,
+            CliError::Other(format!(
+                "embedded host cargo build failed: {}",
+                stderr.trim()
+            )),
+        ));
     }
 
     let snapshot_dir = ctx.build_dir.join("runtime");

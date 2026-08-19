@@ -30,7 +30,8 @@ pub(super) fn plugin_directly_depends_on_rust_scripts(
     let metadata = run_cargo_metadata(
         &mut command,
         &format!("native plugin '{package_name}' dependency graph"),
-    )?;
+    )
+    .map_err(|error| super::native_plugins::explain_engine_checkout(crate_dir, error))?;
     let package_id = package_id(&metadata, &manifest_path, package_name)?;
     has_direct_normal_dependency(&metadata, &package_id, "acacia-script-rs")
 }

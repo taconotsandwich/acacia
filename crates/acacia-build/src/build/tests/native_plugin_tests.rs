@@ -319,3 +319,103 @@ scale = [1.0, 1.0, 1.0]
         "the packed world carries the expanded instance root, not the unresolved fragment"
     );
 }
+
+/// Write a plugin crate whose `[dependencies]` are exactly `entries`.
+fn plugin_manifest_with_dependencies(dir: &Path, entries: &[(&str, &Path)]) {
+    let dependencies = entries
+        .iter()
+        .map(|(name, path)| format!("{name} = {{ path = \"{}\" }}\n", path.display()))
+        .collect::<String>();
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        format!(
+            "[package]\nname = \"game-scripts\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\
+             [workspace]\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n[dependencies]\n{dependencies}"
+        ),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_plugin_anchored_to_this_checkout_earns_no_engine_checkout_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = workspace_root().join("crates");
+    plugin_manifest_with_dependencies(
+        dir.path(),
+        &[
+            ("acacia-dylib", &engine.join("acacia-dylib")),
+            ("acacia-script-rs", &engine.join("acacia-script-rs")),
+        ],
+    );
+    let error = CliError::Other("cargo said no".to_string());
+    assert_eq!(
+        native_plugins::explain_engine_checkout(dir.path(), error).to_string(),
+        "cargo said no"
+    );
+}
+
+#[test]
+fn a_plugin_anchored_to_another_checkout_names_both_checkouts() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = dir.path().join("other-acacia");
+    std::fs::create_dir_all(other.join("crates/acacia-script-rs")).unwrap();
+    let plugin = dir.path().join("game-scripts");
+    std::fs::create_dir_all(&plugin).unwrap();
+    plugin_manifest_with_dependencies(
+        &plugin,
+        &[
+            (
+                "acacia-dylib",
+                &workspace_root().join("crates/acacia-dylib"),
+            ),
+            ("acacia-script-rs", &other.join("crates/acacia-script-rs")),
+        ],
+    );
+
+    let raw = "failed to resolve native plugin 'game-scripts' dependency graph with cargo metadata:\n\
+               error: package collision in the lockfile";
+    let explained =
+        native_plugins::explain_engine_checkout(&plugin, CliError::Other(raw.to_string()))
+            .to_string();
+
+    // Cargo's own text is kept - it is what a user searches for - and the cause
+    // is added under it, naming both checkouts.
+    assert!(explained.starts_with(raw), "{explained}");
+    assert!(
+        explained.contains(&std::fs::canonicalize(&other).unwrap().display().to_string()),
+        "{explained}"
+    );
+    assert!(
+        explained.contains(
+            &std::fs::canonicalize(workspace_root())
+                .unwrap()
+                .display()
+                .to_string()
+        ),
+        "{explained}"
+    );
+}
+
+#[test]
+fn a_path_dependency_that_is_not_an_engine_crate_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let vendored = dir.path().join("vendor/crates/quest-pathfinding");
+    std::fs::create_dir_all(&vendored).unwrap();
+    let plugin = dir.path().join("game-scripts");
+    std::fs::create_dir_all(&plugin).unwrap();
+    plugin_manifest_with_dependencies(
+        &plugin,
+        &[
+            (
+                "acacia-script-rs",
+                &workspace_root().join("crates/acacia-script-rs"),
+            ),
+            ("quest-pathfinding", &vendored),
+        ],
+    );
+    let error = CliError::Other("cargo said no".to_string());
+    assert_eq!(
+        native_plugins::explain_engine_checkout(&plugin, error).to_string(),
+        "cargo said no"
+    );
+}

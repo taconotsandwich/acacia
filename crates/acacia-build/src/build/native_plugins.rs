@@ -14,7 +14,9 @@ use acacia_scripting_core::ScriptReferenceFieldRegistry;
 
 use crate::platform::{BuildProfile, TargetPlatform};
 
-use super::{runtime_toolchain::configure_runtime_build_env, BuildContext, CliError};
+use super::{
+    runtime_toolchain::configure_runtime_build_env, workspace_root, BuildContext, CliError,
+};
 
 pub(super) fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     eprintln!("step 6/14: building native plugins...");
@@ -374,4 +376,110 @@ pub(super) fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform
         | TargetPlatform::Android => format!("lib{lib_name}.so"),
         TargetPlatform::Web => unreachable!("web target does not build native plugin dylibs"),
     }
+}
+
+/// Append the real cause to a cargo failure raised for a plugin whose manifest
+/// reaches the engine through a different acacia checkout than the one this CLI
+/// was built from.
+///
+/// Cargo reports only the symptom - `package collision in the lockfile: packages
+/// acacia-app v0.1.0 (A) and acacia-app v0.1.0 (B) are different` - because from
+/// its side the two checkouts are just two path sources publishing the same
+/// package name and version. The check here is positive rather than a match on
+/// cargo's text: it resolves the manifest's own `path` dependencies and compares
+/// the checkout they land in against [`workspace_root`], so it stays correct
+/// when cargo rewords its diagnostics.
+pub(super) fn explain_engine_checkout(plugin_crate_dir: &Path, error: CliError) -> CliError {
+    match engine_checkout_mismatch_note(plugin_crate_dir) {
+        Some(note) => CliError::Other(format!("{error}\n\n{note}")),
+        None => error,
+    }
+}
+
+fn engine_checkout_mismatch_note(plugin_crate_dir: &Path) -> Option<String> {
+    let manifest_path = plugin_crate_dir.join("Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .ok()?
+        .parse::<toml::Value>()
+        .ok()?;
+    let cli_checkout = canonical(&workspace_root());
+    let foreign = foreign_engine_checkouts(plugin_crate_dir, &manifest, &cli_checkout);
+    if foreign.is_empty() {
+        return None;
+    }
+    let label = if foreign.len() == 1 {
+        "the acacia checkout"
+    } else {
+        "the acacia checkouts"
+    };
+    let foreign = foreign
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Some(format!(
+        "{manifest} resolves engine crates from {label} {foreign}, but this acacia CLI was built \
+         from {cli}. Every acacia checkout publishes the same engine package names and versions, so \
+         cargo sees two copies of every engine crate as soon as two of them meet in one build graph. \
+         Point every acacia path dependency in that manifest at {cli}, or rebuild and reinstall the \
+         CLI from the checkout the plugin uses.",
+        manifest = canonical(&manifest_path).display(),
+        cli = cli_checkout.display(),
+    ))
+}
+
+/// The distinct acacia checkouts a plugin manifest's `path` dependencies resolve
+/// engine crates from, excluding `cli_checkout`.
+///
+/// A dependency counts as an engine crate only when `cli_checkout` carries a
+/// crate of the same name under `crates/`, so a project's own path dependencies
+/// are never mistaken for one.
+fn foreign_engine_checkouts(
+    plugin_crate_dir: &Path,
+    cargo_manifest: &toml::Value,
+    cli_checkout: &Path,
+) -> Vec<PathBuf> {
+    let Some(dependencies) = cargo_manifest
+        .get("dependencies")
+        .and_then(toml::Value::as_table)
+    else {
+        return Vec::new();
+    };
+    let mut checkouts = Vec::new();
+    for (key, dependency) in dependencies {
+        let Some(dependency) = dependency.as_table() else {
+            continue;
+        };
+        let Some(path) = dependency.get("path").and_then(toml::Value::as_str) else {
+            continue;
+        };
+        let package = dependency
+            .get("package")
+            .and_then(toml::Value::as_str)
+            .unwrap_or(key);
+        if !cli_checkout.join("crates").join(package).is_dir() {
+            continue;
+        }
+        let checkout = engine_checkout_of(&canonical(&plugin_crate_dir.join(path)));
+        if checkout != cli_checkout && !checkouts.contains(&checkout) {
+            checkouts.push(checkout);
+        }
+    }
+    checkouts
+}
+
+/// The checkout root a resolved engine-crate directory belongs to: the parent of
+/// the `crates` directory holding it, or the directory itself when it is not
+/// laid out that way.
+fn engine_checkout_of(crate_dir: &Path) -> PathBuf {
+    crate_dir
+        .parent()
+        .filter(|parent| parent.file_name() == Some(std::ffi::OsStr::new("crates")))
+        .and_then(Path::parent)
+        .unwrap_or(crate_dir)
+        .to_path_buf()
+}
+
+fn canonical(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
