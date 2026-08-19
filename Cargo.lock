@@ -1246,6 +1246,7 @@ dependencies = [
  "acacia-light3d",
  "acacia-loader",
  "acacia-mesh",
+ "acacia-model-import",
  "acacia-post",
  "acacia-render",
  "acacia-render2d",

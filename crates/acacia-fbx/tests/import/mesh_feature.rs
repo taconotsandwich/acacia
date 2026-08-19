@@ -35,7 +35,7 @@ fn cube_primary_mesh_geometry() {
     assert_eq!(primary.type_name, "Mesh");
     assert_eq!(
         by_subasset(&result, "material/0.acaciadata").type_name,
-        "PbrMaterial"
+        "acacia.material.pbr"
     );
 
     // One mesh asset (excluding any LOD sub-assets).

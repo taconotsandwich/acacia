@@ -83,7 +83,7 @@ fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
     result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "PbrMaterial")
+        .filter(|output| output.type_name == "acacia.material.pbr")
         .map(read_table)
         .collect()
 }
@@ -256,7 +256,7 @@ fn selected_catalog_pipeline_is_applied() {
     let materials = result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "Material")
+        .filter(|output| output.type_name == "acacia.material.unlit")
         .map(read_table)
         .collect::<Vec<_>>();
     assert_eq!(materials.len(), 2);

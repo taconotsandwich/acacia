@@ -305,7 +305,7 @@ fn fragment_strings_and_ids_and_primary_rule() {
     expect("animation/0.acaciadata");
     expect("animation/1.acaciadata");
     let material0 = expect("material/0.acaciadata");
-    assert_eq!(material0.type_name, "PbrMaterial");
+    assert_eq!(material0.type_name, "acacia.material.pbr");
     expect("material/1.acaciadata");
     let texture = expect("texture/0.png");
     assert_eq!(texture.type_name, "Texture");

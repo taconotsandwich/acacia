@@ -15,11 +15,9 @@ fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
         "TextAsset" => &["TextAsset"],
         "Mesh" => &["Mesh"],
         "Texture" => &["Texture"],
+        // Every material producer publishes the namespaced type string it also
+        // writes as the `.acaciadata` envelope's `type = "..."` header.
         "Material" => &[
-            "UnlitMaterial",
-            "LitMaterial",
-            "PbrMaterial",
-            "StylizedMaterial",
             "acacia.material.unlit",
             "acacia.material.pbr",
             "acacia.material.stylized",

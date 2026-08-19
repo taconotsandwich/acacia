@@ -3,7 +3,8 @@
 //! Builds the unified `.acaciadata` material envelope through `toml_edit`
 //! (rather than string formatting), emitting the pipeline-specific core keys
 //! plus only those extension keys that are actually set. The variant is
-//! encoded in a leading `type = "..."` header for loader dispatch.
+//! encoded in a leading `type = "..."` header for loader dispatch, which is
+//! also the catalog type name the sub-asset is published under.
 
 use acacia_core::AssetId;
 use toml_edit::{value, Array, DocumentMut, InlineTable};
@@ -16,6 +17,7 @@ use crate::document::{
 /// The rendered material ready to write as a sub-asset.
 pub(crate) struct RenderedMaterial {
     pub(crate) extension: &'static str,
+    /// The catalog type name, which is also the envelope's `type` header.
     pub(crate) type_name: &'static str,
     pub(crate) toml: String,
     pub(crate) dependencies: Vec<AssetId>,
@@ -27,15 +29,11 @@ pub(crate) fn write_material(
     material: &ModelMaterial,
     texture_ids: &[Option<AssetId>],
 ) -> RenderedMaterial {
-    let (header_type, type_name) = match material.pipeline() {
-        MaterialPipeline::Pbr => ("acacia.material.pbr", "PbrMaterial"),
-        MaterialPipeline::Unlit => ("acacia.material.unlit", "Material"),
-        MaterialPipeline::Stylized => ("acacia.material.stylized", "StylizedMaterial"),
-    };
+    let type_name = material.pipeline().type_name();
 
     let mut doc = DocumentMut::new();
     let mut dependencies = Vec::new();
-    doc["type"] = value(header_type);
+    doc["type"] = value(type_name);
 
     doc["base_color"] = value(float_array(material.base_color));
     match &material.core {
@@ -409,6 +407,59 @@ mod tests {
         MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler,
     };
 
+    fn material_with_core(core: MaterialCore) -> ModelMaterial {
+        ModelMaterial {
+            base_color: [1.0, 1.0, 1.0, 1.0],
+            alpha_mode: "opaque".to_string(),
+            tiling: [1.0, 1.0],
+            offset: [0.0, 0.0],
+            core,
+            textures: MaterialTextures::default(),
+            ext: MaterialExt::default(),
+        }
+    }
+
+    /// A material sub-asset carries one type name: it is the `type` header of
+    /// the `.acaciadata` envelope and the catalog type name the asset is
+    /// published under. The runtime hydrates materials by the catalog name and
+    /// the editor dispatches on the header, so a material whose two names
+    /// differ loads as neither and never reaches `MaterialStore`.
+    #[test]
+    fn catalog_type_name_is_the_envelope_type_header() {
+        let cores = [
+            MaterialCore::Pbr {
+                metallic: 0.0,
+                roughness: 0.5,
+                emissive_color: [0.0, 0.0, 0.0],
+            },
+            MaterialCore::Unlit,
+            MaterialCore::Stylized {
+                shade_color: [0.5, 0.5, 0.5, 1.0],
+                rim_color: [1.0, 1.0, 1.0, 1.0],
+                outline_color: [0.0, 0.0, 0.0, 1.0],
+                shadow_strength: 1.0,
+                shadow_threshold: 0.5,
+                shadow_softness: 0.1,
+                matcap_strength: 0.0,
+                rim_strength: 0.0,
+                rim_width: 1.0,
+                outline_width: 0.0,
+            },
+        ];
+
+        for core in cores {
+            let material = material_with_core(core);
+            let pipeline = material.pipeline();
+            let rendered = write_material(&material, &[]);
+            let parsed: acacia_binary::Table = toml::from_str(&rendered.toml).unwrap();
+            assert_eq!(
+                parsed.get("type").and_then(|v| v.as_str()),
+                Some(rendered.type_name),
+                "{pipeline:?} publishes a catalog type name its envelope header does not match"
+            );
+        }
+    }
+
     #[test]
     fn writes_extensions_only_when_set_and_samplers_inline() {
         let texture_id = AssetId::new();
@@ -452,7 +503,7 @@ mod tests {
         };
 
         let rendered = write_material(&material, &[Some(texture_id)]);
-        assert_eq!(rendered.type_name, "PbrMaterial");
+        assert_eq!(rendered.type_name, "acacia.material.pbr");
         assert_eq!(rendered.extension, "acaciadata");
         assert_eq!(rendered.dependencies, vec![texture_id]);
 

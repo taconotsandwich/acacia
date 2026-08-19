@@ -472,7 +472,7 @@ fn validate_output_projection(record: &acacia_asset::ImportRecord) -> Result<(),
         (None, "Mesh".to_owned()),
         (
             Some("material/0.acaciadata".to_owned()),
-            "PbrMaterial".to_owned(),
+            "acacia.material.pbr".to_owned(),
         ),
         (Some("node.acacia".to_owned()), "Node".to_owned()),
     ];

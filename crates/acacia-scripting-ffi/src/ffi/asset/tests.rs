@@ -51,10 +51,15 @@ mod cases {
             "acacia.material.stylized",
             "Material"
         ));
-        assert!(catalog_type_matches_request("UnlitMaterial", "Material"));
-        assert!(catalog_type_matches_request("LitMaterial", "Material"));
-        assert!(catalog_type_matches_request("PbrMaterial", "Material"));
-        assert!(catalog_type_matches_request("StylizedMaterial", "Material"));
+        // Runtime type names are not catalog type names: no producer writes
+        // one into a catalog, so a request must not match them.
+        assert!(!catalog_type_matches_request("UnlitMaterial", "Material"));
+        assert!(!catalog_type_matches_request("LitMaterial", "Material"));
+        assert!(!catalog_type_matches_request("PbrMaterial", "Material"));
+        assert!(!catalog_type_matches_request(
+            "StylizedMaterial",
+            "Material"
+        ));
         assert!(!catalog_type_matches_request("Material", "Material"));
         assert!(!catalog_type_matches_request("Texture", "Material"));
     }

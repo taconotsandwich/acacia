@@ -133,7 +133,7 @@ fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
     result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "PbrMaterial")
+        .filter(|output| output.type_name == "acacia.material.pbr")
         .map(read_table)
         .collect()
 }
@@ -513,7 +513,7 @@ mod no_mesh_feature {
         let Imported { result, _cache, .. } = import_fixture("cube.fbx");
         let primary = &result.outputs[0];
         assert_eq!(primary.subasset, None);
-        assert_eq!(primary.type_name, "PbrMaterial");
+        assert_eq!(primary.type_name, "acacia.material.pbr");
     }
 
     #[test]

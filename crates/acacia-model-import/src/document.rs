@@ -158,6 +158,22 @@ pub enum MaterialPipeline {
     Stylized,
 }
 
+impl MaterialPipeline {
+    /// The one type name a material of this pipeline carries. It is written as
+    /// the `type = "..."` header of the `.acaciadata` envelope and reported as
+    /// the emitted sub-asset's catalog type name. The runtime hydrates
+    /// materials by the catalog name and the editor dispatches on the header,
+    /// so those are the same string and a new pipeline has nowhere to disagree
+    /// with itself.
+    pub fn type_name(self) -> &'static str {
+        match self {
+            MaterialPipeline::Pbr => "acacia.material.pbr",
+            MaterialPipeline::Unlit => "acacia.material.unlit",
+            MaterialPipeline::Stylized => "acacia.material.stylized",
+        }
+    }
+}
+
 /// A material and every parameter the emitter may write.
 #[derive(Debug, Clone)]
 pub struct ModelMaterial {
