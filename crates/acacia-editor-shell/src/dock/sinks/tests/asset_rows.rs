@@ -58,12 +58,7 @@ fn filtered_assets_non_empty_filter_is_folder_subtree_path_or_name_search() {
             "AnimationClip2D",
             "sprites/sword1__idle_down.acaciadata",
         ),
-        AssetEntry::new(
-            "f",
-            "Cache",
-            "TextAsset",
-            "scripts/.acacia-cache/obj/cache.txt",
-        ),
+        AssetEntry::new("f", "Cache", "Text", "scripts/.acacia-cache/obj/cache.txt"),
     ];
 
     // Non-empty search is scoped to the selected folder, but recurses through
@@ -232,11 +227,11 @@ fn asset_kind_icon_falls_back_to_document_for_unmatched_kinds() {
     // without a fitting Heroicon all share the generic document glyph rather
     // than stretching a metaphor.
     for kind in [
-        "TextAsset",
-        "BinaryAsset",
+        "Text",
+        "Bytes",
         "Script Project",
         "Solution",
-        "CompiledAnimationGraph",
+        "AnimationGraph",
         "MorphTargetData",
         "Node File",
         "Totally Unknown",

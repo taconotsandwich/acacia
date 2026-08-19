@@ -149,7 +149,7 @@ mod render_scheduling;
 mod viewport_presentation;
 
 fn asset_at(path: &str) -> AssetEntry {
-    AssetEntry::new(format!("id-{path}"), "name", "TextAsset", path)
+    AssetEntry::new(format!("id-{path}"), "name", "Text", path)
 }
 
 fn write_package_test_project(project: &Path, packages: &[&str]) {

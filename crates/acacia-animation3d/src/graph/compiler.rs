@@ -55,7 +55,7 @@ pub enum CompileError {
 /// Compile a graph AST into a flat evaluated graph.
 ///
 /// Steps: validate → topological sort → allocate state → allocate pose slots → emit nodes.
-pub fn compile(ast: &GraphAst) -> Result<CompiledAnimationGraph, CompileError> {
+pub fn compile(ast: &GraphAst) -> Result<AnimationGraph, CompileError> {
     if ast.nodes.is_empty() {
         return Err(CompileError::EmptyGraph);
     }
@@ -120,7 +120,7 @@ pub fn compile(ast: &GraphAst) -> Result<CompiledAnimationGraph, CompileError> {
         nodes.push(graph_node);
     }
 
-    Ok(CompiledAnimationGraph {
+    Ok(AnimationGraph {
         nodes,
         parameter_layout: layout,
         clip_references: clip_refs,

@@ -11,7 +11,7 @@ fn r16_grid(resolution: u32, sample: impl Fn(u32, u32) -> u16) -> Vec<u8> {
 #[test]
 fn derived_data_builds_complete_mips_and_flat_normals() {
     let resolution = 9;
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::ZERO,
         heightmap: r16_grid(resolution, |_, _| 32_768),
         heightmap_mips: Vec::new(),

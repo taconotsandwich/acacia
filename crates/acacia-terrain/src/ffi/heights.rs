@@ -1,5 +1,5 @@
 use super::common::{find_resident_tile, resolve_resident_tile_terrain};
-use crate::{sample_height_nearest, write_heights_region, TerrainTile, TerrainTileData, TexelRect};
+use crate::{sample_height_nearest, write_heights_region, TerrainTile, TexelRect, TileData};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_terrain_write_heights(
             set_last_error("terrain write_heights target tile data was evicted");
             return StatusCode::InvalidHandle;
         };
-        let mut working: TerrainTileData = (*current).clone();
+        let mut working: TileData = (*current).clone();
         write_heights_region(
             &mut working.heightmap,
             parts.format,

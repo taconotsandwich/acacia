@@ -3,15 +3,15 @@
 use std::collections::HashSet;
 
 use crate::graph::eval::GraphInstance;
-use crate::graph::node::{CompiledAnimationGraph, GraphNode, STATE_MACHINE_STATE_BYTES};
+use crate::graph::node::{AnimationGraph, GraphNode, STATE_MACHINE_STATE_BYTES};
 
 /// Transfer state from an old graph instance to a new one.
 /// Matches nodes by stable debug metadata and copies only the state ranges owned
 /// by equivalent node kinds. Unmatched nodes keep default state.
 pub fn transfer_state(
     old_instance: &GraphInstance,
-    old_graph: &CompiledAnimationGraph,
-    new_graph: &CompiledAnimationGraph,
+    old_graph: &AnimationGraph,
+    new_graph: &AnimationGraph,
 ) -> GraphInstance {
     let mut new_instance =
         GraphInstance::from_handle(old_instance.graph.clone(), new_graph.state_size);
@@ -284,14 +284,14 @@ fn copy_node_runtime(
 mod tests {
     use super::*;
     use crate::graph::eval::InertializeRuntimeState;
-    use crate::graph::node::{CompiledAnimationGraph, GraphNode, StateDebugInfo};
+    use crate::graph::node::{AnimationGraph, GraphNode, StateDebugInfo};
     use crate::graph::parameter::ParameterLayout;
     use crate::inertialization::InertializationState;
     use acacia_core::AssetId;
 
     #[test]
     fn test_transfer_state_fresh() {
-        let old_graph = CompiledAnimationGraph {
+        let old_graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),
@@ -299,7 +299,7 @@ mod tests {
             state_size: 16,
             state_metadata: Vec::new(),
         };
-        let new_graph = CompiledAnimationGraph {
+        let new_graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),
@@ -322,7 +322,7 @@ mod tests {
     #[test]
     fn test_transfer_state_matches_node_identity_not_offsets() {
         let clip_id = AssetId::new();
-        let mut old_graph = CompiledAnimationGraph {
+        let mut old_graph = AnimationGraph {
             nodes: vec![
                 GraphNode::SampleClip {
                     clip_id,

@@ -3,8 +3,8 @@ use acacia_animation3d::AnimationClip3D;
 #[cfg(feature = "acacia-audio")]
 use acacia_audio::{AudioClip, AudioClipLoadType};
 #[cfg(feature = "acacia-rendering")]
-use acacia_image::Image;
-use acacia_loader::{BinaryAsset, TextAsset};
+use acacia_image::Texture;
+use acacia_loader::{Bytes, Text};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
 #[cfg(feature = "acacia-rendering3d")]
@@ -18,7 +18,7 @@ use super::{copy_utf8, loaded_asset};
 /// Get the byte length of a loaded `BinaryAsset`.
 #[no_mangle]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
-    loaded_asset::<BinaryAsset>(handle)
+    loaded_asset::<Bytes>(handle)
         .map(|asset| asset.bytes.len() as i32)
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded BinaryAsset");
@@ -45,7 +45,7 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
         return -1;
     }
 
-    let Some(asset) = loaded_asset::<BinaryAsset>(handle) else {
+    let Some(asset) = loaded_asset::<Bytes>(handle) else {
         set_last_error("handle is not a loaded BinaryAsset");
         return -1;
     };
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    let Some(asset) = loaded_asset::<TextAsset>(handle) else {
+    let Some(asset) = loaded_asset::<Text>(handle) else {
         set_last_error("handle is not a loaded TextAsset");
         return -1;
     };
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
 #[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
-    loaded_asset::<Image>(handle)
+    loaded_asset::<Texture>(handle)
         .map(|asset| asset.width as i32)
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded TextureAsset");
@@ -96,7 +96,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 #[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
-    loaded_asset::<Image>(handle)
+    loaded_asset::<Texture>(handle)
         .map(|asset| asset.height as i32)
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded TextureAsset");
@@ -108,7 +108,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 #[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
-    loaded_asset::<Image>(handle)
+    loaded_asset::<Texture>(handle)
         .map(|asset| match asset.format {
             acacia_image::ImageFormat::Rgba8 => 0,
             acacia_image::ImageFormat::Bc7 => 1,
@@ -125,7 +125,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 #[cfg(feature = "acacia-rendering")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
-    loaded_asset::<Image>(handle)
+    loaded_asset::<Texture>(handle)
         .map(|asset| asset.mip_count() as i32)
         .unwrap_or_else(|| {
             set_last_error("handle is not a loaded TextureAsset");

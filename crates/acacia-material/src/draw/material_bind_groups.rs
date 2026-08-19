@@ -417,7 +417,7 @@ impl MaterialBindGroupStore {
     /// `None` when the image is not yet uploaded/ready. Used by the GPU-driven
     /// unlit batch builder to register each material's albedo into the bindless
     /// array with the exact same texture the legacy group-3 bind group samples.
-    pub fn cached_base_texture(&self, albedo: &Handle<Image>) -> Option<TextureHandle> {
+    pub fn cached_base_texture(&self, albedo: &Handle<Texture>) -> Option<TextureHandle> {
         let image = albedo.get()?;
         let signature = texture_signature(&image)?;
         let entry = self.textures.get(&albedo.id())?;
@@ -426,7 +426,7 @@ impl MaterialBindGroupStore {
 
     fn texture_for_asset_material(
         &mut self,
-        base_texture: Option<&Handle<Image>>,
+        base_texture: Option<&Handle<Texture>>,
         gpu: &GpuDevice,
         textures: &mut TextureStore,
         white_texture: TextureHandle,
@@ -485,7 +485,7 @@ impl MaterialBindGroupStore {
 
 fn material_texture_handles(
     material: &dyn Material,
-) -> [Option<&Handle<Image>>; PBR_TEXTURE_SLOT_COUNT] {
+) -> [Option<&Handle<Texture>>; PBR_TEXTURE_SLOT_COUNT] {
     [
         material.base_texture(),
         material.normal_texture(),
@@ -511,7 +511,7 @@ impl Default for MaterialBindGroupStore {
     }
 }
 
-fn texture_signature(image: &Image) -> Option<MaterialTextureSignature> {
+fn texture_signature(image: &Texture) -> Option<MaterialTextureSignature> {
     if !image.is_data_complete() {
         return None;
     }
@@ -549,7 +549,7 @@ fn image_format_key(format: ImageFormat) -> u8 {
 fn upload_image_texture(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    image: &Image,
+    image: &Texture,
 ) -> Option<TextureHandle> {
     if !image.is_data_complete() {
         return None;

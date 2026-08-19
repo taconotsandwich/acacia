@@ -2,7 +2,7 @@ use acacia_scripting_core::StatusCode;
 
 use acacia_core::AssetId;
 use acacia_gpu::{Handle as GpuHandle, RuntimeTexture};
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_material::{
     AlphaMode, LitMaterial, MaterialPipelineKind, MaterialStore, PbrMaterial, StylizedMaterial,
@@ -99,22 +99,22 @@ pub(super) fn set_material_base_texture(
     texture: Option<AssetId>,
 ) -> bool {
     if let Some(mat) = store.get_mut::<UnlitMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Image>::new);
+        mat.albedo_texture = texture.map(Handle::<Texture>::new);
         mat.albedo_runtime_texture = None;
         return true;
     }
     if let Some(mat) = store.get_mut::<LitMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Image>::new);
+        mat.albedo_texture = texture.map(Handle::<Texture>::new);
         mat.albedo_runtime_texture = None;
         return true;
     }
     if let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Image>::new);
+        mat.albedo_texture = texture.map(Handle::<Texture>::new);
         mat.albedo_runtime_texture = None;
         return true;
     }
     if let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) {
-        mat.albedo_texture = texture.map(Handle::<Image>::new);
+        mat.albedo_texture = texture.map(Handle::<Texture>::new);
         mat.albedo_runtime_texture = None;
         return true;
     }
@@ -183,7 +183,7 @@ pub(super) fn set_pbr_texture_slot(
     let Some(mat) = store.get_mut::<PbrMaterial>(mat_id) else {
         return false;
     };
-    let texture = texture.map(Handle::<Image>::new);
+    let texture = texture.map(Handle::<Texture>::new);
     match slot {
         PbrTextureSlot::Normal => mat.normal_texture = texture,
         PbrTextureSlot::MetallicRoughness => mat.metallic_roughness_texture = texture,
@@ -274,7 +274,7 @@ pub(super) fn set_stylized_texture_slot(
     let Some(mat) = store.get_mut::<StylizedMaterial>(mat_id) else {
         return false;
     };
-    let texture = texture.map(Handle::<Image>::new);
+    let texture = texture.map(Handle::<Texture>::new);
     match slot {
         StylizedTextureSlot::Normal => mat.normal_texture = texture,
         StylizedTextureSlot::Shade => mat.shade_texture = texture,

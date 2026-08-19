@@ -3,7 +3,7 @@
 //!
 //! Used by:
 //! - `ImageImporter` — sprites slice the
-//!   imported `Image` and emit one `StoredSprite` per slice plus a single
+//!   imported `Texture` and emit one `StoredSprite` per slice plus a single
 //!   `StoredTextureAtlas` for the whole texture.
 //! - `SpriteAtlasImporter` (`.spriteatlas`) — sprites are pre-packed; the
 //!   helper still writes one `StoredSprite` per source plus the atlas.

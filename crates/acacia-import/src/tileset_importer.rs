@@ -224,7 +224,7 @@ impl Importer for TilesetImporter {
         let primary = ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
-            type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
+            type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path: texture_output_path,
             dependencies: Vec::new(),
         };

@@ -1,7 +1,7 @@
 use super::*;
 use crate::clip::{AnimationClip3D, AnimationClipLoader3D, BoneTrack, LoopMode, RootMotionTrack};
 use crate::curve::{AnimationCurve, InterpolationMode, Keyframe};
-use crate::graph::node::{CompiledAnimationGraph, GraphNode, MotionMatchConfig};
+use crate::graph::node::{AnimationGraph, GraphNode, MotionMatchConfig};
 use crate::graph::parameter::ParameterLayout;
 use crate::montage::{BlendCurve, BlendParams, MontageLoader, MontageSection};
 use crate::morph::{
@@ -25,17 +25,17 @@ use serde::Serialize;
 
 #[derive(Clone)]
 struct TestGraphLoader {
-    graph: CompiledAnimationGraph,
+    graph: AnimationGraph,
 }
 
 impl AssetLoader for TestGraphLoader {
-    type Asset = CompiledAnimationGraph;
+    type Asset = AnimationGraph;
 
     fn load(
         &self,
         _bytes: &[u8],
         _ctx: &mut LoadContext,
-    ) -> Result<CompiledAnimationGraph, AssetError> {
+    ) -> Result<AnimationGraph, AssetError> {
         Ok(self.graph.clone())
     }
 
@@ -78,9 +78,9 @@ fn assert_mat4_approx_eq(actual: Mat4, expected: Mat4) {
     }
 }
 
-fn make_simple_graph() -> CompiledAnimationGraph {
+fn make_simple_graph() -> AnimationGraph {
     // A minimal graph: one SampleClip node feeding an Output node.
-    CompiledAnimationGraph {
+    AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: AssetId::NIL,

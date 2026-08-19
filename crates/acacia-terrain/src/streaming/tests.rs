@@ -36,8 +36,8 @@ fn register(world: &mut World) {
     world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
 }
 
-fn stub_tile_data(coord: UVec2) -> TerrainTileData {
-    TerrainTileData {
+fn stub_tile_data(coord: UVec2) -> TileData {
+    TileData {
         coord,
         heightmap: Vec::new(),
         heightmap_mips: Vec::new(),
@@ -102,10 +102,10 @@ fn terrain_with_loaded_data(
 }
 
 fn stub_layer(index: usize) -> crate::layer::TerrainLayer {
-    use acacia_image::Image;
+    use acacia_image::Texture;
     crate::layer::TerrainLayer::new(
         format!("Stub{index}"),
-        Handle::<Image>::new(AssetId::new()),
+        Handle::<Texture>::new(AssetId::new()),
         glam::Vec2::new(8.0, 8.0),
     )
 }
@@ -118,7 +118,7 @@ fn force_all_active(world: &mut World, terrain_entity: Entity) {
     for child in children {
         let mut tile = world.get_component::<TerrainTile>(child).cloned().unwrap();
         tile.state = TileState::Active;
-        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        let handle = Handle::<TileData>::new(AssetId::new());
         // set_loaded requires Loading -> Loaded.
         handle.set_loading();
         handle.set_loaded(stub_tile_data(tile.coord));

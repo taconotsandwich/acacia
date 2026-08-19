@@ -239,7 +239,7 @@ impl Importer for SidecarAwareImporter {
         fs::write(&output_path, bytes)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "Bytes",
             output_path,
             Vec::new(),
         ))

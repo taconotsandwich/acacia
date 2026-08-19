@@ -20,7 +20,7 @@ use glam::Vec3;
 use crate::authoring::brush::TerrainBrush;
 use crate::authoring::sculpt::{brush_texel_rect, TerrainTool};
 use crate::components::TexelRect;
-use crate::data::{TerrainData, TerrainTileData};
+use crate::data::{TerrainData, TileData};
 
 /// What the [`HoleTool`] should do per affected vertex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +92,7 @@ impl TerrainTool for HoleTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TerrainTileData,
+        tile_data: &mut TileData,
         terrain: &TerrainData,
         _dt: f32,
     ) -> Option<TexelRect> {
@@ -153,9 +153,9 @@ mod tests {
     use crate::hole_mask::HoleMask;
     use glam::UVec2;
 
-    fn empty_tile(resolution: u32) -> TerrainTileData {
+    fn empty_tile(resolution: u32) -> TileData {
         let pixels = (resolution * resolution) as usize;
-        TerrainTileData {
+        TileData {
             coord: UVec2::ZERO,
             heightmap: vec![0u8; pixels * 2],
             heightmap_mips: Vec::new(),

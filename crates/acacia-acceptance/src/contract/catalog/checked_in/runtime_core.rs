@@ -191,7 +191,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "reload.error",
-                    "TypeMismatch with exact asset ID, requested TextAsset, and actual incompatible replacement type",
+                    "TypeMismatch with exact asset ID, requested Text, and actual incompatible replacement type",
                 ),
                 text("asset.handle-state", "loaded"),
                 text("asset.payload", "old"),

@@ -373,7 +373,7 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let target = test_target();
     let missing = dir.path().join("missing.texture");
     let id = AssetId::new();
-    record_import_output(dir.path(), &target, id, None, "BinaryAsset", &missing);
+    record_import_output(dir.path(), &target, id, None, "Bytes", &missing);
 
     let error = ImportOutputIndex::load(dir.path(), &target)
         .err()

@@ -19,7 +19,7 @@
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::{BindGroupStore, GpuDevice, TextureHandle, TextureStore};
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_render::RenderTargetSettings;
 use acacia_render3d::skybox::Skybox;
@@ -46,7 +46,7 @@ impl Resource for SkyboxCubemapConfig {}
 #[derive(Default)]
 pub struct SkyboxLoadState {
     /// Face image handles requested for the config currently being loaded.
-    pending: Option<(SkyboxCubemapConfig, [Handle<Image>; 6])>,
+    pending: Option<(SkyboxCubemapConfig, [Handle<Texture>; 6])>,
     /// Config the current `Skybox` was built from, or that failed terminally
     /// (bad key, mismatched faces). Skips rework until the config changes.
     applied_for: Option<SkyboxCubemapConfig>,
@@ -88,7 +88,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
         };
         let mut handles = Vec::with_capacity(6);
         for key in &config.faces {
-            match server.load_key::<Image>(key) {
+            match server.load_key::<Texture>(key) {
                 Ok(handle) => handles.push(handle),
                 Err(err) => {
                     tracing::warn!("skybox cubemap face \"{key}\" failed to load: {err}");
@@ -99,7 +99,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
                 }
             }
         }
-        let handles: [Handle<Image>; 6] = handles.try_into().expect("six face handles");
+        let handles: [Handle<Texture>; 6] = handles.try_into().expect("six face handles");
         state_mut(world).pending = Some((config.clone(), handles));
     }
 
@@ -159,7 +159,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
 
-    let faces: [&Image; 6] = [
+    let faces: [&Texture; 6] = [
         &images[0], &images[1], &images[2], &images[3], &images[4], &images[5],
     ];
     let built = build_cubemap_texture(&gpu, &mut textures, &faces);
@@ -271,7 +271,7 @@ fn state_mut(world: &mut World) -> &mut SkyboxLoadState {
 
 /// All six faces must be complete, square, identically sized, and share one
 /// format so they can live as layers of a single cube texture.
-fn validate_cubemap_faces<I: std::ops::Deref<Target = Image>>(faces: &[I]) -> Result<(), String> {
+fn validate_cubemap_faces<I: std::ops::Deref<Target = Texture>>(faces: &[I]) -> Result<(), String> {
     let first = &faces[0];
     for (index, face) in faces.iter().enumerate() {
         if !face.is_data_complete() {
@@ -312,7 +312,7 @@ fn validate_cubemap_faces<I: std::ops::Deref<Target = Image>>(faces: &[I]) -> Re
 fn build_cubemap_texture(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    faces: &[&Image; 6],
+    faces: &[&Texture; 6],
 ) -> Option<TextureHandle> {
     let first = faces[0];
     let format = image_wgpu_format(first.format);
@@ -387,8 +387,8 @@ mod tests {
     use super::*;
     use acacia_image::ImageFormat;
 
-    fn rgba_face(width: u32, height: u32) -> Image {
-        Image {
+    fn rgba_face(width: u32, height: u32) -> Texture {
+        Texture {
             width,
             height,
             format: ImageFormat::Rgba8,
@@ -400,7 +400,7 @@ mod tests {
     #[test]
     fn validate_accepts_matching_square_faces() {
         let faces: Vec<_> = (0..6).map(|_| rgba_face(4, 4)).collect();
-        let refs: Vec<&Image> = faces.iter().collect();
+        let refs: Vec<&Texture> = faces.iter().collect();
         assert!(validate_cubemap_faces(&refs).is_ok());
     }
 
@@ -408,7 +408,7 @@ mod tests {
     fn validate_rejects_non_square_face() {
         let mut faces: Vec<_> = (0..6).map(|_| rgba_face(4, 4)).collect();
         faces[2] = rgba_face(4, 8);
-        let refs: Vec<&Image> = faces.iter().collect();
+        let refs: Vec<&Texture> = faces.iter().collect();
         let err = validate_cubemap_faces(&refs).unwrap_err();
         assert!(err.contains("must be square"), "{err}");
     }
@@ -417,7 +417,7 @@ mod tests {
     fn validate_rejects_size_mismatch() {
         let mut faces: Vec<_> = (0..6).map(|_| rgba_face(4, 4)).collect();
         faces[5] = rgba_face(8, 8);
-        let refs: Vec<&Image> = faces.iter().collect();
+        let refs: Vec<&Texture> = faces.iter().collect();
         let err = validate_cubemap_faces(&refs).unwrap_err();
         assert!(err.contains("all faces must match"), "{err}");
     }
@@ -427,7 +427,7 @@ mod tests {
         let mut faces: Vec<_> = (0..6).map(|_| rgba_face(4, 4)).collect();
         faces[1].format = ImageFormat::Bc7;
         faces[1].data = vec![0u8; 16];
-        let refs: Vec<&Image> = faces.iter().collect();
+        let refs: Vec<&Texture> = faces.iter().collect();
         let err = validate_cubemap_faces(&refs).unwrap_err();
         assert!(err.contains("format"), "{err}");
     }

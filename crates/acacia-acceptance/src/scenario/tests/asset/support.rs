@@ -7,7 +7,7 @@ use std::{
 use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
 use acacia_core::AssetId;
 use acacia_loader::{
-    AssetError, AssetLoader, AssetServer, HandleState, LoadContext, TextAsset, TomlCatalog,
+    AssetError, AssetLoader, AssetServer, HandleState, LoadContext, Text, TomlCatalog,
 };
 
 pub(super) const PARENT_NAME: &str = "parent";
@@ -92,7 +92,7 @@ impl DependencyGraphFixture {
                 .collect::<Vec<_>>()
                 .join(", ");
             catalog.push_str(&format!(
-                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"TextAsset\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
+                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"Text\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
                 offset = record.offset,
                 compressed_size = record.compressed_size,
                 length = bytes.len(),
@@ -121,7 +121,7 @@ impl DependencyGraphFixture {
 
 pub(super) fn wait_for_graph(
     server: &AssetServer,
-    parent: &acacia_loader::Handle<TextAsset>,
+    parent: &acacia_loader::Handle<Text>,
     nodes: &[(&'static str, AssetId)],
 ) {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -132,7 +132,7 @@ pub(super) fn wait_for_graph(
             HandleState::NotLoaded | HandleState::Loading
         );
         let graph_terminal = nodes.iter().all(|(_, id)| {
-            server.get_handle::<TextAsset>(*id).is_some_and(|handle| {
+            server.get_handle::<Text>(*id).is_some_and(|handle| {
                 !matches!(
                     handle.state(),
                     HandleState::NotLoaded | HandleState::Loading
@@ -146,7 +146,7 @@ pub(super) fn wait_for_graph(
             let states = nodes
                 .iter()
                 .map(|(name, id)| {
-                    server.get_handle::<TextAsset>(*id).map_or_else(
+                    server.get_handle::<Text>(*id).map_or_else(
                         || format!("{name}=missing"),
                         |handle| {
                             format!(
@@ -182,7 +182,7 @@ pub(super) fn observe_graph(
             .iter()
             .map(|(name, id)| {
                 let handle = server
-                    .get_handle::<TextAsset>(*id)
+                    .get_handle::<Text>(*id)
                     .unwrap_or_else(|| panic!("asset node `{name}` was never started"));
                 let mut declared_dependencies = server
                     .dependencies_of(*id)
@@ -265,9 +265,9 @@ fn parse_id(value: &str) -> AssetId {
 struct DependencyTextLoader;
 
 impl AssetLoader for DependencyTextLoader {
-    type Asset = TextAsset;
+    type Asset = Text;
 
-    fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<TextAsset, AssetError> {
+    fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<Text, AssetError> {
         let decoded = std::str::from_utf8(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let (payload, dependencies) = decoded
@@ -281,7 +281,7 @@ impl AssetLoader for DependencyTextLoader {
                     .map_err(|error| AssetError::Deserialize(error.to_string()))?,
             );
         }
-        Ok(TextAsset {
+        Ok(Text {
             text: payload.to_owned(),
         })
     }

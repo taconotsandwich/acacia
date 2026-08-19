@@ -12,7 +12,7 @@ use std::path::Path;
 #[cfg(feature = "animation")]
 use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
-use acacia_animation3d::graph::node::CompiledAnimationGraph;
+use acacia_animation3d::graph::node::AnimationGraph;
 #[cfg(feature = "animation")]
 use acacia_animation3d::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
@@ -245,7 +245,7 @@ pub fn emit_model(
                 ctx,
                 graph_id,
                 Some(fragment),
-                CompiledAnimationGraph::TYPE_NAME,
+                AnimationGraph::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id, clip_id],
             )?);
@@ -366,7 +366,7 @@ pub fn emit_model(
             ctx,
             diagnostics_id,
             Some(fragment),
-            "TextAsset",
+            "Text",
             text.as_bytes(),
             Vec::new(),
         )?);

@@ -14,10 +14,10 @@ mod properties {
         ]
     }
 
-    /// Strategy: any well-sized `TerrainTileData` at small resolutions
+    /// Strategy: any well-sized `TileData` at small resolutions
     /// (2..=8). Keeps proptest fast while still touching every code
     /// path the production encoder/decoder uses.
-    fn arb_tile() -> impl Strategy<Value = (TerrainTileData, HeightmapFormat)> {
+    fn arb_tile() -> impl Strategy<Value = (TileData, HeightmapFormat)> {
         (2u32..=8, arb_format(), 0usize..=4, 0u32..16, 0u32..16)
             .prop_flat_map(|(res, format, splat_count, coord_x, coord_y)| {
                 let bpt = format.bytes_per_texel();
@@ -58,7 +58,7 @@ mod properties {
                     .map(|level| downsample_heightmap_mip(&heightmap, res, level as u32, format))
                     .collect();
                 (
-                    TerrainTileData {
+                    TileData {
                         coord: UVec2::new(x, y),
                         heightmap,
                         heightmap_mips,

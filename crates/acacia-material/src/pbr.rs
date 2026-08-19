@@ -8,7 +8,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     TextureHandle, TextureStore,
 };
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
@@ -35,14 +35,14 @@ pub struct PbrMaterial {
     pub base_color: [f32; 4],
     pub metallic: f32,
     pub roughness: f32,
-    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub normal_texture: Option<Handle<Image>>,
-    pub metallic_roughness_texture: Option<Handle<Image>>,
-    pub occlusion_texture: Option<Handle<Image>>,
+    pub normal_texture: Option<Handle<Texture>>,
+    pub metallic_roughness_texture: Option<Handle<Texture>>,
+    pub occlusion_texture: Option<Handle<Texture>>,
     pub emissive_color: [f32; 3],
-    pub emissive_texture: Option<Handle<Image>>,
-    pub alpha_texture: Option<Handle<Image>>,
+    pub emissive_texture: Option<Handle<Texture>>,
+    pub alpha_texture: Option<Handle<Texture>>,
     pub normal_scale: f32,
     pub occlusion_strength: f32,
     pub emissive_strength: f32,
@@ -65,9 +65,9 @@ pub struct PbrMaterial {
     /// strength (R channel), `clearcoat_roughness_texture` the coat roughness
     /// (G channel), and `clearcoat_normal_texture` supplies an independent coat
     /// normal (defaults to the geometric normal when absent).
-    pub clearcoat_texture: Option<Handle<Image>>,
-    pub clearcoat_roughness_texture: Option<Handle<Image>>,
-    pub clearcoat_normal_texture: Option<Handle<Image>>,
+    pub clearcoat_texture: Option<Handle<Texture>>,
+    pub clearcoat_roughness_texture: Option<Handle<Texture>>,
+    pub clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
     /// Filament / glTF `KHR_materials_sheen` model): a retroreflective grazing
     /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
@@ -80,8 +80,8 @@ pub struct PbrMaterial {
     /// Optional sheen textures. `sheen_color_texture` modulates the sheen tint
     /// (RGB) and `sheen_roughness_texture` the sheen roughness (A channel, glTF
     /// convention).
-    pub sheen_color_texture: Option<Handle<Image>>,
-    pub sheen_roughness_texture: Option<Handle<Image>>,
+    pub sheen_color_texture: Option<Handle<Texture>>,
+    pub sheen_roughness_texture: Option<Handle<Texture>>,
     /// Index of refraction of the dielectric base (glTF `KHR_materials_ior`).
     /// Drives the base F0 = ((ior-1)/(ior+1))^2 and the refraction bend of the
     /// transmission lobe. Default 1.5 (F0 = 0.04) is the glTF-neutral value.
@@ -98,7 +98,7 @@ pub struct PbrMaterial {
     /// A (the loader binds `specular_color_texture` here when both it and
     /// `specular_texture` are authored, matching the glTF convention where the
     /// two references usually point at the same image).
-    pub specular_texture: Option<Handle<Image>>,
+    pub specular_texture: Option<Handle<Texture>>,
     /// Transmission lobe (glTF `KHR_materials_transmission`): fraction of
     /// non-specularly-reflected light that passes through the surface (glass,
     /// liquids). Default 0.0 = fully diffuse. This is light transport through
@@ -108,7 +108,7 @@ pub struct PbrMaterial {
     /// the draw to the forward transmissive pass after the scene-color
     /// snapshot.
     pub transmission: f32,
-    pub transmission_texture: Option<Handle<Image>>,
+    pub transmission_texture: Option<Handle<Texture>>,
     /// Volume extension (glTF `KHR_materials_volume`): `thickness` is the
     /// object-space thickness of the volume beneath the surface (0 = thin
     /// walled), `attenuation_color`/`attenuation_distance` define Beer-Lambert
@@ -116,7 +116,7 @@ pub struct PbrMaterial {
     /// is tinted to `attenuation_color`. `attenuation_distance` of 0.0 means
     /// "no absorption" (the serialized form of glTF's +infinity default).
     pub thickness: f32,
-    pub thickness_texture: Option<Handle<Image>>,
+    pub thickness_texture: Option<Handle<Texture>>,
     pub attenuation_color: [f32; 3],
     pub attenuation_distance: f32,
     /// Anisotropy extension (glTF `KHR_materials_anisotropy`, Filament
@@ -131,7 +131,7 @@ pub struct PbrMaterial {
     /// no texture) stays isotropic and keeps deferred routing.
     pub anisotropy_strength: f32,
     pub anisotropy_rotation: f32,
-    pub anisotropy_texture: Option<Handle<Image>>,
+    pub anisotropy_texture: Option<Handle<Texture>>,
     /// Active material-extension lobe bits (subset of `MATERIAL_LOBE_FLAGS`).
     /// Zero for a plain metallic-roughness material, which keeps the deferred
     /// G-buffer routing and byte-identical output. Any lobe bit set here routes
@@ -176,7 +176,7 @@ impl Material for PbrMaterial {
     fn has_transmission(&self) -> bool {
         self.lobe_flags & crate::material::MATERIAL_FLAG_TRANSMISSION != 0
     }
-    fn base_texture(&self) -> Option<&Handle<Image>> {
+    fn base_texture(&self) -> Option<&Handle<Texture>> {
         self.albedo_texture.as_ref()
     }
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
@@ -185,46 +185,46 @@ impl Material for PbrMaterial {
     fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
         self.albedo_runtime_texture = texture;
     }
-    fn normal_texture(&self) -> Option<&Handle<Image>> {
+    fn normal_texture(&self) -> Option<&Handle<Texture>> {
         self.normal_texture.as_ref()
     }
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
         self.metallic_roughness_texture.as_ref()
     }
-    fn occlusion_texture(&self) -> Option<&Handle<Image>> {
+    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
         self.occlusion_texture.as_ref()
     }
-    fn emissive_texture(&self) -> Option<&Handle<Image>> {
+    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
         self.emissive_texture.as_ref()
     }
-    fn alpha_texture(&self) -> Option<&Handle<Image>> {
+    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
         self.alpha_texture.as_ref()
     }
-    fn clearcoat_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_texture(&self) -> Option<&Handle<Texture>> {
         self.clearcoat_texture.as_ref()
     }
-    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Texture>> {
         self.clearcoat_roughness_texture.as_ref()
     }
-    fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_normal_texture(&self) -> Option<&Handle<Texture>> {
         self.clearcoat_normal_texture.as_ref()
     }
-    fn sheen_color_texture(&self) -> Option<&Handle<Image>> {
+    fn sheen_color_texture(&self) -> Option<&Handle<Texture>> {
         self.sheen_color_texture.as_ref()
     }
-    fn sheen_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn sheen_roughness_texture(&self) -> Option<&Handle<Texture>> {
         self.sheen_roughness_texture.as_ref()
     }
-    fn specular_texture(&self) -> Option<&Handle<Image>> {
+    fn specular_texture(&self) -> Option<&Handle<Texture>> {
         self.specular_texture.as_ref()
     }
-    fn transmission_texture(&self) -> Option<&Handle<Image>> {
+    fn transmission_texture(&self) -> Option<&Handle<Texture>> {
         self.transmission_texture.as_ref()
     }
-    fn thickness_texture(&self) -> Option<&Handle<Image>> {
+    fn thickness_texture(&self) -> Option<&Handle<Texture>> {
         self.thickness_texture.as_ref()
     }
-    fn anisotropy_texture(&self) -> Option<&Handle<Image>> {
+    fn anisotropy_texture(&self) -> Option<&Handle<Texture>> {
         self.anisotropy_texture.as_ref()
     }
     fn texture_samplers(&self) -> [TextureSampler; PBR_TEXTURE_SLOT_COUNT] {

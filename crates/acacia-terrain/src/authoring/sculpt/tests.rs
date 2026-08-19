@@ -3,13 +3,13 @@ use crate::authoring::brush::{BrushFalloff, BrushShape};
 use crate::data::HeightmapFormat;
 use crate::hole_mask::HoleMask;
 
-fn flat_tile(resolution: u32, raw_value: u16) -> TerrainTileData {
+fn flat_tile(resolution: u32, raw_value: u16) -> TileData {
     let count = (resolution * resolution) as usize;
     let mut heightmap = Vec::with_capacity(count * 2);
     for _ in 0..count {
         heightmap.extend_from_slice(&raw_value.to_le_bytes());
     }
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -290,13 +290,13 @@ fn r32_terrain(resolution: u32, height_range: (f32, f32)) -> TerrainData {
     t
 }
 
-fn flat_r32_tile(resolution: u32, value: f32) -> TerrainTileData {
+fn flat_r32_tile(resolution: u32, value: f32) -> TileData {
     let count = (resolution * resolution) as usize;
     let mut heightmap = Vec::with_capacity(count * 4);
     for _ in 0..count {
         heightmap.extend_from_slice(&value.to_le_bytes());
     }
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -578,7 +578,7 @@ fn r32_float_heightmap_round_trips_through_raise() {
     for _ in 0..(resolution * resolution) {
         bytes.extend_from_slice(&5.0f32.to_le_bytes());
     }
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),

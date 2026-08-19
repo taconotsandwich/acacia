@@ -242,7 +242,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "ParticleSystem2D" => "acacia-particles2d",
 
         "UICanvas" => "acacia-ui",
-        "GraphView" => "acacia-graph",
+        "GraphViewer" => "acacia-graph",
         // `Layers` (`acacia.core.Layers`) and `Disabled` (`acacia.core.Disabled`)
         // are the authoring components owned by the always-enabled core package
         // (`NodePlugin` registers them). Naming them explicitly keeps them out of
@@ -272,7 +272,7 @@ const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
     ("SpriteRenderer", "Sprite", "Sprite"),
     ("Tilemap2D", "Tileset", "Tileset"),
     ("Tilemap2D", "TileData", "TileData"),
-    ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
+    ("TilemapAnimator", "Clip", "AnimationClip"),
 ];
 
 /// Thread the expected asset kind onto the 2D-family `AssetRef` fields harvested

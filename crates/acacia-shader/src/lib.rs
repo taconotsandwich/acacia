@@ -22,7 +22,7 @@ pub mod variant_cache;
 
 #[cfg(feature = "compute")]
 pub use asset::ComputeShaderMetadata;
-pub use asset::{ShaderAsset, ShaderAssetCodecError, ShaderAssetLoader};
+pub use asset::{Shader, ShaderCodecError, ShaderLoader};
 pub use error::ShaderError;
 #[cfg(feature = "graph-authoring")]
 pub use graph::{NodeId, ShaderGraph, ShaderGraphError, ShaderNode};
@@ -64,7 +64,7 @@ impl Plugin for ShaderPlugin {
         app.world
             .get_resource_mut::<acacia_loader::AssetServer>()
             .expect("ShaderPlugin requires AssetLoaderPlugin to be installed first")
-            .register_loader(ShaderAssetLoader);
+            .register_loader(ShaderLoader);
         app.add_resource(ShaderVariantCache::new(Arc::clone(&self.library)));
     }
 }

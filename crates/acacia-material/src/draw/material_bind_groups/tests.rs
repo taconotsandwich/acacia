@@ -97,7 +97,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
     let changed_texture_id = AssetId::new();
     let changed_image = Handle::new(changed_texture_id);
     changed_image.set_loading();
-    assert!(changed_image.set_loaded(Image {
+    assert!(changed_image.set_loaded(Texture {
         width: 1,
         height: 1,
         format: ImageFormat::Rgba8,
@@ -172,7 +172,7 @@ fn cleanup_stale_uses_all_current_material_image_signatures() {
 
 #[test]
 fn texture_signature_includes_mip_data() {
-    let mut image = Image {
+    let mut image = Texture {
         width: 2,
         height: 2,
         format: ImageFormat::Rgba8,
@@ -192,7 +192,7 @@ fn texture_signature_includes_mip_data() {
 
 #[test]
 fn texture_signature_rejects_incomplete_mip_data() {
-    let image = Image {
+    let image = Texture {
         width: 4,
         height: 4,
         format: ImageFormat::Bc7,

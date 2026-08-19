@@ -27,13 +27,13 @@ use crate::render_feature::{
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;
 
-/// `AssetId(Image) → TextureHandle` map for sprite normal-map images that
+/// `AssetId(Texture) → TextureHandle` map for sprite normal-map images that
 /// already have a GPU texture allocated.
 ///
 /// Populated by `upload_sprite_atlas_textures_system` as it walks rendered
 /// sprites, and directly by tests/tooling that drive the lit pass without a
 /// real importer. The frame-prep step consults this map to convert each
-/// sprite's authored `normal_map` `Handle<Image>` into the GPU
+/// sprite's authored `normal_map` `Handle<Texture>` into the GPU
 /// `TextureHandle` the render feature binds.
 ///
 /// Absent entries are not an error — the render feature falls back to the
@@ -41,7 +41,7 @@ use crate::sprite_asset::AlphaMode;
 #[derive(Default, Debug, Clone)]
 pub struct SpriteNormalMapBindings {
     /// Asset-id-keyed map; the asset id is read from the sprite's
-    /// `normal_map: Handle<Image>` handle.
+    /// `normal_map: Handle<Texture>` handle.
     pub map: HashMap<AssetId, TextureHandle>,
 }
 
@@ -557,12 +557,12 @@ mod tests {
     #[test]
     fn resolves_sprite_normal_map_via_bindings() {
         use crate::instance::SpriteInstance;
-        use acacia_image::Image;
+        use acacia_image::Texture;
         use acacia_loader::Handle;
 
         let atlas = AssetId::new();
         let normal_image_id = AssetId::new();
-        let normal_handle = Handle::<Image>::new(normal_image_id);
+        let normal_handle = Handle::<Texture>::new(normal_image_id);
         let sprite_with_normal = CollectedSprite {
             sort_key: 0,
             instance: SpriteInstance {

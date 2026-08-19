@@ -5,13 +5,13 @@ use acacia_ui_style::{parse_stylesheet_with_diagnostics, Stylesheet};
 
 /// A parsed external stylesheet, loaded from a `.css` file referenced by a
 /// `<link rel="stylesheet" href="...">` tag.
-pub struct ExternalStylesheet {
+pub struct CascadingStyleSheets {
     pub stylesheet: Stylesheet,
 }
 
-impl Resource for ExternalStylesheet {}
-impl Asset for ExternalStylesheet {
-    const TYPE_NAME: &'static str = "ExternalStylesheet";
+impl Resource for CascadingStyleSheets {}
+impl Asset for CascadingStyleSheets {
+    const TYPE_NAME: &'static str = "CascadingStyleSheets";
 }
 
 /// Asset loader for `.css` files. Parses the UTF-8 bytes into a `Stylesheet`
@@ -19,9 +19,13 @@ impl Asset for ExternalStylesheet {
 pub struct CssLoader;
 
 impl AssetLoader for CssLoader {
-    type Asset = ExternalStylesheet;
+    type Asset = CascadingStyleSheets;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<ExternalStylesheet, AssetError> {
+    fn load(
+        &self,
+        bytes: &[u8],
+        ctx: &mut LoadContext,
+    ) -> Result<CascadingStyleSheets, AssetError> {
         let css = String::from_utf8(bytes.to_vec())
             .map_err(|e| AssetError::Deserialize(e.to_string()))?;
         let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
@@ -35,7 +39,7 @@ impl AssetLoader for CssLoader {
                 "dropped CSS in stylesheet: {diagnostic}"
             );
         }
-        Ok(ExternalStylesheet { stylesheet })
+        Ok(CascadingStyleSheets { stylesheet })
     }
 
     fn extensions(&self) -> &[&str] {

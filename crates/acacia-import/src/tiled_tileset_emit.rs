@@ -211,7 +211,7 @@ fn emit_texture(
     Ok(ImportOutput {
         asset_id: ids.texture_id,
         subasset: ids.texture_fragment.clone(),
-        type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
+        type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path,
         dependencies: Vec::new(),
     })

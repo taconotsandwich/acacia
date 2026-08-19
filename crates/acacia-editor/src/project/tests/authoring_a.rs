@@ -44,10 +44,10 @@ fn delete_project_asset_removes_same_source_subassets() {
     let mut registry = AssetRegistry::new();
     let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
     let primary_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "Text")
         .unwrap();
     registry
-        .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
+        .register_generated_subasset(primary_id, "child", "GeneratedText")
         .unwrap();
     write_test_registry(&project_dir, &registry);
     refresh_project_assets(&service, &mut state).unwrap();

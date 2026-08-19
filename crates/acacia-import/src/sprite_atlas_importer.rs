@@ -2,7 +2,7 @@
 //!
 //! Reads a TOML descriptor that lists source PNGs (possibly via glob),
 //! decodes each, rect-packs them onto a single packed page, and emits:
-//! - one packed `Image` (the atlas texture) at the primary `asset_id`
+//! - one packed `Texture` (the atlas texture) at the primary `asset_id`
 //! - one `StoredSprite` per packed source (with the rect inside the page)
 //! - one `StoredTextureAtlas` aggregating the per-sprite metadata
 //!

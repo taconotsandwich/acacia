@@ -3,7 +3,7 @@ use super::*;
 
 pub fn compile_descriptor(
     descriptor: &AnimationGraphDescriptor,
-) -> Result<CompiledAnimationGraph, DescriptorCompileError> {
+) -> Result<AnimationGraph, DescriptorCompileError> {
     if descriptor.nodes.is_empty() {
         return Err(DescriptorCompileError::EmptyGraph);
     }
@@ -62,7 +62,7 @@ pub fn compile_descriptor(
         node_type: "Output".to_string(),
     });
 
-    Ok(CompiledAnimationGraph {
+    Ok(AnimationGraph {
         nodes,
         parameter_layout,
         clip_references,

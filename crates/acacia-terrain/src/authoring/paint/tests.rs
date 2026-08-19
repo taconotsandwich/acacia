@@ -4,9 +4,9 @@ use crate::data::HeightmapFormat;
 use crate::hole_mask::HoleMask;
 use glam::UVec2;
 
-fn empty_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
+fn empty_tile(resolution: u32, splatmap_count: usize) -> TileData {
     let pixels = (resolution * resolution) as usize;
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -48,10 +48,10 @@ fn terrain(resolution: u32, layer_count: usize) -> TerrainData {
 
 fn stub_layer(idx: usize) -> crate::layer::TerrainLayer {
     use acacia_core::AssetId;
-    use acacia_image::Image;
+    use acacia_image::Texture;
     crate::layer::TerrainLayer::new(
         format!("Stub{idx}"),
-        acacia_loader::Handle::<Image>::new(AssetId::new()),
+        acacia_loader::Handle::<Texture>::new(AssetId::new()),
         glam::Vec2::splat(8.0),
     )
 }

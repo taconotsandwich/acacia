@@ -16,7 +16,7 @@
 //!   the standard `acacia-physics` insert/remove plumbing handles
 //!   collider lifecycle.
 //! - [`create_terrain_collider`]: pure function turning a
-//!   [`TerrainTileData`] + parent terrain geometry into a
+//!   [`TileData`] + parent terrain geometry into a
 //!   [`Collider3D::Heightfield`]. Decodes the tile's heightmap blob
 //!   (R16Unorm or R32Float), reshapes into Rapier's row-major
 //!   `Vec<Vec<f32>>`, and substitutes [`HOLE_SENTINEL_HEIGHT`] for
@@ -49,7 +49,7 @@ use glam::{Quat, UVec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::components::{Terrain3D, TerrainTile, TileState};
-use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::data::{HeightmapFormat, TerrainData, TileData};
 use crate::hole_mask::HOLE_SENTINEL_HEIGHT;
 use crate::query::sample_height_nearest;
 
@@ -73,7 +73,7 @@ use crate::query::sample_height_nearest;
 ///   value reaches the Rust side).
 pub fn resolve_collision_resolution(requested: u32, source_resolution: u32) -> u32 {
     if source_resolution == 0 {
-        // Defensive: every legal `TerrainTileData` carries a `HoleMask`
+        // Defensive: every legal `TileData` carries a `HoleMask`
         // bounded to `1..=MAX_RESOLUTION`, so this branch is unreachable
         // in practice. Returning `0` here would propagate into the
         // `Collider3D::heightfield` allocation; returning `1` keeps the
@@ -124,13 +124,13 @@ pub struct TerrainCollider;
 /// as "every other vertex".
 ///
 /// The tile's resolution is guaranteed `>= 1` because every legal
-/// `TerrainTileData` carries a `HoleMask` constructed via
+/// `TileData` carries a `HoleMask` constructed via
 /// `HoleMask::new` / `try_new` / `from_packed`, all of which bound
 /// resolution to `1..=MAX_RESOLUTION`. The zero-resolution
 /// defensive branch was removed in the slice-6 review pass after the
 /// reviewer flagged it as dead code.
 pub fn create_terrain_collider(
-    tile: &TerrainTileData,
+    tile: &TileData,
     tile_world_size: f32,
     height_range: (f32, f32),
     format: HeightmapFormat,
@@ -193,7 +193,7 @@ pub fn create_terrain_physics_props(data: &TerrainData) -> (ColliderProps3D, Lay
 /// read falls back to the height-range minimum (or sentinel for
 /// holes), mirroring [`crate::query::sample_height_nearest`].
 fn decode_height_grid(
-    tile: &TerrainTileData,
+    tile: &TileData,
     format: HeightmapFormat,
     height_range: (f32, f32),
     collision_resolution: u32,
@@ -237,7 +237,7 @@ fn decode_height_grid(
 /// present. For tiles whose state is anything else, remove both.
 ///
 /// The system needs the parent [`Terrain3D`] component to pick up the
-/// `tile_world_size`. The tile's [`TerrainTileData`] is read from the
+/// `tile_world_size`. The tile's [`TileData`] is read from the
 /// `tile_data` handle on the [`TerrainTile`] component — the system
 /// is a no-op for tiles whose handle has no loaded data yet (e.g. a
 /// tile in `Loaded` state that the upload system hasn't promoted to
@@ -404,7 +404,7 @@ fn build_collider_for_tile(
 }
 
 fn create_terrain_collider_from_arcs(
-    tile_data: &TerrainTileData,
+    tile_data: &TileData,
     terrain_data: &TerrainData,
     collision_resolution: u32,
 ) -> Collider3D {

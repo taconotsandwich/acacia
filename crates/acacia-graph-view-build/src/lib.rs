@@ -6,12 +6,12 @@
 
 use acacia_core::Asset;
 use acacia_graph_view::{
-    decode_graph_view_asset, GraphViewDecodeError, RawGraphViewAsset, RawGraphViewDescriptor,
+    decode_graph_view_asset, GraphViewDecodeError, RawGraphView, RawGraphViewDescriptor,
     RawGraphViewEdge, RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote,
     RawGraphViewPort, RawGraphViewVariable,
 };
 pub use acacia_graph_view::{
-    GraphViewAsset, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
+    GraphView, GraphViewEdgeId, GraphViewGraphId, GraphViewGroupId, GraphViewNodeId,
     GraphViewNoteId, GraphViewPortCapacity, GraphViewPortDirection, GraphViewPortId,
     GraphViewVariableId, GraphViewVariableScope,
 };
@@ -123,12 +123,12 @@ pub fn encode_graph_view_asset(
     snapshot: &GraphViewSnapshot,
 ) -> Result<Vec<u8>, GraphViewEncodeError> {
     let payload = payload_from_snapshot(snapshot);
-    let bytes = acacia_binary::typed_payload::encode(GraphViewAsset::TYPE_NAME, &payload);
+    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
     decode_graph_view_asset(&bytes)?;
     Ok(bytes)
 }
 
-fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphViewAsset {
+fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphView {
     let mut nodes = snapshot.nodes.iter().collect::<Vec<_>>();
     nodes.sort_by_key(|node| node.id);
     let nodes = nodes
@@ -220,7 +220,7 @@ fn payload_from_snapshot(snapshot: &GraphViewSnapshot) -> RawGraphViewAsset {
         })
         .collect();
 
-    RawGraphViewAsset {
+    RawGraphView {
         graph_id: snapshot.graph_id.uuid().into_bytes(),
         domain: descriptor_payload(&snapshot.domain),
         domain_version: snapshot.domain_version,

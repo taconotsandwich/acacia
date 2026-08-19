@@ -95,7 +95,7 @@ importer_id = "ui-document"
 id = "{assigned_css}"
 path = "assets/ui/graph/assigned.css"
 key = "project://assets/ui/graph/assigned.css"
-type_name = "TextAsset"
+type_name = "Text"
 
 [[assets]]
 id = "{default_runtime}"
@@ -124,7 +124,7 @@ importer_id = "ui-document"
 id = "{default_css}"
 path = "assets/ui/graph/default.css"
 key = "project://assets/ui/graph/default.css"
-type_name = "TextAsset"
+type_name = "Text"
 "#,
         ),
     );
@@ -195,13 +195,13 @@ importer_id = "ui-document"
 id = "{recorded_css_id}"
 path = "assets/ui/recorded.css"
 key = "project://assets/ui/recorded.css"
-type_name = "TextAsset"
+type_name = "Text"
 
 [[assets]]
 id = "{source_css_id}"
 path = "assets/ui/source.css"
 key = "project://assets/ui/source.css"
-type_name = "TextAsset"
+type_name = "Text"
 "#,
     ))
     .unwrap();

@@ -29,8 +29,8 @@ Feature: Runtime asset lifecycle
   @automation:automated @clock:none @randomness:none
   @environment:headless @adapter:asset-server
   Scenario: An incompatible reload preserves the prior loaded content
-    Given a loaded TextAsset containing old
+    Given a loaded Text containing old
     When a reload attempts to replace it through an incompatible asset type
-    Then the typed mismatch names the asset, TextAsset, and the incompatible replacement type
+    Then the typed mismatch names the asset, Text, and the incompatible replacement type
     And the original handle remains loaded with old
     And exactly 1 ReloadFailed event and 0 Reloaded events are observed

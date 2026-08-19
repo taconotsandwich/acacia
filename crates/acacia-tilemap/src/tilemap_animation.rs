@@ -31,54 +31,54 @@ impl TilemapAnimationFrame {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum TilemapAnimationClipError {
+pub enum AnimationClipError {
     Empty,
     DurationCountMismatch { frames: usize, durations: usize },
     InvalidDuration { frame: usize, duration: f32 },
     DurationOverflow,
 }
 
-impl std::fmt::Display for TilemapAnimationClipError {
+impl std::fmt::Display for AnimationClipError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Empty => f.write_str("TilemapAnimationClip must contain at least one frame"),
+            Self::Empty => f.write_str("AnimationClip must contain at least one frame"),
             Self::DurationCountMismatch { frames, durations } => write!(
                 f,
-                "TilemapAnimationClip has {frames} frames but {durations} frame durations"
+                "AnimationClip has {frames} frames but {durations} frame durations"
             ),
             Self::InvalidDuration { frame, duration } => write!(
                 f,
-                "TilemapAnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
+                "AnimationClip frame {frame} duration must be finite and greater than zero, got {duration}"
             ),
             Self::DurationOverflow => {
-                f.write_str("TilemapAnimationClip playback duration must be finite")
+                f.write_str("AnimationClip playback duration must be finite")
             }
         }
     }
 }
 
-impl std::error::Error for TilemapAnimationClipError {}
+impl std::error::Error for AnimationClipError {}
 
 #[derive(Debug, Clone)]
-pub struct TilemapAnimationClip {
+pub struct AnimationClip {
     frames: Vec<TilemapAnimationFrame>,
     frame_offsets: Vec<f32>,
     repeat_count: u32,
     direction: PlaybackDirection,
 }
 
-impl TilemapAnimationClip {
+impl AnimationClip {
     pub fn new(
         frames: Vec<TilemapAnimationFrame>,
         frame_durations: Vec<f32>,
         repeat_count: u32,
         direction: PlaybackDirection,
-    ) -> Result<Self, TilemapAnimationClipError> {
+    ) -> Result<Self, AnimationClipError> {
         if frames.is_empty() {
-            return Err(TilemapAnimationClipError::Empty);
+            return Err(AnimationClipError::Empty);
         }
         if frame_durations.len() != frames.len() {
-            return Err(TilemapAnimationClipError::DurationCountMismatch {
+            return Err(AnimationClipError::DurationCountMismatch {
                 frames: frames.len(),
                 durations: frame_durations.len(),
             });
@@ -88,20 +88,20 @@ impl TilemapAnimationClip {
         let mut elapsed = 0.0;
         for (frame, duration) in frame_durations.into_iter().enumerate() {
             if !duration.is_finite() || duration <= 0.0 {
-                return Err(TilemapAnimationClipError::InvalidDuration { frame, duration });
+                return Err(AnimationClipError::InvalidDuration { frame, duration });
             }
             elapsed += duration;
             if !elapsed.is_finite() {
-                return Err(TilemapAnimationClipError::DurationOverflow);
+                return Err(AnimationClipError::DurationOverflow);
             }
             frame_offsets.push(elapsed);
         }
         playback_cycle_duration(&frame_offsets, direction)
-            .ok_or(TilemapAnimationClipError::DurationOverflow)?;
+            .ok_or(AnimationClipError::DurationOverflow)?;
         if repeat_count != 0
             && playback_repeat_duration(&frame_offsets, repeat_count, direction).is_none()
         {
-            return Err(TilemapAnimationClipError::DurationOverflow);
+            return Err(AnimationClipError::DurationOverflow);
         }
         Ok(Self {
             frames,
@@ -149,14 +149,14 @@ impl TilemapAnimationClip {
     }
 }
 
-impl Resource for TilemapAnimationClip {}
-impl Asset for TilemapAnimationClip {
-    const TYPE_NAME: &'static str = "TilemapAnimationClip";
+impl Resource for AnimationClip {}
+impl Asset for AnimationClip {
+    const TYPE_NAME: &'static str = "AnimationClip";
 }
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimator {
-    clip: Handle<TilemapAnimationClip>,
+    clip: Handle<AnimationClip>,
     time: f32,
     speed: f32,
     autoplay: bool,
@@ -171,7 +171,7 @@ impl Component for TilemapAnimator {
 }
 
 impl TilemapAnimator {
-    pub fn new(clip: Handle<TilemapAnimationClip>) -> Self {
+    pub fn new(clip: Handle<AnimationClip>) -> Self {
         Self {
             clip,
             time: 0.0,
@@ -182,7 +182,7 @@ impl TilemapAnimator {
         }
     }
 
-    pub fn play(&mut self, clip: Handle<TilemapAnimationClip>) {
+    pub fn play(&mut self, clip: Handle<AnimationClip>) {
         self.clip = clip;
         self.time = 0.0;
         self.playing = true;
@@ -211,7 +211,7 @@ impl TilemapAnimator {
         self.playing = autoplay;
     }
 
-    pub fn clip(&self) -> &Handle<TilemapAnimationClip> {
+    pub fn clip(&self) -> &Handle<AnimationClip> {
         &self.clip
     }
 
@@ -239,7 +239,7 @@ impl TilemapAnimator {
         self.clip.get().map(|clip| clip.frame_at(self.time))
     }
 
-    fn advance(&mut self, clip: &TilemapAnimationClip, dt: f32) {
+    fn advance(&mut self, clip: &AnimationClip, dt: f32) {
         self.finished_pulse = false;
         if !self.playing || dt == 0.0 {
             return;
@@ -288,11 +288,7 @@ pub fn tilemap_animator_tick_system(
     }
 }
 
-fn apply_selected_frame(
-    animator: &TilemapAnimator,
-    clip: &TilemapAnimationClip,
-    tilemap: &mut Tilemap2D,
-) {
+fn apply_selected_frame(animator: &TilemapAnimator, clip: &AnimationClip, tilemap: &mut Tilemap2D) {
     let frame = &clip.frames[clip.frame_at(animator.time)];
     tilemap.set_tile_data_frame(frame.tile_data.clone(), frame.size);
 }
@@ -306,12 +302,9 @@ mod tests {
         TilemapAnimationFrame::new(Handle::new(id), UVec2::new(width, 1))
     }
 
-    fn clip(
-        repeat_count: u32,
-        direction: PlaybackDirection,
-    ) -> (TilemapAnimationClip, [AssetId; 3]) {
+    fn clip(repeat_count: u32, direction: PlaybackDirection) -> (AnimationClip, [AssetId; 3]) {
         let ids = [AssetId::new(), AssetId::new(), AssetId::new()];
-        let clip = TilemapAnimationClip::new(
+        let clip = AnimationClip::new(
             vec![frame(ids[0], 1), frame(ids[1], 2), frame(ids[2], 3)],
             vec![0.1, 0.2, 0.3],
             repeat_count,
@@ -324,11 +317,10 @@ mod tests {
     #[test]
     fn rejects_empty_and_invalid_frames() {
         assert_eq!(
-            TilemapAnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,)
-                .unwrap_err(),
-            TilemapAnimationClipError::Empty
+            AnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+            AnimationClipError::Empty
         );
-        let error = TilemapAnimationClip::new(
+        let error = AnimationClip::new(
             vec![frame(AssetId::new(), 1)],
             vec![0.0],
             0,
@@ -337,17 +329,17 @@ mod tests {
         .unwrap_err();
         assert!(matches!(
             error,
-            TilemapAnimationClipError::InvalidDuration { frame: 0, .. }
+            AnimationClipError::InvalidDuration { frame: 0, .. }
         ));
         assert_eq!(
-            TilemapAnimationClip::new(
+            AnimationClip::new(
                 vec![frame(AssetId::new(), 1)],
                 Vec::new(),
                 0,
                 PlaybackDirection::Forward,
             )
             .unwrap_err(),
-            TilemapAnimationClipError::DurationCountMismatch {
+            AnimationClipError::DurationCountMismatch {
                 frames: 1,
                 durations: 0,
             }
@@ -375,8 +367,7 @@ mod tests {
     fn ping_pong_repeat_counts_are_directional_traversals() {
         let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
         let ping_pong =
-            TilemapAnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong)
-                .unwrap();
+            AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
         let sequence = (0..4)
             .map(|time| ping_pong.frame_at(time as f32))
             .collect::<Vec<_>>();
@@ -386,8 +377,7 @@ mod tests {
 
         let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
         let ping_pong =
-            TilemapAnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong)
-                .unwrap();
+            AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
         let sequence = (0..7)
             .map(|time| ping_pong.frame_at(time as f32))
             .collect::<Vec<_>>();
@@ -396,7 +386,7 @@ mod tests {
 
         let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
         let reverse =
-            TilemapAnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse)
+            AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse)
                 .unwrap();
         let sequence = (0..10)
             .map(|time| reverse.frame_at(time as f32))

@@ -21,7 +21,7 @@
 //! - TexturePacker "JSON-Hash" (`frames` is a JSON object keyed by name).
 //! - ShoeBox "JSON-Hash" (essentially identical to TexturePacker's hash).
 //!
-//! Output: one `Image` (the source PNG, passed through `compress_mip`),
+//! Output: one `Texture` (the source PNG, passed through `compress_mip`),
 //! one `StoredSprite` per frame, and one `StoredTextureAtlas` aggregating
 //! the frame rects. No animations are emitted — TexturePacker has no tag
 //! concept.
@@ -248,7 +248,7 @@ impl Importer for SpriteSheetImporter {
         let primary = ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
-            type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
+            type_name: <acacia_image::Texture as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path: texture_path,
             dependencies: Vec::new(),
         };

@@ -12,16 +12,16 @@ use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
-    HeightmapFormat, HoleMask, RawHoleMask, TerrainTileData, TerrainTileDataLoader, MAX_RESOLUTION,
+    HeightmapFormat, HoleMask, RawHoleMask, TileData, TileDataLoader, MAX_RESOLUTION,
 };
 use glam::UVec2;
 
-fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
+fn small_tile(resolution: u32, splatmap_count: usize) -> TileData {
     let pixels = (resolution * resolution) as usize;
     let mut mask = HoleMask::new(resolution);
     mask.set_hole(0, 0, true).unwrap();
     mask.set_hole(resolution / 2, resolution / 3, true).unwrap();
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::new(1, 2),
         heightmap: (0..pixels)
             .flat_map(|i| ((i as u16).wrapping_mul(257)).to_le_bytes())
@@ -40,7 +40,7 @@ fn small_tile(resolution: u32, splatmap_count: usize) -> TerrainTileData {
 }
 
 // ---------------------------------------------------------------------------
-// TerrainTileDataLoader (binary)
+// TileDataLoader (binary)
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -48,14 +48,14 @@ fn binary_tile_round_trips_through_loader() {
     let tile = small_tile(33, 2);
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TerrainTileDataLoader.load(&bytes, &mut ctx).expect("load");
+    let decoded = TileDataLoader.load(&bytes, &mut ctx).expect("load");
     assert_eq!(decoded, tile);
     assert!(ctx.dependencies.is_empty());
 }
 
 #[test]
 fn binary_loader_extension_is_acaciadata() {
-    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
+    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
@@ -65,9 +65,7 @@ fn smallest_spec_legal_tile_round_trips() {
     let tile = small_tile(129, 1);
     let bytes = encode_tile(&tile, HeightmapFormat::R16Unorm).expect("encode 129x129");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TerrainTileDataLoader
-        .load(&bytes, &mut ctx)
-        .expect("load 129x129");
+    let decoded = TileDataLoader.load(&bytes, &mut ctx).expect("load 129x129");
     assert_eq!(decoded.coord, UVec2::new(1, 2));
     assert_eq!(decoded.hole_mask.resolution(), 129);
 }

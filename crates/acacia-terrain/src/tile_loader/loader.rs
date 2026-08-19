@@ -7,12 +7,12 @@ impl From<TileBlobError> for AssetError {
     }
 }
 
-pub struct TerrainTileDataLoader;
+pub struct TileDataLoader;
 
-impl AssetLoader for TerrainTileDataLoader {
-    type Asset = TerrainTileData;
+impl AssetLoader for TileDataLoader {
+    type Asset = TileData;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TerrainTileData, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TileData, AssetError> {
         Ok(decode_tile(bytes)?)
     }
 

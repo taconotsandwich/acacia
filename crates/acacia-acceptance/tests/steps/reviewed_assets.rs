@@ -54,7 +54,7 @@ fn successful_reload_events(world: &mut acacia_acceptance::AcceptanceWorld) {
     ));
 }
 
-#[cucumber::given("a loaded TextAsset containing old")]
+#[cucumber::given("a loaded Text containing old")]
 fn loaded_text_asset(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.prepare_reviewed_asset_given());
 }
@@ -64,9 +64,7 @@ fn incompatible_reload(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.execute_reviewed_asset_when());
 }
 
-#[cucumber::then(
-    "the typed mismatch names the asset, TextAsset, and the incompatible replacement type"
-)]
+#[cucumber::then("the typed mismatch names the asset, Text, and the incompatible replacement type")]
 fn typed_reload_mismatch(world: &mut acacia_acceptance::AcceptanceWorld) {
     crate::steps::require_reviewed_step(world.record_reviewed_asset_then(
         acacia_acceptance::ReviewedAssetAssertion::ReloadFailureMismatch,

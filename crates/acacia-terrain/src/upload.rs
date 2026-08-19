@@ -278,7 +278,7 @@ pub fn allocate_terrain_textures(
 ///
 /// `bytes` must be exactly `resolution * resolution * bytes_per_texel`
 /// bytes — the caller (typically the upload system, which pulls from a
-/// decoded [`crate::data::TerrainTileData`]) is responsible for that.
+/// decoded [`crate::data::TileData`]) is responsible for that.
 ///
 /// Convenience wrapper for [`upload_tile_heightmap_mip`] with `mip_level = 0`.
 pub fn upload_tile_heightmap(

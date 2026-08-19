@@ -7,7 +7,7 @@
 #[cfg(not(feature = "render"))]
 use acacia_core::{Asset, Resource};
 #[cfg(feature = "render")]
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::server::AssetServer;
@@ -56,7 +56,7 @@ impl AssetLoader for TextureAtlasLoader {
         Ok(TextureAtlas {
             key: stored.key,
             #[cfg(feature = "render")]
-            texture: Some(Handle::<Image>::new(stored.texture)),
+            texture: Some(Handle::<Texture>::new(stored.texture)),
             #[cfg(feature = "render")]
             gpu_texture: None,
             #[cfg(not(feature = "render"))]

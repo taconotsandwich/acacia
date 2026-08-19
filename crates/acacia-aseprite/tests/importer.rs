@@ -14,7 +14,7 @@ use acacia_node::file::{NodeData, COMPONENT_FIELDS_FIELD};
 use acacia_render2d::sprite_asset::{
     AlphaMode, ColorSpace, FilterMode, SpriteFilter, SpriteWrap, StoredSprite, StoredTextureAtlas,
 };
-use acacia_tilemap::{StoredTilemapAnimationClip, TileData};
+use acacia_tilemap::{StoredAnimationClip, TileData};
 use tempfile::TempDir;
 
 use acacia_aseprite::AsepriteImporter;
@@ -50,7 +50,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
     assert!(result
         .outputs
         .iter()
-        .all(|output| output.type_name != "BinaryAsset"));
+        .all(|output| output.type_name != "Bytes"));
     assert!(result
         .outputs
         .iter()
@@ -257,7 +257,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
             output.subasset.as_deref() == Some("tilemap/0001/animation/default.acaciadata")
         })
         .unwrap();
-    let animation: StoredTilemapAnimationClip = read_stored(animation_output);
+    let animation: StoredAnimationClip = read_stored(animation_output);
     assert_eq!(animation.frames.len(), 1);
     assert_eq!(animation.frames[0].tile_data, tile_data_output.asset_id);
     assert_eq!(
@@ -385,7 +385,7 @@ fn native_tilemap_uses_first_authored_cel_position_when_frame_zero_is_empty() {
             output.subasset.as_deref() == Some("tilemap/0001/animation/default.acaciadata")
         })
         .unwrap();
-    let animation: StoredTilemapAnimationClip = read_stored(animation_output);
+    let animation: StoredAnimationClip = read_stored(animation_output);
     assert_eq!(animation.frames.len(), 2);
     assert_eq!(animation.frames[0].tile_data, frame_zero.asset_id);
     assert_eq!(

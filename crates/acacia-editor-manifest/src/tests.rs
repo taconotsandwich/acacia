@@ -171,7 +171,7 @@ fn manifest_types_2d_asset_ref_fields() {
         ("SpriteRenderer", "Sprite", "Sprite"),
         ("Tilemap2D", "Tileset", "Tileset"),
         ("Tilemap2D", "TileData", "TileData"),
-        ("TilemapAnimator", "Clip", "TilemapAnimationClip"),
+        ("TilemapAnimator", "Clip", "AnimationClip"),
     ];
 
     for (component_name, field_name, asset_type) in expected {
@@ -455,7 +455,7 @@ fn every_builtin_component_has_a_deliberate_package_attribution() {
 /// Every package id `component_package_id` can return must name a real engine
 /// package (the always-enabled core package, or a catalog spec). This walks
 /// the harvested attributions plus the arms the headless harvest does not
-/// exercise (`GraphView`), so a typo or a stale package id fails loudly rather
+/// exercise (`GraphViewer`), so a typo or a stale package id fails loudly rather
 /// than filtering that component out of every project.
 #[test]
 fn every_resolvable_package_id_is_a_catalog_engine_package() {
@@ -469,9 +469,9 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
         .iter()
         .map(|component| component_package_id(&component.name))
         .collect();
-    // `GraphView` maps to `acacia-graph` but is not harvested by the headless
+    // `GraphViewer` maps to `acacia-graph` but is not harvested by the headless
     // manifest build (no graph plugin is added), so validate its arm directly.
-    ids.push(component_package_id("GraphView"));
+    ids.push(component_package_id("GraphViewer"));
 
     for id in ids {
         assert!(
@@ -483,7 +483,7 @@ fn every_resolvable_package_id_is_a_catalog_engine_package() {
 
 /// Spot-check the corrected attributions against the build-side authoring
 /// provenance: the 2D lights belong to `acacia-lighting2d` (not `acacia-rendering2d`),
-/// `GraphView` to `acacia-graph`, and `Layers` to the core package.
+/// `GraphViewer` to `acacia-graph`, and `Layers` to the core package.
 #[test]
 fn spot_check_component_package_attributions() {
     for light in [
@@ -498,7 +498,7 @@ fn spot_check_component_package_attributions() {
             "{light} belongs to acacia-lighting2d"
         );
     }
-    assert_eq!(component_package_id("GraphView"), "acacia-graph");
+    assert_eq!(component_package_id("GraphViewer"), "acacia-graph");
     assert_eq!(component_package_id("Layers"), REQUIRED_ENGINE_PACKAGE);
 }
 

@@ -4,9 +4,9 @@ use acacia_app::{App, Plugin};
 use acacia_core::Entity;
 use acacia_ecs::{Phase, World};
 use acacia_graph_view::{
-    GraphView, GraphViewAsset, GraphViewEdgeId, GraphViewElementId, GraphViewGroupId,
-    GraphViewNodeId, GraphViewNoteId, GraphViewPlugin, GraphViewPortId, GraphViewSelectionMode,
-    GraphViewVariableId,
+    GraphView, GraphViewEdgeId, GraphViewElementId, GraphViewGroupId, GraphViewNodeId,
+    GraphViewNoteId, GraphViewPlugin, GraphViewPortId, GraphViewSelectionMode, GraphViewVariableId,
+    GraphViewer,
 };
 use acacia_loader::AssetServer;
 use acacia_ui::{
@@ -33,7 +33,7 @@ impl Plugin for GraphViewUiPlugin {
             app.add_resource(AssetServer::new());
         }
         app.add_plugin(GraphViewPlugin);
-        app.world.register_component::<GraphView>("GraphView");
+        app.world.register_component::<GraphViewer>("GraphViewer");
         app.world.register_component::<GraphViewUi>("GraphViewUi");
         if let Some(registry) = app
             .world
@@ -51,7 +51,7 @@ pub fn graph_view_ui_system(world: &mut World) {
     let interactions = collect_interactions(world);
     let mut updated_documents = Vec::new();
 
-    world.query_each_mut::<(Entity, &mut GraphView, &mut GraphViewUi, &mut UICanvas), ()>(
+    world.query_each_mut::<(Entity, &mut GraphViewer, &mut GraphViewUi, &mut UICanvas), ()>(
         |(entity, graph, surface, canvas)| {
             let Some(asset) = graph.asset().get() else {
                 return;
@@ -185,7 +185,7 @@ fn parse_element_id(kind: &str, id: &str) -> Option<GraphViewElementId> {
     }
 }
 
-fn apply_interactions(graph: &mut GraphView, asset: &GraphViewAsset, events: &[Interaction]) {
+fn apply_interactions(graph: &mut GraphViewer, asset: &GraphView, events: &[Interaction]) {
     for event in events {
         match (event.event_type, event.target) {
             (UiEventType::PointerEnter, InteractionTarget::Element(element)) => {

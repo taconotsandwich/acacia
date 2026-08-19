@@ -74,7 +74,7 @@ pub fn bake_normal_map(
 
 /// Rebuild every payload derived from a tile's base heightmap.
 pub fn rebuild_derived_tile_data(
-    tile: &mut TerrainTileData,
+    tile: &mut TileData,
     format: HeightmapFormat,
     height_range: (f32, f32),
     tile_world_size: f32,
@@ -92,7 +92,7 @@ pub fn rebuild_derived_tile_data(
 }
 
 pub(crate) fn validate_derived_tile_data(
-    tile: &TerrainTileData,
+    tile: &TileData,
     format: HeightmapFormat,
 ) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();

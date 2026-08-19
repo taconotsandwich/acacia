@@ -160,7 +160,7 @@ fn pack_replaces_project_wgsl_with_baked_shader_asset() {
         .windows(b"@compute".len())
         .any(|window| window == b"@compute"));
 
-    let asset = acacia_shader::ShaderAsset::decode(&payload).unwrap();
+    let asset = acacia_shader::Shader::decode(&payload).unwrap();
     assert_eq!(asset.key().shader, format!("project://{id}"));
     let compute = asset.compute().expect("compute metadata must be baked");
     assert_eq!(compute.kernels()[0].name, "main");

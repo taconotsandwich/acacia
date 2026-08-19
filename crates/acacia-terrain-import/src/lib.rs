@@ -1,7 +1,7 @@
 //! Source-format → engine-format conversion for terrain tiles.
 //!
-//! The runtime loader (`acacia_terrain::TerrainTileDataLoader`)
-//! consumes a typed `TerrainTileData` payload. This crate converts
+//! The runtime loader (`acacia_terrain::TileDataLoader`)
+//! consumes a typed `TileData` payload. This crate converts
 //! authoring-friendly PNG / TIFF / EXR inputs into that payload via
 //! [`encode_heightmap_image`] and its friends. Each function is pure,
 //! so the same code paths drive
@@ -34,7 +34,7 @@ pub use acacia_import_support::terrain_settings::{
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
     is_power_of_two_plus_one_resolution, HeightmapFormat, HoleMask, HoleMaskOutOfBounds,
-    TerrainTileData, TileBlobError, MAX_GRID_AXIS, MAX_RESOLUTION,
+    TileBlobError, TileData, MAX_GRID_AXIS, MAX_RESOLUTION,
 };
 use glam::UVec2;
 use image::{DynamicImage, GenericImageView};
@@ -241,7 +241,7 @@ pub fn encode_detail_density_image(
     Ok(luma8.into_raw())
 }
 
-/// Top-level orchestration: build a [`TerrainTileData`] from a set
+/// Top-level orchestration: build a [`TileData`] from a set
 /// of source images, then encode it to the runtime binary blob.
 ///
 /// `coord` is the tile's `(x, y)` position in the parent terrain
@@ -275,7 +275,7 @@ pub fn import_tile(input: TileImportInput) -> Result<Vec<u8>, ImportError> {
         None => vec![0u8; (resolution as usize) * (resolution as usize)],
     };
 
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: input.coord,
         heightmap,
         heightmap_mips: Vec::new(),

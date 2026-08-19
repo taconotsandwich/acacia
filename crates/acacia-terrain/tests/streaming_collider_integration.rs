@@ -17,13 +17,13 @@ use acacia_loader::Handle;
 use acacia_physics3d::{Collider3D, ColliderProps3D, Layers3D};
 use acacia_terrain::{
     sync_terrain_colliders_system, terrain_streaming_system, HeightmapFormat, StreamingConfig,
-    Terrain3D, TerrainCollider, TerrainData, TerrainTile, TerrainTileData, TileState,
+    Terrain3D, TerrainCollider, TerrainData, TerrainTile, TileData, TileState,
 };
 use glam::{UVec2, Vec3};
 
-fn flat_tile(resolution: u32) -> TerrainTileData {
+fn flat_tile(resolution: u32) -> TileData {
     let pixels = (resolution * resolution) as usize;
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -243,7 +243,7 @@ fn camera_move_past_unload_removes_collider_for_far_tile() {
 // Stroke-end collider rebuild (spec §7 line ~717)
 // ---------------------------------------------------------------------------
 //
-// An authoring stroke mutates the in-memory `TerrainTileData` heightmap
+// An authoring stroke mutates the in-memory `TileData` heightmap
 // and marks the tile's `dirty_region`. The upload system clears
 // `dirty_region` on the next PreRender tick and latches
 // `pending_collider_rebuild` on the tile. The physics sync (next
@@ -468,7 +468,7 @@ fn spawn_scripted_active_tile(
         chunk[0] = bytes[0];
         chunk[1] = bytes[1];
     }
-    let data = TerrainTileData {
+    let data = TileData {
         coord: UVec2::ZERO,
         heightmap,
         heightmap_mips: Vec::new(),
@@ -477,7 +477,7 @@ fn spawn_scripted_active_tile(
         detail_density: Vec::new(),
         normal_map: Vec::new(),
     };
-    let handle = Handle::<TerrainTileData>::new(AssetId::new());
+    let handle = Handle::<TileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(data);
 

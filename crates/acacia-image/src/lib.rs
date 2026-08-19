@@ -2,96 +2,17 @@ use acacia_app::{App, Plugin};
 use acacia_core::{Asset, Resource};
 use acacia_loader::server::AssetServer;
 use acacia_loader::{AssetError, AssetLoader, LoadContext};
-use serde::{Deserialize, Serialize};
+
+mod pixel_format;
+
+pub use pixel_format::ImageFormat;
 
 pub const ATEX_MAGIC: &[u8; 4] = b"ATEX";
 pub const ATEX_V1: u32 = 1;
 const ATEX_HEADER_LEN: usize = 24;
 
 // ---------------------------------------------------------------------------
-// ImageFormat
-// ---------------------------------------------------------------------------
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ImageFormat {
-    Rgba8,
-    Bc7,
-    Astc4x4,
-    Etc2,
-}
-
-impl ImageFormat {
-    pub const fn stable_id(self) -> u32 {
-        match self {
-            ImageFormat::Rgba8 => 0,
-            ImageFormat::Bc7 => 1,
-            ImageFormat::Astc4x4 => 2,
-            ImageFormat::Etc2 => 3,
-        }
-    }
-
-    pub fn from_stable_id(id: u32) -> Option<Self> {
-        match id {
-            0 => Some(ImageFormat::Rgba8),
-            1 => Some(ImageFormat::Bc7),
-            2 => Some(ImageFormat::Astc4x4),
-            3 => Some(ImageFormat::Etc2),
-            _ => None,
-        }
-    }
-
-    pub fn block_dimensions(self) -> (u32, u32) {
-        match self {
-            ImageFormat::Rgba8 => (1, 1),
-            ImageFormat::Bc7 | ImageFormat::Astc4x4 | ImageFormat::Etc2 => (4, 4),
-        }
-    }
-
-    pub fn bytes_per_block(self) -> usize {
-        match self {
-            ImageFormat::Rgba8 => 4,
-            ImageFormat::Bc7 | ImageFormat::Astc4x4 | ImageFormat::Etc2 => 16,
-        }
-    }
-
-    pub fn blocks_for_extent(self, width: u32, height: u32) -> (u32, u32) {
-        let (block_width, block_height) = self.block_dimensions();
-        (
-            width.max(1).div_ceil(block_width),
-            height.max(1).div_ceil(block_height),
-        )
-    }
-
-    pub fn bytes_per_row(self, width: u32) -> u32 {
-        let (blocks_wide, _) = self.blocks_for_extent(width, 1);
-        blocks_wide * self.bytes_per_block() as u32
-    }
-
-    pub fn rows_per_image(self, height: u32) -> u32 {
-        let (_, blocks_high) = self.blocks_for_extent(1, height);
-        blocks_high
-    }
-
-    pub fn data_len_for_extent(self, width: u32, height: u32) -> usize {
-        let (blocks_wide, blocks_high) = self.blocks_for_extent(width, height);
-        blocks_wide as usize * blocks_high as usize * self.bytes_per_block()
-    }
-
-    /// The block-aligned (physical) extent for a copy/upload of a mip whose
-    /// logical size is `width` x `height`. Block-compressed mips smaller than a
-    /// block — e.g. the 2x2 and 1x1 levels of a 32x32 BC7 chain — are stored as
-    /// one full block, and `wgpu::Queue::write_texture` requires the copy extent
-    /// to be block-aligned rather than the logical mip size. For uncompressed
-    /// formats (1x1 blocks) this returns the extent unchanged.
-    pub fn physical_extent(self, width: u32, height: u32) -> (u32, u32) {
-        let (blocks_wide, blocks_high) = self.blocks_for_extent(width, height);
-        let (block_width, block_height) = self.block_dimensions();
-        (blocks_wide * block_width, blocks_high * block_height)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Image
+// Texture
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +31,7 @@ pub struct ImageMipView<'a> {
 
 /// CPU-side image data. GPU upload is deferred to the render graph phase.
 #[derive(Clone, Debug)]
-pub struct Image {
+pub struct Texture {
     pub width: u32,
     pub height: u32,
     pub format: ImageFormat,
@@ -119,12 +40,12 @@ pub struct Image {
     pub mips: Vec<ImageMip>,
 }
 
-impl Resource for Image {}
-impl Asset for Image {
+impl Resource for Texture {}
+impl Asset for Texture {
     const TYPE_NAME: &'static str = "Texture";
 }
 
-impl Image {
+impl Texture {
     pub fn pixel_count(&self) -> usize {
         (self.width as usize) * (self.height as usize)
     }
@@ -184,16 +105,16 @@ fn mip_extent(width: u32, height: u32, level: u32) -> (u32, u32) {
 // ImageLoader
 // ---------------------------------------------------------------------------
 
-/// Loads an `Image` from its content first and its registered extension
+/// Loads an `Texture` from its content first and its registered extension
 /// second. ATEX is self-describing, so bytes carrying the ATEX magic decode as
 /// a baked texture whatever the catalog key names them; the extension then
 /// selects a decoder for loose source images, which are normalized to RGBA8.
 pub struct ImageLoader;
 
 impl AssetLoader for ImageLoader {
-    type Asset = Image;
+    type Asset = Texture;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Image, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<Texture, AssetError> {
         // A catalog key names the *source* file an importer consumed, not the
         // artifact it produced: an imported texture is keyed `hero.png` and an
         // atlas page `bodies.spriteatlas`, while both hold the ATEX the import
@@ -226,7 +147,11 @@ impl AssetLoader for ImageLoader {
 
 /// Decode one exact source-image format to RGBA8 via the `image` crate.
 #[cfg(feature = "codecs")]
-fn load_loose(bytes: &[u8], _ctx: &mut LoadContext, extension: &str) -> Result<Image, AssetError> {
+fn load_loose(
+    bytes: &[u8],
+    _ctx: &mut LoadContext,
+    extension: &str,
+) -> Result<Texture, AssetError> {
     let format = match extension {
         "png" => image::ImageFormat::Png,
         "jpg" | "jpeg" => image::ImageFormat::Jpeg,
@@ -242,7 +167,7 @@ fn load_loose(bytes: &[u8], _ctx: &mut LoadContext, extension: &str) -> Result<I
     let width = rgba.width();
     let height = rgba.height();
 
-    Ok(Image {
+    Ok(Texture {
         width,
         height,
         format: ImageFormat::Rgba8,
@@ -255,7 +180,11 @@ fn load_loose(bytes: &[u8], _ctx: &mut LoadContext, extension: &str) -> Result<I
 /// ATEX decode path; a loose source image reaching the loader is a content
 /// error, reported with the asset identity instead of a decode failure.
 #[cfg(not(feature = "codecs"))]
-fn load_loose(_bytes: &[u8], ctx: &mut LoadContext, extension: &str) -> Result<Image, AssetError> {
+fn load_loose(
+    _bytes: &[u8],
+    ctx: &mut LoadContext,
+    extension: &str,
+) -> Result<Texture, AssetError> {
     Err(AssetError::Deserialize(format!(
         "asset {} (.{extension}) is a source image, but this build was compiled without \
          runtime image codecs ([build.features].runtime_codecs = false); packed builds \
@@ -264,7 +193,7 @@ fn load_loose(_bytes: &[u8], ctx: &mut LoadContext, extension: &str) -> Result<I
     )))
 }
 
-fn load_atex(bytes: &[u8]) -> Result<Image, AssetError> {
+fn load_atex(bytes: &[u8]) -> Result<Texture, AssetError> {
     if bytes.len() < ATEX_HEADER_LEN {
         return Err(AssetError::Deserialize(
             "ATEX texture header is truncated".to_string(),
@@ -340,7 +269,7 @@ fn load_atex(bytes: &[u8]) -> Result<Image, AssetError> {
         ));
     }
 
-    Ok(Image {
+    Ok(Texture {
         width,
         height,
         format,
@@ -492,7 +421,7 @@ mod tests {
 
     #[test]
     fn image_pixel_count() {
-        let img = Image {
+        let img = Texture {
             width: 10,
             height: 20,
             format: ImageFormat::Rgba8,

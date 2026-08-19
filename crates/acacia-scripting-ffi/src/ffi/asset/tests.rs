@@ -7,10 +7,10 @@ mod cases {
     use acacia_audio::AudioClip;
     use acacia_ecs::World;
     #[cfg(feature = "acacia-rendering")]
-    use acacia_image::Image;
+    use acacia_image::Texture;
     #[cfg(any(feature = "acacia-audio", feature = "acacia-rendering"))]
     use acacia_loader::handle::{Handle, UntypedHandle};
-    use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader, TomlCatalog};
+    use acacia_loader::{AssetServer, HandleState, Text, TextLoader, TomlCatalog};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::StatusCode;
     #[cfg(feature = "acacia-audio")]
@@ -48,8 +48,8 @@ mod cases {
     }
 
     #[cfg(feature = "acacia-rendering")]
-    fn make_loaded_image_handle(image: Image) -> u64 {
-        let handle = Handle::<Image>::new(AssetId::new());
+    fn make_loaded_image_handle(image: Texture) -> u64 {
+        let handle = Handle::<Texture>::new(AssetId::new());
         handle.set_loading();
         assert!(handle.set_loaded(image));
         alloc_asset_handle(UntypedHandle::from_typed(&handle))
@@ -65,7 +65,7 @@ mod cases {
     #[cfg(feature = "acacia-rendering")]
     #[test]
     fn texture_asset_metadata_reports_format_and_mips() {
-        let handle = make_loaded_image_handle(Image {
+        let handle = make_loaded_image_handle(Texture {
             width: 4,
             height: 4,
             format: acacia_image::ImageFormat::Bc7,
@@ -223,7 +223,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{id}"
-type_name = "TextAsset"
+type_name = "Text"
 content_group = 1
 offset = 0
 compressed_size = 3
@@ -233,7 +233,7 @@ keys = ["project://assets/texts/story.txt"]
 
 [[entries]]
 asset_id = "{dependency_id}"
-type_name = "TextAsset"
+type_name = "Text"
 content_group = 1
 offset = 3
 compressed_size = 3
@@ -298,8 +298,8 @@ keys = ["project://assets/texts/dependency.txt"]
         let id = AssetId::new();
         let mut world = World::new();
         let mut server = AssetServer::new();
-        server.register_loader(TextAssetLoader);
-        let handle = server.load_from_bytes::<TextAsset>(id, b"before");
+        server.register_loader(TextLoader);
+        let handle = server.load_from_bytes::<Text>(id, b"before");
         assert_eq!(handle.state(), HandleState::Loaded);
         world.insert_resource(server);
         let _guard = WorldPtrTestGuard::new(&mut world);
@@ -316,7 +316,7 @@ keys = ["project://assets/texts/dependency.txt"]
 
         let server = world.resource::<AssetServer>();
         let handle = server
-            .get_handle::<TextAsset>(id)
+            .get_handle::<Text>(id)
             .expect("text handle should still exist");
         assert_eq!(handle.get().unwrap().text, "after");
     }
@@ -331,21 +331,21 @@ keys = ["project://assets/texts/dependency.txt"]
     fn asset_resident_count_rises_on_load_and_falls_on_release() {
         let mut world = World::new();
         let mut server = AssetServer::new();
-        server.register_loader(TextAssetLoader);
+        server.register_loader(TextLoader);
 
-        // Three resident TextAssets, created as anonymous (no catalog) assets the
+        // Three resident Text assets, created as anonymous (no catalog) assets the
         // same way Mesh.Create mints script meshes: load_from_bytes records the
         // type even without a catalog entry.
         let ids: Vec<AssetId> = (0..3).map(|_| AssetId::new()).collect();
         for id in &ids {
-            let handle = server.load_from_bytes::<TextAsset>(*id, b"x");
+            let handle = server.load_from_bytes::<Text>(*id, b"x");
             assert_eq!(handle.state(), HandleState::Loaded);
         }
         world.insert_resource(server);
         let _guard = WorldPtrTestGuard::new(&mut world);
 
         // Count rose by exactly the number created.
-        assert_eq!(resident_count("TextAsset"), 3);
+        assert_eq!(resident_count("Text"), 3);
 
         // Releasing one drops the resident count by one (load_records is kept in
         // lockstep with the live handle map).
@@ -353,7 +353,7 @@ keys = ["project://assets/texts/dependency.txt"]
             let server = world.resource::<AssetServer>();
             assert!(server.release(ids[0]));
         }
-        assert_eq!(resident_count("TextAsset"), 2);
+        assert_eq!(resident_count("Text"), 2);
 
         // A type with no resident assets reports zero, not an error.
         assert_eq!(resident_count("Mesh"), 0);
@@ -362,7 +362,7 @@ keys = ["project://assets/texts/dependency.txt"]
     #[test]
     fn asset_resident_count_no_world_returns_error() {
         // No world pointer installed -> -1 (the documented failure sentinel).
-        assert_eq!(resident_count("TextAsset"), -1);
+        assert_eq!(resident_count("Text"), -1);
     }
 
     #[test]

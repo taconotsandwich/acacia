@@ -1,7 +1,7 @@
 //! Sprite-atlas GPU upload bridge.
 //!
 //! `TextureAtlas.gpu_texture` is logically the bridge between a loaded
-//! [`acacia_image::Image`] (the CPU-side pixel buffer the asset server hydrates
+//! [`acacia_image::Texture`] (the CPU-side pixel buffer the asset server hydrates
 //! into the atlas) and a wgpu [`TextureHandle`]. But the atlas asset is shared
 //! across the world through an `Arc<TextureAtlas>` (via [`acacia_loader::Handle`]),
 //! so we can't mutate the field after load.
@@ -9,7 +9,7 @@
 //! Instead we keep a side-table resource [`SpriteAtlasTextures`] mapped from
 //! `AssetId(TextureAtlas) → TextureHandle`. Each frame an exclusive
 //! `Phase::PreRender` system walks every entity with a `SpriteRenderer`,
-//! resolves the atlas's [`Handle<Image>`], and uploads pending images to the
+//! resolves the atlas's [`Handle<Texture>`], and uploads pending images to the
 //! [`TextureStore`] as `Rgba8UnormSrgb`. The collect step in
 //! `render_feature::collect_sprites` reads through the resource as a fallback
 //! when the atlas's own `gpu_texture` field is `None`, preserving the existing
@@ -23,7 +23,7 @@ use acacia_app::{App, Plugin};
 use acacia_core::{AssetId, Resource, TypedComponentTypeId};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
-use acacia_image::{Image, ImageFormat};
+use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 use std::collections::HashMap;
 
@@ -46,8 +46,8 @@ impl Resource for SpriteAtlasTextures {}
 
 #[derive(Debug, Default)]
 pub(crate) struct SpriteAtlasUploadScratch {
-    pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)>,
-    pending_normals: Vec<(AssetId, std::sync::Arc<Image>)>,
+    pending_atlases: Vec<(AssetId, std::sync::Arc<Texture>)>,
+    pending_normals: Vec<(AssetId, std::sync::Arc<Texture>)>,
     sprite_overrides: Vec<EffectiveSpriteContributor>,
     active_overrides: Vec<EffectiveSpriteContributor>,
 }
@@ -60,7 +60,7 @@ impl SpriteAtlasTextures {
     }
 
     /// Look up an uploaded atlas texture by asset id. Returns `None` if the
-    /// atlas hasn't been uploaded yet (e.g. its `Image` hasn't finished
+    /// atlas hasn't been uploaded yet (e.g. its `Texture` hasn't finished
     /// loading) or never went through this bridge.
     pub fn get(&self, atlas_id: AssetId) -> Option<TextureHandle> {
         self.entries.get(&atlas_id).copied()
@@ -151,7 +151,7 @@ fn image_wgpu_format(
     }
 }
 
-/// Upload an [`Image`] to the GPU as a 2D texture. Returns the
+/// Upload an [`Texture`] to the GPU as a 2D texture. Returns the
 /// [`TextureHandle`] on success or `None` when the image data isn't yet
 /// ready (mip-level missing, format unsupported by adapter, write_mip
 /// failure). Exposed for cross-crate atlas uploads (e.g.
@@ -160,7 +160,7 @@ fn image_wgpu_format(
 pub fn upload_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    image: &Image,
+    image: &Texture,
 ) -> Option<TextureHandle> {
     upload_image_inner(gpu, textures, image, UploadColorSpace::Srgb, "sprite_atlas")
 }
@@ -168,7 +168,7 @@ pub fn upload_image(
 fn upload_normal_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    image: &Image,
+    image: &Texture,
 ) -> Option<TextureHandle> {
     upload_image_inner(
         gpu,
@@ -182,7 +182,7 @@ fn upload_normal_image(
 fn upload_image_inner(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    image: &Image,
+    image: &Texture,
     color_space: UploadColorSpace,
     label_prefix: &str,
 ) -> Option<TextureHandle> {
@@ -415,7 +415,7 @@ fn upload_sprite_normal_map(
     sprite: &Sprite,
     normal_cache_present: bool,
     world: &acacia_ecs::world::World,
-    pending_normals: &mut Vec<(AssetId, std::sync::Arc<Image>)>,
+    pending_normals: &mut Vec<(AssetId, std::sync::Arc<Texture>)>,
 ) {
     let Some(normal_handle) = sprite.normal_map.as_ref() else {
         return;

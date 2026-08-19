@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::{Asset, AssetId, Entity, Resource};
 use acacia_ecs::World;
-use acacia_image::{Image, ImageLoader};
+use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
@@ -93,7 +93,7 @@ fn record_direct_hydrated_material(world: &mut World, id: MaterialId) {
     }
 }
 
-/// Decode each of `dependencies` once and load the resulting [`Image`] onto the
+/// Decode each of `dependencies` once and load the resulting [`Texture`] onto the
 /// matching texture handles stored inside the material `material_id` holds in
 /// the `MaterialStore`.
 ///
@@ -122,7 +122,7 @@ fn hydrate_material_textures(
     };
 
     let mut loaded = 0;
-    let mut decoded: HashMap<AssetId, Option<Image>> = HashMap::new();
+    let mut decoded: HashMap<AssetId, Option<Texture>> = HashMap::new();
     for handle in material_texture_handles(material).into_iter().flatten() {
         let id = handle.id();
         if id == AssetId::NIL {
@@ -148,7 +148,7 @@ fn hydrate_material_textures(
 fn decode_texture(
     id: AssetId,
     resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> Option<Image> {
+) -> Option<Texture> {
     let bytes = resolve_texture(id)?;
     let mut ctx = LoadContext::new(id);
     ctx.extension = Some("acaciadata".to_string());
@@ -164,7 +164,7 @@ fn decode_texture(
 /// The optional texture handles a material can carry, in shader-slot order.
 fn material_texture_handles(
     material: &dyn Material,
-) -> [Option<&Handle<Image>>; PBR_TEXTURE_SLOT_COUNT] {
+) -> [Option<&Handle<Texture>>; PBR_TEXTURE_SLOT_COUNT] {
     [
         material.base_texture(),
         material.normal_texture(),

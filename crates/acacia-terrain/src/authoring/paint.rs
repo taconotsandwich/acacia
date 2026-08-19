@@ -41,7 +41,7 @@ use std::collections::HashMap;
 use crate::authoring::brush::TerrainBrush;
 use crate::authoring::sculpt::{brush_texel_rect, TerrainTool};
 use crate::components::TexelRect;
-use crate::data::{TerrainData, TerrainTileData};
+use crate::data::{TerrainData, TileData};
 use glam::UVec2;
 
 /// Number of RGBA channels in a splatmap byte.
@@ -92,7 +92,7 @@ impl PaintTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TerrainTileData,
+        tile_data: &mut TileData,
         terrain: &TerrainData,
         dt: f32,
         accumulator: &mut PaintAccumulator,
@@ -181,7 +181,7 @@ impl TerrainTool for PaintTool {
         &self,
         brush: &TerrainBrush,
         hit_point: Vec3,
-        tile_data: &mut TerrainTileData,
+        tile_data: &mut TileData,
         terrain: &TerrainData,
         dt: f32,
     ) -> Option<TexelRect> {

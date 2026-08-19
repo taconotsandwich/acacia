@@ -11,7 +11,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_gpu::TextureHandle;
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_light2d::{LightActive2D, LightPlugin2D};
 use acacia_loader::Handle;
 use acacia_node::NodePlugin;
@@ -125,7 +125,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
         atlas_asset: atlas_a,
         atlas_texture: Some(TextureHandle::PLACEHOLDER),
         atlas_alpha_mode: AlphaMode::Premultiplied,
-        normal_map: Some(Handle::<Image>::new(normal_id)),
+        normal_map: Some(Handle::<Texture>::new(normal_id)),
         normal_texture: None,
     };
     let without_n = CollectedSprite {

@@ -8,9 +8,9 @@ use acacia_animation3d::AnimationClip3D;
 use acacia_audio::AudioClip;
 use acacia_core::Asset;
 #[cfg(feature = "acacia-rendering")]
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::binary_catalog::BinaryCatalog;
-use acacia_loader::{AssetServer, BinaryAsset, TextAsset};
+use acacia_loader::{AssetServer, Bytes, Text};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
 #[cfg(feature = "acacia-rendering3d")]
@@ -21,7 +21,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::StatusCode;
 #[cfg(feature = "acacia-compute")]
-use acacia_shader::ShaderAsset;
+use acacia_shader::Shader;
 #[cfg(feature = "acacia-video")]
 use acacia_video::VideoClip;
 
@@ -35,12 +35,12 @@ pub(super) fn catalog_type_matches_request(
     requested_type: &str,
 ) -> Option<bool> {
     match requested_type {
-        "BinaryAsset" => Some(catalog_type == BinaryAsset::TYPE_NAME),
-        "TextAsset" => Some(catalog_type == TextAsset::TYPE_NAME),
+        "BinaryAsset" => Some(catalog_type == Bytes::TYPE_NAME),
+        "TextAsset" => Some(catalog_type == Text::TYPE_NAME),
         #[cfg(feature = "acacia-rendering3d")]
         "Mesh" => Some(catalog_type == Mesh::TYPE_NAME),
         #[cfg(feature = "acacia-rendering")]
-        "Texture" => Some(catalog_type == Image::TYPE_NAME),
+        "Texture" => Some(catalog_type == Texture::TYPE_NAME),
         #[cfg(feature = "acacia-rendering3d")]
         "Material" => Some(
             catalog_type == UnlitMaterial::TYPE_NAME
@@ -48,7 +48,7 @@ pub(super) fn catalog_type_matches_request(
                 || catalog_type == StylizedMaterial::TYPE_NAME,
         ),
         #[cfg(feature = "acacia-compute")]
-        "ComputeShader" => Some(catalog_type == ShaderAsset::TYPE_NAME),
+        "ComputeShader" => Some(catalog_type == Shader::TYPE_NAME),
         #[cfg(feature = "acacia-audio")]
         "AudioClip" => Some(catalog_type == AudioClip::TYPE_NAME),
         #[cfg(feature = "acacia-video")]

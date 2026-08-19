@@ -3,14 +3,14 @@ use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
-use acacia_loader::{BinaryAsset, Handle};
+use acacia_loader::{Bytes, Handle};
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
 
 use acacia_ui_style::Stylesheet;
 
-use crate::css_loader::ExternalStylesheet;
+use crate::css_loader::CascadingStyleSheets;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
@@ -118,7 +118,7 @@ impl Default for UiDocumentAssets {
 // ---------------------------------------------------------------------------
 
 pub struct UiFontAssets {
-    pub handles: HashMap<AssetId, Handle<BinaryAsset>>,
+    pub handles: HashMap<AssetId, Handle<Bytes>>,
     pub registered: HashMap<AssetId, bool>,
     pub catalog_scanned: bool,
 }
@@ -176,10 +176,10 @@ pub struct UICanvasState {
     /// External stylesheet catalog keys resolved from `<link>` hrefs that have
     /// not yet been requested from the asset server.
     pub pending_css_keys: Vec<String>,
-    /// Requested `ExternalStylesheet` handles awaiting load. Polled each frame;
+    /// Requested `CascadingStyleSheets` handles awaiting load. Polled each frame;
     /// loaded handles stay retained so an asset reload can replace the cloned
     /// stylesheet already mounted in `stylesheets`.
-    pub css_handles: Vec<Handle<ExternalStylesheet>>,
+    pub css_handles: Vec<Handle<CascadingStyleSheets>>,
     /// Stable authored-link slot for each requested external asset.
     pub css_asset_orders: HashMap<AssetId, usize>,
     /// Loaded external sheets in authored `<link>` order. Empty slots let a

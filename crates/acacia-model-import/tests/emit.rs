@@ -312,7 +312,7 @@ fn fragment_strings_and_ids_and_primary_rule() {
     expect("skin/0.acaciadata");
     expect("morph/0.acaciadata");
     let diagnostics = expect("diagnostics/fbx-import.txt");
-    assert_eq!(diagnostics.type_name, "TextAsset");
+    assert_eq!(diagnostics.type_name, "Text");
     let node = expect("node.acacia");
     assert_eq!(node.type_name, "Node");
 

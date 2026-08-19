@@ -160,7 +160,7 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
     let css_id = acacia_core::AssetId::new();
-    let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+    let handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".x { color: red; }");
     assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
 
     let mut world = World::new();
@@ -209,7 +209,7 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
     let css_id = acacia_core::AssetId::new();
-    let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+    let handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".x { color: red; }");
     let reload_handle = handle.clone();
 
     let mut world = World::new();
@@ -231,7 +231,7 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
         .get(&css_id)
         .expect("loaded external stylesheet should have a mounted slot");
     let replacement = acacia_ui_style::parse_stylesheet(".x { color: blue; }").unwrap();
-    assert!(reload_handle.reload_with(ExternalStylesheet {
+    assert!(reload_handle.reload_with(CascadingStyleSheets {
         stylesheet: replacement.clone(),
     }));
     world.send_event(acacia_loader::AssetEvent::Reloaded { id: css_id });
@@ -261,7 +261,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
     let css_id = acacia_core::AssetId::new();
-    let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+    let handle = server.load_from_bytes::<CascadingStyleSheets>(css_id, b".x { color: red; }");
     let removal_handle = handle.clone();
 
     let mut state = build_test_state(&empty_doc(Vec::new()), None);
@@ -314,13 +314,13 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let first_id = acacia_core::AssetId::new();
     let second_id = acacia_core::AssetId::new();
-    let first_handle = acacia_loader::Handle::<ExternalStylesheet>::new(first_id);
+    let first_handle = acacia_loader::Handle::<CascadingStyleSheets>::new(first_id);
     assert!(first_handle.set_loading());
 
     let mut server = AssetServer::new();
     server.register_loader(crate::css_loader::CssLoader);
     let second_handle =
-        server.load_from_bytes::<ExternalStylesheet>(second_id, b".x { color: blue; }");
+        server.load_from_bytes::<CascadingStyleSheets>(second_id, b".x { color: blue; }");
     let first_sheet = acacia_ui_style::parse_stylesheet(".x { color: red; }").unwrap();
     let second_sheet = second_handle.get().unwrap().stylesheet.clone();
 
@@ -349,7 +349,7 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
         "the later sheet may render progressively while the first is loading"
     );
 
-    assert!(first_handle.set_loaded(ExternalStylesheet {
+    assert!(first_handle.set_loaded(CascadingStyleSheets {
         stylesheet: first_sheet.clone(),
     }));
     ui_css_restyle_system(&mut world);

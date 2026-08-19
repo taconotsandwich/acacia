@@ -76,7 +76,7 @@ pub struct RawGraphViewNote {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct RawGraphViewAsset {
+pub struct RawGraphView {
     pub graph_id: [u8; 16],
     pub domain: RawGraphViewDescriptor,
     pub domain_version: u32,

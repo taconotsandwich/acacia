@@ -150,7 +150,7 @@ struct AnimationControllerSnapshot {
 /// 6. Reset trigger parameters so they only fire for one frame.
 pub fn evaluate_single_entity(
     skeleton: &Skeleton,
-    graph: &CompiledAnimationGraph,
+    graph: &AnimationGraph,
     animator: &mut Animator3D,
     pose_output: &mut PoseOutput,
     skinning: &mut SkinningData,
@@ -174,7 +174,7 @@ pub fn evaluate_single_entity(
 
 pub fn evaluate_single_entity_with_outputs(
     skeleton: &Skeleton,
-    graph: &CompiledAnimationGraph,
+    graph: &AnimationGraph,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
@@ -200,7 +200,7 @@ pub fn evaluate_single_entity_with_outputs(
 
 fn evaluate_single_entity_with_runtime(
     skeleton: &Skeleton,
-    graph: &CompiledAnimationGraph,
+    graph: &AnimationGraph,
     animator: &mut Animator3D,
     targets: AnimationEvalTargets<'_>,
     options: AnimationEvalOptions<'_>,
@@ -314,7 +314,7 @@ fn clear_root_motion(root_motion: &mut Option<&mut RootMotionDelta>) {
 fn resolve_graph_asset(
     server: &AssetServer,
     animator: &mut Animator3D,
-) -> Option<Arc<CompiledAnimationGraph>> {
+) -> Option<Arc<AnimationGraph>> {
     let graph_id = animator.graph_instance.graph_id();
     if graph_id == AssetId::NIL {
         return None;
@@ -325,12 +325,12 @@ fn resolve_graph_asset(
         return Some(graph);
     }
 
-    if let Some(handle) = server.get_handle::<CompiledAnimationGraph>(graph_id) {
+    if let Some(handle) = server.get_handle::<AnimationGraph>(graph_id) {
         animator.set_graph_handle(handle);
     } else if animator.graph_instance.graph.state() == HandleState::NotLoaded
         && server.has_catalog_entry(graph_id)
     {
-        animator.set_graph_handle(server.load::<CompiledAnimationGraph>(graph_id));
+        animator.set_graph_handle(server.load::<AnimationGraph>(graph_id));
     }
 
     let graph = animator.graph_instance.graph.get()?;

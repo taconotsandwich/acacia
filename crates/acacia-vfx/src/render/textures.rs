@@ -7,7 +7,7 @@
 ///
 /// The same bridge `acacia_render2d`'s `SpriteAtlasTextures` provides for sprite
 /// atlases (and `acacia_tilemap` reuses for tilesets): a loaded
-/// [`acacia_image::Image`] is shared through an `Arc`, so the GPU handle it was
+/// [`acacia_image::Texture`] is shared through an `Arc`, so the GPU handle it was
 /// uploaded into has to live beside the asset in a resource rather than inside
 /// it.
 ///
@@ -109,14 +109,14 @@ fn push_texture_id(out: &mut Vec<AssetId>, id: Option<AssetId>) {
     }
 }
 
-/// Resolve the decoded [`Image`] behind a particle-texture asset id through the
+/// Resolve the decoded [`Texture`] behind a particle-texture asset id through the
 /// asset server's canonical handle — the same resolution the sprite-atlas bridge
 /// and the material texture bindings use. An image that has not finished loading
 /// yields `None` and is simply retried next frame.
-fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Image>> {
+fn resolve_texture_image(world: &World, texture_id: AssetId) -> Option<Arc<Texture>> {
     let server = world.get_resource::<AssetServer>()?;
     let handle = server
-        .get_handle::<Image>(texture_id)
+        .get_handle::<Texture>(texture_id)
         .or_else(|| server.has_catalog_entry(texture_id).then(|| server.load(texture_id)))?;
     handle.get()
 }
@@ -150,13 +150,13 @@ fn block_aligned_extent(format: ImageFormat, width: u32, height: u32) -> acacia_
     }
 }
 
-/// Upload a decoded particle [`Image`] (full mip chain) into the
+/// Upload a decoded particle [`Texture`] (full mip chain) into the
 /// [`TextureStore`]. Returns `None` when the image data is incomplete or the
 /// adapter cannot sample its format, leaving the emitter on the default white.
 fn upload_particle_image(
     gpu: &GpuDevice,
     textures: &mut TextureStore,
-    image: &Image,
+    image: &Texture,
 ) -> Option<TextureHandle> {
     if !image.is_data_complete() {
         return None;
@@ -239,7 +239,7 @@ pub fn prepare_vfx_particle_textures_system(world: &mut World) {
     if let Some(resources) = world.get_resource::<VfxRenderResources>() {
         wanted.retain(|id| !resources.has_texture_bind_group(*id));
     }
-    let mut pending: Vec<(AssetId, Arc<Image>)> = Vec::new();
+    let mut pending: Vec<(AssetId, Arc<Texture>)> = Vec::new();
     for id in wanted {
         if let Some(image) = resolve_texture_image(world, id) {
             pending.push((id, image));

@@ -258,7 +258,7 @@ impl AcceptanceWorld {
                     "reload.error",
                     ObservationUnit::Unitless,
                     ObservationValue::Text(
-                        "TypeMismatch with exact asset ID, requested TextAsset, and actual incompatible replacement type".to_owned(),
+                        "TypeMismatch with exact asset ID, requested Text, and actual incompatible replacement type".to_owned(),
                     ),
                 )])
             }

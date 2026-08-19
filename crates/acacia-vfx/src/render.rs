@@ -81,7 +81,7 @@ use acacia_ecs::world::World;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, GpuError, TextureHandle, TextureStore};
-use acacia_image::{Image, ImageFormat};
+use acacia_image::{ImageFormat, Texture};
 use acacia_loader::AssetServer;
 #[cfg(feature = "particles3d")]
 use acacia_mesh::Mesh;

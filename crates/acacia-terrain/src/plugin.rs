@@ -10,7 +10,7 @@
 //!   entities can carry them and the collider-sync system can attach a
 //!   Rapier heightfield even when `PhysicsPlugin3D` is omitted (spec §4
 //!   table makes `PhysicsPlugin3D` a soft dep);
-//! - registering [`TerrainTileDataLoader`] with the shared
+//! - registering [`TileDataLoader`] with the shared
 //!   [`AssetServer`] so the asset pipeline can resolve baked
 //!   `*.terrain-tile` imports;
 //! - scheduling [`terrain_streaming_system`] (camera-driven tile
@@ -57,7 +57,7 @@ use crate::streaming::TerrainGpuReleaseQueue;
 use crate::streaming::{
     despawn_orphaned_terrain_tiles_system, terrain_streaming_system_with_sources,
 };
-use crate::tile_loader::TerrainTileDataLoader;
+use crate::tile_loader::TileDataLoader;
 
 /// Engine plugin registering the terrain runtime's components, asset
 /// loaders, and ECS systems.
@@ -126,13 +126,13 @@ impl Plugin for TerrainPlugin {
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin: AssetServer resource missing; \
-                 TerrainTileDataLoader will not be \
+                 TileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
                  `TerrainPlugin`."
             );
         } else {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(TerrainTileDataLoader);
+            server.register_loader(TileDataLoader);
         }
 
         // The queue exists only when a GPU store exists to drain it. A
@@ -298,12 +298,12 @@ mod tests {
         // Empty tile blob is invalid input, but reaching
         // `AssetError::Deserialize` proves the loader was invoked
         // (vs. `AssetError::NoLoader`).
-        let bad = server.load_from_bytes::<crate::data::TerrainTileData>(AssetId::new(), &[]);
+        let bad = server.load_from_bytes::<crate::data::TileData>(AssetId::new(), &[]);
         assert!(matches!(bad.state(), acacia_loader::HandleState::Failed));
         let err = bad.error().expect("loader returned an error");
         assert!(
             matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
-            "expected AssetError::Deserialize from TerrainTileDataLoader (proving the \
+            "expected AssetError::Deserialize from TileDataLoader (proving the \
              loader was registered and invoked), got: {err:?}"
         );
     }

@@ -8,7 +8,7 @@ use acacia_gpu::{
 
 #[cfg(feature = "compute")]
 use super::ComputeShaderMetadata;
-use super::{ShaderAsset, ShaderAssetCodecError};
+use super::{Shader, ShaderCodecError};
 use crate::VariantKey;
 
 const MAGIC: &[u8; 4] = b"ACSA";
@@ -16,7 +16,7 @@ const MAJOR: u16 = 1;
 const MINOR: u16 = 0;
 
 #[cfg(any(feature = "authoring", test))]
-pub(super) fn encode(asset: &ShaderAsset) -> Result<Vec<u8>, ShaderAssetCodecError> {
+pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
     writer.u16(MAJOR);
@@ -42,27 +42,27 @@ pub(super) fn encode(asset: &ShaderAsset) -> Result<Vec<u8>, ShaderAssetCodecErr
     Ok(writer.output)
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError> {
+pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
     let mut reader = Reader::new(bytes);
     if reader.array::<4>("magic")? != *MAGIC {
-        return Err(ShaderAssetCodecError::new("magic is not ACSA"));
+        return Err(ShaderCodecError::new("magic is not ACSA"));
     }
     let major = reader.u16("major version")?;
     let minor = reader.u16("minor version")?;
     if major != MAJOR || minor != MINOR {
-        return Err(ShaderAssetCodecError::new(format!(
+        return Err(ShaderCodecError::new(format!(
             "unsupported format version {major}.{minor}"
         )));
     }
 
     let shader = reader.string("shader key")?;
     if shader.is_empty() {
-        return Err(ShaderAssetCodecError::new("shader key is empty"));
+        return Err(ShaderCodecError::new("shader key is empty"));
     }
     let mut defines = BTreeSet::new();
     for _ in 0..reader.count("define count", 4)? {
         if !defines.insert(reader.string("define")?) {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "shader key contains a duplicate define",
             ));
         }
@@ -73,7 +73,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError>
         0 => None,
         1 => Some(decode_compute(&mut reader)?),
         value => {
-            return Err(ShaderAssetCodecError::new(format!(
+            return Err(ShaderCodecError::new(format!(
                 "invalid compute metadata tag {value}"
             )));
         }
@@ -82,18 +82,18 @@ pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError>
     match compute_tag {
         0 => {}
         1 => {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "compute metadata requires the compute capability",
             ));
         }
         value => {
-            return Err(ShaderAssetCodecError::new(format!(
+            return Err(ShaderCodecError::new(format!(
                 "invalid compute metadata tag {value}"
             )));
         }
     }
     if !reader.is_empty() {
-        return Err(ShaderAssetCodecError::new(
+        return Err(ShaderCodecError::new(
             "trailing bytes after baked shader asset",
         ));
     }
@@ -101,13 +101,13 @@ pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError>
     #[cfg(feature = "compute")]
     {
         Ok(match compute {
-            Some(metadata) => ShaderAsset::with_compute(key, metadata),
-            None => ShaderAsset::new(key),
+            Some(metadata) => Shader::with_compute(key, metadata),
+            None => Shader::new(key),
         })
     }
     #[cfg(not(feature = "compute"))]
     {
-        Ok(ShaderAsset::new(key))
+        Ok(Shader::new(key))
     }
 }
 
@@ -115,7 +115,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<ShaderAsset, ShaderAssetCodecError>
 fn encode_compute(
     writer: &mut Writer,
     metadata: &ComputeShaderMetadata,
-) -> Result<(), ShaderAssetCodecError> {
+) -> Result<(), ShaderCodecError> {
     writer.count(metadata.kernels.len(), "kernel count")?;
     for kernel in &metadata.kernels {
         writer.string(&kernel.name, "kernel name")?;
@@ -163,7 +163,7 @@ fn encode_compute(
 }
 
 #[cfg(feature = "compute")]
-fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, ShaderAssetCodecError> {
+fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, ShaderCodecError> {
     let mut kernels = Vec::new();
     for _ in 0..reader.count("kernel count", 20)? {
         let name = reader.string("kernel name")?;
@@ -218,7 +218,7 @@ fn decode_compute(reader: &mut Reader<'_>) -> Result<ComputeShaderMetadata, Shad
             2 => ComputeTextureSampleType::Uint,
             3 => ComputeTextureSampleType::Sint,
             value => {
-                return Err(ShaderAssetCodecError::new(format!(
+                return Err(ShaderCodecError::new(format!(
                     "invalid texture sample type {value}"
                 )));
             }
@@ -270,23 +270,23 @@ impl Writer {
     }
 
     #[cfg(feature = "compute")]
-    fn usize(&mut self, value: usize, field: &str) -> Result<(), ShaderAssetCodecError> {
+    fn usize(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
         self.u64(
             u64::try_from(value)
-                .map_err(|_| ShaderAssetCodecError::new(format!("{field} exceeds u64")))?,
+                .map_err(|_| ShaderCodecError::new(format!("{field} exceeds u64")))?,
         );
         Ok(())
     }
 
-    fn count(&mut self, value: usize, field: &str) -> Result<(), ShaderAssetCodecError> {
+    fn count(&mut self, value: usize, field: &str) -> Result<(), ShaderCodecError> {
         self.u32(
             u32::try_from(value)
-                .map_err(|_| ShaderAssetCodecError::new(format!("{field} exceeds u32")))?,
+                .map_err(|_| ShaderCodecError::new(format!("{field} exceeds u32")))?,
         );
         Ok(())
     }
 
-    fn string(&mut self, value: &str, field: &str) -> Result<(), ShaderAssetCodecError> {
+    fn string(&mut self, value: &str, field: &str) -> Result<(), ShaderCodecError> {
         self.count(value.len(), field)?;
         self.bytes(value.as_bytes());
         Ok(())
@@ -302,67 +302,67 @@ impl<'a> Reader<'a> {
         Self { remaining: bytes }
     }
 
-    fn take(&mut self, length: usize, field: &str) -> Result<&'a [u8], ShaderAssetCodecError> {
+    fn take(&mut self, length: usize, field: &str) -> Result<&'a [u8], ShaderCodecError> {
         if length > self.remaining.len() {
-            return Err(ShaderAssetCodecError::new(format!("truncated {field}")));
+            return Err(ShaderCodecError::new(format!("truncated {field}")));
         }
         let (value, remaining) = self.remaining.split_at(length);
         self.remaining = remaining;
         Ok(value)
     }
 
-    fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], ShaderAssetCodecError> {
+    fn array<const N: usize>(&mut self, field: &str) -> Result<[u8; N], ShaderCodecError> {
         self.take(N, field)?
             .try_into()
-            .map_err(|_| ShaderAssetCodecError::new(format!("truncated {field}")))
+            .map_err(|_| ShaderCodecError::new(format!("truncated {field}")))
     }
 
-    fn u8(&mut self, field: &str) -> Result<u8, ShaderAssetCodecError> {
+    fn u8(&mut self, field: &str) -> Result<u8, ShaderCodecError> {
         Ok(self.array::<1>(field)?[0])
     }
 
-    fn u16(&mut self, field: &str) -> Result<u16, ShaderAssetCodecError> {
+    fn u16(&mut self, field: &str) -> Result<u16, ShaderCodecError> {
         Ok(u16::from_le_bytes(self.array(field)?))
     }
 
-    fn u32(&mut self, field: &str) -> Result<u32, ShaderAssetCodecError> {
+    fn u32(&mut self, field: &str) -> Result<u32, ShaderCodecError> {
         Ok(u32::from_le_bytes(self.array(field)?))
     }
 
     #[cfg(feature = "compute")]
-    fn u64(&mut self, field: &str) -> Result<u64, ShaderAssetCodecError> {
+    fn u64(&mut self, field: &str) -> Result<u64, ShaderCodecError> {
         Ok(u64::from_le_bytes(self.array(field)?))
     }
 
     #[cfg(feature = "compute")]
-    fn usize(&mut self, field: &str) -> Result<usize, ShaderAssetCodecError> {
+    fn usize(&mut self, field: &str) -> Result<usize, ShaderCodecError> {
         usize::try_from(self.u64(field)?)
-            .map_err(|_| ShaderAssetCodecError::new(format!("{field} exceeds usize")))
+            .map_err(|_| ShaderCodecError::new(format!("{field} exceeds usize")))
     }
 
-    fn count(&mut self, field: &str, minimum_size: usize) -> Result<usize, ShaderAssetCodecError> {
+    fn count(&mut self, field: &str, minimum_size: usize) -> Result<usize, ShaderCodecError> {
         let count = self.u32(field)? as usize;
         if minimum_size > 0 && count > self.remaining.len() / minimum_size {
-            return Err(ShaderAssetCodecError::new(format!(
+            return Err(ShaderCodecError::new(format!(
                 "{field} exceeds remaining input"
             )));
         }
         Ok(count)
     }
 
-    fn string(&mut self, field: &str) -> Result<String, ShaderAssetCodecError> {
+    fn string(&mut self, field: &str) -> Result<String, ShaderCodecError> {
         let length = self.u32(field)? as usize;
         std::str::from_utf8(self.take(length, field)?)
             .map(str::to_owned)
-            .map_err(|_| ShaderAssetCodecError::new(format!("{field} is not UTF-8")))
+            .map_err(|_| ShaderCodecError::new(format!("{field} is not UTF-8")))
     }
 
     #[cfg(feature = "compute")]
-    fn boolean(&mut self, field: &str) -> Result<bool, ShaderAssetCodecError> {
+    fn boolean(&mut self, field: &str) -> Result<bool, ShaderCodecError> {
         match self.u8(field)? {
             0 => Ok(false),
             1 => Ok(true),
-            value => Err(ShaderAssetCodecError::new(format!(
+            value => Err(ShaderCodecError::new(format!(
                 "{field} has invalid boolean value {value}"
             ))),
         }

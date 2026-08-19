@@ -2,7 +2,7 @@
 mod tests {
     use super::*;
     use crate::components::StreamingConfig;
-    use crate::data::{HeightmapFormat, TerrainTileData};
+    use crate::data::{HeightmapFormat, TileData};
     use crate::hole_mask::HoleMask;
     use crate::tile_loader::decode_tile;
     use acacia_core::AssetId;
@@ -34,13 +34,13 @@ mod tests {
         }
     }
 
-    fn small_tile(coord: UVec2, fill: u16) -> TerrainTileData {
+    fn small_tile(coord: UVec2, fill: u16) -> TileData {
         let resolution: u32 = 4;
         let mut heightmap = Vec::with_capacity((resolution * resolution) as usize * 2);
         for _ in 0..(resolution * resolution) {
             heightmap.extend_from_slice(&fill.to_le_bytes());
         }
-        let mut tile = TerrainTileData {
+        let mut tile = TileData {
             coord,
             heightmap,
             heightmap_mips: Vec::new(),
@@ -68,11 +68,11 @@ mod tests {
         world: &mut World,
         parent: Entity,
         coord: UVec2,
-        tile_data: TerrainTileData,
+        tile_data: TileData,
         latched: bool,
     ) -> Entity {
         let child = world.spawn();
-        let handle = Handle::<TerrainTileData>::new(AssetId::new());
+        let handle = Handle::<TileData>::new(AssetId::new());
         handle.set_loading();
         handle.set_loaded(tile_data);
         world.add_component(

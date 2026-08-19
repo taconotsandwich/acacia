@@ -353,7 +353,7 @@ fn test_evaluate_single_entity_blend_space_1d_samples_and_blends() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace1D {
                 entries: vec![

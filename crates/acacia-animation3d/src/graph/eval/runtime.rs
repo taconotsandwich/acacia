@@ -3,7 +3,7 @@ use acacia_loader::Handle;
 use glam::Mat4;
 use std::collections::HashMap;
 
-use crate::graph::node::CompiledAnimationGraph;
+use crate::graph::node::AnimationGraph;
 use crate::inertialization::InertializationState;
 use crate::pose::PoseBuffer;
 use crate::root_motion::RootMotionDelta;
@@ -15,12 +15,12 @@ use crate::root_motion::RootMotionDelta;
 /// Per-entity runtime state for graph evaluation.
 ///
 /// Contains the flat state blob whose layout is defined by the
-/// [`CompiledAnimationGraph`] this instance was created from. Each entity with
+/// [`AnimationGraph`] this instance was created from. Each entity with
 /// an animation graph gets its own `GraphInstance` so that cursors, state
 /// machine indices, and other per-entity bookkeeping are isolated.
 #[derive(Debug, Clone)]
 pub struct GraphInstance {
-    pub graph: Handle<CompiledAnimationGraph>,
+    pub graph: Handle<AnimationGraph>,
     pub state: Vec<u8>,
     pub runtime: GraphRuntimeState,
 }
@@ -30,7 +30,7 @@ impl GraphInstance {
         Self::from_handle(Handle::new(graph_id), state_size)
     }
 
-    pub fn from_handle(graph: Handle<CompiledAnimationGraph>, state_size: u32) -> Self {
+    pub fn from_handle(graph: Handle<AnimationGraph>, state_size: u32) -> Self {
         Self {
             graph,
             state: vec![0u8; state_size as usize],
@@ -42,7 +42,7 @@ impl GraphInstance {
         self.graph.id()
     }
 
-    pub fn set_graph(&mut self, graph: Handle<CompiledAnimationGraph>) {
+    pub fn set_graph(&mut self, graph: Handle<AnimationGraph>) {
         if self.graph.id() != graph.id() {
             self.state.clear();
             self.runtime.clear();

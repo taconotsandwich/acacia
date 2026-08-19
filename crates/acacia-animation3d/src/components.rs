@@ -7,7 +7,7 @@ use acacia_derive::Component;
 use acacia_loader::Handle;
 
 use crate::graph::eval::GraphInstance;
-use crate::graph::node::CompiledAnimationGraph;
+use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::montage::{Montage, MontageHandle, MontageInstance};
 use crate::root_motion::RootMotionMode;
@@ -163,7 +163,7 @@ impl Animator3D {
         }
     }
 
-    pub fn from_graph_handle(graph: Handle<CompiledAnimationGraph>) -> Self {
+    pub fn from_graph_handle(graph: Handle<AnimationGraph>) -> Self {
         let Some(compiled) = graph.get() else {
             return Self {
                 graph_instance: GraphInstance::from_handle(graph, 0),
@@ -193,11 +193,11 @@ impl Animator3D {
         }
     }
 
-    pub fn set_graph_handle(&mut self, graph: Handle<CompiledAnimationGraph>) {
+    pub fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
         self.graph_instance.set_graph(graph);
     }
 
-    pub fn sync_to_graph(&mut self, graph: &CompiledAnimationGraph) {
+    pub fn sync_to_graph(&mut self, graph: &AnimationGraph) {
         self.graph_instance.ensure_state_size(graph.state_size);
         if self.parameter_layout != graph.parameter_layout {
             self.parameters = remap_parameters(
@@ -473,7 +473,7 @@ mod tests {
     fn test_animator_from_loaded_graph_handle() {
         let layout = make_layout();
         let graph_id = AssetId::new();
-        let graph = CompiledAnimationGraph {
+        let graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: layout.clone(),
             clip_references: Vec::new(),
@@ -507,7 +507,7 @@ mod tests {
         assert_eq!(animator.graph_instance.graph_id(), graph_id);
         assert!(animator.graph_instance.graph.get().is_none());
 
-        let graph = CompiledAnimationGraph {
+        let graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: make_layout(),
             clip_references: Vec::new(),
@@ -541,7 +541,7 @@ mod tests {
         new_layout.int_names.insert("combo".into(), 0);
         new_layout.trigger_names.insert("jump".into(), 0);
 
-        let graph = CompiledAnimationGraph {
+        let graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: new_layout.clone(),
             clip_references: Vec::new(),

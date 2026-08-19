@@ -8,7 +8,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     TextureHandle, TextureStore,
 };
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
@@ -29,13 +29,13 @@ pub struct StylizedMaterial {
     pub shade_color: [f32; 4],
     pub rim_color: [f32; 4],
     pub outline_color: [f32; 4],
-    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
-    pub normal_texture: Option<Handle<Image>>,
-    pub shade_texture: Option<Handle<Image>>,
-    pub shade_mask_texture: Option<Handle<Image>>,
-    pub matcap_texture: Option<Handle<Image>>,
-    pub matcap_mask_texture: Option<Handle<Image>>,
+    pub normal_texture: Option<Handle<Texture>>,
+    pub shade_texture: Option<Handle<Texture>>,
+    pub shade_mask_texture: Option<Handle<Texture>>,
+    pub matcap_texture: Option<Handle<Texture>>,
+    pub matcap_mask_texture: Option<Handle<Texture>>,
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
@@ -71,7 +71,7 @@ impl Material for StylizedMaterial {
         self.alpha_mode
     }
 
-    fn base_texture(&self) -> Option<&Handle<Image>> {
+    fn base_texture(&self) -> Option<&Handle<Texture>> {
         self.albedo_texture.as_ref()
     }
 
@@ -83,23 +83,23 @@ impl Material for StylizedMaterial {
         self.albedo_runtime_texture = texture;
     }
 
-    fn normal_texture(&self) -> Option<&Handle<Image>> {
+    fn normal_texture(&self) -> Option<&Handle<Texture>> {
         self.normal_texture.as_ref()
     }
 
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
         self.shade_texture.as_ref()
     }
 
-    fn occlusion_texture(&self) -> Option<&Handle<Image>> {
+    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
         self.shade_mask_texture.as_ref()
     }
 
-    fn emissive_texture(&self) -> Option<&Handle<Image>> {
+    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
         self.matcap_texture.as_ref()
     }
 
-    fn alpha_texture(&self) -> Option<&Handle<Image>> {
+    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
         self.matcap_mask_texture.as_ref()
     }
 

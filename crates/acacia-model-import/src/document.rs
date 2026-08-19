@@ -31,7 +31,7 @@ pub struct ModelDocument {
     pub animations: Vec<ModelAnimation>,
     /// Morph targets, referenced by index from [`ModelMesh::morph_targets`].
     pub morphs: Vec<ModelMorph>,
-    /// Import warnings emitted as a single `TextAsset` sub-asset.
+    /// Import warnings emitted as a single `Text` sub-asset.
     pub diagnostics: Vec<String>,
     /// Frontend identifier woven into the diagnostics fragment name
     /// (`diagnostics/{name}.txt`). FBX uses `fbx-import` to preserve its

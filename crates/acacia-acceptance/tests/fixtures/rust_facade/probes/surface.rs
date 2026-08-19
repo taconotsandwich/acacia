@@ -12,7 +12,7 @@ use acacia::{
     gpu::ComputeShaderRegistry,
     graph::GraphViewUi,
     http::HttpPlugin,
-    image::Image,
+    image::Texture,
     input::InputResource,
     lighting2d::PointLight2D,
     lighting3d::PointLight3D,
@@ -60,7 +60,7 @@ fn main() {
     existing_public_symbol::<ComputeShaderRegistry>();
     existing_public_symbol::<GraphViewUi>();
     existing_public_symbol::<HttpPlugin>();
-    existing_public_symbol::<Image>();
+    existing_public_symbol::<Texture>();
     existing_public_symbol::<InputResource>();
     existing_public_symbol::<PointLight2D>();
     existing_public_symbol::<PointLight3D>();

@@ -18,7 +18,7 @@ fn tile_with_zero_splatmaps_round_trips() {
 #[test]
 fn r32_float_heightmap_round_trips() {
     let resolution = 4;
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::ZERO,
         heightmap: vec![0xab; (resolution * resolution * 4) as usize],
         heightmap_mips: Vec::new(),
@@ -62,24 +62,24 @@ fn trailing_bytes_are_rejected() {
 
 #[test]
 fn loader_advertises_terrain_tile_extension() {
-    assert_eq!(TerrainTileDataLoader.extensions(), &["acaciadata"]);
+    assert_eq!(TileDataLoader.extensions(), &["acaciadata"]);
 }
 
 #[test]
 fn loader_records_no_dependencies() {
     let bytes = encode_tile(&small_tile(), HeightmapFormat::R16Unorm).expect("encode tile");
     let mut context = LoadContext::new(AssetId::new());
-    let _ = TerrainTileDataLoader
+    let _ = TileDataLoader
         .load(&bytes, &mut context)
         .expect("load tile");
     assert!(context.dependencies.is_empty());
 }
 
-fn snapshot_tile(resolution: u32, heightmap: Vec<u8>) -> TerrainTileData {
+fn snapshot_tile(resolution: u32, heightmap: Vec<u8>) -> TileData {
     let heightmap_mips =
         build_heightmap_mips(&heightmap, resolution, HeightmapFormat::R16Unorm)
             .expect("build snapshot mips");
-    TerrainTileData {
+    TileData {
         coord: UVec2::new(2, 1),
         heightmap,
         heightmap_mips,
@@ -90,7 +90,7 @@ fn snapshot_tile(resolution: u32, heightmap: Vec<u8>) -> TerrainTileData {
     }
 }
 
-fn encoded_snapshot(tile: &TerrainTileData) -> Vec<u8> {
+fn encoded_snapshot(tile: &TileData) -> Vec<u8> {
     let bytes = encode_tile(tile, HeightmapFormat::R16Unorm).expect("encode snapshot tile");
     assert_eq!(decode_tile(&bytes).expect("decode snapshot tile"), *tile);
     bytes
@@ -231,9 +231,9 @@ fn encode_rejects_wrong_detail_length() {
 
 #[test]
 fn raw_splatmap_index_must_match_its_position() {
-    let mut raw = RawTerrainTileData::from(small_tile());
+    let mut raw = RawTileData::from(small_tile());
     raw.splatmaps[0].index = 1;
-    let error = TerrainTileData::try_from(raw).expect_err("position mismatch must fail");
+    let error = TileData::try_from(raw).expect_err("position mismatch must fail");
     assert!(matches!(
         error,
         TileBlobError::SplatmapIndexMismatch {
@@ -245,38 +245,38 @@ fn raw_splatmap_index_must_match_its_position() {
 
 #[test]
 fn every_raw_payload_resolution_is_bounded() {
-    let mut heightmap = RawTerrainTileData::from(small_tile());
+    let mut heightmap = RawTileData::from(small_tile());
     heightmap.heightmap_resolution = MAX_RESOLUTION + 1;
-    let mut mips = RawTerrainTileData::from(small_tile());
+    let mut mips = RawTileData::from(small_tile());
     mips.heightmap_mips_resolution = MAX_RESOLUTION + 1;
-    let mut splatmap = RawTerrainTileData::from(small_tile());
+    let mut splatmap = RawTileData::from(small_tile());
     splatmap.splatmaps[0].resolution = MAX_RESOLUTION + 1;
-    let mut detail = RawTerrainTileData::from(small_tile());
+    let mut detail = RawTileData::from(small_tile());
     detail.detail_density_resolution = MAX_RESOLUTION + 1;
-    let mut normal = RawTerrainTileData::from(small_tile());
+    let mut normal = RawTileData::from(small_tile());
     normal.normal_map_resolution = MAX_RESOLUTION + 1;
 
     for raw in [heightmap, mips, splatmap, detail, normal] {
-        let error = TerrainTileData::try_from(raw).expect_err("resolution cap must be enforced");
+        let error = TileData::try_from(raw).expect_err("resolution cap must be enforced");
         assert!(matches!(error, TileBlobError::InvalidResolution { .. }));
     }
 }
 
 #[test]
 fn every_raw_payload_resolution_must_match_heightmap() {
-    let mut mips = RawTerrainTileData::from(small_tile());
+    let mut mips = RawTileData::from(small_tile());
     mips.heightmap_mips_resolution = 4;
-    let mut splatmap = RawTerrainTileData::from(small_tile());
+    let mut splatmap = RawTileData::from(small_tile());
     splatmap.splatmaps[0].resolution = 4;
-    let mut hole_mask = RawTerrainTileData::from(small_tile());
+    let mut hole_mask = RawTileData::from(small_tile());
     hole_mask.hole_mask = HoleMask::new(4);
-    let mut detail = RawTerrainTileData::from(small_tile());
+    let mut detail = RawTileData::from(small_tile());
     detail.detail_density_resolution = 4;
-    let mut normal = RawTerrainTileData::from(small_tile());
+    let mut normal = RawTileData::from(small_tile());
     normal.normal_map_resolution = 4;
 
     for raw in [mips, splatmap, hole_mask, detail, normal] {
-        let error = TerrainTileData::try_from(raw).expect_err("resolution match must be enforced");
+        let error = TileData::try_from(raw).expect_err("resolution match must be enforced");
         assert!(matches!(
             error,
             TileBlobError::ResolutionMismatch {

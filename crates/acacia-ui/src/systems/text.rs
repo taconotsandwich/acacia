@@ -1,6 +1,6 @@
 use acacia_core::Asset;
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
+use acacia_loader::{AssetServer, Bytes, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey, ShapedText};
 
@@ -26,7 +26,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
                 font_assets
                     .handles
                     .entry(asset_id)
-                    .or_insert_with(|| server.load::<BinaryAsset>(asset_id));
+                    .or_insert_with(|| server.load::<Bytes>(asset_id));
             }
             font_assets.catalog_scanned = true;
         }
@@ -68,7 +68,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 }
 
 fn is_font_entry(entry: &CatalogEntry) -> bool {
-    entry.type_name == BinaryAsset::TYPE_NAME
+    entry.type_name == Bytes::TYPE_NAME
         && entry
             .keys
             .iter()

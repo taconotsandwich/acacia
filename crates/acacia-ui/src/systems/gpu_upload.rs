@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::AssetServer;
 use acacia_ui_paint::{
     BatchKind, NineSliceSource, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
@@ -432,7 +432,7 @@ fn resolve_referenced_ui_images_into(
                 continue;
             }
         }
-        let Ok(handle) = asset_server.load_key::<Image>(key) else {
+        let Ok(handle) = asset_server.load_key::<Texture>(key) else {
             continue;
         };
         let Some(image) = handle.get() else {
@@ -448,7 +448,7 @@ fn resolve_referenced_ui_images_into(
     Ok(())
 }
 
-pub(super) fn ordinary_image_resolution(image: &Image) -> ResolvedUiImage {
+pub(super) fn ordinary_image_resolution(image: &Texture) -> ResolvedUiImage {
     ResolvedUiImage {
         uv_min: [0.0, 0.0],
         uv_max: [1.0, 1.0],

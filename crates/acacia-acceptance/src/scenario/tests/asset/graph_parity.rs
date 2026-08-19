@@ -20,8 +20,8 @@ fn scenario_owned_sync_and_async_asset_graphs_have_exact_completion_parity() {
         let root = adapter.installation().filesystem_root().to_owned();
         fixture.configure(&mut adapter.server_mut().unwrap(), &root);
         let server = adapter.server().unwrap();
-        let parent = server
-            .load_from_bytes::<acacia_loader::TextAsset>(fixture.parent, &fixture.parent_bytes);
+        let parent =
+            server.load_from_bytes::<acacia_loader::Text>(fixture.parent, &fixture.parent_bytes);
         wait_for_graph(&server, &parent, &fixture.nodes);
         observe_graph(&server, &fixture.nodes)
     };
@@ -31,7 +31,7 @@ fn scenario_owned_sync_and_async_asset_graphs_have_exact_completion_parity() {
         let root = adapter.installation().filesystem_root().to_owned();
         fixture.configure(&mut adapter.server_mut().unwrap(), &root);
         let server = adapter.server().unwrap();
-        let parent = server.load::<acacia_loader::TextAsset>(fixture.parent);
+        let parent = server.load::<acacia_loader::Text>(fixture.parent);
         wait_for_graph(&server, &parent, &fixture.nodes);
         observe_graph(&server, &fixture.nodes)
     };

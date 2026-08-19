@@ -244,7 +244,7 @@ mod tests {
     fn empty_package_registry_no_op() {
         let mut project_reg = AssetRegistry::new();
         project_reg
-            .register_authored_source("assets/existing", "BinaryAsset")
+            .register_authored_source("assets/existing", "Bytes")
             .unwrap();
 
         let pkg_reg = AssetRegistry::new();

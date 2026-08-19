@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
@@ -285,7 +285,7 @@ fn parse_alpha_mode(s: &str) -> Result<AlphaMode, AssetError> {
 fn parse_texture_handle(
     value: Option<&str>,
     ctx: &mut LoadContext,
-) -> Result<Option<Handle<Image>>, AssetError> {
+) -> Result<Option<Handle<Texture>>, AssetError> {
     let id = parse_texture_asset_id(value)?;
     Ok(texture_handle_from_id(id, ctx))
 }
@@ -300,10 +300,10 @@ fn parse_texture_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetE
         .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))
 }
 
-fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Image>> {
+fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Texture>> {
     id.map(|id| {
         ctx.add_dependency(id);
-        Handle::<Image>::new(id)
+        Handle::<Texture>::new(id)
     })
 }
 

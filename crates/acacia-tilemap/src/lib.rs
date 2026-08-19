@@ -107,11 +107,11 @@ pub use tilemap::{
 #[cfg(feature = "physics-2d")]
 pub use tilemap::{TilemapCollisionChunk, TILEMAP_COLLISION_CHUNK_SIZE};
 pub use tilemap_animation::{
-    tilemap_animator_tick_system, TilemapAnimationClip, TilemapAnimationClipError,
-    TilemapAnimationFrame, TilemapAnimator,
+    tilemap_animator_tick_system, AnimationClip, AnimationClipError, TilemapAnimationFrame,
+    TilemapAnimator,
 };
 pub use tilemap_animation_loader::{
-    StoredTilemapAnimationClip, StoredTilemapAnimationFrame, TilemapAnimationClipLoader,
+    AnimationClipLoader, StoredAnimationClip, StoredTilemapAnimationFrame,
 };
 pub use tilemap_animation_serde::register_tilemap_animator_descriptor;
 pub use tilemap_serde::register_tilemap_descriptor;

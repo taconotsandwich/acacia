@@ -349,7 +349,7 @@ fn project_assets_report_import_lifecycle_state() {
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "TextAsset".to_string(),
+                type_name: "Text".to_string(),
                 object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             }],

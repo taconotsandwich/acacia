@@ -67,7 +67,7 @@ pub struct TerrainEditSnapshot {
 /// Cropped bytes for one splatmap chunk inside an undo region.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SplatmapSnapshot {
-    /// Index into `TerrainTileData::splatmaps`.
+    /// Index into `TileData::splatmaps`.
     pub chunk_index: usize,
     /// `region.width * region.height * 4` bytes (RGBA8).
     pub bytes: Vec<u8>,
@@ -308,7 +308,7 @@ impl Default for UndoStack {
 /// Returns the cropped bytes. Texels outside the source bounds are
 /// zero-filled — the loader validates resolution so this should not
 /// happen at runtime, but the function stays defensive for hand-built
-/// `TerrainTileData`.
+/// `TileData`.
 pub fn crop_heightmap(
     heightmap: &[u8],
     resolution: u32,
@@ -452,7 +452,7 @@ pub fn crop_splatmap(splatmap: &[u8], resolution: u32, region: TexelRect) -> Vec
 /// [`crate::query::TileSampleData`]'s field shape so callers can
 /// pipe the result straight into the sampler.
 pub fn tile_sample_data<'a>(
-    tile: &'a crate::data::TerrainTileData,
+    tile: &'a crate::data::TileData,
     format: crate::data::HeightmapFormat,
     resolution: u32,
 ) -> TileSampleData<'a> {

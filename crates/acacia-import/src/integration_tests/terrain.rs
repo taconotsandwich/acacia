@@ -131,7 +131,7 @@ fn terrain_asset_kind_bakes_the_configured_tile() {
         .iter()
         .find(|artifact| artifact.subasset.is_none())
         .expect("primary terrain output");
-    assert_eq!(output.type_name, "TerrainTileData");
+    assert_eq!(output.type_name, "TileData");
 }
 
 #[test]

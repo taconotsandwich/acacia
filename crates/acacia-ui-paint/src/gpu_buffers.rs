@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 
 use acacia_ecs::Resource;
-use acacia_image::{Image, ImageFormat};
+use acacia_image::{ImageFormat, Texture};
 
 use crate::instance::{UiRectInstance, UiShadowInstance, UiTextInstance};
 use crate::pipeline::UiPipelineRes;

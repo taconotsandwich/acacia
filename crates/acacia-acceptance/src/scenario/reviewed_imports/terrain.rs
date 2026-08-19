@@ -463,7 +463,7 @@ fn record_projection(project: &Path) -> Result<RecordProjection, String> {
 fn decoded_primary_tile(
     project: &Path,
     asset_id: AssetId,
-) -> Result<acacia_terrain::TerrainTileData, String> {
+) -> Result<acacia_terrain::TileData, String> {
     let store = ProjectImportStore::open(project)
         .map_err(|error| format!("open terrain output store: {error}"))?;
     let bytes = store
@@ -581,7 +581,7 @@ fn validate_single_tile(outcome: &ImportOutcome) -> Result<(), String> {
     };
     if artifact.asset_id != outcome.asset_id
         || artifact.subasset.is_some()
-        || artifact.type_name != "TerrainTileData"
+        || artifact.type_name != "TileData"
         || !artifact.dependencies.is_empty()
     {
         return Err(format!(

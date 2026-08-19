@@ -443,13 +443,13 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
     let mut catalog = acacia_loader::DevelopmentCatalog::new();
     catalog.register(
         first_font,
-        "BinaryAsset",
+        "Bytes",
         ".acacia-cache/font.bin",
         Some("assets/fonts/first.ttf"),
     );
     catalog.register(
         non_font,
-        "BinaryAsset",
+        "Bytes",
         ".acacia-cache/not-font.bin",
         Some("assets/data/not-font.bin"),
     );
@@ -483,7 +483,7 @@ fn font_asset_sync_discovers_catalog_fonts_once() {
         let mut later_catalog = acacia_loader::DevelopmentCatalog::new();
         later_catalog.register(
             second_font,
-            "BinaryAsset",
+            "Bytes",
             ".acacia-cache/second-font.bin",
             Some("assets/fonts/second.otf"),
         );

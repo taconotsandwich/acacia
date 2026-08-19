@@ -10,7 +10,7 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -82,7 +82,7 @@ fn test_evaluate_single_entity_autoloads_catalog_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 8.0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -228,7 +228,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     let mut layout = ParameterLayout::default();
     layout.trigger_names.insert("jump".into(), 0);
 
-    let graph_with_trigger = CompiledAnimationGraph {
+    let graph_with_trigger = AnimationGraph {
         parameter_layout: layout.clone(),
         ..graph
     };
@@ -308,7 +308,7 @@ fn test_evaluate_single_entity_no_output_node() {
     let skeleton = make_test_skeleton(2);
 
     // Graph with no Output node.
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![GraphNode::SampleClip {
             clip_id: AssetId::NIL,
             cursor_offset: 0,
@@ -367,7 +367,7 @@ fn test_animation_evaluate_resolves_loaded_graph_from_asset_server() {
             graph: graph.clone(),
         });
         add_test_graph_catalog(server, graph_id);
-        let handle = server.load_from_bytes::<CompiledAnimationGraph>(graph_id, b"graph");
+        let handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(handle.state(), HandleState::Loaded);
     }
 

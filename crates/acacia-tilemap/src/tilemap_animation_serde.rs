@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_render2d::serde_helpers::field_error;
 
-use crate::{TilemapAnimationClip, TilemapAnimator};
+use crate::{AnimationClip, TilemapAnimator};
 
 const SCHEMA_NAME: &str = "TilemapAnimator";
 const DESCRIPTOR_KEY: &str = "acacia.render2d.TilemapAnimator";
@@ -49,8 +49,8 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
         let speed = required_speed(table)?;
         let autoplay = required_bool(table, "Autoplay")?;
         let clip = match world.get_resource::<acacia_loader::AssetServer>() {
-            Some(server) if clip_id != AssetId::NIL => server.load::<TilemapAnimationClip>(clip_id),
-            _ => Handle::<TilemapAnimationClip>::new(clip_id),
+            Some(server) if clip_id != AssetId::NIL => server.load::<AnimationClip>(clip_id),
+            _ => Handle::<AnimationClip>::new(clip_id),
         };
         let mut animator = TilemapAnimator::new(clip);
         animator.set_speed(speed);

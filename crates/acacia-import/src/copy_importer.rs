@@ -51,9 +51,9 @@ impl Importer for CopyImporter {
             .to_ascii_lowercase();
         let type_name = match extension.as_str() {
             "txt" | "json" | "toml" | "yaml" => {
-                <acacia_loader::TextAsset as acacia_core::Asset>::TYPE_NAME.to_string()
+                <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME.to_string()
             }
-            _ => <acacia_loader::BinaryAsset as acacia_core::Asset>::TYPE_NAME.to_string(),
+            _ => <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME.to_string(),
         };
         Ok(ImportResult::single(
             ctx.asset_id(),
@@ -96,10 +96,10 @@ mod tests {
         let asset_dir = temp();
         let cache_dir = temp();
         for (file_name, expected_type) in [
-            ("notes.txt", "TextAsset"),
-            ("config.json", "TextAsset"),
-            ("CONFIG.JSON", "TextAsset"),
-            ("font.woff2", "BinaryAsset"),
+            ("notes.txt", "Text"),
+            ("config.json", "Text"),
+            ("CONFIG.JSON", "Text"),
+            ("font.woff2", "Bytes"),
         ] {
             let source = asset_dir.join(file_name);
             fs::write(&source, b"payload").expect("write source");

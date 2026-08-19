@@ -41,10 +41,10 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
         "acacia" => "Node",
         "acaciadata" => "Data",
         "cs" => "Script",
-        "txt" | "json" | "toml" | "yaml" => "TextAsset",
+        "txt" | "json" | "toml" | "yaml" => "Text",
         "html" => "UIDocument",
         "css" => "CSS",
-        _ => "BinaryAsset",
+        _ => "Bytes",
     }
 }
 
@@ -82,8 +82,8 @@ mod tests {
         assert_eq!(asset_type_for_path("assets/hero.png"), "Texture");
         assert_eq!(asset_type_for_path("assets/config.acaciadata"), "Data");
         assert_eq!(asset_type_for_path("assets/scripts/Player.cs"), "Script");
-        assert_eq!(asset_type_for_path("assets/readme.txt"), "TextAsset");
+        assert_eq!(asset_type_for_path("assets/readme.txt"), "Text");
         assert_eq!(asset_type_for_path("assets/ui/hud.html"), "UIDocument");
-        assert_eq!(asset_type_for_path("assets/data.unknown"), "BinaryAsset");
+        assert_eq!(asset_type_for_path("assets/data.unknown"), "Bytes");
     }
 }

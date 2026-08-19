@@ -2,7 +2,7 @@ use acacia_app::Plugin;
 use acacia_ecs::{Command, Commands, Phase, Res, ResMut, Resource, World};
 
 use crate::eviction::{AssetMemoryConfig, MemoryPressureEvent};
-use crate::loader::{BinaryAssetLoader, TextAssetLoader};
+use crate::loader::{BytesLoader, TextLoader};
 use crate::server::{AssetEvent, AssetServer};
 
 /// Core asset loading plugin. Inserts the `AssetServer` resource and
@@ -38,8 +38,8 @@ impl Plugin for AssetLoaderPlugin {
         }
         {
             let server = app.world.resource_mut::<AssetServer>();
-            server.register_loader(BinaryAssetLoader);
-            server.register_loader(TextAssetLoader);
+            server.register_loader(BytesLoader);
+            server.register_loader(TextLoader);
         }
         app.add_event::<AssetEvent>();
         app.add_event::<MemoryPressureEvent>();
@@ -130,7 +130,7 @@ mod tests {
     use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
     use crate::error::AssetError;
     use crate::handle::HandleState;
-    use crate::loader::{AssetLoader, LoadContext, TextAsset as RuntimeTextAsset};
+    use crate::loader::{AssetLoader, LoadContext, Text as RuntimeTextAsset};
     use crate::provider::PackedMemoryProvider;
 
     struct TextAsset {
@@ -192,7 +192,7 @@ mod tests {
         let handle = app
             .world
             .resource::<AssetServer>()
-            .load_from_bytes::<crate::loader::BinaryAsset>(AssetId::new(), b"packed bytes");
+            .load_from_bytes::<crate::loader::Bytes>(AssetId::new(), b"packed bytes");
 
         assert_eq!(handle.state(), HandleState::Loaded);
         assert_eq!(handle.get().unwrap().bytes, b"packed bytes");
@@ -216,7 +216,7 @@ mod tests {
         };
         let entry = CatalogEntry {
             asset_id,
-            type_name: "TextAsset".to_string(),
+            type_name: "Text".to_string(),
             content_group: group.id,
             offset: record.offset,
             compressed_size: record.compressed_size,

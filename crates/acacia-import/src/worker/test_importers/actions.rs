@@ -40,7 +40,7 @@ impl Importer for MutatingInputImporter {
         fs::write(&output_path, bytes)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "Bytes",
             output_path,
             Vec::new(),
         ))
@@ -104,7 +104,7 @@ impl Importer for SkipRaceImporter {
         fs::write(&output_path, fs::read(request.source_path())?)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "Bytes",
             output_path,
             Vec::new(),
         ))
@@ -141,7 +141,7 @@ impl Importer for CrossTargetOutputImporter {
         fs::write(&output_path, b"outside savepoint")?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "Bytes",
             output_path.to_string_lossy().to_string(),
             Vec::new(),
         ))
@@ -202,7 +202,7 @@ impl Importer for HandoverImporter {
         fs::write(&output_path, self.payload)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "Bytes",
             output_path,
             Vec::new(),
         ))

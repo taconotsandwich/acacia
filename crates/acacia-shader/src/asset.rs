@@ -36,7 +36,7 @@ impl ComputeShaderMetadata {
         uniform_buffers: Vec<ComputeUniformLayout>,
         textures: Vec<ComputeTextureLayout>,
         uniform_size: usize,
-    ) -> Result<Self, ShaderAssetCodecError> {
+    ) -> Result<Self, ShaderCodecError> {
         validate_metadata(
             &kernels,
             &uniforms,
@@ -81,13 +81,13 @@ impl ComputeShaderMetadata {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ShaderAsset {
+pub struct Shader {
     key: VariantKey,
     #[cfg(feature = "compute")]
     compute: Option<ComputeShaderMetadata>,
 }
 
-impl ShaderAsset {
+impl Shader {
     pub fn new(key: VariantKey) -> Self {
         Self {
             key,
@@ -136,27 +136,27 @@ impl ShaderAsset {
     }
 
     #[cfg(any(feature = "authoring", test))]
-    pub fn encode(&self) -> Result<Vec<u8>, ShaderAssetCodecError> {
+    pub fn encode(&self) -> Result<Vec<u8>, ShaderCodecError> {
         codec::encode(self)
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<Self, ShaderAssetCodecError> {
+    pub fn decode(bytes: &[u8]) -> Result<Self, ShaderCodecError> {
         codec::decode(bytes)
     }
 }
 
-impl Resource for ShaderAsset {}
-impl Asset for ShaderAsset {
+impl Resource for Shader {}
+impl Asset for Shader {
     const TYPE_NAME: &'static str = "Shader";
 }
 
-pub struct ShaderAssetLoader;
+pub struct ShaderLoader;
 
-impl AssetLoader for ShaderAssetLoader {
-    type Asset = ShaderAsset;
+impl AssetLoader for ShaderLoader {
+    type Asset = Shader;
 
-    fn load(&self, bytes: &[u8], _context: &mut LoadContext) -> Result<ShaderAsset, AssetError> {
-        ShaderAsset::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
+    fn load(&self, bytes: &[u8], _context: &mut LoadContext) -> Result<Shader, AssetError> {
+        Shader::decode(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
     }
 
     fn extensions(&self) -> &[&str] {
@@ -166,11 +166,11 @@ impl AssetLoader for ShaderAssetLoader {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid baked shader asset: {reason}")]
-pub struct ShaderAssetCodecError {
+pub struct ShaderCodecError {
     reason: String,
 }
 
-impl ShaderAssetCodecError {
+impl ShaderCodecError {
     pub(crate) fn new(reason: impl Into<String>) -> Self {
         Self {
             reason: reason.into(),
@@ -187,9 +187,9 @@ fn validate_metadata(
     uniform_buffers: &[ComputeUniformLayout],
     textures: &[ComputeTextureLayout],
     uniform_size: usize,
-) -> Result<(), ShaderAssetCodecError> {
+) -> Result<(), ShaderCodecError> {
     if kernels.is_empty() {
-        return Err(ShaderAssetCodecError::new(
+        return Err(ShaderCodecError::new(
             "compute metadata contains no kernels",
         ));
     }
@@ -199,7 +199,7 @@ fn validate_metadata(
             || kernel.workgroup_size.contains(&0)
             || !kernel_names.insert(&kernel.name)
         {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "compute metadata contains an invalid kernel",
             ));
         }
@@ -218,7 +218,7 @@ fn validate_metadata(
         .chain(textures.iter().map(|value| (&value.name, value.binding)))
     {
         if name.is_empty() || !names.insert(name) || !bindings.insert(binding) {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "compute metadata contains an invalid or duplicate binding",
             ));
         }
@@ -230,14 +230,14 @@ fn validate_metadata(
             .iter()
             .any(|binding| !bindings.contains(binding) || !active.insert(*binding))
         {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "compute kernel references an invalid binding",
             ));
         }
     }
 
     if !uniform_buffers.is_empty() && uniform_size == 0 {
-        return Err(ShaderAssetCodecError::new(
+        return Err(ShaderCodecError::new(
             "compute uniform buffer has zero size",
         ));
     }
@@ -250,7 +250,7 @@ fn validate_metadata(
                 .checked_add(uniform.size)
                 .is_some_and(|end| end <= uniform_size);
         if uniform.name.is_empty() || !valid_range || !uniform_names.insert(&uniform.name) {
-            return Err(ShaderAssetCodecError::new(
+            return Err(ShaderCodecError::new(
                 "compute metadata contains an invalid uniform field",
             ));
         }
@@ -259,7 +259,7 @@ fn validate_metadata(
     uniform_ranges.sort_by_key(|range| range.0);
     for pair in uniform_ranges.windows(2) {
         if pair[0].1 > pair[1].0 {
-            return Err(ShaderAssetCodecError::new(format!(
+            return Err(ShaderCodecError::new(format!(
                 "compute uniform fields '{}' and '{}' overlap",
                 pair[0].2, pair[1].2
             )));
@@ -274,15 +274,15 @@ mod tests {
 
     use super::*;
 
-    fn fixture() -> ShaderAsset {
+    fn fixture() -> Shader {
         let key = VariantKey::new("project://shader", BTreeSet::new());
         #[cfg(not(feature = "compute"))]
         {
-            ShaderAsset::new(key)
+            Shader::new(key)
         }
         #[cfg(feature = "compute")]
         {
-            ShaderAsset::with_compute(
+            Shader::with_compute(
                 key,
                 ComputeShaderMetadata::new(
                     vec![ComputeKernelDescriptor {
@@ -308,15 +308,12 @@ mod tests {
     #[test]
     fn baked_shader_asset_round_trips() {
         let asset = fixture();
-        assert_eq!(
-            ShaderAsset::decode(&asset.encode().unwrap()).unwrap(),
-            asset
-        );
+        assert_eq!(Shader::decode(&asset.encode().unwrap()).unwrap(), asset);
     }
 
     #[test]
     fn raw_wgsl_is_not_a_baked_shader_asset() {
-        assert!(ShaderAsset::decode(b"@compute fn main() {}").is_err());
+        assert!(Shader::decode(b"@compute fn main() {}").is_err());
     }
 
     #[cfg(not(feature = "compute"))]
@@ -324,7 +321,7 @@ mod tests {
     fn base_decoder_rejects_compute_metadata() {
         let mut encoded = fixture().encode().unwrap();
         *encoded.last_mut().unwrap() = 1;
-        let error = ShaderAsset::decode(&encoded).unwrap_err();
+        let error = Shader::decode(&encoded).unwrap_err();
         assert!(error.to_string().contains("compute capability"));
     }
 

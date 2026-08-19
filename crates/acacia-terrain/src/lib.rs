@@ -5,14 +5,14 @@
 //!
 //! - [`HoleMask`]: packed bit-array of per-vertex hole flags
 //! - [`TerrainLayer`]: material layer description used by the splatmap blend
-//! - [`TerrainData`], [`TerrainTileData`], [`HeightmapFormat`]: pure data
+//! - [`TerrainData`], [`TileData`], [`HeightmapFormat`]: pure data
 //!   model for terrain assets and per-tile binary payloads
 //! - [`Terrain3D`]: root ECS component referencing a [`TerrainData`] asset
 //! - [`StreamingConfig`], [`TileState`]: streaming inputs and the per-tile
 //!   lifecycle enum (state machine wiring lands with the streaming slice)
 //! - [`TerrainDirectoryLoader`]: loader for the sole v1
 //!   `*.acaciadata/terrain.toml` descriptor
-//! - [`TerrainTileDataLoader`]: binary loader producing [`TerrainTileData`]
+//! - [`TileDataLoader`]: binary loader producing [`TileData`]
 //!   from the shared typed payload envelope
 //! - [`StoredTerrainData`], [`StoredTerrainLayer`]: TOML descriptor types
 //!   the loader deserialises before resolving handles
@@ -117,7 +117,7 @@ pub use components::{
     StreamingConfig, Terrain3D, TerrainStreamingSource, TerrainTile, TexelRect, TileState,
 };
 #[cfg(feature = "runtime")]
-pub use data::{HeightmapFormat, TerrainData, TerrainTileData};
+pub use data::{HeightmapFormat, TerrainData, TileData};
 #[cfg(feature = "runtime-render")]
 pub use debug::{TerrainDebugSettings, TerrainRenderSettings};
 #[cfg(feature = "runtime-render")]
@@ -179,7 +179,7 @@ pub use streaming::{
     TileTransition,
 };
 #[cfg(feature = "runtime")]
-pub use tile_loader::{TerrainTileDataLoader, TileBlobError};
+pub use tile_loader::{TileBlobError, TileDataLoader};
 #[cfg(feature = "runtime-render")]
 pub use upload::{
     heightmap_mip_levels_for, splatmap_layer_index, upload_tile_heightmap,

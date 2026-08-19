@@ -92,12 +92,12 @@ pub fn sync_referenced_material_assets(
 
 fn canonical_image_handle(
     server: &AssetServer,
-    handle: &acacia_loader::Handle<acacia_image::Image>,
-) -> acacia_loader::Handle<acacia_image::Image> {
+    handle: &acacia_loader::Handle<acacia_image::Texture>,
+) -> acacia_loader::Handle<acacia_image::Texture> {
     let id = handle.id();
     server
-        .get_handle::<acacia_image::Image>(id)
-        .unwrap_or_else(|| server.load::<acacia_image::Image>(id))
+        .get_handle::<acacia_image::Texture>(id)
+        .unwrap_or_else(|| server.load::<acacia_image::Texture>(id))
 }
 
 fn bind_unlit_material_dependencies(server: &AssetServer, material: &mut UnlitMaterial) {

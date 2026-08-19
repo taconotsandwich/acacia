@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_graph_view::{GraphView, GraphViewAsset};
+use acacia_graph_view::{GraphView, GraphViewer};
 use acacia_loader::{Handle, HandleState};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::GraphViewUi;
 
-const COMPONENT_NAME: &str = "GraphView";
+const COMPONENT_NAME: &str = "GraphViewer";
 
 /// Register the authored-scene attachment for an immutable gameplay graph.
 ///
@@ -22,7 +22,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
 
     #[cfg(any(feature = "authoring", test))]
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
-        let Some(graph) = world.get_component::<GraphView>(entity) else {
+        let Some(graph) = world.get_component::<GraphViewer>(entity) else {
             return Ok(None);
         };
         let interactive = world
@@ -57,12 +57,12 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             .unwrap_or(true);
         let handle = world
             .get_resource::<acacia_loader::AssetServer>()
-            .map(|server| server.load::<GraphViewAsset>(asset))
+            .map(|server| server.load::<GraphView>(asset))
             .filter(|handle| handle.state() != HandleState::Missing)
             .unwrap_or_else(|| Handle::new(asset));
         let mut surface = GraphViewUi::new();
         surface.set_interactive(interactive);
-        world.add_component(entity, GraphView::new(handle));
+        world.add_component(entity, GraphViewer::new(handle));
         world.add_component(entity, surface);
         Ok(())
     });
@@ -82,9 +82,9 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
     });
 
     let mut component_descriptor = desc::component_descriptor!(
-        desc::DescriptorKey::new("acacia.graph.GraphView").expect("static descriptor key"),
+        desc::DescriptorKey::new("acacia.graph.GraphViewer").expect("static descriptor key"),
         COMPONENT_NAME,
-        "Graph View",
+        "Graph Viewer",
         desc::ComponentCategory::Ui,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Any,
@@ -105,7 +105,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
     let descriptor = NodeComponentDescriptor::with_component_descriptor(
         COMPONENT_NAME,
         component_descriptor,
-        ComponentTypeId::of::<GraphView>(),
+        ComponentTypeId::of::<GraphViewer>(),
         deserialize_fn,
         vec!["UICanvas"],
     );

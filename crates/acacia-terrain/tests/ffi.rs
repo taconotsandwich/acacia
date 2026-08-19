@@ -23,7 +23,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode};
 use acacia_terrain::ffi::*;
 use acacia_terrain::{
     write_heights_region, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
-    TerrainGpuReleaseQueue, TerrainTile, TerrainTileData, TexelRect, TileState, MAX_LAYERS,
+    TerrainGpuReleaseQueue, TerrainTile, TexelRect, TileData, TileState, MAX_LAYERS,
 };
 use glam::UVec2;
 
@@ -52,7 +52,7 @@ fn flat_terrain_data() -> TerrainData {
     }
 }
 
-fn flat_tile() -> TerrainTileData {
+fn flat_tile() -> TileData {
     // 4x4 R16Unorm heightmap, all texels = 32_768 = 0x8000 ->
     // normalised value 0.5 -> world height ~ 50.0 (midpoint of
     // height_range = (0, 100)).
@@ -60,7 +60,7 @@ fn flat_tile() -> TerrainTileData {
     for _ in 0..16 {
         bytes.extend_from_slice(&0x8000u16.to_le_bytes());
     }
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -103,7 +103,7 @@ fn spawn_terrain(world: &mut World) -> Entity {
 
 fn spawn_active_tile(world: &mut World, parent: Entity) {
     let child = world.spawn();
-    let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+    let tile_handle = Handle::<TileData>::new(AssetId::new());
     tile_handle.set_loading();
     tile_handle.set_loaded(flat_tile());
     world.add_component(
