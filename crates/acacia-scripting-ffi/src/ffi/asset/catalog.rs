@@ -30,40 +30,67 @@ use super::{asset_id_from_ptr, copy_utf8};
 const FFI_CATALOG_NOT_FOUND: i32 = -1;
 const FFI_ERROR_I32: i32 = i32::MIN;
 
-pub(super) fn catalog_type_matches_request(
-    catalog_type: &str,
-    requested_type: &str,
-) -> Option<bool> {
+/// Every asset type name the managed side may ask for.
+///
+/// Ungated on purpose: a request name is recognised in every build, whether or
+/// not the package that could satisfy it is compiled in.
+const REQUESTED_TYPE_NAMES: &[&str] = &[
+    "BinaryAsset",
+    "TextAsset",
+    "Mesh",
+    "Texture",
+    "Material",
+    "ComputeShader",
+    "AudioClip",
+    "VideoClip",
+    "AnimationClip3D",
+    "Montage",
+    "TextureAtlas",
+    "Sprite",
+    "AnimationClip2D",
+];
+
+/// Whether the managed side is allowed to ask for this type name at all.
+pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
+    REQUESTED_TYPE_NAMES.contains(&requested_type)
+}
+
+/// Whether a catalog type name satisfies a requested type name.
+///
+/// A request the current build cannot satisfy - either an unrecognised name or
+/// a package that is compiled out - answers `false`: no catalog entry in this
+/// build can be a material when there is no material package.
+pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
     match requested_type {
-        "BinaryAsset" => Some(catalog_type == Bytes::TYPE_NAME),
-        "TextAsset" => Some(catalog_type == Text::TYPE_NAME),
+        "BinaryAsset" => catalog_type == Bytes::TYPE_NAME,
+        "TextAsset" => catalog_type == Text::TYPE_NAME,
         #[cfg(feature = "acacia-rendering3d")]
-        "Mesh" => Some(catalog_type == Mesh::TYPE_NAME),
+        "Mesh" => catalog_type == Mesh::TYPE_NAME,
         #[cfg(feature = "acacia-rendering")]
-        "Texture" => Some(catalog_type == Texture::TYPE_NAME),
+        "Texture" => catalog_type == Texture::TYPE_NAME,
         #[cfg(feature = "acacia-rendering3d")]
-        "Material" => Some(
+        "Material" => {
             catalog_type == UnlitMaterial::TYPE_NAME
                 || catalog_type == PbrMaterial::TYPE_NAME
-                || catalog_type == StylizedMaterial::TYPE_NAME,
-        ),
+                || catalog_type == StylizedMaterial::TYPE_NAME
+        }
         #[cfg(feature = "acacia-compute")]
-        "ComputeShader" => Some(catalog_type == Shader::TYPE_NAME),
+        "ComputeShader" => catalog_type == Shader::TYPE_NAME,
         #[cfg(feature = "acacia-audio")]
-        "AudioClip" => Some(catalog_type == AudioClip::TYPE_NAME),
+        "AudioClip" => catalog_type == AudioClip::TYPE_NAME,
         #[cfg(feature = "acacia-video")]
-        "VideoClip" => Some(catalog_type == VideoClip::TYPE_NAME),
+        "VideoClip" => catalog_type == VideoClip::TYPE_NAME,
         #[cfg(feature = "acacia-animation3d")]
-        "AnimationClip3D" => Some(catalog_type == AnimationClip3D::TYPE_NAME),
+        "AnimationClip3D" => catalog_type == AnimationClip3D::TYPE_NAME,
         #[cfg(feature = "acacia-animation3d")]
-        "Montage" => Some(catalog_type == Montage::TYPE_NAME),
+        "Montage" => catalog_type == Montage::TYPE_NAME,
         #[cfg(feature = "acacia-rendering2d")]
-        "TextureAtlas" => Some(catalog_type == TextureAtlas::TYPE_NAME),
+        "TextureAtlas" => catalog_type == TextureAtlas::TYPE_NAME,
         #[cfg(feature = "acacia-rendering2d")]
-        "Sprite" => Some(catalog_type == Sprite::TYPE_NAME),
+        "Sprite" => catalog_type == Sprite::TYPE_NAME,
         #[cfg(feature = "acacia-animation2d")]
-        "AnimationClip2D" => Some(catalog_type == AnimationClip2D::TYPE_NAME),
-        _ => None,
+        "AnimationClip2D" => catalog_type == AnimationClip2D::TYPE_NAME,
+        _ => false,
     }
 }
 
@@ -148,7 +175,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         set_last_error("requested asset type cannot be empty");
         return -1;
     }
-    if catalog_type_matches_request("", requested_type).is_none() {
+    if !is_known_requested_type(requested_type) {
         set_last_error(&format!("unknown requested asset type: {requested_type}"));
         return -1;
     }
@@ -163,9 +190,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
             return -1;
         };
 
-        if catalog_type_matches_request(&type_name, requested_type)
-            .expect("requested type was validated")
-        {
+        if catalog_type_matches_request(&type_name, requested_type) {
             1
         } else {
             0
