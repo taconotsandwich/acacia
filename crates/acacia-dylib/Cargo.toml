@@ -33,6 +33,10 @@ thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
 insta = { workspace = true }
+# The `hot-reload` watcher unit tests need a real directory on disk to watch.
+# They are the only users, so this stays a dev-dependency: it keeps `tempfile`
+# out of the `hot-reload` feature graph, which does ship in dev player builds.
+tempfile = { workspace = true }
 
 [[test]]
 name = "phase_gate"
