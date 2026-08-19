@@ -7,7 +7,7 @@ use acacia_scripting_core::ffi::access::{read_resource_optional, write_world as 
 use acacia_scripting_core::{FfiEntity, FfiTransform3D, StatusCode};
 
 fn loaded_node_asset(handle: u64) -> Result<acacia_node::NodeFile, String> {
-    let Some(asset) = crate::ffi::asset::asset_handles().get(&handle) else {
+    let Some(asset) = acacia_scripting_core::assets::asset_handles().get(&handle) else {
         return Err("invalid node asset handle".to_string());
     };
     let Some(typed) = asset.handle().typed::<acacia_node::NodeAsset>() else {
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn acacia_node_asset_load_ref(asset_id_ptr: *const u8) -> 
     match read_resource_optional::<AssetServer, _>(|server| {
         let handle = server.load::<acacia_node::NodeAsset>(id);
         let untyped = UntypedHandle::from_typed(&handle);
-        crate::ffi::asset::alloc_asset_handle(untyped)
+        acacia_scripting_core::assets::alloc_asset_handle(untyped)
     }) {
         Some(Some(handle)) => handle,
         Some(None) => {
@@ -72,7 +72,10 @@ pub extern "C" fn acacia_node_asset_unload(handle: u64) -> StatusCode {
         return StatusCode::InvalidArgument;
     }
 
-    crate::ffi::asset::release_asset_handle(handle)
+    match acacia_scripting_core::assets::release_asset_handle(handle) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => crate::ffi::asset::asset_status(error.into()),
+    }
 }
 
 /// Get the single reusable-node-asset root dimension.

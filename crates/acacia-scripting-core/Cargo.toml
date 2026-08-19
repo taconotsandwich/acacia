@@ -14,7 +14,12 @@ managed-data = [
     "dep:thiserror",
     "dep:uuid",
 ]
-managed = ["managed-data", "dep:acacia-loader", "dep:dashmap", "dep:tracing"]
+# The asset operations: the handle table and the safe functions over an
+# explicit `&World` that resolve, load, inspect and read assets. Reachable
+# without `managed`, because a game that scripts in Rust has no managed host to
+# reach them through.
+assets = ["dep:acacia-loader", "dep:dashmap"]
+managed = ["managed-data", "assets", "dep:tracing"]
 # The host-side script clock: the one driver that mirrors the engine frame time
 # into `TimeResource`. It needs the `App`/`Time` types, so it carries the
 # `acacia-app` edge and is opt-in - the plugin side of Rust scripting links this

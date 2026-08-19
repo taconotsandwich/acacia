@@ -9,7 +9,7 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::StatusCode;
 use acacia_shader::{Shader, ShaderVariantCache};
 
-use crate::ffi::asset::loaded_asset;
+use acacia_scripting_core::assets::loaded_asset;
 
 struct RemovedComputeGpuResources {
     world: *mut World,

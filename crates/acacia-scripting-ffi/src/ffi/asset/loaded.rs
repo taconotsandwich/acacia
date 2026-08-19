@@ -4,26 +4,34 @@ use acacia_animation3d::AnimationClip3D;
 use acacia_audio::{AudioClip, AudioClipLoadType};
 #[cfg(feature = "acacia-rendering")]
 use acacia_image::Texture;
-use acacia_loader::{Bytes, Text};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_mesh::Mesh;
+#[cfg(any(
+    feature = "acacia-animation3d",
+    feature = "acacia-audio",
+    feature = "acacia-rendering",
+    feature = "acacia-rendering3d",
+))]
+use acacia_scripting_core::assets::loaded_asset;
+use acacia_scripting_core::assets::{binary_asset, binary_asset_len, text_asset};
 use acacia_scripting_core::error_buffer::set_last_error;
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_scripting_core::StatusCode;
 
-use super::{copy_utf8, loaded_asset};
+use super::{asset_failed, copy_utf8};
 
 /// Get the byte length of a loaded `BinaryAsset`.
 #[no_mangle]
 pub extern "C" fn acacia_binary_asset_len(handle: u64) -> i32 {
-    loaded_asset::<Bytes>(handle)
-        .map(|asset| asset.bytes.len() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("handle is not a loaded BinaryAsset");
+    match binary_asset_len(handle) {
+        Ok(len) => len as i32,
+        Err(error) => {
+            asset_failed(error.into());
             -1
-        })
+        }
+    }
 }
 
 /// Copy loaded `BinaryAsset` bytes.
@@ -45,9 +53,12 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
         return -1;
     }
 
-    let Some(asset) = loaded_asset::<Bytes>(handle) else {
-        set_last_error("handle is not a loaded BinaryAsset");
-        return -1;
+    let asset = match binary_asset(handle) {
+        Ok(asset) => asset,
+        Err(error) => {
+            asset_failed(error.into());
+            return -1;
+        }
     };
 
     if out_ptr.is_null() || out_len == 0 {
@@ -72,9 +83,12 @@ pub unsafe extern "C" fn acacia_text_asset_text(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    let Some(asset) = loaded_asset::<Text>(handle) else {
-        set_last_error("handle is not a loaded TextAsset");
-        return -1;
+    let asset = match text_asset(handle) {
+        Ok(asset) => asset,
+        Err(error) => {
+            asset_failed(error.into());
+            return -1;
+        }
     };
 
     unsafe { copy_utf8(&asset.text, out_ptr, out_len) }

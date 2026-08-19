@@ -1,3 +1,5 @@
+use crate::ffi::asset::catalog::{catalog_type_matches_request, is_known_requested_type};
+
 /// Recognising a request name and being able to satisfy it are separate
 /// questions, so every managed name stays known in a build without the package
 /// that would answer it.

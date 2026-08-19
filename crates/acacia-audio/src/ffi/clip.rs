@@ -5,7 +5,7 @@ use crate::{AudioClip, AudioClipData, AudioCodec, AudioDecoder, VoiceSource};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-use acacia_scripting_core::ffi::asset_registry::loaded_asset;
+use acacia_scripting_core::assets::loaded_asset;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StreamingDecodeMode {

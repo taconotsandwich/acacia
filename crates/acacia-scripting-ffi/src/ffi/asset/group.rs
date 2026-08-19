@@ -1,28 +1,29 @@
-use std::sync::OnceLock;
-
-use dashmap::DashMap;
-
-use acacia_core::AssetId;
 use acacia_loader::catalog::GroupId;
-use acacia_loader::group_handle::GroupHandle;
-use acacia_loader::AssetServer;
+use acacia_scripting_core::assets::{
+    dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
+    group_is_complete, group_loaded_count, group_total_count, load_group, load_label,
+    preload_label, AssetOpError,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::StatusCode;
 
-static GROUP_HANDLES: OnceLock<DashMap<u64, GroupHandle>> = OnceLock::new();
+use super::{asset_op, asset_sentinel, asset_status, required_str};
 
-pub(super) fn group_handles() -> &'static DashMap<u64, GroupHandle> {
-    GROUP_HANDLES.get_or_init(DashMap::new)
+/// Answer a group question that reports its failure as -1.
+fn group_count(count: Result<usize, AssetOpError>) -> i32 {
+    match count {
+        Ok(count) => count as i32,
+        Err(error) => asset_sentinel(error.into(), -1),
+    }
 }
 
-fn group_error_at(handle: u64, index: i32) -> Option<(AssetId, String)> {
+/// Read one group error, refusing a negative index the way an out-of-range one
+/// is refused.
+fn error_at(handle: u64, index: i32) -> Result<(acacia_core::AssetId, String), AssetOpError> {
     if index < 0 {
-        return None;
+        return Err(AssetOpError::InvalidGroupErrorIndex);
     }
-
-    let group = group_handles().get(&handle)?;
-    group.errors().into_iter().nth(index as usize)
+    group_error_at(handle, index as usize)
 }
 
 /// Load all assets with a label. Returns a group handle via `out_handle`.
@@ -43,108 +44,53 @@ pub unsafe extern "C" fn acacia_asset_load_label(
         return StatusCode::InvalidArgument;
     }
 
-    let label_slice = unsafe { std::slice::from_raw_parts(label_ptr, label_len as usize) };
-    let label_str = match std::str::from_utf8(label_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("label is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    if label_str.trim().is_empty() {
-        set_last_error("label cannot be empty");
+    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
         return StatusCode::InvalidArgument;
-    }
+    };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let group = server.load_label(label_str);
-        let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
-        group_handles().insert(ffi_handle, group);
-        unsafe { *out_handle = ffi_handle };
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
+    match asset_op(|world| load_label(world, label)) {
+        Ok(handle) => {
+            unsafe { *out_handle = handle };
+            StatusCode::Ok
         }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
 /// Check if all assets in a group are loaded. Returns 1 if complete.
 #[no_mangle]
 pub extern "C" fn acacia_group_is_complete(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| if g.is_complete() { 1 } else { 0 })
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_is_complete(handle).map(usize::from))
 }
 
 /// Check if any asset in a group has failed. Returns 1 if failed.
 #[no_mangle]
 pub extern "C" fn acacia_group_has_failed(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| if g.has_failed() { 1 } else { 0 })
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_has_failed(handle).map(usize::from))
 }
 
 /// Number of assets in a group.
 #[no_mangle]
 pub extern "C" fn acacia_group_total_count(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| g.total_count() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_total_count(handle))
 }
 
 /// Number of successfully loaded assets in a group.
 #[no_mangle]
 pub extern "C" fn acacia_group_loaded_count(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| g.loaded_count() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_loaded_count(handle))
 }
 
 /// Number of failed assets in a group.
 #[no_mangle]
 pub extern "C" fn acacia_group_failed_count(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| g.failed_count() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_failed_count(handle))
 }
 
 /// Number of detailed errors currently available for a group.
 #[no_mangle]
 pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
-    group_handles()
-        .get(&handle)
-        .map(|g| g.errors().len() as i32)
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset group handle");
-            -1
-        })
+    group_count(group_error_count(handle))
 }
 
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
@@ -163,9 +109,9 @@ pub unsafe extern "C" fn acacia_group_error_id(
         return StatusCode::InvalidArgument;
     }
 
-    let Some((id, _)) = group_error_at(handle, index) else {
-        set_last_error("invalid group error index");
-        return StatusCode::InvalidArgument;
+    let (id, _) = match error_at(handle, index) {
+        Ok(error) => error,
+        Err(error) => return asset_status(error.into()),
     };
 
     unsafe {
@@ -195,9 +141,9 @@ pub unsafe extern "C" fn acacia_group_error_message(
         return -1;
     }
 
-    let Some((_, message)) = group_error_at(handle, index) else {
-        set_last_error("invalid group error index");
-        return -1;
+    let (_, message) = match error_at(handle, index) {
+        Ok(error) => error,
+        Err(error) => return asset_sentinel(error.into(), -1),
     };
 
     let bytes = message.as_bytes();
@@ -215,12 +161,9 @@ pub unsafe extern "C" fn acacia_group_error_message(
 /// Dispose a group handle, releasing all asset references.
 #[no_mangle]
 pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
-    match group_handles().remove(&handle) {
-        Some(_) => StatusCode::Ok,
-        None => {
-            set_last_error("invalid asset group handle");
-            StatusCode::InvalidArgument
-        }
+    match dispose_group(handle) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => asset_status(error.into()),
     }
 }
 
@@ -243,35 +186,16 @@ pub unsafe extern "C" fn acacia_asset_preload(
         return StatusCode::InvalidArgument;
     }
 
-    let label_slice = unsafe { std::slice::from_raw_parts(label_ptr, label_len as usize) };
-    let label_str = match std::str::from_utf8(label_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("label is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    if label_str.trim().is_empty() {
-        set_last_error("label cannot be empty");
+    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
         return StatusCode::InvalidArgument;
-    }
+    };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let group = server.preload(label_str);
-        let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
-        group_handles().insert(ffi_handle, group);
-        unsafe { *out_handle = ffi_handle };
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
+    match asset_op(|world| preload_label(world, label)) {
+        Ok(handle) => {
+            unsafe { *out_handle = handle };
+            StatusCode::Ok
         }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
@@ -291,21 +215,11 @@ pub unsafe extern "C" fn acacia_asset_load_group(
         return StatusCode::InvalidArgument;
     }
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let group = server.load_group(GroupId(group_id));
-        let ffi_handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
-        group_handles().insert(ffi_handle, group);
-        unsafe { *out_handle = ffi_handle };
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
+    match asset_op(|world| load_group(world, GroupId(group_id))) {
+        Ok(handle) => {
+            unsafe { *out_handle = handle };
+            StatusCode::Ok
         }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }

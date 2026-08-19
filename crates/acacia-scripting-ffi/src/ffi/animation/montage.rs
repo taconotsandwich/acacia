@@ -10,7 +10,7 @@ fn resolve_montage_asset(
     std::sync::Arc<acacia_animation3d::montage::Montage>,
     acacia_core::AssetId,
 )> {
-    let untyped = crate::ffi::asset::asset_handles().get(&ffi_handle)?;
+    let untyped = acacia_scripting_core::assets::asset_handles().get(&ffi_handle)?;
     let typed: acacia_loader::Handle<acacia_animation3d::montage::Montage> =
         untyped.value().handle().typed()?;
     let id = typed.id();

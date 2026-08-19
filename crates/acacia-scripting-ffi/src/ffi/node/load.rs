@@ -174,7 +174,7 @@ pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i
         None => return 0,
     };
 
-    let handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
+    let handle = acacia_scripting_core::handle_ids::alloc_handle();
     node_load_ops().insert(handle, op);
     handle
 }
