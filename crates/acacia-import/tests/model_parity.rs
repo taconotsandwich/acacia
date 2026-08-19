@@ -189,7 +189,8 @@ fn read_all_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<Vec<u8>>
 /// The base-color binding key on the single PBR material, if bound.
 fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
     let bytes = read_typed(artifacts, "acacia.material.pbr");
-    let table: acacia_binary::Table = toml::from_str(std::str::from_utf8(&bytes).unwrap()).unwrap();
+    let value = acacia_binary::binary_value::decode(&bytes).expect("decode packed material");
+    let table = value.as_table().expect("a material artifact is a table");
     table
         .contains_key("albedo_texture")
         .then(|| "albedo_texture".to_string())

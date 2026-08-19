@@ -163,10 +163,15 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             material.dependencies.contains(&texture.asset_id),
             "material must depend on the ATEX texture sub-asset"
         );
-        let toml = fs::read_to_string(&material.output_path).expect("read material toml");
-        assert!(
-            toml.contains(&texture.asset_id.to_string()),
-            "material TOML must reference the ATEX texture id"
+        let bytes = fs::read(&material.output_path).expect("read material artifact");
+        let envelope =
+            acacia_binary::binary_value::decode(&bytes).expect("decode material artifact");
+        assert_eq!(
+            envelope
+                .get("albedo_texture")
+                .and_then(acacia_binary::Value::as_str),
+            Some(texture.asset_id.to_string().as_str()),
+            "material must reference the ATEX texture id"
         );
 
         fs::remove_dir_all(&source_dir).ok();

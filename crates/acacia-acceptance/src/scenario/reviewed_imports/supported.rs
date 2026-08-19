@@ -555,21 +555,48 @@ fn validate_material_projection(
         .read_output(target, material.asset_id)
         .map_err(|error| format!("read reviewed material: {error}"))?
         .ok_or_else(|| "reviewed material output is absent".to_owned())?;
-    let text = String::from_utf8(bytes)
-        .map_err(|error| format!("material output is not UTF-8: {error}"))?;
-    let texture_line = format!("albedo_texture = \"{texture_id}\"");
-    for expected in [
-        "type = \"acacia.material.pbr\"",
-        "base_color = [0.25, 0.5, 0.75, 1.0]",
-        "metallic = 0.125",
-        "roughness = 0.625",
-        texture_line.as_str(),
+    // The material ships as the compiled `acacia_binary` envelope the runtime
+    // loaders read, so the reviewed values are checked in that form.
+    let decoded = acacia_binary::binary_value::decode(&bytes)
+        .map_err(|error| format!("decode reviewed material: {error}"))?;
+    let table = decoded
+        .as_table()
+        .ok_or_else(|| format!("reviewed material is not a table: {decoded:?}"))?;
+
+    let texture = texture_id.to_string();
+    for (key, expected) in [
+        ("type", "acacia.material.pbr"),
+        ("albedo_texture", texture.as_str()),
     ] {
-        if !text.lines().any(|line| line == expected) {
+        let actual = table.get(key).and_then(acacia_binary::Value::as_str);
+        if actual != Some(expected) {
             return Err(format!(
-                "reviewed material is missing exact line `{expected}`: {text:?}"
+                "reviewed material {key} is {actual:?}, expected `{expected}`"
             ));
         }
+    }
+    for (key, expected) in [("metallic", 0.125_f64), ("roughness", 0.625_f64)] {
+        let actual = table.get(key).and_then(acacia_binary::Value::as_float);
+        if actual != Some(expected) {
+            return Err(format!(
+                "reviewed material {key} is {actual:?}, expected `{expected}`"
+            ));
+        }
+    }
+    let base_color = table
+        .get("base_color")
+        .and_then(acacia_binary::Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .map(acacia_binary::Value::as_float)
+                .collect::<Option<Vec<f64>>>()
+        })
+        .ok_or_else(|| format!("reviewed material base_color is missing: {table:?}"))?;
+    if base_color.as_deref() != Some([0.25, 0.5, 0.75, 1.0].as_slice()) {
+        return Err(format!(
+            "reviewed material base_color is {base_color:?}, expected [0.25, 0.5, 0.75, 1.0]"
+        ));
     }
     Ok(())
 }

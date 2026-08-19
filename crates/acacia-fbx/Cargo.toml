@@ -28,5 +28,5 @@ acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime"] }
 acacia-loader = { path = "../acacia-loader" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
+acacia-binary = { path = "../acacia-binary" }
 tempfile = { workspace = true }
-toml = { workspace = true }

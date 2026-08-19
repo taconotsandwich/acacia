@@ -40,10 +40,12 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-# The hydration test reads the catalog type name straight off the model
-# importer, so the gate here and the name the importer stamps cannot drift
-# apart unnoticed again.
+# The hydration test runs the model importer for real and feeds its emitted
+# material artifact to the system below, so the names and the artifact format
+# the importer produces cannot drift away from what this crate accepts.
 acacia-model-import = { path = "../acacia-model-import" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+tempfile.workspace = true
 # The authored-merge test drives apply_authored_pipeline through a registry
 # populated by every render package that owns catalog features, so it needs the
 # UI and 2D packages' concrete features and register fns.

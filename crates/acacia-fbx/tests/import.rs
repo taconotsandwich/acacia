@@ -122,14 +122,18 @@ fn by_subasset<'a>(result: &'a ImportResult, label: &str) -> &'a ImportOutput {
         .unwrap_or_else(|| panic!("missing output {label}"))
 }
 
-fn read_table(output: &ImportOutput) -> toml::Table {
-    let text = fs::read_to_string(&output.output_path).unwrap();
-    toml::from_str(&text).unwrap()
+/// Decode a compiled `.acaciadata` artifact the way the runtime loaders do.
+fn read_table(output: &ImportOutput) -> acacia_binary::Table {
+    let bytes = fs::read(&output.output_path).unwrap();
+    match acacia_binary::binary_value::decode(&bytes).unwrap() {
+        acacia_binary::Value::Table(table) => table,
+        other => panic!("{} is not a table: {other:?}", output.output_path),
+    }
 }
 
-/// Every emitted PBR material's TOML, regardless of which one owns the primary
-/// id under the current feature set.
-fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
+/// Every emitted PBR material, regardless of which one owns the primary id
+/// under the current feature set.
+fn material_tables(result: &ImportResult) -> Vec<acacia_binary::Table> {
     result
         .outputs
         .iter()
@@ -138,7 +142,7 @@ fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
         .collect()
 }
 
-fn floats(table: &toml::Table, key: &str) -> Vec<f32> {
+fn floats(table: &acacia_binary::Table, key: &str) -> Vec<f32> {
     table
         .get(key)
         .and_then(|value| value.as_array())
@@ -148,7 +152,7 @@ fn floats(table: &toml::Table, key: &str) -> Vec<f32> {
         .collect()
 }
 
-fn scalar(table: &toml::Table, key: &str) -> f32 {
+fn scalar(table: &acacia_binary::Table, key: &str) -> f32 {
     table
         .get(key)
         .and_then(|value| value.as_float())

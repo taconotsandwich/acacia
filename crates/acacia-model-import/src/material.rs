@@ -5,7 +5,14 @@
 //! plus only those extension keys that are actually set. The variant is
 //! encoded in a leading `type = "..."` header for loader dispatch, which is
 //! also the catalog type name the sub-asset is published under.
+//!
+//! The envelope is then baked into the compiled `acacia_binary` value the
+//! runtime and the editor load, exactly as `AcaciadataImporter` bakes a
+//! hand-authored `.acaciadata` file: an imported material and an authored one
+//! with the same content compile to the same bytes, and neither ships as
+//! source text.
 
+use acacia_asset::AssetRegistryError;
 use acacia_core::AssetId;
 use toml_edit::{value, Array, DocumentMut, InlineTable};
 
@@ -19,16 +26,18 @@ pub(crate) struct RenderedMaterial {
     pub(crate) extension: &'static str,
     /// The catalog type name, which is also the envelope's `type` header.
     pub(crate) type_name: &'static str,
-    pub(crate) toml: String,
+    /// The compiled artifact: the envelope baked to an `acacia_binary` value.
+    pub(crate) bytes: Vec<u8>,
     pub(crate) dependencies: Vec<AssetId>,
 }
 
-/// Render `material` to its TOML envelope, resolving texture-slot indices
-/// through `texture_ids` (parallel to `ModelDocument::textures`).
+/// Render `material` to its compiled `.acaciadata` artifact, resolving
+/// texture-slot indices through `texture_ids` (parallel to
+/// `ModelDocument::textures`).
 pub(crate) fn write_material(
     material: &ModelMaterial,
     texture_ids: &[Option<AssetId>],
-) -> RenderedMaterial {
+) -> Result<RenderedMaterial, AssetRegistryError> {
     let type_name = material.pipeline().type_name();
 
     let mut doc = DocumentMut::new();
@@ -94,12 +103,17 @@ pub(crate) fn write_material(
     dependencies.sort_by_key(|asset_id| asset_id.to_string());
     dependencies.dedup();
 
-    RenderedMaterial {
+    let envelope = doc.to_string();
+    let value = toml::from_str::<acacia_binary::Value>(&envelope).map_err(|error| {
+        AssetRegistryError::Import(format!("failed to bake the {type_name} envelope: {error}"))
+    })?;
+
+    Ok(RenderedMaterial {
         extension: "acaciadata",
         type_name,
-        toml: doc.to_string(),
+        bytes: acacia_binary::binary_value::encode(&value),
         dependencies,
-    }
+    })
 }
 
 fn write_texture_slots(
@@ -407,6 +421,18 @@ mod tests {
         MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler,
     };
 
+    /// Decode a compiled material artifact the way every loader does. A
+    /// material the importer wrote as source text fails here, as it fails in
+    /// the runtime.
+    fn decode_artifact(bytes: &[u8]) -> acacia_binary::Table {
+        let value = acacia_binary::binary_value::decode(bytes)
+            .expect("the material artifact is a baked acacia_binary value");
+        match value {
+            acacia_binary::Value::Table(table) => table,
+            other => panic!("a material envelope decodes to a table, got {other:?}"),
+        }
+    }
+
     fn material_with_core(core: MaterialCore) -> ModelMaterial {
         ModelMaterial {
             base_color: [1.0, 1.0, 1.0, 1.0],
@@ -450,8 +476,8 @@ mod tests {
         for core in cores {
             let material = material_with_core(core);
             let pipeline = material.pipeline();
-            let rendered = write_material(&material, &[]);
-            let parsed: acacia_binary::Table = toml::from_str(&rendered.toml).unwrap();
+            let rendered = write_material(&material, &[]).expect("the material renders");
+            let parsed = decode_artifact(&rendered.bytes);
             assert_eq!(
                 parsed.get("type").and_then(|v| v.as_str()),
                 Some(rendered.type_name),
@@ -502,12 +528,13 @@ mod tests {
             },
         };
 
-        let rendered = write_material(&material, &[Some(texture_id)]);
+        let rendered =
+            write_material(&material, &[Some(texture_id)]).expect("the material renders");
         assert_eq!(rendered.type_name, "acacia.material.pbr");
         assert_eq!(rendered.extension, "acaciadata");
         assert_eq!(rendered.dependencies, vec![texture_id]);
 
-        let parsed: acacia_binary::Table = toml::from_str(&rendered.toml).unwrap();
+        let parsed = decode_artifact(&rendered.bytes);
         assert_eq!(
             parsed.get("type").and_then(|v| v.as_str()),
             Some("acacia.material.pbr")

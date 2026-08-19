@@ -151,11 +151,18 @@ fn is_unlit_material_asset(server: &AssetServer, id: AssetId) -> bool {
 mod tests {
     use super::*;
     use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
+    use acacia_asset::{
+        hash_bytes, AssetKey, ImportActionIdentity, ImportExecuteRequest, ImportPrimaryInput,
+        ImportTarget, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    };
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::{
         Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId, MemoryProvider,
     };
-    use acacia_model_import::MaterialPipeline;
+    use acacia_model_import::{
+        emit_model, MaterialCore, MaterialPipeline, ModelDocument, ModelImportSettings,
+        ModelMaterial, PassthroughEncoder,
+    };
     use acacia_render3d::MaterialId;
 
     /// A catalog holding the single material sub-asset under test.
@@ -188,31 +195,108 @@ mod tests {
         }
     }
 
-    /// Drives the real hydration system over a material sub-asset published
-    /// exactly as the model importer publishes one: the catalog type name is
-    /// the string the importer stamps for `pipeline`, and the compiled artifact
-    /// is the baked envelope carrying that same string as its `type` header.
+    /// Runs the model importer over a one-material model and returns what it
+    /// published for that material: the asset id, the catalog type name, and
+    /// the compiled artifact bytes read back off disk. Nothing here stands in
+    /// for the importer, so both halves of an import -- the name a material is
+    /// catalogued under and the bytes its artifact holds -- are the real ones.
+    fn emitted_material(pipeline: MaterialPipeline) -> (AssetId, String, Vec<u8>) {
+        let core = match pipeline {
+            MaterialPipeline::Pbr => MaterialCore::Pbr {
+                metallic: 0.25,
+                roughness: 0.75,
+                emissive_color: [0.0, 0.0, 0.0],
+            },
+            MaterialPipeline::Unlit => MaterialCore::Unlit,
+            MaterialPipeline::Stylized => MaterialCore::Stylized {
+                shade_color: [0.4, 0.4, 0.5, 1.0],
+                rim_color: [1.0, 1.0, 1.0, 1.0],
+                outline_color: [0.0, 0.0, 0.0, 1.0],
+                shadow_strength: 0.8,
+                shadow_threshold: 0.5,
+                shadow_softness: 0.1,
+                matcap_strength: 0.0,
+                rim_strength: 0.3,
+                rim_width: 0.25,
+                outline_width: 0.02,
+            },
+        };
+        let document = ModelDocument {
+            materials: vec![ModelMaterial {
+                core,
+                ..ModelMaterial::default()
+            }],
+            diagnostics_name: "material-hydration".to_string(),
+            ..ModelDocument::default()
+        };
+
+        let source_path = "/assets/hero.fbx";
+        let identity = ImportActionIdentity::new(
+            ImportPrimaryInput::new(
+                AssetId::new(),
+                AssetKey::project("assets/hero.fbx").unwrap(),
+                hash_bytes(source_path.as_bytes()),
+            )
+            .unwrap(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            ImportTarget::default(),
+            ImporterActionIdentity::new(
+                "material-hydration",
+                "test",
+                "test",
+                "acacia-model-import",
+                "acacia-test-engine",
+                ImporterImplementation::BuiltIn,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        let output_dir = tempfile::tempdir().expect("import output directory");
+        let ctx = ImportExecuteRequest::new(
+            identity,
+            source_path,
+            output_dir.path().to_string_lossy(),
+            "/assets",
+        )
+        .unwrap();
+        let result = emit_model(
+            &ctx,
+            &document,
+            &ModelImportSettings::default(),
+            &PassthroughEncoder,
+        )
+        .expect("the model importer emits the document");
+
+        // With no meshes and no skeleton the sole material takes the primary
+        // asset id, so it is the one output carrying no sub-asset fragment.
+        let material = result
+            .outputs
+            .iter()
+            .find(|output| output.subasset.is_none())
+            .expect("a materials-only model makes material 0 the primary output");
+        let bytes = std::fs::read(&material.output_path).expect("the material artifact is written");
+        (material.asset_id, material.type_name.clone(), bytes)
+    }
+
+    /// Drives the real hydration system over the material the importer just
+    /// emitted, published under the catalog type name the importer chose.
     ///
     /// Returns whether `MaterialStore` ever received the material.
     fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
-        let material_id = AssetId::new();
-        let type_name = pipeline.type_name();
-        let body = acacia_binary::binary_value::encode(
-            &toml::from_str::<acacia_binary::Value>(&format!(
-                "type = \"{type_name}\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalpha_mode = \"opaque\"\n"
-            ))
-            .expect("material envelope parses"),
-        );
+        let (material_id, type_name, body) = emitted_material(pipeline);
         let catalog = SingleEntryCatalog {
             entries: vec![CatalogEntry {
                 asset_id: material_id,
-                type_name: type_name.to_string(),
+                type_name,
                 content_group: GroupId(1),
                 offset: 0,
                 compressed_size: body.len() as u32,
                 uncompressed_size: body.len() as u32,
                 dependencies: Vec::new(),
-                keys: vec!["project://assets/hero.fbx#material/0.acaciadata".to_string()],
+                keys: vec!["project://assets/hero.fbx".to_string()],
                 labels: Vec::new(),
             }],
             group: GroupDescriptor {

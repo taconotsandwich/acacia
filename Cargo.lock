@@ -76,6 +76,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-build",
  "acacia-core",
  "acacia-dylib",
@@ -828,6 +829,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-animation3d",
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-import-test-support",
  "acacia-loader",
@@ -836,7 +838,6 @@ dependencies = [
  "acacia-node",
  "acacia-ufbx",
  "tempfile",
- "toml 0.8.23",
  "ufbx",
 ]
 
@@ -1237,6 +1238,7 @@ name = "acacia-material"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-asset",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -1262,6 +1264,7 @@ dependencies = [
  "pollster 1.0.1",
  "serde",
  "serde_json",
+ "tempfile",
  "toml 0.8.23",
  "tracing",
 ]
@@ -1433,6 +1436,7 @@ name = "acacia-obj"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-import-test-support",
  "acacia-loader",
@@ -1441,7 +1445,6 @@ dependencies = [
  "acacia-node",
  "acacia-ufbx",
  "tempfile",
- "toml 0.8.23",
  "ufbx",
 ]
 

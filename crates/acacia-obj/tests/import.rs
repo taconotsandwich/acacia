@@ -74,12 +74,16 @@ fn by_subasset<'a>(result: &'a ImportResult, label: &str) -> &'a ImportOutput {
         .unwrap_or_else(|| panic!("missing output {label}"))
 }
 
-fn read_table(output: &ImportOutput) -> toml::Table {
-    let text = fs::read_to_string(&output.output_path).unwrap();
-    toml::from_str(&text).unwrap()
+/// Decode a compiled `.acaciadata` artifact the way the runtime loaders do.
+fn read_table(output: &ImportOutput) -> acacia_binary::Table {
+    let bytes = fs::read(&output.output_path).unwrap();
+    match acacia_binary::binary_value::decode(&bytes).unwrap() {
+        acacia_binary::Value::Table(table) => table,
+        other => panic!("{} is not a table: {other:?}", output.output_path),
+    }
 }
 
-fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
+fn material_tables(result: &ImportResult) -> Vec<acacia_binary::Table> {
     result
         .outputs
         .iter()
@@ -88,7 +92,7 @@ fn material_tables(result: &ImportResult) -> Vec<toml::Table> {
         .collect()
 }
 
-fn floats(table: &toml::Table, key: &str) -> Vec<f32> {
+fn floats(table: &acacia_binary::Table, key: &str) -> Vec<f32> {
     table
         .get(key)
         .and_then(|value| value.as_array())
@@ -261,7 +265,7 @@ fn selected_catalog_pipeline_is_applied() {
         .collect::<Vec<_>>();
     assert_eq!(materials.len(), 2);
     assert!(materials.iter().all(|material| {
-        material.get("type").and_then(toml::Value::as_str) == Some("acacia.material.unlit")
+        material.get("type").and_then(acacia_binary::Value::as_str) == Some("acacia.material.unlit")
     }));
 }
 

@@ -335,7 +335,7 @@ pub fn emit_model(
 
     let mut material_ids: Vec<AssetId> = Vec::with_capacity(doc.materials.len());
     for (index, material) in doc.materials.iter().enumerate() {
-        let rendered = write_material(material, &texture_ids);
+        let rendered = write_material(material, &texture_ids)?;
         let fragment = format!("material/{index}.{}", rendered.extension);
         let (asset_id, subasset) = if primary_written {
             (ctx.subasset_id(&fragment)?, Some(fragment))
@@ -349,7 +349,7 @@ pub fn emit_model(
             asset_id,
             subasset,
             rendered.type_name,
-            rendered.toml.as_bytes(),
+            &rendered.bytes,
             rendered.dependencies,
         )?);
     }

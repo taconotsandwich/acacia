@@ -34,7 +34,9 @@ acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
 glam = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-toml = { workspace = true }
+# `parse` re-reads the rendered material envelope so it can be baked into the
+# compiled `acacia_binary` artifact the runtime loads.
+toml = { workspace = true, features = ["parse"] }
 toml_edit = { workspace = true }
 uuid = { workspace = true }
 
