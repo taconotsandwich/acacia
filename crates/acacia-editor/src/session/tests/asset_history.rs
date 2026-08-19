@@ -58,7 +58,10 @@ fn asset_journal_matches_transaction_id_not_duplicate_label() {
 #[test]
 fn asset_undo_returns_replay_metadata_for_document_reload() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in, and the replay reports
+    // paths under the resolved one.
+    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let css_file = project_dir.join("assets/ui/theme.css");
     std::fs::create_dir_all(css_file.parent().unwrap()).unwrap();

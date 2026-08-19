@@ -121,8 +121,12 @@ fn failing_manifest(_project_root: &Path) -> Result<DescriptorManifest, String> 
 #[test]
 fn replacement_is_transactional_and_preserves_session_dependencies_and_preferences() {
     let temp = tempfile::tempdir().unwrap();
-    let first_root = temp.path().join("first");
-    let second_root = temp.path().join("second");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in; the import service has
+    // always reported the resolved one.
+    let root = temp.path().canonicalize().unwrap();
+    let first_root = root.join("first");
+    let second_root = root.join("second");
     let (mut session, _) = EditorSession::create_project(&first_root, None).unwrap();
     EditorSession::create_project(&second_root, None).unwrap();
     session = session.with_launcher(LauncherService::with_recents_path(
@@ -286,8 +290,11 @@ fn replacement_rejects_an_active_play_backend_before_loading_the_candidate() {
 #[test]
 fn inactive_failed_play_state_does_not_block_project_replacement() {
     let temp = tempfile::tempdir().unwrap();
-    let current_root = temp.path().join("current");
-    let candidate_root = temp.path().join("candidate");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in.
+    let root = temp.path().canonicalize().unwrap();
+    let current_root = root.join("current");
+    let candidate_root = root.join("candidate");
     let (mut session, _) = EditorSession::create_project(&current_root, None).unwrap();
     EditorSession::create_project(&candidate_root, None).unwrap();
     session

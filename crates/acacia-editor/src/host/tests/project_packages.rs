@@ -33,10 +33,13 @@ fn launcher_project_routes_preflight_before_disk_or_recents_side_effects() {
     use acacia_editor_protocol::routes::api;
 
     let temp = tempfile::tempdir().unwrap();
-    let current_project = temp.path().join("current-project");
-    let open_candidate = temp.path().join("open-candidate");
-    let create_candidate = temp.path().join("create-candidate");
-    let recents = temp.path().join("recents.toml");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in.
+    let root = temp.path().canonicalize().unwrap();
+    let current_project = root.join("current-project");
+    let open_candidate = root.join("open-candidate");
+    let create_candidate = root.join("create-candidate");
+    let recents = root.join("recents.toml");
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
     session
@@ -80,10 +83,13 @@ fn launcher_project_routes_leave_session_disk_and_recents_untouched_on_prepare_f
     use acacia_editor_protocol::routes::api;
 
     let temp = tempfile::tempdir().unwrap();
-    let current_project = temp.path().join("current-project");
-    let open_candidate = temp.path().join("open-candidate");
-    let create_candidate = temp.path().join("create-candidate");
-    let recents = temp.path().join("recents.toml");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in.
+    let root = temp.path().canonicalize().unwrap();
+    let current_project = root.join("current-project");
+    let open_candidate = root.join("open-candidate");
+    let create_candidate = root.join("create-candidate");
+    let recents = root.join("recents.toml");
     let (mut session, _) = EditorSession::create_project(&current_project, None).unwrap();
     EditorSession::create_project(&open_candidate, None).unwrap();
     session.set_component_manifest_resolver(reject_project_manifest);

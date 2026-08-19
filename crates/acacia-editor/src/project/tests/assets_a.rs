@@ -93,7 +93,9 @@ fn tiny_gif_bytes() -> Vec<u8> {
 #[test]
 fn open_created_project_populates_world_and_assets() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in.
+    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
     let mut state = EditorState::default();
 
     create_project_into_state(&mut state, &project_dir, None).unwrap();
@@ -112,7 +114,7 @@ fn open_created_project_populates_world_and_assets() {
 #[test]
 fn open_accepts_manifest_path() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
     scaffold::create_project(
         &project_dir,
         "sample-project",

@@ -343,8 +343,9 @@ mod tests {
     #[test]
     fn host_open_keeps_the_visible_session_on_its_current_project() {
         let temp = tempfile::tempdir().expect("tempdir");
-        let current_project = temp.path().join("current-project");
-        let candidate_project = temp.path().join("candidate-project");
+        let root = temp.path().canonicalize().expect("canonical tempdir");
+        let current_project = root.join("current-project");
+        let candidate_project = root.join("candidate-project");
         let (session, _) =
             EditorSession::create_project(&current_project, None).expect("create current project");
         let session = session.with_launcher(LauncherService::with_recents_path(

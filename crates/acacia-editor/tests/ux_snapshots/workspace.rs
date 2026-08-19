@@ -46,7 +46,10 @@ fn empty_workspace_ux_contract_snapshot() {
 #[test]
 fn populated_workspace_ux_contract_snapshot() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("ux-product-game");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path; the snapshot redaction rewrites whatever
+    // path is passed here, so it has to be the resolved one.
+    let project_dir = temp.path().canonicalize().unwrap().join("ux-product-game");
     let mut host = test_host(temp.path());
     create_project(&mut host, &project_dir);
     host.session

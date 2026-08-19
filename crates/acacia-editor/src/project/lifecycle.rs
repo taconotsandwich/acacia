@@ -184,9 +184,21 @@ fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjectError> {
         return Err(EditorProjectError::InvalidPath(path.display().to_string()));
     }
 
-    Ok(project_dir)
+    // The import layer canonicalizes every project root it is handed
+    // (`ProjectImportService::open`, `StoreLayout::resolve`) and then validates
+    // import sources against that canonical asset root. The editor derives
+    // those sources by joining this directory, so it has to hold the same form:
+    // opening with `--project .` otherwise yields `./assets/...`, which the
+    // importer rejects as not normalized within the asset root.
+    project_dir
+        .canonicalize()
+        .map_err(|_| EditorProjectError::InvalidPath(path.display().to_string()))
 }
 
+/// A project being created does not exist yet, so its directory cannot be
+/// canonicalized here. It does not need to be: [`create_project_into_state`]
+/// scaffolds the directory and then hands the same path to
+/// [`open_project_into_state`], which resolves it once the directory is real.
 fn project_dir_from_create_path(path: &Path) -> Result<PathBuf, EditorProjectError> {
     if path.as_os_str().is_empty() {
         return Err(EditorProjectError::EmptyPath);

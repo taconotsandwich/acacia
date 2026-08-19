@@ -11,7 +11,10 @@ struct GraphFixture {
 
 fn graph_fixture() -> GraphFixture {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in, and the replay reports
+    // paths under the resolved one.
+    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
     let (mut service, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let source_file = project_dir.join("assets/graphs/test.acaciadata");
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();

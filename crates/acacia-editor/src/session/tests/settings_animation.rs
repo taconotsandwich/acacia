@@ -19,7 +19,10 @@ fn with_settings_categories_injects_inspector_sections() {
 #[test]
 fn session_set_project_setting_writes_and_undo_restores() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("sample-project");
+    // An open resolves the project to its canonical directory, which on macOS
+    // is not the symlinked temp path the test hands in, and the replay reports
+    // paths under the resolved one.
+    let project_dir = temp.path().canonicalize().unwrap().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.set_settings_categories(player_settings_categories());
     let path = project_dir.join("settings/player/player.acaciadata");
