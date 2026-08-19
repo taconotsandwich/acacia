@@ -1,8 +1,11 @@
+use std::collections::HashSet;
+
 use super::*;
 
 /// ECS resource mapping MaterialId to type-erased materials.
 pub struct MaterialStore {
     materials: HashMap<MaterialId, Box<dyn Material>>,
+    reported_unhydratable: HashSet<MaterialId>,
 }
 
 impl Resource for MaterialStore {}
@@ -11,6 +14,7 @@ impl MaterialStore {
     pub fn new() -> Self {
         Self {
             materials: HashMap::new(),
+            reported_unhydratable: HashSet::new(),
         }
     }
 
@@ -57,6 +61,17 @@ impl MaterialStore {
     /// concrete type (see [`Material::set_base_runtime_texture`]).
     pub fn material_mut(&mut self, id: MaterialId) -> Option<&mut dyn Material> {
         self.materials.get_mut(&id).map(Box::as_mut)
+    }
+
+    /// Records that `id` could not be hydrated and answers whether that is news.
+    ///
+    /// A material no loader can claim is retried on every frame forever, so the
+    /// reason it cannot load has to be said once and then dropped; a message
+    /// repeated sixty times a second is one nobody reads. The id is never
+    /// cleared: a material that becomes loadable later still loads, it just
+    /// does not re-announce the failure it recovered from.
+    pub fn report_unhydratable(&mut self, id: MaterialId) -> bool {
+        self.reported_unhydratable.insert(id)
     }
 }
 

@@ -70,6 +70,21 @@ pub fn sync_referenced_material_assets(
                 material_store.insert(renderer.material, material);
             }
         } else {
+            // No material loader claims this catalog type name, so the asset
+            // can never reach the store and the draw list will skip the entity
+            // on every frame from here on. Say which material and which name,
+            // once, rather than leaving the renderer silently empty.
+            if material_store.report_unhydratable(renderer.material) {
+                match server.type_name_for_id(material_id) {
+                    Some(type_name) => tracing::warn!(
+                        "material {material_id} is catalogued as `{type_name}`, which no material \
+                         loader claims; it will not be rendered"
+                    ),
+                    None => tracing::warn!(
+                        "material {material_id} has no catalog entry; it will not be rendered"
+                    ),
+                }
+            }
             continue;
         }
     }
@@ -164,6 +179,12 @@ mod tests {
         ModelMaterial, PassthroughEncoder,
     };
     use acacia_render3d::MaterialId;
+    use std::sync::{Arc, Mutex};
+    use tracing::field::Field;
+    use tracing::subscriber::{set_default, DefaultGuard};
+    use tracing::{Event, Subscriber};
+    use tracing_subscriber::layer::{Context, SubscriberExt};
+    use tracing_subscriber::Layer;
 
     /// A catalog holding the single material sub-asset under test.
     struct SingleEntryCatalog {
@@ -193,6 +214,38 @@ mod tests {
         fn all_entries(&self) -> &[CatalogEntry] {
             &self.entries
         }
+    }
+
+    /// Captures every `WARN` event on the current thread so a diagnostic can
+    /// be asserted on rather than eyeballed.
+    #[derive(Clone, Default)]
+    struct WarnCapture {
+        events: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl<S: Subscriber> Layer<S> for WarnCapture {
+        fn on_event(&self, event: &Event<'_>, _ctx: Context<'_, S>) {
+            if *event.metadata().level() != tracing::Level::WARN {
+                return;
+            }
+            struct Visit(String);
+            impl tracing::field::Visit for Visit {
+                fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                    use std::fmt::Write as _;
+                    let _ = write!(self.0, "{}={:?} ", field.name(), value);
+                }
+            }
+            let mut visit = Visit(String::new());
+            event.record(&mut visit);
+            self.events.lock().unwrap().push(visit.0);
+        }
+    }
+
+    fn install_warn_capture() -> (WarnCapture, DefaultGuard) {
+        let capture = WarnCapture::default();
+        let subscriber = tracing_subscriber::registry().with(capture.clone());
+        let guard = set_default(subscriber);
+        (capture, guard)
     }
 
     /// Runs the model importer over a one-material model and returns what it
@@ -281,12 +334,10 @@ mod tests {
         (material.asset_id, material.type_name.clone(), bytes)
     }
 
-    /// Drives the real hydration system over the material the importer just
-    /// emitted, published under the catalog type name the importer chose.
-    ///
-    /// Returns whether `MaterialStore` ever received the material.
-    fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
-        let (material_id, type_name, body) = emitted_material(pipeline);
+    /// A world holding one renderer that references `material_id`, and a
+    /// server that serves `body` for it under the catalog type name
+    /// `type_name`, with every material loader registered.
+    fn material_world(material_id: AssetId, type_name: String, body: Vec<u8>) -> World {
         let catalog = SingleEntryCatalog {
             entries: vec![CatalogEntry {
                 asset_id: material_id,
@@ -328,6 +379,16 @@ mod tests {
         );
         world.insert_resource(server);
         world.insert_resource(MaterialStore::new());
+        world
+    }
+
+    /// Drives the real hydration system over the material the importer just
+    /// emitted, published under the catalog type name the importer chose.
+    ///
+    /// Returns whether `MaterialStore` ever received the material.
+    fn imported_material_reaches_store(pipeline: MaterialPipeline) -> bool {
+        let (material_id, type_name, body) = emitted_material(pipeline);
+        let mut world = material_world(material_id, type_name, body);
 
         let mut system = sync_referenced_material_assets.into_system();
         system.initialize(&mut world);
@@ -360,5 +421,72 @@ mod tests {
     #[test]
     fn imported_stylized_material_hydrates_into_the_store() {
         assert!(imported_material_reaches_store(MaterialPipeline::Stylized));
+    }
+
+    /// A material catalogued under a name no loader claims is skipped for as
+    /// long as the entity is drawn. The system names it -- the id and the
+    /// string it was catalogued under -- exactly once, however many frames run.
+    #[test]
+    fn an_unclaimed_material_catalog_type_name_is_reported_once() {
+        let material_id = AssetId::new();
+        let (_, _, body) = emitted_material(MaterialPipeline::Pbr);
+        let mut world =
+            material_world(material_id, "acacia.material.holographic".to_string(), body);
+
+        let mut system = sync_referenced_material_assets.into_system();
+        system.initialize(&mut world);
+
+        let (capture, guard) = install_warn_capture();
+        for _ in 0..8 {
+            system.run(&mut world);
+        }
+        drop(guard);
+
+        assert!(!world
+            .resource::<MaterialStore>()
+            .contains(MaterialId(material_id)));
+        let warnings = capture.events.lock().unwrap().clone();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(
+            warnings[0].contains(&material_id.to_string())
+                && warnings[0].contains("acacia.material.holographic"),
+            "{warnings:?}"
+        );
+    }
+
+    /// A material with no catalog entry at all cannot be told apart from an
+    /// unclaimed one by the renderer, and is just as invisible, so it is
+    /// reported too -- and just as sparingly.
+    #[test]
+    fn a_material_absent_from_the_catalog_is_reported_once() {
+        let material_id = AssetId::new();
+        let mut world = World::new();
+        world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            MeshRenderer3D {
+                material: MaterialId(material_id),
+                ..Default::default()
+            },
+        );
+        world.insert_resource(AssetServer::new());
+        world.insert_resource(MaterialStore::new());
+
+        let mut system = sync_referenced_material_assets.into_system();
+        system.initialize(&mut world);
+
+        let (capture, guard) = install_warn_capture();
+        for _ in 0..8 {
+            system.run(&mut world);
+        }
+        drop(guard);
+
+        let warnings = capture.events.lock().unwrap().clone();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(
+            warnings[0].contains(&material_id.to_string()),
+            "{warnings:?}"
+        );
     }
 }

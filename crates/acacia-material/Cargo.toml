@@ -46,6 +46,9 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-model-import = { path = "../acacia-model-import" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 tempfile.workspace = true
+# The unhydratable-material diagnostic is asserted through a capture layer,
+# not read off a log by eye.
+tracing-subscriber.workspace = true
 # The authored-merge test drives apply_authored_pipeline through a registry
 # populated by every render package that owns catalog features, so it needs the
 # UI and 2D packages' concrete features and register fns.
