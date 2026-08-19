@@ -19,7 +19,7 @@ use acacia_gpu::api::{
     TextureViewDescriptor,
 };
 use acacia_gpu::device::GpuDevice;
-use acacia_gpu::surface::Surface;
+use acacia_gpu::surface::{Surface, SurfaceAlpha};
 use acacia_gpu::{Color, Extent3d, LoadOp, Operations, StoreOp, TextureStore, TextureUsages};
 use acacia_input_core::control_path::DeviceId;
 use acacia_input_core::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
@@ -46,7 +46,7 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {

@@ -89,6 +89,21 @@ public sealed class WindowDescriptor
     /// <summary>Whether the user can resize the window.</summary>
     public bool Resizable { get; set; } = true;
 
+    /// <summary>Whether the window composites its alpha channel over the desktop.</summary>
+    public bool Transparent { get; set; }
+
+    /// <summary>Whether the operating system draws a frame around the window.</summary>
+    public bool Decorations { get; set; } = true;
+
+    /// <summary>Whether pointer input passes through the window to applications beneath it.</summary>
+    public bool ClickThrough { get; set; }
+
+    /// <summary>Whether the window covers the primary monitor without entering fullscreen.</summary>
+    public bool FitPrimaryMonitor { get; set; }
+
+    /// <summary>Whether the window stays above normal application windows.</summary>
+    public bool AlwaysOnTop { get; set; }
+
     /// <summary>The requested display mode.</summary>
     public WindowMode Mode
     {
@@ -145,6 +160,11 @@ public sealed class Window
                 Width = descriptor.Size.Width,
                 Height = descriptor.Size.Height,
                 Resizable = descriptor.Resizable ? (byte)1 : (byte)0,
+                Transparent = descriptor.Transparent ? (byte)1 : (byte)0,
+                Decorations = descriptor.Decorations ? (byte)1 : (byte)0,
+                ClickThrough = descriptor.ClickThrough ? (byte)1 : (byte)0,
+                FitPrimaryMonitor = descriptor.FitPrimaryMonitor ? (byte)1 : (byte)0,
+                AlwaysOnTop = descriptor.AlwaysOnTop ? (byte)1 : (byte)0,
                 Mode = (byte)descriptor.Mode,
                 Vsync = descriptor.VSync ? (byte)1 : (byte)0,
                 CursorVisible = descriptor.CursorVisible ? (byte)1 : (byte)0,

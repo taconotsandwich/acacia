@@ -88,7 +88,7 @@ pub use selection::{
     SelectionDiagnostics, SelectionFailure, SelectionOutcome,
 };
 pub use shader_module_store::ShaderModuleStore;
-pub use surface::{Surface, SurfaceFrame};
+pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_pool::TexturePool;
 pub use texture_store::{TextureDescriptor, TextureStore};
 pub use timestamp_query::TimestampQueryPool;

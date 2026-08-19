@@ -24,7 +24,7 @@ use crate::error::GpuError;
 use crate::selection::{
     BackendProvider, GraphicsConfig, LinkedBackend, SelectedDevice, SelectionDiagnostics,
 };
-use crate::surface::Surface;
+use crate::surface::{Surface, SurfaceAlpha};
 
 pub const BINDLESS_TEXTURE_ARRAY_SIZE: u32 = 64;
 
@@ -132,6 +132,7 @@ impl GpuDevice {
             width,
             height,
             acacia_rhi::TextureUsages::empty(),
+            SurfaceAlpha::Opaque,
         )?;
         Ok((gpu, surface))
     }

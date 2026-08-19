@@ -16,6 +16,11 @@ pub struct FfiWindowDescriptor {
     pub width: i32,
     pub height: i32,
     pub resizable: u8,
+    pub transparent: u8,
+    pub decorations: u8,
+    pub click_through: u8,
+    pub fit_primary_monitor: u8,
+    pub always_on_top: u8,
     pub mode: u8,
     pub vsync: u8,
     pub cursor_visible: u8,
@@ -44,6 +49,11 @@ unsafe fn descriptor_from_ffi(
         return Err(StatusCode::InvalidArgument);
     };
     let resizable = bool_from_u8(ffi.resizable, "resizable")?;
+    let transparent = bool_from_u8(ffi.transparent, "transparent")?;
+    let decorations = bool_from_u8(ffi.decorations, "decorations")?;
+    let click_through = bool_from_u8(ffi.click_through, "click through")?;
+    let fit_primary_monitor = bool_from_u8(ffi.fit_primary_monitor, "fit primary monitor")?;
+    let always_on_top = bool_from_u8(ffi.always_on_top, "always on top")?;
     let vsync = bool_from_u8(ffi.vsync, "vsync")?;
     let cursor_visible = bool_from_u8(ffi.cursor_visible, "cursor visible")?;
     let Some(cursor_grab) = cursor_lock_from_u8(ffi.cursor_lock_mode) else {
@@ -56,6 +66,11 @@ unsafe fn descriptor_from_ffi(
         width: ffi.width as u32,
         height: ffi.height as u32,
         resizable,
+        transparent,
+        decorations,
+        click_through,
+        fit_primary_monitor,
+        always_on_top,
         fullscreen,
         vsync,
         cursor_visible,

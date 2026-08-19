@@ -29,6 +29,13 @@ impl AcaciaApp {
         let mut attrs = Window::default_attributes()
             .with_title(descriptor.title.clone())
             .with_resizable(descriptor.resizable)
+            .with_transparent(descriptor.transparent)
+            .with_decorations(descriptor.decorations)
+            .with_window_level(if descriptor.always_on_top {
+                WindowLevel::AlwaysOnTop
+            } else {
+                WindowLevel::Normal
+            })
             .with_fullscreen(fullscreen);
 
         #[cfg(all(
@@ -36,7 +43,17 @@ impl AcaciaApp {
             not(target_arch = "wasm32")
         ))]
         {
-            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+            attrs = if descriptor.fit_primary_monitor {
+                if let Some(monitor) = event_loop.primary_monitor() {
+                    attrs
+                        .with_position(monitor.position())
+                        .with_inner_size(monitor.size())
+                } else {
+                    attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
+                }
+            } else {
+                attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
+            };
         }
         #[cfg(target_arch = "wasm32")]
         if matches!(
@@ -65,6 +82,9 @@ impl AcaciaApp {
             .map(|canvas| sync_canvas_backing_metrics(&canvas, &config));
 
         window.set_cursor_visible(descriptor.cursor_visible);
+        if let Err(error) = window.set_cursor_hittest(!descriptor.click_through) {
+            eprintln!("failed to set pointer hit testing for window {}: {error}", id.0);
+        }
         let grab = match descriptor.cursor_grab {
             CursorLockMode::None => CursorGrabMode::None,
             CursorLockMode::Locked => CursorGrabMode::Locked,
@@ -107,6 +127,7 @@ impl AcaciaApp {
                     size.width.max(1),
                     size.height.max(1),
                     extra_usage,
+                    SurfaceAlpha::from_transparency(descriptor.transparent),
                 ) {
                     Ok(surface) => {
                         self.surfaces.insert(id, surface);
@@ -139,6 +160,11 @@ impl AcaciaApp {
             state.title = descriptor.title.clone();
             state.fullscreen = descriptor.fullscreen;
             state.resizable = descriptor.resizable;
+            state.transparent = descriptor.transparent;
+            state.decorations = descriptor.decorations;
+            state.click_through = descriptor.click_through;
+            state.fit_primary_monitor = descriptor.fit_primary_monitor;
+            state.always_on_top = descriptor.always_on_top;
             state.vsync = descriptor.vsync;
             state.cursor_visible = descriptor.cursor_visible;
             state.cursor_grab = descriptor.cursor_grab;
@@ -207,12 +233,20 @@ impl AcaciaApp {
         };
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             let extra_usage = self.surface_extra_usage(id);
+            let alpha = SurfaceAlpha::from_transparency(
+                self.app
+                    .world
+                    .get_resource::<Windows>()
+                    .and_then(|windows| windows.get(id))
+                    .is_some_and(|state| state.transparent),
+            );
             match Surface::new_with_usage(
                 gpu,
                 window.clone(),
                 size.width.max(1),
                 size.height.max(1),
                 extra_usage,
+                alpha,
             ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);

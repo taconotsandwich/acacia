@@ -938,6 +938,11 @@ internal struct FfiWindowDescriptor
     public int Width;
     public int Height;
     public byte Resizable;
+    public byte Transparent;
+    public byte Decorations;
+    public byte ClickThrough;
+    public byte FitPrimaryMonitor;
+    public byte AlwaysOnTop;
     public byte Mode;
     public byte Vsync;
     public byte CursorVisible;

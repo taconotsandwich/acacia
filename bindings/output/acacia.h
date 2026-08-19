@@ -776,6 +776,11 @@ typedef struct acacia_window_descriptor {
     int32_t width;
     int32_t height;
     uint8_t resizable;
+    uint8_t transparent;
+    uint8_t decorations;
+    uint8_t click_through;
+    uint8_t fit_primary_monitor;
+    uint8_t always_on_top;
     uint8_t mode;
     uint8_t vsync;
     uint8_t cursor_visible;

@@ -9,6 +9,31 @@ use crate::api::{Texture, TextureFormat};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 
+/// How a surface composites its alpha channel against whatever is behind the
+/// window. This is the window's compositing intent, not a capability: the
+/// configured [`CompositeAlphaMode`] is picked from what the surface actually
+/// advertises.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurfaceAlpha {
+    /// Present the surface as fully opaque. The compositor may ignore the
+    /// swapchain's alpha channel, so nothing behind the window shows through.
+    Opaque,
+    /// Blend the surface over the desktop using its alpha channel.
+    Transparent,
+}
+
+impl SurfaceAlpha {
+    /// The alpha intent of a window whose descriptor requests transparency.
+    #[must_use]
+    pub const fn from_transparency(transparent: bool) -> Self {
+        if transparent {
+            Self::Transparent
+        } else {
+            Self::Opaque
+        }
+    }
+}
+
 pub struct Surface {
     owner: Arc<dyn acacia_rhi::RhiDevice>,
     raw: acacia_rhi::SurfaceHandle,
@@ -33,7 +58,14 @@ impl Surface {
     where
         T: WindowSurfaceTarget + 'static,
     {
-        Self::new_with_usage(gpu, target, width, height, TextureUsages::empty())
+        Self::new_with_usage(
+            gpu,
+            target,
+            width,
+            height,
+            TextureUsages::empty(),
+            SurfaceAlpha::Opaque,
+        )
     }
 
     pub fn new_with_usage<T>(
@@ -42,6 +74,7 @@ impl Surface {
         width: u32,
         height: u32,
         extra_usage: TextureUsages,
+        alpha: SurfaceAlpha,
     ) -> Result<Self, GpuError>
     where
         T: WindowSurfaceTarget + 'static,
@@ -52,6 +85,7 @@ impl Surface {
             width,
             height,
             extra_usage,
+            alpha,
         )
     }
 
@@ -61,6 +95,7 @@ impl Surface {
         width: u32,
         height: u32,
         extra_usage: TextureUsages,
+        alpha: SurfaceAlpha,
     ) -> Result<Self, GpuError> {
         let owner = gpu.raw_device().clone();
         let raw = owner.create_surface(SurfaceDescriptor {
@@ -75,7 +110,7 @@ impl Surface {
             }
         };
         let configuration =
-            match surface_configuration(&capabilities, width, height, true, extra_usage) {
+            match surface_configuration(&capabilities, width, height, true, extra_usage, alpha) {
                 Ok(configuration) => configuration,
                 Err(error) => {
                     let _ = owner.destroy(ObjectHandle::Surface(raw));
@@ -186,6 +221,7 @@ fn surface_configuration(
     height: u32,
     vsync: bool,
     extra_usage: TextureUsages,
+    alpha: SurfaceAlpha,
 ) -> Result<SurfaceConfiguration, GpuError> {
     let usage = TextureUsages::RENDER_ATTACHMENT | extra_usage;
     if !capabilities.usages.contains(usage) {
@@ -200,11 +236,18 @@ fn surface_configuration(
         .find(|format| format.is_srgb())
         .or_else(|| capabilities.formats.first().copied())
         .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no format".to_string()))?;
-    let alpha_mode = capabilities
-        .alpha_modes
+    let alpha_preferences: &[CompositeAlphaMode] = match alpha {
+        SurfaceAlpha::Transparent => &[
+            CompositeAlphaMode::Premultiplied,
+            CompositeAlphaMode::PostMultiplied,
+            CompositeAlphaMode::Auto,
+        ],
+        SurfaceAlpha::Opaque => &[CompositeAlphaMode::Opaque, CompositeAlphaMode::Auto],
+    };
+    let alpha_mode = alpha_preferences
         .iter()
         .copied()
-        .find(|mode| *mode == CompositeAlphaMode::Opaque)
+        .find(|mode| capabilities.alpha_modes.contains(mode))
         .or_else(|| capabilities.alpha_modes.first().copied())
         .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no alpha mode".to_string()))?;
     Ok(SurfaceConfiguration {
@@ -239,3 +282,6 @@ fn select_present_mode(
         .find(|mode| capabilities.present_modes.contains(mode))
         .ok_or_else(|| GpuError::UnsupportedSurfaceFormat("no presentation mode".to_string()))
 }
+
+#[cfg(test)]
+mod tests;

@@ -7,6 +7,11 @@ fn window_descriptor_default() {
     assert_eq!(desc.width, 1920);
     assert_eq!(desc.height, 1080);
     assert!(desc.resizable);
+    assert!(!desc.transparent);
+    assert!(desc.decorations);
+    assert!(!desc.click_through);
+    assert!(!desc.fit_primary_monitor);
+    assert!(!desc.always_on_top);
     assert_eq!(desc.fullscreen, FullscreenMode::Windowed);
     assert!(desc.vsync);
     assert!(desc.cursor_visible);
@@ -24,6 +29,11 @@ fn window_state_default() {
     assert!(!state.resized);
     assert_eq!(state.fullscreen, FullscreenMode::Windowed);
     assert!(state.resizable);
+    assert!(!state.transparent);
+    assert!(state.decorations);
+    assert!(!state.click_through);
+    assert!(!state.fit_primary_monitor);
+    assert!(!state.always_on_top);
     assert!(state.vsync);
     assert!(state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
@@ -37,6 +47,11 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
         width: 1280,
         height: 720,
         resizable: false,
+        transparent: true,
+        decorations: false,
+        click_through: true,
+        fit_primary_monitor: true,
+        always_on_top: true,
         fullscreen: FullscreenMode::Borderless,
         vsync: false,
         cursor_visible: false,
@@ -50,6 +65,11 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
     assert_eq!(state.width, 1280);
     assert_eq!(state.height, 720);
     assert!(!state.resizable);
+    assert!(state.transparent);
+    assert!(!state.decorations);
+    assert!(state.click_through);
+    assert!(state.fit_primary_monitor);
+    assert!(state.always_on_top);
     assert_eq!(state.fullscreen, FullscreenMode::Borderless);
     assert!(!state.vsync);
     assert!(!state.cursor_visible);

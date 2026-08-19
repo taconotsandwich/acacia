@@ -22,6 +22,11 @@ fn setup_world() -> World {
         resized: true,
         fullscreen: FullscreenMode::Windowed,
         resizable: true,
+        transparent: false,
+        decorations: true,
+        click_through: false,
+        fit_primary_monitor: false,
+        always_on_top: false,
         vsync: true,
         cursor_visible: true,
         cursor_grab: CursorLockMode::None,
@@ -152,6 +157,11 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
         width: 640,
         height: 480,
         resizable: 1,
+        transparent: 1,
+        decorations: 0,
+        click_through: 1,
+        fit_primary_monitor: 1,
+        always_on_top: 1,
         mode: 0,
         vsync: 1,
         cursor_visible: 1,
@@ -169,6 +179,15 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
     assert_eq!(acacia_windows_count(), 2);
     assert_eq!(acacia_window_get_width_by_id(window_id), 640);
     assert_eq!(acacia_window_get_height_by_id(window_id), 480);
+    let created = world
+        .resource::<Windows>()
+        .get(WindowId(window_id))
+        .unwrap();
+    assert!(created.transparent);
+    assert!(!created.decorations);
+    assert!(created.click_through);
+    assert!(created.fit_primary_monitor);
+    assert!(created.always_on_top);
 
     let required = unsafe { acacia_windows_get_ids(std::ptr::null_mut(), 0) };
     assert_eq!(required, -2);

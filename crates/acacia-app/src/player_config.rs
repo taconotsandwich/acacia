@@ -66,6 +66,11 @@ pub struct PlayerConfig {
     pub default_height: u32,
     pub fullscreen_mode: FullscreenMode,
     pub resizable: bool,
+    pub transparent: bool,
+    pub decorations: bool,
+    pub click_through: bool,
+    pub fit_primary_monitor: bool,
+    pub always_on_top: bool,
     pub vsync: bool,
     pub target_frame_rate: i32,
     pub run_in_background: bool,
@@ -85,6 +90,11 @@ impl Default for PlayerConfig {
             default_height: 1080,
             fullscreen_mode: FullscreenMode::Windowed,
             resizable: true,
+            transparent: false,
+            decorations: true,
+            click_through: false,
+            fit_primary_monitor: false,
+            always_on_top: false,
             vsync: true,
             target_frame_rate: -1,
             run_in_background: true,
@@ -162,6 +172,46 @@ impl AuthoringSettingsProvider for PlayerConfig {
                             label: "Resizable".to_string(),
                             field_type: SettingsFieldType::Bool,
                             tooltip: Some("Allow window resizing".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "transparent".to_string(),
+                            label: "Transparent".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Composite the window over the desktop".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "decorations".to_string(),
+                            label: "Decorations".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Show the operating-system window frame".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "click_through".to_string(),
+                            label: "Click Through".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Pass pointer input through the window".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "fit_primary_monitor".to_string(),
+                            label: "Fit Primary Monitor".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Cover the primary monitor without entering fullscreen".to_string()),
+                            range: None,
+                            variants: None,
+                        },
+                        SettingsFieldDef {
+                            key: "always_on_top".to_string(),
+                            label: "Always On Top".to_string(),
+                            field_type: SettingsFieldType::Bool,
+                            tooltip: Some("Keep the window above normal application windows".to_string()),
                             range: None,
                             variants: None,
                         },
@@ -330,6 +380,11 @@ mod tests {
         assert_eq!(config.default_height, 1080);
         assert_eq!(config.fullscreen_mode, FullscreenMode::Windowed);
         assert!(config.resizable);
+        assert!(!config.transparent);
+        assert!(config.decorations);
+        assert!(!config.click_through);
+        assert!(!config.fit_primary_monitor);
+        assert!(!config.always_on_top);
         assert!(config.vsync);
         assert_eq!(config.target_frame_rate, -1);
         assert!(config.run_in_background);
@@ -393,6 +448,11 @@ mod tests {
             default_height: 1440,
             fullscreen_mode: FullscreenMode::Exclusive,
             resizable: false,
+            transparent: true,
+            decorations: false,
+            click_through: true,
+            fit_primary_monitor: true,
+            always_on_top: true,
             vsync: false,
             target_frame_rate: 60,
             run_in_background: false,
@@ -444,6 +504,11 @@ mod tests {
             default_height: 2160,
             fullscreen_mode: FullscreenMode::Borderless,
             resizable: false,
+            transparent: true,
+            decorations: false,
+            click_through: true,
+            fit_primary_monitor: true,
+            always_on_top: true,
             vsync: true,
             target_frame_rate: 144,
             run_in_background: false,
