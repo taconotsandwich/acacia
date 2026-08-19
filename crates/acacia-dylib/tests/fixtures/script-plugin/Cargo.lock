@@ -69,12 +69,21 @@ dependencies = [
  "acacia-app",
  "acacia-binary",
  "acacia-ecs",
- "foldhash",
- "hashbrown",
+ "acacia-input-core",
  "serde",
  "smallvec",
  "thiserror",
  "tracing",
+]
+
+[[package]]
+name = "acacia-input-core"
+version = "0.1.0"
+dependencies = [
+ "acacia-ecs",
+ "foldhash",
+ "hashbrown",
+ "serde",
  "xxhash-rust",
 ]
 
