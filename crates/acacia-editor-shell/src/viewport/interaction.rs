@@ -4,9 +4,10 @@ use acacia_ecs::GlobalTransform3D;
 use acacia_render::ScreenSize;
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::{Camera3D, Projection};
+use glam::camera::rh::proj::directx::perspective;
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 use glam::Vec2;
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 
 #[cfg(test)]
 use super::camera::EditorCamera;
@@ -166,10 +167,10 @@ impl ViewportRenderer {
             Some(camera) => match &camera.projection {
                 Projection::Perspective {
                     fov_y, near, far, ..
-                } => Mat4::perspective_rh(*fov_y, aspect, *near, *far),
+                } => perspective(*fov_y, aspect, *near, *far),
                 _ => camera.projection_matrix(),
             },
-            None => Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
+            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
         };
         camera_ray_through_pixel(
             &self.editor_camera.global_transform(),

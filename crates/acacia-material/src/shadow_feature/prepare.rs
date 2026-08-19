@@ -25,7 +25,7 @@ pub(super) fn frustum_corners_world(inv_view_proj: Mat4, near_ndc: f32, far_ndc:
 /// Convert a linear depth to an NDC depth value for a perspective projection.
 /// Uses the wgpu/Vulkan convention where NDC z is in [0, 1].
 pub(super) fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
-    // For perspective_rh with depth [0,1]: z_ndc = far * (1 - near/depth) / (far - near)
+    // For an RH perspective with depth [0,1]: z_ndc = far * (1 - near/depth) / (far - near)
     far * (1.0 - near / depth) / (far - near)
 }
 

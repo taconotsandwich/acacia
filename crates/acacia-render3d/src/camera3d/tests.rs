@@ -43,6 +43,31 @@ fn perspective_projection_matrix_is_finite() {
 }
 
 #[test]
+fn perspective_projection_keeps_ndc_y_up() {
+    // The wgpu NDC is Y-up with Z in [0, 1], the convention glam groups under
+    // `camera::rh::proj::directx`. Its Y-down sibling `::vulkan` differs from it
+    // in exactly one element -- the sign of column 1, row 1 -- so pinning that
+    // sign is what stops a projection built for the wrong convention from
+    // rendering every 3D camera upside down. The reference comparison below
+    // cannot catch it: that test builds its expectation from the same glam call
+    // the production code makes, so it agrees with itself under either module.
+    let cam = default_camera();
+    let proj = cam.projection_matrix();
+    assert!(
+        proj.col(1)[1] > 0.0,
+        "projection flips Y; expected a Y-up NDC, got proj[1][1] = {}",
+        proj.col(1)[1]
+    );
+    // Z maps to [0, 1] rather than OpenGL's [-1, 1]: the near plane lands at 0.
+    let near_point = proj * Vec4::new(0.0, 0.0, -0.1, 1.0);
+    assert!(
+        (near_point.z / near_point.w).abs() < 1.0e-5,
+        "near plane should map to depth 0, got {}",
+        near_point.z / near_point.w
+    );
+}
+
+#[test]
 fn orthographic_projection_matrix_is_finite() {
     let cam = Camera3D {
         projection: Projection::Orthographic {
@@ -69,7 +94,7 @@ fn view_matrix_at_origin_looking_pos_z() {
     let transform = identity_transform();
     let view = cam.view_matrix(&transform);
     // At identity the camera looks along +Z (the node-forward convention).
-    let expected = Mat4::look_at_rh(Vec3::ZERO, Vec3::Z, Vec3::Y);
+    let expected = look_at_mat4(Vec3::ZERO, Vec3::Z, Vec3::Y);
     for i in 0..4 {
         for j in 0..4 {
             assert!(
@@ -149,7 +174,7 @@ fn projection_matches_glam_reference() {
         },
         ..Default::default()
     };
-    let expected = Mat4::perspective_rh(fov_y, aspect, near, far);
+    let expected = perspective(fov_y, aspect, near, far);
     let got = cam.projection_matrix();
     for i in 0..4 {
         for j in 0..4 {

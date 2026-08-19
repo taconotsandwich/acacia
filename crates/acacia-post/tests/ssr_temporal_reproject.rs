@@ -18,14 +18,16 @@
 //!     frame).
 
 use acacia_post::{reproject_to_prev_uv, unproject_to_world};
+use glam::camera::rh::proj::directx::perspective;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec2, Vec3};
 
 /// A canonical right-handed perspective view-projection looking down -Z from
 /// the origin. Matches `Camera3D::projection_matrix` / `view_matrix` for an
 /// identity transform, and the SSR snapshot fixture's camera.
 fn camera_view_proj() -> Mat4 {
-    let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
-    let view = Mat4::look_at_rh(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+    let proj = perspective(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let view = look_at_mat4(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     proj * view
 }
 
@@ -66,13 +68,13 @@ fn camera_dolly_shifts_reprojected_uv_as_expected() {
     // view axis appeared shifted toward -X in the previous frame (it was to the
     // camera's left). The shift is small and the point deep in the frustum so
     // the reprojection stays on-screen.
-    let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
-    let view_now = Mat4::look_at_rh(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+    let proj = perspective(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let view_now = look_at_mat4(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     let view_proj_now = proj * view_now;
     let inv_now = view_proj_now.inverse();
 
     let prev_eye = Vec3::new(0.05, 0.0, 0.0);
-    let view_prev = Mat4::look_at_rh(prev_eye, prev_eye + Vec3::NEG_Z, Vec3::Y);
+    let view_prev = look_at_mat4(prev_eye, prev_eye + Vec3::NEG_Z, Vec3::Y);
     let view_proj_prev = proj * view_prev;
 
     let depth = 0.9f32;
@@ -111,9 +113,9 @@ fn offscreen_reflection_history_is_rejected() {
     let depth = 0.5f32;
     let world = unproject_to_world(inv_view_proj, Vec2::new(0.5, 0.5), depth);
 
-    let proj = Mat4::perspective_rh(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
+    let proj = perspective(std::f32::consts::FRAC_PI_3, 1.0, 0.1, 100.0);
     let far_eye = Vec3::new(50.0, 0.0, 0.0);
-    let view_prev = Mat4::look_at_rh(far_eye, far_eye + Vec3::NEG_Z, Vec3::Y);
+    let view_prev = look_at_mat4(far_eye, far_eye + Vec3::NEG_Z, Vec3::Y);
     let view_proj_prev = proj * view_prev;
 
     let reproj = reproject_to_prev_uv(world, view_proj_prev);

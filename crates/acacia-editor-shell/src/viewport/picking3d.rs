@@ -1,4 +1,5 @@
 use acacia_ecs::GlobalTransform3D;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec2, Vec3};
 
 /// World-space ray (origin, normalized direction) through viewport pixel
@@ -20,7 +21,7 @@ pub(super) fn camera_ray_through_pixel(
     let ndc_y = 1.0 - (y / height) * 2.0;
     // Forward is local +Z, matching `Camera3D::view_matrix` so the picking ray
     // agrees with what the renderer actually draws.
-    let view = Mat4::look_at_rh(
+    let view = look_at_mat4(
         eye.position,
         eye.position + eye.rotation * Vec3::Z,
         eye.rotation * Vec3::Y,

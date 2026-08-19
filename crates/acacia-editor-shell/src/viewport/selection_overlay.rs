@@ -1,7 +1,9 @@
 use acacia_ecs::GlobalTransform3D;
 use acacia_render3d::components::MeshFilter3D;
 use acacia_render3d::{Camera3D, Projection};
-use glam::{Mat4, Vec3};
+use glam::camera::rh::proj::directx::perspective;
+use glam::camera::rh::view::look_at_mat4;
+use glam::Vec3;
 
 use super::drawing::{draw_line, project_world_point};
 use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
@@ -30,15 +32,15 @@ impl ViewportRenderer {
             Some(camera) => match &camera.projection {
                 Projection::Perspective {
                     fov_y, near, far, ..
-                } => Mat4::perspective_rh(*fov_y, aspect, *near, *far),
+                } => perspective(*fov_y, aspect, *near, *far),
                 _ => camera.projection_matrix(),
             },
-            None => Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
+            None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
         };
         let view = camera
             .map(|camera| camera.view_matrix(&camera_transform))
             .unwrap_or_else(|| {
-                Mat4::look_at_rh(
+                look_at_mat4(
                     camera_transform.position,
                     self.editor_camera.target(),
                     camera_transform.rotation * Vec3::Y,

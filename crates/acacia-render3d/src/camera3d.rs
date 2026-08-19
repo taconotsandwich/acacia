@@ -6,6 +6,8 @@ use acacia_core::Entity;
 use acacia_ecs::{Component, GlobalTransform3D, Resource, World};
 use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeError};
+use glam::camera::rh::proj::directx::{orthographic, perspective};
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
 use acacia_render::camera::{
@@ -235,7 +237,7 @@ impl Camera3D {
                 aspect,
                 near,
                 far,
-            } => Mat4::perspective_rh(fov_y, aspect, near, far),
+            } => perspective(fov_y, aspect, near, far),
             Projection::Orthographic {
                 left,
                 right,
@@ -243,14 +245,14 @@ impl Camera3D {
                 top,
                 near,
                 far,
-            } => Mat4::orthographic_rh(left, right, bottom, top, near, far),
+            } => orthographic(left, right, bottom, top, near, far),
         }
     }
 
     pub fn view_matrix(&self, transform: &GlobalTransform3D) -> Mat4 {
         let forward = transform.rotation * Vec3::Z;
         let up = transform.rotation * Vec3::Y;
-        Mat4::look_at_rh(transform.position, transform.position + forward, up)
+        look_at_mat4(transform.position, transform.position + forward, up)
     }
 
     pub fn frustum(&self, transform: &GlobalTransform3D) -> Frustum {

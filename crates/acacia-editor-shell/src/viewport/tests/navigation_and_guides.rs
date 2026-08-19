@@ -1,4 +1,5 @@
 use super::*;
+use glam::camera::rh::proj::directx::perspective;
 
 #[test]
 fn editor_2d_pan_and_zoom_drive_the_editor_camera() {
@@ -237,7 +238,7 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
     // and `Transform3D.Forward`), so an identity-rotation camera at (0,0,-5)
     // looks along +Z toward a cube at the origin.
     let eye = at(Vec3::new(0.0, 0.0, -5.0));
-    let projection = Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
+    let projection = perspective(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
     let (origin, dir) = camera_ray_through_pixel(&eye, projection, 256.0, 256.0, 128.0, 128.0);
     assert!((origin - eye.position).length() < 1e-5);
     assert!(
@@ -250,7 +251,7 @@ fn camera_ray_center_aims_along_the_view_and_hits_a_centered_cube() {
 #[test]
 fn camera_ray_top_pixel_tilts_upward() {
     let eye = at(Vec3::new(0.0, 0.0, -5.0));
-    let projection = Mat4::perspective_rh(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
+    let projection = perspective(std::f32::consts::FRAC_PI_4, 1.0, 0.1, 1000.0);
     let (_, dir) = camera_ray_through_pixel(&eye, projection, 256.0, 256.0, 128.0, 10.0);
     assert!(
         dir.y > 0.0,

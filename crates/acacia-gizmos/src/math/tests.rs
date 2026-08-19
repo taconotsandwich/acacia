@@ -39,8 +39,8 @@ fn test_view_projection() -> Mat4 {
         CAMERA_TARGET[1] as f32,
         CAMERA_TARGET[2] as f32,
     ]);
-    let view = Mat4::look_at_rh(eye, target, Vec3::Y);
-    let projection = Mat4::perspective_rh(
+    let view = look_at_mat4(eye, target, Vec3::Y);
+    let projection = perspective(
         CAMERA_FOV_Y as f32,
         WIDTH as f32 / HEIGHT as f32,
         0.1,
@@ -94,8 +94,8 @@ fn distance_scaled_handles_keep_the_same_projected_length() {
     let width = 800;
     let height = 600;
     let eye = Vec3::ZERO;
-    let view = Mat4::look_at_rh(eye, -Vec3::Z, Vec3::Y);
-    let projection = Mat4::perspective_rh(
+    let view = look_at_mat4(eye, -Vec3::Z, Vec3::Y);
+    let projection = perspective(
         std::f32::consts::FRAC_PI_3,
         width as f32 / height as f32,
         0.1,
@@ -122,8 +122,8 @@ fn distance_scaled_handles_keep_the_same_projected_length() {
 #[test]
 fn world_to_screen_projects_known_points_and_rejects_points_behind_camera() {
     let eye = Vec3::new(0.0, 0.0, 10.0);
-    let view = Mat4::look_at_rh(eye, Vec3::ZERO, Vec3::Y);
-    let projection = Mat4::perspective_rh(std::f32::consts::FRAC_PI_2, 2.0, 0.1, 1000.0);
+    let view = look_at_mat4(eye, Vec3::ZERO, Vec3::Y);
+    let projection = perspective(std::f32::consts::FRAC_PI_2, 2.0, 0.1, 1000.0);
     let view_projection = projection * view;
 
     let center =

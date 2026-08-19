@@ -10,6 +10,7 @@ use acacia_core::Resource;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use acacia_render::{CurrentRenderView, RenderViewSpace};
+use glam::camera::rh::proj::directx::orthographic;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, DEFAULT_FAR, DEFAULT_NEAR};
@@ -79,7 +80,7 @@ impl Resource for SpriteViewUniformState {}
 /// `cam_pos` with the given zoom / screen / PPU. The shader receives it as
 /// a WGSL `mat4x4<f32>` (column-major), produced via `to_cols_array_2d`.
 ///
-/// glam's `orthographic_rh` already targets wgpu's `[0, 1]` depth range, so
+/// glam's `rh::proj::directx::orthographic` already targets wgpu's `[0, 1]` depth range, so
 /// world `z = 0` lands at NDC `z = 0.5` (mid-range, valid). The sprite
 /// shader doesn't depth-test, so the exact mapping doesn't matter, but the
 /// math is consistent with the rest of the engine.
@@ -89,7 +90,7 @@ pub fn build_view_projection(
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
 ) -> Mat4 {
-    // Match the existing 3D side's `orthographic_rh` convention so depth
+    // Match the existing 3D side's `orthographic` convention so depth
     // handedness stays consistent across the engine — the sprite shader
     // doesn't depth-test anyway, but consistency means a future depth-aware
     // 2D feature wouldn't have to invert anything.
@@ -101,7 +102,7 @@ pub fn build_view_projection(
     let aspect = w_pixels / h_pixels;
     let half_w = half_h * aspect;
 
-    let proj = Mat4::orthographic_rh(-half_w, half_w, -half_h, half_h, DEFAULT_NEAR, DEFAULT_FAR);
+    let proj = orthographic(-half_w, half_w, -half_h, half_h, DEFAULT_NEAR, DEFAULT_FAR);
     let view = Mat4::from_translation(Vec3::new(-cam_pos.x, -cam_pos.y, 0.0));
     proj * view
 }

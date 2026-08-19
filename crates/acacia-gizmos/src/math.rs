@@ -1,3 +1,5 @@
+use glam::camera::rh::proj::directx::perspective;
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
 
 /// Active tool mode for the gizmo.
@@ -80,8 +82,8 @@ pub fn gizmo_hit_test(
         camera_target[2] as f32,
     );
     let aspect = width as f32 / height as f32;
-    let view = Mat4::look_at_rh(eye, target, Vec3::Y);
-    let proj = Mat4::perspective_rh(camera_fov_y as f32, aspect, 0.1, 1000.0);
+    let view = look_at_mat4(eye, target, Vec3::Y);
+    let proj = perspective(camera_fov_y as f32, aspect, 0.1, 1000.0);
     let vp = proj * view;
 
     let gizmo_scale = gizmo_screen_scale(entity_pos, eye);
@@ -196,8 +198,8 @@ fn unproject_mouse_ray(
         camera_target[2] as f32,
     );
     let aspect = width as f32 / height as f32;
-    let view = Mat4::look_at_rh(eye, target, Vec3::Y);
-    let proj = Mat4::perspective_rh(camera_fov_y as f32, aspect, 0.1, 1000.0);
+    let view = look_at_mat4(eye, target, Vec3::Y);
+    let proj = perspective(camera_fov_y as f32, aspect, 0.1, 1000.0);
     let inv_vp = (proj * view).inverse();
 
     let ndc_x = (2.0 * mouse_x as f32 / width as f32) - 1.0;

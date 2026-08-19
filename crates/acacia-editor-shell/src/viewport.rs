@@ -115,8 +115,6 @@ use drawing::draw_screen_rect;
 #[cfg(test)]
 use drawing::restore_rgba_rect;
 use gizmo_drag::GizmoDrag;
-#[cfg(test)]
-use glam::Mat4;
 use glam::Vec2;
 #[cfg(test)]
 use picking3d::ray_aabb;

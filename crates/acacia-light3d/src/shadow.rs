@@ -1,6 +1,8 @@
 use acacia_ecs::Resource;
 use acacia_gpu::api::{Texture, TextureView};
 use acacia_gpu::BufferHandle;
+use glam::camera::rh::proj::directx::{orthographic, perspective};
+use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3, Vec4};
 
 pub const MAX_CASCADES: usize = 4;
@@ -333,7 +335,7 @@ pub fn compute_cascade_view_proj(light_dir: Vec3, frustum_corners: &[Vec3; 8]) -
     } else {
         Vec3::Y
     };
-    let light_view = Mat4::look_at_rh(center - light_dir * 100.0, center, up);
+    let light_view = look_at_mat4(center - light_dir * 100.0, center, up);
 
     // Transform corners to light view space and compute AABB
     let mut min_x = f32::MAX;
@@ -357,7 +359,7 @@ pub fn compute_cascade_view_proj(light_dir: Vec3, frustum_corners: &[Vec3; 8]) -
     let z_margin = (max_z - min_z) * 0.5;
     min_z -= z_margin;
 
-    let light_proj = Mat4::orthographic_rh(min_x, max_x, min_y, max_y, min_z, max_z);
+    let light_proj = orthographic(min_x, max_x, min_y, max_y, min_z, max_z);
 
     light_proj * light_view
 }
@@ -375,18 +377,18 @@ pub fn compute_spot_light_view_proj(
         Vec3::NEG_Z
     };
     let up = stable_light_up(direction);
-    let view = Mat4::look_at_rh(position, position + direction, up);
+    let view = look_at_mat4(position, position + direction, up);
     let fov_y = (outer_angle * 2.0).clamp(0.01, std::f32::consts::PI - 0.01);
     let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
-    let proj = Mat4::perspective_rh(fov_y, 1.0, LOCAL_SHADOW_NEAR_PLANE, far);
+    let proj = perspective(fov_y, 1.0, LOCAL_SHADOW_NEAR_PLANE, far);
     proj * view
 }
 
 pub fn compute_point_light_view_proj(position: Vec3, face_index: u32, range: f32) -> Mat4 {
     let (direction, up) = point_shadow_face_basis(face_index);
-    let view = Mat4::look_at_rh(position, position + direction, up);
+    let view = look_at_mat4(position, position + direction, up);
     let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
-    let proj = Mat4::perspective_rh(
+    let proj = perspective(
         std::f32::consts::FRAC_PI_2,
         1.0,
         LOCAL_SHADOW_NEAR_PLANE,
@@ -409,7 +411,7 @@ pub fn compute_point_light_view_proj(position: Vec3, face_index: u32, range: f32
 /// direction `d` on the face projects to framebuffer UV `(sc/|ma|+1)/2,
 /// (tc/|ma|+1)/2` -- the same `(sc, tc, ma)` the GPU derives -- after the
 /// projection's NDC-to-UV flip. The projection is the same 90-degree
-/// `perspective_rh(near, far)` used by the atlas path, so the stored NDC depth
+/// `perspective(near, far)` used by the atlas path, so the stored NDC depth
 /// (and thus the comparison reconstruction in `lighting.wgsl`) is identical.
 pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range: f32) -> Mat4 {
     let (forward, right, up) = point_cube_face_basis(face_index);
@@ -429,7 +431,7 @@ pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range:
         ),
     );
     let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
-    let proj = Mat4::perspective_rh(
+    let proj = perspective(
         std::f32::consts::FRAC_PI_2,
         1.0,
         LOCAL_SHADOW_NEAR_PLANE,
