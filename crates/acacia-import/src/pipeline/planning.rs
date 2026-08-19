@@ -76,7 +76,7 @@ impl ImportBatchPlan {
         self.claimed_source_keys.iter().flatten()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(super) fn into_dependency_order(mut self) -> Vec<PlannedImport> {
         self.graph
             .topological_order()

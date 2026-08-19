@@ -55,7 +55,7 @@ impl ImporterRegistry {
         })
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn resolve(
         &self,
         path: &Path,
@@ -99,7 +99,7 @@ impl ImporterRegistry {
             })
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn resolve_by_id(
         &self,
         id: &str,

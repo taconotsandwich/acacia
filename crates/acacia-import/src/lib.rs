@@ -99,10 +99,11 @@ pub use acacia_import_protocol::{
 };
 #[cfg(all(
     any(feature = "acacia-animation3d", feature = "acacia-rendering2d"),
-    test
+    test,
+    feature = "import-worker-fixtures"
 ))]
 pub(crate) use acaciadata_importer::AcaciaDataImporter;
-#[cfg(test)]
+#[cfg(all(test, feature = "import-worker-fixtures"))]
 pub(crate) use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
 pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};

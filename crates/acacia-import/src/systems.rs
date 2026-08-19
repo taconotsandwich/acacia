@@ -132,10 +132,15 @@ fn apply_import_outcome(server: &AssetServer, outcome: ImportOutcome) {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    #[cfg(feature = "import-worker-fixtures")]
+    use std::path::Path;
+    use std::path::PathBuf;
 
-    use acacia_asset::{hash_bytes, ImportTarget, ProjectImportStore};
+    use acacia_asset::hash_bytes;
+    #[cfg(feature = "import-worker-fixtures")]
+    use acacia_asset::{ImportTarget, ProjectImportStore};
     use acacia_core::AssetId;
+    #[cfg(feature = "import-worker-fixtures")]
     use acacia_import_protocol::WorkerInitialization;
     use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader};
 
