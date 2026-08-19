@@ -81,6 +81,51 @@ fn codec_round_trips_final_entry_with_only_a_binding_collection() {
 }
 
 #[test]
+fn codec_accepts_a_mapped_buffer_with_no_size_requirement_of_its_own() {
+    let mut expected = fixture();
+    let extension = &mut expected.shader.entry_points[0].extension;
+    extension.bindings.push(MetalBindingMap {
+        group: 0,
+        binding: 1,
+        buffer: Some(3),
+        texture: None,
+        sampler: None,
+    });
+    assert!(
+        !extension.buffer_binding_requirements.is_empty(),
+        "the surviving requirements must be a nonempty strict subset of the buffer map"
+    );
+    assert!(
+        !extension
+            .buffer_binding_requirements
+            .iter()
+            .any(|requirement| (requirement.group, requirement.binding) == (0, 1)),
+        "the argument buffer must occupy a mapped slot without a size requirement"
+    );
+
+    let encoded = encode_metal_backend_abi(&expected).unwrap();
+    assert_eq!(decode_metal_backend_abi(&encoded).unwrap(), expected);
+}
+
+#[test]
+fn encoder_rejects_a_buffer_binding_requirement_for_an_unmapped_buffer() {
+    let mut abi = fixture();
+    abi.shader.entry_points[0]
+        .extension
+        .buffer_binding_requirements
+        .push(MetalBufferBindingRequirement {
+            group: 0,
+            binding: 1,
+            minimum_size: 32,
+        });
+
+    assert_eq!(
+        encode_metal_backend_abi(&abi).unwrap_err().to_string(),
+        "Metal buffer binding requirement references an unmapped buffer"
+    );
+}
+
+#[test]
 fn decoder_rejects_trailing_bytes() {
     let mut encoded = encode_metal_backend_abi(&fixture()).unwrap();
     encoded.push(0);

@@ -505,9 +505,9 @@ fn validate_binding_maps(
         .iter()
         .map(|requirement| (requirement.group, requirement.binding))
         .collect();
-    if required_buffers != mapped_buffers {
+    if !required_buffers.is_subset(&mapped_buffers) {
         return Err(MetalAbiError::new(
-            "Metal buffer binding requirements do not match mapped buffers",
+            "Metal buffer binding requirement references an unmapped buffer",
         ));
     }
     Ok(())
