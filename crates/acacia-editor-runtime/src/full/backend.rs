@@ -5,7 +5,6 @@ use acacia_editor_play::{
     PlayStepResult, PlayUiCanvasSnapshot, RenderedFrame, ScriptReloadResult,
 };
 use acacia_node::{
-    expand_project_node_instances, expand_project_node_instances_with_field_map,
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeData, NodeFile,
 };
 use acacia_scripting_core::field_map::{load_named_field_map, FieldMapResource};
@@ -72,19 +71,21 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             None
         };
-        let authored_scripts = match field_map.as_ref() {
-            Some(field_map) => expand_project_node_instances_with_field_map(
-                node_file.clone(),
-                project_root,
-                field_map,
-            ),
-            None => expand_project_node_instances(node_file.clone(), project_root),
-        }
-        .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?
-        .0
-        .nodes
-        .iter()
-        .any(|node| !node.scripts.is_empty());
+        // An instance pulls in its source's own script tables, so this question
+        // is only answerable on the expanded world -- and expansion has to go
+        // through the project's import registry, the same resolver the real load
+        // below uses, because an `instance` may name an imported subasset
+        // (`Model.fbx#node.acacia`) that is a registry reference, not a file. A
+        // world carrying no instance is already its own expansion.
+        let authored_scripts = if node_file.nodes.iter().any(|node| node.instance.is_some()) {
+            world_node::expand_project_instances(node_file, field_map.as_ref(), project_root)?
+                .0
+                .nodes
+                .iter()
+                .any(|node| !node.scripts.is_empty())
+        } else {
+            node_file.nodes.iter().any(|node| !node.scripts.is_empty())
+        };
         if authored_scripts && !keep_scripts {
             return Err(PlayError::backend(format!(
                 "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",

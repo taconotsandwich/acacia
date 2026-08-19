@@ -291,3 +291,154 @@ fn enter_without_settings_dir_keeps_default_layers() {
     assert_eq!(names.get(0), Some("Default"));
     assert_eq!(names.get(1), None);
 }
+
+/// A plain 3D root node with no components, built by hand so the fixture does
+/// not depend on which engine packages a play app happens to register.
+fn plain_3d_node_file(name: &str) -> NodeFile {
+    use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
+
+    NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: name.to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: Uuid::new_v4(),
+            name: name.to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".to_string()),
+            transform_3d: Some(TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    }
+}
+
+/// Publish `source` as the packed `#node.acacia` subasset of an imported model
+/// at `model_path`, exactly as the model importer does: a primary Model output
+/// plus a Node subasset output, both recorded in the project import manifest.
+fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &NodeFile) -> String {
+    use acacia_asset::{
+        hash_bytes, AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput,
+        ImportRecord, ImportTarget, ImporterActionIdentity, ImporterImplementation,
+        ImporterSettings, ManifestOutput, ProjectImportStore,
+    };
+
+    let source_id = acacia_core::AssetId::new();
+    let subasset_id = acacia_core::AssetId::subasset(source_id, "node.acacia");
+    let target = ImportTarget::default();
+    let mut write = ProjectImportStore::begin_write(project).unwrap();
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"Node\"\n"
+    ))
+    .unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged_primary = savepoint.output_dir().join(format!("{source_id}.bin"));
+    std::fs::write(&staged_primary, b"model payload").unwrap();
+    let staged_subasset = savepoint.output_dir().join(format!("{subasset_id}.bin"));
+    std::fs::write(
+        &staged_subasset,
+        acacia_node::binary::write_binary(source).unwrap(),
+    )
+    .unwrap();
+    let prepared = savepoint
+        .prepare(&[staged_primary, staged_subasset])
+        .unwrap();
+    let (primary_object_sha256, subasset_object_sha256) = {
+        let mut outputs = prepared.outputs();
+        (
+            outputs.next().unwrap().object_sha256().clone(),
+            outputs.next().unwrap().object_sha256().clone(),
+        )
+    };
+    write
+        .manifest_mut(&target)
+        .upsert(ImportRecord {
+            action: ImportActionIdentity::new(
+                ImportPrimaryInput::new(
+                    source_id,
+                    AssetKey::project(model_path).unwrap(),
+                    hash_bytes(b"model source"),
+                )
+                .unwrap(),
+                Vec::new(),
+                Vec::new(),
+                ImporterSettings::empty(),
+                target.clone(),
+                ImporterActionIdentity::new(
+                    "test-model",
+                    "1",
+                    "1",
+                    "acacia-editor-runtime-tests",
+                    "acacia-test-engine",
+                    ImporterImplementation::BuiltIn,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+            outputs: vec![
+                ManifestOutput {
+                    asset_id: source_id,
+                    subasset: None,
+                    type_name: "Model".to_string(),
+                    object_sha256: primary_object_sha256,
+                    dependencies: Vec::new(),
+                },
+                ManifestOutput {
+                    asset_id: subasset_id,
+                    subasset: Some("node.acacia".to_string()),
+                    type_name: "Node".to_string(),
+                    object_sha256: subasset_object_sha256,
+                    dependencies: Vec::new(),
+                },
+            ],
+        })
+        .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+
+    format!("{model_path}#node.acacia")
+}
+
+/// An `instance` naming an imported model's node subasset is a registry
+/// reference, not a path on disk; play must enter and expand it.
+#[test]
+fn enter_expands_an_imported_node_subasset_instance() {
+    let project = tempfile::tempdir().unwrap();
+    let instance = publish_imported_node_subasset(
+        project.path(),
+        "Lapwing.fbx",
+        &plain_3d_node_file("Lapwing"),
+    );
+
+    let mut world = plain_3d_node_file("PlacedLapwing");
+    world.header.name = "World".to_string();
+    world.nodes[0].instance = Some(instance);
+
+    let mut backend = RuntimePlayBackend::new();
+    backend
+        .enter(&world, project.path())
+        .expect("an imported node subasset instance must expand in play");
+    assert!(backend.is_active());
+
+    let snapshot = backend.snapshot().unwrap();
+    assert!(
+        snapshot
+            .nodes
+            .iter()
+            .any(|node| node.name == "PlacedLapwing" && node.instance.is_none()),
+        "expanded instance root missing from the play world: {:?}",
+        snapshot
+            .nodes
+            .iter()
+            .map(|node| &node.name)
+            .collect::<Vec<_>>()
+    );
+}

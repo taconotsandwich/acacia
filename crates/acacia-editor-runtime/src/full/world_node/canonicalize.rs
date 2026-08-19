@@ -6,10 +6,35 @@ use acacia_asset::{ImportTarget, ProjectNodeInstanceSourceResolver, ResolvedNode
 use acacia_editor_play::{PlayError, PlayLog, PlayLogLevel};
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
-    expand_all_instances, expand_all_instances_with_field_map, NodeComponentRegistry, NodeError,
-    NodeFile, NodeInstanceResolver,
+    expand_all_instances, expand_all_instances_with_field_map, InstanceRootMeta,
+    NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver,
 };
 use acacia_script_cs::field_map::FieldMapResource;
+
+/// Expand every node `instance` in a project-authored world.
+///
+/// An `instance` string is either a project-relative authored `.acacia` path or
+/// an imported subasset reference (`<source>#<fragment>`, the form the model
+/// importer publishes), which is not a file on disk. Only the project's import
+/// registry resolves both, so every play-mode expansion of a project world goes
+/// through here.
+pub(in crate::full) fn expand_project_instances(
+    node_file: &NodeFile,
+    field_map: Option<&FieldMapResource>,
+    project_root: &Path,
+) -> Result<(NodeFile, Vec<InstanceRootMeta>), PlayError> {
+    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
+        .map_err(|error| {
+            PlayError::backend(format!("project import store load failed: {error}"))
+        })?;
+    let expansion = match field_map {
+        Some(field_map) => {
+            expand_all_instances_with_field_map(node_file.clone(), &mut resolver, field_map)
+        }
+        None => expand_all_instances(node_file.clone(), &mut resolver),
+    };
+    expansion.map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))
+}
 
 /// Rewrite an authoring [`NodeFile`] so its component tables are keyed by
 /// descriptor id (the canonical form `load_node_file_into_world` consumes).
@@ -34,18 +59,7 @@ pub(in crate::full) fn canonicalize_file(
     project_root: &Path,
 ) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let mut resolver = ProjectRegistryResolver::open(project_root, ImportTarget::default())
-        .map_err(|error| {
-            PlayError::backend(format!("project import store load failed: {error}"))
-        })?;
-    let expansion = match field_map {
-        Some(field_map) => {
-            expand_all_instances_with_field_map(node_file.clone(), &mut resolver, field_map)
-        }
-        None => expand_all_instances(node_file.clone(), &mut resolver),
-    };
-    let (mut out, instance_metas) = expansion
-        .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?;
+    let (mut out, instance_metas) = expand_project_instances(node_file, field_map, project_root)?;
     for meta in instance_metas {
         for warning in meta.warnings {
             logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));
