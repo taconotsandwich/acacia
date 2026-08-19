@@ -1,3 +1,6 @@
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
 use super::*;
 
 #[test]
@@ -216,50 +219,38 @@ fn app_bundle_discovery_requires_exactly_one_result() {
     assert!(find_app_bundle(&dir.path().join("build"), PROJECT_NAME).is_err());
 }
 
+/// A one variant library carrying a single backend artifact, built through the
+/// real encoder so the container it produces is whatever `ShaderLibrary::decode`
+/// currently reads. Nothing here restates the container layout, so a change to
+/// the format cannot leave this fixture behind.
 fn encoded_shader_library(
     backend: acacia_rhi::BackendId,
     format: acacia_rhi::ArtifactFormatId,
 ) -> Vec<u8> {
-    fn u32(output: &mut Vec<u8>, value: u32) {
-        output.extend_from_slice(&value.to_le_bytes());
-    }
-    fn u64(output: &mut Vec<u8>, value: u64) {
-        output.extend_from_slice(&value.to_le_bytes());
-    }
-    fn bytes(output: &mut Vec<u8>, value: &[u8]) {
-        u64(output, value.len() as u64);
-        output.extend_from_slice(value);
-    }
-    fn string(output: &mut Vec<u8>, value: &str) {
-        u32(output, value.len() as u32);
-        output.extend_from_slice(value.as_bytes());
-    }
-
-    let mut output = Vec::new();
-    output.extend_from_slice(b"ACSL");
-    output.extend_from_slice(&1u16.to_le_bytes());
-    output.extend_from_slice(&0u16.to_le_bytes());
-    u32(&mut output, 2);
-    u32(&mut output, 1);
-    bytes(&mut output, b"MTLB fixture");
-    bytes(&mut output, b"abi");
-    string(&mut output, "fixture");
-    u32(&mut output, 0);
-    u32(&mut output, 1);
-    output.push(0);
-    u64(&mut output, backend.get());
-    u64(&mut output, format.get());
-    output.extend_from_slice(&[1; 32]);
-    output.extend_from_slice(&[2; 32]);
-    output.extend_from_slice(&[3; 32]);
-    u32(&mut output, 0);
-    u32(&mut output, 1);
-    u32(&mut output, 1);
-    output.push(1);
-    output.extend_from_slice(&[0; 3]);
-    u64(&mut output, 1);
-    u64(&mut output, 1);
-    string(&mut output, "vs_main");
-    u32(&mut output, 0);
-    output
+    let descriptor = acacia_rhi::ShaderDescriptor {
+        label: Some("fixture".to_string()),
+        package_digest: [1; 32],
+        artifact_digest: [2; 32],
+        interface_digest: [3; 32],
+        artifact: acacia_rhi::ShaderArtifact {
+            backend,
+            format,
+            payload: Arc::from(*b"MTLB fixture"),
+            backend_abi: Arc::from(*b"abi"),
+        },
+    };
+    let entry = acacia_gpu::ShaderEntryPoint {
+        stage: acacia_rhi::ShaderStage::Vertex,
+        name: "vs_main".to_string(),
+        id: acacia_rhi::ShaderEntryPointId::new(1, 1).expect("entry point IDs are non-zero"),
+    };
+    let package = acacia_gpu::ShaderArtifactPackage::new(vec![descriptor], vec![entry], Vec::new())
+        .expect("one artifact and one entry point make a valid package");
+    acacia_shader::ShaderLibrary::from_packages([(
+        acacia_shader::VariantKey::new("fixture", BTreeSet::new()),
+        package,
+    )])
+    .expect("a single variant never collides")
+    .encode()
+    .expect("a single small variant always encodes")
 }

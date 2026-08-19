@@ -34,6 +34,9 @@ libc = "=0.2.189"
 [dev-dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-editor = { path = "../acacia-editor" }
+# Tests bake their own ACSL container with `ShaderLibrary::encode`, which the
+# runtime dependency above keeps gated behind `authoring`.
+acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 
 [[bin]]
 name = "acacia-dev"
