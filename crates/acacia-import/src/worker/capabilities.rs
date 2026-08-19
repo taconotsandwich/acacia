@@ -61,6 +61,7 @@ fn compiled_import_feature(feature: &str) -> Option<bool> {
         "acacia-compute",
         "acacia-window",
         "acacia-rendering2d",
+        "acacia-animation2d",
         "acacia-tilemap",
         "acacia-import-aseprite",
         "acacia-lighting2d",
