@@ -14,6 +14,7 @@ use acacia_import_protocol::{
 };
 
 use crate::registry::ImporterRegistry;
+use crate::test_support::fixture_worker_path;
 use crate::worker::{WorkerPoolConfig, WorkerStartupError};
 
 const IMPORTER_ID: &str = "test-supervisor-probe";
@@ -281,12 +282,6 @@ fn wait_for_file(path: &Path) {
         );
         std::thread::sleep(Duration::from_millis(10));
     }
-}
-
-fn fixture_worker_path() -> PathBuf {
-    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
-    Path::new(&executable).to_path_buf()
 }
 
 fn wait_for_pid(path: &Path) -> u32 {

@@ -11,8 +11,7 @@ fn fixture_import_service(
     target: acacia_asset::ImportTarget,
     engine_packages: &[&str],
 ) -> crate::ProjectImportService {
-    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+    let executable = crate::test_support::fixture_worker_path();
     let packages = std::iter::once("acacia-core")
         .chain(engine_packages.iter().copied())
         .map(str::to_string)
@@ -28,7 +27,7 @@ fn fixture_import_service(
     .expect("fixture worker initialization");
     crate::ProjectImportService::fixture(
         project_root,
-        std::path::Path::new(&executable),
+        &executable,
         &initialization,
         crate::WorkerPoolConfig::default(),
     )

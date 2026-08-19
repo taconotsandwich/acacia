@@ -8,6 +8,7 @@ use acacia_import_protocol::{ImportFailureKind, ImportFailurePhase, WorkerInitia
 
 use super::ProjectImportService;
 use crate::project_catalog::HostPluginRole;
+use crate::test_support::fixture_worker_path;
 use crate::worker::WorkerPoolConfig;
 use crate::{
     ImportBatchActionCompletion, ImportBatchCancellation, ImportBatchCompletion,
@@ -415,16 +416,6 @@ fn spawn_import(
             .expect("concurrent import")
             .asset_id
     })
-}
-
-fn fixture_worker_path() -> PathBuf {
-    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
-    let executable = Path::new(&executable);
-    assert!(executable.is_absolute());
-    executable
-        .canonicalize()
-        .expect("fixture worker path must exist")
 }
 
 fn write_project_manifest(project_root: &Path, packages: &[&str]) {

@@ -8,7 +8,6 @@ use acacia_import::{
 };
 use acacia_import_protocol::WorkerInitialization;
 
-const FIXTURE_WORKER_PATH_ENV: &str = "ACACIA_IMPORT_FIXTURE_WORKER_PATH";
 const TEST_ENGINE_IDENTITY: &str = "acacia-test-engine";
 
 pub(crate) fn import_service(
@@ -44,11 +43,13 @@ pub(crate) fn import_service_with_config(
         .expect("start fixture project import service")
 }
 
+/// The `acacia-import-worker` Cargo built for this test target.
+///
+/// Every `[[test]]` here declares `import-worker-fixtures`, which implies the
+/// bin's `required-features`, so Cargo builds the worker in the same invocation
+/// and hands integration tests its exact path at compile time.
 pub(crate) fn fixture_worker_path() -> PathBuf {
-    let executable = std::env::var_os(FIXTURE_WORKER_PATH_ENV).unwrap_or_else(|| {
-        panic!("{FIXTURE_WORKER_PATH_ENV} must name the exact import-worker fixture executable")
-    });
-    Path::new(&executable).to_path_buf()
+    PathBuf::from(env!("CARGO_BIN_EXE_acacia-import-worker"))
 }
 
 pub(crate) fn project_import_service(

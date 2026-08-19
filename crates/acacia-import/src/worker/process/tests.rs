@@ -1,4 +1,3 @@
-use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -9,6 +8,7 @@ use acacia_import_protocol::{
 };
 
 use super::{ProcessRetirement, WorkerProcess, WorkerStartupError, WORKER_SESSION_TOKEN_ENV};
+use crate::test_support::fixture_worker_path;
 
 #[test]
 fn worker_authenticates_as_a_distinct_process_and_shuts_down() {
@@ -79,10 +79,4 @@ fn initialization() -> WorkerInitialization {
         Vec::new(),
     )
     .unwrap()
-}
-
-fn fixture_worker_path() -> PathBuf {
-    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the exact fixture worker");
-    Path::new(&executable).to_path_buf()
 }

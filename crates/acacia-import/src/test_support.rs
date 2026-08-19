@@ -12,13 +12,50 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
+/// The `acacia-import-worker` Cargo built for this test run.
+///
+/// `import-worker-fixtures` implies the bin's `required-features`, so Cargo's
+/// default `cargo test` target selection builds the worker in the same
+/// invocation and uplifts it into the profile directory. The unit-test
+/// executable runs one level below that, out of `deps`, and Cargo sets
+/// `CARGO_BIN_EXE_*` only for integration tests, so the path is derived from
+/// the running test executable instead. A run narrowed to `--lib` selects no
+/// bin at all; that is the case the panic below tells you how to repair.
+///
+/// `worker::resolve_worker_executable` is the shipped rule and deliberately not
+/// reused here: it looks for the worker beside the host, which is where an
+/// installed bundle puts it but one directory below where Cargo puts it. Only
+/// the validation half is shared.
+#[cfg(feature = "import-worker-fixtures")]
+pub(crate) fn fixture_worker_path() -> std::path::PathBuf {
+    let host = std::env::current_exe().expect("locate the running test executable");
+    let directory = host
+        .parent()
+        .unwrap_or_else(|| panic!("test executable `{}` has no directory", host.display()));
+    let profile = if directory.file_name() == Some(std::ffi::OsStr::new("deps")) {
+        directory.parent().unwrap_or(directory)
+    } else {
+        directory
+    };
+    let candidate = profile.join(format!(
+        "acacia-import-worker{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    crate::worker::validate_worker_executable(candidate).unwrap_or_else(|error| {
+        panic!(
+            "{error}\nbuild it with `cargo build -p acacia-import --bin acacia-import-worker \
+             --features import-worker-fixtures`, or run the whole suite with `cargo test -p \
+             acacia-import --features import-worker-fixtures` so Cargo builds it for you"
+        )
+    })
+}
+
 #[cfg(feature = "import-worker-fixtures")]
 pub(crate) fn fixture_importer_registry(
     target: ImportTarget,
     engine_packages: &[&str],
 ) -> crate::registry::ImporterRegistry {
-    let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-        .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
+    let executable = fixture_worker_path();
     let packages = std::iter::once("acacia-core")
         .chain(engine_packages.iter().copied())
         .map(str::to_string)
@@ -32,11 +69,8 @@ pub(crate) fn fixture_importer_registry(
         Vec::new(),
     )
     .expect("fixture worker initialization");
-    crate::registry::ImporterRegistry::start_worker(
-        std::path::Path::new(&executable),
-        &initialization,
-    )
-    .expect("start fixture importer registry")
+    crate::registry::ImporterRegistry::start_worker(&executable, &initialization)
+        .expect("start fixture importer registry")
 }
 
 pub(crate) fn execute_request(

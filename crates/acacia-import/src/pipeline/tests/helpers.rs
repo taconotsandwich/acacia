@@ -14,22 +14,7 @@ fn fixture_worker_registry_with_config(
     fixture_packages: impl IntoIterator<Item = &'static str>,
     config: crate::worker::WorkerPoolConfig,
 ) -> crate::registry::ImporterRegistry {
-    let executable = PathBuf::from(
-        std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
-    );
-    assert!(
-        executable.is_absolute(),
-        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
-    );
-    assert!(
-        executable
-            .metadata()
-            .map(|metadata| metadata.is_file())
-            .unwrap_or(false),
-        "ACACIA_IMPORT_FIXTURE_WORKER_PATH must name an existing file"
-    );
-
+    let executable = crate::test_support::fixture_worker_path();
     let mut packages = std::collections::BTreeSet::from(["acacia-core".to_string()]);
     packages.extend(
         fixture_packages

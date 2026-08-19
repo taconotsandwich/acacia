@@ -132,8 +132,6 @@ fn apply_import_outcome(server: &AssetServer, outcome: ImportOutcome) {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(feature = "import-worker-fixtures")]
-    use std::path::Path;
     use std::path::PathBuf;
 
     use acacia_asset::hash_bytes;
@@ -146,6 +144,8 @@ mod tests {
 
     use super::*;
     use crate::pipeline::ArtifactChange;
+    #[cfg(feature = "import-worker-fixtures")]
+    use crate::test_support::fixture_worker_path;
 
     #[test]
     fn applies_changes_for_every_recorded_artifact_path() {
@@ -249,16 +249,5 @@ mod tests {
             object_sha256: hash_bytes(b"test artifact"),
             dependencies: Vec::new(),
         }
-    }
-
-    #[cfg(feature = "import-worker-fixtures")]
-    fn fixture_worker_path() -> PathBuf {
-        let executable = std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-            .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the fixture worker");
-        let executable = Path::new(&executable);
-        assert!(executable.is_absolute());
-        executable
-            .canonicalize()
-            .expect("fixture worker path must exist")
     }
 }

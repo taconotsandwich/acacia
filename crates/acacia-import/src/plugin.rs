@@ -112,18 +112,7 @@ mod tests {
             "[project]\nname = \"watcher-test\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
         )
         .expect("write project manifest");
-        let executable = std::path::PathBuf::from(
-            std::env::var_os("ACACIA_IMPORT_FIXTURE_WORKER_PATH")
-                .expect("ACACIA_IMPORT_FIXTURE_WORKER_PATH must name the prebuilt fixture worker"),
-        );
-        assert!(
-            executable.is_absolute(),
-            "ACACIA_IMPORT_FIXTURE_WORKER_PATH must be absolute"
-        );
-        let executable = executable
-            .canonicalize()
-            .expect("fixture worker path must exist");
-        assert!(executable.is_file(), "fixture worker path must name a file");
+        let executable = crate::test_support::fixture_worker_path();
         ProjectImportService::open_with_worker(
             project_root,
             HostPluginRole::Client,
