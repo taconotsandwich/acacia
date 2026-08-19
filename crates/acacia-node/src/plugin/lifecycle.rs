@@ -114,12 +114,100 @@ pub(super) fn loaded_node_system(world: &mut World) {
     world.insert_resource(manager);
 }
 
+/// One asset id a node file references, with the authoring location that
+/// spelled it.
+///
+/// The runtime only needs the ids (it preloads them); the build tool needs to
+/// name the offending field back to whoever authored it, so both go through the
+/// same walk and the runtime discards what it does not use.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeAssetReference {
+    /// The authored node name that carries the component.
+    pub node: String,
+    /// The component's schema name (e.g. `SpriteRenderer`).
+    pub component: String,
+    /// The dotted authored field path (e.g. `Sprite`), or `None` when the
+    /// component supplies its own dependency collector and no single field owns
+    /// the id.
+    pub field: Option<String>,
+    /// The referenced asset id. Never [`AssetId::NIL`].
+    pub id: AssetId,
+}
+
+impl NodeAssetReference {
+    /// `Node.Component.Field`, or `Node.Component` when no field owns the id.
+    pub fn location(&self) -> String {
+        match &self.field {
+            Some(field) => format!("{}.{}.{}", self.node, self.component, field),
+            None => format!("{}.{}", self.node, self.component),
+        }
+    }
+}
+
+/// Every asset reference in `node_file`, in node then component then field
+/// order, with duplicates preserved so each authoring site is reported.
+///
+/// Components must already be in descriptor-id storage form (see
+/// [`canonicalize_node_components`](crate::canonicalize::canonicalize_node_components)).
+/// An unknown component or an unreadable reference field is an error here,
+/// because the load that follows would fail on it too. Unset references - an
+/// empty string or [`AssetId::NIL`] - are not references and never appear.
+pub fn collect_node_asset_references(
+    registry: &NodeComponentRegistry,
+    node_file: &NodeFile,
+) -> Result<Vec<NodeAssetReference>, NodeError> {
+    collect_references(registry, node_file, WalkPolicy::Strict)
+}
+
+/// Every asset reference `registry` can read out of `node_file`, skipping
+/// components it does not know and reference fields it cannot read an id from.
+///
+/// This is the view a tool wants when it checks referenced ids against a
+/// catalog. Its registry is not the player's - a build tool assembles one from
+/// the engine packages alone, while a player's also carries whatever its native
+/// plugins register - so an unreadable component is not evidence of a broken
+/// node, and neither is a reference field holding something other than an id.
+/// Both are separate defects, for whoever owns that data to report.
+pub fn collect_resolvable_node_asset_references(
+    registry: &NodeComponentRegistry,
+    node_file: &NodeFile,
+) -> Result<Vec<NodeAssetReference>, NodeError> {
+    collect_references(registry, node_file, WalkPolicy::SkipUnreadable)
+}
+
 pub(super) fn collect_node_asset_refs(
     registry: &NodeComponentRegistry,
     node_file: &NodeFile,
 ) -> Result<Vec<AssetId>, NodeError> {
-    let mut refs = Vec::new();
     let mut seen = HashSet::new();
+    Ok(collect_node_asset_references(registry, node_file)?
+        .into_iter()
+        .filter(|reference| seen.insert(reference.id))
+        .map(|reference| reference.id)
+        .collect())
+}
+
+/// What a walk does with data this registry cannot read: an unknown descriptor
+/// id, or a reference field holding something that is not an asset id.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WalkPolicy {
+    Strict,
+    SkipUnreadable,
+}
+
+/// The node and component a walked field belongs to, threaded through the
+/// recursion so every collected id can name its authoring site.
+struct NodeAssetSite<'a> {
+    node: &'a str,
+    component: &'a str,
+}
+
+fn collect_references(
+    registry: &NodeComponentRegistry,
+    node_file: &NodeFile,
+    policy: WalkPolicy,
+) -> Result<Vec<NodeAssetReference>, NodeError> {
+    let mut refs = Vec::new();
 
     for node in &node_file.nodes {
         for (component_key, value) in &node.components {
@@ -130,13 +218,25 @@ pub(super) fn collect_node_asset_refs(
                         message,
                     }
                 })?;
-            let descriptor = registry
-                .get_by_descriptor_id(payload.descriptor_id)
-                .ok_or_else(|| NodeError::UnknownComponent(payload.descriptor_id.to_string()))?;
+            let descriptor = match registry.get_by_descriptor_id(payload.descriptor_id) {
+                Some(descriptor) => descriptor,
+                None if policy == WalkPolicy::SkipUnreadable => continue,
+                None => {
+                    return Err(NodeError::UnknownComponent(
+                        payload.descriptor_id.to_string(),
+                    ))
+                }
+            };
+            let component = descriptor.component_descriptor.name.clone();
             if let Some(collector) = &descriptor.asset_dependency_fn {
                 for id in collector(&payload.fields)? {
-                    if id != AssetId::NIL && seen.insert(id) {
-                        refs.push(id);
+                    if id != AssetId::NIL {
+                        refs.push(NodeAssetReference {
+                            node: node.name.clone(),
+                            component: component.clone(),
+                            field: None,
+                            id,
+                        });
                     }
                 }
                 continue;
@@ -154,8 +254,12 @@ pub(super) fn collect_node_asset_refs(
                 &descriptor.component_descriptor.fields,
                 Vec::new(),
                 stable_fields,
+                &NodeAssetSite {
+                    node: &node.name,
+                    component: &component,
+                },
+                policy,
                 &mut refs,
-                &mut seen,
             )?;
         }
     }
@@ -168,8 +272,9 @@ fn collect_asset_refs_from_fields(
     fields: &[desc::FieldDescriptor],
     prefix: Vec<String>,
     stable_fields: &acacia_binary::Table,
-    refs: &mut Vec<AssetId>,
-    seen: &mut HashSet<AssetId>,
+    site: &NodeAssetSite<'_>,
+    policy: WalkPolicy,
+    refs: &mut Vec<NodeAssetReference>,
 ) -> Result<(), NodeError> {
     for field in fields {
         if !field.visibility.serializable {
@@ -178,17 +283,33 @@ fn collect_asset_refs_from_fields(
         let mut path = prefix.clone();
         path.push(field.name.clone());
         if let desc::FieldType::Table { fields } = &field.ty {
-            collect_asset_refs_from_fields(component_key, fields, path, stable_fields, refs, seen)?;
+            collect_asset_refs_from_fields(
+                component_key,
+                fields,
+                path,
+                stable_fields,
+                site,
+                policy,
+                refs,
+            )?;
             continue;
         }
-        let field_id = desc::FieldId::from_component_field(component_key, &path.join("."));
+        let field_path = path.join(".");
+        let field_id = desc::FieldId::from_component_field(component_key, &field_path);
         if let Some(value) = stable_fields.get(&field_id.to_string()) {
-            collect_asset_refs_from_value(&field.ty, value, refs, seen).map_err(|message| {
-                NodeError::ComponentDeserialize {
-                    component: component_key.to_string(),
-                    message,
+            // A field this walk cannot read is a defect in its own right, and
+            // one a lenient caller has not been asked to report. Keep whatever
+            // the field yielded before the stop and move to the next one.
+            match collect_asset_refs_from_value(&field.ty, value, site, &field_path, refs) {
+                Ok(()) => {}
+                Err(_) if policy == WalkPolicy::SkipUnreadable => continue,
+                Err(message) => {
+                    return Err(NodeError::ComponentDeserialize {
+                        component: component_key.to_string(),
+                        message,
+                    })
                 }
-            })?;
+            }
         }
     }
     Ok(())
@@ -197,8 +318,9 @@ fn collect_asset_refs_from_fields(
 fn collect_asset_refs_from_value(
     field_type: &desc::FieldType,
     value: &acacia_binary::Value,
-    refs: &mut Vec<AssetId>,
-    seen: &mut HashSet<AssetId>,
+    site: &NodeAssetSite<'_>,
+    field_path: &str,
+    refs: &mut Vec<NodeAssetReference>,
 ) -> Result<(), String> {
     match field_type {
         desc::FieldType::AssetRef { .. } => {
@@ -211,8 +333,13 @@ fn collect_asset_refs_from_value(
             let id = text
                 .parse::<AssetId>()
                 .map_err(|error| format!("asset reference must be a valid asset id: {error}"))?;
-            if id != AssetId::NIL && seen.insert(id) {
-                refs.push(id);
+            if id != AssetId::NIL {
+                refs.push(NodeAssetReference {
+                    node: site.node.to_string(),
+                    component: site.component.to_string(),
+                    field: Some(field_path.to_string()),
+                    id,
+                });
             }
             Ok(())
         }
@@ -220,8 +347,14 @@ fn collect_asset_refs_from_value(
             let Some(items) = value.as_array() else {
                 return Err("asset reference array field must be an array".to_string());
             };
-            for item in items {
-                collect_asset_refs_from_value(element, item, refs, seen)?;
+            for (index, item) in items.iter().enumerate() {
+                collect_asset_refs_from_value(
+                    element,
+                    item,
+                    site,
+                    &format!("{field_path}[{index}]"),
+                    refs,
+                )?;
             }
             Ok(())
         }
@@ -231,7 +364,13 @@ fn collect_asset_refs_from_value(
             };
             for field in fields {
                 if let Some(child) = table.get(&field.name) {
-                    collect_asset_refs_from_value(&field.ty, child, refs, seen)?;
+                    collect_asset_refs_from_value(
+                        &field.ty,
+                        child,
+                        site,
+                        &format!("{field_path}.{}", field.name),
+                        refs,
+                    )?;
                 }
             }
             Ok(())

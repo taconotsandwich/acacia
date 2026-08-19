@@ -207,6 +207,16 @@ pub(super) fn step_pack_nodes_with_catalog(
     let mut resolver =
         ProjectRegistryResolver::new(&ctx.project_dir, ctx.target.import_target(ctx.role))?;
     importer_catalog.validate_registry(resolver.source_resolver.store().registry())?;
+    // The catalog step builds its entries from this same registry, so an id it
+    // does not hold is an id no player will ever be able to load.
+    let registered_assets: HashSet<acacia_core::AssetId> = resolver
+        .source_resolver
+        .store()
+        .registry()
+        .all_entries()
+        .iter()
+        .map(|entry| entry.id())
+        .collect();
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut count = 0;
 
@@ -221,6 +231,7 @@ pub(super) fn step_pack_nodes_with_catalog(
                     &mut resolver,
                     &script_references,
                     &authoring,
+                    &registered_assets,
                 )?;
                 if packed_outputs.insert(out_path) {
                     count += 1;
@@ -240,6 +251,7 @@ pub(super) fn step_pack_nodes_with_catalog(
             &mut resolver,
             &script_references,
             &authoring,
+            &registered_assets,
         )?;
         if packed_outputs.insert(out_path) {
             count += 1;
@@ -257,6 +269,7 @@ fn pack_node_file(
     resolver: &mut ProjectRegistryResolver,
     script_references: &ScriptReferenceFieldRegistry,
     authoring: &super::authoring_registry::AuthoringComponents,
+    registered_assets: &HashSet<acacia_core::AssetId>,
 ) -> Result<PathBuf, CliError> {
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content)
@@ -301,6 +314,7 @@ fn pack_node_file(
             package_issues.join("; ")
         )));
     }
+    validate_node_asset_references(source_path, &tree_file, authoring, registered_assets)?;
     let mut out_path = ctx
         .build_dir
         .join("data")
@@ -313,6 +327,56 @@ fn pack_node_file(
         .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", source_path.display())))?;
     std::fs::write(&out_path, &bin)?;
     Ok(out_path)
+}
+
+/// Fails the build when a node references an asset id the project registry does
+/// not hold.
+///
+/// An unresolved id costs nothing at pack time and nothing at load time: the
+/// player spawns the node, the loader finds no such asset, and the component
+/// renders nothing. The only place the mistake is still visible is here, while
+/// the file that spelled the id is still in hand.
+fn validate_node_asset_references(
+    source_path: &Path,
+    tree_file: &NodeFile,
+    authoring: &super::authoring_registry::AuthoringComponents,
+    registered_assets: &HashSet<acacia_core::AssetId>,
+) -> Result<(), CliError> {
+    let references =
+        acacia_node::collect_resolvable_node_asset_references(&authoring.registry, tree_file)
+            .map_err(|error| {
+                CliError::Other(format!(
+                    "failed to read asset references in {}: {error}",
+                    source_path.display()
+                ))
+            })?;
+
+    let mut unresolved: Vec<String> = Vec::new();
+    let mut reported: HashSet<(String, acacia_core::AssetId)> = HashSet::new();
+    for reference in references {
+        if registered_assets.contains(&reference.id) {
+            continue;
+        }
+        let location = reference.location();
+        if !reported.insert((location.clone(), reference.id)) {
+            continue;
+        }
+        unresolved.push(format!(
+            "asset {} referenced by '{location}' is not in the asset registry",
+            reference.id
+        ));
+    }
+
+    if unresolved.is_empty() {
+        return Ok(());
+    }
+    Err(CliError::Other(format!(
+        "unresolved asset references in {}:\n  - {}\n\
+         every referenced id must name an entry in assets.registry; re-importing a \
+         source mints a new root asset id, so re-point the field or restore the id",
+        source_path.display(),
+        unresolved.join("\n  - ")
+    )))
 }
 
 fn load_build_field_map(ctx: &BuildContext) -> Result<Option<FieldMapResource>, CliError> {

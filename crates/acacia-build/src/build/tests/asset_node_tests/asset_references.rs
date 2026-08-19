@@ -1,0 +1,248 @@
+// A node file can only name an asset by id, and nothing between authoring and
+// the player checks that the id names anything: the node spawns, the loader
+// finds no asset, and the component draws nothing. `step_pack_nodes` holds both
+// the node files and the registry the catalog is built from, so it is the last
+// place the mistake is still attributable to a file and a field.
+
+const DANGLING_ID: &str = "deadbeef-0000-4000-8000-000000000000";
+
+/// A catalog holding just the image importer, so registry entries these tests
+/// register through it validate during packing.
+fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
+    acacia_asset::ImporterCatalog::new(vec![acacia_asset::ImporterCatalogEntry::new(
+        acacia_asset::ImporterDeclaration::new(
+            acacia_asset::ImporterMetadata::new(
+                "image",
+                "test-binding",
+                "acacia-import-image",
+                ["png"],
+                acacia_asset::ImportStage::Aggregate,
+            ),
+            acacia_asset::ImporterSettingsSchema::empty(),
+        )
+        .unwrap(),
+        acacia_asset::ImporterImplementation::BuiltIn,
+        "0.1.0",
+    )
+    .unwrap()])
+    .unwrap()
+}
+
+/// Writes a project enabling the packages the world below authors, registers
+/// `assets/hero.png` and its generated `sprite` subasset, and returns both ids:
+/// the root is minted v4 at random, the subasset v5 over the root plus the
+/// fragment, so a check that resolves only one of the two would show up here.
+fn asset_reference_project(
+    project_dir: &Path,
+    catalog: &acacia_asset::ImporterCatalog,
+) -> (AssetId, AssetId) {
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        r#"[project]
+name = "asset-references"
+[engine]
+version = "0.1.0"
+[engine.packages]
+enabled = ["acacia-rendering2d", "acacia-tilemap"]
+"#,
+    )
+    .unwrap();
+
+    let mut registry = acacia_asset::AssetRegistry::new();
+    let root_id = catalog
+        .register_imported_source(&mut registry, "assets/hero.png", "Texture")
+        .unwrap();
+    let subasset_id = registry
+        .register_generated_subasset(root_id, "sprite", "Sprite")
+        .unwrap();
+    write_project_registry(project_dir, &registry.to_toml().unwrap());
+    (root_id, subasset_id)
+}
+
+#[test]
+fn pack_rejects_node_reference_to_unregistered_asset() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let catalog = image_importer_catalog();
+    let (_root_id, subasset_id) = asset_reference_project(project_dir, &catalog);
+
+    // Two components from different packages, so the failure cannot be a
+    // special case for the one field the report happened to name. `TileData`
+    // resolves; only the two sabotaged fields may be reported.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        format!(
+            r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Body1"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.SpriteRenderer]
+Sprite = "{DANGLING_ID}"
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a4"
+name = "Ground"
+order = 1
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Tilemap2D]
+Tileset = "{DANGLING_ID}"
+TileData = "{subasset_id}"
+SizeX = 4
+SizeY = 4
+"#
+        ),
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    let error = assets::step_pack_nodes_with_catalog(&ctx, &catalog)
+        .expect_err("a reference to an unregistered asset id must fail packing");
+    let message = error.to_string();
+
+    assert!(
+        message.contains(&format!(
+            "asset {DANGLING_ID} referenced by 'Body1.SpriteRenderer.Sprite' is not in the asset registry"
+        )),
+        "names the id, node, component and field: {message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "asset {DANGLING_ID} referenced by 'Ground.Tilemap2D.Tileset' is not in the asset registry"
+        )),
+        "reports every unresolved field, not only the first: {message}"
+    );
+    assert!(
+        message.contains("main.acacia"),
+        "names the world file: {message}"
+    );
+    assert!(
+        !message.contains(&subasset_id.to_string()),
+        "does not report the resolvable sibling field: {message}"
+    );
+    assert!(
+        !ctx.build_dir.join("data/worlds/main.bin").exists(),
+        "a world with an unresolved reference must not ship"
+    );
+}
+
+#[test]
+fn pack_accepts_registered_root_subasset_and_unset_references() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let catalog = image_importer_catalog();
+    let (root_id, subasset_id) = asset_reference_project(project_dir, &catalog);
+
+    // Every legitimate spelling of a reference: a v5 subasset id, the v4 root
+    // id it derives from, the nil id an unset `AssetRef` field serializes to,
+    // and the field left out of the authored table entirely.
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        format!(
+            r#"[node_file]
+id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
+name = "Body1"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.SpriteRenderer]
+Sprite = "{subasset_id}"
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a4"
+name = "Body2"
+order = 1
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.SpriteRenderer]
+Sprite = "{root_id}"
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a5"
+name = "Body3"
+order = 2
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.SpriteRenderer]
+Sprite = "00000000-0000-0000-0000-000000000000"
+
+[[node]]
+id = "b2f0380c-e332-437f-b66c-6d9a77e050a6"
+name = "Body4"
+order = 3
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.SpriteRenderer]
+FlipX = true
+"#
+        ),
+    )
+    .unwrap();
+
+    let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+    assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap();
+
+    let packed = std::fs::read(ctx.build_dir.join("data/worlds/main.bin")).unwrap();
+    let node_file = acacia_node::binary::read_binary(&packed).unwrap();
+    let shipped: Vec<String> = node_file
+        .nodes
+        .iter()
+        .flat_map(|node| node.components.iter())
+        .map(|(_, payload)| payload.to_string())
+        .collect();
+    assert!(
+        shipped.iter().any(|payload| payload.contains(&subasset_id.to_string())),
+        "the subasset reference ships as authored: {shipped:?}"
+    );
+    assert!(
+        shipped.iter().any(|payload| payload.contains(&root_id.to_string())),
+        "the root reference ships as authored: {shipped:?}"
+    );
+
+    // The steps that consume packed nodes stay green on the same project.
+    build_and_pack_content_groups(&ctx).unwrap();
+    step_generate_catalog(&ctx).unwrap();
+}

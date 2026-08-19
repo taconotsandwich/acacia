@@ -19,7 +19,10 @@ mod world_io;
 
 #[cfg(feature = "console")]
 pub use console::register_node_console_commands;
-pub use lifecycle::{load_node_async, unload_node};
+pub use lifecycle::{
+    collect_node_asset_references, collect_resolvable_node_asset_references, load_node_async,
+    unload_node, NodeAssetReference,
+};
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 pub use runtime::{
     create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root, mark_node_entities,
