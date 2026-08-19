@@ -8,6 +8,11 @@ use crate::mask::Callback;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RegistryError {
     /// The manifest was built against a different ABI layout revision.
+    ///
+    /// [`crate::abi::SCRIPT_ABI_REVISION`] is a fingerprint of the layout, not
+    /// an ordered version: a later revision may compare lower than an earlier
+    /// one. Neither number therefore says which of the two builds is the stale
+    /// one, so the remedy names both sides.
     AbiRevisionMismatch {
         /// The one contract the host understands ([`crate::abi::SCRIPT_ABI_REVISION`]).
         expected: u32,
@@ -72,7 +77,10 @@ impl std::fmt::Display for RegistryError {
             Self::AbiRevisionMismatch { expected, found } => write!(
                 f,
                 "script manifest ABI revision mismatch: host expects {expected:#010x}, \
-                 plugin reports {found:#010x}"
+                 plugin reports {found:#010x}. The revision is a layout fingerprint, \
+                 not an ordered version, so it cannot name the stale side: rebuild \
+                 and reinstall the acacia CLI and rebuild the plugin, both from one \
+                 acacia checkout"
             ),
             Self::MalformedManifest { reason } => {
                 write!(f, "malformed script manifest: {reason}")

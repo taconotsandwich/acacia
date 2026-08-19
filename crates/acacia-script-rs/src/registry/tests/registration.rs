@@ -321,6 +321,19 @@ fn abi_revision_mismatch_is_rejected() {
             found: u32::MAX,
         }
     );
+    assert!(registry.is_empty());
+
+    // The rejection is only actionable if its text keeps both revisions - they
+    // are the evidence - and names the remedy. The revision is a fingerprint
+    // with no ordering, so the remedy must hold whichever side is stale.
+    let message = err.to_string();
+    assert!(
+        message.contains(&format!("{SCRIPT_ABI_REVISION:#010x}")),
+        "{message}"
+    );
+    assert!(message.contains(&format!("{:#010x}", u32::MAX)), "{message}");
+    assert!(message.contains("rebuild"), "{message}");
+    assert!(message.contains("acacia CLI"), "{message}");
 }
 
 #[test]
