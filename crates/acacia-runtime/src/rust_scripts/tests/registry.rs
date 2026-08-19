@@ -3,12 +3,16 @@
 //! id-space claims wiring publishes, and the cross-language collision error.
 
 use acacia_app::App;
+#[cfg(feature = "acacia-input")]
 use acacia_scripting_core::field_tlv::AuthoredValue;
+#[cfg(feature = "acacia-input")]
 use acacia_scripting_core::time::TimeResource;
 #[cfg(feature = "scripting")]
 use acacia_scripting_core::{CallbackMask, ScriptTypeId, ScriptTypeMap};
 
-use super::{build_fixture, TICKER, TRAIL};
+#[cfg(feature = "acacia-input")]
+use super::TRAIL;
+use super::{build_fixture, TICKER};
 use crate::rust_scripts::wire_native_rust_scripts;
 
 /// The manifest metadata a real plugin dylib ships reaches the host registry
@@ -19,6 +23,7 @@ use crate::rust_scripts::wire_native_rust_scripts;
 /// exactly the property the resolve-time handshake verifies), and the
 /// `Default`-rendered field defaults for both fixture scripts, including
 /// `Trail`'s hand-written `Default` putting a real element in `tags`.
+#[cfg(feature = "acacia-input")]
 #[test]
 fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
     use acacia_script_rs::{AccessAxis, DeclaredLayoutClaim, ScriptTypeId};
@@ -90,6 +95,7 @@ fn a_plugin_dylibs_manifest_metadata_reaches_the_host_registry() {
 /// which is what a *later* managed registration checks itself against. Without
 /// it the editor Play order (native wires before the C# host registers anything)
 /// leaves the collision seam blind in that direction.
+#[cfg(feature = "acacia-input")]
 #[test]
 fn wiring_publishes_the_rust_script_claims_on_the_shared_id_space() {
     use acacia_script_rs::ScriptTypeId;

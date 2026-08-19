@@ -15,6 +15,23 @@
 //!
 //! Gated on `scripting-rs`: without the feature the whole subsystem is stubbed
 //! out and there is nothing to exercise.
+//!
+//! Every test that requires wiring `script-plugin` to SUCCEED additionally needs
+//! `acacia-input`, and carries `#[cfg(all(feature = "native-plugin-dylib",
+//! feature = "acacia-input"))]` to say so. That fixture's `InputCounter` declares
+//! `resource_read(InputResource)`, and the host registers `InputResource` in the
+//! script-facing allowlist only when the input package is in the graph
+//! (`wiring::build_resource_access_registry`). A declared resource name that does
+//! not resolve is a hard boot error by design, so without the feature those tests
+//! cannot pass - nothing is broken, the host is simply being asked to load a
+//! plugin it has no business loading. Same shape as `events`, which needs
+//! `acacia-physics3d` for its fixture's streams.
+//!
+//! `registry::cross_language_id_collision_is_a_hard_boot_error` is deliberately
+//! not gated: it loads the same fixture but asserts wiring *fails*, and the
+//! collision check runs ahead of access resolution, so it reaches its own error
+//! either way. Inside [`registry`] the module gate already supplies
+//! `native-plugin-dylib`, so the per-test gates there name only `acacia-input`.
 
 #[cfg(feature = "native-plugin-dylib")]
 mod commands;
@@ -27,28 +44,30 @@ mod registry;
 use std::path::PathBuf;
 #[cfg(feature = "native-plugin-dylib")]
 use std::process::Command;
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 use std::time::Duration;
 
 #[cfg(feature = "native-plugin-dylib")]
 use acacia_app::app::DylibRegistry;
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use acacia_app::App;
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 use acacia_app::{MinimalPlugins, Time};
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 use acacia_scripting_core::field_tlv::AuthoredValue;
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 use acacia_scripting_core::time::TimeResource;
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 use acacia_scripting_core::PendingScriptFields;
 #[cfg(feature = "acacia-rendering")]
 use std::any::TypeId;
 
+#[cfg(feature = "native-plugin-dylib")]
+use super::plugin_bears_scripts;
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
+use super::run_native_boot_attach;
 #[cfg(any(feature = "native-plugin-dylib", feature = "native-plugin-embedded"))]
 use super::wire_native_rust_scripts;
-#[cfg(feature = "native-plugin-dylib")]
-use super::{plugin_bears_scripts, run_native_boot_attach};
 
 // The fixture's derived script name: `<crate>::<Type>`, with the crate name's
 // hyphens normalized to underscores by the `#[script]` derive.
@@ -56,7 +75,7 @@ use super::{plugin_bears_scripts, run_native_boot_attach};
 const TICKER: &str = "script_plugin::Ticker";
 
 /// The fixture's list-field script.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 const TRAIL: &str = "script_plugin::Trail";
 
 #[cfg(feature = "acacia-rendering")]
@@ -185,7 +204,7 @@ fn reset_counters(app: &App, library: &str, symbol: &[u8]) {
 /// The full happy path: load a script-bearing plugin, wire it, author a `Ticker`,
 /// attach it at boot, tick it through the installed lifecycle system, and tear it
 /// down on despawn - observing each step through the plugin's own counters.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 #[test]
 fn native_script_plugin_boots_attaches_updates_and_tears_down() {
     // Serialize against the other tests that mutate the fixture's process-global
@@ -272,7 +291,7 @@ fn native_script_plugin_boots_attaches_updates_and_tears_down() {
 ///
 /// So: insert `TimeResource` host-side with a distinctive `delta_time`, tick, and
 /// require that the script - over in the dylib - read back that exact value.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 #[test]
 fn a_script_in_a_plugin_dylib_reads_an_engine_resource_by_name() {
     let _fixture_guard = crate::tests::lock_native_plugin_fixture();
@@ -332,7 +351,7 @@ fn a_script_in_a_plugin_dylib_reads_an_engine_resource_by_name() {
 /// This wires the native host by itself (no managed plugin anywhere) against a real
 /// script dylib and requires the clock to advance both in the world and in what the
 /// script reads back across the plugin boundary.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 #[test]
 fn a_rust_only_script_host_drives_the_script_clock() {
     const FIRST: Duration = Duration::from_millis(20);
@@ -411,7 +430,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
 ///
 /// The plugin copies its bytes into a host-owned buffer and returns the full
 /// length, so the host never takes ownership of anything the plugin allocated.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 fn read_trail_summary(app: &App) -> String {
     let registry = app
         .world
@@ -446,7 +465,7 @@ fn read_trail_summary(app: &App) -> String {
 /// The authored empty `tags` array is load-bearing: `Trail::default()` puts one
 /// entry there, so reading back an empty list proves an authored `[]` is a value
 /// rather than an absent field.
-#[cfg(feature = "native-plugin-dylib")]
+#[cfg(all(feature = "native-plugin-dylib", feature = "acacia-input"))]
 #[test]
 fn authored_list_fields_reach_a_script_in_a_plugin_dylib() {
     let _fixture_guard = crate::tests::lock_native_plugin_fixture();
