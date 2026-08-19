@@ -150,7 +150,9 @@ pub struct PbrMaterial {
 }
 
 impl acacia_core::Resource for PbrMaterial {}
-impl Asset for PbrMaterial {}
+impl Asset for PbrMaterial {
+    const TYPE_NAME: &'static str = "acacia.material.pbr";
+}
 
 impl Material for PbrMaterial {
     fn as_any(&self) -> &dyn Any {

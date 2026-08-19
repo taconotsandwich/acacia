@@ -32,7 +32,9 @@ pub struct MorphTargetData {
 }
 
 impl acacia_core::Resource for MorphTargetData {}
-impl acacia_core::Asset for MorphTargetData {}
+impl acacia_core::Asset for MorphTargetData {
+    const TYPE_NAME: &'static str = "MorphTargetData";
+}
 
 pub struct MorphTargetLoader;
 

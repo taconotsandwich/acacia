@@ -1,3 +1,4 @@
+use acacia_core::Asset;
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
 use acacia_ui_layout::DirtyFlags;
@@ -67,7 +68,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 }
 
 fn is_font_entry(entry: &CatalogEntry) -> bool {
-    entry.type_name == "BinaryAsset"
+    entry.type_name == BinaryAsset::TYPE_NAME
         && entry
             .keys
             .iter()

@@ -248,7 +248,7 @@ impl Importer for SpriteSheetImporter {
         let primary = ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
-            type_name: "Texture".to_string(),
+            type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path: texture_path,
             dependencies: Vec::new(),
         };

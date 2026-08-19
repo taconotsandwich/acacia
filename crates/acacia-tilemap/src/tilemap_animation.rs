@@ -150,7 +150,9 @@ impl TilemapAnimationClip {
 }
 
 impl Resource for TilemapAnimationClip {}
-impl Asset for TilemapAnimationClip {}
+impl Asset for TilemapAnimationClip {
+    const TYPE_NAME: &'static str = "TilemapAnimationClip";
+}
 
 #[derive(Debug, Clone)]
 pub struct TilemapAnimator {

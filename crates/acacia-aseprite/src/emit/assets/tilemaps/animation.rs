@@ -109,7 +109,8 @@ fn write_tilemap_animation(
     Ok(ImportOutput {
         asset_id,
         subasset: Some(fragment.to_string()),
-        type_name: "TilemapAnimationClip".to_string(),
+        type_name: <acacia_tilemap::TilemapAnimationClip as acacia_core::Asset>::TYPE_NAME
+            .to_string(),
         output_path: path,
         dependencies: frames.iter().map(|frame| frame.asset_id).collect(),
     })

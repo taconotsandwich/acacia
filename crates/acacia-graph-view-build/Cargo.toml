@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 thiserror.workspace = true
 

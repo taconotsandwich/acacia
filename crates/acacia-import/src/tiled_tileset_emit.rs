@@ -211,7 +211,7 @@ fn emit_texture(
     Ok(ImportOutput {
         asset_id: ids.texture_id,
         subasset: ids.texture_fragment.clone(),
-        type_name: "Texture".to_string(),
+        type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path,
         dependencies: Vec::new(),
     })
@@ -298,7 +298,7 @@ fn emit_sprite_outputs(
         outputs.push(ImportOutput {
             asset_id: sprite_id,
             subasset: Some(fragment),
-            type_name: "Sprite".to_string(),
+            type_name: <acacia_render2d::Sprite as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path,
             dependencies: vec![ids.atlas_id],
         });
@@ -327,7 +327,7 @@ fn emit_sprite_outputs(
     outputs.push(ImportOutput {
         asset_id: ids.atlas_id,
         subasset: Some(ids.atlas_fragment.clone()),
-        type_name: "TextureAtlas".to_string(),
+        type_name: <acacia_render2d::TextureAtlas as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path,
         dependencies: vec![ids.texture_id],
     });
@@ -353,7 +353,7 @@ fn emit_tileset(
     Ok(ImportOutput {
         asset_id: ids.tileset_id,
         subasset: Some(ids.tileset_fragment.clone()),
-        type_name: "Tileset".to_string(),
+        type_name: <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path,
         dependencies: vec![ids.atlas_id],
     })

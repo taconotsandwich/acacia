@@ -41,7 +41,9 @@ pub struct UnlitMaterial {
 }
 
 impl acacia_core::Resource for UnlitMaterial {}
-impl Asset for UnlitMaterial {}
+impl Asset for UnlitMaterial {
+    const TYPE_NAME: &'static str = "acacia.material.unlit";
+}
 
 impl Material for UnlitMaterial {
     fn as_any(&self) -> &dyn Any {

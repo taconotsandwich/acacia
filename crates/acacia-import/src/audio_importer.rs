@@ -213,7 +213,7 @@ impl Importer for AudioImporter {
         fs::write(&output_path, &data)?;
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "AudioClip",
+            <acacia_audio::AudioClip as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

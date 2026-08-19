@@ -12,7 +12,6 @@ use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
-const TILE_DATA_PAYLOAD_TYPE: &str = "TileData";
 const OCCUPIED_BIT: u64 = 1 << 32;
 const FLIP_HORIZONTAL_BIT: u64 = 1 << 33;
 const FLIP_VERTICAL_BIT: u64 = 1 << 34;
@@ -220,11 +219,11 @@ impl TileData {
 
     #[cfg(any(feature = "authoring", test))]
     pub fn to_bytes(&self) -> Vec<u8> {
-        typed_payload::encode(TILE_DATA_PAYLOAD_TYPE, self)
+        typed_payload::encode(Self::TYPE_NAME, self)
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, TileDataDecodeError> {
-        let payload: RawTileData = typed_payload::decode(TILE_DATA_PAYLOAD_TYPE, bytes)
+        let payload: RawTileData = typed_payload::decode(Self::TYPE_NAME, bytes)
             .map_err(|error| decode_error(error.to_string()))?;
         payload.try_into()
     }
@@ -237,7 +236,9 @@ fn decode_error(message: impl Into<String>) -> TileDataDecodeError {
 }
 
 impl Resource for TileData {}
-impl Asset for TileData {}
+impl Asset for TileData {
+    const TYPE_NAME: &'static str = "TileData";
+}
 
 pub struct TileDataLoader;
 
@@ -282,7 +283,7 @@ mod tests {
 
     fn encoded_payload_cell(tile_id: u32, flags: u8) -> Vec<u8> {
         typed_payload::encode(
-            TILE_DATA_PAYLOAD_TYPE,
+            TileData::TYPE_NAME,
             &RawTileData {
                 tiles: vec![Some(TileCellPayload { tile_id, flags })],
             },

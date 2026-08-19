@@ -90,7 +90,9 @@ pub struct Montage {
 }
 
 impl acacia_core::Resource for Montage {}
-impl acacia_core::Asset for Montage {}
+impl acacia_core::Asset for Montage {
+    const TYPE_NAME: &'static str = "Montage";
+}
 
 pub struct MontageLoader;
 

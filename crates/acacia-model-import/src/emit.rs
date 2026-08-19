@@ -12,6 +12,8 @@ use std::path::Path;
 #[cfg(feature = "animation")]
 use acacia_animation3d::graph::descriptor::encode_clip_graph_descriptor;
 #[cfg(feature = "animation")]
+use acacia_animation3d::graph::node::CompiledAnimationGraph;
+#[cfg(feature = "animation")]
 use acacia_animation3d::{
     scoped_morph_target_name, AnimationClip3D, AnimationCurve, BoneTrack, BoneTransform,
     InterpolationMode, Keyframe, LoopMode, MorphTrack, Skeleton,
@@ -19,7 +21,7 @@ use acacia_animation3d::{
 #[cfg(feature = "mesh")]
 use acacia_asset::ImportAssetDependency;
 use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportOutput, ImportResult};
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
 
 #[cfg(feature = "animation")]
 use crate::document::{
@@ -150,7 +152,7 @@ pub fn emit_model(
                     ctx,
                     lod_id,
                     Some(registry_fragment),
-                    "Mesh",
+                    Mesh::TYPE_NAME,
                     &encode_mesh(&level.mesh),
                     Vec::new(),
                 )?);
@@ -176,7 +178,7 @@ pub fn emit_model(
                 ctx,
                 asset_id,
                 subasset,
-                "Mesh",
+                Mesh::TYPE_NAME,
                 &encoded,
                 dependencies,
             )?);
@@ -210,7 +212,7 @@ pub fn emit_model(
             ctx,
             asset_id,
             subasset,
-            "Skeleton",
+            Skeleton::TYPE_NAME,
             &bytes,
             Vec::new(),
         )?);
@@ -229,7 +231,7 @@ pub fn emit_model(
                 ctx,
                 clip_id,
                 Some(fragment),
-                "AnimationClip3D",
+                AnimationClip3D::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id],
             )?);
@@ -243,7 +245,7 @@ pub fn emit_model(
                 ctx,
                 graph_id,
                 Some(fragment),
-                "AnimationGraph",
+                CompiledAnimationGraph::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id, clip_id],
             )?);
@@ -286,7 +288,7 @@ pub fn emit_model(
                 ctx,
                 skin_id,
                 Some(fragment),
-                "Skin",
+                Skin::TYPE_NAME,
                 &bytes,
                 vec![skeleton_id, mesh_id],
             )?);
@@ -327,7 +329,7 @@ pub fn emit_model(
             ctx,
             morph_id,
             Some(fragment),
-            "MorphTargetData",
+            MorphTargetData::TYPE_NAME,
             &bytes,
             vec![mesh_id],
         )?);
@@ -401,7 +403,7 @@ pub fn emit_model(
                 ctx,
                 node_id,
                 subasset,
-                "Node",
+                acacia_node::NodeAsset::TYPE_NAME,
                 &node_bytes,
                 dependencies,
             )?);

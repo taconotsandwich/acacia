@@ -36,7 +36,9 @@ pub struct LitMaterial {
 #[cfg(test)]
 mod tests;
 impl acacia_core::Resource for LitMaterial {}
-impl Asset for LitMaterial {}
+impl Asset for LitMaterial {
+    const TYPE_NAME: &'static str = "LitMaterial";
+}
 
 impl Material for LitMaterial {
     fn as_any(&self) -> &dyn Any {

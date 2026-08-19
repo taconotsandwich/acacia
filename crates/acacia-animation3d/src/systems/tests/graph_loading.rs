@@ -83,7 +83,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{graph_id}"
-type_name = "CompiledAnimationGraph"
+type_name = "AnimationGraph"
 content_group = 1
 offset = 0
 compressed_size = 5

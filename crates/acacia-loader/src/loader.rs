@@ -57,7 +57,9 @@ pub struct BinaryAsset {
 }
 
 impl Resource for BinaryAsset {}
-impl Asset for BinaryAsset {}
+impl Asset for BinaryAsset {
+    const TYPE_NAME: &'static str = "BinaryAsset";
+}
 
 pub struct BinaryAssetLoader;
 
@@ -82,7 +84,9 @@ pub struct TextAsset {
 }
 
 impl Resource for TextAsset {}
-impl Asset for TextAsset {}
+impl Asset for TextAsset {
+    const TYPE_NAME: &'static str = "TextAsset";
+}
 
 pub struct TextAssetLoader;
 
@@ -113,7 +117,9 @@ mod tests {
         content: String,
     }
     impl Resource for TextAsset {}
-    impl Asset for TextAsset {}
+    impl Asset for TextAsset {
+        const TYPE_NAME: &'static str = "TextAsset";
+    }
 
     struct TextLoader;
 

@@ -1,4 +1,6 @@
-use crate::{GraphViewAsset, RawGraphViewAsset, GRAPH_VIEW_PAYLOAD_TYPE};
+use acacia_core::Asset;
+
+use crate::{GraphViewAsset, RawGraphViewAsset};
 
 const MAX_ASSET_BYTES: usize = 128 * 1024 * 1024;
 
@@ -46,6 +48,6 @@ pub fn decode_graph_view_asset(bytes: &[u8]) -> Result<GraphViewAsset, GraphView
         });
     }
     let payload: RawGraphViewAsset =
-        acacia_binary::typed_payload::decode(GRAPH_VIEW_PAYLOAD_TYPE, bytes)?;
+        acacia_binary::typed_payload::decode(GraphViewAsset::TYPE_NAME, bytes)?;
     payload.try_into()
 }

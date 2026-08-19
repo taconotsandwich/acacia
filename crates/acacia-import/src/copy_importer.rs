@@ -50,8 +50,10 @@ impl Importer for CopyImporter {
             .unwrap_or("")
             .to_ascii_lowercase();
         let type_name = match extension.as_str() {
-            "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),
-            _ => "BinaryAsset".to_string(),
+            "txt" | "json" | "toml" | "yaml" => {
+                <acacia_loader::TextAsset as acacia_core::Asset>::TYPE_NAME.to_string()
+            }
+            _ => <acacia_loader::BinaryAsset as acacia_core::Asset>::TYPE_NAME.to_string(),
         };
         Ok(ImportResult::single(
             ctx.asset_id(),

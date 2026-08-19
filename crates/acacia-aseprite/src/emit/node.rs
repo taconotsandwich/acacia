@@ -154,7 +154,7 @@ pub(super) fn emit_primary(
     let primary = ImportOutput {
         asset_id: ctx.asset_id(),
         subasset: None,
-        type_name: "Node".to_string(),
+        type_name: <acacia_node::NodeAsset as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path: node_path_string,
         dependencies,
     };

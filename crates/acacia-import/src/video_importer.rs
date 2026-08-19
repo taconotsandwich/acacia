@@ -46,7 +46,7 @@ impl Importer for VideoImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "VideoClip",
+            <acacia_video::VideoClip as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

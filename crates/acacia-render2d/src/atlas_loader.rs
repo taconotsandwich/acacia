@@ -96,7 +96,9 @@ struct Image;
 impl Resource for Image {}
 
 #[cfg(not(feature = "render"))]
-impl Asset for Image {}
+impl Asset for Image {
+    const TYPE_NAME: &'static str = "Texture";
+}
 
 #[cfg(not(feature = "render"))]
 struct HeadlessImageDependencyLoader;

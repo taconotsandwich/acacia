@@ -258,7 +258,9 @@ fn preceding_time(value: f32) -> f32 {
 }
 
 impl Resource for AnimationClip2D {}
-impl Asset for AnimationClip2D {}
+impl Asset for AnimationClip2D {
+    const TYPE_NAME: &'static str = "AnimationClip2D";
+}
 
 impl Default for AnimationClip2D {
     fn default() -> Self {

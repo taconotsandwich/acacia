@@ -115,7 +115,10 @@ pub trait Resource: Send + Sync + 'static {}
 // Asset trait
 // ---------------------------------------------------------------------------
 
-pub trait Asset: Resource {}
+pub trait Asset: Resource {
+    /// The catalog type name this asset is stored under.
+    const TYPE_NAME: &'static str;
+}
 
 // ---------------------------------------------------------------------------
 // AssetRef<T>
@@ -408,7 +411,9 @@ mod tests {
     fn asset_ref_nil_is_nil() {
         struct Dummy;
         impl Resource for Dummy {}
-        impl Asset for Dummy {}
+        impl Asset for Dummy {
+            const TYPE_NAME: &'static str = "Dummy";
+        }
 
         let r = AssetRef::<Dummy>::nil();
         assert!(r.is_nil());
@@ -419,7 +424,9 @@ mod tests {
     fn asset_ref_from_uuid_round_trip() {
         struct Dummy;
         impl Resource for Dummy {}
-        impl Asset for Dummy {}
+        impl Asset for Dummy {
+            const TYPE_NAME: &'static str = "Dummy";
+        }
 
         let uuid = Uuid::new_v4();
         let r = AssetRef::<Dummy>::from_uuid(uuid);
@@ -431,7 +438,9 @@ mod tests {
     fn asset_ref_to_from_bytes() {
         struct Dummy;
         impl Resource for Dummy {}
-        impl Asset for Dummy {}
+        impl Asset for Dummy {
+            const TYPE_NAME: &'static str = "Dummy";
+        }
 
         let original = AssetRef::<Dummy>::new(AssetId::new());
         let bytes = original.to_bytes();
@@ -443,7 +452,9 @@ mod tests {
     fn asset_ref_copy_clone() {
         struct Dummy;
         impl Resource for Dummy {}
-        impl Asset for Dummy {}
+        impl Asset for Dummy {
+            const TYPE_NAME: &'static str = "Dummy";
+        }
 
         let a = AssetRef::<Dummy>::new(AssetId::new());
         let b = a;
@@ -454,7 +465,9 @@ mod tests {
     fn asset_ref_default_is_nil() {
         struct Dummy;
         impl Resource for Dummy {}
-        impl Asset for Dummy {}
+        impl Asset for Dummy {
+            const TYPE_NAME: &'static str = "Dummy";
+        }
 
         let r = AssetRef::<Dummy>::default();
         assert!(r.is_nil());

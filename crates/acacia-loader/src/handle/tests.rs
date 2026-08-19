@@ -5,11 +5,15 @@ struct TestAsset {
     value: u32,
 }
 impl Resource for TestAsset {}
-impl Asset for TestAsset {}
+impl Asset for TestAsset {
+    const TYPE_NAME: &'static str = "TestAsset";
+}
 
 struct OtherAsset;
 impl Resource for OtherAsset {}
-impl Asset for OtherAsset {}
+impl Asset for OtherAsset {
+    const TYPE_NAME: &'static str = "OtherAsset";
+}
 
 #[test]
 fn handle_new_is_not_loaded() {

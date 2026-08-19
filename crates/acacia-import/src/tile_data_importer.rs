@@ -64,7 +64,7 @@ impl Importer for TileDataImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "TileData",
+            <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()

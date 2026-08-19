@@ -1,12 +1,12 @@
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{Asset, AssetId, ComponentTypeId};
 use acacia_ecs::World;
 use acacia_graph_view::{
-    decode_graph_view_asset, GraphView, GraphViewDiagnosticSeverity, GraphViewElementId,
-    GraphViewExecutionStatus, GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection,
-    GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope,
-    RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
-    RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
-    GRAPH_VIEW_PAYLOAD_TYPE,
+    decode_graph_view_asset, GraphView, GraphViewAsset, GraphViewDiagnosticSeverity,
+    GraphViewElementId, GraphViewExecutionStatus, GraphViewNodeId, GraphViewPortCapacity,
+    GraphViewPortDirection, GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewTelemetry,
+    GraphViewVariableScope, RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge,
+    RawGraphViewEndpoint, RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
+    RawGraphViewVariable,
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
@@ -362,6 +362,6 @@ fn fixture_asset() -> acacia_graph_view::GraphViewAsset {
             size: [190.0, 80.0],
         }],
     };
-    let bytes = acacia_binary::typed_payload::encode(GRAPH_VIEW_PAYLOAD_TYPE, &payload);
+    let bytes = acacia_binary::typed_payload::encode(GraphViewAsset::TYPE_NAME, &payload);
     decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
 }

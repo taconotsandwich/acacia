@@ -396,7 +396,7 @@ fn import_animation_clip_2d(
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
-    if file.type_name != "AnimationClip2D" {
+    if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip2D",
             ctx.source_path()
@@ -467,7 +467,12 @@ fn import_animation_clip_2d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip2D", &bytes, dependencies)
+    write_single_output(
+        ctx,
+        <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME,
+        &bytes,
+        dependencies,
+    )
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -478,7 +483,7 @@ fn import_animation_clip_3d(
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
-    if file.type_name != "AnimationClip3D" {
+    if file.type_name != <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip3D",
             ctx.source_path()
@@ -569,7 +574,12 @@ fn import_animation_clip_3d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip3D", &bytes, dependencies)
+    write_single_output(
+        ctx,
+        <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
+        &bytes,
+        dependencies,
+    )
 }
 
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]

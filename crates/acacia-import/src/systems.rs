@@ -244,7 +244,7 @@ mod tests {
             kind,
             asset_id,
             subasset: None,
-            type_name: "TextAsset".to_string(),
+            type_name: <acacia_loader::TextAsset as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path,
             object_sha256: hash_bytes(b"test artifact"),
             dependencies: Vec::new(),

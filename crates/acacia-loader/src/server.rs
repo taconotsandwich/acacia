@@ -28,7 +28,7 @@ trait ErasedLoader: Send + Sync {
 
 struct LoaderRegistration {
     loader: Arc<dyn ErasedLoader>,
-    type_names: Vec<String>,
+    type_name: &'static str,
     extensions: Vec<String>,
 }
 
@@ -38,7 +38,7 @@ struct AssetLoadRecord {
     rust_type_name: &'static str,
     asset_type_id: AssetTypeId,
     catalog_type_name: Option<String>,
-    registered_type_names: Vec<String>,
+    registered_type_name: &'static str,
     loader_extension: Option<String>,
 }
 
@@ -62,7 +62,9 @@ struct DependencyStarter {
 
 struct FailedGroupAsset;
 impl Resource for FailedGroupAsset {}
-impl Asset for FailedGroupAsset {}
+impl Asset for FailedGroupAsset {
+    const TYPE_NAME: &'static str = "FailedGroupAsset";
+}
 
 struct LoaderWrapper<L: AssetLoader> {
     loader: L,
@@ -201,41 +203,6 @@ fn pending_dependency_cycle_ids<'a>(
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
     ids.sort_by_key(|id| id.to_string());
     ids.dedup();
-}
-
-fn registered_type_names<T: Asset>() -> Vec<String> {
-    let full = std::any::type_name::<T>();
-    let short = full.rsplit("::").next().unwrap_or(full);
-    let mut names = vec![short.to_string()];
-    if short != full {
-        names.push(full.to_string());
-    }
-    names.extend(
-        catalog_type_names_for_runtime_type(short)
-            .iter()
-            .map(|name| (*name).to_string()),
-    );
-    names.sort();
-    names.dedup();
-    names
-}
-
-fn catalog_type_names_for_runtime_type(short_type_name: &str) -> &'static [&'static str] {
-    match short_type_name {
-        "Image" => &["Texture"],
-        "NodeAsset" => &["Node"],
-        "ShaderAsset" => &["Shader"],
-        // Materials use the namespaced type strings emitted by importers reading
-        // the `.acaciadata` envelope's `type = "..."` header.
-        "UnlitMaterial" => &["acacia.material.unlit"],
-        "PbrMaterial" => &["acacia.material.pbr"],
-        "StylizedMaterial" => &["acacia.material.stylized"],
-        // Authored particle effects use the namespaced type string emitted by
-        // the importer reading the `.acaciadata` envelope's `type = "..."`
-        // header.
-        "ParticleEffect" => &["acacia.particles.ParticleEffect"],
-        _ => &[],
-    }
 }
 
 fn catalog_entry_extension(entry: &crate::catalog::CatalogEntry) -> Option<String> {

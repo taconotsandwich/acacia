@@ -225,7 +225,9 @@ impl TerrainData {
 }
 
 impl Resource for TerrainData {}
-impl Asset for TerrainData {}
+impl Asset for TerrainData {
+    const TYPE_NAME: &'static str = "TerrainData";
+}
 
 /// Per-tile binary payload loaded by the streaming system.
 ///
@@ -293,7 +295,9 @@ impl TerrainTileData {
 }
 
 impl Resource for TerrainTileData {}
-impl Asset for TerrainTileData {}
+impl Asset for TerrainTileData {
+    const TYPE_NAME: &'static str = "TerrainTileData";
+}
 
 #[cfg(test)]
 mod tests {

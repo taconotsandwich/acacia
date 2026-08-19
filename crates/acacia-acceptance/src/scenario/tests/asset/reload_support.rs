@@ -58,7 +58,9 @@ pub(super) struct PrefixLoader {
 pub(super) struct IncompatibleAsset;
 
 impl Resource for IncompatibleAsset {}
-impl Asset for IncompatibleAsset {}
+impl Asset for IncompatibleAsset {
+    const TYPE_NAME: &'static str = "IncompatibleAsset";
+}
 
 pub(super) struct IncompatibleLoader;
 

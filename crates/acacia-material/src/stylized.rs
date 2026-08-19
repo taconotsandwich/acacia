@@ -50,7 +50,9 @@ pub struct StylizedMaterial {
 }
 
 impl acacia_core::Resource for StylizedMaterial {}
-impl Asset for StylizedMaterial {}
+impl Asset for StylizedMaterial {
+    const TYPE_NAME: &'static str = "acacia.material.stylized";
+}
 
 impl Material for StylizedMaterial {
     fn as_any(&self) -> &dyn Any {

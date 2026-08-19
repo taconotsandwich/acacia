@@ -155,7 +155,7 @@ fn import_texture_or_sprite(
     let primary = acacia_asset::ImportOutput {
         asset_id: ctx.asset_id(),
         subasset: None,
-        type_name: "Texture".to_string(),
+        type_name: <acacia_image::Image as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path,
         dependencies: dependencies.clone(),
     };

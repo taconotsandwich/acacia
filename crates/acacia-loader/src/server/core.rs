@@ -35,7 +35,7 @@ impl AssetServer {
     /// Register a typed asset loader.
     pub fn register_loader<L: AssetLoader>(&mut self, loader: L) {
         let type_id = TypeId::of::<L::Asset>();
-        let type_names = registered_type_names::<L::Asset>();
+        let type_name = L::Asset::TYPE_NAME;
         let extensions: Vec<String> = loader
             .extensions()
             .iter()
@@ -44,7 +44,7 @@ impl AssetServer {
 
         if self.loaders.get(&type_id).is_some_and(|registrations| {
             registrations.iter().any(|registration| {
-                registration.type_names == type_names && registration.extensions == extensions
+                registration.type_name == type_name && registration.extensions == extensions
             })
         }) {
             return;
@@ -63,21 +63,19 @@ impl AssetServer {
             Ok(())
         }
 
-        for name in &type_names {
-            self.dep_starters.insert(
-                name.clone(),
-                DependencyStarter {
-                    rust_type_id: type_id,
-                    start: start_dep::<L::Asset>,
-                },
-            );
-        }
+        self.dep_starters.insert(
+            type_name.to_string(),
+            DependencyStarter {
+                rust_type_id: type_id,
+                start: start_dep::<L::Asset>,
+            },
+        );
         self.loaders
             .entry(type_id)
             .or_default()
             .push(LoaderRegistration {
                 loader: Arc::new(LoaderWrapper { loader }),
-                type_names,
+                type_name,
                 extensions,
             });
     }
@@ -259,24 +257,18 @@ impl AssetServer {
         Some(entry.type_name.clone())
     }
 
-    /// Count resident (tracked) assets whose registered type name set contains
-    /// `type_name`. Backs the script-facing `Assets.ResidentCount<T>()`
+    /// Count resident (tracked) assets with the registered catalog type name.
+    /// Backs the script-facing `Assets.ResidentCount<T>()`
     /// diagnostic: it counts every resident asset of the type — authored assets
     /// loaded from the catalog AND anonymous assets minted by scripts (e.g.
-    /// `Mesh.Create`), because each load records its asset's registered type
-    /// names regardless of whether a catalog entry exists. The load-record map
+    /// `Mesh.Create`), because each load records its asset's catalog type name
+    /// regardless of whether a catalog entry exists. The load-record map
     /// is kept in lockstep with the live handle map on load/release/eviction, so
     /// this is the true resident count, not a high-water mark.
     pub fn resident_count_by_type_name(&self, type_name: &str) -> usize {
         self.load_records
             .iter()
-            .filter(|record| {
-                record
-                    .value()
-                    .registered_type_names
-                    .iter()
-                    .any(|name| name == type_name)
-            })
+            .filter(|record| record.value().registered_type_name == type_name)
             .count()
     }
 

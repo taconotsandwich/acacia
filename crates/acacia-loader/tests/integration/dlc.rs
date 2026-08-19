@@ -15,7 +15,9 @@ struct TextAsset {
     content: String,
 }
 impl Resource for TextAsset {}
-impl Asset for TextAsset {}
+impl Asset for TextAsset {
+    const TYPE_NAME: &'static str = "TextAsset";
+}
 
 struct TextLoader;
 

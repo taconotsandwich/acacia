@@ -113,7 +113,9 @@ impl AudioClip {
 }
 
 impl Resource for AudioClip {}
-impl Asset for AudioClip {}
+impl Asset for AudioClip {
+    const TYPE_NAME: &'static str = "AudioClip";
+}
 
 #[cfg(test)]
 mod tests {

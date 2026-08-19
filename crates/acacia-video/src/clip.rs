@@ -59,7 +59,9 @@ pub struct VideoClip {
 }
 
 impl Resource for VideoClip {}
-impl Asset for VideoClip {}
+impl Asset for VideoClip {
+    const TYPE_NAME: &'static str = "VideoClip";
+}
 
 impl std::fmt::Debug for VideoClip {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

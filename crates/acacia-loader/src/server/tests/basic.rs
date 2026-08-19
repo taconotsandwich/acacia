@@ -145,19 +145,45 @@ keys = ["project://assets/asset.txt"]
 
 #[test]
 fn registered_type_names_include_runtime_catalog_keys() {
-    let names = registered_type_names::<Image>();
-    assert!(names.iter().any(|name| name == "Image"));
-    assert!(names.iter().any(|name| name == "Texture"));
+    assert_eq!(Image::TYPE_NAME, "Image");
 }
 
 #[test]
 fn catalog_type_names_include_particle_effect_catalog_key() {
-    // Authored particle effects resolve via the namespaced type string the
-    // importer writes into the `.acaciadata` envelope.
-    assert_eq!(
-        catalog_type_names_for_runtime_type("ParticleEffect"),
-        &["acacia.particles.ParticleEffect"]
+    let id = AssetId::new();
+    let toml_str = format!(
+        r#"
+schema = 1
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "Texture"
+content_group = 1
+offset = 0
+compressed_size = 0
+uncompressed_size = 0
+keys = ["project://assets/image.bin"]
+"#,
     );
+    let mut server = AssetServer::new();
+    server.add_catalog(TomlCatalog::from_toml(&toml_str).unwrap());
+
+    let handle = server.load::<Image>(id);
+
+    assert_eq!(handle.state(), HandleState::Failed);
+    assert!(matches!(
+        handle.error().as_deref(),
+        Some(AssetError::TypeMismatch {
+            requested,
+            actual,
+            ..
+        }) if requested == "Image" && actual == "Texture"
+    ));
 }
 
 #[test]

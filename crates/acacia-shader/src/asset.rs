@@ -146,7 +146,9 @@ impl ShaderAsset {
 }
 
 impl Resource for ShaderAsset {}
-impl Asset for ShaderAsset {}
+impl Asset for ShaderAsset {
+    const TYPE_NAME: &'static str = "Shader";
+}
 
 pub struct ShaderAssetLoader;
 

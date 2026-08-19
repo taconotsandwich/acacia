@@ -2,8 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::{GraphViewPortCapacity, GraphViewPortDirection, GraphViewVariableScope};
 
-pub const GRAPH_VIEW_PAYLOAD_TYPE: &str = "GraphView";
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawGraphViewDescriptor {
     pub key: String,

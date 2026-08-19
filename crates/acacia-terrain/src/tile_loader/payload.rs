@@ -2,11 +2,12 @@ use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
+use acacia_core::Asset;
+
 use crate::data::{HeightmapFormat, TerrainTileData};
 use crate::hole_mask::HoleMask;
 use crate::MAX_RESOLUTION;
 
-const TERRAIN_TILE_TYPE: &str = "TerrainTileData";
 const MAX_SPLATMAPS: usize = 4;
 
 /// Maximum total heightmap mip levels accepted for one tile, including
@@ -180,13 +181,13 @@ pub fn encode_tile(
     )?;
     let validated = TerrainTileData::try_from(RawTerrainTileData::from(tile.clone()))?;
     Ok(acacia_binary::typed_payload::encode(
-        TERRAIN_TILE_TYPE,
+        TerrainTileData::TYPE_NAME,
         &validated,
     ))
 }
 
 pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
-    acacia_binary::typed_payload::decode(TERRAIN_TILE_TYPE, bytes)
+    acacia_binary::typed_payload::decode(TerrainTileData::TYPE_NAME, bytes)
         .map_err(|error| TileBlobError::Deserialize(error.to_string()))
 }
 

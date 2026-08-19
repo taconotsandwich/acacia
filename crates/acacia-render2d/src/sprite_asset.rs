@@ -163,7 +163,9 @@ impl Sprite {
 }
 
 impl Resource for Sprite {}
-impl Asset for Sprite {}
+impl Asset for Sprite {
+    const TYPE_NAME: &'static str = "Sprite";
+}
 
 /// CPU-side polygon mesh used when a sprite is sliced into a triangulated
 /// polygon (`mode = "polygon"` in the importer).
@@ -222,7 +224,9 @@ impl TextureAtlas {
 }
 
 impl Resource for TextureAtlas {}
-impl Asset for TextureAtlas {}
+impl Asset for TextureAtlas {
+    const TYPE_NAME: &'static str = "TextureAtlas";
+}
 
 /// Per-sprite metadata stored on an atlas. Used by the importer to record
 /// where each sprite lives within the packed texture.

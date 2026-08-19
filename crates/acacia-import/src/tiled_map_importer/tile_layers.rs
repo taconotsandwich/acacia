@@ -133,7 +133,8 @@ pub(super) fn emit_tile_layer_data(
                 all_outputs.push(ImportOutput {
                     asset_id: tile_data_id,
                     subasset: Some(subasset_key),
-                    type_name: "TileData".to_string(),
+                    type_name: <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME
+                        .to_string(),
                     output_path,
                     dependencies: Vec::new(),
                 });

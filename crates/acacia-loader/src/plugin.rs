@@ -137,7 +137,9 @@ mod tests {
         content: String,
     }
     impl Resource for TextAsset {}
-    impl Asset for TextAsset {}
+    impl Asset for TextAsset {
+        const TYPE_NAME: &'static str = "TextAsset";
+    }
 
     struct TextLoader;
     impl AssetLoader for TextLoader {

@@ -321,7 +321,9 @@ impl AssetLoader for PrefixLoader {
 struct IncompatibleAsset;
 
 impl Resource for IncompatibleAsset {}
-impl Asset for IncompatibleAsset {}
+impl Asset for IncompatibleAsset {
+    const TYPE_NAME: &'static str = "IncompatibleAsset";
+}
 
 struct IncompatibleLoader;
 

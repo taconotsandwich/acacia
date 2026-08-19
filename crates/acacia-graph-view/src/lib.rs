@@ -31,7 +31,6 @@ pub use model::{
 pub use payload::{
     RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
     RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
-    GRAPH_VIEW_PAYLOAD_TYPE,
 };
 pub use state::{
     GraphViewDiagnosticSeverity, GraphViewExecutionStatus, GraphViewRuntimeDiagnostic,

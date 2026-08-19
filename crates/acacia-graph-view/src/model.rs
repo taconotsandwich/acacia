@@ -335,7 +335,9 @@ pub struct GraphViewAsset {
 }
 
 impl Resource for GraphViewAsset {}
-impl Asset for GraphViewAsset {}
+impl Asset for GraphViewAsset {
+    const TYPE_NAME: &'static str = "GraphView";
+}
 
 impl GraphViewAsset {
     pub const fn graph_id(&self) -> GraphViewGraphId {

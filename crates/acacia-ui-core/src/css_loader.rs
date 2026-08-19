@@ -10,7 +10,9 @@ pub struct ExternalStylesheet {
 }
 
 impl Resource for ExternalStylesheet {}
-impl Asset for ExternalStylesheet {}
+impl Asset for ExternalStylesheet {
+    const TYPE_NAME: &'static str = "ExternalStylesheet";
+}
 
 /// Asset loader for `.css` files. Parses the UTF-8 bytes into a `Stylesheet`
 /// using the same parser used for inline `<style>` blocks.

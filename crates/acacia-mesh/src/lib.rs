@@ -51,7 +51,9 @@ pub struct Mesh {
 }
 
 impl Resource for Mesh {}
-impl Asset for Mesh {}
+impl Asset for Mesh {
+    const TYPE_NAME: &'static str = "Mesh";
+}
 
 impl Mesh {
     pub fn vertex_count(&self) -> usize {
@@ -72,8 +74,6 @@ impl Mesh {
         SurfaceVertex::layout()
     }
 }
-
-const MESH_PAYLOAD_TYPE: &str = "Mesh";
 
 #[derive(Serialize, Deserialize)]
 struct MeshPayload {
@@ -236,7 +236,7 @@ fn reference_lod(screen_threshold: f32) -> LodLevel {
 
 /// Serialize a mesh into the typed payload envelope that [`MeshLoader`] reads.
 pub fn encode_mesh(mesh: &Mesh) -> Vec<u8> {
-    typed_payload::encode(MESH_PAYLOAD_TYPE, &MeshPayload::from(mesh))
+    typed_payload::encode(Mesh::TYPE_NAME, &MeshPayload::from(mesh))
 }
 
 /// Serialize a base mesh plus a reference-only LOD table into a typed payload.
@@ -248,7 +248,7 @@ pub fn encode_mesh_with_lod_refs(base: &Mesh, thresholds: &[f32]) -> Vec<u8> {
         base: base.into(),
         lods: MeshLodPayload::Reference(thresholds.to_vec()),
     };
-    typed_payload::encode(MESH_PAYLOAD_TYPE, &payload)
+    typed_payload::encode(Mesh::TYPE_NAME, &payload)
 }
 
 // ---------------------------------------------------------------------------

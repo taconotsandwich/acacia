@@ -1,12 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, Entity, Resource};
+use acacia_core::{Asset, AssetId, Entity, Resource};
 use acacia_ecs::World;
 use acacia_image::{Image, ImageLoader};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
-    Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
+    Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial,
+    StylizedMaterialLoader,
 };
 use acacia_render3d::components::{MaterialId, MeshRenderer3D};
 
@@ -200,20 +201,24 @@ fn insert_material_from_bytes(
     let material_id = MaterialId(asset_id);
     let mut ctx = LoadContext::new(asset_id);
     let inserted = match material_type_header(bytes).as_deref() {
-        Some("acacia.material.pbr") => match PbrMaterialLoader.load(bytes, &mut ctx) {
-            Ok(material) => {
-                store.insert(material_id, material);
-                true
+        Some(type_name) if type_name == PbrMaterial::TYPE_NAME => {
+            match PbrMaterialLoader.load(bytes, &mut ctx) {
+                Ok(material) => {
+                    store.insert(material_id, material);
+                    true
+                }
+                Err(_) => false,
             }
-            Err(_) => false,
-        },
-        Some("acacia.material.stylized") => match StylizedMaterialLoader.load(bytes, &mut ctx) {
-            Ok(material) => {
-                store.insert(material_id, material);
-                true
+        }
+        Some(type_name) if type_name == StylizedMaterial::TYPE_NAME => {
+            match StylizedMaterialLoader.load(bytes, &mut ctx) {
+                Ok(material) => {
+                    store.insert(material_id, material);
+                    true
+                }
+                Err(_) => false,
             }
-            Err(_) => false,
-        },
+        }
         // Unlit is the default route, covering the `acacia.material.unlit`
         // header and any material without an explicit type.
         _ => match MaterialLoader.load(bytes, &mut ctx) {

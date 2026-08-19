@@ -1,6 +1,7 @@
 use acacia_asset::ProjectImportStore;
+use acacia_core::Asset;
 use acacia_import::ProjectImportService;
-use acacia_node::{to_toml_string, write_node_file, NodeFile};
+use acacia_node::{to_toml_string, write_node_file, NodeAsset, NodeFile};
 
 use crate::state::{EditorState, Node};
 
@@ -36,7 +37,7 @@ pub fn edit_node_asset_node_field_journaled(
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
 
     let source_path = source_path_from_registry_path(entry.path());
-    if entry.type_name() != "Node" || !is_node_asset_path(&source_path) {
+    if entry.type_name() != NodeAsset::TYPE_NAME || !is_node_asset_path(&source_path) {
         return Err(EditorProjectError::NotEditableNodeAsset(
             asset_id.to_string(),
         ));
@@ -170,7 +171,12 @@ pub fn write_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(service, write.registry_mut(), &relative_path, "Node")?;
+    register_project_source_asset(
+        service,
+        write.registry_mut(),
+        &relative_path,
+        NodeAsset::TYPE_NAME,
+    )?;
     let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
         service,
@@ -199,7 +205,12 @@ pub fn write_existing_node_asset(
     let mut node_asset = node_asset.clone();
     canonicalize_node_file_script_fields(&project_dir, &mut node_asset)?;
     write_node_file(&node_asset_path, &node_asset)?;
-    register_project_source_asset(service, write.registry_mut(), &normalized, "Node")?;
+    register_project_source_asset(
+        service,
+        write.registry_mut(),
+        &normalized,
+        NodeAsset::TYPE_NAME,
+    )?;
     let store = commit_project_asset_write(service, write)?;
     state.set_assets(asset_entries_from_store(
         service,
