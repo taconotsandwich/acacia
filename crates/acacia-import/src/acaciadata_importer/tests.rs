@@ -27,8 +27,8 @@ fn importer_requires_enabled_packages_for_specialized_clips() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::for_packages(false, false);
     for (type_name, package) in [
-        ("AnimationClip2D", "acacia-animation2d"),
-        ("AnimationClip3D", "acacia-animation3d"),
+        ("acacia.animation2d.animationclip2d", "acacia-animation2d"),
+        ("acacia.animation3d.animationclip3d", "acacia-animation3d"),
     ] {
         let source = dir.path().join(format!("{type_name}.acaciadata"));
         fs::write(&source, format!("type = \"{type_name}\"\n")).unwrap();
@@ -79,19 +79,19 @@ fn importer_keeps_generic_typed_data_available_without_optional_packages() {
 fn animation_clip2d_document_requires_canonical_playback_fields() {
     let frame = "[[frames]]\nsprite = \"hero.png#sprite/idle\"\nduration = 0.1\n";
     let missing_repeat = format!(
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          direction = \"forward\"\n\
          {frame}"
     );
     let missing_direction = format!(
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          repeat_count = 0\n\
          {frame}"
     );
     let unknown_loop_mode = format!(
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\
@@ -107,13 +107,13 @@ fn animation_clip2d_document_requires_canonical_playback_fields() {
 #[cfg(feature = "acacia-animation2d")]
 #[test]
 fn animation_clip2d_document_requires_exactly_one_duration_per_frame() {
-    let missing_duration = "type = \"AnimationClip2D\"\n\
+    let missing_duration = "type = \"acacia.animation2d.animationclip2d\"\n\
                             schema = \"acacia.animation_clip_2d\"\n\
                             repeat_count = 0\n\
                             direction = \"forward\"\n\
                             [[frames]]\n\
                             sprite = \"hero.png#sprite/idle\"\n";
-    let uniform_duration_field = "type = \"AnimationClip2D\"\n\
+    let uniform_duration_field = "type = \"acacia.animation2d.animationclip2d\"\n\
                                   schema = \"acacia.animation_clip_2d\"\n\
                                   frame_duration = 0.1\n\
                                   repeat_count = 0\n\
@@ -133,7 +133,7 @@ fn animation_clip2d_importer_rejects_noncanonical_schema_identity() {
     let source = dir.path().join("wrong-schema.acaciadata");
     fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"other.animation_clip_2d\"\n\
          repeat_count = 0\n\
          direction = \"forward\"\n\

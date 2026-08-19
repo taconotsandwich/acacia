@@ -11,7 +11,7 @@ pub struct CascadingStyleSheets {
 
 impl Resource for CascadingStyleSheets {}
 impl Asset for CascadingStyleSheets {
-    const TYPE_NAME: &'static str = "CascadingStyleSheets";
+    const TYPE_NAME: &'static str = "acacia.uicore.cascadingstylesheets";
 }
 
 /// Asset loader for `.css` files. Parses the UTF-8 bytes into a `Stylesheet`

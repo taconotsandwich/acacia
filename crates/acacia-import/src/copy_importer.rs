@@ -96,10 +96,10 @@ mod tests {
         let asset_dir = temp();
         let cache_dir = temp();
         for (file_name, expected_type) in [
-            ("notes.txt", "Text"),
-            ("config.json", "Text"),
-            ("CONFIG.JSON", "Text"),
-            ("font.woff2", "Bytes"),
+            ("notes.txt", "acacia.loader.text"),
+            ("config.json", "acacia.loader.text"),
+            ("CONFIG.JSON", "acacia.loader.text"),
+            ("font.woff2", "acacia.loader.bytes"),
         ] {
             let source = asset_dir.join(file_name);
             fs::write(&source, b"payload").expect("write source");

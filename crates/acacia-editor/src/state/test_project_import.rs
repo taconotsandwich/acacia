@@ -34,13 +34,13 @@ pub(super) fn publish_node_artifact(
     .unwrap()])
     .unwrap();
     let primary_id = catalog
-        .register_imported_source(write.registry_mut(), source_path, "Node")
+        .register_imported_source(write.registry_mut(), source_path, "acacia.node.nodeasset")
         .unwrap();
     let asset_id = subasset
         .map(|fragment| {
             write
                 .registry_mut()
-                .register_generated_subasset(primary_id, fragment, "Node")
+                .register_generated_subasset(primary_id, fragment, "acacia.node.nodeasset")
                 .unwrap()
         })
         .unwrap_or(primary_id);
@@ -61,7 +61,7 @@ pub(super) fn publish_node_artifact(
     let mut outputs = vec![ManifestOutput {
         asset_id: primary_id,
         subasset: None,
-        type_name: "Node".to_string(),
+        type_name: "acacia.node.nodeasset".to_string(),
         object_sha256: object_sha256[0].clone(),
         dependencies: Vec::new(),
     }];
@@ -69,7 +69,7 @@ pub(super) fn publish_node_artifact(
         outputs.push(ManifestOutput {
             asset_id,
             subasset: Some(fragment.to_string()),
-            type_name: "Node".to_string(),
+            type_name: "acacia.node.nodeasset".to_string(),
             object_sha256: object_sha256[1].clone(),
             dependencies: Vec::new(),
         });

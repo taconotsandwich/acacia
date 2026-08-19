@@ -118,7 +118,7 @@ impl DependencyGraph {
                 .collect::<Vec<_>>()
                 .join(", ");
             catalog.push_str(&format!(
-                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"Text\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
+                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.loader.text\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
                 offset = record.offset,
                 compressed_size = record.compressed_size,
                 length = bytes.len(),

@@ -256,8 +256,9 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
 /// The expected asset `type_name` for each 2D-family `AssetRef` field that the
 /// engine plugins register as a bare `AssetRef { asset_type: None }`. The key is
-/// the asset registry's `type_name` (what the importers stamp: `Sprite`,
-/// `AnimationClip2D`, `Tileset`, `TileData`); the reference picker filters
+/// the asset registry's `type_name` (what the importers stamp:
+/// `acacia.render2d.sprite`, `acacia.animation2d.animationclip2d`,
+/// `acacia.tilemap.tileset`, `acacia.tilemap.tiledata`); the reference picker filters
 /// candidate assets against it so e.g. `Animator2D.Clip` lists only animation
 /// clips, never audio or textures.
 ///
@@ -266,13 +267,13 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 /// the picker's kind-filtered asset list and the field's value domain agree.
 /// `SpriteRenderer.Sprite` is included: its serialized value is the sprite
 /// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
-/// `Sprite` assets even though the inspector renders the resolved sprite's name.
+/// sprite assets even though the inspector renders the resolved sprite's name.
 const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
-    ("Animator2D", "Clip", "AnimationClip2D"),
-    ("SpriteRenderer", "Sprite", "Sprite"),
-    ("Tilemap2D", "Tileset", "Tileset"),
-    ("Tilemap2D", "TileData", "TileData"),
-    ("TilemapAnimator", "Clip", "AnimationClip"),
+    ("Animator2D", "Clip", "acacia.animation2d.animationclip2d"),
+    ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
+    ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
+    ("Tilemap2D", "TileData", "acacia.tilemap.tiledata"),
+    ("TilemapAnimator", "Clip", "acacia.tilemap.animationclip"),
 ];
 
 /// Thread the expected asset kind onto the 2D-family `AssetRef` fields harvested

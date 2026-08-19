@@ -55,7 +55,7 @@ pub struct MotionDatabase {
 
 impl acacia_core::Resource for MotionDatabase {}
 impl acacia_core::Asset for MotionDatabase {
-    const TYPE_NAME: &'static str = "MotionDatabase";
+    const TYPE_NAME: &'static str = "acacia.animation3d.motiondatabase";
 }
 
 pub struct MotionDatabaseLoader;

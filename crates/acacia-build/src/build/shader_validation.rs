@@ -19,16 +19,12 @@ use crate::platform::GraphicsBackend;
 use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
-const SHADER_TYPE_NAME: &str = "Shader";
+const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
-const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.particles.ParticleEffect";
-/// Short runtime type name accepted by the asset loader.
-const PARTICLE_EFFECT_SHORT_TYPE_NAME: &str = "ParticleEffect";
+const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.vfx.particleeffect";
 
 pub(super) fn is_particle_effect_type_name(type_name: &str) -> bool {
     type_name == PARTICLE_EFFECT_TYPE_NAME
-        || type_name == PARTICLE_EFFECT_SHORT_TYPE_NAME
-        || type_name == std::any::type_name::<acacia_vfx::ParticleEffect>()
 }
 
 /// Validate the engine shader corpus once per build. Cheap (CPU-only

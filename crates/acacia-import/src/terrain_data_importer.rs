@@ -386,6 +386,6 @@ mod tests {
             acacia_asset::ImporterSettings::empty(),
         );
         let result = TerrainTileImporter.execute(&ctx).expect("import");
-        assert_eq!(result.outputs[0].type_name, "TileData");
+        assert_eq!(result.outputs[0].type_name, "acacia.terrain.tiledata");
     }
 }

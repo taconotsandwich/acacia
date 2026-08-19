@@ -109,7 +109,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{clip_id}"
-type_name = "AnimationClip3D"
+type_name = "acacia.animation3d.animationclip3d"
 content_group = 1
 offset = 0
 compressed_size = 5

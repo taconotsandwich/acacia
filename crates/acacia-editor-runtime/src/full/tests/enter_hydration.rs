@@ -30,7 +30,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+        "schema = 2\n\n[[assets]]\nid = \"{asset_id}\"\npath = \"assets/ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"acacia.uicore.uidocument\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -67,7 +67,7 @@ fn enter_hydrates_ui_documents_for_live_play_snapshots() {
             outputs: vec![acacia_asset::ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "UIDocument".to_string(),
+                type_name: "acacia.uicore.uidocument".to_string(),
                 object_sha256,
                 dependencies: Vec::new(),
             }],
@@ -336,7 +336,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"Node\"\n"
+        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -387,14 +387,14 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
                 ManifestOutput {
                     asset_id: source_id,
                     subasset: None,
-                    type_name: "Model".to_string(),
+                    type_name: "acacia.asset.model".to_string(),
                     object_sha256: primary_object_sha256,
                     dependencies: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
                     subasset: Some("node.acacia".to_string()),
-                    type_name: "Node".to_string(),
+                    type_name: "acacia.node.nodeasset".to_string(),
                     object_sha256: subasset_object_sha256,
                     dependencies: Vec::new(),
                 },

@@ -145,7 +145,7 @@ pub struct AnimationGraph {
 
 impl acacia_core::Resource for AnimationGraph {}
 impl acacia_core::Asset for AnimationGraph {
-    const TYPE_NAME: &'static str = "AnimationGraph";
+    const TYPE_NAME: &'static str = "acacia.animation3d.animationgraph";
 }
 
 // ---------------------------------------------------------------------------
@@ -261,7 +261,7 @@ pub struct MirrorMapping {
 
 impl acacia_core::Resource for MirrorMapping {}
 impl acacia_core::Asset for MirrorMapping {
-    const TYPE_NAME: &'static str = "MirrorMapping";
+    const TYPE_NAME: &'static str = "acacia.animation3d.mirrormapping";
 }
 
 pub struct MirrorMappingLoader;

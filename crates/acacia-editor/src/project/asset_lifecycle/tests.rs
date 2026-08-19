@@ -216,13 +216,13 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
         registry
             .lookup_by_path("assets/SCENE.ACACIA")
             .map(|entry| entry.type_name()),
-        Some("Node")
+        Some("acacia.node.nodeasset")
     );
     assert_eq!(
         registry
             .lookup_by_path("assets/theme.CSS")
             .map(|entry| entry.type_name()),
-        Some("CSS")
+        Some("acacia.uicore.cascadingstylesheets")
     );
     assert!(registry.lookup_by_path("assets/music.WAV").is_none());
     assert!(registry.lookup_by_path("assets/ignored.unknown").is_none());

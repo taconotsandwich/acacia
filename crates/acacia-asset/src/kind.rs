@@ -13,14 +13,15 @@ pub fn model_source_extensions() -> &'static [&'static str] {
 }
 
 /// Classify a file extension for the kinds that must agree between layers.
-/// Returns the canonical kind string for model source extensions (all `"Model"`)
-/// and `None` for everything else, leaving layer-specific kinds to the caller.
+/// Returns the canonical kind string for model source extensions (all
+/// `"acacia.asset.model"`) and `None` for everything else, leaving
+/// layer-specific kinds to the caller.
 /// The match is case-sensitive against the lowercase [`model_source_extensions`];
 /// callers that accept arbitrary-case extensions lowercase first, mirroring their
 /// existing behavior.
 pub fn asset_kind_for_extension(ext: &str) -> Option<&'static str> {
     if model_source_extensions().contains(&ext) {
-        Some("Model")
+        Some("acacia.asset.model")
     } else {
         None
     }
@@ -34,17 +35,17 @@ pub fn asset_type_for_path(path: &str) -> &'static str {
     }
     match ext.as_str() {
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
-        | "tiff" => "Texture",
-        "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
-        "mp4" | "webm" | "mov" | "mkv" | "avi" => "VideoClip",
-        "wgsl" => "Shader",
-        "acacia" => "Node",
-        "acaciadata" => "Data",
-        "cs" => "Script",
-        "txt" | "json" | "toml" | "yaml" => "Text",
-        "html" => "UIDocument",
-        "css" => "CSS",
-        _ => "Bytes",
+        | "tiff" => "acacia.image.texture",
+        "wav" | "ogg" | "mp3" | "flac" => "acacia.audio.audioclip",
+        "mp4" | "webm" | "mov" | "mkv" | "avi" => "acacia.video.videoclip",
+        "wgsl" => "acacia.shader.shader",
+        "acacia" => "acacia.node.nodeasset",
+        "acaciadata" => "acacia.asset.data",
+        "cs" => "acacia.asset.script",
+        "txt" | "json" | "toml" | "yaml" => "acacia.loader.text",
+        "html" => "acacia.uicore.uidocument",
+        "css" => "acacia.uicore.cascadingstylesheets",
+        _ => "acacia.loader.bytes",
     }
 }
 
@@ -55,7 +56,11 @@ mod tests {
     #[test]
     fn model_source_extensions_classify_as_model() {
         for ext in ["fbx", "gltf", "glb", "obj"] {
-            assert_eq!(asset_kind_for_extension(ext), Some("Model"), "ext {ext}");
+            assert_eq!(
+                asset_kind_for_extension(ext),
+                Some("acacia.asset.model"),
+                "ext {ext}"
+            );
             assert!(model_source_extensions().contains(&ext), "ext {ext}");
         }
     }
@@ -77,13 +82,31 @@ mod tests {
 
     #[test]
     fn paths_map_to_canonical_asset_types() {
-        assert_eq!(asset_type_for_path("assets/hero.glb"), "Model");
-        assert_eq!(asset_type_for_path("assets/HERO.GLB"), "Model");
-        assert_eq!(asset_type_for_path("assets/hero.png"), "Texture");
-        assert_eq!(asset_type_for_path("assets/config.acaciadata"), "Data");
-        assert_eq!(asset_type_for_path("assets/scripts/Player.cs"), "Script");
-        assert_eq!(asset_type_for_path("assets/readme.txt"), "Text");
-        assert_eq!(asset_type_for_path("assets/ui/hud.html"), "UIDocument");
-        assert_eq!(asset_type_for_path("assets/data.unknown"), "Bytes");
+        assert_eq!(asset_type_for_path("assets/hero.glb"), "acacia.asset.model");
+        assert_eq!(asset_type_for_path("assets/HERO.GLB"), "acacia.asset.model");
+        assert_eq!(
+            asset_type_for_path("assets/hero.png"),
+            "acacia.image.texture"
+        );
+        assert_eq!(
+            asset_type_for_path("assets/config.acaciadata"),
+            "acacia.asset.data"
+        );
+        assert_eq!(
+            asset_type_for_path("assets/scripts/Player.cs"),
+            "acacia.asset.script"
+        );
+        assert_eq!(
+            asset_type_for_path("assets/readme.txt"),
+            "acacia.loader.text"
+        );
+        assert_eq!(
+            asset_type_for_path("assets/ui/hud.html"),
+            "acacia.uicore.uidocument"
+        );
+        assert_eq!(
+            asset_type_for_path("assets/data.unknown"),
+            "acacia.loader.bytes"
+        );
     }
 }

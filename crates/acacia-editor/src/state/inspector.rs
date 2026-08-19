@@ -48,7 +48,7 @@ pub struct InspectorField {
     /// keep the full structure-op affordances.
     pub fixed_size: bool,
     /// For an "asset" reference row, the descriptor key of the asset type the
-    /// field expects (e.g. `"Texture"`, `"Material"`), taken from asset-ref
+    /// field expects (e.g. `"acacia.image.texture"`, `"Material"`), taken from asset-ref
     /// descriptors. Drives the reference picker's kind-aware filtering. `None`
     /// when the field accepts any asset (a bare asset ref, a material-slot
     /// reference, or a script reference) or for any non-asset row.

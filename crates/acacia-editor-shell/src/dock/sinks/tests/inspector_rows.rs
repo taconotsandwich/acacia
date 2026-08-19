@@ -533,7 +533,7 @@ fn importer_setting_keeps_its_catalog_widget_when_value_matches_an_asset_id() {
     let assets = vec![AssetEntry::new(
         asset_id,
         "Matching Asset",
-        "Texture",
+        "acacia.image.texture",
         "assets/matching.png",
     )];
     let mut field = InspectorField::new("Import", "Label", asset_id);
@@ -586,16 +586,16 @@ fn folder_row_labels_root_as_assets_and_marks_selection() {
 fn selected_asset_fields_derives_strip_strings_including_joined_labels() {
     let mut state = acacia_editor::state::EditorState::default();
     state.set_assets(vec![
-        AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png")
+        AssetEntry::new("asset-1", "Hero", "acacia.image.texture", "art/hero.png")
             .with_labels(vec!["enemy".to_string(), "boss".to_string()]),
-        AssetEntry::new("asset-2", "Brick", "Texture", "art/brick.png"),
+        AssetEntry::new("asset-2", "Brick", "acacia.image.texture", "art/brick.png"),
     ]);
     state.select_asset("asset-1");
     let snapshot = state.snapshot();
 
     let fields = selected_asset_fields(&snapshot);
     assert_eq!(fields.name, "Hero");
-    assert_eq!(fields.kind, "Texture");
+    assert_eq!(fields.kind, "acacia.image.texture");
     assert_eq!(fields.path, "art/hero.png");
     // `with_labels` normalizes (sorts/dedupes); the strip joins with ", ".
     assert_eq!(fields.labels, "boss, enemy");
@@ -607,7 +607,7 @@ fn selected_asset_fields_are_empty_for_no_labels_and_no_selection() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "Brick",
-        "Texture",
+        "acacia.image.texture",
         "art/brick.png",
     )]);
 

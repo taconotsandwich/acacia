@@ -9,43 +9,43 @@ use crate::thumbnails::{is_image_path, is_video_asset, ThumbnailCache};
 use crate::{AssetRow, FolderRow, ReferenceOptionRow};
 
 /// Map an asset `kind` (the registry type name, or a path-inferred kind like
-/// "Data") to a Heroicon token. The token names a vendored icon the
+/// "Image") to a Heroicon token. The token names a vendored icon the
 /// Slint `Icons.kind-icon` dispatch resolves to an image; classification lives
 /// here so it is unit-tested without a window. Every unmatched kind — including
 /// sub-asset kinds with no clean metaphor — falls back to the generic "document"
-/// glyph rather than stretching an icon. Matched on a normalized form (lowercase,
-/// alphanumerics only).
+/// glyph rather than stretching an icon. Registry kinds are matched exactly, as
+/// the `acacia.<crate>.<type>` ids they are.
 pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
-    let normalized: String = kind
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect();
-    match normalized.as_str() {
-        // Harvested AcaciaData / ScriptableObject-style data assets (registry
-        // "Data", or a never-built game file inferred to "Data").
-        "data" | "acaciadata" => "circle-stack",
+    match kind {
+        // Harvested AcaciaData / ScriptableObject-style data assets (the registry
+        // id, or a never-built game file inferred from its extension).
+        "acacia.asset.data" | "acaciadata" => "circle-stack",
         // 2D image-family assets: textures, sprites, atlases, raw images.
-        "texture" | "sprite" | "image" | "textureatlas" => "photo",
+        "acacia.image.texture"
+        | "acacia.render2d.sprite"
+        | "acacia.render2d.textureatlas"
+        | "Image" => "photo",
         // 3D geometry.
-        "mesh" | "model" => "cube",
+        "acacia.mesh.mesh" | "acacia.asset.model" => "cube",
         // Audio clips.
-        "audio" | "audioclip" => "musical-note",
+        "acacia.audio.audioclip" | "Audio" => "musical-note",
         // Animation clips (2D/3D) and timelines read as film; the graph asset
         // stays generic (no clean glyph).
-        "animationclip2d" | "animationclip3d" | "timeline" => "film",
+        "acacia.animation2d.animationclip2d"
+        | "acacia.animation3d.animationclip3d"
+        | "Timeline" => "film",
         // Video clips.
-        "videoclip" => "video-camera",
-        // Material assets identified by their canonical registry kind.
-        "material" => "swatch",
+        "acacia.video.videoclip" => "video-camera",
+        // Material assets identified by the authoring kind an asset-ref field asks for.
+        "Material" => "swatch",
         // Node files: a project's instantiable Node documents.
-        "node" => "globe-alt",
+        "acacia.node.nodeasset" => "globe-alt",
         // C# scripts.
-        "script" => "document-text",
+        "acacia.asset.script" => "document-text",
         // Tile data: tilesets and per-tile map data.
-        "tileset" | "tiledata" => "map",
+        "acacia.tilemap.tileset" | "acacia.tilemap.tiledata" => "map",
         // UI documents.
-        "uidocument" => "rectangle-group",
+        "acacia.uicore.uidocument" => "rectangle-group",
         // Everything else — text/binary assets, solutions, project files, sub-assets,
         // and any kind without a fitting Heroicon — uses the generic document glyph.
         _ => "document",
@@ -54,8 +54,8 @@ pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
 
 /// Icon token for an asset row or inspector header. A concrete kind glyph wins
 /// over the generic data bucket: animation clips and timelines carry a harvested
-/// data type name equal to their kind (e.g. an `AnimationClip2D` whose
-/// `data_type_name` is also "AnimationClip2D"), but must still read as `film`,
+/// data type name equal to their kind (e.g. a 2D clip whose `data_type_name` is
+/// also "acacia.animation2d.animationclip2d"), but must still read as `film`,
 /// not the database glyph. Only when the kind has NO glyph of its own — a game
 /// data asset registered under its concrete type name, which `asset_kind_icon`
 /// cannot enumerate and so falls back to `document` — does the presence of a

@@ -237,7 +237,7 @@ fn decode_error(message: impl Into<String>) -> TileDataDecodeError {
 
 impl Resource for TileData {}
 impl Asset for TileData {
-    const TYPE_NAME: &'static str = "TileData";
+    const TYPE_NAME: &'static str = "acacia.tilemap.tiledata";
 }
 
 pub struct TileDataLoader;

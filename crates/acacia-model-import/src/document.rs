@@ -167,9 +167,9 @@ impl MaterialPipeline {
     /// with itself.
     pub fn type_name(self) -> &'static str {
         match self {
-            MaterialPipeline::Pbr => "acacia.material.pbr",
-            MaterialPipeline::Unlit => "acacia.material.unlit",
-            MaterialPipeline::Stylized => "acacia.material.stylized",
+            MaterialPipeline::Pbr => "acacia.material.pbrmaterial",
+            MaterialPipeline::Unlit => "acacia.material.unlitmaterial",
+            MaterialPipeline::Stylized => "acacia.material.stylizedmaterial",
         }
     }
 }

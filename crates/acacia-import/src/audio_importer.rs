@@ -412,7 +412,7 @@ mod tests {
         );
         let result = AudioImporter.execute(&ctx).expect("uppercase WAV imports");
 
-        assert_eq!(result.outputs[0].type_name, "AudioClip");
+        assert_eq!(result.outputs[0].type_name, "acacia.audio.audioclip");
         fs::remove_dir_all(source_dir).ok();
         fs::remove_dir_all(cache_dir).ok();
     }

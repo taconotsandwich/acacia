@@ -598,7 +598,7 @@ impl ParticleEffect {
 
 impl Resource for ParticleEffect {}
 impl Asset for ParticleEffect {
-    const TYPE_NAME: &'static str = "acacia.particles.ParticleEffect";
+    const TYPE_NAME: &'static str = "acacia.vfx.particleeffect";
 }
 
 #[cfg(test)]

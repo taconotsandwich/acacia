@@ -149,12 +149,12 @@ mod tests {
     fn namespaced_key_isolation() {
         let mut project_reg = AssetRegistry::new();
         let project_id = project_reg
-            .register_authored_source("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "acacia.shader.shader")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         let _pkg_id = pkg_reg
-            .register_authored_source("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "acacia.shader.shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -173,7 +173,7 @@ mod tests {
         let mut project_reg = AssetRegistry::new();
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_authored_source("assets/effects/bloom.wgsl", "Shader")
+            .register_authored_source("assets/effects/bloom.wgsl", "acacia.shader.shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -191,12 +191,12 @@ mod tests {
         let mut project_reg = AssetRegistry::new();
         let key = AssetKey::package("pixel-fx", "custom_key").unwrap();
         let original_id = project_reg
-            .register_package_asset(key.as_str(), key.clone(), "Shader")
+            .register_package_asset(key.as_str(), key.clone(), "acacia.shader.shader")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_authored_source("assets/custom_key", "Shader")
+            .register_authored_source("assets/custom_key", "acacia.shader.shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();
@@ -211,12 +211,12 @@ mod tests {
 
         let mut pkg_a = AssetRegistry::new();
         pkg_a
-            .register_authored_source("assets/effect.wgsl", "Shader")
+            .register_authored_source("assets/effect.wgsl", "acacia.shader.shader")
             .unwrap();
 
         let mut pkg_b = AssetRegistry::new();
         pkg_b
-            .register_authored_source("assets/effect.wgsl", "Shader")
+            .register_authored_source("assets/effect.wgsl", "acacia.shader.shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pkg-a", &pkg_a).unwrap();
@@ -244,7 +244,7 @@ mod tests {
     fn empty_package_registry_no_op() {
         let mut project_reg = AssetRegistry::new();
         project_reg
-            .register_authored_source("assets/existing", "Bytes")
+            .register_authored_source("assets/existing", "acacia.loader.bytes")
             .unwrap();
 
         let pkg_reg = AssetRegistry::new();
@@ -264,18 +264,18 @@ mod tests {
     fn snapshot_merged_catalog_keys() {
         let mut project_reg = AssetRegistry::new();
         project_reg
-            .register_authored_source("assets/player_model", "Model")
+            .register_authored_source("assets/player_model", "acacia.asset.model")
             .unwrap();
         project_reg
-            .register_authored_source("assets/main_world", "Node")
+            .register_authored_source("assets/main_world", "acacia.node.nodeasset")
             .unwrap();
 
         let mut pkg_reg = AssetRegistry::new();
         pkg_reg
-            .register_authored_source("assets/bloom_shader", "Shader")
+            .register_authored_source("assets/bloom_shader", "acacia.shader.shader")
             .unwrap();
         pkg_reg
-            .register_authored_source("assets/vignette_shader", "Shader")
+            .register_authored_source("assets/vignette_shader", "acacia.shader.shader")
             .unwrap();
 
         merge_package_assets(&mut project_reg, "pixel-fx", &pkg_reg).unwrap();

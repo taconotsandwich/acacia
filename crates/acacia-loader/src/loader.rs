@@ -58,7 +58,7 @@ pub struct Bytes {
 
 impl Resource for Bytes {}
 impl Asset for Bytes {
-    const TYPE_NAME: &'static str = "Bytes";
+    const TYPE_NAME: &'static str = "acacia.loader.bytes";
 }
 
 pub struct BytesLoader;
@@ -85,7 +85,7 @@ pub struct Text {
 
 impl Resource for Text {}
 impl Asset for Text {
-    const TYPE_NAME: &'static str = "Text";
+    const TYPE_NAME: &'static str = "acacia.loader.text";
 }
 
 pub struct TextLoader;

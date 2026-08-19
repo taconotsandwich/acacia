@@ -55,7 +55,8 @@ pub fn set_css_stylesheet_structure(
 }
 
 pub fn is_css_stylesheet_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "CSS" || css_stylesheet_source_path(&asset.path).is_some()
+    asset.kind == "acacia.uicore.cascadingstylesheets"
+        || css_stylesheet_source_path(&asset.path).is_some()
 }
 
 pub fn is_css_stylesheet_asset_cfg(asset: &AssetEntry) -> bool {

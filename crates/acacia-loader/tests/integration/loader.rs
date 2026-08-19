@@ -97,7 +97,7 @@ fn full_round_trip_pack_catalog_load() {
     let entries = vec![
         CatalogEntry {
             asset_id: binary_id,
-            type_name: "Bytes".to_string(),
+            type_name: "acacia.loader.bytes".to_string(),
             content_group: group_id,
             offset: binary_record.offset,
             compressed_size: binary_record.compressed_size,
@@ -108,7 +108,7 @@ fn full_round_trip_pack_catalog_load() {
         },
         CatalogEntry {
             asset_id: text_id,
-            type_name: "Text".to_string(),
+            type_name: "acacia.loader.text".to_string(),
             content_group: group_id,
             offset: text_record.offset,
             compressed_size: text_record.compressed_size,
@@ -205,8 +205,18 @@ fn development_catalog_provider_flow() {
     let text_id = AssetId::new();
 
     let mut development_catalog = DevelopmentCatalog::new();
-    development_catalog.register(binary_id, "Bytes", "payload.bin", Some("data/payload.bin"));
-    development_catalog.register(text_id, "Text", "message.txt", Some("data/message.txt"));
+    development_catalog.register(
+        binary_id,
+        "acacia.loader.bytes",
+        "payload.bin",
+        Some("data/payload.bin"),
+    );
+    development_catalog.register(
+        text_id,
+        "acacia.loader.text",
+        "message.txt",
+        Some("data/message.txt"),
+    );
 
     // 3. Create an DevelopmentProvider pointing at the cache dir
     let development_provider = DevelopmentProvider::new(&cache_dir);
@@ -255,7 +265,7 @@ fn toml_and_binary_catalog_agree() {
     let entries = vec![
         CatalogEntry {
             asset_id: id1,
-            type_name: "Mesh".to_string(),
+            type_name: "acacia.mesh.mesh".to_string(),
             content_group: GroupId(1),
             offset: 0,
             compressed_size: 1024,
@@ -481,7 +491,7 @@ fn app_integration_with_all_plugins() {
         "schema = 1\n\n\
          [[entries]]\n\
          asset_id = \"{text_id}\"\n\
-         type_name = \"Text\"\n\
+         type_name = \"acacia.loader.text\"\n\
          content_group = 1\n\
          offset = 0\n\
          compressed_size = {}\n\

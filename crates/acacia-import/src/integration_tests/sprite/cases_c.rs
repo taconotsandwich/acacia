@@ -40,7 +40,7 @@ fn sibling_normal_settings_populate_stored_sprite_normal_map() {
     let sprite_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Sprite")
+        .find(|output| output.type_name == "acacia.render2d.sprite")
         .expect("sprite output");
     assert!(
         sprite_output.dependencies.contains(&normal_id),

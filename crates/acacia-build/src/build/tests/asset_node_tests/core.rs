@@ -18,7 +18,7 @@ schema = 2
 id = "{fixed_id}"
 path = "assets/data/payload.txt"
 key = "project://assets/data/payload.txt"
-type_name = "Text"
+type_name = "acacia.loader.text"
 labels = []
 
 [assets.importer]

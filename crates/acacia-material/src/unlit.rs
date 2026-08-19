@@ -42,7 +42,7 @@ pub struct UnlitMaterial {
 
 impl acacia_core::Resource for UnlitMaterial {}
 impl Asset for UnlitMaterial {
-    const TYPE_NAME: &'static str = "acacia.material.unlit";
+    const TYPE_NAME: &'static str = "acacia.material.unlitmaterial";
 }
 
 impl Material for UnlitMaterial {

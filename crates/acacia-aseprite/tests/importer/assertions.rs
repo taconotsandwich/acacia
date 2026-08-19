@@ -3,9 +3,14 @@ use std::path::Path;
 pub(super) fn assert_canonical_output_suffixes(outputs: &[acacia_asset::ImportOutput]) {
     for output in outputs {
         let expected = match output.type_name.as_str() {
-            "Node" => "acacia",
-            "Texture" | "TextureAtlas" | "Sprite" | "AnimationClip2D" | "TileData" | "Tileset"
-            | "AnimationClip" => "acaciadata",
+            "acacia.node.nodeasset" => "acacia",
+            "acacia.image.texture"
+            | "acacia.render2d.textureatlas"
+            | "acacia.render2d.sprite"
+            | "acacia.animation2d.animationclip2d"
+            | "acacia.tilemap.tiledata"
+            | "acacia.tilemap.tileset"
+            | "acacia.tilemap.animationclip" => "acaciadata",
             other => panic!("unexpected Aseprite output type {other}"),
         };
         assert_eq!(

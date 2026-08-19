@@ -530,14 +530,14 @@ mod tests {
 
         let rendered =
             write_material(&material, &[Some(texture_id)]).expect("the material renders");
-        assert_eq!(rendered.type_name, "acacia.material.pbr");
+        assert_eq!(rendered.type_name, "acacia.material.pbrmaterial");
         assert_eq!(rendered.extension, "acaciadata");
         assert_eq!(rendered.dependencies, vec![texture_id]);
 
         let parsed = decode_artifact(&rendered.bytes);
         assert_eq!(
             parsed.get("type").and_then(|v| v.as_str()),
-            Some("acacia.material.pbr")
+            Some("acacia.material.pbrmaterial")
         );
         assert_eq!(
             parsed.get("albedo_texture").and_then(|v| v.as_str()),

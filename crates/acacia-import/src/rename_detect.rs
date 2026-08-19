@@ -134,7 +134,7 @@ mod tests {
         // Register original path.
         let mut registry = AssetRegistry::new();
         let id = registry
-            .register_authored_source("assets/original.txt", "Text")
+            .register_authored_source("assets/original.txt", "acacia.loader.text")
             .unwrap();
 
         // Record the known hash for the source file.
@@ -167,7 +167,7 @@ mod tests {
 
         let mut registry = AssetRegistry::new();
         let _id = registry
-            .register_authored_source("assets/stable.txt", "Text")
+            .register_authored_source("assets/stable.txt", "acacia.loader.text")
             .unwrap();
 
         // File exists at original path.

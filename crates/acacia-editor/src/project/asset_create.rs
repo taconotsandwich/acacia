@@ -42,7 +42,7 @@ pub fn create_material_asset(
         }
         let [r, g, b, a] = base_color;
         let content = format!(
-            "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
+            "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
         );
         std::fs::write(&material_path, content)?;
         let asset_id = match import_project_asset(service, state, &relative_path, false) {

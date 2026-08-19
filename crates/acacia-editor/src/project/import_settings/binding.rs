@@ -102,7 +102,7 @@ mod tests {
             .register_imported_source(&mut registry, "assets/textures/hero.png", "Texture2D")
             .unwrap();
         let generated_id = registry
-            .register_generated_subasset(imported_id, "sprite", "Sprite")
+            .register_generated_subasset(imported_id, "sprite", "acacia.render2d.sprite")
             .unwrap();
         assert!(
             resolve_binding(&catalog, registry.lookup(generated_id).unwrap())

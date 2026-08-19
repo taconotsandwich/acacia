@@ -151,7 +151,7 @@ pub struct PbrMaterial {
 
 impl acacia_core::Resource for PbrMaterial {}
 impl Asset for PbrMaterial {
-    const TYPE_NAME: &'static str = "acacia.material.pbr";
+    const TYPE_NAME: &'static str = "acacia.material.pbrmaterial";
 }
 
 impl Material for PbrMaterial {

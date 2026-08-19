@@ -73,7 +73,7 @@ fn dlc_dependency_satisfiability() {
 
     let base_entry = make_entry(
         base_texture_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/shared.png"],
         vec![],
@@ -81,7 +81,7 @@ fn dlc_dependency_satisfiability() {
     );
     let dlc_entry_valid = make_entry(
         dlc_mesh_id,
-        "Mesh",
+        "acacia.mesh.mesh",
         GroupId(1),
         vec!["project://meshes/dlc.mesh"],
         vec![],
@@ -103,7 +103,7 @@ fn dlc_dependency_satisfiability() {
 
     let dlc_entry_broken = make_entry(
         dlc_mesh_id,
-        "Mesh",
+        "acacia.mesh.mesh",
         GroupId(1),
         vec!["project://meshes/dlc.mesh"],
         vec![],
@@ -135,7 +135,7 @@ fn dlc_multiple_catalogs_layering() {
 
     let base_entry = make_entry(
         shared_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/hero.png"],
         vec!["base_label"],
@@ -144,7 +144,7 @@ fn dlc_multiple_catalogs_layering() {
     let dlc1_override = {
         let mut e = make_entry(
             shared_id,
-            "Texture",
+            "acacia.image.texture",
             GroupId(1),
             vec!["project://textures/hero.png"],
             vec!["dlc1_label"],
@@ -164,7 +164,7 @@ fn dlc_multiple_catalogs_layering() {
     let dlc2_override = {
         let mut e = make_entry(
             shared_id,
-            "Texture",
+            "acacia.image.texture",
             GroupId(1),
             vec!["project://textures/hero.png"],
             vec!["dlc2_label"],
@@ -175,7 +175,7 @@ fn dlc_multiple_catalogs_layering() {
     };
     let dlc2_new = make_entry(
         dlc2_only_id,
-        "Shader",
+        "acacia.shader.shader",
         GroupId(1),
         vec!["project://shaders/dlc2.wgsl"],
         vec!["dlc2_label"],
@@ -220,7 +220,7 @@ fn dlc_multiple_catalogs_layering() {
     let dlc2_asset = composable
         .resolve_id(dlc2_only_id)
         .expect("DLC2-only asset should resolve");
-    assert_eq!(dlc2_asset.type_name, "Shader");
+    assert_eq!(dlc2_asset.type_name, "acacia.shader.shader");
 
     let all = composable.all_entries();
     let all_ids: HashSet<AssetId> = all.iter().map(|e| e.asset_id).collect();

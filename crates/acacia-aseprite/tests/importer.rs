@@ -36,7 +36,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
     let result = AsepriteImporter.execute(&context).unwrap();
     assert_canonical_output_suffixes(&result.outputs);
 
-    assert_eq!(result.outputs[0].type_name, "Node");
+    assert_eq!(result.outputs[0].type_name, "acacia.node.nodeasset");
     assert_eq!(result.outputs[0].asset_id, context.asset_id());
     assert!(result.outputs[0].subasset.is_none());
     assert_eq!(
@@ -50,7 +50,7 @@ fn importer_emits_one_primary_node_and_stable_native_subassets() {
     assert!(result
         .outputs
         .iter()
-        .all(|output| output.type_name != "Bytes"));
+        .all(|output| output.type_name != "acacia.loader.bytes"));
     assert!(result
         .outputs
         .iter()
@@ -133,7 +133,7 @@ fn execution_applies_complete_sprite_settings() {
         result
             .outputs
             .iter()
-            .find(|output| output.type_name == "Sprite")
+            .find(|output| output.type_name == "acacia.render2d.sprite")
             .expect("sprite output"),
     );
 
@@ -147,7 +147,7 @@ fn execution_applies_complete_sprite_settings() {
         result
             .outputs
             .iter()
-            .find(|output| output.type_name == "TextureAtlas")
+            .find(|output| output.type_name == "acacia.render2d.textureatlas")
             .expect("atlas output"),
     );
     assert_eq!(atlas.filter_mode, FilterMode::Linear);
@@ -157,7 +157,7 @@ fn execution_applies_complete_sprite_settings() {
         &result
             .outputs
             .iter()
-            .find(|output| output.type_name == "Texture")
+            .find(|output| output.type_name == "acacia.image.texture")
             .expect("texture output")
             .output_path,
     )
@@ -230,7 +230,7 @@ fn importer_emits_native_tilemap_frames_and_animation() {
     for texture in result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "Texture")
+        .filter(|output| output.type_name == "acacia.image.texture")
     {
         let bytes = fs::read(&texture.output_path).expect("read tilemap texture");
         let mip_count = u32::from_le_bytes(bytes[20..24].try_into().expect("mip count bytes"));

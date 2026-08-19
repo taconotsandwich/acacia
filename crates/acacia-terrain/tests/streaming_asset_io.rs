@@ -121,7 +121,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     // `world-x{X}-y{Y}.terrain-tile`.
     let mut catalog = DevelopmentCatalog::new();
     for (_, filename, id) in &tile_ids {
-        catalog.register(*id, "TileData", filename, Some(filename));
+        catalog.register(*id, "acacia.terrain.tiledata", filename, Some(filename));
     }
 
     let provider = DevelopmentProvider::new(&dir);

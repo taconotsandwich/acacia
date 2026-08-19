@@ -46,15 +46,15 @@ fn request_names_stay_known_and_rust_type_names_never_match() {
 #[test]
 fn material_request_matches_concrete_material_catalog_types() {
     assert!(catalog_type_matches_request(
-        "acacia.material.unlit",
+        "acacia.material.unlitmaterial",
         "Material"
     ));
     assert!(catalog_type_matches_request(
-        "acacia.material.pbr",
+        "acacia.material.pbrmaterial",
         "Material"
     ));
     assert!(catalog_type_matches_request(
-        "acacia.material.stylized",
+        "acacia.material.stylizedmaterial",
         "Material"
     ));
 }

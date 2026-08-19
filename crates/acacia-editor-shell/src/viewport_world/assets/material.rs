@@ -269,7 +269,7 @@ mod tests {
 
     fn pbr_material_with_albedo(texture_id: AssetId) -> Vec<u8> {
         material_artifact(&format!(
-            "type = \"acacia.material.pbr\"\n\n\
+            "type = \"acacia.material.pbrmaterial\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              albedo_texture = \"{texture_id}\"\n"
         ))
@@ -277,7 +277,7 @@ mod tests {
 
     fn pbr_material_with_anisotropy(texture_id: AssetId) -> Vec<u8> {
         material_artifact(&format!(
-            "type = \"acacia.material.pbr\"\n\n\
+            "type = \"acacia.material.pbrmaterial\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              anisotropy_texture = \"{texture_id}\"\n"
         ))
@@ -474,7 +474,7 @@ mod tests {
     fn untextured_material_hydrates_without_textures() {
         let material_id = AssetId::new();
         let material_bytes = material_artifact(
-            "type = \"acacia.material.unlit\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+            "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
         );
         let mut world = world_with_material_renderer(material_id);
 

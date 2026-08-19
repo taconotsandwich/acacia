@@ -70,7 +70,7 @@ pub fn set_node_asset_structure(
 }
 
 pub fn is_node_asset(asset: &AssetEntry) -> bool {
-    asset.kind == "Node" || node_asset_source_path(&asset.path).is_some()
+    asset.kind == "acacia.node.nodeasset" || node_asset_source_path(&asset.path).is_some()
 }
 
 fn node_asset_source_path(path: &str) -> Option<String> {

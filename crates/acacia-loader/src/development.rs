@@ -178,17 +178,22 @@ mod tests {
     fn development_catalog_register_and_resolve_id() {
         let mut catalog = DevelopmentCatalog::new();
         let id = AssetId::new();
-        catalog.register(id, "Mesh", "mesh_cache.bin", None);
+        catalog.register(id, "acacia.mesh.mesh", "mesh_cache.bin", None);
 
         let entry = catalog.resolve_id(id).expect("should resolve");
-        assert_eq!(entry.type_name, "Mesh");
+        assert_eq!(entry.type_name, "acacia.mesh.mesh");
     }
 
     #[test]
     fn development_catalog_resolve_key() {
         let mut catalog = DevelopmentCatalog::new();
         let id = AssetId::new();
-        catalog.register(id, "Texture", "tex.bin", Some("textures/hero.png"));
+        catalog.register(
+            id,
+            "acacia.image.texture",
+            "tex.bin",
+            Some("textures/hero.png"),
+        );
 
         let entry = catalog
             .resolve_key("textures/hero.png")
@@ -207,7 +212,7 @@ mod tests {
     fn development_catalog_group_descriptor() {
         let mut catalog = DevelopmentCatalog::new();
         let id = AssetId::new();
-        catalog.register(id, "Mesh", "mesh.bin", None);
+        catalog.register(id, "acacia.mesh.mesh", "mesh.bin", None);
 
         let entry = catalog.resolve_id(id).unwrap();
         let group = catalog

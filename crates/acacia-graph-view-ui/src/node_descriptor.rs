@@ -95,7 +95,8 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
             "Graph View Asset",
             desc::FieldType::AssetRef {
                 asset_type: Some(desc::DescriptorRef::new(
-                    desc::DescriptorKey::new("GraphView").expect("static asset descriptor key"),
+                    desc::DescriptorKey::new("acacia.graphview.graphview")
+                        .expect("static asset descriptor key"),
                 )),
             },
         ),

@@ -37,7 +37,7 @@ pub struct LitMaterial {
 mod tests;
 impl acacia_core::Resource for LitMaterial {}
 impl Asset for LitMaterial {
-    const TYPE_NAME: &'static str = "LitMaterial";
+    const TYPE_NAME: &'static str = "acacia.material.litmaterial";
 }
 
 impl Material for LitMaterial {

@@ -194,11 +194,11 @@ fn animation_package_transitions_invalidate_without_rewriting_model_settings() {
     )
     .expect("copy skinned glTF fixture");
     let animation_types = [
-        "Skeleton",
-        "Skin",
-        "AnimationClip3D",
-        "AnimationGraph",
-        "MorphTargetData",
+        "acacia.animation3d.skeleton",
+        "acacia.animation3d.skin",
+        "acacia.animation3d.animationclip3d",
+        "acacia.animation3d.animationgraph",
+        "acacia.animation3d.morphtargetdata",
     ];
 
     let static_service = service_with_packages(&project_root, &["acacia-import-gltf"]);

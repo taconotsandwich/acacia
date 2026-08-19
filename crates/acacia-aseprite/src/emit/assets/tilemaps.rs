@@ -347,7 +347,7 @@ pub(super) fn emit_tilesets(
         outputs.push(ImportOutput {
             asset_id: texture_id,
             subasset: Some(texture_fragment),
-            type_name: "Texture".to_string(),
+            type_name: "acacia.image.texture".to_string(),
             output_path: texture_path,
             dependencies: Vec::new(),
         });

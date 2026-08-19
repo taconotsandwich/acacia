@@ -21,11 +21,11 @@
 use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
 
 /// TOML `type` header for the unlit material variant.
-pub const MATERIAL_TYPE_UNLIT: &str = "acacia.material.unlit";
+pub const MATERIAL_TYPE_UNLIT: &str = "acacia.material.unlitmaterial";
 /// TOML `type` header for the PBR material variant.
-pub const MATERIAL_TYPE_PBR: &str = "acacia.material.pbr";
+pub const MATERIAL_TYPE_PBR: &str = "acacia.material.pbrmaterial";
 /// TOML `type` header for the stylized material variant.
-pub const MATERIAL_TYPE_STYLIZED: &str = "acacia.material.stylized";
+pub const MATERIAL_TYPE_STYLIZED: &str = "acacia.material.stylizedmaterial";
 
 /// One editable material field: the TOML key it reads/writes (also its inspector
 /// `field_key`), the human label, and the value type that drives both the editor
@@ -63,7 +63,7 @@ fn texture_field(key: &'static str, label: &'static str) -> MaterialFieldDescrip
         label,
         FieldType::AssetRef {
             asset_type: Some(DescriptorRef::new(
-                DescriptorKey::new("Texture").expect("Texture catalog key is valid"),
+                DescriptorKey::new("acacia.image.texture").expect("Texture catalog key is valid"),
             )),
         },
     )
@@ -248,7 +248,7 @@ mod tests {
         match &by_key("albedo_texture").ty {
             FieldType::AssetRef {
                 asset_type: Some(asset_type),
-            } => assert_eq!(asset_type.key.as_str(), "Texture"),
+            } => assert_eq!(asset_type.key.as_str(), "acacia.image.texture"),
             other => panic!("expected typed Texture AssetRef, got {other:?}"),
         }
         for key in [
@@ -261,7 +261,7 @@ mod tests {
             match &by_key(key).ty {
                 FieldType::AssetRef {
                     asset_type: Some(asset_type),
-                } => assert_eq!(asset_type.key.as_str(), "Texture"),
+                } => assert_eq!(asset_type.key.as_str(), "acacia.image.texture"),
                 other => panic!("expected typed Texture AssetRef for {key}, got {other:?}"),
             }
         }

@@ -74,7 +74,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     }
 
     // Ensure AssetServer exists and register the UIDocument loader so
-    // `.html` cache files imported with `type_name = "UIDocument"` can be
+    // `.html` cache files imported with `type_name = "acacia.uicore.uidocument"` can be
     // hydrated into `UIDocument` handles at runtime.
     if app.world.get_resource::<AssetServer>().is_none() {
         app.add_resource(AssetServer::new());

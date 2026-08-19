@@ -60,7 +60,7 @@ pub struct VideoClip {
 
 impl Resource for VideoClip {}
 impl Asset for VideoClip {
-    const TYPE_NAME: &'static str = "VideoClip";
+    const TYPE_NAME: &'static str = "acacia.video.videoclip";
 }
 
 impl std::fmt::Debug for VideoClip {

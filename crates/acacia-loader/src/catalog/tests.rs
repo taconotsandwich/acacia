@@ -16,7 +16,7 @@ compression = "lz4"
 
 [[entries]]
 asset_id = "{id1}"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 content_group = 1
 offset = 0
 compressed_size = 1024
@@ -27,7 +27,7 @@ labels = ["level_1"]
 
 [[entries]]
 asset_id = "{id2}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 1024
 compressed_size = 512
@@ -52,7 +52,7 @@ labels = ["level_1", "level_2"]
         let catalog = TomlCatalog::from_toml(&toml_str).expect("parse failed");
         let first_id = catalog.entries[0].asset_id;
         let entry = catalog.resolve_id(first_id).expect("should resolve");
-        assert_eq!(entry.type_name, "Mesh");
+        assert_eq!(entry.type_name, "acacia.mesh.mesh");
     }
 
     #[test]
@@ -62,7 +62,7 @@ labels = ["level_1", "level_2"]
         let entry = catalog
             .resolve_key("project://assets/meshes/hero.mesh")
             .expect("should resolve");
-        assert_eq!(entry.type_name, "Mesh");
+        assert_eq!(entry.type_name, "acacia.mesh.mesh");
     }
 
     #[test]
@@ -73,7 +73,7 @@ labels = ["level_1", "level_2"]
         assert_eq!(entries.len(), 2);
         let entries = catalog.resolve_label("level_2");
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].type_name, "Texture");
+        assert_eq!(entries[0].type_name, "acacia.image.texture");
     }
 
     #[test]
@@ -101,7 +101,7 @@ labels = ["level_1", "level_2"]
     fn catalog_entry_serde_round_trip() {
         let entry = CatalogEntry {
             asset_id: AssetId::new(),
-            type_name: "Mesh".to_string(),
+            type_name: "acacia.mesh.mesh".to_string(),
             content_group: GroupId(1),
             offset: 0,
             compressed_size: 100,
@@ -216,7 +216,7 @@ schema = 1
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 content_group = 1
 offset = 0
 compressed_size = 1
@@ -225,7 +225,7 @@ keys = ["project://assets/mesh"]
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 1
 compressed_size = 1
@@ -251,7 +251,7 @@ schema = 1
 
 [[entries]]
 asset_id = "{id1}"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 content_group = 1
 offset = 0
 compressed_size = 1
@@ -260,7 +260,7 @@ keys = ["project://assets/shared"]
 
 [[entries]]
 asset_id = "{id2}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 1
 compressed_size = 1
@@ -285,7 +285,7 @@ schema = 1
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 0
 compressed_size = 1
@@ -316,7 +316,7 @@ schema = 1
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 0
 compressed_size = 1

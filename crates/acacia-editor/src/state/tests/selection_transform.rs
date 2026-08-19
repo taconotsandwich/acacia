@@ -411,7 +411,7 @@ fn asset_selection_clears_node_selection() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
 
@@ -445,7 +445,7 @@ fn selection_commands_support_undo_and_redo() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
 
@@ -500,7 +500,7 @@ fn replacing_asset_data_clears_history() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
     state.select_asset("asset-1");
@@ -508,7 +508,7 @@ fn replacing_asset_data_clears_history() {
     state.set_assets(vec![AssetEntry::new(
         "asset-2",
         "player.cs",
-        "Script",
+        "acacia.asset.script",
         "src/player.cs",
     )]);
     let snapshot = state.snapshot();

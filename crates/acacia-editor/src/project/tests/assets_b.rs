@@ -334,7 +334,7 @@ fn open_project_with_authored_scripts_reports_manifest_as_warning() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.kind == "Script"),
+            .any(|asset| asset.kind == "acacia.asset.script"),
         "authored C# source should register as a Script asset",
     );
     let levels = scripting_console_levels(&state);
@@ -364,7 +364,7 @@ fn open_fresh_project_without_scripts_reports_manifest_as_info() {
     let script_assets = snapshot
         .assets
         .iter()
-        .filter(|asset| asset.kind == "Script")
+        .filter(|asset| asset.kind == "acacia.asset.script")
         .collect::<Vec<_>>();
 
     assert!(script_assets.is_empty(), "3d-minimal must not seed scripts");

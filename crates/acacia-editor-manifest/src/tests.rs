@@ -157,7 +157,7 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
 /// The 2D-family `AssetRef` fields the engine plugins register as a bare
 /// `AssetRef { asset_type: None }` must be re-typed with the asset
 /// registry's `type_name` so the reference picker filters to the right
-/// asset kind (e.g. `Animator2D.Clip` lists only `AnimationClip2D` assets,
+/// asset kind (e.g. `Animator2D.Clip` lists only 2D animation clip assets,
 /// not audio). Without `type_2d_asset_ref_fields` the picker fell back to
 /// listing EVERY asset for these fields.
 #[test]
@@ -167,11 +167,11 @@ fn manifest_types_2d_asset_ref_fields() {
     let manifest = build_builtin_manifest();
 
     let expected: &[(&str, &str, &str)] = &[
-        ("Animator2D", "Clip", "AnimationClip2D"),
-        ("SpriteRenderer", "Sprite", "Sprite"),
-        ("Tilemap2D", "Tileset", "Tileset"),
-        ("Tilemap2D", "TileData", "TileData"),
-        ("TilemapAnimator", "Clip", "AnimationClip"),
+        ("Animator2D", "Clip", "acacia.animation2d.animationclip2d"),
+        ("SpriteRenderer", "Sprite", "acacia.render2d.sprite"),
+        ("Tilemap2D", "Tileset", "acacia.tilemap.tileset"),
+        ("Tilemap2D", "TileData", "acacia.tilemap.tiledata"),
+        ("TilemapAnimator", "Clip", "acacia.tilemap.animationclip"),
     ];
 
     for (component_name, field_name, asset_type) in expected {

@@ -18,7 +18,7 @@ const CATALOG_STAGING_SCHEMA: u32 = 1;
 /// Catalog type name the node importer stamps on imported `.acacia` outputs.
 /// Their staged bytes are canonicalized before grouping; every other type
 /// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
-const NODE_TYPE_NAME: &str = "Node";
+const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
 pub(super) fn parse_compression(
     group_name: &str,

@@ -120,7 +120,7 @@ fn publish_scene_assets(project_root: &Path) {
         project_root,
         "assets/photometric-exposure-cube.mesh",
         mesh_id,
-        "Mesh",
+        "acacia.mesh.mesh",
         &encode_mesh(&cube_mesh()),
     );
     write_manifest_output(
@@ -129,7 +129,7 @@ fn publish_scene_assets(project_root: &Path) {
         pbr_material_id,
         "Material",
         &compiled_material(
-            r#"type = "acacia.material.pbr"
+            r#"type = "acacia.material.pbrmaterial"
 base_color = [0.18, 0.18, 0.18, 1.0]
 metallic = 0.0
 roughness = 0.8
@@ -145,7 +145,7 @@ alpha_mode = "opaque"
         unlit_material_id,
         "Material",
         &compiled_material(
-            r#"type = "acacia.material.unlit"
+            r#"type = "acacia.material.unlitmaterial"
 base_color = [0.2, 0.6, 0.9, 1.0]
 alpha_mode = "opaque"
 "#,

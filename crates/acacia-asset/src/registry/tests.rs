@@ -23,7 +23,7 @@ schema = 2
 id = "550e8400-e29b-41d4-a716-446655440000"
 path = "assets/meshes/hero.glb"
 key = "project://assets/meshes/hero.glb"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 labels = []
 
 [assets.importer]
@@ -181,14 +181,14 @@ fn imported_source_reregistration_updates_type_and_preserves_custom_settings() {
     let same_id = registry
         .register_imported_source(
             "assets/textures/rock.png",
-            "Texture",
+            "acacia.image.texture",
             ImporterBinding::new("image", schema.defaults()).unwrap(),
         )
         .unwrap();
 
     assert_eq!(same_id, id);
     let entry = registry.lookup(id).unwrap();
-    assert_eq!(entry.type_name, "Texture");
+    assert_eq!(entry.type_name, "acacia.image.texture");
     assert_eq!(entry.importer.as_ref().unwrap().settings(), &custom);
 }
 
@@ -203,7 +203,7 @@ fn replacing_complete_settings_validates_and_persists() {
     let id = registry
         .register_imported_source(
             "assets/textures/rock.png",
-            "Texture",
+            "acacia.image.texture",
             ImporterBinding::new("image", schema.defaults()).unwrap(),
         )
         .unwrap();
@@ -247,10 +247,14 @@ fn replacing_complete_settings_validates_and_persists() {
 fn generated_subasset_uses_source_identity_without_importer_binding() {
     let mut registry = AssetRegistry::new();
     let source_id = registry
-        .register_imported_source("assets/models/hero.glb", "Model", binding("gltf"))
+        .register_imported_source(
+            "assets/models/hero.glb",
+            "acacia.asset.model",
+            binding("gltf"),
+        )
         .unwrap();
     let subasset_id = registry
-        .register_generated_subasset(source_id, "mesh/Body", "Mesh")
+        .register_generated_subasset(source_id, "mesh/Body", "acacia.mesh.mesh")
         .unwrap();
 
     assert!(registry.lookup(source_id).unwrap().importer.is_some());
@@ -275,7 +279,7 @@ schema = 2
 id = "{source_id}"
 path = "assets/models/hero.glb"
 key = "project://assets/models/hero.glb"
-type_name = "Model"
+type_name = "acacia.asset.model"
 
 [assets.importer]
 importer_id = "gltf"
@@ -286,7 +290,7 @@ importer_id = "gltf"
 id = "{subasset_id}"
 path = "assets/models/hero.glb#{fragment}"
 key = "project://assets/models/hero.glb#{fragment}"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 "#
     );
     AssetRegistry::from_toml(&valid).expect("valid generated subasset registry");
@@ -303,10 +307,14 @@ type_name = "Mesh"
 fn registry_serialization_revalidates_generated_subasset_identity() {
     let mut registry = AssetRegistry::new();
     let source_id = registry
-        .register_imported_source("assets/models/hero.glb", "Model", binding("gltf"))
+        .register_imported_source(
+            "assets/models/hero.glb",
+            "acacia.asset.model",
+            binding("gltf"),
+        )
         .unwrap();
     let subasset_id = registry
-        .register_generated_subasset(source_id, "mesh/Body", "Mesh")
+        .register_generated_subasset(source_id, "mesh/Body", "acacia.mesh.mesh")
         .unwrap();
     let index = registry.by_id[&subasset_id];
     registry.entries[index].id = AssetId::new();
@@ -323,7 +331,11 @@ fn package_registration_preserves_deterministic_identity() {
     let key = AssetKey::package("pixel-fx", "effects/bloom.wgsl").unwrap();
     let id = key.deterministic_id();
     let registered = registry
-        .register_package_asset("pkg://pixel-fx/effects/bloom.wgsl", key.clone(), "Shader")
+        .register_package_asset(
+            "pkg://pixel-fx/effects/bloom.wgsl",
+            key.clone(),
+            "acacia.shader.shader",
+        )
         .unwrap();
     assert_eq!(registered, id);
     assert_eq!(registry.lookup_by_key(&key).unwrap().id, id);
@@ -341,7 +353,7 @@ fn catalog_entry_metadata_snapshot() {
         id,
         path: "assets/textures/hero_diffuse.png".to_string(),
         key: AssetKey::project("assets/textures/hero_diffuse.png").unwrap(),
-        type_name: "Texture".to_string(),
+        type_name: "acacia.image.texture".to_string(),
         labels: Vec::new(),
         importer: Some(binding("image")),
         file_id: None,
@@ -353,7 +365,7 @@ fn catalog_entry_metadata_snapshot() {
 #[test]
 fn canonical_path_is_required_for_semantic_registration() {
     let mut registry = AssetRegistry::new();
-    let result = registry.register_authored_source("textures/rock.png", "Texture");
+    let result = registry.register_authored_source("textures/rock.png", "acacia.image.texture");
     assert!(matches!(
         result,
         Err(AssetRegistryError::InvalidAssetKey(_))
@@ -369,7 +381,7 @@ schema = 2
 id = "550e8400-e29b-41d4-a716-446655440000"
 path = "assets/textures/rock.png"
 key = "project://assets/textures/rock.png"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 "#;
     let registry = AssetRegistry::from_toml(source).unwrap();
     assert_eq!(

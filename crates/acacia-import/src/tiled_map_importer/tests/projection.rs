@@ -62,7 +62,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     let node_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("node output");
     let node_file = read_packed_node(Path::new(&node_output.output_path));
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D").expect("descriptor key");
@@ -84,7 +84,7 @@ fn import_orientation(orientation: &str) -> (String, Vec<TileCell>) {
     let tile_data_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "TileData")
+        .find(|output| output.type_name == "acacia.tilemap.tiledata")
         .expect("tile data output");
     let tile_data_bytes = fs::read(&tile_data_output.output_path).expect("read tile data");
     let mut load_ctx = LoadContext::new(tile_data_output.asset_id);

@@ -97,7 +97,7 @@ impl Resource for Image {}
 
 #[cfg(not(feature = "render"))]
 impl Asset for Image {
-    const TYPE_NAME: &'static str = "Texture";
+    const TYPE_NAME: &'static str = "acacia.image.texture";
 }
 
 #[cfg(not(feature = "render"))]

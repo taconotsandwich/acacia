@@ -581,7 +581,7 @@ fn validate_single_tile(outcome: &ImportOutcome) -> Result<(), String> {
     };
     if artifact.asset_id != outcome.asset_id
         || artifact.subasset.is_some()
-        || artifact.type_name != "TileData"
+        || artifact.type_name != "acacia.terrain.tiledata"
         || !artifact.dependencies.is_empty()
     {
         return Err(format!(

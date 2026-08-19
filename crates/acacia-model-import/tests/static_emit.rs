@@ -83,11 +83,11 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
     .expect("emit static model");
 
     for type_name in [
-        "Skeleton",
-        "AnimationClip3D",
-        "AnimationGraph",
-        "Skin",
-        "MorphTargetData",
+        "acacia.animation3d.skeleton",
+        "acacia.animation3d.animationclip3d",
+        "acacia.animation3d.animationgraph",
+        "acacia.animation3d.skin",
+        "acacia.animation3d.morphtargetdata",
     ] {
         assert!(!result
             .outputs
@@ -98,7 +98,7 @@ fn mesh_only_emission_omits_animation_owned_assets_and_components() {
     let node = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("generated node");
     let bytes = std::fs::read(&node.output_path).expect("read node");
     let file = acacia_node::binary::read_binary(&bytes).expect("decode packed node");

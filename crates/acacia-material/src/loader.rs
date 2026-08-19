@@ -322,7 +322,7 @@ fn distinct_specular_texture_ids(
     factor.zip(color).filter(|(factor, color)| factor != color)
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.unlit"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.unlitmaterial"`
 /// into [`UnlitMaterial`].
 pub struct MaterialLoader;
 
@@ -356,7 +356,7 @@ impl AssetLoader for MaterialLoader {
     }
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.pbr"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.pbrmaterial"`
 /// into [`PbrMaterial`].
 pub struct PbrMaterialLoader;
 
@@ -574,7 +574,7 @@ impl AssetLoader for PbrMaterialLoader {
     }
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.stylized"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.stylizedmaterial"`
 /// into [`StylizedMaterial`].
 pub struct StylizedMaterialLoader;
 

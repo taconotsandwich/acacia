@@ -65,10 +65,10 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
                     );
                 }
                 match view.clip_kind.as_str() {
-                    "AnimationClip2D" => {
+                    "acacia.animation2d.animationclip2d" => {
                         session.animation_clip2d_set_sample_rate(&view.asset_id, &value)
                     }
-                    "AnimationClip3D" => {
+                    "acacia.animation3d.animationclip3d" => {
                         session.animation_clip3d_set_sample_rate(&view.asset_id, &value)
                     }
                     _ => EditorCommandResult::no_op(
@@ -97,7 +97,7 @@ pub(super) fn wire_animation_actions(surface: ActionSurface<'_>, context: &Actio
                         Vec::new(),
                     );
                 };
-                if !view.editable || view.clip_kind != "AnimationClip2D" {
+                if !view.editable || view.clip_kind != "acacia.animation2d.animationclip2d" {
                     return EditorCommandResult::no_op(
                         "Selected animation context is read-only.",
                         "animation",

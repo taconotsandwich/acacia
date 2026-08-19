@@ -51,7 +51,7 @@ impl Importer for MeshImporter {
         fs::copy(source, &output_path)?;
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "Mesh".to_string(),
+            "acacia.mesh.mesh".to_string(),
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -83,7 +83,7 @@ mod tests {
             acacia_asset::ImporterSettings::empty(),
         );
         let result = MeshImporter.execute(&ctx).expect("import");
-        assert_eq!(result.outputs[0].type_name, "Mesh");
+        assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
         assert_eq!(fs::read(&result.outputs[0].output_path).unwrap(), bytes);
 
         fs::remove_dir_all(&dir).ok();

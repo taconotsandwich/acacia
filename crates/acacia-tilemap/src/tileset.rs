@@ -109,7 +109,7 @@ impl Tileset {
 
 impl Resource for Tileset {}
 impl Asset for Tileset {
-    const TYPE_NAME: &'static str = "Tileset";
+    const TYPE_NAME: &'static str = "acacia.tilemap.tileset";
 }
 
 // ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ fn catalogued_reload_uses_the_exact_selected_loader() {
     let id = reload_id();
     server.register_loader(PrefixLoader::a());
     server.register_loader(PrefixLoader::b());
-    server.add_catalog(reload_catalog(id, "asset.b", "Text"));
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text"));
 
     let handle = server.load_from_bytes::<Text>(id, b"old");
     assert_eq!(handle.state(), HandleState::Loaded);

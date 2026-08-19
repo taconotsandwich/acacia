@@ -199,7 +199,7 @@ pub fn format_layer_mask_summary(mask: u32, names: &[String]) -> String {
 }
 
 /// The descriptor key of the asset type an `AssetRef` field expects (e.g.
-/// `"Texture"`), used by the reference picker to list only assets of that kind.
+/// `"acacia.image.texture"`), used by the reference picker to list only assets of that kind.
 /// `None` for a bare `AssetRef` (no declared type) and for every non-asset
 /// field type, in which case the picker falls back to all assets.
 pub fn asset_type_for_field(ty: &FieldType) -> Option<String> {

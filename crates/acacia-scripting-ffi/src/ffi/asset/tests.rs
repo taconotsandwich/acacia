@@ -223,7 +223,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Text"
+type_name = "acacia.loader.text"
 content_group = 1
 offset = 0
 compressed_size = 3
@@ -233,7 +233,7 @@ keys = ["project://assets/texts/story.txt"]
 
 [[entries]]
 asset_id = "{dependency_id}"
-type_name = "Text"
+type_name = "acacia.loader.text"
 content_group = 1
 offset = 3
 compressed_size = 3
@@ -345,7 +345,7 @@ keys = ["project://assets/texts/dependency.txt"]
         let _guard = WorldPtrTestGuard::new(&mut world);
 
         // Count rose by exactly the number created.
-        assert_eq!(resident_count("Text"), 3);
+        assert_eq!(resident_count("acacia.loader.text"), 3);
 
         // Releasing one drops the resident count by one (load_records is kept in
         // lockstep with the live handle map).
@@ -353,16 +353,16 @@ keys = ["project://assets/texts/dependency.txt"]
             let server = world.resource::<AssetServer>();
             assert!(server.release(ids[0]));
         }
-        assert_eq!(resident_count("Text"), 2);
+        assert_eq!(resident_count("acacia.loader.text"), 2);
 
         // A type with no resident assets reports zero, not an error.
-        assert_eq!(resident_count("Mesh"), 0);
+        assert_eq!(resident_count("acacia.mesh.mesh"), 0);
     }
 
     #[test]
     fn asset_resident_count_no_world_returns_error() {
         // No world pointer installed -> -1 (the documented failure sentinel).
-        assert_eq!(resident_count("Text"), -1);
+        assert_eq!(resident_count("acacia.loader.text"), -1);
     }
 
     #[test]

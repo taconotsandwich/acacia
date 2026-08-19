@@ -94,7 +94,7 @@ pub fn emit_model(
                     ctx,
                     asset_id,
                     Some(fragment),
-                    "Texture",
+                    "acacia.image.texture",
                     &encoded.bytes,
                     Vec::new(),
                 )?);
@@ -366,7 +366,7 @@ pub fn emit_model(
             ctx,
             diagnostics_id,
             Some(fragment),
-            "Text",
+            "acacia.loader.text",
             text.as_bytes(),
             Vec::new(),
         )?);

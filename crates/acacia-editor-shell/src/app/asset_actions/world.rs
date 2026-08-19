@@ -57,8 +57,8 @@ pub(super) enum WorldAssetDrop {
 }
 
 /// Classify a hierarchy/viewport asset drop for the world from the project asset
-/// entries. Locked decision 6: the unified importer classifier reports `"Model"`
-/// for fbx/gltf/glb/obj, but a stale build-layer entry may still say `"Mesh"`, so
+/// entries. Locked decision 6: the unified importer classifier reports `"acacia.asset.model"`
+/// for fbx/gltf/glb/obj, but a stale build-layer entry may still say `"acacia.mesh.mesh"`, so
 /// both are accepted. A model normally carries a `<source>#node.acacia` sibling
 /// (both FBX and glTF emit it by default) and is instantiated as that node file;
 /// only when the sibling is absent does it fall back to a bare mesh node.
@@ -67,8 +67,8 @@ pub(super) fn classify_world_asset_drop(assets: &[AssetEntry], asset_id: &str) -
         return WorldAssetDrop::Unsupported;
     };
     match entry.kind.as_str() {
-        "Node" => WorldAssetDrop::InstantiateNode(entry.path.clone()),
-        "Mesh" | "Model" => {
+        "acacia.node.nodeasset" => WorldAssetDrop::InstantiateNode(entry.path.clone()),
+        "acacia.mesh.mesh" | "acacia.asset.model" => {
             let sibling = format!("{}#node.acacia", entry.path);
             if assets.iter().any(|asset| asset.path == sibling) {
                 WorldAssetDrop::InstantiateNode(sibling)
@@ -110,7 +110,7 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
                     .unwrap_or_default();
                 (path, kind, snapshot.selected_node_id)
             };
-            if asset_path.is_empty() || asset_kind != "Node" {
+            if asset_path.is_empty() || asset_kind != "acacia.node.nodeasset" {
                 return;
             }
             let parent = (!selected_node.is_empty()).then_some(selected_node);
@@ -160,7 +160,7 @@ pub(super) fn wire_asset_world_actions(surface: ActionSurface<'_>, context: &Act
                 );
                 return;
             }
-            if asset_kind == "Script" {
+            if asset_kind == "acacia.asset.script" {
                 if target_node_id.is_empty() {
                     push_console_entry_synced(
                         &window,
@@ -346,7 +346,7 @@ mod tests {
         let assets = vec![AssetEntry::new(
             "node-1",
             "hero",
-            "Node",
+            "acacia.node.nodeasset",
             "world/hero.acacia",
         )];
         assert_eq!(
@@ -361,8 +361,13 @@ mod tests {
         // this is the common drag-to-instantiate path: the model drop resolves to
         // its node file (read from the import cache by the resolver).
         let assets = vec![
-            AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx"),
-            AssetEntry::new("node-1", "hero", "Node", "assets/hero.fbx#node.acacia"),
+            AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx"),
+            AssetEntry::new(
+                "node-1",
+                "hero",
+                "acacia.node.nodeasset",
+                "assets/hero.fbx#node.acacia",
+            ),
         ];
         assert_eq!(
             classify_world_asset_drop(&assets, "model-1"),
@@ -375,7 +380,7 @@ mod tests {
         let assets = vec![AssetEntry::new(
             "model-1",
             "hero",
-            "Model",
+            "acacia.asset.model",
             "assets/hero.fbx",
         )];
         assert_eq!(
@@ -389,23 +394,28 @@ mod tests {
 
     #[test]
     fn mesh_and_model_kinds_dispatch_identically() {
-        // Locked decision 6: the unified classifier says "Model", but a stale
-        // build-layer entry may say "Mesh"; both must dispatch the same way.
+        // Locked decision 6: the unified classifier says "acacia.asset.model", but a stale
+        // build-layer entry may say "acacia.mesh.mesh"; both must dispatch the same way.
         let with_sibling = |kind: &str| {
             vec![
                 AssetEntry::new("m", "hero", kind, "assets/hero.fbx"),
-                AssetEntry::new("n", "hero", "Node", "assets/hero.fbx#node.acacia"),
+                AssetEntry::new(
+                    "n",
+                    "hero",
+                    "acacia.node.nodeasset",
+                    "assets/hero.fbx#node.acacia",
+                ),
             ]
         };
         assert_eq!(
-            classify_world_asset_drop(&with_sibling("Model"), "m"),
-            classify_world_asset_drop(&with_sibling("Mesh"), "m"),
+            classify_world_asset_drop(&with_sibling("acacia.asset.model"), "m"),
+            classify_world_asset_drop(&with_sibling("acacia.mesh.mesh"), "m"),
         );
 
         let bare = |kind: &str| vec![AssetEntry::new("m", "hero", kind, "assets/hero.fbx")];
         assert_eq!(
-            classify_world_asset_drop(&bare("Model"), "m"),
-            classify_world_asset_drop(&bare("Mesh"), "m"),
+            classify_world_asset_drop(&bare("acacia.asset.model"), "m"),
+            classify_world_asset_drop(&bare("acacia.mesh.mesh"), "m"),
         );
     }
 
@@ -414,7 +424,7 @@ mod tests {
         let assets = vec![AssetEntry::new(
             "tex-1",
             "albedo",
-            "Texture",
+            "acacia.image.texture",
             "assets/albedo.png",
         )];
         assert_eq!(

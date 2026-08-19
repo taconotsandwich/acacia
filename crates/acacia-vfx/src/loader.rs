@@ -5,8 +5,8 @@
 //! resolve every referenced [`AssetId`] through
 //! [`LoadContext::add_dependency`]. A particle effect is authored as a
 //! `.acaciadata` document whose catalog `type_name` is
-//! `"acacia.particles.ParticleEffect"`; the document carries a top-level
-//! `type = "acacia.particles.ParticleEffect"` envelope field that serde ignores
+//! `"acacia.vfx.particleeffect"`; the document carries a top-level
+//! `type = "acacia.vfx.particleeffect"` envelope field that serde ignores
 //! ([`ParticleEffect`] has no `deny_unknown_fields`).
 //!
 //! The effect has three kinds of asset dependency, all registered here so the
@@ -26,7 +26,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 
 use crate::effect::ParticleEffect;
 
-/// Loads `.acaciadata` files with header `type = "acacia.particles.ParticleEffect"`
+/// Loads `.acaciadata` files with header `type = "acacia.vfx.particleeffect"`
 /// into [`ParticleEffect`].
 pub struct ParticleEffectLoader;
 
@@ -90,7 +90,7 @@ mod tests {
         // A realistic authored dust effect, including the `type = "..."`
         // envelope line that serde must ignore.
         let toml = r#"
-type = "acacia.particles.ParticleEffect"
+type = "acacia.vfx.particleeffect"
 spawn_rate = 0.0
 speed_range = [1.2, 3.0]
 lifetime_range = [0.55, 0.95]
@@ -179,7 +179,7 @@ gradient.keys = [
         let texture_id = AssetId::new();
         let toml = format!(
             r#"
-type = "acacia.particles.ParticleEffect"
+type = "acacia.vfx.particleeffect"
 spawn_rate = 10.0
 speed_range = [1.0, 1.0]
 lifetime_range = [1.0, 1.0]
@@ -203,7 +203,7 @@ texture = "{texture_id}"
         let mesh_id = AssetId::new();
         let toml = format!(
             r#"
-type = "acacia.particles.ParticleEffect"
+type = "acacia.vfx.particleeffect"
 spawn_rate = 10.0
 speed_range = [1.0, 1.0]
 lifetime_range = [1.0, 1.0]
@@ -227,7 +227,7 @@ mesh = "{mesh_id}"
     #[test]
     fn omitted_mesh_is_not_a_dependency() {
         let toml = r#"
-type = "acacia.particles.ParticleEffect"
+type = "acacia.vfx.particleeffect"
 spawn_rate = 10.0
 speed_range = [1.0, 1.0]
 lifetime_range = [1.0, 1.0]
@@ -251,7 +251,7 @@ render_mode = "Mesh"
         let smoke_id = AssetId::new();
         let toml = format!(
             r#"
-type = "acacia.particles.ParticleEffect"
+type = "acacia.vfx.particleeffect"
 spawn_rate = 10.0
 speed_range = [1.0, 1.0]
 lifetime_range = [1.0, 1.0]

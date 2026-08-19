@@ -360,7 +360,10 @@ fn resident_count_tracks_script_mesh_create_and_release() {
     // The exact dogfood scenario for finding #43: script meshes are minted
     // by Mesh.Create and must be observable for leak detection.
     let count = || unsafe {
-        crate::ffi::asset::acacia_asset_resident_count("Mesh".as_ptr(), "Mesh".len() as i32)
+        crate::ffi::asset::acacia_asset_resident_count(
+            "acacia.mesh.mesh".as_ptr(),
+            "acacia.mesh.mesh".len() as i32,
+        )
     };
 
     assert_eq!(count(), 0);

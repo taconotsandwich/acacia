@@ -280,14 +280,14 @@ fn validate_scene_projection(
             report.imported_texture_ids.len()
         ));
     }
-    if model_entry.id() != report.asset_id || model_entry.type_name() != "Mesh" {
+    if model_entry.id() != report.asset_id || model_entry.type_name() != "acacia.mesh.mesh" {
         return Err(format!(
             "model registry projection observed id={} type={}",
             model_entry.id(),
             model_entry.type_name()
         ));
     }
-    if texture_entry.id() != texture_id || texture_entry.type_name() != "Texture" {
+    if texture_entry.id() != texture_id || texture_entry.type_name() != "acacia.image.texture" {
         return Err(format!(
             "texture registry projection observed id={} type={}",
             texture_entry.id(),
@@ -311,7 +311,7 @@ fn validate_scene_projection(
         .iter()
         .map(|output| (output.subasset.as_deref(), output.type_name.as_str()))
         .collect::<Vec<_>>();
-    if texture_outputs != [(None, "Texture")] {
+    if texture_outputs != [(None, "acacia.image.texture")] {
         return Err(format!(
             "texture output projection observed {texture_outputs:?}"
         ));
@@ -469,12 +469,15 @@ fn validate_output_projection(record: &acacia_asset::ImportRecord) -> Result<(),
         .collect::<Vec<_>>();
     actual.sort();
     let expected = [
-        (None, "Mesh".to_owned()),
+        (None, "acacia.mesh.mesh".to_owned()),
         (
             Some("material/0.acaciadata".to_owned()),
-            "acacia.material.pbr".to_owned(),
+            "acacia.material.pbrmaterial".to_owned(),
         ),
-        (Some("node.acacia".to_owned()), "Node".to_owned()),
+        (
+            Some("node.acacia".to_owned()),
+            "acacia.node.nodeasset".to_owned(),
+        ),
     ];
     if actual != expected {
         return Err(format!(
@@ -565,7 +568,7 @@ fn validate_material_projection(
 
     let texture = texture_id.to_string();
     for (key, expected) in [
-        ("type", "acacia.material.pbr"),
+        ("type", "acacia.material.pbrmaterial"),
         ("albedo_texture", texture.as_str()),
     ] {
         let actual = table.get(key).and_then(acacia_binary::Value::as_str);

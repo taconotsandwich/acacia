@@ -118,7 +118,7 @@ mod tests {
         };
         let output = &result.outputs[0];
 
-        assert_eq!(output.type_name, "TileData");
+        assert_eq!(output.type_name, "acacia.tilemap.tiledata");
         let cached = fs::read(&output.output_path).expect("read cache");
         assert_eq!(cached, bytes);
 

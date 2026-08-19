@@ -86,7 +86,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{asset_id}"
-type_name = "VideoClip"
+type_name = "acacia.video.videoclip"
 content_group = 1
 offset = 0
 compressed_size = {size}

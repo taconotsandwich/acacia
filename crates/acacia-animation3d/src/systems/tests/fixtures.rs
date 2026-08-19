@@ -110,7 +110,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{graph_id}"
-type_name = "AnimationGraph"
+type_name = "acacia.animation3d.animationgraph"
 content_group = 1
 offset = 0
 compressed_size = 5

@@ -328,17 +328,17 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
             (
                 "project://assets/clips/source.acaciadata",
                 source_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/clips/montage.acaciadata",
                 montage_clip_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/montages/attack.acaciadata",
                 montage_id,
-                "Montage",
+                "acacia.animation3d.montage",
             ),
         ],
     );
@@ -433,12 +433,12 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             (
                 "project://assets/clips/motion.acaciadata",
                 clip_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/motion/database.acaciadata",
                 db_id,
-                "MotionDatabase",
+                "acacia.animation3d.motiondatabase",
             ),
         ],
     );

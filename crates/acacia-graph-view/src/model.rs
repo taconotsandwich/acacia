@@ -336,7 +336,7 @@ pub struct GraphView {
 
 impl Resource for GraphView {}
 impl Asset for GraphView {
-    const TYPE_NAME: &'static str = "GraphView";
+    const TYPE_NAME: &'static str = "acacia.graphview.graphview";
 }
 
 impl GraphView {

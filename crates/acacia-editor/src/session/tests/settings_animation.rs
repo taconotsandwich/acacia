@@ -71,7 +71,7 @@ fn session_animation_clip2d_timing_edit_rewrites_asset_and_refreshes_surfaces() 
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
              schema = \"acacia.animation_clip_2d\"\n\
              name = \"idle\"\n\
              repeat_count = 0\n\
@@ -117,7 +117,7 @@ fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfac
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip3D\"\n\
+        "type = \"acacia.animation3d.animationclip3d\"\n\
              schema = \"acacia.animation_clip_3d.v1\"\n\
              duration = 1.0\n\
              sample_rate = 24.0\n\

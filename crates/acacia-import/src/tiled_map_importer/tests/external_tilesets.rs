@@ -88,7 +88,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Texture")
+            .filter(|output| output.type_name == "acacia.image.texture")
             .count(),
         1
     );
@@ -96,7 +96,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Sprite")
+            .filter(|output| output.type_name == "acacia.render2d.sprite")
             .count(),
         4
     );
@@ -104,7 +104,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "TileData")
+            .filter(|output| output.type_name == "acacia.tilemap.tiledata")
             .count(),
         1
     );
@@ -120,7 +120,7 @@ fn external_only_tmj_resolves_nested_tsj_assets_and_tile_metadata() {
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Tileset")
+        .find(|output| output.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
 
     let bytes = fs::read(&tileset_output.output_path).expect("read emitted tileset");
@@ -208,11 +208,11 @@ fn external_only_tmx_resolves_tsx_and_emits_usable_tilemap() {
     assert!(result
         .outputs
         .iter()
-        .any(|output| output.type_name == "Tileset"));
+        .any(|output| output.type_name == "acacia.tilemap.tileset"));
     assert!(result
         .outputs
         .iter()
-        .any(|output| output.type_name == "TileData"));
+        .any(|output| output.type_name == "acacia.tilemap.tiledata"));
     let node = emitted_node(&result);
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")
         .expect("tilemap key")
@@ -266,7 +266,7 @@ fn emitted_node(result: &ImportResult) -> NodeFile {
     let output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node = read_packed_node(Path::new(&output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node)

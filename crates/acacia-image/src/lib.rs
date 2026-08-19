@@ -42,7 +42,7 @@ pub struct Texture {
 
 impl Resource for Texture {}
 impl Asset for Texture {
-    const TYPE_NAME: &'static str = "Texture";
+    const TYPE_NAME: &'static str = "acacia.image.texture";
 }
 
 impl Texture {

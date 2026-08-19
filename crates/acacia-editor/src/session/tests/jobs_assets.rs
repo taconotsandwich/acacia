@@ -91,7 +91,7 @@ fn session_imports_and_reimports_assets() {
         .into_iter()
         .find(|asset| asset.path == "assets/custom/data.txt")
         .unwrap();
-    assert_eq!(asset.kind, "Text");
+    assert_eq!(asset.kind, "acacia.loader.text");
     assert_eq!(
         asset.lifecycle_state,
         crate::state::AssetLifecycleState::Imported

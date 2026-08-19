@@ -13,5 +13,5 @@ pub struct UIDocument {
 
 impl Resource for UIDocument {}
 impl Asset for UIDocument {
-    const TYPE_NAME: &'static str = "UIDocument";
+    const TYPE_NAME: &'static str = "acacia.uicore.uidocument";
 }

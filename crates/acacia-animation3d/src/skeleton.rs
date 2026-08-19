@@ -79,7 +79,7 @@ pub struct Skeleton {
 
 impl acacia_core::Resource for Skeleton {}
 impl acacia_core::Asset for Skeleton {
-    const TYPE_NAME: &'static str = "Skeleton";
+    const TYPE_NAME: &'static str = "acacia.animation3d.skeleton";
 }
 
 pub struct SkeletonLoader;

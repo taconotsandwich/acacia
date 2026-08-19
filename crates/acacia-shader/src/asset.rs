@@ -147,7 +147,7 @@ impl Shader {
 
 impl Resource for Shader {}
 impl Asset for Shader {
-    const TYPE_NAME: &'static str = "Shader";
+    const TYPE_NAME: &'static str = "acacia.shader.shader";
 }
 
 pub struct ShaderLoader;

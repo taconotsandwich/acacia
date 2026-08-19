@@ -12,7 +12,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
     let id = reload_id();
     server.register_loader(PrefixLoader::b());
     server.register_loader(IncompatibleLoader);
-    server.add_catalog(reload_catalog(id, "asset.b", "Text"));
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text"));
     let handle = server.load_from_bytes::<Text>(id, b"old");
     assert_eq!(handle.get().unwrap().text, "b:old");
     server.drain_events();
@@ -31,7 +31,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
             requested,
             actual,
         } if *error_id == id
-            && requested == "Text"
+            && requested == "acacia.loader.text"
             && actual == INCOMPATIBLE_ASSET_TYPE
     ));
     assert_eq!(handle.state(), HandleState::Loaded);
@@ -55,7 +55,7 @@ fn incompatible_reload_names_both_types_and_preserves_the_loaded_asset() {
                     requested,
                     actual,
                 } if *error_id == id
-                    && requested == "Text"
+                    && requested == "acacia.loader.text"
                     && actual == INCOMPATIBLE_ASSET_TYPE
             )
     ));
@@ -77,7 +77,7 @@ fn same_type_deserialize_failure_is_a_direct_reload_failure_control() {
     let mut server = scope.asset_server().unwrap().server_mut().unwrap();
     let id = reload_id();
     server.register_loader(PrefixLoader::rejecting_b());
-    server.add_catalog(reload_catalog(id, "asset.b", "Text"));
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text"));
     let handle = server.load_from_bytes::<Text>(id, b"old");
     assert_eq!(handle.get().unwrap().text, "b:old");
     server.drain_events();

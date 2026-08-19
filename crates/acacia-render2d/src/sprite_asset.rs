@@ -164,7 +164,7 @@ impl Sprite {
 
 impl Resource for Sprite {}
 impl Asset for Sprite {
-    const TYPE_NAME: &'static str = "Sprite";
+    const TYPE_NAME: &'static str = "acacia.render2d.sprite";
 }
 
 /// CPU-side polygon mesh used when a sprite is sliced into a triangulated
@@ -225,7 +225,7 @@ impl TextureAtlas {
 
 impl Resource for TextureAtlas {}
 impl Asset for TextureAtlas {
-    const TYPE_NAME: &'static str = "TextureAtlas";
+    const TYPE_NAME: &'static str = "acacia.render2d.textureatlas";
 }
 
 /// Per-sprite metadata stored on an atlas. Used by the importer to record

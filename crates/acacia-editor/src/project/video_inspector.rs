@@ -22,7 +22,7 @@ pub(super) fn video_inspector_fields(
         .map(|ext| ext.to_ascii_lowercase())
         .unwrap_or_default();
     let video_extension = acacia_video::IMPORTABLE_VIDEO_EXTENSIONS.contains(&extension.as_str());
-    if kind != "VideoClip" && !video_extension {
+    if kind != "acacia.video.videoclip" && !video_extension {
         return Vec::new();
     }
 

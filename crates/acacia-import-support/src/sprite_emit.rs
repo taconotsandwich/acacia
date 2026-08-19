@@ -150,7 +150,7 @@ pub fn emit_sprite_outputs(
         outputs.push(ImportOutput {
             asset_id: sprite_id,
             subasset: Some(fragment.clone()),
-            type_name: "Sprite".to_string(),
+            type_name: "acacia.render2d.sprite".to_string(),
             output_path: path,
             dependencies: sprite_deps,
         });
@@ -191,7 +191,7 @@ pub fn emit_sprite_outputs(
     outputs.push(ImportOutput {
         asset_id: atlas_subasset_id,
         subasset: Some(atlas_fragment.to_string()),
-        type_name: "TextureAtlas".to_string(),
+        type_name: "acacia.render2d.textureatlas".to_string(),
         output_path: atlas_path,
         dependencies: vec![texture_id],
     });

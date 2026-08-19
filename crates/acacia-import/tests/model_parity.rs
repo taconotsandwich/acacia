@@ -120,36 +120,38 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
         node_file: read_node_file(&outcome.artifacts),
         skeleton: acacia_animation3d::asset_codec::decode(&read_typed(
             &outcome.artifacts,
-            "Skeleton",
+            "acacia.animation3d.skeleton",
         ))
         .expect("deserialize skeleton"),
         clip_durations: {
-            let mut d: Vec<f32> = read_all_typed(&outcome.artifacts, "AnimationClip3D")
-                .iter()
-                .map(|bytes| {
-                    acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
-                        .expect("deserialize clip")
-                        .duration
-                })
-                .collect();
+            let mut d: Vec<f32> =
+                read_all_typed(&outcome.artifacts, "acacia.animation3d.animationclip3d")
+                    .iter()
+                    .map(|bytes| {
+                        acacia_animation3d::asset_codec::decode::<AnimationClip3D>(bytes)
+                            .expect("deserialize clip")
+                            .duration
+                    })
+                    .collect();
             d.sort_by(|a, b| a.total_cmp(b));
             d
         },
         morph_names: {
-            let mut names: Vec<String> = read_all_typed(&outcome.artifacts, "MorphTargetData")
-                .iter()
-                .flat_map(|bytes| {
-                    acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
-                        .expect("deserialize morph")
-                        .targets
-                        .into_iter()
-                        .map(|target| target.name)
-                })
-                .collect();
+            let mut names: Vec<String> =
+                read_all_typed(&outcome.artifacts, "acacia.animation3d.morphtargetdata")
+                    .iter()
+                    .flat_map(|bytes| {
+                        acacia_animation3d::asset_codec::decode::<MorphTargetData>(bytes)
+                            .expect("deserialize morph")
+                            .targets
+                            .into_iter()
+                            .map(|target| target.name)
+                    })
+                    .collect();
             names.sort();
             names
         },
-        material_count: read_all_typed(&outcome.artifacts, "acacia.material.pbr").len(),
+        material_count: read_all_typed(&outcome.artifacts, "acacia.material.pbrmaterial").len(),
         base_color_key: base_color_key(&outcome.artifacts),
     };
 
@@ -160,7 +162,7 @@ fn import(label: &'static str, importer_id: &str, package: &str, file: &str) -> 
 fn read_node_file(artifacts: &[ArtifactChange]) -> NodeFile {
     let output = artifacts
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("a node file output");
     let bytes = fs::read(&output.output_path).expect("read packed node file");
     let file = acacia_node::binary::read_binary(&bytes).expect("decode packed node file");
@@ -188,7 +190,7 @@ fn read_all_typed(artifacts: &[ArtifactChange], type_name: &str) -> Vec<Vec<u8>>
 
 /// The base-color binding key on the single PBR material, if bound.
 fn base_color_key(artifacts: &[ArtifactChange]) -> Option<String> {
-    let bytes = read_typed(artifacts, "acacia.material.pbr");
+    let bytes = read_typed(artifacts, "acacia.material.pbrmaterial");
     let value = acacia_binary::binary_value::decode(&bytes).expect("decode packed material");
     let table = value.as_table().expect("a material artifact is a table");
     table

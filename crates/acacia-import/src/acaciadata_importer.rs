@@ -278,7 +278,11 @@ impl AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation2d_enabled {
-            return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d");
+            return unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation2d.animationclip2d",
+                "acacia-animation2d",
+            );
         }
         #[cfg(feature = "acacia-animation2d")]
         {
@@ -286,7 +290,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(not(feature = "acacia-animation2d"))]
         {
-            unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d")
+            unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation2d.animationclip2d",
+                "acacia-animation2d",
+            )
         }
     }
 
@@ -295,7 +303,11 @@ impl AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation3d_enabled {
-            return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation3d");
+            return unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation3d.animationclip3d",
+                "acacia-animation3d",
+            );
         }
         #[cfg(feature = "acacia-animation3d")]
         {
@@ -303,7 +315,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(not(feature = "acacia-animation3d"))]
         {
-            unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation3d")
+            unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation3d.animationclip3d",
+                "acacia-animation3d",
+            )
         }
     }
 }
@@ -342,8 +358,8 @@ impl Importer for AcaciaDataImporter {
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         match read_acaciadata_type_header(source)?.as_str() {
-            "AnimationClip2D" => self.import_animation_clip_2d(ctx),
-            "AnimationClip3D" => self.import_animation_clip_3d(ctx),
+            "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx),
+            "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx),
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }

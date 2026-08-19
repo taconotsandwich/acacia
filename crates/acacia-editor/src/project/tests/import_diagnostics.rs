@@ -24,13 +24,13 @@ fn background_import_diagnostics_fixture() -> BackgroundImportDiagnosticsFixture
     let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
     let mut registry = AssetRegistry::new();
     let primary_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/multi.txt", "Text")
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "acacia.loader.text")
         .unwrap();
     let subasset_id = registry
         .register_generated_subasset(primary_id, "child", "SubAsset")
         .unwrap();
     let unrelated_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/unrelated.txt", "Text")
+        .register_imported_source(&mut registry, "assets/custom/unrelated.txt", "acacia.loader.text")
         .unwrap();
     write_test_registry(&project_dir, &registry);
 
@@ -50,7 +50,7 @@ fn background_import_diagnostics_fixture() -> BackgroundImportDiagnosticsFixture
                 ManifestOutput {
                     asset_id: primary_id,
                     subasset: None,
-                    type_name: "Text".to_string(),
+                    type_name: "acacia.loader.text".to_string(),
                     object_sha256: acacia_asset::hash_bytes(b"unprepared-primary"),
                     dependencies: Vec::new(),
                 },

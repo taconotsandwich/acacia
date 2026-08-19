@@ -205,7 +205,7 @@ mod tests {
         let target = ImportTarget::default();
         let mut write = ProjectImportStore::begin_write(project_root).unwrap();
         *write.registry_mut() = AssetRegistry::from_toml(&format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
         ))
         .unwrap();
         let savepoint = write.begin_savepoint().unwrap();
@@ -243,14 +243,14 @@ mod tests {
                     ManifestOutput {
                         asset_id: source_id,
                         subasset: None,
-                        type_name: "Model".to_string(),
+                        type_name: "acacia.asset.model".to_string(),
                         object_sha256: object_sha256.clone(),
                         dependencies: Vec::new(),
                     },
                     ManifestOutput {
                         asset_id: id,
                         subasset: Some("node.acacia".to_string()),
-                        type_name: "Node".to_string(),
+                        type_name: "acacia.node.nodeasset".to_string(),
                         object_sha256,
                         dependencies: Vec::new(),
                     },

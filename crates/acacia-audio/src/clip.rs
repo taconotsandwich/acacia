@@ -114,7 +114,7 @@ impl AudioClip {
 
 impl Resource for AudioClip {}
 impl Asset for AudioClip {
-    const TYPE_NAME: &'static str = "AudioClip";
+    const TYPE_NAME: &'static str = "acacia.audio.audioclip";
 }
 
 #[cfg(test)]

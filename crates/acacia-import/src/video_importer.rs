@@ -93,7 +93,7 @@ mod tests {
             acacia_asset::ImporterSettings::empty(),
         );
         let result = VideoImporter.execute(&ctx).expect("import succeeds");
-        assert_eq!(result.outputs[0].type_name, "VideoClip");
+        assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
         assert_eq!(cached, WEBM);

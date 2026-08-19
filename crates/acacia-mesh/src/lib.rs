@@ -52,7 +52,7 @@ pub struct Mesh {
 
 impl Resource for Mesh {}
 impl Asset for Mesh {
-    const TYPE_NAME: &'static str = "Mesh";
+    const TYPE_NAME: &'static str = "acacia.mesh.mesh";
 }
 
 impl Mesh {

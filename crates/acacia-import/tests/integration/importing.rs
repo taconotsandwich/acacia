@@ -265,11 +265,11 @@ fn copy_importer_imports_font_and_cursor_binary_assets() {
         let entry = registry
             .lookup_by_path(&format!("assets/{name}"))
             .unwrap_or_else(|| panic!("registry entry for {name}"));
-        assert_eq!(entry.type_name(), "Bytes");
+        assert_eq!(entry.type_name(), "acacia.loader.bytes");
 
         let record = import_record(&service, &format!("assets/{name}"));
         let output = primary_output(&record, entry.id());
-        assert_eq!(output.type_name, "Bytes");
+        assert_eq!(output.type_name, "acacia.loader.bytes");
         assert!(output.dependencies.is_empty());
         assert_eq!(
             fs::read(resolved_output_path(&service, entry.id()))

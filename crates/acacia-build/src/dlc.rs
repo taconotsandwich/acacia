@@ -205,7 +205,7 @@ mod tests {
             "base.toml",
             &[entry(
                 base_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/textures/hero.png"],
             )],
@@ -215,7 +215,7 @@ mod tests {
             "dlc.toml",
             &[entry(
                 dlc_id,
-                "Mesh",
+                "acacia.mesh.mesh",
                 vec![base_id],
                 vec!["project://assets/meshes/sword.mesh"],
             )],
@@ -235,7 +235,7 @@ mod tests {
             "base.toml",
             &[entry(
                 shared_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/shared/asset"],
             )],
@@ -245,7 +245,7 @@ mod tests {
             "dlc.toml",
             &[entry(
                 shared_id,
-                "Mesh",
+                "acacia.mesh.mesh",
                 vec![],
                 vec!["project://assets/shared/asset"],
             )],
@@ -258,8 +258,8 @@ mod tests {
             ValidationError::TypeMismatch {
                 asset_id: shared_id,
                 key: Some("project://assets/shared/asset".to_string()),
-                base_type: "Texture".to_string(),
-                dlc_type: "Mesh".to_string(),
+                base_type: "acacia.image.texture".to_string(),
+                dlc_type: "acacia.mesh.mesh".to_string(),
             }
         );
     }
@@ -276,7 +276,7 @@ mod tests {
             "base.toml",
             &[entry(
                 base_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/textures/base.png"],
             )],
@@ -286,7 +286,7 @@ mod tests {
             "dlc.toml",
             &[entry(
                 dlc_id,
-                "Mesh",
+                "acacia.mesh.mesh",
                 vec![missing_id],
                 vec!["project://assets/meshes/broken.mesh"],
             )],
@@ -316,7 +316,7 @@ mod tests {
             "base.toml",
             &[entry(
                 base_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/textures/hero.png"],
             )],
@@ -334,7 +334,7 @@ mod tests {
                 ),
                 entry(
                     dlc_id_2,
-                    "Mesh",
+                    "acacia.mesh.mesh",
                     vec![dlc_id_1],
                     vec!["project://assets/meshes/sword.mesh"],
                 ),
@@ -356,7 +356,7 @@ mod tests {
             "base.bin",
             &[entry(
                 base_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/textures/hero.png"],
             )],
@@ -366,7 +366,7 @@ mod tests {
             "dlc.bin",
             &[entry(
                 dlc_id,
-                "Mesh",
+                "acacia.mesh.mesh",
                 vec![base_id],
                 vec!["project://assets/meshes/sword.mesh"],
             )],
@@ -386,7 +386,7 @@ mod tests {
             "base.bin",
             &[entry(
                 shared_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/shared/asset"],
             )],
@@ -396,7 +396,7 @@ mod tests {
             "dlc.toml",
             &[entry(
                 shared_id,
-                "Mesh",
+                "acacia.mesh.mesh",
                 vec![],
                 vec!["project://assets/shared/asset"],
             )],
@@ -410,8 +410,8 @@ mod tests {
                 dlc_type,
                 ..
             } => {
-                assert_eq!(base_type, "Texture");
-                assert_eq!(dlc_type, "Mesh");
+                assert_eq!(base_type, "acacia.image.texture");
+                assert_eq!(dlc_type, "acacia.mesh.mesh");
             }
             other => panic!("expected TypeMismatch, got: {other}"),
         }
@@ -429,7 +429,7 @@ mod tests {
             "base.toml",
             &[entry(
                 shared_id,
-                "Texture",
+                "acacia.image.texture",
                 vec![],
                 vec!["project://assets/shared/asset"],
             )],
@@ -441,7 +441,7 @@ mod tests {
             &[
                 entry(
                     shared_id,
-                    "Mesh",
+                    "acacia.mesh.mesh",
                     vec![],
                     vec!["project://assets/shared/asset"],
                 ),
@@ -485,14 +485,14 @@ mod tests {
         let err = ValidationError::TypeMismatch {
             asset_id: id,
             key: Some("meshes/hero.mesh".to_string()),
-            base_type: "Texture".to_string(),
-            dlc_type: "Mesh".to_string(),
+            base_type: "acacia.image.texture".to_string(),
+            dlc_type: "acacia.mesh.mesh".to_string(),
         };
         let msg = err.to_string();
         assert!(msg.contains("type mismatch"));
         assert!(msg.contains("meshes/hero.mesh"));
-        assert!(msg.contains("Texture"));
-        assert!(msg.contains("Mesh"));
+        assert!(msg.contains("acacia.image.texture"));
+        assert!(msg.contains("acacia.mesh.mesh"));
     }
 
     #[test]

@@ -218,7 +218,11 @@ Connections:  {
 
         assert!(result.outputs.iter().all(|output| !matches!(
             output.type_name.as_str(),
-            "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+            "acacia.animation3d.skeleton"
+                | "acacia.animation3d.skin"
+                | "acacia.animation3d.animationclip3d"
+                | "acacia.animation3d.animationgraph"
+                | "acacia.animation3d.morphtargetdata"
         )));
 
         fs::remove_dir_all(&cache_dir).ok();

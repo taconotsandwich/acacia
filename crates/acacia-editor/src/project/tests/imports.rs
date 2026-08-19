@@ -31,7 +31,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
     let mut registry = AssetRegistry::new();
     let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
     let primary_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/multi.txt", "Text")
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "acacia.loader.text")
         .unwrap();
     let subasset_id = registry
         .register_generated_subasset(primary_id, "child", "SubAsset")
@@ -50,7 +50,7 @@ fn reimport_stale_project_assets_deduplicates_subasset_sources() {
                 Vec::new(),
             ),
             outputs: [
-                (primary_id, None, "Text"),
+                (primary_id, None, "acacia.loader.text"),
                 (subasset_id, Some("child".to_string()), "SubAsset"),
             ]
             .into_iter()
@@ -132,7 +132,7 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
     edited.push(AssetEntry::new(
         "phantom",
         "phantom.txt",
-        "Text",
+        "acacia.loader.text",
         "assets/phantom.txt",
     ));
     state.set_assets_dirty(edited);
@@ -247,7 +247,7 @@ fn apply_background_import_outcome_loads_exact_generation_and_preserves_undo_his
     edited.push(AssetEntry::new(
         "phantom",
         "phantom.txt",
-        "Text",
+        "acacia.loader.text",
         "assets/custom/phantom.txt",
     ));
     state.set_assets_dirty(edited);
@@ -412,7 +412,7 @@ fn move_project_asset_updates_same_source_subassets() {
     let mut registry = AssetRegistry::new();
     let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
     let primary_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/multi.txt", "Text")
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "acacia.loader.text")
         .unwrap();
     registry
         .register_generated_subasset(primary_id, "child", "GeneratedText")

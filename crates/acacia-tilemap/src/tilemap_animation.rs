@@ -151,7 +151,7 @@ impl AnimationClip {
 
 impl Resource for AnimationClip {}
 impl Asset for AnimationClip {
-    const TYPE_NAME: &'static str = "AnimationClip";
+    const TYPE_NAME: &'static str = "acacia.tilemap.animationclip";
 }
 
 #[derive(Debug, Clone)]

@@ -226,7 +226,7 @@ impl TerrainData {
 
 impl Resource for TerrainData {}
 impl Asset for TerrainData {
-    const TYPE_NAME: &'static str = "TerrainData";
+    const TYPE_NAME: &'static str = "acacia.terrain.terraindata";
 }
 
 /// Per-tile binary payload loaded by the streaming system.
@@ -296,7 +296,7 @@ impl TileData {
 
 impl Resource for TileData {}
 impl Asset for TileData {
-    const TYPE_NAME: &'static str = "TileData";
+    const TYPE_NAME: &'static str = "acacia.terrain.tiledata";
 }
 
 #[cfg(test)]

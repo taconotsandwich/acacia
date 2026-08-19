@@ -88,7 +88,7 @@ impl ReloadFailureResult {
                     requested,
                     actual,
                 } if *actual_id == id
-                    && requested == "Text"
+                    && requested == "acacia.loader.text"
                     && actual == INCOMPATIBLE_ASSET_TYPE
             )
         };
@@ -129,7 +129,11 @@ pub(super) fn prepare_selection_loaders(adapter: &AssetServerAdapter) -> Result<
     let mut server = adapter.server_mut()?;
     server.register_loader(PrefixLoader::a());
     server.register_loader(PrefixLoader::b());
-    server.add_catalog(reload_catalog(reload_id()?, "sound.b", "Text")?);
+    server.add_catalog(reload_catalog(
+        reload_id()?,
+        "sound.b",
+        "acacia.loader.text",
+    )?);
     Ok(())
 }
 
@@ -175,7 +179,7 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
     let id = reload_id()?;
     server.register_loader(PrefixLoader::b());
     server.register_loader(IncompatibleLoader);
-    server.add_catalog(reload_catalog(id, "asset.b", "Text")?);
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text")?);
     let handle = server.load_from_bytes::<Text>(id, b"old");
     if handle.state() != HandleState::Loaded
         || handle.get().is_none_or(|asset| asset.text != "b:old")

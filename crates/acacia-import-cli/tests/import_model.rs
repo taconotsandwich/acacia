@@ -173,7 +173,10 @@ fn imports_fbx_with_external_texture() {
     );
 
     let registry = registry_text(project.path());
-    assert!(registry.contains("Mesh"), "a mesh asset was imported");
+    assert!(
+        registry.contains("acacia.mesh.mesh"),
+        "a mesh asset was imported"
+    );
     assert!(
         registry.contains(".acaciadata"),
         "a material asset was imported"
@@ -217,7 +220,10 @@ fn imports_obj_with_mtl_and_texture() {
     );
 
     let registry = registry_text(project.path());
-    assert!(registry.contains("Mesh"), "a mesh asset was imported");
+    assert!(
+        registry.contains("acacia.mesh.mesh"),
+        "a mesh asset was imported"
+    );
     assert!(
         registry.contains(".acaciadata"),
         "a material asset was imported"
@@ -257,7 +263,10 @@ fn imports_gltf_with_external_buffer_and_image() {
     );
 
     let registry = registry_text(project.path());
-    assert!(registry.contains("Mesh"), "a mesh asset was imported");
+    assert!(
+        registry.contains("acacia.mesh.mesh"),
+        "a mesh asset was imported"
+    );
     assert!(
         registry.contains(".acaciadata"),
         "a material asset was imported"
@@ -327,7 +336,10 @@ fn imports_self_contained_glb() {
         report.staged_dependencies
     );
     let registry = registry_text(project.path());
-    assert!(registry.contains("Mesh"), "a mesh asset was imported");
+    assert!(
+        registry.contains("acacia.mesh.mesh"),
+        "a mesh asset was imported"
+    );
 }
 
 #[test]

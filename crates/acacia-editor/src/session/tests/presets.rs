@@ -85,7 +85,7 @@ fn session_create_primitive_mesh_node_creates_asset_and_referencing_node() {
             .snapshot()
             .assets
             .iter()
-            .any(|asset| asset.id == mesh_asset_id && asset.kind == "Mesh"),
+            .any(|asset| asset.id == mesh_asset_id && asset.kind == "acacia.mesh.mesh"),
         "the node's Mesh field must reference an asset that actually exists"
     );
 }

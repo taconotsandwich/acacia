@@ -236,7 +236,11 @@ mod tests {
 
         assert!(result.outputs.iter().all(|output| !matches!(
             output.type_name.as_str(),
-            "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+            "acacia.animation3d.skeleton"
+                | "acacia.animation3d.skin"
+                | "acacia.animation3d.animationclip3d"
+                | "acacia.animation3d.animationgraph"
+                | "acacia.animation3d.morphtargetdata"
         )));
 
         fs::remove_dir_all(&cache_dir).ok();
@@ -358,7 +362,7 @@ mod tests {
             .iter()
             .find(|output| output.subasset.as_deref() == Some("texture/0.acaciadata"))
             .expect("embedded texture emitted at texture/0.acaciadata");
-        assert_eq!(texture.type_name, "Texture");
+        assert_eq!(texture.type_name, "acacia.image.texture");
 
         let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
         assert_eq!(

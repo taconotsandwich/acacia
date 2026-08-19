@@ -216,7 +216,7 @@ mod tests {
         };
         let entry = CatalogEntry {
             asset_id,
-            type_name: "Text".to_string(),
+            type_name: "acacia.loader.text".to_string(),
             content_group: group.id,
             offset: record.offset,
             compressed_size: record.compressed_size,

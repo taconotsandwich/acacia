@@ -48,7 +48,7 @@ impl Importer for MultiOutputImporter {
         let material_path = request.output_path(material_id);
         fs::write(
             &material_path,
-            b"type = \"acacia.material.unlit\"\nbase_color = [1.0, 1.0, 1.0, 1.0]",
+            b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]",
         )?;
 
         Ok(ImportResult {
@@ -56,7 +56,7 @@ impl Importer for MultiOutputImporter {
                 acacia_asset::ImportOutput {
                     asset_id: request.asset_id(),
                     subasset: None,
-                    type_name: "Mesh".to_string(),
+                    type_name: "acacia.mesh.mesh".to_string(),
                     output_path: primary_path,
                     dependencies: Vec::new(),
                 },
@@ -108,7 +108,7 @@ impl Importer for ShrinkingOutputImporter {
             outputs.push(acacia_asset::ImportOutput {
                 asset_id: child_id,
                 subasset: Some(fragment.to_string()),
-                type_name: "Texture".to_string(),
+                type_name: "acacia.image.texture".to_string(),
                 output_path: child_path,
                 dependencies: vec![request.asset_id()],
             });
@@ -119,7 +119,7 @@ impl Importer for ShrinkingOutputImporter {
             outputs.push(acacia_asset::ImportOutput {
                 asset_id: broken_id,
                 subasset: Some(fragment.to_string()),
-                type_name: "Texture".to_string(),
+                type_name: "acacia.image.texture".to_string(),
                 output_path: missing_path,
                 dependencies: vec![request.asset_id()],
             });
@@ -149,7 +149,7 @@ impl Importer for StubTextureImporter {
         fs::write(&output_path, b"texture bytes")?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "Texture",
+            "acacia.image.texture",
             output_path,
             Vec::new(),
         ))
@@ -239,7 +239,7 @@ impl Importer for SidecarAwareImporter {
         fs::write(&output_path, bytes)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "Bytes",
+            "acacia.loader.bytes",
             output_path,
             Vec::new(),
         ))

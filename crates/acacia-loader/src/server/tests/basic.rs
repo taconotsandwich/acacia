@@ -162,7 +162,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{id}"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 content_group = 1
 offset = 0
 compressed_size = 0
@@ -182,7 +182,7 @@ keys = ["project://assets/image.bin"]
             requested,
             actual,
             ..
-        }) if requested == "Image" && actual == "Texture"
+        }) if requested == "Image" && actual == "acacia.image.texture"
     ));
 }
 

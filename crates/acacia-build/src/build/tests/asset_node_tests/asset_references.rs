@@ -51,10 +51,10 @@ enabled = ["acacia-rendering2d", "acacia-tilemap"]
 
     let mut registry = acacia_asset::AssetRegistry::new();
     let root_id = catalog
-        .register_imported_source(&mut registry, "assets/hero.png", "Texture")
+        .register_imported_source(&mut registry, "assets/hero.png", "acacia.image.texture")
         .unwrap();
     let subasset_id = registry
-        .register_generated_subasset(root_id, "sprite", "Sprite")
+        .register_generated_subasset(root_id, "sprite", "acacia.render2d.sprite")
         .unwrap();
     write_project_registry(project_dir, &registry.to_toml().unwrap());
     (root_id, subasset_id)

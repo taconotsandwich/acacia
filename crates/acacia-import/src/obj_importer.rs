@@ -129,7 +129,7 @@ f 4/1 3/2 7/3 8/4\nf 1/1 4/2 8/3 5/4\nf 2/1 3/2 7/3 6/4\n";
             .iter()
             .find(|output| output.subasset.as_deref() == Some("texture/0.acaciadata"))
             .expect("diffuse texture emitted at texture/0.acaciadata");
-        assert_eq!(texture.type_name, "Texture");
+        assert_eq!(texture.type_name, "acacia.image.texture");
 
         let bytes = fs::read(&texture.output_path).expect("read texture sub-asset");
         assert_eq!(

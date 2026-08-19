@@ -26,7 +26,7 @@ fn ui_canvas_node_appends_ui_document_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "UIDocument",
+        "acacia.uicore.uidocument",
         "assets/ui/hud.html",
     )]);
     state.select_node("node-1");
@@ -105,7 +105,7 @@ fn ui_document_inspector_appends_linked_stylesheet_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "UIDocument",
+        "acacia.uicore.uidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");
@@ -201,7 +201,7 @@ fn css_asset_structure_and_inspector_rows_edit_stylesheet_fields() {
     state.set_assets(vec![AssetEntry::new(
         "css-asset",
         "theme.css",
-        "CSS",
+        "acacia.uicore.cascadingstylesheets",
         "assets/ui/theme.css",
     )]);
     state.select_asset("css-asset");
@@ -253,7 +253,7 @@ fn css_asset_selection_yields_source_text_preview() {
     state.set_assets(vec![AssetEntry::new(
         "css-asset",
         "theme.css",
-        "CSS",
+        "acacia.uicore.cascadingstylesheets",
         "assets/ui/theme.css",
     )]);
     state.select_asset("css-asset");
@@ -274,7 +274,7 @@ fn css_asset_selection_yields_source_text_preview() {
 #[test]
 fn non_css_assets_keep_their_preview_kind() {
     // An image asset keeps its image preview and produces no CSS source text.
-    let image = AssetEntry::new("tex", "hero.png", "Texture", "art/hero.png");
+    let image = AssetEntry::new("tex", "hero.png", "acacia.image.texture", "art/hero.png");
     assert!(
         asset_has_preview(&image),
         "an image asset keeps its existing image preview"
@@ -305,7 +305,12 @@ fn ui_document_missing_authoring_ids_is_explicit_prepare_guidance() {
     assert_eq!(row.name.as_str(), "Authoring IDs required");
     assert!(row.value.as_str().contains("data-acacia-id"));
 
-    let asset = AssetEntry::new("ui-asset", "hud.html", "UIDocument", "assets/ui/hud.html");
+    let asset = AssetEntry::new(
+        "ui-asset",
+        "hud.html",
+        "acacia.uicore.uidocument",
+        "assets/ui/hud.html",
+    );
     let action = ui_document_prepare_authoring_row(&asset);
     assert_eq!(action.editor_kind.as_str(), "ui-authoring-action-row");
     assert_eq!(action.raw_value.as_str(), "ui-asset");
@@ -328,7 +333,7 @@ fn ui_document_asset_without_authoring_ids_shows_guidance_rows() {
     state.set_assets(vec![AssetEntry::new(
         "ui-asset",
         "hud.html",
-        "UIDocument",
+        "acacia.uicore.uidocument",
         "assets/ui/hud.html",
     )]);
     state.select_asset("ui-asset");
@@ -423,7 +428,7 @@ dimension = "general"
     let asset = AssetEntry::new(
         "node-asset",
         "card.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/node-assets/card.acacia",
     );
     state.set_assets(vec![asset.clone()]);
@@ -498,7 +503,7 @@ Power = 9
     state.set_assets(vec![AssetEntry::new(
         "node-asset",
         "card.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/node-assets/card.acacia",
     )]);
     state.select_asset("node-asset");
