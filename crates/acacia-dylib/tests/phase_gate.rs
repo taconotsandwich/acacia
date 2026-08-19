@@ -1,5 +1,6 @@
 #[cfg(feature = "native-importer")]
 use std::collections::BTreeMap;
+#[cfg(feature = "native-importer")]
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
