@@ -221,6 +221,40 @@ fn detach_flushes_destroy_commands_after_native_cleanup() {
 }
 
 #[test]
+fn detach_inside_an_outer_deferred_scope_leaves_the_flush_to_the_scope_owner() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    reset_callback(false);
+    let (mut world, entity) = test_world();
+    QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
+
+    // Play-mode shutdown detaches every managed script inside one deferred scope.
+    let scope =
+        script_commands::DeferredCommandScope::enter_without_write_access(&world as *const World);
+
+    assert_eq!(
+        detach_from_world(
+            &mut world,
+            FfiEntity::from(entity),
+            FfiScriptTypeId(TYPE_ID.0),
+            true,
+        ),
+        StatusCode::Ok
+    );
+    assert!(
+        world.get_resource::<PostCleanupCommandApplied>().is_none(),
+        "detach drained the command buffer while an outer deferred scope was live"
+    );
+
+    // The owner's commit is where a drain underneath it is caught.
+    scope.commit();
+
+    // The commands were deferred, not dropped.
+    script_commands::flush_world_commands(&mut world);
+    assert!(world.get_resource::<PostCleanupCommandApplied>().is_some());
+    assert_eq!(DESTROY_CALLS.load(Ordering::Acquire), 1);
+}
+
+#[test]
 fn fatal_teardown_cleans_store_index_and_owner_once_before_resuming() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     reset_callback(true);

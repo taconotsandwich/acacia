@@ -7,7 +7,7 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::managed_dispatch::{
     dispatch_controls_then, ActiveManagedDispatchSerial, DispatchControlBatch,
 };
-use acacia_scripting_core::script_commands::CommandStatusScope;
+use acacia_scripting_core::script_commands::{self, CommandStatusScope};
 use acacia_scripting_core::script_fatal::{EngineAccessFatal, EngineAccessViolation};
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_packet::{DispatchLifecycleEntry, ScriptDispatchControl};
@@ -276,12 +276,18 @@ fn finish_immediate_detach(world: &mut World, plan: &DetachPlan) -> StatusCode {
         crate::lifecycle_graph::abort_lifecycle_dispatch(world);
         return cleanup_status;
     }
-    let flush = catch_unwind(AssertUnwindSafe(|| {
-        crate::systems::sequential::flush_script_commands(world);
-    }));
-    if let Err(payload) = flush {
-        crate::lifecycle_graph::abort_lifecycle_dispatch(world);
-        resume_unwind(payload);
+    // An outer deferred scope owns the flush. Draining here would advance the
+    // core-command generation underneath that scope's checkpoint, so its commit
+    // would fail the drained-while-live assertion. Same ambient-deferred rule the
+    // despawn teardown observers follow.
+    if !script_commands::is_deferred_for(world as *mut World) {
+        let flush = catch_unwind(AssertUnwindSafe(|| {
+            crate::systems::sequential::flush_script_commands(world);
+        }));
+        if let Err(payload) = flush {
+            crate::lifecycle_graph::abort_lifecycle_dispatch(world);
+            resume_unwind(payload);
+        }
     }
     StatusCode::Ok
 }
