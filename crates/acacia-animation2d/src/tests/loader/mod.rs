@@ -133,7 +133,7 @@ fn animation_clip2d_loader_decodes_persisted_loop_mode_schema() {
         direction: PlaybackDirection::Forward,
     };
     let mut ctx = LoadContext::new(AssetId::new());
-    let animation = AnimationClip2DLoader
+    let animation = AnimationClipLoader2D
         .load(&load_stored(&stored), &mut ctx)
         .expect("persisted animation payload");
 
@@ -152,7 +152,7 @@ fn persisted_ping_pong_loop_maps_to_directional_playback() {
         loop_mode: LegacyLoopMode::PingPong,
         direction: PlaybackDirection::Reverse,
     };
-    let animation = AnimationClip2DLoader
+    let animation = AnimationClipLoader2D
         .load(&load_stored(&stored), &mut LoadContext::new(AssetId::new()))
         .expect("persisted ping-pong payload");
 
