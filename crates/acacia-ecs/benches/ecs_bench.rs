@@ -7,7 +7,7 @@ use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
 
 use acacia_ecs::component::Component;
 use acacia_ecs::world::World;
-use acacia_ecs::ChangeReader;
+use acacia_ecs::{ChangeReader, Query, SystemParam, WorldAccess};
 
 #[derive(Debug, Clone, Copy)]
 #[allow(dead_code)]
@@ -60,23 +60,22 @@ impl Component for Team {
 #[repr(C, align(8))]
 struct Blob([u8; 32]);
 
-fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
+fn world_with_positions_and_velocities(rows: u32, sample_bias: u32) -> World {
     let mut world = World::new();
     world.register_component::<Position>("Position");
     world.register_component::<Velocity>("Velocity");
-
-    for i in 0..10_000u32 {
-        let e = world.spawn();
+    for index in 0..rows {
+        let entity = world.spawn();
         world.insert(
-            e,
+            entity,
             Position {
-                x: (i + sample_bias) as f32,
+                x: (index + sample_bias) as f32,
                 y: 0.0,
                 z: 0.0,
             },
         );
         world.insert(
-            e,
+            entity,
             Velocity {
                 x: 1.0 + sample_bias as f32,
                 y: 0.0,
@@ -84,6 +83,111 @@ fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
             },
         );
     }
+    world
+}
+
+struct MarkA;
+
+impl Component for MarkA {
+    fn name() -> &'static str {
+        "MarkA"
+    }
+}
+
+struct MarkB;
+
+impl Component for MarkB {
+    fn name() -> &'static str {
+        "MarkB"
+    }
+}
+
+struct MarkC;
+
+impl Component for MarkC {
+    fn name() -> &'static str {
+        "MarkC"
+    }
+}
+
+struct MarkD;
+
+impl Component for MarkD {
+    fn name() -> &'static str {
+        "MarkD"
+    }
+}
+
+struct MarkE;
+
+impl Component for MarkE {
+    fn name() -> &'static str {
+        "MarkE"
+    }
+}
+
+struct MarkF;
+
+impl Component for MarkF {
+    fn name() -> &'static str {
+        "MarkF"
+    }
+}
+
+fn world_with_64_tables(sample_bias: u32) -> World {
+    let mut world = World::new();
+    world.register_component::<Position>("Position");
+    world.register_component::<Velocity>("Velocity");
+    world.register_component::<MarkA>("MarkA");
+    world.register_component::<MarkB>("MarkB");
+    world.register_component::<MarkC>("MarkC");
+    world.register_component::<MarkD>("MarkD");
+    world.register_component::<MarkE>("MarkE");
+    world.register_component::<MarkF>("MarkF");
+    for mask in 0..64u32 {
+        for index in 0..16u32 {
+            let entity = world.spawn();
+            world.insert(
+                entity,
+                Position {
+                    x: (mask * 16 + index + sample_bias) as f32,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            );
+            world.insert(
+                entity,
+                Velocity {
+                    x: 1.0 + sample_bias as f32,
+                    y: 0.0,
+                    z: 0.0,
+                },
+            );
+            if (mask & 1) != 0 {
+                world.insert(entity, MarkA);
+            }
+            if (mask & 2) != 0 {
+                world.insert(entity, MarkB);
+            }
+            if (mask & 4) != 0 {
+                world.insert(entity, MarkC);
+            }
+            if (mask & 8) != 0 {
+                world.insert(entity, MarkD);
+            }
+            if (mask & 16) != 0 {
+                world.insert(entity, MarkE);
+            }
+            if (mask & 32) != 0 {
+                world.insert(entity, MarkF);
+            }
+        }
+    }
+    world
+}
+
+fn bench_archetype_iteration(c: &mut Criterion, sample_bias: u32) {
+    let world = world_with_positions_and_velocities(10_000, sample_bias);
 
     criterion_case!(c, "ecs.iterate-10k-position-velocity", |b| {
         b.iter(|| {
@@ -469,6 +573,90 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
     group.finish();
 }
 
+fn bench_query_param(c: &mut Criterion, sample_bias: u32) {
+    let mut group = c.benchmark_group("query_param");
+
+    let mut world = world_with_positions_and_velocities(10_000, sample_bias);
+    let mut state = <Query<'_, (&Position, &Velocity)> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.iter-10k", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let query =
+                <Query<'_, (&Position, &Velocity)> as SystemParam>::get_param(&mut state, access);
+            for (position, velocity) in query.iter() {
+                std::hint::black_box((position, velocity));
+            }
+        });
+    });
+
+    let mut world = world_with_positions_and_velocities(10_000, sample_bias);
+    let mut state = <Query<'_, &mut Position> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.iter-mut-10k", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let mut query =
+                <Query<'_, &mut Position> as SystemParam>::get_param(&mut state, access);
+            for position in query.iter_mut() {
+                position.x += 1.0;
+            }
+        });
+    });
+
+    let mut world = world_with_positions_and_velocities(10_000, sample_bias);
+    let mut state = <Query<'_, (&Position, &Velocity)> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.par-each-10k", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let query =
+                <Query<'_, (&Position, &Velocity)> as SystemParam>::get_param(&mut state, access);
+            query.par_each(|(position, velocity)| {
+                std::hint::black_box((position, velocity));
+            });
+        });
+    });
+
+    let mut world = world_with_positions_and_velocities(10_000, sample_bias);
+    let mut state = <Query<'_, &mut Position> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.par-each-mut-10k", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let mut query =
+                <Query<'_, &mut Position> as SystemParam>::get_param(&mut state, access);
+            query.par_each_mut(|position| {
+                position.x += 1.0;
+            });
+        });
+    });
+
+    let mut world = world_with_64_tables(sample_bias);
+    let mut state = <Query<'_, (&Position, &mut Velocity)> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.build-64-tables", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let query = <Query<'_, (&Position, &mut Velocity)> as SystemParam>::get_param(
+                &mut state, access,
+            );
+            std::hint::black_box(&query);
+        });
+    });
+
+    let mut world = world_with_64_tables(sample_bias);
+    let mut state = <Query<'_, (&Position, &mut Velocity)> as SystemParam>::init_state(&mut world);
+    criterion_case!(group, "ecs.query-param.iter-64-tables", |b| {
+        b.iter(|| {
+            let access = WorldAccess::from_world(&mut world);
+            let mut query = <Query<'_, (&Position, &mut Velocity)> as SystemParam>::get_param(
+                &mut state, access,
+            );
+            for (position, velocity) in query.iter_mut() {
+                velocity.x += position.x;
+            }
+        });
+    });
+
+    group.finish();
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = acacia_benchmark_support::BenchmarkSamples::require(&["core"])
         .expect("core sample must be valid before ECS benchmarks run");
@@ -480,6 +668,7 @@ fn benchmark_suite(c: &mut Criterion) {
     bench_dynamic_change_scan_unrelated_rows(c, sample_bias);
     bench_structural_spawning(c, sample_bias);
     bench_dynamic_component(c, sample_bias);
+    bench_query_param(c, sample_bias);
 }
 
 criterion_group!(benches, benchmark_suite);
