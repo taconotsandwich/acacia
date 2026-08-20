@@ -111,4 +111,5 @@ pub fn register_point_light2d_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 #[cfg(test)]
+#[path = "../tests/node_descriptors/lights/mod.rs"]
 mod tests;

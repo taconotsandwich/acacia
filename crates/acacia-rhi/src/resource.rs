@@ -192,7 +192,9 @@ pub use descriptors::{
 };
 
 #[cfg(test)]
+#[path = "tests/resource/format/mod.rs"]
 mod format_tests;
 
 #[cfg(test)]
+#[path = "tests/resource/mod.rs"]
 mod tests;

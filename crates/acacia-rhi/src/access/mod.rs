@@ -15,4 +15,5 @@ pub use plan::{
 pub use walk::collect_access_plan;
 
 #[cfg(test)]
+#[path = "../tests/access/mod.rs"]
 mod tests;

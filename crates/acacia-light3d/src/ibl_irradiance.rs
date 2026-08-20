@@ -240,11 +240,5 @@ fn ibl_bind_group_layout_entries() -> [BindGroupLayoutEntry; 4] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn irradiance_size_constant() {
-        assert_eq!(IRRADIANCE_FACE_SIZE, 32);
-    }
-}
+#[path = "tests/ibl_irradiance/mod.rs"]
+mod tests;

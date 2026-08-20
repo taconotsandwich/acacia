@@ -500,4 +500,5 @@ fn stable_light_up(direction: Vec3) -> Vec3 {
 }
 
 #[cfg(test)]
+#[path = "tests/shadow/mod.rs"]
 mod tests;

@@ -239,25 +239,5 @@ fn create_r32(gpu: &GpuDevice, label: &str, width: u32, height: u32) -> Result<T
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use glam::Vec3;
-
-    #[test]
-    fn build_state_defaults_to_no_history() {
-        let state = SsrTemporalState::new();
-        let bs = state.build_state();
-        assert!(!bs.has_history);
-        assert_eq!(bs.width, 0);
-        assert_eq!(bs.height, 0);
-    }
-
-    #[test]
-    fn record_history_sets_flag_and_matrix() {
-        let state = SsrTemporalState::new();
-        let m = Mat4::from_translation(Vec3::new(4.0, 5.0, 6.0));
-        state.record_history(m);
-        assert!(state.build_state().has_history);
-        assert_eq!(state.prev_view_proj(), m);
-    }
-}
+#[path = "tests/ssr_temporal/mod.rs"]
+mod tests;

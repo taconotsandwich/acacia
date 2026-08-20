@@ -567,5 +567,5 @@ fn validate_compute_package(
 }
 
 #[cfg(test)]
-#[path = "compute_shader/tests.rs"]
+#[path = "tests/compute_shader/mod.rs"]
 mod tests;

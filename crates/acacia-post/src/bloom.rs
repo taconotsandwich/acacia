@@ -371,4 +371,5 @@ fn bloom_pipelines(
 }
 
 #[cfg(test)]
+#[path = "tests/bloom/mod.rs"]
 mod tests;

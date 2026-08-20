@@ -183,4 +183,5 @@ fn store_ssr_history(
 }
 
 #[cfg(test)]
+#[path = "tests/ssr/mod.rs"]
 mod tests;

@@ -622,4 +622,5 @@ impl RenderFeature for SsaoFeature {
 
 #[cfg(test)]
 #[cfg(test)]
+#[path = "tests/ssao/mod.rs"]
 mod tests;

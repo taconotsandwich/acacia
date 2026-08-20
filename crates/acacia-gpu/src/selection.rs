@@ -336,4 +336,5 @@ const fn efficiency_rank(class: DeviceClass) -> u8 {
 }
 
 #[cfg(test)]
+#[path = "tests/selection/mod.rs"]
 mod tests;

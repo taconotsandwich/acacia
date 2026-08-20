@@ -297,4 +297,5 @@ pub(crate) fn register_shadow_prep_system(app: &mut acacia_app::App) {
 }
 
 #[cfg(test)]
+#[path = "tests/shadow/mod.rs"]
 mod tests;
