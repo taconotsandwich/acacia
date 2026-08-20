@@ -11902,6 +11902,9 @@ slot_map::tests::len_tracks_live_entries
 slot_map::tests::out_of_bounds_index
 slot_map::tests::remove_returns_value
 slot_map::tests::stale_handle_returns_error
+surface::tests::ordinary_surface_prefers_opaque_alpha
+surface::tests::transparent_surface_prefers_premultiplied_alpha
+surface::tests::window_transparency_maps_onto_the_alpha_intent
 test_helpers::tests::adapter_parser_defaults_to_hardware_and_accepts_only_named_policies
 test_helpers::tests::every_failure_class_skips_only_when_gpu_is_optional
 test_helpers::tests::gpu_error_categories_preserve_failure_meaning
@@ -12142,6 +12145,7 @@ allocator::tests::imported_passthrough
 allocator::tests::mixed_render_and_compute_writers_union_usage_flags
 allocator::tests::post_resources_stay_single_sampled_when_graph_uses_msaa
 allocator::tests::release_returns_to_pool
+allocator::tests::render_scale_scales_viewport_relative_allocation_but_not_imported_output
 allocator::tests::usage_flag_accumulation
 allocator::tests::viewport_relative_allocation
 # gpu.render-execute	acacia-render	lib
