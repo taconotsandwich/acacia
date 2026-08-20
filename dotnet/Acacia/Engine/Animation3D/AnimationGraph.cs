@@ -153,7 +153,7 @@ public abstract record AnimationNodeDescriptor(AnimationNodeId Id, AnimationNode
 
 public sealed record AnimationClipNodeDescriptor3D(
     AnimationNodeId Id,
-    AssetRef<AnimationClip3D> Clip,
+    AssetRef<AnimationClip3DAsset> Clip,
     AnimationParameterId? SpeedParameter) : AnimationNodeDescriptor(Id, AnimationNodeKind.Clip);
 
 public sealed record AnimationBlendNodeDescriptor(
@@ -175,14 +175,14 @@ public sealed record AnimationLayerBlendNodeDescriptor(
     AnimationParameterId AlphaParameter,
     AnimationBoneMask? Mask) : AnimationNodeDescriptor(Id, AnimationNodeKind.LayerBlend);
 
-public sealed record AnimationBlendSpace1DEntry(float Position, AssetRef<AnimationClip3D> Clip);
+public sealed record AnimationBlendSpace1DEntry(float Position, AssetRef<AnimationClip3DAsset> Clip);
 
 public sealed record AnimationBlendSpace1DNodeDescriptor(
     AnimationNodeId Id,
     AnimationParameterId Parameter,
     IReadOnlyList<AnimationBlendSpace1DEntry> Entries) : AnimationNodeDescriptor(Id, AnimationNodeKind.BlendSpace1D);
 
-public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AssetRef<AnimationClip3D> Clip);
+public sealed record AnimationBlendSpace2DEntry(Vector2 Position, AssetRef<AnimationClip3DAsset> Clip);
 
 public sealed record AnimationBlendSpace2DNodeDescriptor(
     AnimationNodeId Id,

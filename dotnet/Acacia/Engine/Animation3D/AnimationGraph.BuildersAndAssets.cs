@@ -18,7 +18,7 @@ public sealed class AnimationBlendSpace1DBuilder
         _parameter = parameter;
     }
 
-    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3D> clip)
+    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3DAsset> clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));
@@ -54,7 +54,7 @@ public sealed class AnimationBlendSpace2DBuilder
         _y = y;
     }
 
-    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3D> clip)
+    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3DAsset> clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));

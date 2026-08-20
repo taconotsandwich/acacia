@@ -18,35 +18,35 @@ public static class Assets
     {
         RegisterDataAssetType<AcaciaData>("AcaciaData");
         RegisterLoader(new NodeAssetLoader());
-        RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
-        RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
+        RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
+        RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-        RegisterAssetServerAsset<ComputeShader>("ComputeShader", static (id, handle) => new ComputeShader(id, handle));
+        RegisterAssetServerAsset<ComputeShader>("acacia.shader.shader", static (id, handle) => new ComputeShader(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-        RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
+        RegisterAssetServerAsset<TextureAsset>("acacia.image.texture", static (id, handle) => new TextureAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        RegisterAssetServerAsset<MeshAsset>("Mesh", static (id, handle) => new MeshAsset(id, handle));
+        RegisterAssetServerAsset<MeshAsset>("acacia.mesh.mesh", static (id, handle) => new MeshAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-        RegisterAssetServerAsset<AudioClipAsset>("AudioClip", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<AudioClipAsset>("acacia.audio.audioclip", static (id, handle) => new AudioClipAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
-        RegisterAssetServerAsset<VideoClipAsset>("VideoClip", static (id, handle) => new VideoClipAsset(id, handle));
+        RegisterAssetServerAsset<VideoClipAsset>("acacia.video.videoclip", static (id, handle) => new VideoClipAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
-        RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
-        RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
+        RegisterAssetServerAsset<AnimationClip3DAsset>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3DAsset(id, handle));
+        RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterDataAssetType<AnimationGraphAsset>("AnimationGraphAsset");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-        RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
-        RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
+        RegisterAssetServerAsset<TextureAtlas>("acacia.render2d.textureatlas", static (id, handle) => new TextureAtlas(id, handle));
+        RegisterAssetServerAsset<Sprite>("acacia.render2d.sprite", static (id, handle) => new Sprite(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
-        RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
+        RegisterAssetServerAsset<AnimationClip2D>("acacia.animation2d.animationclip2d", static (id, handle) => new AnimationClip2D(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
@@ -74,6 +74,15 @@ public static class Assets
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
 
+    /// <summary>
+    /// Bind an asset wrapper type to the engine asset type it stands for.
+    /// <paramref name="catalogTypeName"/> is that type's catalog id, the same
+    /// string the engine stores in the catalog and reports for a loaded asset.
+    /// <c>MaterialAsset</c> is the one exception: it stands for the material
+    /// concept rather than a single engine type, so it is bound to the name
+    /// <c>Material</c> and the engine matches it against every concrete material
+    /// catalog id.
+    /// </summary>
     private static void RegisterAssetServerAsset<T>(
         string catalogTypeName,
         Func<AssetId, ulong, T> factory) where T : Asset

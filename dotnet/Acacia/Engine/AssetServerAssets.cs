@@ -97,11 +97,11 @@ internal static class AssetServerAssetInterop
 
 /// <summary>Raw bytes for files loaded through the AssetServer without a more specific runtime type.</summary>
 [AssetCatalogType("BinaryAsset")]
-public sealed class BinaryAsset : Asset
+public sealed class BytesAsset : Asset
 {
     private readonly AssetServerAssetState _state;
 
-    internal BinaryAsset(AssetId id, ulong handle)
+    internal BytesAsset(AssetId id, ulong handle)
     {
         Id = id;
         _state = new AssetServerAssetState(handle);
@@ -112,7 +112,7 @@ public sealed class BinaryAsset : Asset
     /// <summary>Number of bytes in this asset.</summary>
     public int Length => AssetServerAssetInterop.RequireNonNegative(
         NativeMethods.acacia_binary_asset_len(Handle),
-        "BinaryAsset is not loaded.");
+        "BytesAsset is not loaded.");
 
     /// <summary>Copy the asset bytes into a managed array.</summary>
     public unsafe byte[] Bytes
@@ -125,7 +125,7 @@ public sealed class BinaryAsset : Asset
             {
                 int required = NativeMethods.acacia_binary_asset_bytes(Handle, (IntPtr)ptr, bytes.Length);
                 if (required != bytes.Length)
-                    throw new InvalidOperationException("BinaryAsset byte buffer contract was violated.");
+                    throw new InvalidOperationException("BytesAsset byte buffer contract was violated.");
             }
             return bytes;
         }
@@ -279,11 +279,11 @@ public sealed class VideoClipAsset : Asset
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
 [AssetCatalogType("AnimationClip3D")]
-public sealed class AnimationClip3D : Asset
+public sealed class AnimationClip3DAsset : Asset
 {
     private readonly AssetServerAssetState _state;
 
-    internal AnimationClip3D(AssetId id, ulong handle)
+    internal AnimationClip3DAsset(AssetId id, ulong handle)
     {
         Id = id;
         _state = new AssetServerAssetState(handle);
@@ -294,17 +294,17 @@ public sealed class AnimationClip3D : Asset
     /// <summary>Clip duration in seconds.</summary>
     public float Duration => AssetServerAssetInterop.RequireNonNegative(
         NativeMethods.acacia_animation_clip_duration(Handle),
-        "AnimationClip3D is not loaded.");
+        "AnimationClip3DAsset is not loaded.");
 
     /// <summary>Animation sample rate in Hz.</summary>
     public float SampleRate => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_animation_clip_sample_rate(Handle),
-        "AnimationClip3D is not loaded.");
+        "AnimationClip3DAsset is not loaded.");
 
     /// <summary>Total number of animation tracks.</summary>
     public int TrackCount => AssetServerAssetInterop.RequireNonNegative(
         NativeMethods.acacia_animation_clip_track_count(Handle),
-        "AnimationClip3D is not loaded.");
+        "AnimationClip3DAsset is not loaded.");
 }
 
 /// <summary>Animation montage asset loaded through the AssetServer.</summary>

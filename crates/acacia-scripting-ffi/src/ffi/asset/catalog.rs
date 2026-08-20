@@ -1,56 +1,46 @@
-#[cfg(feature = "acacia-animation2d")]
-use acacia_animation2d::AnimationClip2D;
-#[cfg(feature = "acacia-animation3d")]
-use acacia_animation3d::montage::Montage;
-#[cfg(feature = "acacia-animation3d")]
-use acacia_animation3d::AnimationClip3D;
-#[cfg(feature = "acacia-audio")]
-use acacia_audio::AudioClip;
+#[cfg(feature = "acacia-rendering3d")]
 use acacia_core::Asset;
-#[cfg(feature = "acacia-rendering")]
-use acacia_image::Texture;
 use acacia_loader::binary_catalog::BinaryCatalog;
-use acacia_loader::{Bytes, Text};
 #[cfg(feature = "acacia-rendering3d")]
 use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
-#[cfg(feature = "acacia-rendering3d")]
-use acacia_mesh::Mesh;
-#[cfg(feature = "acacia-rendering2d")]
-use acacia_render2d::{Sprite, TextureAtlas};
 use acacia_scripting_core::assets::{
     add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
     resident_count, type_name_for_id, unload_label,
 };
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "acacia-compute")]
-use acacia_shader::Shader;
-#[cfg(feature = "acacia-video")]
-use acacia_video::VideoClip;
 
 use super::{
     asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status, copy_utf8,
     required_str, FFI_ERROR_I32,
 };
 
-/// Every asset type name the managed side may ask for.
+/// The one request that is not a catalog id.
 ///
-/// Ungated on purpose: a request name is recognised in every build, whether or
-/// not the package that could satisfy it is compiled in.
+/// Every other managed asset class stands for exactly one engine asset type and
+/// asks for it by its catalog id. A `MaterialAsset` stands for the material
+/// concept, which several concrete engine types implement, so it has no id of
+/// its own and is matched against each of them instead.
+const MATERIAL_REQUEST: &str = "Material";
+
+/// Every asset type the managed side may ask for, by catalog id.
+///
+/// Ungated on purpose: a request is recognised in every build, whether or not
+/// the package that could satisfy it is compiled in.
 const REQUESTED_TYPE_NAMES: &[&str] = &[
-    "BinaryAsset",
-    "TextAsset",
-    "Mesh",
-    "Texture",
-    "Material",
-    "ComputeShader",
-    "AudioClip",
-    "VideoClip",
-    "AnimationClip3D",
-    "Montage",
-    "TextureAtlas",
-    "Sprite",
-    "AnimationClip2D",
+    "acacia.loader.bytes",
+    "acacia.loader.text",
+    "acacia.mesh.mesh",
+    "acacia.image.texture",
+    MATERIAL_REQUEST,
+    "acacia.shader.shader",
+    "acacia.audio.audioclip",
+    "acacia.video.videoclip",
+    "acacia.animation3d.animationclip3d",
+    "acacia.animation3d.montage",
+    "acacia.render2d.textureatlas",
+    "acacia.render2d.sprite",
+    "acacia.animation2d.animationclip2d",
 ];
 
 /// Whether the managed side is allowed to ask for this type name at all.
@@ -60,41 +50,32 @@ pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
 
 /// Whether a catalog type name satisfies a requested type name.
 ///
-/// A request the current build cannot satisfy - either an unrecognised name or
-/// a package that is compiled out - answers `false`: no catalog entry in this
-/// build can be a material when there is no material package.
+/// Managed sends the engine's own catalog ids, so a request is answered by
+/// plain equality. `MATERIAL_REQUEST` is the single exception, for the reason
+/// given on that constant.
+///
+/// A request this build cannot satisfy - an unrecognised name, or a material
+/// request with the 3D rendering package compiled out - answers `false` rather
+/// than raising an error.
 pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
-    match requested_type {
-        "BinaryAsset" => catalog_type == Bytes::TYPE_NAME,
-        "TextAsset" => catalog_type == Text::TYPE_NAME,
-        #[cfg(feature = "acacia-rendering3d")]
-        "Mesh" => catalog_type == Mesh::TYPE_NAME,
-        #[cfg(feature = "acacia-rendering")]
-        "Texture" => catalog_type == Texture::TYPE_NAME,
-        #[cfg(feature = "acacia-rendering3d")]
-        "Material" => {
-            catalog_type == UnlitMaterial::TYPE_NAME
-                || catalog_type == PbrMaterial::TYPE_NAME
-                || catalog_type == StylizedMaterial::TYPE_NAME
-        }
-        #[cfg(feature = "acacia-compute")]
-        "ComputeShader" => catalog_type == Shader::TYPE_NAME,
-        #[cfg(feature = "acacia-audio")]
-        "AudioClip" => catalog_type == AudioClip::TYPE_NAME,
-        #[cfg(feature = "acacia-video")]
-        "VideoClip" => catalog_type == VideoClip::TYPE_NAME,
-        #[cfg(feature = "acacia-animation3d")]
-        "AnimationClip3D" => catalog_type == AnimationClip3D::TYPE_NAME,
-        #[cfg(feature = "acacia-animation3d")]
-        "Montage" => catalog_type == Montage::TYPE_NAME,
-        #[cfg(feature = "acacia-rendering2d")]
-        "TextureAtlas" => catalog_type == TextureAtlas::TYPE_NAME,
-        #[cfg(feature = "acacia-rendering2d")]
-        "Sprite" => catalog_type == Sprite::TYPE_NAME,
-        #[cfg(feature = "acacia-animation2d")]
-        "AnimationClip2D" => catalog_type == AnimationClip2D::TYPE_NAME,
-        _ => false,
+    if requested_type == MATERIAL_REQUEST {
+        return material_request_matches(catalog_type);
     }
+    is_known_requested_type(requested_type) && catalog_type == requested_type
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+fn material_request_matches(catalog_type: &str) -> bool {
+    catalog_type == UnlitMaterial::TYPE_NAME
+        || catalog_type == PbrMaterial::TYPE_NAME
+        || catalog_type == StylizedMaterial::TYPE_NAME
+}
+
+/// Without the 3D rendering package no catalog entry in this build can be a
+/// material, so a material request is simply unsatisfied.
+#[cfg(not(feature = "acacia-rendering3d"))]
+fn material_request_matches(_catalog_type: &str) -> bool {
+    false
 }
 
 /// Get the catalog type name for an asset ID.
