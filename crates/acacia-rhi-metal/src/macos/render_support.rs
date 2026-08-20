@@ -152,18 +152,5 @@ pub(super) fn index_byte_offset(binding: &IndexBinding, first: u32, count: u32) 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn topology_translation_preserves_strips() {
-        assert_eq!(
-            primitive_type(PrimitiveTopology::LineStrip),
-            MTLPrimitiveType::LineStrip
-        );
-        assert_eq!(
-            primitive_type(PrimitiveTopology::TriangleStrip),
-            MTLPrimitiveType::TriangleStrip
-        );
-    }
-}
+#[path = "../tests/macos/render_support/mod.rs"]
+mod tests;

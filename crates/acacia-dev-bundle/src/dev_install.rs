@@ -268,5 +268,5 @@ fn print_bundle_help() {
 }
 
 #[cfg(test)]
-#[path = "dev_install/named_security_tests.rs"]
+#[path = "tests/dev_install/named_security_tests/mod.rs"]
 mod named_security_tests;

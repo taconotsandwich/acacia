@@ -58,5 +58,5 @@ fn limit(name: &'static str, required: u64, supported: u64) -> RhiError {
 }
 
 #[cfg(test)]
-#[path = "pipeline_validation_tests.rs"]
+#[path = "../tests/macos/pipeline_validation/mod.rs"]
 mod tests;

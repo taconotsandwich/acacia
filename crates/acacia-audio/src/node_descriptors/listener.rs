@@ -69,4 +69,5 @@ pub fn register_audio_listener2d_descriptor(registry: &mut NodeComponentRegistry
 }
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "../tests/node_descriptors/listener/mod.rs"]
 mod tests;

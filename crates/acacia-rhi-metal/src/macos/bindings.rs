@@ -303,13 +303,5 @@ pub(crate) fn write_immediate_data(data: &mut Vec<u8>, offset: u32, source: &[u8
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn immediate_writes_preserve_unwritten_bytes() {
-        let mut data = Vec::new();
-        write_immediate_data(&mut data, 4, &[1, 2, 3, 4]);
-        assert_eq!(data, [0, 0, 0, 0, 1, 2, 3, 4]);
-    }
-}
+#[path = "../tests/macos/bindings/mod.rs"]
+mod tests;

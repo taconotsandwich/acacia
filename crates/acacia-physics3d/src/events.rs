@@ -58,41 +58,5 @@ pub struct JointBrokenEvent3D {
 impl Event for JointBrokenEvent3D {}
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn collision_event_with_contacts() {
-        let e = CollisionEvent3D {
-            entity_a: Entity::new(1, 1),
-            entity_b: Entity::new(2, 1),
-            kind: CollisionEventKind3D::Enter,
-            contact_points: SmallVec::from_vec(vec![ContactPoint3D {
-                position: Vec3::new(0.0, 1.0, 0.0),
-                normal: Vec3::Y,
-                penetration: 0.01,
-                impulse: 5.0,
-            }]),
-            total_normal_impulse: 5.0,
-            total_tangent_impulse: Vec3::ZERO,
-        };
-        assert_eq!(e.contact_points.len(), 1);
-    }
-
-    #[test]
-    fn trigger_event_kinds() {
-        assert_ne!(TriggerEventKind3D::Enter, TriggerEventKind3D::Exit);
-    }
-
-    #[test]
-    fn joint_broken_event() {
-        let e = JointBrokenEvent3D {
-            joint_entity: Entity::new(3, 1),
-            body_a: Entity::new(1, 1),
-            body_b: Entity::new(2, 1),
-            breaking_force: 100.0,
-            breaking_torque: 50.0,
-        };
-        assert_eq!(e.breaking_force, 100.0);
-    }
-}
+#[path = "tests/events/mod.rs"]
+mod tests;

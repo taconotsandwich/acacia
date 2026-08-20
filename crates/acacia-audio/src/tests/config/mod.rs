@@ -1,0 +1,144 @@
+use super::*;
+
+#[test]
+fn default_sample_rate_is_48000() {
+    let config = AudioConfig::default();
+    assert_eq!(config.sample_rate, 48000);
+}
+
+#[test]
+fn default_has_four_buses() {
+    let config = AudioConfig::default();
+    assert_eq!(config.buses.len(), 4);
+}
+
+#[test]
+fn default_bus_names() {
+    let config = AudioConfig::default();
+    assert_eq!(config.buses[0].name, "Music");
+    assert_eq!(config.buses[1].name, "SFX");
+    assert_eq!(config.buses[2].name, "Voice");
+    assert_eq!(config.buses[3].name, "UI");
+}
+
+#[test]
+fn default_speed_of_sound_is_343() {
+    let config = AudioConfig::default();
+    assert!((config.speed_of_sound - 343.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn default_voice_counts() {
+    let config = AudioConfig::default();
+    assert_eq!(config.physical_voices, 64);
+    assert_eq!(config.virtual_voices, 512);
+}
+
+#[test]
+fn serde_round_trip() {
+    let config = AudioConfig {
+        sample_rate: 44100,
+        buffer_size: 256,
+        physical_voices: 32,
+        virtual_voices: 256,
+        speed_of_sound: 340.0,
+        buses: vec![BusConfig {
+            name: "Master".into(),
+            volume_db: -3.0,
+        }],
+    };
+    let json = serde_json::to_string(&config).unwrap();
+    let deserialized: AudioConfig = serde_json::from_str(&json).unwrap();
+    assert_eq!(config, deserialized);
+}
+
+#[test]
+fn settings_reject_invalid_types_ranges_and_unsigned_overflow() {
+    let mut wrong_type = Table::new();
+    wrong_type.insert(
+        "sample_rate".to_string(),
+        Value::String("48000".to_string()),
+    );
+    assert!(AudioConfig::from_value_table(&wrong_type).is_err());
+
+    let mut negative = Table::new();
+    negative.insert("buffer_size".to_string(), Value::Integer(-1));
+    assert!(AudioConfig::from_value_table(&negative).is_err());
+
+    let mut overflow = Table::new();
+    overflow.insert(
+        "physical_voices".to_string(),
+        Value::Integer(i64::from(u32::MAX) + 1),
+    );
+    assert!(AudioConfig::from_value_table(&overflow).is_err());
+
+    let mut zero = Table::new();
+    zero.insert("sample_rate".to_string(), Value::Integer(0));
+    assert!(AudioConfig::from_value_table(&zero).is_err());
+
+    let mut reversed_voice_limits = Table::new();
+    reversed_voice_limits.insert("physical_voices".to_string(), Value::Integer(64));
+    reversed_voice_limits.insert("virtual_voices".to_string(), Value::Integer(32));
+    assert!(AudioConfig::from_value_table(&reversed_voice_limits).is_err());
+}
+
+#[test]
+fn settings_preserve_authored_bus_data() {
+    let table: Table = toml::from_str(
+        r#"
+[[buses]]
+name = "Ambience"
+volume_db = -2.5
+"#,
+    )
+    .unwrap();
+
+    let config = AudioConfig::from_value_table(&table).unwrap();
+
+    assert_eq!(
+        config.buses,
+        vec![BusConfig {
+            name: "Ambience".to_string(),
+            volume_db: -2.5,
+        }]
+    );
+
+    let serialized = config.to_value_table().unwrap();
+    let restored = AudioConfig::from_value_table(&serialized).unwrap();
+    assert_eq!(restored.buses, config.buses);
+}
+
+#[test]
+fn programmatic_invalid_config_is_rejected_before_world_mutation() {
+    let invalid = AudioConfig {
+        sample_rate: 0,
+        ..AudioConfig::default()
+    };
+    let original = AudioConfig::default();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(original.clone());
+
+    assert!(invalid.prepare_apply(&world).is_err());
+    assert_eq!(&*world.resource::<AudioConfig>(), &original);
+}
+
+#[test]
+fn db_to_linear_zero_db_is_one() {
+    assert!((db_to_linear(0.0) - 1.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn db_to_linear_minus_80_is_zero() {
+    assert_eq!(db_to_linear(-80.0), 0.0);
+}
+
+#[test]
+fn db_to_linear_below_minus_80_is_zero() {
+    assert_eq!(db_to_linear(-100.0), 0.0);
+}
+
+#[test]
+fn db_to_linear_minus_6_is_approximately_half() {
+    let linear = db_to_linear(-6.0);
+    assert!((linear - 0.501_187).abs() < 1e-4, "got {linear}");
+}

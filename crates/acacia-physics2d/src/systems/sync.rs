@@ -644,4 +644,5 @@ pub(crate) fn collect_world_ids(world: &World) -> HashMap<Entity, WorldId2D> {
 }
 
 #[cfg(test)]
+#[path = "../tests/systems/sync/mod.rs"]
 mod tests;

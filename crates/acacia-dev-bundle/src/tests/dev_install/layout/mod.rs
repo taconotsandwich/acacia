@@ -1,0 +1,36 @@
+use std::fs;
+
+use super::*;
+
+#[test]
+fn resolves_named_slot_layout() {
+    let temp = tempfile::tempdir().unwrap();
+    let prefix = temp.path().join("prefix");
+    let expected_prefix = fs::canonicalize(temp.path()).unwrap().join("prefix");
+    let layout = BundleLayout::resolve(Some(&prefix), None).unwrap();
+    let slot = layout.slot(&BundleId::parse("nightly").unwrap());
+
+    assert_eq!(layout.prefix, expected_prefix);
+    assert_eq!(
+        layout.bundles_root,
+        expected_prefix.join("share/acacia/dev-bundles")
+    );
+    assert_eq!(layout.active_path, layout.bundles_root.join("active.json"));
+    assert_eq!(slot.slot_dir, layout.bundles_root.join("nightly"));
+    assert_eq!(slot.payload_dir, slot.slot_dir.join("payload"));
+    assert_eq!(slot.receipt_path, slot.slot_dir.join("receipt.json"));
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinked_prefix_resolves_to_its_canonical_location() {
+    let temp = tempfile::tempdir().unwrap();
+    let real = temp.path().join("real");
+    let alias = temp.path().join("alias");
+    fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, &alias).unwrap();
+
+    let layout = BundleLayout::resolve(Some(&alias), None).unwrap();
+
+    assert_eq!(layout.prefix, fs::canonicalize(real).unwrap());
+}
