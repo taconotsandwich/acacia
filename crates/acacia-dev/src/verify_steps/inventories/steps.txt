@@ -357,6 +357,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::libtest_pol
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::libtest_sentinel_must_match_the_non_exact_filter
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::linux_and_all_steps_keep_dogfood_backend_conformance
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::linux_kde_probe_reports_specific_unavailable_reasons
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::linux_tier_runs_the_gpu_catalog_on_a_software_adapter
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::linux_ui_tier_is_graphical_session_gated
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::linux_x86_64_host_requirement_reports_unavailable_elsewhere
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::live_formal_inventory_registers_only_bound_projected_evidence
@@ -366,6 +367,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::live_formal
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::live_formal_report_rejects_a_removed_exclusion_or_reachability_lease
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::live_test_bearing_steps_require_fresh_execution_and_reject_cache_reuse
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::log_creation_does_not_truncate_a_symlink_target
+fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::mac_and_all_tiers_run_the_gpu_catalog_on_a_hardware_adapter
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::mac_steps_keep_check_mac_reachable_without_linux_host_requirements
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::mac_ui_tier_is_graphical_session_gated
 fast.dev-tests	acacia-dev	bin:acacia-dev	aarch64-apple-darwin	tests::macos_probe_reports_specific_unavailable_reasons
@@ -993,6 +995,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::libtest
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::libtest_sentinel_must_match_the_non_exact_filter
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::linux_and_all_steps_keep_dogfood_backend_conformance
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::linux_kde_probe_reports_specific_unavailable_reasons
+fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::linux_tier_runs_the_gpu_catalog_on_a_software_adapter
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::linux_ui_tier_is_graphical_session_gated
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::linux_x86_64_host_requirement_reports_unavailable_elsewhere
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::live_formal_inventory_registers_only_bound_projected_evidence
@@ -1002,6 +1005,7 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::live_fo
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::live_formal_report_rejects_a_removed_exclusion_or_reachability_lease
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::live_test_bearing_steps_require_fresh_execution_and_reject_cache_reuse
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::log_creation_does_not_truncate_a_symlink_target
+fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::mac_and_all_tiers_run_the_gpu_catalog_on_a_hardware_adapter
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::mac_steps_keep_check_mac_reachable_without_linux_host_requirements
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::mac_ui_tier_is_graphical_session_gated
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	tests::macos_probe_reports_specific_unavailable_reasons

@@ -1,8 +1,9 @@
 // The verify fleet has exactly two host shapes: macOS workstations with a
-// hardware GPU, and the linux build box whose only adapter is llvmpipe. Steps
-// outside the gpu tiers whose tests read the adapter env pin the class their
-// host can actually satisfy; a linux host with a hardware GPU would change
-// this resolver, not the steps.
+// hardware GPU, and the linux build box whose only adapter is llvmpipe. The
+// `gpu.*` catalog is pinned to a hardware adapter and extended by `mac` and
+// `all`; `linux` extends the software rewrite of the same catalog through
+// `gpu_software_steps`. Steps outside these catalogs whose tests read the
+// adapter env pin the class their host can actually satisfy.
 pub(crate) fn host_gpu_adapter_class() -> &'static str {
     if cfg!(target_os = "macos") {
         "hardware"
