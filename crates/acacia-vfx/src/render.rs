@@ -108,5 +108,5 @@ include!("render/textures.rs");
 include!("render/view.rs");
 include!("render/prepare.rs");
 include!("render/feature.rs");
-include!("render/tests.rs");
-include!("render/geometry_tests.rs");
+include!("tests/render/mod.rs");
+include!("tests/render/geometry_tests/mod.rs");

@@ -33,6 +33,7 @@ mod shaders;
 mod submission;
 mod submission_lifetime;
 #[cfg(test)]
+#[path = "tests/vulkan/submission_tests/mod.rs"]
 mod submission_tests;
 mod surface;
 mod surface_config;

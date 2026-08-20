@@ -354,4 +354,5 @@ where
 }
 
 #[cfg(test)]
+#[path = "tests/spawn/mod.rs"]
 mod tests;

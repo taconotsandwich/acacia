@@ -508,4 +508,5 @@ fn site_key(site: CommandSite) -> (u8, usize) {
 }
 
 #[cfg(test)]
+#[path = "../../tests/vulkan/barriers/mod.rs"]
 mod tests;

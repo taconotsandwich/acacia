@@ -481,5 +481,5 @@ fn translate_memory_properties(flags: vk::MemoryPropertyFlags) -> MemoryProperty
 }
 
 #[cfg(test)]
-#[path = "adapter_tests.rs"]
+#[path = "../tests/vulkan/adapter/mod.rs"]
 mod tests;

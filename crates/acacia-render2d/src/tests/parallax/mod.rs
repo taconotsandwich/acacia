@@ -1,0 +1,147 @@
+use super::*;
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::world::World;
+
+use crate::camera2d::Camera2D;
+
+fn make_global(pos: Vec2) -> GlobalTransform2D {
+    GlobalTransform2D {
+        position: pos,
+        rotation: 0.0,
+        scale: Vec2::ONE,
+    }
+}
+
+#[test]
+fn parallax_writes_offset_from_camera_and_scroll_factor() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, make_global(Vec2::new(10.0, 20.0)));
+
+    let bg = world.spawn();
+    world.add_component(
+        bg,
+        ParallaxLayer {
+            scroll_factor: Vec2::new(0.5, 0.5),
+        },
+    );
+    world.add_component(bg, make_global(Vec2::ZERO));
+
+    parallax_offset_system(&mut world);
+
+    let offset = world
+        .get_component::<ParallaxOffset>(bg)
+        .map(|offset| *offset)
+        .unwrap();
+    assert_eq!(offset.0, Vec2::new(5.0, 10.0));
+}
+
+#[test]
+fn parallax_no_op_without_camera() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+
+    let bg = world.spawn();
+    world.add_component(bg, ParallaxLayer::default());
+    world.add_component(bg, make_global(Vec2::ZERO));
+
+    parallax_offset_system(&mut world);
+
+    assert!(world.get_component::<ParallaxOffset>(bg).is_none());
+}
+
+#[test]
+fn parallax_picks_highest_priority_camera() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+
+    let low = world.spawn();
+    world.add_component(
+        low,
+        Camera2D {
+            priority: 0,
+            ..Default::default()
+        },
+    );
+    world.add_component(low, make_global(Vec2::new(1.0, 2.0)));
+
+    let high = world.spawn();
+    world.add_component(
+        high,
+        Camera2D {
+            priority: 10,
+            ..Default::default()
+        },
+    );
+    world.add_component(high, make_global(Vec2::new(100.0, 200.0)));
+
+    let bg = world.spawn();
+    world.add_component(
+        bg,
+        ParallaxLayer {
+            scroll_factor: Vec2::new(0.5, 0.5),
+        },
+    );
+    world.add_component(bg, make_global(Vec2::ZERO));
+
+    parallax_offset_system(&mut world);
+
+    let offset = world
+        .get_component::<ParallaxOffset>(bg)
+        .map(|offset| *offset)
+        .unwrap();
+    assert_eq!(offset.0, Vec2::new(50.0, 100.0));
+}
+
+#[test]
+fn parallax_reuses_registered_target_scratch() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.register_component::<ParallaxLayer>("ParallaxLayer");
+    world.register_component::<ParallaxOffset>("ParallaxOffset");
+    world.insert_resource(ParallaxOffsetScratch {
+        targets: Vec::with_capacity(16),
+    });
+    let original_capacity = world
+        .get_resource::<ParallaxOffsetScratch>()
+        .unwrap()
+        .targets
+        .capacity();
+
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, make_global(Vec2::new(10.0, 20.0)));
+
+    let bg = world.spawn();
+    world.add_component(
+        bg,
+        ParallaxLayer {
+            scroll_factor: Vec2::new(0.5, 0.5),
+        },
+    );
+    world.add_component(bg, make_global(Vec2::ZERO));
+
+    parallax_offset_system(&mut world);
+
+    let scratch = world.get_resource::<ParallaxOffsetScratch>().unwrap();
+    assert_eq!(scratch.targets.len(), 0);
+    assert_eq!(scratch.targets.capacity(), original_capacity);
+    let offset = world
+        .get_component::<ParallaxOffset>(bg)
+        .map(|offset| *offset)
+        .unwrap();
+    assert_eq!(offset.0, Vec2::new(5.0, 10.0));
+}

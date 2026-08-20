@@ -510,5 +510,5 @@ fn invalid(reason: impl Into<String>) -> RhiError {
 }
 
 #[cfg(test)]
-#[path = "bindings_tests.rs"]
+#[path = "../tests/vulkan/bindings/mod.rs"]
 mod tests;

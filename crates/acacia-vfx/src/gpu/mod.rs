@@ -81,4 +81,4 @@ pub const PARTICLE_COMMON_PATH: &str = "vfx/particle_common.wgsl";
 
 include!("params.rs");
 include!("state.rs");
-include!("tests.rs");
+include!("../tests/gpu/mod.rs");

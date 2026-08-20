@@ -86,4 +86,4 @@ include!("simulate/collision.rs");
 include!("simulate/core.rs");
 include!("simulate/culling.rs");
 include!("simulate/systems.rs");
-include!("simulate/tests.rs");
+include!("tests/simulate/mod.rs");

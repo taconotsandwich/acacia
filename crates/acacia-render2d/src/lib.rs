@@ -156,4 +156,5 @@ pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 pub use visibility::VisibilityBitset2D;
 
 #[cfg(all(test, feature = "render"))]
+#[path = "tests/camera_selection_regression/mod.rs"]
 mod camera_selection_regression;

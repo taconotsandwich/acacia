@@ -576,4 +576,5 @@ fn random_rect_face_normal(rng: &mut Rng) -> Vec2 {
 }
 
 #[cfg(all(test, feature = "particles3d"))]
+#[path = "tests/shape/mod.rs"]
 mod tests;

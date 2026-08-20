@@ -1,0 +1,118 @@
+use super::*;
+use acacia_ecs::world::World;
+
+fn run_system(world: &mut World) {
+    use acacia_ecs::{IntoSystem, System};
+
+    let mut system = prepare_light2d_viewport_system.into_system();
+    system.initialize(world);
+    system.run(world);
+}
+
+#[test]
+fn no_op_without_light2d_active() {
+    let mut world = World::new();
+    world.insert_resource(LightViewport2D::default());
+    // No LightActive2D inserted — system must be a silent no-op.
+    run_system(&mut world);
+    let vp = world.get_resource::<LightViewport2D>().unwrap();
+    assert_eq!(vp.world_rect, [0.0; 4]);
+    assert_eq!(vp.cam_uniform, [0.0; 4]);
+}
+
+#[test]
+fn no_op_without_camera() {
+    let mut world = World::new();
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(ScreenSize {
+        width: 800,
+        height: 600,
+    });
+    world.insert_resource(PixelsPerUnit(100.0));
+    // No Camera2D entity spawned.
+    run_system(&mut world);
+    let vp = world.get_resource::<LightViewport2D>().unwrap();
+    assert_eq!(vp.world_rect, [0.0; 4]);
+}
+
+#[test]
+fn writes_viewport_for_active_camera() {
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(ScreenSize {
+        width: 800,
+        height: 600,
+    });
+    world.insert_resource(PixelsPerUnit(100.0));
+
+    // Camera at (0, 0), zoom=1, ppu=100, 800x600 screen.
+    // half_h = 600 / (2*100*1) = 3.0, aspect = 800/600 = 1.333
+    // half_w = 3.0 * 1.333.. = 4.0
+    // rect = [-4, -3, 4, 3]
+    let entity = world.spawn();
+    world.add_component(entity, Camera2D::default());
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::ZERO,
+            ..Default::default()
+        },
+    );
+
+    run_system(&mut world);
+
+    let vp = world
+        .get_resource::<LightViewport2D>()
+        .expect("LightViewport2D should be updated");
+
+    let [min_x, min_y, max_x, max_y] = vp.world_rect;
+    assert!((min_x - -4.0).abs() < 1e-4, "min_x={min_x}");
+    assert!((min_y - -3.0).abs() < 1e-4, "min_y={min_y}");
+    assert!((max_x - 4.0).abs() < 1e-4, "max_x={max_x}");
+    assert!((max_y - 3.0).abs() < 1e-4, "max_y={max_y}");
+
+    let [cx, cy, hw, hh] = vp.cam_uniform;
+    assert!((cx - 0.0).abs() < 1e-4, "cam_x={cx}");
+    assert!((cy - 0.0).abs() < 1e-4, "cam_y={cy}");
+    assert!((hw - 4.0).abs() < 1e-4, "half_w={hw}");
+    assert!((hh - 3.0).abs() < 1e-4, "half_h={hh}");
+}
+
+#[test]
+fn cam_uniform_matches_cam_position() {
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(LightViewport2D::default());
+    world.insert_resource(LightActive2D);
+    world.insert_resource(ScreenSize {
+        width: 800,
+        height: 600,
+    });
+    world.insert_resource(PixelsPerUnit(100.0));
+
+    let entity = world.spawn();
+    world.add_component(entity, Camera2D::default());
+    world.add_component(
+        entity,
+        GlobalTransform2D {
+            position: Vec2::new(10.0, 20.0),
+            ..Default::default()
+        },
+    );
+
+    run_system(&mut world);
+
+    let vp = world.get_resource::<LightViewport2D>().unwrap();
+    let [cx, cy, _hw, _hh] = vp.cam_uniform;
+    assert!((cx - 10.0).abs() < 1e-4, "cam_x should be 10, got {cx}");
+    assert!((cy - 20.0).abs() < 1e-4, "cam_y should be 20, got {cy}");
+}

@@ -493,4 +493,5 @@ impl<'g> PassBuilder<'g> {
 }
 
 #[cfg(test)]
+#[path = "tests/builder/mod.rs"]
 mod tests;

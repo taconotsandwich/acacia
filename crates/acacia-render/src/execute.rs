@@ -230,4 +230,5 @@ impl RenderGraph {
 }
 
 #[cfg(test)]
+#[path = "tests/execute/mod.rs"]
 mod tests;

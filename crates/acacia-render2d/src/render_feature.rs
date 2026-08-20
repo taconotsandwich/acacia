@@ -528,5 +528,5 @@ pub const SPRITE_NORMAL_TARGET: &str = "sprite_normal";
 
 include!("render_feature/feature.rs");
 #[cfg(test)]
-#[path = "render_feature/tests.rs"]
+#[path = "tests/render_feature/mod.rs"]
 mod tests;

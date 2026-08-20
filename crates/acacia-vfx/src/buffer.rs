@@ -389,4 +389,4 @@ impl<V: ParticleVec> ParticleBuffer<V> {
     }
 }
 
-include!("buffer/tests.rs");
+include!("tests/buffer/mod.rs");

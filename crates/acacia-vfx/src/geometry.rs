@@ -185,4 +185,4 @@ pub fn build_mesh_geometry(
     indices.truncate(indices.len() - indices.len() % 3);
 }
 
-include!("geometry/tests.rs");
+include!("tests/geometry/mod.rs");

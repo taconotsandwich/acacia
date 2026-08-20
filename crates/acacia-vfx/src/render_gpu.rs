@@ -61,4 +61,4 @@ include!("render_gpu/pipelines.rs");
 include!("render_gpu/compute.rs");
 include!("render_gpu/billboard.rs");
 include!("render_gpu/feature.rs");
-include!("render_gpu/tests.rs");
+include!("tests/render_gpu/mod.rs");
