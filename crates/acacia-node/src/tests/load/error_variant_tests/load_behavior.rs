@@ -1,3 +1,4 @@
+/// `.` and `..` are reserved node names.
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn name_dot_rejected() {

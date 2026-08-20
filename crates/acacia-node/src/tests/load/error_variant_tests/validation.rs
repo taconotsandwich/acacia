@@ -321,5 +321,3 @@ scale = [1.0, 1.0]
     ));
     assert_eq!(world.alive_count(), 0);
 }
-
-/// `.` and `..` are reserved node names.
