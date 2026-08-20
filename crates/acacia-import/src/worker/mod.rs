@@ -35,4 +35,5 @@ pub use process_error::WorkerStartupError;
 pub use runtime::{run_stdio, WorkerProcessError};
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "../tests/worker/mod.rs"]
 mod tests;

@@ -538,4 +538,5 @@ pub(super) enum WorkerRuntimeInitializationError {
 }
 
 #[cfg(test)]
+#[path = "../tests/worker/runtime/mod.rs"]
 mod tests;

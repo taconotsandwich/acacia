@@ -27,6 +27,7 @@ mod image_import_settings;
 #[cfg(all(feature = "acacia-rendering", any(test, feature = "import-worker")))]
 mod image_importer;
 #[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/integration_tests/mod.rs"]
 mod integration_tests;
 #[cfg(all(feature = "acacia-rendering3d", any(test, feature = "import-worker")))]
 mod mesh_importer;
@@ -50,6 +51,7 @@ pub mod systems;
 #[cfg(all(feature = "acacia-terrain3d", any(test, feature = "import-worker")))]
 mod terrain_data_importer;
 #[cfg(test)]
+#[path = "tests/test_support/mod.rs"]
 pub(crate) mod test_support;
 #[cfg(all(feature = "acacia-tilemap", any(test, feature = "import-worker")))]
 mod tile_data_importer;

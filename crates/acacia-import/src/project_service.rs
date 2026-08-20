@@ -614,4 +614,5 @@ fn canonical_project_root(
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/project_service/mod.rs"]
 mod tests;

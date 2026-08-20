@@ -16,6 +16,7 @@ mod projection;
 mod reimport;
 mod support;
 mod tile_data;
+#[path = "validation.rs"]
 mod validation;
 
 fn read_packed_node(path: &std::path::Path) -> NodeFile {

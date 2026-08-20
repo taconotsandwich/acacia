@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tempfile::TempDir;
 
 const MINIMAL_GRAPH: &[u8] =
-    include_bytes!("../../../acacia-graph/tests/fixtures/minimal.acaciadata");
+    include_bytes!("../../../../acacia-graph/tests/fixtures/minimal.acaciadata");
 
 struct FakeCompiler {
     version: &'static str,

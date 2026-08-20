@@ -472,4 +472,5 @@ fn map_tileset_color_space(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/tileset_importer/mod.rs"]
 mod tests;
