@@ -1,3 +1,28 @@
+#[derive(Clone)]
+struct ReloadingGraphLoader {
+    graph: std::sync::Arc<std::sync::RwLock<AnimationGraph>>,
+}
+
+impl AssetLoader for ReloadingGraphLoader {
+    type Asset = AnimationGraph;
+
+    fn load(
+        &self,
+        _bytes: &[u8],
+        _ctx: &mut LoadContext,
+    ) -> Result<AnimationGraph, AssetError> {
+        Ok(self
+            .graph
+            .read()
+            .expect("reloading graph lock poisoned")
+            .clone())
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["acag-test"]
+    }
+}
+
 #[test]
 fn test_animation_evaluate_samples_loaded_clip_asset() {
     let mut app = App::new();
@@ -63,6 +88,113 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
     let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
     assert!(pose_output.local_transforms[0].translation.x > 0.0);
     assert_eq!(pose_output.local_transforms[1], skeleton.rest_pose[1]);
+}
+
+#[test]
+fn test_animation_evaluate_carries_sample_clip_cursor_across_graph_reload() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin3D);
+
+    let graph_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let make_graph = |cursor_offset| AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 1,
+        state_size: cursor_offset + 4,
+        state_metadata: vec![
+            crate::graph::node::StateDebugInfo {
+                node_name: "SampleClip_1".to_string(),
+                editor_position: [0.0, 0.0],
+                node_type: "SampleClip".to_string(),
+            },
+            crate::graph::node::StateDebugInfo {
+                node_name: "Output".to_string(),
+                editor_position: [0.0, 0.0],
+                node_type: "Output".to_string(),
+            },
+        ],
+    };
+    let initial_graph = make_graph(0);
+    let reloaded_graph = make_graph(4);
+    let loader_graph = std::sync::Arc::new(std::sync::RwLock::new(initial_graph.clone()));
+    let clip = make_translation_clip(clip_id, 4.0);
+    {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(ReloadingGraphLoader {
+            graph: std::sync::Arc::clone(&loader_graph),
+        });
+        add_test_graph_catalog(server, graph_id);
+        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        assert_eq!(clip_handle.state(), HandleState::Loaded);
+    }
+
+    let skeleton = make_test_skeleton(2);
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: loaded_handle(AssetId::new(), skeleton),
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(
+            graph_id,
+            initial_graph.state_size,
+            &initial_graph.parameter_layout,
+        ),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.25);
+    app.run_once();
+
+    let cursor_before_reload = {
+        let animator = app.world.get::<Animator3D>(entity).unwrap();
+        f32::from_le_bytes(animator.graph_instance.state[0..4].try_into().unwrap())
+    };
+    assert!(cursor_before_reload > 0.0);
+
+    *loader_graph.write().expect("reloading graph lock poisoned") = reloaded_graph;
+    app.world
+        .resource::<AssetServer>()
+        .perform_reload(graph_id, b"reloaded graph")
+        .expect("graph reload should succeed");
+    app.world
+        .resource_mut::<Time>()
+        .advance_seconds_before_schedule(0.25);
+    app.update();
+
+    let animator = app.world.get::<Animator3D>(entity).unwrap();
+    let cursor_after_reload =
+        f32::from_le_bytes(animator.graph_instance.state[4..8].try_into().unwrap());
+    assert!(
+        cursor_after_reload > cursor_before_reload,
+        "reloaded clip cursor should continue past {cursor_before_reload}, got {cursor_after_reload}"
+    );
 }
 
 #[test]

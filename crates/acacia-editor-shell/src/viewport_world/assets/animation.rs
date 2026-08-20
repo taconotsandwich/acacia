@@ -153,12 +153,14 @@ fn sync_animation_assets(
             if replace_asset_handle(&mut handle, id, graph.clone()) {
                 loaded += 1;
             }
+            let synced_graph = handle
+                .get()
+                .expect("replaced animation graph handle should be loaded");
             animator.set_graph_handle(handle);
             if affected.is_some() {
-                animator.graph_instance.state.clear();
-                animator.graph_instance.runtime.clear();
+                animator.reset_graph_state();
             }
-            animator.sync_to_graph(&graph);
+            animator.sync_to_graph(&synced_graph);
         }
         if affected.is_some() {
             if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {

@@ -1,12 +1,14 @@
 // Batch 5: ECS components
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
 use acacia_derive::Component;
 use acacia_loader::Handle;
 
 use crate::graph::eval::GraphInstance;
+use crate::graph::hot_reload::transfer_state;
 use crate::graph::node::AnimationGraph;
 use crate::graph::parameter::{AnimationParameters, ParameterLayout};
 use crate::montage::{Montage, MontageHandle, MontageInstance};
@@ -145,6 +147,8 @@ pub struct Animator3D {
     tag_tracker: ActiveTagTracker,
     #[node_component(skip, default = 1)]
     next_montage_id: u64,
+    #[node_component(skip, default = None)]
+    last_synced_graph: Option<Arc<AnimationGraph>>,
 }
 
 impl Animator3D {
@@ -160,6 +164,7 @@ impl Animator3D {
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
             next_montage_id: 1,
+            last_synced_graph: None,
         }
     }
 
@@ -176,6 +181,7 @@ impl Animator3D {
                 montage_instances: HashMap::new(),
                 tag_tracker: ActiveTagTracker::new(),
                 next_montage_id: 1,
+                last_synced_graph: None,
             };
         };
 
@@ -190,14 +196,26 @@ impl Animator3D {
             montage_instances: HashMap::new(),
             tag_tracker: ActiveTagTracker::new(),
             next_montage_id: 1,
+            last_synced_graph: None,
         }
     }
 
     pub fn set_graph_handle(&mut self, graph: Handle<AnimationGraph>) {
+        if self.graph_instance.graph_id() != graph.id() {
+            self.last_synced_graph = None;
+        }
         self.graph_instance.set_graph(graph);
     }
 
-    pub fn sync_to_graph(&mut self, graph: &AnimationGraph) {
+    /// Synchronize state storage and parameters with the loaded graph, carrying
+    /// equivalent node state across reloads of the same graph asset.
+    pub fn sync_to_graph(&mut self, graph: &Arc<AnimationGraph>) {
+        if let Some(previous) = self.last_synced_graph.take() {
+            if !Arc::ptr_eq(&previous, graph) {
+                self.graph_instance = transfer_state(&self.graph_instance, &previous, graph);
+            }
+        }
+        self.last_synced_graph = Some(Arc::clone(graph));
         self.graph_instance.ensure_state_size(graph.state_size);
         if self.parameter_layout != graph.parameter_layout {
             self.parameters = remap_parameters(
@@ -207,6 +225,14 @@ impl Animator3D {
             );
             self.parameter_layout = graph.parameter_layout.clone();
         }
+    }
+
+    /// Drop all runtime graph state so the next `sync_to_graph` starts from defaults
+    /// instead of carrying state across.
+    pub fn reset_graph_state(&mut self) {
+        self.graph_instance.state.clear();
+        self.graph_instance.runtime.clear();
+        self.last_synced_graph = None;
     }
 
     // --- Parameter shortcuts (delegate to AnimationParameters + layout) ------
@@ -543,7 +569,7 @@ mod tests {
         new_layout.int_names.insert("combo".into(), 0);
         new_layout.trigger_names.insert("jump".into(), 0);
 
-        let graph = AnimationGraph {
+        let graph = Arc::new(AnimationGraph {
             skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: new_layout.clone(),
@@ -551,7 +577,7 @@ mod tests {
             max_concurrent_poses: 1,
             state_size: 16,
             state_metadata: Vec::new(),
-        };
+        });
 
         animator.sync_to_graph(&graph);
 
