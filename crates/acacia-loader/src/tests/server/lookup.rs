@@ -379,7 +379,7 @@ fn catalog_entry_extension_of_a_fragmentless_key_is_the_source_extension() {
         catalog_entry_extension(&entry),
         Some("spriteatlas".to_string())
     );
-    assert!(!catalog_entry_has_fragment(&entry));
+    assert!(catalog_entry_fragment(&entry).is_none());
 }
 
 #[test]
@@ -387,5 +387,5 @@ fn catalog_entry_extension_prefers_a_fragment_extension() {
     let entry = catalog_entry_with_keys(&["project://assets/sprites/bodies.spriteatlas#page0.png"]);
 
     assert_eq!(catalog_entry_extension(&entry), Some("png".to_string()));
-    assert!(catalog_entry_has_fragment(&entry));
+    assert!(catalog_entry_fragment(&entry).is_some());
 }
