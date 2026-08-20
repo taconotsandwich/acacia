@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use crate::loader::LoadError;
 
 #[cfg(test)]
+#[path = "tests/api_sources/mod.rs"]
 mod tests;
 
 /// Every location `*.toml` API descriptors are read from, as

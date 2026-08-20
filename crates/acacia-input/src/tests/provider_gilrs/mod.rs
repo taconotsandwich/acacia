@@ -1,0 +1,79 @@
+use super::*;
+
+#[test]
+fn mapped_gilrs_controls_are_declared_with_matching_value_kinds() {
+    let device = DeviceInfo {
+        id: DeviceId(100),
+        device_type: "Gamepad",
+        name: "Gamepad".to_string(),
+        controls: gamepad_controls(),
+    };
+    let controls = device
+        .controls
+        .iter()
+        .map(|control| (control.name, control.binding_kind))
+        .collect::<std::collections::HashMap<_, _>>();
+
+    for button in [
+        gilrs::Button::South,
+        gilrs::Button::East,
+        gilrs::Button::North,
+        gilrs::Button::West,
+        gilrs::Button::LeftTrigger,
+        gilrs::Button::RightTrigger,
+        gilrs::Button::Select,
+        gilrs::Button::Start,
+        gilrs::Button::LeftThumb,
+        gilrs::Button::RightThumb,
+        gilrs::Button::DPadUp,
+        gilrs::Button::DPadDown,
+        gilrs::Button::DPadLeft,
+        gilrs::Button::DPadRight,
+        gilrs::Button::Mode,
+    ] {
+        let name = map_button(button).unwrap();
+        assert_eq!(controls.get(name), Some(&ControlBindingKind::Button));
+    }
+
+    for axis in [
+        gilrs::Axis::LeftStickX,
+        gilrs::Axis::LeftStickY,
+        gilrs::Axis::RightStickX,
+        gilrs::Axis::RightStickY,
+        gilrs::Axis::LeftZ,
+        gilrs::Axis::RightZ,
+        gilrs::Axis::DPadX,
+        gilrs::Axis::DPadY,
+    ] {
+        let name = map_axis(axis).unwrap();
+        assert_eq!(controls.get(name), Some(&ControlBindingKind::Axis));
+    }
+
+    crate::provider_conformance::assert_events_match_descriptors(
+        &[device],
+        &[
+            RawInputEvent {
+                device_id: DeviceId(100),
+                control_path: "Gamepad/South".to_string(),
+                value: ActionValue::Bool(true),
+            },
+            RawInputEvent {
+                device_id: DeviceId(100),
+                control_path: "Gamepad/LeftStickX".to_string(),
+                value: ActionValue::Axis(0.5),
+            },
+            RawInputEvent {
+                device_id: DeviceId(100),
+                control_path: "Gamepad/DpadX".to_string(),
+                value: ActionValue::Axis(1.0),
+            },
+        ],
+        None,
+    );
+}
+
+#[test]
+fn analog_triggers_do_not_emit_button_values_on_axis_controls() {
+    assert_eq!(map_button(gilrs::Button::LeftTrigger2), None);
+    assert_eq!(map_button(gilrs::Button::RightTrigger2), None);
+}

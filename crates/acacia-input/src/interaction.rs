@@ -631,4 +631,5 @@ impl Interaction for ThresholdInteraction {
 // ===========================================================================
 
 #[cfg(test)]
+#[path = "tests/interaction/mod.rs"]
 mod tests;

@@ -562,5 +562,5 @@ use control::resolve_composite;
 pub use control::resolve_control_value;
 
 #[cfg(test)]
-#[path = "mapping/tests.rs"]
+#[path = "tests/mapping/mod.rs"]
 mod tests;

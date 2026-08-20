@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::schema::*;
 
 #[cfg(test)]
+#[path = "tests/loader/mod.rs"]
 mod tests;
 
 pub const DEFAULT_NAMESPACE: &str = "Acacia.Engine";

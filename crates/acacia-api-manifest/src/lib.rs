@@ -91,4 +91,5 @@ impl Default for DescriptorManifest {
 }
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

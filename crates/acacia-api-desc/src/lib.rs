@@ -19,4 +19,5 @@ pub use field::*;
 pub use identity::*;
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

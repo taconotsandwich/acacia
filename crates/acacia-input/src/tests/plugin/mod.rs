@@ -1,0 +1,41 @@
+use crate::provider::DeviceInfo;
+
+include!("raw.rs");
+include!("schemes.rs");
+include!("actions.rs");
+
+pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
+    let detected_scheme = detect_scheme(events, &input.action_maps);
+    apply_detected_scheme(detected_scheme, input);
+}
+
+#[test]
+fn input_poll_drains_pending_providers_without_replacing_existing_ones() {
+    let mut app = App::new();
+    let mut input = InputResource::new();
+    input.add_provider(Box::new(MockProvider::with_devices(vec![DeviceInfo {
+        id: DeviceId(50),
+        device_type: "Gamepad",
+        name: "Pad".to_string(),
+        controls: Vec::new(),
+    }])));
+    app.add_resource(input);
+    app.add_resource(PendingInputProviders(vec![Box::new(
+        MockProvider::with_keyboard_and_mouse(),
+    )]));
+    app.add_system(Phase::EarlyUpdate, input_poll);
+
+    app.update();
+
+    let input = app.world.resource::<InputResource>();
+    let device_types = input
+        .providers
+        .devices()
+        .iter()
+        .map(|device| device.device_type)
+        .collect::<Vec<_>>();
+    assert!(device_types.contains(&"Gamepad"));
+    assert!(device_types.contains(&"Keyboard"));
+    assert!(device_types.contains(&"Mouse"));
+    assert!(app.world.resource::<PendingInputProviders>().0.is_empty());
+}

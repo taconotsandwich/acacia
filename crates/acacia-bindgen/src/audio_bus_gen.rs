@@ -428,4 +428,5 @@ fn escape_xml(value: &str) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/audio_bus_gen/mod.rs"]
 mod tests;

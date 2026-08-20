@@ -391,4 +391,5 @@ pub enum ProcessorParseError {
 }
 
 #[cfg(test)]
+#[path = "tests/processor/mod.rs"]
 mod tests;

@@ -270,4 +270,5 @@ impl InputProvider for MockProvider {
 }
 
 #[cfg(test)]
+#[path = "tests/provider/mod.rs"]
 mod tests;
