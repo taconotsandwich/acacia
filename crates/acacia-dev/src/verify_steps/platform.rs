@@ -11,6 +11,12 @@ pub(crate) fn host_gpu_adapter_class() -> &'static str {
     "hardware"
 }
 
+// A GPU gate is a step whose evidence demands an adapter. The gpu catalogs also
+// list the build prerequisites their gates consume, and those are not gates.
+pub(crate) fn is_gpu_gate(step: &Step) -> bool {
+    step.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
+}
+
 pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
@@ -23,6 +29,11 @@ pub(crate) fn gpu_steps() -> Vec<Step> {
 pub(crate) fn gpu_software_steps() -> Vec<Step> {
     let mut steps = gpu_steps();
     for step in &mut steps {
+        // The catalog also carries the build prerequisites its gates require;
+        // those run no test and pin no adapter.
+        if !is_gpu_gate(step) {
+            continue;
+        }
         let adapter = step
             .env
             .iter_mut()
@@ -133,6 +144,9 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
 
 pub(crate) fn gpu_shell_steps() -> Vec<Step> {
     vec![
+        // `gpu.host-viewport-model` runs the whole acacia-editor-host lib, which
+        // includes tests that drive an import worker, so this tier builds one.
+        import_fixture_worker_step(),
         required_libtest_step(
         "gpu.shell-viewport-model",
         "shell viewport model tests",
@@ -184,6 +198,8 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "test",
                 "-p",
                 "acacia-editor-host",
+                "--features",
+                "import-worker-fixtures",
                 "--lib",
                 "--",
             ],
@@ -210,6 +226,8 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
             )],
         )
         .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_timeout(Duration::from_secs(600))
         .no_cache(),
         required_libtest_step(
