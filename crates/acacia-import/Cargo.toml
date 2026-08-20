@@ -191,6 +191,7 @@ acacia-post = ["acacia-rendering"]
 acacia-rendering = [
     "acacia-core",
     "dep:acacia-image",
+    "dep:acacia-shader",
     "dep:image",
     "acacia-import-support/texture",
 ]
