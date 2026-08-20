@@ -55,8 +55,8 @@ impl ProjectImportWriteFence {
     pub(super) fn acquire(project_root: &Path) -> Result<Self, AssetRegistryError> {
         let layout = StoreLayout::resolve(project_root)?;
         layout.create_root()?;
-        let process_gate = gate_for_root(&layout.root).write();
         let lock_path = layout.lock();
+        let process_gate = gate_for_root(&layout.root).write(&lock_path)?;
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {
             Ok(()) => {}
@@ -166,7 +166,7 @@ impl ProjectImportWriteFence {
 
 impl ProjectImportFenceGuard {
     pub(super) fn acquire_shared(layout: &StoreLayout) -> Result<Option<Self>, AssetRegistryError> {
-        let process_gate = gate_for_root(&layout.root).read();
+        let process_gate = gate_for_root(&layout.root).read(&layout.lock())?;
         if optional_metadata(&layout.root)?.is_none() {
             return Ok(None);
         }
@@ -206,7 +206,7 @@ impl ProjectImportFenceGuard {
     }
 
     pub(super) fn acquire_writer(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
-        let process_gate = gate_for_root(&layout.root).write();
+        let process_gate = gate_for_root(&layout.root).write(&layout.lock())?;
         let lock_path = layout.lock();
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {

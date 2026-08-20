@@ -1,7 +1,7 @@
 use std::fs::OpenOptions;
 use std::process::{Command, Output};
-use std::sync::{Arc, Barrier};
 use std::sync::mpsc::{self, TryRecvError};
+use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
@@ -82,6 +82,52 @@ fn ordinary_writers_on_different_threads_queue_within_the_process() {
         let asset_path = format!("assets/concurrent-{writer_index}.bin");
         assert!(store.registry().lookup_by_path(&asset_path).is_some());
     }
+}
+
+#[test]
+fn ordinary_writer_is_not_reentrant_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    let first = ProjectImportStore::begin_write(project.path()).expect("first writer");
+
+    assert!(matches!(
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(first);
+}
+
+#[test]
+fn reader_is_not_reentrant_with_writer_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    let writer = ProjectImportStore::begin_write(project.path()).expect("writer");
+
+    assert!(matches!(
+        ProjectImportStore::open(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(writer);
+}
+
+#[test]
+fn writer_is_not_reentrant_with_reader_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    ProjectImportStore::begin_write(project.path())
+        .expect("seed writer")
+        .commit()
+        .expect("seed generation");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let reader = ProjectImportFenceGuard::acquire_shared(&layout)
+        .expect("reader lease")
+        .expect("populated store");
+
+    assert!(matches!(
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(reader);
 }
 
 #[test]

@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
+use std::thread::ThreadId;
+
+use crate::AssetRegistryError;
 
 static GATES: OnceLock<Mutex<HashMap<PathBuf, Arc<GateState>>>> = OnceLock::new();
 
@@ -11,8 +14,8 @@ pub(super) struct GateState {
 
 #[derive(Default)]
 struct Counts {
-    readers: usize,
-    writer: bool,
+    readers: HashMap<ThreadId, usize>,
+    writer: Option<ThreadId>,
     #[cfg(test)]
     waiting_readers: usize,
     #[cfg(test)]
@@ -21,10 +24,12 @@ struct Counts {
 
 pub(super) struct GateReadGuard {
     gate: Arc<GateState>,
+    owner: ThreadId,
 }
 
 pub(super) struct GateWriteGuard {
     gate: Arc<GateState>,
+    owner: ThreadId,
 }
 
 pub(super) fn gate_for_root(root: &Path) -> Arc<GateState> {
@@ -47,15 +52,31 @@ impl GateState {
         }
     }
 
-    pub(super) fn read(self: &Arc<Self>) -> GateReadGuard {
+    pub(super) fn read(
+        self: &Arc<Self>,
+        lock_path: &Path,
+    ) -> Result<GateReadGuard, AssetRegistryError> {
+        let current = std::thread::current().id();
         let mut counts = self.lock_counts();
-        if counts.writer {
+        if counts.writer == Some(current) {
+            return Err(AssetRegistryError::ImportWriteFenceBusy {
+                path: lock_path.to_path_buf(),
+            });
+        }
+        if let Some(depth) = counts.readers.get_mut(&current) {
+            *depth += 1;
+            return Ok(GateReadGuard {
+                gate: Arc::clone(self),
+                owner: current,
+            });
+        }
+        if counts.writer.is_some() {
             #[cfg(test)]
             {
                 counts.waiting_readers += 1;
                 self.changed.notify_all();
             }
-            while counts.writer {
+            while counts.writer.is_some() {
                 counts = self.wait(counts);
             }
             #[cfg(test)]
@@ -63,21 +84,31 @@ impl GateState {
                 counts.waiting_readers -= 1;
             }
         }
-        counts.readers += 1;
-        GateReadGuard {
+        counts.readers.insert(current, 1);
+        Ok(GateReadGuard {
             gate: Arc::clone(self),
-        }
+            owner: current,
+        })
     }
 
-    pub(super) fn write(self: &Arc<Self>) -> GateWriteGuard {
+    pub(super) fn write(
+        self: &Arc<Self>,
+        lock_path: &Path,
+    ) -> Result<GateWriteGuard, AssetRegistryError> {
+        let current = std::thread::current().id();
         let mut counts = self.lock_counts();
-        if counts.writer || counts.readers > 0 {
+        if counts.writer == Some(current) || counts.readers.contains_key(&current) {
+            return Err(AssetRegistryError::ImportWriteFenceBusy {
+                path: lock_path.to_path_buf(),
+            });
+        }
+        if counts.writer.is_some() || !counts.readers.is_empty() {
             #[cfg(test)]
             {
                 counts.waiting_writers += 1;
                 self.changed.notify_all();
             }
-            while counts.writer || counts.readers > 0 {
+            while counts.writer.is_some() || !counts.readers.is_empty() {
                 counts = self.wait(counts);
             }
             #[cfg(test)]
@@ -85,10 +116,11 @@ impl GateState {
                 counts.waiting_writers -= 1;
             }
         }
-        counts.writer = true;
-        GateWriteGuard {
+        counts.writer = Some(current);
+        Ok(GateWriteGuard {
             gate: Arc::clone(self),
-        }
+            owner: current,
+        })
     }
 
     fn lock_counts(&self) -> MutexGuard<'_, Counts> {
@@ -107,7 +139,17 @@ impl GateState {
 impl Drop for GateReadGuard {
     fn drop(&mut self) {
         let mut counts = self.gate.lock_counts();
-        counts.readers -= 1;
+        let remove = {
+            let depth = counts
+                .readers
+                .get_mut(&self.owner)
+                .expect("gate reader guard owner is registered");
+            *depth -= 1;
+            *depth == 0
+        };
+        if remove {
+            counts.readers.remove(&self.owner);
+        }
         self.gate.changed.notify_all();
     }
 }
@@ -115,7 +157,8 @@ impl Drop for GateReadGuard {
 impl Drop for GateWriteGuard {
     fn drop(&mut self) {
         let mut counts = self.gate.lock_counts();
-        counts.writer = false;
+        debug_assert_eq!(counts.writer, Some(self.owner));
+        counts.writer = None;
         self.gate.changed.notify_all();
     }
 }
