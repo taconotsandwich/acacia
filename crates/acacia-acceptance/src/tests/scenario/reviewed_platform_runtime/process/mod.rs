@@ -1,4 +1,3 @@
-
 use acacia_validation::EvidenceDigest;
 
 use super::*;

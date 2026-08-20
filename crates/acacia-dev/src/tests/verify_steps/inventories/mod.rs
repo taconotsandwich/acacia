@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn sections(source: &str) -> Result<Vec<Section>, String> {

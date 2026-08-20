@@ -1,4 +1,3 @@
-
 use super::{asset_drag_id, asset_drag_payload, classify_world_asset_drop, WorldAssetDrop};
 use acacia_editor::state::AssetEntry;
 

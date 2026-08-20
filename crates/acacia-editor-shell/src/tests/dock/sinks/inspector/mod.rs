@@ -1,4 +1,3 @@
-
 #[test]
 fn color_merge_subsystem_is_split_from_inspector_root() {
     let root_src = include_str!("../../../../dock/sinks/inspector.rs");

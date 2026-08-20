@@ -165,7 +165,6 @@ pub use acacia_scripting_core::ScriptTypeId;
 // seam is what makes the lookup work.
 pub use acacia_scripting_core::time::TimeResource;
 
-
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

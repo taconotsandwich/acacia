@@ -1,4 +1,3 @@
-
 use super::{
     captured_output, qualify_acceptance_artifact, require_exact_marker, require_matching_outcomes,
     AcceptanceArtifact, EvidenceArtifact, Path,

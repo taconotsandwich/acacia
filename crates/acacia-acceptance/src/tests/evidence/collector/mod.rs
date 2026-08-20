@@ -1,4 +1,3 @@
-
 use cucumber::{
     event::{Scenario as ScenarioEvent, Source, Step as StepEvent},
     gherkin::{LineCol, Scenario, Span, Step, StepType},

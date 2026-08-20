@@ -1,4 +1,3 @@
-
 use super::require_passed_statuses;
 
 #[test]

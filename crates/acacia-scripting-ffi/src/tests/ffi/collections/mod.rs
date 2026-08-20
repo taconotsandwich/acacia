@@ -93,9 +93,7 @@ fn collections_ffi_rejects_invalid_geometry_before_deref() {
 
         let points = [Vec3::new(0.0, f32::NAN, 0.0)];
         let values_in = [1u64];
-        assert!(
-            acacia_collections_kd_tree_build(points.as_ptr(), values_in.as_ptr(), 1).is_null()
-        );
+        assert!(acacia_collections_kd_tree_build(points.as_ptr(), values_in.as_ptr(), 1).is_null());
 
         let mut nearest = FfiNearestResult {
             value: 0,
@@ -113,9 +111,7 @@ fn collections_ffi_rejects_invalid_geometry_before_deref() {
         );
 
         let aabbs = [invalid_aabb];
-        assert!(
-            acacia_collections_bvh_tree_build(aabbs.as_ptr(), values_in.as_ptr(), 1).is_null()
-        );
+        assert!(acacia_collections_bvh_tree_build(aabbs.as_ptr(), values_in.as_ptr(), 1).is_null());
 
         let mut bvh_handle = FfiBvhHandle {
             index: 0,

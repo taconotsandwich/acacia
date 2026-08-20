@@ -173,8 +173,7 @@ fn test_single_keyframe() {
     let v = vec_curve.sample(999.0);
     assert!((v - Vec3::ONE).length() < 1e-6);
 
-    let quat_curve =
-        AnimationCurve::new(vec![kf(0.0, Quat::IDENTITY)], InterpolationMode::Step);
+    let quat_curve = AnimationCurve::new(vec![kf(0.0, Quat::IDENTITY)], InterpolationMode::Step);
     let q = quat_curve.sample(5.0);
     assert!(q.dot(Quat::IDENTITY).abs() > 0.999);
 }

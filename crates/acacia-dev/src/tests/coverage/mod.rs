@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn cargo_target_dir_env(command: &Command) -> Option<PathBuf> {

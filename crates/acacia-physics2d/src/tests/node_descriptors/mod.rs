@@ -28,8 +28,7 @@ restitution = 0.4
 friction_combine = "Maximum"
 restitution_combine = "Multiply"
 "#;
-    let value: acacia_binary::Value =
-        toml::from_str(toml_src).expect("parse ColliderProps2D TOML");
+    let value: acacia_binary::Value = toml::from_str(toml_src).expect("parse ColliderProps2D TOML");
 
     let descriptor = registry
         .get_by_name("ColliderProps2D")

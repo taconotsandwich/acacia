@@ -10,8 +10,7 @@ fn analyze_request(source: &Path, asset_root: &Path) -> ImportAnalyzeRequest {
         source_key.clone(),
         source.to_string_lossy(),
         asset_root.to_string_lossy(),
-        acacia_model_import::model_import_settings_schema(model_import_capabilities())
-            .defaults(),
+        acacia_model_import::model_import_settings_schema(model_import_capabilities()).defaults(),
         acacia_asset::ImportTarget::default(),
         [(source_key, asset_id)].into_iter().collect(),
     )

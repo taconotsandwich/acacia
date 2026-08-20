@@ -80,9 +80,7 @@ fn spawn_creates_entities() {
     let before = world.alive_count();
 
     let result = reg.execute_with_world("spawn-empty 3", Some(&mut world));
-    assert!(
-        matches!(result, CommandResult::Ok(Some(ref msg)) if msg.contains("Spawned 3 empty"))
-    );
+    assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg.contains("Spawned 3 empty")));
     assert_eq!(world.alive_count(), before + 3);
 }
 

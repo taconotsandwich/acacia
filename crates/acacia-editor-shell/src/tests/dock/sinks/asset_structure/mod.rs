@@ -1,4 +1,3 @@
-
 #[test]
 fn asset_kind_builders_are_split_from_asset_structure_root() {
     let root_src = include_str!("../../../../dock/sinks/asset_structure.rs");

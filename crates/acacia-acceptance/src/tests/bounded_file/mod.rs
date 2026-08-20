@@ -1,4 +1,3 @@
-
 use std::{
     fs::{self, OpenOptions},
     io::Write as _,

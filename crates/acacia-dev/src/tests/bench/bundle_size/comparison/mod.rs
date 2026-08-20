@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn write_reports(directory: &Path, total: u64, file: u64, crate_bytes: u64) {

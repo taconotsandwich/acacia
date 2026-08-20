@@ -1,4 +1,3 @@
-
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
     SamplerBindingType, ShaderStage, ShaderStages,

@@ -1,9 +1,9 @@
 #[test]
 fn conversion_domains_are_split_by_engine_package() {
-        let facade = include_str!("../../conversions.rs");
+    let facade = include_str!("../../conversions.rs");
     let facade_exports = facade.split("#[cfg(test)]").next().unwrap();
-        let input = include_str!("../../conversions/input.rs");
-        let animation = include_str!("../../conversions/animation.rs");
+    let input = include_str!("../../conversions/input.rs");
+    let animation = include_str!("../../conversions/animation.rs");
 
     for module in ["mod input;", "mod animation;"] {
         assert!(

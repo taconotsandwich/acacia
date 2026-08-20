@@ -19,8 +19,7 @@ fn morph_output_preserves_canonical_tangent_stream() {
         lods: Vec::new(),
     };
 
-    let bytes =
-        build_morphed_vertex_bytes(&mesh, &[[0.0, 0.0, 0.0]], &[[0.0, 0.0, 1.0]]).unwrap();
+    let bytes = build_morphed_vertex_bytes(&mesh, &[[0.0, 0.0, 0.0]], &[[0.0, 0.0, 1.0]]).unwrap();
 
     assert_eq!(bytes.len(), 64);
     assert_eq!(read_f32(&bytes, 32), 0.25);
@@ -46,8 +45,7 @@ fn position_normal_morph_output_uses_canonical_stride() {
         lods: Vec::new(),
     };
 
-    let bytes =
-        build_morphed_vertex_bytes(&mesh, &[[2.0, -1.0, 0.5]], &[[0.0, 0.0, 1.0]]).unwrap();
+    let bytes = build_morphed_vertex_bytes(&mesh, &[[2.0, -1.0, 0.5]], &[[0.0, 0.0, 1.0]]).unwrap();
 
     assert_eq!(bytes.len(), 64);
     assert_eq!(read_f32(&bytes, 0), 3.0);

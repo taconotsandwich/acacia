@@ -1,4 +1,3 @@
-
 use super::{lock_busy_message, lock_path, VerifyRunLock, LOCK_FILE_NAME};
 use std::{
     path::{Path, PathBuf},

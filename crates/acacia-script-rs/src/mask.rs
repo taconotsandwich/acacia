@@ -97,7 +97,6 @@ pub fn combine(bits: impl IntoIterator<Item = u8>) -> CallbackMask {
     CallbackMask(bits.into_iter().fold(0, |acc, bit| acc | bit))
 }
 
-
 #[cfg(test)]
 #[path = "tests/mask/mod.rs"]
 mod tests;

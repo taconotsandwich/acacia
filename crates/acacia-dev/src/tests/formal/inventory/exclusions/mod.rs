@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn row(package: &'static str, rationale: &'static str) -> ExclusionRow {

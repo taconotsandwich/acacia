@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn strings<const N: usize>(args: [&str; N]) -> Vec<String> {

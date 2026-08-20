@@ -1,4 +1,3 @@
-
 use super::*;
 
 /// Helper: create a Duration from microseconds.

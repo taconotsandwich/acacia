@@ -128,8 +128,7 @@ impl McpWorldDriver {
         });
         let response = handle_message(&mut self.proxy, &request.to_string())
             .ok_or_else(|| "MCP request returned no response".to_string())?;
-        let response =
-            serde_json::from_str::<Value>(&response).map_err(|err| err.to_string())?;
+        let response = serde_json::from_str::<Value>(&response).map_err(|err| err.to_string())?;
         let result = &response["result"];
         if result["isError"].as_bool() == Some(true) {
             return Err(result["content"][0]["text"]
@@ -193,8 +192,7 @@ impl WorldAuthoringDriver for McpWorldDriver {
     }
 
     fn node(&mut self, node_id: &str) -> Result<ObservedNode, Self::Error> {
-        let node =
-            self.dispatch(api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": node_id }))?;
+        let node = self.dispatch(api::WORLD_WORLD_NODES_GET_NODE, json!({ "node": node_id }))?;
         Ok(ObservedNode {
             id: required_string(&node, "node")?,
             name: required_string(&node, "name")?,

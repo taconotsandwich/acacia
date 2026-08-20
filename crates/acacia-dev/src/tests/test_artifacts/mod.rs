@@ -1,4 +1,3 @@
-
 use super::*;
 
 const FIXTURE_LIBTEST: CargoArtifactSelector<'static> = CargoArtifactSelector {

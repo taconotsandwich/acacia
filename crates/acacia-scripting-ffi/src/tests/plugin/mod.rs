@@ -89,12 +89,12 @@ fn plugin_registers_clone_safe_pending_script_storage() {
 
 #[test]
 fn plugin_schedule_wiring_is_split_from_resource_registration() {
-        let plugin_src = include_str!("../../plugin.rs");
+    let plugin_src = include_str!("../../plugin.rs");
     let plugin_prefix = plugin_src
         .split("#[cfg(test)]")
         .next()
         .expect("plugin source prefix");
-        let schedule_src = include_str!("../../plugin/schedule.rs");
+    let schedule_src = include_str!("../../plugin/schedule.rs");
 
     assert!(
         plugin_prefix.contains("mod schedule;"),

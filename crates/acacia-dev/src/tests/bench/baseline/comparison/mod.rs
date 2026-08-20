@@ -1,4 +1,3 @@
-
 use std::collections::BTreeMap;
 
 use super::super::{write_baseline, BaselineFile, BASELINE_SCHEMA_VERSION};

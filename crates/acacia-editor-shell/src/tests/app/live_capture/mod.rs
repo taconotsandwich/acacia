@@ -1,4 +1,3 @@
-
 use super::capture_size;
 
 #[test]

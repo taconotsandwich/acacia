@@ -70,7 +70,6 @@ pub trait OnDestroy {
     fn on_destroy(&mut self, cx: &mut ScriptCtx);
 }
 
-
 #[cfg(test)]
 #[path = "tests/callbacks/mod.rs"]
 mod tests;

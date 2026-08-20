@@ -1,4 +1,3 @@
-
 use acacia_rhi::{table::Table, ObjectKind, SurfaceFrameHandle};
 
 #[test]

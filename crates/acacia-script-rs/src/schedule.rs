@@ -94,7 +94,6 @@ pub const fn declared_script_late_update_key(type_id: u64) -> ScheduleNodeKey {
     ScheduleNodeKey::new(NATIVE_SCRIPT_DECLARED_LATE_NAMESPACE, type_id)
 }
 
-
 #[cfg(test)]
 #[path = "tests/schedule/mod.rs"]
 mod tests;

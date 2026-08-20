@@ -1,4 +1,3 @@
-
 use super::*;
 use crate::dock::model::{DockNode, Orientation};
 use crate::dock::registry;

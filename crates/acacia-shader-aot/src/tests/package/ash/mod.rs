@@ -1,4 +1,3 @@
-
 use acacia_rhi::{ArtifactFormatId, BackendId, ShaderStage};
 use acacia_shader::{ShaderLibrary, ShaderVariantSet};
 

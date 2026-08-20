@@ -77,8 +77,7 @@ fn successful_probe_runs_in_optional_and_required_modes() {
 
 #[test]
 fn evidence_lines_include_outcome_and_identity() {
-    let failure =
-        GpuProbeFailure::new(GpuProbeFailureClass::DeviceRequestFailed, "device denied");
+    let failure = GpuProbeFailure::new(GpuProbeFailureClass::DeviceRequestFailed, "device denied");
     let line = failure.evidence_line();
     assert!(line.contains("outcome=unavailable"));
     assert!(line.contains("class=device-request-failed"));

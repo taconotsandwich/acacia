@@ -1,4 +1,3 @@
-
 use super::*;
 
 fn parse(source: &str, features: &[&str]) -> Result<Option<FeaturePredicate>, String> {

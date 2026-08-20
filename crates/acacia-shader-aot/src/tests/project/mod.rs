@@ -1,4 +1,3 @@
-
 use super::*;
 
 const VALID_WGSL: &str = r#"@fragment

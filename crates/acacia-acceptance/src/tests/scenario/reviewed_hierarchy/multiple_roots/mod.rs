@@ -1,4 +1,3 @@
-
 use super::super::contract::{HierarchyCallbackObservation, UiDiagnosticProjection};
 use super::*;
 

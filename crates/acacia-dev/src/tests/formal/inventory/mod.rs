@@ -1,4 +1,3 @@
-
 use acacia_validation::{CompletenessFinding, CompletenessRatchet, CompletenessSubject};
 
 use super::*;

@@ -1,7 +1,8 @@
 use super::*;
 use acacia_core::AssetId;
 
-const WEBM: &[u8] = include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] =
+    include_bytes!("../../../../acacia-video/src/decode/fixtures/tiny_av1_opus.webm");
 
 fn make_temp_dir(tag: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("acacia-video-import-{tag}-{}", AssetId::new()));

@@ -1,4 +1,3 @@
-
 use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderEntryPointId,
     ShaderStage,

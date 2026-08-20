@@ -82,9 +82,7 @@ fn set_wrong_arity() {
 fn get_unknown_var() {
     let mut reg = CommandRegistry::new();
     let result = reg.execute("get nonexistent");
-    assert!(
-        matches!(result, CommandResult::Error(ref msg) if msg.contains("unknown variable"))
-    );
+    assert!(matches!(result, CommandResult::Error(ref msg) if msg.contains("unknown variable")));
 }
 
 #[test]
@@ -137,9 +135,7 @@ fn command_panic_caught_and_registry_remains_usable() {
     });
 
     let result = reg.execute("boom");
-    assert!(
-        matches!(result, CommandResult::Error(ref msg) if msg == "command 'boom' panicked")
-    );
+    assert!(matches!(result, CommandResult::Error(ref msg) if msg == "command 'boom' panicked"));
 
     let result = reg.execute("ping");
     assert!(matches!(result, CommandResult::Ok(Some(ref msg)) if msg == "pong"));

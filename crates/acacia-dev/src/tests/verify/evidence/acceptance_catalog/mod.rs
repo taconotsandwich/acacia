@@ -1,4 +1,3 @@
-
 use acacia_acceptance::COMPLETE_ACCEPTANCE_CATALOG_MARKER;
 
 use super::require_exact_catalog_marker;

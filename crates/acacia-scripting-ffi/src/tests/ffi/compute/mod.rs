@@ -41,9 +41,8 @@ fn setup_world() -> World {
 fn compute_shader_uniform_setters_reject_non_finite_values() {
     let name = b"value";
 
-    let status = unsafe {
-        acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN)
-    };
+    let status =
+        unsafe { acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN) };
     assert_eq!(status, StatusCode::InvalidArgument);
 
     let status = unsafe {
@@ -65,8 +64,7 @@ fn readback_ffi_requires_gpu_resources() {
     let mut world = setup_world();
     let _guard = WorldPtrTestGuard::new(&mut world);
     let mut buffer_handle = 0_u64;
-    let status =
-        unsafe { acacia_compute_buffer_create(4, 1, 2, &mut buffer_handle as *mut u64) };
+    let status = unsafe { acacia_compute_buffer_create(4, 1, 2, &mut buffer_handle as *mut u64) };
     assert_eq!(status, StatusCode::Ok);
 
     let source = [9_u8, 8, 7, 6];
@@ -76,9 +74,8 @@ fn readback_ffi_requires_gpu_resources() {
     assert_eq!(status, StatusCode::Ok);
 
     let mut readback_handle = 0_u64;
-    let status = unsafe {
-        acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64)
-    };
+    let status =
+        unsafe { acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64) };
     assert_eq!(status, StatusCode::InternalError);
     assert_eq!(readback_handle, 0);
 }
@@ -94,8 +91,7 @@ fn readback_ffi_rejects_invalid_arguments() {
     assert_eq!(status, StatusCode::InvalidArgument);
 
     let mut readback_handle = 0_u64;
-    let status =
-        unsafe { acacia_readback_request_buffer(123, &mut readback_handle as *mut u64) };
+    let status = unsafe { acacia_readback_request_buffer(123, &mut readback_handle as *mut u64) };
     assert_eq!(status, StatusCode::InvalidArgument);
 
     let status = unsafe { acacia_readback_poll(123, std::ptr::null_mut()) };

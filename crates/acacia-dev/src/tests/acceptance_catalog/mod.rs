@@ -1,4 +1,3 @@
-
 use super::{require_exact_paths, ACCEPTANCE_CATALOG_PATHS};
 
 #[test]

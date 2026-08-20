@@ -1,4 +1,3 @@
-
 use super::*;
 
 const LINK_FAILURE: &str = "\

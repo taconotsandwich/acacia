@@ -176,9 +176,8 @@ fn decoder_rejects_texture_keys_with_the_same_canonical_form() {
             ),
         ]),
     );
-    let error =
-        decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
-            .unwrap_err();
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
 
     assert!(error.to_string().contains("normalize to the same key"));
 }
@@ -197,9 +196,8 @@ fn unsupported_animation_settings_are_rejected_without_force_disabling() {
         "import_animations".to_string(),
         ImporterSettingValue::Boolean(true),
     );
-    let error =
-        decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
-            .unwrap_err();
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
     assert!(error.to_string().contains("does not support animation"));
 }
 
@@ -217,8 +215,7 @@ fn lod_cardinality_is_a_semantic_error() {
             ("screen_thresholds", floats(&[0.4])),
         ]),
     );
-    let error =
-        decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
-            .unwrap_err();
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
     assert!(error.to_string().contains("identical lengths"));
 }

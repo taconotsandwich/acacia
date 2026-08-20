@@ -1,4 +1,3 @@
-
 use super::*;
 
 type CacheMutation = fn(&mut CacheRepositoryProjection);

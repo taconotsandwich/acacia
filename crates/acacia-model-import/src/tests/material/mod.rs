@@ -1,7 +1,5 @@
 use super::*;
-use crate::document::{
-    MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler,
-};
+use crate::document::{MaterialExt, MaterialSamplers, SamplerFilter, SamplerWrap, TextureSampler};
 
 /// Decode a compiled material artifact the way every loader does. A
 /// material the importer wrote as source text fails here, as it fails in
@@ -110,8 +108,7 @@ fn writes_extensions_only_when_set_and_samplers_inline() {
         },
     };
 
-    let rendered =
-        write_material(&material, &[Some(texture_id)]).expect("the material renders");
+    let rendered = write_material(&material, &[Some(texture_id)]).expect("the material renders");
     assert_eq!(rendered.type_name, "acacia.material.pbrmaterial");
     assert_eq!(rendered.extension, "acaciadata");
     assert_eq!(rendered.dependencies, vec![texture_id]);

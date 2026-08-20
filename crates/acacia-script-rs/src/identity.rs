@@ -144,7 +144,6 @@ impl std::fmt::Display for ScriptNameError {
 
 impl std::error::Error for ScriptNameError {}
 
-
 #[cfg(test)]
 #[path = "tests/identity/mod.rs"]
 mod tests;

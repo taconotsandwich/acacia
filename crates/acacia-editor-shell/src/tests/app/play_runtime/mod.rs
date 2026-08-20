@@ -1,4 +1,3 @@
-
 use super::*;
 
 /// The two enter-play refusals the shell can recover from must be told apart

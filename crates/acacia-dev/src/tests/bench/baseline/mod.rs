@@ -1,4 +1,3 @@
-
 use super::aggregation::aggregate_measurements;
 use super::comparison::{
     confidence_interval_half_width_percentage, delta_percentage, exceeds_threshold,

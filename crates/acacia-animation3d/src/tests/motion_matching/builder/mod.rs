@@ -68,8 +68,6 @@ fn test_build_database_samples_clips() {
     assert_eq!(db.trajectory_features.len(), 2);
     assert_eq!(db.clip_indices, vec![0, 0]);
     assert_eq!(db.clip_times, vec![0.0, 0.5]);
-    assert!(
-        db.pose_features[1].joint_positions[0].x > db.pose_features[0].joint_positions[0].x
-    );
+    assert!(db.pose_features[1].joint_positions[0].x > db.pose_features[0].joint_positions[0].x);
     assert!(db.pose_features[1].joint_velocities[0].x > 0.0);
 }

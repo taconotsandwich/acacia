@@ -1,4 +1,3 @@
-
 use super::*;
 use declarations::validate_declarations;
 
