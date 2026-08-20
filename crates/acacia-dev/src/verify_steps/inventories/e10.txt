@@ -857,6 +857,7 @@ breadth.e10.acacia-image	acacia-image	lib		tests::integration_load_through_serve
 breadth.e10.acacia-image	acacia-image	lib		tests::physical_extent_block_aligns_compressed_mips
 breadth.e10.acacia-import	acacia-import	bin:acacia-import-worker		
 breadth.e10.acacia-import	acacia-import	doc-tests:acacia_import		
+breadth.e10.acacia-import	acacia-import	lib		acaciadata_graph::tests::authored_animation_graph_imports_as_a_loadable_runtime_graph
 breadth.e10.acacia-import	acacia-import	lib		acaciadata_graph::tests::compiler_cannot_publish_graph_as_a_runtime_type
 breadth.e10.acacia-import	acacia-import	lib		acaciadata_graph::tests::failed_recompile_preserves_the_exact_last_good_primary_artifact
 breadth.e10.acacia-import	acacia-import	lib		acaciadata_graph::tests::graph_action_variant_includes_selected_domain_compiler_version
@@ -1171,6 +1172,8 @@ breadth.e10.acacia-import	acacia-import	lib		video_importer::tests::import_rejec
 breadth.e10.acacia-import	acacia-import	lib		video_importer::tests::metadata_claims_compressed_video_containers
 breadth.e10.acacia-import	acacia-import	lib		watcher::tests::watcher_detects_file_create
 breadth.e10.acacia-import	acacia-import	lib		watcher::tests::watcher_detects_file_modify
+breadth.e10.acacia-import	acacia-import	lib		worker::builtins::packages::tests::omits_animation_graph_compiler_when_animation_is_disabled
+breadth.e10.acacia-import	acacia-import	lib		worker::builtins::packages::tests::registers_animation_graph_compiler_when_graph_and_animation_are_enabled
 breadth.e10.acacia-import	acacia-import	lib		worker::capabilities::tests::capability_validation_covers_behavior_only_packages
 breadth.e10.acacia-import	acacia-import	lib		worker::capabilities::tests::capability_validation_permits_only_explicit_fixture_packages
 breadth.e10.acacia-import	acacia-import	lib		worker::capabilities::tests::capability_validation_rejects_unknown_engine_packages
