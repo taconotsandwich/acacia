@@ -20,7 +20,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_down(
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Mouse/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.mouse.is_down(id)),
             None => FfiBool::FALSE,
         }
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_held(
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Mouse/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.mouse.is_held(id)),
             None => FfiBool::FALSE,
         }
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn acacia_input_mouse_is_up(
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Mouse/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.mouse.is_up(id)),
             None => FfiBool::FALSE,
         }

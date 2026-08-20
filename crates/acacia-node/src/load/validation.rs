@@ -129,7 +129,10 @@ fn prepare_reference_tables(
             }
         })?;
         let table = crate::reference_persistence::sweep_unreachable_node_references(
-            node, field_map, registry, table,
+            node,
+            &field_map,
+            registry,
+            table,
         )
         .map_err(|message| NodeError::ReferenceTable {
             node: node.id,

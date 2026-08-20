@@ -340,9 +340,7 @@ fn flush_insert_component_by_id() {
     );
 
     let data = vec![1u8, 2, 3, 4];
-    // SAFETY: `data` is one complete `[u8; 4]` registered above, ownership is
-    // transferred into the token, and no other value owns these bytes.
-    let value = unsafe { DeferredComponentValue::new(comp_id, data) };
+    let value = DeferredComponentValue::new(comp_id, data);
     push_command(CoreCommand::InsertComponentById { entity, value });
 
     assert!(
@@ -372,9 +370,7 @@ fn flush_remove_component_by_id() {
         "TestComp",
     );
     let data = [0u8; 4];
-    unsafe {
-        let _ = world.add_component_by_id(entity, comp_id, data.as_ptr(), 4);
-    }
+    let _ = world.add_component_by_id(entity, comp_id, &data);
 
     push_command(CoreCommand::RemoveComponentById {
         entity,
@@ -398,16 +394,17 @@ fn flush_clone_recursive_into_reserved_root() {
         comp_id,
         std::alloc::Layout::new::<[u8; 4]>(),
         None,
-        acacia_core::ComponentInfo::of_clone::<[u8; 4]>("TestComp").clone_fn,
+        Some(acacia_core::CloneFn::new(
+            std::alloc::Layout::new::<[u8; 4]>(),
+            |source, destination| destination.copy_from_slice(source),
+        )),
         "TestComp",
     );
 
     // A prototype carrying the component.
     let proto = world.spawn();
     let data = [7u8, 0, 0, 0];
-    unsafe {
-        let _ = world.add_component_by_id(proto, comp_id, data.as_ptr(), 4);
-    }
+    let _ = world.add_component_by_id(proto, comp_id, &data);
 
     // The destination root is reserved up front: alive immediately, but empty.
     let root = world.reserve_entity();

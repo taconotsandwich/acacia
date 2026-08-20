@@ -66,8 +66,9 @@ fn attach<T>(
         assert!(!buf.is_null());
         construct(buf.cast());
         seed(&mut *buf.cast::<T>());
+        let bytes = std::slice::from_raw_parts(buf, size);
         world
-            .add_component_by_id(entity, cid, buf, size)
+            .add_component_by_id(entity, cid, bytes)
             .expect("insert must succeed");
         std::alloc::dealloc(buf, layout);
     }
@@ -191,9 +192,9 @@ fn insert_read_mutate_then_despawn_runs_drop_thunk() {
     assert_eq!(unsafe { (*p.cast::<Spy>()).hp }, 0);
 
     // Mutate through the column.
+    let m = world.component_ptr_mut_by_id(e, cid).expect("present");
     // SAFETY: `e` is alive and carries the component; we write a valid field.
     unsafe {
-        let m = world.get_component_ptr_mut_by_id(e, cid).expect("present");
         (*m.cast::<Spy>()).hp = 42;
     }
     let p = world.get_component_ptr_by_id(e, cid).unwrap();
@@ -247,9 +248,9 @@ fn prototype_clone_deep_copies_heap_state() {
 
     // Independent deep copies: mutating the prototype leaves the clone untouched
     // (a shared allocation would surface the mutation on both).
+    let m = world.component_ptr_mut_by_id(proto, cid).unwrap();
     // SAFETY: both entities are alive and carry the component.
     unsafe {
-        let m = world.get_component_ptr_mut_by_id(proto, cid).unwrap();
         (*m.cast::<Heapy>()).tag.push_str("-mutated");
     }
     let cp = world.get_component_ptr_by_id(clone, cid).unwrap();

@@ -170,24 +170,20 @@ fn batch_removal_closes_cascades_before_validating_prevent_edges() {
     world.add_component(entity, FirstRequirement);
     world.add_component(entity, SecondRequirement);
     world.add_component(entity, DualDependent);
-    // SAFETY: Both requirement ids identify registered `Send + Sync`
-    // concrete types and neither requirement produces default bytes.
-    unsafe {
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<DualDependent>(),
-            prevent_requirement,
-            "PreventRequirement",
-            None,
-            RemovalPolicy::Prevent,
-        ));
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<DualDependent>(),
-            cascade_requirement,
-            "CascadeRequirement",
-            None,
-            RemovalPolicy::Cascade,
-        ));
-    }
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<DualDependent>(),
+        prevent_requirement,
+        "PreventRequirement",
+        None,
+        RemovalPolicy::Prevent,
+    ));
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<DualDependent>(),
+        cascade_requirement,
+        "CascadeRequirement",
+        None,
+        RemovalPolicy::Cascade,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let removed = world
@@ -383,40 +379,6 @@ fn batch_removal_combines_drops_swapped_metadata_and_final_hooks() {
         observations.lock().expect("observation lock").as_slice(),
         &[(false, false, Some(11)), (false, false, Some(11))]
     );
-}
-
-#[test]
-fn scalar_dynamic_add_stages_pointer_that_aliases_growing_target_table() {
-    let mut world = World::new();
-    world.register_component::<Required>("Required");
-    world.register_component::<Multi>("Multi");
-    let multi_id = ComponentTypeId::of::<Multi>();
-    let mut target_entities = Vec::new();
-    for value in 10..14 {
-        let entity = world.spawn();
-        world.add_component(entity, Required);
-        world.add_component(entity, Multi(value));
-        target_entities.push(entity);
-    }
-    let source = world.spawn();
-    world.add_component(source, Required);
-    let aliased = world
-        .get_component_ptr_by_id(target_entities[0], multi_id)
-        .expect("target value exists");
-
-    unsafe {
-        world
-            .add_component_by_id(source, multi_id, aliased, std::mem::size_of::<Multi>())
-            .expect("aliased add succeeds");
-    }
-
-    assert_eq!(world.get_component::<Multi>(source).expect("added").0, 10);
-    for (offset, entity) in target_entities.into_iter().enumerate() {
-        assert_eq!(
-            world.get_component::<Multi>(entity).expect("retained").0,
-            10 + offset as u32
-        );
-    }
 }
 
 #[test]

@@ -40,7 +40,7 @@ pub(crate) fn run_registered_script_dispatch_scope(
 ) -> Result<(), &'static str> {
     let Some(scope) = world
         .get_resource::<acacia_script_cs::dispatch::ScriptDispatchScope>()
-        .copied()
+        .map(|scope| *scope)
     else {
         return Err("managed user callback requires ScriptDispatchScope");
     };

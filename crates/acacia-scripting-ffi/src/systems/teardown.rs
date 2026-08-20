@@ -89,7 +89,7 @@ fn run_despawn_teardown(world: &mut World, entity: Entity) {
         }
         let revisions_before = world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
-            .map(acacia_scripting_core::ManagedScriptStore::revisions)
+            .map(|store| store.revisions())
             .unwrap_or_default();
         let mut failure = None;
         match world_ptr::enter_world_ptr(world as *mut World) {

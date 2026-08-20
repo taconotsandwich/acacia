@@ -147,7 +147,7 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         fixture
             .world
             .get_component::<ScriptReferenceTable>(entity)
-            .map(ScriptReferenceTable::len),
+            .map(|table| table.len()),
         Some(1)
     );
 
@@ -160,8 +160,11 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
     );
     assert!(fixture.world.is_alive(entity));
     assert_eq!(
-        fixture.world.get_component::<ComponentDomainMarker>(entity),
-        Some(&ComponentDomainMarker(41))
+        *fixture
+            .world
+            .get_component::<ComponentDomainMarker>(entity)
+            .unwrap(),
+        ComponentDomainMarker(41)
     );
     assert!(!has_managed_script(
         &fixture.world,
@@ -194,6 +197,7 @@ fn ecs_ir_spawn_reuses_component_entity_and_clear_preserves_component_domain() {
         mappings.inbound_state(fixture.peer, fixture.network_id, InboundEntityDomain::EcsIr,),
         Ok(None)
     );
+    drop(mappings);
     let release = fixture
         .world
         .resource_mut::<NetworkEntityMappings>()

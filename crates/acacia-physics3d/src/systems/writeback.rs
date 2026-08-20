@@ -116,11 +116,11 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
 
             let prev_global = world
                 .get_component::<GlobalTransform3D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or_else(GlobalTransform3D::identity);
             let prev_local = world
                 .get_component::<LocalTransform3D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or_else(LocalTransform3D::identity);
 
             let new_global = GlobalTransform3D {
@@ -142,7 +142,7 @@ fn collect_writeback_data(world: &World) -> Vec<(Entity, GlobalTransform3D, Loca
                     world.get_component::<GlobalTransform3D>(parent_entity)
                 {
                     let (position, rotation) =
-                        local_from_parent_global(parent_global, world_pos, world_rot);
+                        local_from_parent_global(&parent_global, world_pos, world_rot);
                     LocalTransform3D {
                         position,
                         rotation,

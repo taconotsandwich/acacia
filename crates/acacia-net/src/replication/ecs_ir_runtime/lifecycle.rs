@@ -58,18 +58,22 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         return suspend_catalog(world, resources);
     }
 
-    let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
-        return suspend_catalog(world, resources);
-    };
-    if script_types.registration_set_active() {
-        return suspend_catalog(world, resources);
-    }
-    let Some(field_map) = world.get_resource::<FieldMapResource>() else {
-        return suspend_catalog(world, resources);
-    };
-    let source = CatalogSourceIdentity {
-        field_map_instance: field_map.instance_id(),
-        registration_revision: script_types.active_revision(),
+    let source = {
+        let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
+            return suspend_catalog(world, resources);
+        };
+        if script_types.registration_set_active() {
+            drop(script_types);
+            return suspend_catalog(world, resources);
+        }
+        let Some(field_map) = world.get_resource::<FieldMapResource>() else {
+            drop(script_types);
+            return suspend_catalog(world, resources);
+        };
+        CatalogSourceIdentity {
+            field_map_instance: field_map.instance_id(),
+            registration_revision: script_types.active_revision(),
+        }
     };
     if resources.runtime.catalog_source == Some(source) {
         if let Some(catalog) = resources.runtime.catalog.as_ref() {
@@ -88,7 +92,15 @@ pub(super) fn synchronize_catalog(world: &mut World, resources: &mut RuntimeReso
         }
         return true;
     }
-    let discovered = discover_script_replication_catalog(field_map, script_types);
+    let discovered = {
+        let script_types = world
+            .get_resource::<ScriptTypeMap>()
+            .expect("script type map disappeared during catalog synchronization");
+        let field_map = world
+            .get_resource::<FieldMapResource>()
+            .expect("field map disappeared during catalog synchronization");
+        discover_script_replication_catalog(&field_map, &script_types)
+    };
     match discovered {
         Ok(catalog) => activate_catalog(world, resources, source, catalog),
         Err(error) => reject_local_catalog(world, resources, source, error),

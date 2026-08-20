@@ -170,8 +170,12 @@ fn despawn_extra_drop_panic_cleans_every_multi_instance_type() {
             .extra_count(entity, ComponentTypeId::of::<ColumnB>()),
         0
     );
-    assert!(world.iter_all_instances::<ColumnA>().is_empty());
-    assert!(world.iter_all_instances::<ColumnB>().is_empty());
+    let mut column_a_count = 0;
+    world.for_each_instance::<ColumnA>(|_, _| column_a_count += 1);
+    assert_eq!(column_a_count, 0);
+    let mut column_b_count = 0;
+    world.for_each_instance::<ColumnB>(|_, _| column_b_count += 1);
+    assert_eq!(column_b_count, 0);
     assert!(!world.despawn_in_progress.contains(&entity));
 
     let replacement = world.spawn();

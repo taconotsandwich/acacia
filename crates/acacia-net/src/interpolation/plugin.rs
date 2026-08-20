@@ -199,7 +199,7 @@ where
     // component; copy that current value into the interpolation buffer.
     let ingest_current: IngestCurrentFn =
         std::sync::Arc::new(|world: &mut acacia_ecs::World, entity, tick| {
-            let Some(value) = world.get_component::<T>(entity).cloned() else {
+            let Some(value) = world.get_component::<T>(entity).map(|value| value.clone()) else {
                 return Err(format!(
                     "interpolation ingest_current({}): {:?} has no component",
                     T::wire_type_name(),

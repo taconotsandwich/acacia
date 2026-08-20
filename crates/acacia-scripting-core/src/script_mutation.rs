@@ -97,7 +97,7 @@ impl ScriptStorageMutationPublication {
         }
         let observer = world
             .get_resource::<ScriptStorageMutationObserver>()
-            .copied();
+            .map(|observer| *observer);
         if let Some(observer) = observer {
             observer.observe(world, mutations);
         }

@@ -26,17 +26,13 @@ fn read_current_value(
             #[cfg(feature = "dimension-2d")]
             {
                 if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
-                    return Some(TweenValue {
-                        vec3_val: lt2d.position.extend(0.0),
-                    });
+                    return Some(TweenValue::Vec3(lt2d.position.extend(0.0)));
                 }
             }
             #[cfg(feature = "dimension-3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                Some(TweenValue {
-                    vec3_val: lt.position,
-                })
+                Some(TweenValue::Vec3(lt.position))
             }
             #[cfg(not(feature = "dimension-3d"))]
             {
@@ -47,9 +43,7 @@ fn read_current_value(
             #[cfg(feature = "dimension-3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                Some(TweenValue {
-                    quat_val: lt.rotation,
-                })
+                Some(TweenValue::Quat(lt.rotation))
             }
             #[cfg(not(feature = "dimension-3d"))]
             {
@@ -60,15 +54,13 @@ fn read_current_value(
             #[cfg(feature = "dimension-2d")]
             {
                 if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
-                    return Some(TweenValue {
-                        vec3_val: lt2d.scale.extend(1.0),
-                    });
+                    return Some(TweenValue::Vec3(lt2d.scale.extend(1.0)));
                 }
             }
             #[cfg(feature = "dimension-3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                Some(TweenValue { vec3_val: lt.scale })
+                Some(TweenValue::Vec3(lt.scale))
             }
             #[cfg(not(feature = "dimension-3d"))]
             {
@@ -79,17 +71,13 @@ fn read_current_value(
             #[cfg(feature = "dimension-2d")]
             {
                 if let Some(lt2d) = world.get_component::<LocalTransform2D>(entity) {
-                    return Some(TweenValue {
-                        f32_val: lt2d.scale.x,
-                    });
+                    return Some(TweenValue::F32(lt2d.scale.x));
                 }
             }
             #[cfg(feature = "dimension-3d")]
             {
                 let lt = world.get_component::<LocalTransform3D>(entity)?;
-                Some(TweenValue {
-                    f32_val: lt.scale.x,
-                })
+                Some(TweenValue::F32(lt.scale.x))
             }
             #[cfg(not(feature = "dimension-3d"))]
             {
@@ -100,23 +88,23 @@ fn read_current_value(
             component_type,
             byte_offset,
         } => {
-            let base = unsafe { world.get_component_ptr_mut_by_id(entity, component_type)? };
-            let value = unsafe {
-                let src = base.add(byte_offset as usize) as *const f32;
-                core::ptr::read_unaligned(src)
-            };
-            Some(TweenValue { f32_val: value })
+            let bytes = world.get_component_bytes_by_id(entity, component_type)?;
+            let off = byte_offset as usize;
+            let slice = bytes.get(off..off + 4)?;
+            Some(TweenValue::F32(f32::from_ne_bytes(slice.try_into().ok()?)))
         }
         TweenProperty::Color {
             component_type,
             byte_offset,
         } => {
-            let base = unsafe { world.get_component_ptr_mut_by_id(entity, component_type)? };
-            let value = unsafe {
-                let src = base.add(byte_offset as usize) as *const Vec4;
-                core::ptr::read_unaligned(src)
-            };
-            Some(TweenValue { vec4_val: value })
+            let bytes = world.get_component_bytes_by_id(entity, component_type)?;
+            let off = byte_offset as usize;
+            let slice = bytes.get(off..off + 16)?;
+            let mut values = [0.0; 4];
+            for (value, chunk) in values.iter_mut().zip(slice.chunks_exact(4)) {
+                *value = f32::from_ne_bytes(chunk.try_into().ok()?);
+            }
+            Some(TweenValue::Vec4(Vec4::from_array(values)))
         }
     }
 }
@@ -189,9 +177,7 @@ pub extern "C" fn acacia_tween_create_position(
         entity,
         duration,
         TweenProperty::Position,
-        TweenValue {
-            vec3_val: Vec3::new(to_x, to_y, to_z),
-        },
+        TweenValue::Vec3(Vec3::new(to_x, to_y, to_z)),
         out_index,
         out_generation,
     )
@@ -213,9 +199,7 @@ pub extern "C" fn acacia_tween_create_rotation(
         entity,
         duration,
         TweenProperty::Rotation,
-        TweenValue {
-            quat_val: Quat::from_xyzw(to_x, to_y, to_z, to_w),
-        },
+        TweenValue::Quat(Quat::from_xyzw(to_x, to_y, to_z, to_w)),
         out_index,
         out_generation,
     )
@@ -236,9 +220,7 @@ pub extern "C" fn acacia_tween_create_scale(
         entity,
         duration,
         TweenProperty::Scale,
-        TweenValue {
-            vec3_val: Vec3::new(to_x, to_y, to_z),
-        },
+        TweenValue::Vec3(Vec3::new(to_x, to_y, to_z)),
         out_index,
         out_generation,
     )
@@ -258,7 +240,7 @@ pub extern "C" fn acacia_tween_create_uniform_scale(
         entity,
         duration,
         TweenProperty::UniformScale,
-        TweenValue { f32_val: to },
+        TweenValue::F32(to),
         out_index,
         out_generation,
     )
@@ -283,7 +265,7 @@ pub extern "C" fn acacia_tween_create_float(
             component_type: ComponentTypeId(component_type as usize),
             byte_offset,
         },
-        TweenValue { f32_val: to },
+        TweenValue::F32(to),
         out_index,
         out_generation,
     )
@@ -311,9 +293,7 @@ pub extern "C" fn acacia_tween_create_color(
             component_type: ComponentTypeId(component_type as usize),
             byte_offset,
         },
-        TweenValue {
-            vec4_val: Vec4::new(to_r, to_g, to_b, to_a),
-        },
+        TweenValue::Vec4(Vec4::new(to_r, to_g, to_b, to_a)),
         out_index,
         out_generation,
     )

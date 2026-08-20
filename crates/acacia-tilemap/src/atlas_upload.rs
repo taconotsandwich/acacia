@@ -47,7 +47,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             };
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
+            let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
             let Some(tileset) = tileset_handle.get() else {
                 continue;
             };
@@ -66,7 +66,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
                 continue;
             }
 
-            let atlas_handle = match server {
+            let atlas_handle = match server.as_deref() {
                 Some(server) => server
                     .get_handle::<TextureAtlas>(atlas_id)
                     .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id)),
@@ -86,7 +86,7 @@ pub fn upload_tilemap_atlas_textures_system(world: &mut acacia_ecs::world::World
             if image_id == AssetId::NIL {
                 continue;
             }
-            let image_handle = match server {
+            let image_handle = match server.as_deref() {
                 Some(server) => server
                     .get_handle::<Texture>(image_id)
                     .unwrap_or_else(|| server.load::<Texture>(image_id)),

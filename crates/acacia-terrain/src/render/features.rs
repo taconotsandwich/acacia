@@ -51,7 +51,7 @@ impl RenderFeature for TerrainShadowFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_shadow(ctx, world, resources, gpu);
+                draw_terrain_shadow(ctx, world, &resources, &gpu);
             });
         });
     }
@@ -71,8 +71,10 @@ fn draw_terrain_shadow(
     gpu: &GpuDevice,
 ) {
     let shadow_state = world.get_resource::<acacia_light3d::ShadowState>();
-    let cascades: &[acacia_light3d::CascadeData] =
-        shadow_state.map(|s| s.cascades.as_slice()).unwrap_or(&[]);
+    let cascades: &[acacia_light3d::CascadeData] = shadow_state
+        .as_deref()
+        .map(|s| s.cascades.as_slice())
+        .unwrap_or(&[]);
 
     // Each cascade: build a per-cascade view-projection uniform +
     // bind group, set the atlas viewport, then issue the per-terrain
@@ -161,7 +163,10 @@ impl RenderFeature for TerrainDebugLodFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let Some(settings) = world.get_resource::<TerrainDebugSettings>().copied() else {
+        let Some(settings) = world
+            .get_resource::<TerrainDebugSettings>()
+            .map(|settings| *settings)
+        else {
             return;
         };
         if !settings.lod_overlay {
@@ -173,7 +178,7 @@ impl RenderFeature for TerrainDebugLodFeature {
             .unwrap_or_else(|| {
                 world
                     .get_resource::<RenderTargetSettings>()
-                    .copied()
+                    .map(|settings| *settings)
                     .map(|s| s.ldr_format)
                     .unwrap_or(TextureFormat::Rgba8UnormSrgb)
             });
@@ -186,7 +191,7 @@ impl RenderFeature for TerrainDebugLodFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(ctx, world, resources, gpu, TerrainPassKind::Debug, None);
+                draw_terrain_passes(ctx, world, &resources, &gpu, TerrainPassKind::Debug, None);
             });
         });
     }

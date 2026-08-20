@@ -183,7 +183,7 @@ pub(super) fn world_space_canvas_position(
 
     let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
     let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
-    let canvas_world = world_canvas_transform_for_hit(world, state, view)?;
+    let canvas_world = world_canvas_transform_for_hit(world, state, &view)?;
     let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
     let world_to_canvas = canvas_to_world.inverse();
 

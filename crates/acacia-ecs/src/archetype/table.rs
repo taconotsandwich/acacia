@@ -6,7 +6,10 @@ use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
-use crate::column::{ColumnCell, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
+use crate::column::{
+    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn,
+    TypedColumn,
+};
 
 /// A table that stores all entities sharing the exact same set of component
 /// types. Storage is SoA (Structure of Arrays): each component type occupies
@@ -104,17 +107,10 @@ impl ArchetypeTable {
     ///
     /// Returns the row index of the newly inserted entity.
     ///
-    /// # Safety
-    ///
-    /// Each `*const u8` in `component_data` must point to a valid,
-    /// fully-initialised value whose registered `Send + Sync + 'static`
-    /// representation, layout, and glue match the corresponding column. For non-`Copy`
-    /// representations, ownership transfers into the columns; sources must not
-    /// be accessed or dropped afterward and must not alias another owned value.
-    pub(super) unsafe fn push_row(
+    pub(super) fn push_row(
         &mut self,
         entity: Entity,
-        component_data: &[(ComponentTypeId, *const u8)],
+        component_data: &mut [&mut dyn ComponentSource],
         change_data: &[(ComponentTypeId, RowChange)],
     ) -> usize {
         assert_eq!(
@@ -135,14 +131,13 @@ impl ArchetypeTable {
         let row = self.entities.len();
         self.entities.push(entity);
 
-        for (type_id, ptr) in component_data {
+        for source in component_data {
+            let type_id = source.type_id();
             let col = self
                 .columns
-                .get_mut(type_id)
+                .get_mut(&type_id)
                 .unwrap_or_else(|| panic!("component type {:?} not found in archetype", type_id));
-            // SAFETY: The caller guarantees the column's full representation,
-            // metadata, and ownership-transfer contract for `ptr`.
-            unsafe { col.push(*ptr) };
+            source.push_into(col.get_mut());
         }
 
         for (type_id, change) in change_data {
@@ -197,13 +192,20 @@ impl ArchetypeTable {
 
     /// Return a shared erased column for raw-id APIs.
     #[inline]
-    pub(crate) fn get_column(&self, type_id: ComponentTypeId) -> Option<&dyn ComponentColumn> {
-        self.columns.get(&type_id).map(ColumnCell::get)
+    pub(crate) fn get_column<'a>(
+        &'a self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'a, dyn ComponentColumn + 'a>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Some(Borrow::map(column, |column| column.get()))
     }
 
     #[inline]
-    pub(crate) fn get_owned_column(&self, type_id: ComponentTypeId) -> Option<&OwnedColumn> {
-        self.columns.get(&type_id).map(ColumnCell::owned)
+    pub(crate) fn get_owned_column(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'_, OwnedColumn>> {
+        self.columns.get(&type_id).map(ColumnCell::borrow)
     }
 
     #[inline]
@@ -244,43 +246,31 @@ impl ArchetypeTable {
             .map(|column| column.ptr_at_mut(row))
     }
 
-    /// Resolve a mutable column through its interior-mutability boundary.
-    ///
-    /// # Safety
-    ///
-    /// The caller must have exclusive access to this component column for the
-    /// returned pointer's use and must prevent structural table mutation.
+    /// Compute the address of row `row` of `type_id`'s column through a momentary
+    /// exclusive borrow of the column cell. Panics (with the cell's name) if any
+    /// guard on that column is live. The returned pointer is a value: it is valid
+    /// only while no structural mutation runs, and dereferencing it is the
+    /// caller's boundary contract.
     #[inline]
-    pub(crate) unsafe fn column_ptr_at_mut_unchecked(
+    pub(crate) fn column_ptr_at_mut_shared(
         &self,
         type_id: ComponentTypeId,
         row: usize,
     ) -> Option<*mut u8> {
         let column = self.columns.get(&type_id)?;
-        // SAFETY: the caller guarantees exclusive access to the column.
-        Some(unsafe { (&mut *column.as_ptr()).ptr_at_mut(row) })
+        let mut column = column.borrow_mut();
+        Some(column.ptr_at_mut(row))
     }
 
     #[inline]
-    pub(crate) fn column_contains_element_ptr(
-        &self,
-        type_id: ComponentTypeId,
-        ptr: *const u8,
-    ) -> bool {
-        self.columns
-            .get(&type_id)
-            .is_some_and(|column| column.contains_element_ptr(ptr))
-    }
-
-    #[inline]
-    pub(crate) fn typed_slice<T: 'static>(&self) -> Option<&[T]> {
+    pub(crate) fn typed_slice<T: 'static>(&self) -> Option<Borrow<'_, [T]>> {
         self.typed_slice_by_id(ComponentTypeId::of::<T>())
     }
 
     #[inline]
     pub(crate) fn borrow_typed_slice<T: 'static>(&self) -> Option<Borrow<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow();
-        Some(column.map(|column| {
+        Some(Borrow::map(column, |column| {
             column
                 .get()
                 .as_any()
@@ -291,16 +281,36 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<&[T]> {
-        let column = self.columns.get(&type_id)?;
-        Some(
+    pub(crate) fn typed_slice_by_id<T: 'static>(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'_, [T]>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Some(Borrow::map(column, |column| {
             column
                 .get()
                 .as_any()
                 .downcast_ref::<TypedColumn<T>>()
                 .expect("typed component id resolved to a non-typed column")
-                .as_slice(),
-        )
+                .as_slice()
+        }))
+    }
+
+    #[inline]
+    pub(crate) fn byte_slice_by_id(
+        &self,
+        type_id: ComponentTypeId,
+        row: usize,
+    ) -> Option<Borrow<'_, [u8]>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Borrow::try_map(column, |column| {
+            column
+                .get()
+                .as_any()
+                .downcast_ref::<ByteColumn>()
+                .map(|values| values.row(row))
+        })
+        .ok()
     }
 
     #[inline]
@@ -319,13 +329,14 @@ impl ArchetypeTable {
     #[inline]
     pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<BorrowMut<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();
-        column.filter_map(|column| {
+        BorrowMut::try_map(column, |column| {
             column
                 .get_mut()
                 .as_any_mut()
                 .downcast_mut::<TypedColumn<T>>()
                 .map(TypedColumn::as_mut_slice)
         })
+        .ok()
     }
 
     #[inline]

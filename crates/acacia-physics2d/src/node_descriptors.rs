@@ -120,7 +120,7 @@ pub fn register_collider_descriptor_2d(registry: &mut NodeComponentRegistry) {
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         world
             .get_component::<Collider2D>(entity)
-            .map(acacia_binary::to_value)
+            .map(|collider| acacia_binary::to_value(&*collider))
             .transpose()
             .map_err(|error| acacia_node::NodeError::ComponentSerialize {
                 component: "Collider2D".to_string(),

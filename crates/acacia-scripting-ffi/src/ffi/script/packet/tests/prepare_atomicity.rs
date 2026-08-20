@@ -404,7 +404,7 @@ fn dynamic_rid_list_prepare_accepts_external_marker_and_rejects_malformed_payloa
     );
 }
 
-fn reference_fixed(fixture: &Fixture, owner: OwnerKey) -> &[u8] {
+fn reference_fixed(fixture: &Fixture, owner: OwnerKey) -> Vec<u8> {
     fixture
         .world
         .get_component::<ScriptReferenceTable>(fixture.entity)
@@ -412,4 +412,5 @@ fn reference_fixed(fixture: &Fixture, owner: OwnerKey) -> &[u8] {
         .get(ReferenceId::new(owner.reference_id).unwrap())
         .unwrap()
         .fixed()
+        .to_vec()
 }

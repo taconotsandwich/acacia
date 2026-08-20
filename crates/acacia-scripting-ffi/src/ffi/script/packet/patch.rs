@@ -73,8 +73,11 @@ fn patch_script(
     let script_type_id = ScriptTypeId(request.owner.concrete_type_id);
     let attached = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .is_some_and(|entry| entry.slot().gc_handle != 0);
+        .is_some_and(|store| {
+            store
+                .get(entity, script_type_id)
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        });
     if !attached {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
@@ -101,9 +104,12 @@ fn patch_script(
         })?;
         let source_version = world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.dynamic_fields(entity))
-            .and_then(|fields| fields.get(blob.type_id, &metadata.name))
-            .map_or(0, |value| value.version);
+            .map_or(0, |store| {
+                store
+                    .dynamic_fields(entity)
+                    .and_then(|fields| fields.get(blob.type_id, &metadata.name))
+                    .map_or(0, |value| value.version)
+            });
         dynamic_versions.push((field_id, source_version));
     }
     let observed = world
@@ -183,14 +189,17 @@ fn patch_script(
                 validate_dynamic_patch(metadata, &patch.value)?;
                 let current = world
                     .get_resource::<ManagedScriptStore>()
-                    .and_then(|store| store.dynamic_fields(entity))
-                    .and_then(|fields| fields.get(blob.type_id, &metadata.name))
-                    .map(|value| value.bytes.as_slice())
+                    .and_then(|store| {
+                        store
+                            .dynamic_fields(entity)
+                            .and_then(|fields| fields.get(blob.type_id, &metadata.name))
+                            .map(|value| value.bytes.clone())
+                    })
                     .or_else(|| {
                         blob.dynamic_defaults
                             .iter()
                             .find(|default| default.name == metadata.name)
-                            .map(|default| default.bytes.as_slice())
+                            .map(|default| default.bytes.clone())
                     })
                     .ok_or_else(|| {
                         PacketFailure::new(
@@ -198,7 +207,7 @@ fn patch_script(
                             "script dynamic field has no authoritative value",
                         )
                     })?;
-                let changed = current != patch.value.as_slice();
+                let changed = current != patch.value;
                 dynamic_changes.push((
                     patch.wire.field_id,
                     metadata.name.clone(),
@@ -219,8 +228,11 @@ fn patch_script(
     } else {
         let mut fields = world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.dynamic_fields(entity))
-            .map(|fields| fields.clone_script(blob.type_id))
+            .and_then(|store| {
+                store
+                    .dynamic_fields(entity)
+                    .map(|fields| fields.clone_script(blob.type_id))
+            })
             .ok_or_else(|| {
                 PacketFailure::new(PacketStatus::Internal, "dynamic script storage is absent")
             })?;
@@ -230,15 +242,23 @@ fn patch_script(
     let committed_dynamic = dynamic_changes
         .iter()
         .map(|(field_id, name, _, changed)| {
-            let version = staged_dynamic
-                .as_ref()
-                .or_else(|| {
+            let version = staged_dynamic.as_ref().map_or_else(
+                || {
                     world
                         .get_resource::<ManagedScriptStore>()
-                        .and_then(|store| store.dynamic_fields(entity))
-                })
-                .and_then(|fields| fields.get(blob.type_id, name))
-                .map_or(0, |value| value.version);
+                        .map_or(0, |store| {
+                            store
+                                .dynamic_fields(entity)
+                                .and_then(|fields| fields.get(blob.type_id, name))
+                                .map_or(0, |value| value.version)
+                        })
+                },
+                |fields| {
+                    fields
+                        .get(blob.type_id, name)
+                        .map_or(0, |value| value.version)
+                },
+            );
             (*field_id, version, *changed)
         })
         .collect::<Vec<_>>();
@@ -276,12 +296,11 @@ fn patch_script(
     }
     let graph_revision = world
         .get_component::<ScriptReferenceTable>(entity)
-        .map_or(1, ScriptReferenceTable::graph_revision);
+        .map_or(1, |table| table.graph_revision());
     if fixed_changed
         && world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.get(entity, script_type_id))
-            .is_none()
+            .is_none_or(|store| store.get(entity, script_type_id).is_none())
     {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
@@ -291,8 +310,7 @@ fn patch_script(
     if staged_dynamic.is_some()
         && world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.dynamic_fields(entity))
-            .is_none()
+            .is_none_or(|store| store.dynamic_fields(entity).is_none())
     {
         return Err(PacketFailure::new(
             PacketStatus::Internal,
@@ -527,6 +545,7 @@ fn patch_reference(
         },
         results,
     };
+    drop(table);
     super::publish_field_mutations(world, request.owner, changed_field_ids);
     Ok(outcome)
 }

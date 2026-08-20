@@ -550,14 +550,14 @@ fn auth_reject_closes_connection_before_connected_event() {
         client.update();
 
         if let Some(events) = server.world.read_events::<NetEvent>() {
-            for ev in events {
+            for ev in events.iter() {
                 if matches!(ev, NetEvent::Connected { .. }) {
                     server_saw_connected = true;
                 }
             }
         }
         if let Some(events) = client.world.read_events::<NetEvent>() {
-            for ev in events {
+            for ev in events.iter() {
                 if matches!(ev, NetEvent::Disconnected { .. } | NetEvent::Error { .. }) {
                     client_saw_disconnect = true;
                 }

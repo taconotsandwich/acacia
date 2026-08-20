@@ -96,7 +96,10 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+        let Some(tile) = world
+            .get_component::<TerrainTile>(child)
+            .map(|tile| tile.clone())
+        else {
             continue;
         };
         if tile.state == TileState::Loading {
@@ -283,7 +286,10 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     let tile_entity = children[0];
 
     // Snapshot the initial collider heights.
-    let initial_heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+    let initial_heights = match world
+        .get_component::<Collider3D>(tile_entity)
+        .map(|collider| collider.clone())
+    {
         Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected initial Heightfield collider, got {other:?}"),
     };
@@ -296,7 +302,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // clone-and-swap pattern the FFI authoring tools use.
     let tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     let handle = tile.tile_data.as_ref().expect("loaded tile has a handle");
     let mut new_data = handle.get().expect("tile data resolved").as_ref().clone();
@@ -315,7 +321,7 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     // system here keeps the test GPU-free.
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     tile.pending_collider_rebuild = true;
     world.add_component(tile_entity, tile);
@@ -325,7 +331,10 @@ fn stroke_end_rebuilds_collider_with_new_heights() {
     sync_terrain_colliders_system(&mut world);
 
     // The collider's heights must reflect the edit.
-    let updated_heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+    let updated_heights = match world
+        .get_component::<Collider3D>(tile_entity)
+        .map(|collider| collider.clone())
+    {
         Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
     };
@@ -382,15 +391,23 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Snapshot both initial colliders.
     let initial: Vec<_> = children
         .iter()
-        .map(|c| match world.get_component::<Collider3D>(*c).cloned() {
-            Some(Collider3D::Heightfield { heights, .. }) => heights,
-            other => panic!("expected Heightfield collider, got {other:?}"),
+        .map(|c| {
+            match world
+                .get_component::<Collider3D>(*c)
+                .map(|collider| collider.clone())
+            {
+                Some(Collider3D::Heightfield { heights, .. }) => heights,
+                other => panic!("expected Heightfield collider, got {other:?}"),
+            }
         })
         .collect();
 
     // Edit + latch both tiles (mimics a stroke crossing the boundary).
     for child in &children {
-        let tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+        let tile = world
+            .get_component::<TerrainTile>(*child)
+            .map(|tile| tile.clone())
+            .unwrap();
         let handle = tile.tile_data.as_ref().unwrap();
         let mut new_data = handle.get().unwrap().as_ref().clone();
         // Two different write values per tile so a mix-up between
@@ -407,7 +424,10 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
         }
         handle.reload_with(new_data);
 
-        let mut tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+        let mut tile = world
+            .get_component::<TerrainTile>(*child)
+            .map(|tile| tile.clone())
+            .unwrap();
         tile.pending_collider_rebuild = true;
         world.add_component(*child, tile);
     }
@@ -417,7 +437,10 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
     // Every collider was rebuilt and the per-tile heights differ as
     // expected.
     for (child, initial_heights) in children.iter().zip(initial.iter()) {
-        let updated_heights = match world.get_component::<Collider3D>(*child).cloned() {
+        let updated_heights = match world
+            .get_component::<Collider3D>(*child)
+            .map(|collider| collider.clone())
+        {
             Some(Collider3D::Heightfield { heights, .. }) => heights,
             other => panic!("expected rebuilt Heightfield collider, got {other:?}"),
         };
@@ -513,7 +536,7 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
     // the stroke-end tests above).
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     assert!(tile.scripted, "fixture must mark the tile scripted");
     assert_eq!(tile.dirty_region, Some(acacia_terrain::TexelRect::full(65)));
@@ -530,7 +553,10 @@ fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
             .is_some(),
         "scripted tile must get a TerrainCollider marker",
     );
-    let heights = match world.get_component::<Collider3D>(tile_entity).cloned() {
+    let heights = match world
+        .get_component::<Collider3D>(tile_entity)
+        .map(|collider| collider.clone())
+    {
         Some(Collider3D::Heightfield { heights, .. }) => heights,
         other => panic!("expected Heightfield collider for scripted tile, got {other:?}"),
     };

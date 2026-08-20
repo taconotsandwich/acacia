@@ -164,18 +164,25 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 return Err(format!("reload complete failed with code {complete}"));
             }
 
-            let runtime = world
-                .get_resource::<ManagedCoreClrRuntimeResource>()
-                .ok_or_else(|| "CoreCLR runtime was removed during script reload".to_string())?;
-            runtime.validate_play_owner("complete managed play reload")?;
-            let (dispatcher, data_dispatcher) = runtime
-                .host
-                .resolve_dispatchers(&engine_dll)
-                .map_err(|error| format!("failed to re-resolve script dispatchers: {error}"))?;
-            let play_dispatcher = runtime
-                .host
-                .resolve_play_dispatcher(&engine_dll)
-                .map_err(|error| format!("failed to re-resolve play dispatcher: {error}"))?;
+            let (dispatcher, data_dispatcher, play_dispatcher) = {
+                let runtime = world
+                    .get_resource::<ManagedCoreClrRuntimeResource>()
+                    .ok_or_else(|| {
+                        "CoreCLR runtime was removed during script reload".to_string()
+                    })?;
+                runtime.validate_play_owner("complete managed play reload")?;
+                let (dispatcher, data_dispatcher) = runtime
+                    .host
+                    .resolve_dispatchers(&engine_dll)
+                    .map_err(|error| {
+                    format!("failed to re-resolve script dispatchers: {error}")
+                })?;
+                let play_dispatcher = runtime
+                    .host
+                    .resolve_play_dispatcher(&engine_dll)
+                    .map_err(|error| format!("failed to re-resolve play dispatcher: {error}"))?;
+                (dispatcher, data_dispatcher, play_dispatcher)
+            };
             world.insert_resource(dispatcher);
             world.insert_resource(data_dispatcher);
             world.insert_resource(play_dispatcher);

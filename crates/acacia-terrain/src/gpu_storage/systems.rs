@@ -35,7 +35,10 @@ pub fn allocate_terrain_gpu_storage_system(world: &mut World) {
             .expect("checked above")
             .clone();
         for entity in &terrain_entities {
-            let Some(terrain) = world.get_component::<Terrain3D>(*entity).cloned() else {
+            let Some(terrain) = world
+                .get_component::<Terrain3D>(*entity)
+                .map(|terrain| terrain.clone())
+            else {
                 continue;
             };
             let Some(data) = terrain.terrain_data.get() else {

@@ -65,9 +65,10 @@ fn attach_with_lifecycle_callbacks_rejects_missing_managed_dispatcher() {
         .resource::<crate::systems::ScriptDispatchIndex>()
         .is_empty());
     assert_eq!(collect_handles(entity), (StatusCode::Ok, Vec::new()));
+    let pending = world.get_component::<PendingScriptFields>(native_entity);
     assert_eq!(
-        world
-            .get_component::<PendingScriptFields>(native_entity)
+        pending
+            .as_deref()
             .and_then(|pending| pending.scripts.get(FIELD_MAP_SCRIPT_NAME))
             .map(Vec::as_slice),
         Some(field_payload.as_slice())

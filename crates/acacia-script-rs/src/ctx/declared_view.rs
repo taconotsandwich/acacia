@@ -145,24 +145,24 @@ impl DeclaredView {
         // SAFETY: `world_structural_allocation_read` is declared (widened by the
         // runner), so the archetype set is immutable for this parallel window.
         unsafe {
-            WorldAccess::with_raw(self.world, |cell| {
-                let archetypes = cell.archetypes();
-                let mut best: Option<Entity> = None;
-                for table in archetypes.tables_iter() {
-                    if !table.has_component(id) {
-                        continue;
-                    }
-                    for &entity in table.entities() {
-                        let is_match = cell
-                            .get_component_ptr_by_id(entity, id)
-                            .is_some_and(|ptr| (*ptr.cast::<Name>()).0.as_str() == name);
-                        if is_match && best.is_none_or(|b| entity.index() < b.index()) {
-                            best = Some(entity);
-                        }
+            let world = &*self.world;
+            let cell = WorldAccess::from_shared(world);
+            let archetypes = cell.archetypes();
+            let mut best: Option<Entity> = None;
+            for table in archetypes.tables_iter() {
+                if !table.has_component(id) {
+                    continue;
+                }
+                for &entity in table.entities() {
+                    let is_match = cell
+                        .get_component_ptr_by_id(entity, id)
+                        .is_some_and(|ptr| (*ptr.cast::<Name>()).0.as_str() == name);
+                    if is_match && best.is_none_or(|b| entity.index() < b.index()) {
+                        best = Some(entity);
                     }
                 }
-                best
-            })
+            }
+            best
         }
     }
 }

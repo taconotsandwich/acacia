@@ -210,7 +210,7 @@ fn paint_modifies_splatmap() {
     let (terrain_entity, _) = spawn_editor_terrain(&mut world);
     let terrain = world
         .get_component::<Terrain3D>(terrain_entity)
-        .cloned()
+        .map(|terrain| terrain.clone())
         .unwrap();
     let mut data = (*terrain.terrain_data.get().unwrap()).clone();
     // 4 dummy layers — names / albedos don't matter for the

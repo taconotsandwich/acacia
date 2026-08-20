@@ -29,19 +29,19 @@ pub fn write_world<T>(f: impl FnOnce(&mut World) -> T) -> Option<T> {
 }
 
 pub fn read_resource<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Result<T, StatusCode> {
-    with_world(|world| world.get_resource::<R>().map(f))
+    with_world(|world| world.get_resource::<R>().map(|resource| f(&resource)))
         .flatten()
         .ok_or(StatusCode::InternalError)
 }
 
 pub fn read_resource_optional<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Option<Option<T>> {
-    with_world(|world| world.get_resource::<R>().map(f))
+    with_world(|world| world.get_resource::<R>().map(|resource| f(&resource)))
 }
 
 pub fn read_resource_or_default<R: Resource + Default, T>(f: impl FnOnce(&R) -> T) -> Option<T> {
     with_world(|world| {
         if let Some(resource) = world.get_resource::<R>() {
-            f(resource)
+            f(&resource)
         } else {
             f(&R::default())
         }
@@ -80,7 +80,7 @@ pub fn read_component<C: 'static, T>(
         }
         world
             .get_component::<C>(entity)
-            .map(f)
+            .map(|component| f(&component))
             .ok_or(StatusCode::ComponentNotFound)
     })
     .unwrap_or(Err(StatusCode::InternalError))
@@ -164,10 +164,11 @@ pub unsafe fn read_dynamic_component(
         if buf_len < info.layout.size() {
             return StatusCode::InvalidArgument;
         }
-        match unsafe { world.get_component_bytes_by_id(entity, component_id, out_buf, buf_len) } {
-            Some(_) => StatusCode::Ok,
-            None => StatusCode::ComponentNotFound,
-        }
+        let Some(bytes) = world.get_component_bytes_by_id(entity, component_id) else {
+            return StatusCode::ComponentNotFound;
+        };
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len()) };
+        StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)
 }
@@ -186,15 +187,25 @@ pub unsafe fn insert_dynamic_component(
     data: *const u8,
     data_len: usize,
 ) -> StatusCode {
+    if data_len > 0 && data.is_null() {
+        return StatusCode::InvalidArgument;
+    }
+    let bytes = if data_len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(data, data_len) }
+    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
         }
-        match unsafe { world.add_component_by_id(entity, component_id, data, data_len) } {
+        match world.add_component_by_id(entity, component_id, bytes) {
             Ok(()) => StatusCode::Ok,
             Err("entity is dead") => StatusCode::EntityDead,
             Err("component type not registered") => StatusCode::ComponentNotFound,
-            Err("data size mismatch") => StatusCode::InvalidArgument,
+            Err("data size mismatch" | "component is not byte accessible") => {
+                StatusCode::InvalidArgument
+            }
             Err(_) => StatusCode::InternalError,
         }
     })
@@ -229,15 +240,25 @@ pub unsafe fn add_dynamic_instance(
     data: *const u8,
     data_len: usize,
 ) -> Result<usize, StatusCode> {
+    if data_len > 0 && data.is_null() {
+        return Err(StatusCode::InvalidArgument);
+    }
+    let bytes = if data_len == 0 {
+        &[]
+    } else {
+        unsafe { std::slice::from_raw_parts(data, data_len) }
+    };
     with_world_mut(|world| {
         if !world.is_alive(entity) {
             return Err(StatusCode::EntityDead);
         }
-        match unsafe { world.add_instance_by_id(entity, component_id, data, data_len) } {
+        match world.add_instance_by_id(entity, component_id, bytes) {
             Ok(index) => Ok(index),
             Err("entity is dead") => Err(StatusCode::EntityDead),
             Err("component type not registered") => Err(StatusCode::ComponentNotFound),
-            Err("data size mismatch") => Err(StatusCode::InvalidArgument),
+            Err("data size mismatch" | "component is not byte accessible") => {
+                Err(StatusCode::InvalidArgument)
+            }
             Err(_) => Err(StatusCode::InternalError),
         }
     })
@@ -268,16 +289,16 @@ pub unsafe fn read_dynamic_instance(
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
         }
-        match unsafe {
-            world.get_instance_by_id(entity, component_id, instance_index, out_buf, buf_len)
-        } {
-            Ok(()) => StatusCode::Ok,
+        match world.get_instance_by_id(entity, component_id, instance_index) {
+            Ok(view) if buf_len < view.len() => StatusCode::InvalidArgument,
+            Ok(view) => {
+                unsafe { std::ptr::copy_nonoverlapping(view.as_ptr(), out_buf, view.len()) };
+                StatusCode::Ok
+            }
             Err(msg) if msg.contains("not found") || msg.contains("not registered") => {
                 StatusCode::ComponentNotFound
             }
-            Err(msg) if msg.contains("too small") || msg.contains("out of range") => {
-                StatusCode::InvalidArgument
-            }
+            Err(msg) if msg.contains("out of range") => StatusCode::InvalidArgument,
             Err(_) => StatusCode::InternalError,
         }
     })

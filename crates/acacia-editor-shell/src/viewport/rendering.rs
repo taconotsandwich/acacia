@@ -80,9 +80,9 @@ impl ViewportRenderer {
                 .texture(self.target.texture)
                 .expect("frame target texture must be live");
             let _span = acacia_profiler::scope::ScopeGuard::new("gpu_capture_readback");
-            let completed = poll_readback(pending_readback, last_frame, gpu);
+            let completed = poll_readback(pending_readback, last_frame, &gpu);
             if pending_readback.is_none() && !gpu.is_device_lost() {
-                match start_texture_readback(gpu, texture, width, height) {
+                match start_texture_readback(&gpu, texture, width, height) {
                     Ok(pending) => *pending_readback = Some(pending),
                     Err(err) => {
                         tracing::warn!(
@@ -190,7 +190,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_resource::<GpuDevice>()
-            .is_some_and(GpuDevice::is_device_lost);
+            .is_some_and(|gpu| gpu.is_device_lost());
         self.apply_device_loss(device_lost)
     }
 

@@ -98,7 +98,7 @@ impl RenderFeature for DecalFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let sample_count = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .sample_count;
         let shader_package = world
@@ -275,7 +275,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         }
         let entity_layers = world
             .get_component::<Layers>(entity)
-            .copied()
+            .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(decal.layer_mask)
             || !entity_layers.intersects(camera_culling_mask)
@@ -289,7 +289,7 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             continue;
         };
-        let Some(uniforms) = decal_uniforms(world, decal, transform) else {
+        let Some(uniforms) = decal_uniforms(world, &decal, &transform) else {
             continue;
         };
 

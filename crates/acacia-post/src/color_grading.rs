@@ -180,7 +180,7 @@ impl RenderFeature for ColorGradingFeature {
 
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
         let settings = ColorGradingSettings::from_config(self.config);

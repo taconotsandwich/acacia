@@ -13,7 +13,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     let high = node_index(&world, entity, "#high");
     assert_eq!(
-        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
         Some(high),
         "the highest z-index sibling should receive the hit"
     );

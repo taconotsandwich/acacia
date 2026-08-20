@@ -94,7 +94,10 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+        let Some(tile) = world
+            .get_component::<TerrainTile>(child)
+            .map(|tile| tile.clone())
+        else {
             continue;
         };
         if tile.state == TileState::Loading {
@@ -202,7 +205,9 @@ fn two_terrains_each_get_independent_tile_sets_and_colliders() {
                 if tile.coord != coord {
                     return None;
                 }
-                world.get_component::<LocalTransform3D>(*child).copied()
+                world
+                    .get_component::<LocalTransform3D>(*child)
+                    .map(|transform| *transform)
             })
     };
     let a_10 = find_transform_for(a, UVec2::new(1, 0)).expect("A tile (1, 0) has transform");

@@ -271,7 +271,7 @@ struct StubOverrideSprite(Handle<Sprite>);
 impl acacia_ecs::Resource for StubOverrideSprite {}
 
 fn stub_effective_sprite(world: &World, entity: Entity) -> Option<Handle<Sprite>> {
-    world.get_component::<StubOverride>(entity)?;
+    let _override = world.get_component::<StubOverride>(entity)?;
     Some(world.get_resource::<StubOverrideSprite>()?.0.clone())
 }
 

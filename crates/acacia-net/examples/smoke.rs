@@ -122,7 +122,7 @@ fn main() {
         server.update();
         client.update();
         if let Some(events) = client.world.read_events::<NetEvent>() {
-            for ev in events {
+            for ev in events.iter() {
                 if let NetEvent::Connected { conn, .. } = ev {
                     conn_id = Some(*conn);
                     println!("client connected: {conn:?}");

@@ -105,7 +105,7 @@ impl ViewportRenderer {
             .world
             .get_component::<GlobalTransform2D>(entity)?
             .position;
-        self.screen_camera_authoring_rect_for_2d_values(camera, position)
+        self.screen_camera_authoring_rect_for_2d_values(&camera, position)
             .and_then(|rect| visible_screen_rect(rect, self.width, self.height))
     }
 
@@ -137,7 +137,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .copied()
+            .map(|ppu| *ppu)
             .unwrap_or_default();
         let camera_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
         screen_rect_from_world_rect(view_rect, camera_rect, self.width, self.height)
@@ -145,16 +145,22 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-ui")]
     fn screen_camera_authoring_preview_rect_3d(&self) -> Option<(Entity, [i32; 4])> {
+        let mut active = None;
         self.app
             .world
-            .iter_all_instances::<Camera3D>()
-            .into_iter()
-            .filter(|(entity, _)| *entity != self.camera)
-            .max_by_key(|(_, camera)| camera.priority)
-            .and_then(|(entity, _)| {
-                self.screen_camera_authoring_rect_for_3d_target(entity)
-                    .map(|rect| (entity, rect))
-            })
+            .for_each_instance::<Camera3D>(|entity, camera| {
+                if entity != self.camera
+                    && active
+                        .as_ref()
+                        .is_none_or(|(_, priority)| camera.priority >= *priority)
+                {
+                    active = Some((entity, camera.priority));
+                }
+            });
+        active.and_then(|(entity, _)| {
+            self.screen_camera_authoring_rect_for_3d_target(entity)
+                .map(|rect| (entity, rect))
+        })
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]

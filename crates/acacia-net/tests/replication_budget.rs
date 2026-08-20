@@ -139,14 +139,12 @@ fn temporary_frame_budget_defers_then_recovers_without_mutation() {
     }
 
     let connection = server.world.resource::<NetworkSession>().connections()[0];
-    let state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap();
+    let acks = server.world.resource::<ReplicationAcks>();
+    let state = acks.get(connection).unwrap();
     assert!(!state.is_oversized((entity, ComponentTypeId::of::<BudgetValue>())));
     assert!(state.pending_records().is_empty());
     assert!(mapped_client_entity(&server, &client, entity).is_none());
+    drop(acks);
 
     server
         .world

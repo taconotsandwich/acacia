@@ -303,7 +303,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 resolve_effective_sprite(&scratch.active_overrides, world, entity)
                     .unwrap_or_else(|| renderer.sprite.clone());
             let server = world.get_resource::<acacia_loader::AssetServer>();
-            let sprite_handle = canonical_handle(server, &authored_sprite);
+            let sprite_handle = canonical_handle(server.as_deref(), &authored_sprite);
             let Some(sprite) = sprite_handle.get() else {
                 continue;
             };
@@ -315,7 +315,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
                     if cache.entries.contains_key(&atlas_id) {
                         upload_sprite_normal_map(
-                            server,
+                            server.as_deref(),
                             &sprite,
                             normal_cache_present,
                             world,
@@ -329,10 +329,10 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 .pending_atlases
                 .iter()
                 .any(|(id, _)| *id == atlas_id);
-            let atlas_handle = canonical_handle(server, &sprite.atlas);
+            let atlas_handle = canonical_handle(server.as_deref(), &sprite.atlas);
             let Some(atlas) = atlas_handle.get() else {
                 upload_sprite_normal_map(
-                    server,
+                    server.as_deref(),
                     &sprite,
                     normal_cache_present,
                     world,
@@ -344,7 +344,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 if let Some(texture_handle) = atlas.texture.as_ref() {
                     let image_id = texture_handle.id();
                     if image_id != AssetId::NIL {
-                        let image_handle = canonical_handle(server, texture_handle);
+                        let image_handle = canonical_handle(server.as_deref(), texture_handle);
                         if let Some(image) = image_handle.get() {
                             scratch.pending_atlases.push((atlas_id, image));
                         }
@@ -352,7 +352,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 }
             }
             upload_sprite_normal_map(
-                server,
+                server.as_deref(),
                 &sprite,
                 normal_cache_present,
                 world,

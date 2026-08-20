@@ -3,6 +3,7 @@
 use acacia_core::Entity;
 use acacia_ecs::transform3d::LocalTransform3D;
 use acacia_ecs::world::World;
+use acacia_ecs::Borrow;
 use acacia_tween::completion::{CompletionTable, TweenCompleted};
 use acacia_tween::ease::EaseKind;
 use acacia_tween::pool::{LoopMode, TweenData, TweenId, TweenPool, TweenState, TweenValue};
@@ -40,8 +41,8 @@ fn make_position_tween(
     TweenData {
         entity,
         property: TweenProperty::Position,
-        value_from: TweenValue { vec3_val: from },
-        value_to: TweenValue { vec3_val: to },
+        value_from: TweenValue::Vec3(from),
+        value_to: TweenValue::Vec3(to),
         elapsed: 0.0,
         duration,
         ease_fn: ease.func(),
@@ -54,7 +55,7 @@ fn make_position_tween(
     }
 }
 
-fn pool(world: &World) -> &TweenPool {
+fn pool(world: &World) -> Borrow<'_, TweenPool> {
     world.resource::<TweenPool>()
 }
 
@@ -174,10 +175,11 @@ fn phase_gate_ping_pong_symmetry() {
             u32::MAX,
         ));
         tween_system_tick(&mut world, 0.5);
-        world
+        let position = world
             .get_component::<LocalTransform3D>(entity)
             .unwrap()
-            .position
+            .position;
+        position
     };
 
     // Reverse sample (iteration 1): force loop_count to 1 by ticking through
@@ -200,10 +202,11 @@ fn phase_gate_ping_pong_symmetry() {
         tween_system_tick(&mut world, 1.0);
         // Now iteration 1; 0.5s in.
         tween_system_tick(&mut world, 0.5);
-        world
+        let position = world
             .get_component::<LocalTransform3D>(entity)
             .unwrap()
-            .position
+            .position;
+        position
     };
 
     assert!(

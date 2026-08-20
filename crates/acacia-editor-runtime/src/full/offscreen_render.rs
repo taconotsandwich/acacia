@@ -84,7 +84,7 @@ pub(super) fn render_frame(
                     })?;
                 world_node::canonicalize_file(
                     node_file,
-                    registry,
+                    &registry,
                     field_map.as_ref(),
                     false,
                     project_root,
@@ -141,7 +141,7 @@ pub(super) fn render_frame(
             let texture = textures.texture(target.texture).map_err(|err| {
                 PlayError::backend(format!("render target texture missing: {err}"))
             })?;
-            let pixels = read_texture_rgba8(gpu, texture, width, height);
+            let pixels = read_texture_rgba8(&gpu, texture, width, height);
 
             let (non_blank, mean_luma) = render_preview::summarize_pixels(&pixels);
 

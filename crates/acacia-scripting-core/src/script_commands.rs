@@ -25,8 +25,10 @@ pub use overlays::*;
 mod apply;
 pub use apply::apply_core_commands;
 
-/// An owned, type-erased component value whose validity was established at an
-/// unsafe boundary before deferred insertion.
+/// An owned, type-erased component value staged for deferred insertion.
+///
+/// The world validates the component id and byte length when the value is
+/// applied.
 #[cfg(feature = "managed")]
 #[doc(hidden)]
 #[derive(Debug)]
@@ -37,13 +39,7 @@ pub struct DeferredComponentValue {
 
 #[cfg(feature = "managed")]
 impl DeferredComponentValue {
-    /// # Safety
-    ///
-    /// `data` must contain the complete, valid representation registered for
-    /// `component_id`. That representation must be `Send + Sync + 'static`,
-    /// ownership must already be relinquished by its source, and no other owned
-    /// value may alias it.
-    pub(crate) unsafe fn new(component_id: ComponentTypeId, data: Vec<u8>) -> Self {
+    pub(crate) fn new(component_id: ComponentTypeId, data: Vec<u8>) -> Self {
         Self { component_id, data }
     }
 
@@ -225,12 +221,8 @@ pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> S
 }
 
 /// Validate a recursive clone without forming a whole-world reference.
-///
-/// # Safety
-///
-/// `world` must wrap a live, structurally stable world for the call.
 #[doc(hidden)]
-pub unsafe fn preflight_recursive_clone_cell(
+pub fn preflight_recursive_clone_cell(
     world: acacia_ecs::WorldAccess<'_>,
     source: Entity,
 ) -> StatusCode {
@@ -429,9 +421,17 @@ impl DeferredCommandScope {
         }
     }
 
-    pub fn enter_without_write_access(world: *const acacia_ecs::World) -> Self {
-        assert!(!world.is_null(), "deferred command scope requires a World");
-        enter_deferred_inner(Some(world as usize));
+    pub fn enter_without_write_access(world: &acacia_ecs::World) -> Self {
+        Self::enter_without_write_access_at(world as *const acacia_ecs::World as usize)
+    }
+
+    #[doc(hidden)]
+    pub fn enter_without_write_access_cell(world: acacia_ecs::WorldAccess<'_>) -> Self {
+        Self::enter_without_write_access_at(world.world_ptr() as usize)
+    }
+
+    fn enter_without_write_access_at(world: usize) -> Self {
+        enter_deferred_inner(Some(world));
         Self {
             world: None,
             checkpoint: core_command_checkpoint(),

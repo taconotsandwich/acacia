@@ -384,13 +384,12 @@ fn storage_publication_rejects_attachment_adoption_inside_dispatch_scope() {
             "managed script topology changed after preparation"
         ))
     ));
-    let entry = fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
-        .unwrap();
-    assert_eq!(entry.slot().gc_handle, 0xface);
-    assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
+    {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        assert_eq!(entry.slot().gc_handle, 0xface);
+        assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
+    }
     assert_eq!(
         fixture.client.last_applied(fixture.peer),
         NonZeroU64::new(1)

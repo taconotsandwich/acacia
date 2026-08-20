@@ -97,13 +97,16 @@ pub fn load_node_with_resolver(
     let explicit_3d = explicit_transform_3d_ids(toml_str);
     let node_file = parse_node_file(toml_str)?;
     #[cfg(feature = "managed-scripting")]
-    let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
-    #[cfg(feature = "managed-scripting")]
-    let (mut expanded, metas) = match field_map {
-        Some(field_map) => crate::node_instance::expand_all_instances_with_field_map(
-            node_file, resolver, field_map,
-        )?,
-        None => crate::node_instance::expand_all_instances(node_file, resolver)?,
+    let (mut expanded, metas) = {
+        let field_map = world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        match field_map {
+            Some(field_map) => crate::node_instance::expand_all_instances_with_field_map(
+                node_file,
+                resolver,
+                &field_map,
+            )?,
+            None => crate::node_instance::expand_all_instances(node_file, resolver)?,
+        }
     };
     #[cfg(not(feature = "managed-scripting"))]
     let (mut expanded, metas) = crate::node_instance::expand_all_instances(node_file, resolver)?;
@@ -111,7 +114,7 @@ pub fn load_node_with_resolver(
     {
         let references = world
             .get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>()
-            .cloned()
+            .map(|registry| registry.clone())
             .unwrap_or_default();
         crate::node_instance::remap_expanded_script_references(&mut expanded, &metas, &references)?;
     }

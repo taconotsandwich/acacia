@@ -108,7 +108,7 @@ fn add_and_get_component() {
         z: 3.0,
     };
     world.add_component(e, pos);
-    assert_eq!(world.get_component::<Position>(e), Some(&pos));
+    assert_eq!(world.get_component::<Position>(e).as_deref(), Some(&pos));
 }
 
 #[test]
@@ -165,7 +165,7 @@ fn remove_component_moves_archetype() {
     assert!(removed);
     assert!(world.get_component::<Position>(e).is_none());
     assert_eq!(
-        world.get_component::<Velocity>(e),
+        world.get_component::<Velocity>(e).as_deref(),
         Some(&Velocity {
             x: 4.0,
             y: 5.0,
@@ -184,22 +184,34 @@ fn get_component_mut_modifies() {
         h.hp = 50;
     }
 
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 50 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 50 })
+    );
 }
 
 #[test]
 fn dynamic_component_pointer_lookup_is_entity_direct() {
-    let mut world = world_with_components();
+    let mut world = World::new();
+    let health_type = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        health_type,
+        std::alloc::Layout::new::<u32>(),
+        None,
+        None,
+        "Health",
+    );
     let entity = world.spawn();
-    world.add_component(entity, Health { hp: 75 });
-    let health_type = ComponentTypeId::of::<Health>();
+    world
+        .add_component_by_id(entity, health_type, &75u32.to_ne_bytes())
+        .unwrap();
 
-    let pointer = world
-        .get_component_ptr_by_id(entity, health_type)
-        .expect("Health pointer");
-    let health = unsafe { &*(pointer as *const Health) };
+    let bytes = world
+        .get_component_bytes_by_id(entity, health_type)
+        .expect("Health bytes");
+    let health = u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"));
 
-    assert_eq!(health, &Health { hp: 75 });
+    assert_eq!(health, 75);
     assert_eq!(
         world.get_component_ptr_by_id(entity, ComponentTypeId::of::<Velocity>()),
         None
@@ -239,7 +251,7 @@ fn multiple_entities_same_archetype() {
     );
 
     assert_eq!(
-        world.get_component::<Position>(e0),
+        world.get_component::<Position>(e0).as_deref(),
         Some(&Position {
             x: 1.0,
             y: 0.0,
@@ -247,7 +259,7 @@ fn multiple_entities_same_archetype() {
         })
     );
     assert_eq!(
-        world.get_component::<Position>(e1),
+        world.get_component::<Position>(e1).as_deref(),
         Some(&Position {
             x: 2.0,
             y: 0.0,
@@ -255,7 +267,7 @@ fn multiple_entities_same_archetype() {
         })
     );
     assert_eq!(
-        world.get_component::<Position>(e2),
+        world.get_component::<Position>(e2).as_deref(),
         Some(&Position {
             x: 3.0,
             y: 0.0,
@@ -302,7 +314,10 @@ fn overwrite_existing_component() {
     let e = world.spawn();
     world.add_component(e, Health { hp: 100 });
     world.add_component(e, Health { hp: 42 });
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 42 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 42 })
+    );
 }
 
 #[test]
@@ -346,10 +361,16 @@ fn reserved_entity_can_receive_component_before_flush() {
     world.add_component(e, Health { hp: 7 });
 
     assert!(world.is_alive(e));
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 7 })
+    );
 
     world.flush_reserved_entity(e);
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 7 })
+    );
 }
 
 #[test]

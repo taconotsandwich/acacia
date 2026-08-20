@@ -29,6 +29,7 @@ fn clear_callback_overlays() {
     #[cfg(feature = "dimension-2d")]
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     BYTE_OVERLAY.with(|o| o.borrow_mut().clear());
+    TYPED_OVERLAY.with(|o| o.borrow_mut().clear());
     NAME_OVERLAY.with(|o| o.borrow_mut().clear());
     ACTIVE_OVERLAY.with(|o| o.borrow_mut().clear());
     PARENT_OVERLAY.with(|o| o.borrow_mut().clear());

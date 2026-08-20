@@ -355,7 +355,7 @@ mod tests {
 
         sys.run(&mut world);
 
-        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 11 }));
+        assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 11 }));
     }
 
     #[test]

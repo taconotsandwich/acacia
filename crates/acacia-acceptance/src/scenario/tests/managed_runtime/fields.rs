@@ -252,10 +252,11 @@ fn field_identity_projection(
     Vec<FieldIdentityArtifact>,
     Vec<FieldIdentityArtifact>,
 ) {
-    let entry = harness
+    let field_map = harness
         .app
         .world
-        .resource::<acacia_scripting_core::field_map::FieldMapResource>()
+        .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+    let entry = field_map
         .get_by_id(type_id.0)
         .expect("field boundary metadata");
     let fixed = entry

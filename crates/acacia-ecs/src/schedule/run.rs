@@ -105,13 +105,13 @@ impl Schedule {
             return Vec::new();
         };
         let mut timings = Vec::new();
-        let (fixed_delta, max_iterations) =
-            if let Some(fixed) = world.get_resource::<FixedTimestep>() {
-                (fixed.fixed_delta_secs, fixed.max_iterations)
-            } else {
-                run_fixed_executor::<PROFILED>(executor, world, &mut timings);
-                return timings;
-            };
+        let fixed_config = world
+            .get_resource::<FixedTimestep>()
+            .map(|fixed| (fixed.fixed_delta_secs, fixed.max_iterations));
+        let Some((fixed_delta, max_iterations)) = fixed_config else {
+            run_fixed_executor::<PROFILED>(executor, world, &mut timings);
+            return timings;
+        };
 
         let frame_delta = world.resource::<FixedTimestep>().delta_secs;
         world.resource_mut::<FixedTimestep>().accumulator += frame_delta;

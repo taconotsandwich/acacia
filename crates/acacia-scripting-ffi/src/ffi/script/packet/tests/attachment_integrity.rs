@@ -46,11 +46,8 @@ fn commit_rejects_a_replaced_managed_attachment_with_unchanged_payload() {
             8,
         )
         .unwrap();
-    let replacement = fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(fixture.entity, ScriptTypeId(TYPE_A))
-        .unwrap();
+    let store = fixture.world.resource::<ManagedScriptStore>();
+    let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
     assert_ne!(replacement.attachment_identity(), original_attachment);
     assert_eq!(replacement.fixed_fields(), initial_fixed);
 
@@ -200,9 +197,8 @@ fn prepare_preserves_reference_entries_while_a_sibling_script_is_pending() {
         .records::<PrepareReceipt>(64, 1, "pending sibling receipt")
         .unwrap()[0];
     assert_eq!(receipt.retirement_count, 0);
-    let staged = fixture
-        .world
-        .resource::<PreparedTransactionRegistry>()
+    let registry = fixture.world.resource::<PreparedTransactionRegistry>();
+    let staged = registry
         .get(transaction_id)
         .unwrap()
         .transaction
@@ -260,9 +256,8 @@ fn prepare_preserves_roots_from_a_neutral_managed_script_entry() {
         .records::<PrepareReceipt>(64, 1, "neutral sibling receipt")
         .unwrap()[0];
     assert_eq!(receipt.retirement_count, 0);
-    let staged = fixture
-        .world
-        .resource::<PreparedTransactionRegistry>()
+    let registry = fixture.world.resource::<PreparedTransactionRegistry>();
+    let staged = registry
         .get(transaction_id)
         .unwrap()
         .transaction

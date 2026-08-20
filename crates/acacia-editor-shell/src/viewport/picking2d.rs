@@ -38,7 +38,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
         .app
         .world
         .get_component::<acacia_render2d::Camera2D>(renderer.editor_camera_2d)
-        .copied()?;
+        .map(|camera| *camera)?;
     let cam_position = renderer.camera2d_position(renderer.editor_camera_2d);
     let screen = ScreenSize {
         width: renderer.width,
@@ -48,7 +48,7 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
         .app
         .world
         .get_resource::<acacia_render2d::PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
     let world_pt =
         acacia_render2d::screen_to_world(&camera, cam_position, Vec2::new(x, y), &screen, &ppu);
@@ -64,112 +64,109 @@ pub(super) fn pick_node_at(renderer: &ViewportRenderer, x: f32, y: f32) -> Optio
         }
     };
 
-    for (entity, sprite_renderer) in renderer
+    renderer
         .app
         .world
-        .iter_all_instances::<acacia_render2d::SpriteRenderer>()
-    {
-        if !sprite_renderer.is_visible() || !renderer.entity_to_node.contains_key(&entity) {
-            continue;
-        }
-        let Some(transform) = renderer
-            .app
-            .world
-            .get_component::<GlobalTransform2D>(entity)
-        else {
-            continue;
-        };
-        let Some(sprite) = resolve_pick_sprite(renderer, entity, sprite_renderer) else {
-            continue;
-        };
-        // Effective pivot follows the render path: the asset's baked pivot when
-        // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
-        let pivot = if sprite_renderer
-            .flags
-            .get(acacia_render2d::FLAG_USE_ASSET_PIVOT)
-        {
-            sprite.pivot
-        } else {
-            sprite_renderer.pivot
-        };
-        let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
-        let sprite_size_world =
-            Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
-        if sprite_world_hit(
-            world_pt,
-            transform.position,
-            transform.rotation,
-            transform.scale,
-            sprite_size_world,
-            pivot,
-        ) {
-            consider(
-                Pick2dKey::new(
-                    sprite_renderer.sort_layer,
-                    sprite_renderer.order_in_layer,
+        .for_each_instance::<acacia_render2d::SpriteRenderer>(|entity, sprite_renderer| {
+            if !sprite_renderer.is_visible() || !renderer.entity_to_node.contains_key(&entity) {
+                return;
+            }
+            let Some(transform) = renderer
+                .app
+                .world
+                .get_component::<GlobalTransform2D>(entity)
+            else {
+                return;
+            };
+            let Some(sprite) = resolve_pick_sprite(renderer, entity, sprite_renderer) else {
+                return;
+            };
+            // Effective pivot follows the render path: the asset's baked pivot when
+            // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
+            let pivot = if sprite_renderer
+                .flags
+                .get(acacia_render2d::FLAG_USE_ASSET_PIVOT)
+            {
+                sprite.pivot
+            } else {
+                sprite_renderer.pivot
+            };
+            let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
+            let sprite_size_world =
+                Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
+            if sprite_world_hit(
+                world_pt,
+                transform.position,
+                transform.rotation,
+                transform.scale,
+                sprite_size_world,
+                pivot,
+            ) {
+                consider(
+                    Pick2dKey::new(
+                        sprite_renderer.sort_layer,
+                        sprite_renderer.order_in_layer,
+                        entity,
+                    ),
                     entity,
-                ),
-                entity,
-            );
-        }
-    }
+                );
+            }
+        });
 
     #[cfg(feature = "editor-package-acacia-tilemap")]
-    for (entity, tilemap) in renderer
+    renderer
         .app
         .world
-        .iter_all_instances::<acacia_tilemap::Tilemap2D>()
-    {
-        if !renderer.entity_to_node.contains_key(&entity) {
-            continue;
-        }
-        let Some(transform) = renderer
-            .app
-            .world
-            .get_component::<GlobalTransform2D>(entity)
-        else {
-            continue;
-        };
-        let Some(tile_size) = resolve_pick_tile_size(renderer, tilemap) else {
-            continue;
-        };
-        // Tilemaps honour only their transform position (rotation/scale are out
-        // of scope per the 2D spec). Hit-testing is cell-precise: only an
-        // occupied tile cell counts, so a higher-layer map's empty cells fall
-        // through to whatever renders beneath them.
-        if tilemap_world_hit(
-            world_pt,
-            transform.position,
-            tilemap,
-            tile_size,
-            ppu.0.abs().max(f32::EPSILON),
-        ) {
-            consider(
-                Pick2dKey::new(tilemap.sort_layer, tilemap.sort_order, entity),
-                entity,
-            );
-        }
-    }
+        .for_each_instance::<acacia_tilemap::Tilemap2D>(|entity, tilemap| {
+            if !renderer.entity_to_node.contains_key(&entity) {
+                return;
+            }
+            let Some(transform) = renderer
+                .app
+                .world
+                .get_component::<GlobalTransform2D>(entity)
+            else {
+                return;
+            };
+            let Some(tile_size) = resolve_pick_tile_size(renderer, tilemap) else {
+                return;
+            };
+            // Tilemaps honour only their transform position (rotation/scale are out
+            // of scope per the 2D spec). Hit-testing is cell-precise: only an
+            // occupied tile cell counts, so a higher-layer map's empty cells fall
+            // through to whatever renders beneath them.
+            if tilemap_world_hit(
+                world_pt,
+                transform.position,
+                tilemap,
+                tile_size,
+                ppu.0.abs().max(f32::EPSILON),
+            ) {
+                consider(
+                    Pick2dKey::new(tilemap.sort_layer, tilemap.sort_order, entity),
+                    entity,
+                );
+            }
+        });
 
     #[cfg(feature = "editor-package-acacia-ui")]
     {
-        for (entity, canvas) in renderer
+        renderer
             .app
             .world
-            .iter_all_instances::<acacia_ui::UICanvas>()
-        {
-            if canvas.mode != acacia_ui::RenderMode::WorldSpace
-                || !renderer.entity_to_node.contains_key(&entity)
-            {
-                continue;
-            }
-            let Some(transform) = renderer.canvas_world_placement_transform_2d(canvas) else {
-                continue;
-            };
-            if canvas2d_world_hit(world_pt, transform, canvas.world_size) {
-                consider(Pick2dKey::new(u8::MAX, canvas.sort_order, entity), entity);
-            }
-        }
+            .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+                if canvas.mode != acacia_ui::RenderMode::WorldSpace
+                    || !renderer.entity_to_node.contains_key(&entity)
+                {
+                    return;
+                }
+                let Some(transform) = renderer.canvas_world_placement_transform_2d(canvas) else {
+                    return;
+                };
+                if canvas2d_world_hit(world_pt, &transform, canvas.world_size) {
+                    consider(Pick2dKey::new(u8::MAX, canvas.sort_order, entity), entity);
+                }
+            });
     }
 
     let (_, entity) = best?;

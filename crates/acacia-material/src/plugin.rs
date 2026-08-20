@@ -232,11 +232,11 @@ impl UnlitPlugin {
 
         let shadow_config = world
             .get_resource::<ShadowConfig>()
-            .cloned()
+            .map(|config| config.clone())
             .unwrap_or_default();
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let shaders = world
             .get_resource::<ShaderVariantCache>()
@@ -399,6 +399,6 @@ mod tests {
         app.add_plugin(UnlitPlugin);
         app.update();
 
-        app.world.resource::<DrawLists>();
+        let _ = app.world.resource::<DrawLists>();
     }
 }

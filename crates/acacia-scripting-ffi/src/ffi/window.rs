@@ -17,7 +17,7 @@ pub(super) fn ensure_window_resources(world: &mut World) {
     if world.get_resource::<Windows>().is_none() {
         let primary = world
             .get_resource::<WindowState>()
-            .cloned()
+            .map(|state| state.clone())
             .unwrap_or_default();
         world.insert_resource(Windows::from_primary(primary));
     }
@@ -32,7 +32,7 @@ pub(super) fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F
             }
             if id == windows.primary {
                 if let Some(state) = world.get_resource::<WindowState>() {
-                    return Some(f(state));
+                    return Some(f(&state));
                 }
                 return Some(f(&WindowState::default()));
             }
@@ -40,7 +40,7 @@ pub(super) fn with_window_state_by_id<T, F: Fn(&WindowState) -> T>(id: u64, f: F
         }
         if id == PRIMARY_WINDOW_ID {
             if let Some(state) = world.get_resource::<WindowState>() {
-                Some(f(state))
+                Some(f(&state))
             } else {
                 Some(f(&WindowState::default()))
             }

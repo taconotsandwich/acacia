@@ -150,19 +150,21 @@ fn live_apply_restores_native_state_after_late_component_failure() {
     assert!(error.to_string().contains("injected late failure"));
     assert!(!world.is_active_in_hierarchy(entity));
     assert_eq!(
-        world.get_component::<LocalTransform3D>(entity),
-        Some(&original_3d)
+        *world.get_component::<LocalTransform3D>(entity).unwrap(),
+        original_3d
     );
     assert_eq!(
-        world.get_component::<LocalTransform2D>(entity),
-        Some(&original_2d)
+        *world.get_component::<LocalTransform2D>(entity).unwrap(),
+        original_2d
     );
     assert!(world
         .get_component::<AtomicFirstComponent>(entity)
         .is_none());
     assert_eq!(
-        world.get_component::<AtomicLateFailureComponent>(entity),
-        Some(&AtomicLateFailureComponent { value: 3 })
+        *world
+            .get_component::<AtomicLateFailureComponent>(entity)
+            .unwrap(),
+        AtomicLateFailureComponent { value: 3 }
     );
 }
 
@@ -261,10 +263,8 @@ fn live_apply_rejects_invalid_references_before_mutating_script_storage() {
     let error = apply_to_live_world(&mut world, &node).unwrap_err();
 
     assert!(error.to_string().contains("unknown concrete type ID"));
-    let script = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, type_id)
-        .unwrap();
+    let store = world.resource::<ManagedScriptStore>();
+    let script = store.get(entity, type_id).unwrap();
     assert_eq!(
         f32::from_le_bytes(script.fixed_fields().try_into().unwrap()),
         2.0

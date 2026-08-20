@@ -6,11 +6,11 @@ use acacia_render2d::{
 pub(crate) fn active_viewport(world: &World) -> Option<Rect2> {
     let screen = world
         .get_resource::<ScreenSize>()
-        .copied()
+        .map(|screen| *screen)
         .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
     let (_, camera, transform) = active_camera2d_with_transform(world)?;
     Some(viewport_rect(&camera, transform.position, &screen, &ppu))

@@ -35,7 +35,7 @@ impl ViewportRenderer {
         self.app
             .world
             .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .copied()
+            .map(|ppu| *ppu)
             .unwrap_or_default()
             .0
             .abs()
@@ -126,7 +126,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-            .copied()?;
+            .map(|camera| *camera)?;
         if !camera.enabled {
             return None;
         }
@@ -143,7 +143,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .copied()
+            .map(|ppu| *ppu)
             .unwrap_or_default();
         Some(acacia_render2d::viewport_rect(
             &camera, position, &screen, &ppu,

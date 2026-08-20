@@ -112,7 +112,7 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
                     )
                 })?;
             let (table, payload) = transaction
-                .into_committed_existing(live)
+                .into_committed_existing(&live)
                 .map_err(map_transaction_error)?;
             (TableCommit::Existing(table), payload)
         };

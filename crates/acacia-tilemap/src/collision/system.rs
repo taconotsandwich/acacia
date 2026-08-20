@@ -27,7 +27,7 @@ pub fn generate_tilemap_colliders_system(world: &mut World) {
 
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .map(|p| p.0)
         .unwrap_or(DEFAULT_PPU);
 

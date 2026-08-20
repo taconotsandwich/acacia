@@ -7,34 +7,68 @@ impl World {
 
     /// Move an entity between archetypes, optionally adding extra components.
     ///
-    /// `extra_components`: a slice of (type_id, ptr) pairs for components
-    /// being added that are NOT in the old archetype.
-    ///
-    /// # Safety
-    ///
-    /// Every pointer in `extra_components` must reference a live, fully
-    /// initialized value of the registered `Send + Sync + 'static` representation for
-    /// its type id, with valid registered layout and glue. Each pointer must
-    /// remain valid for the call and must not alias storage that this move can
-    /// relocate. For non-`Copy` added values, ownership transfers into the new
-    /// archetype; sources must not be accessed or dropped after success or
-    /// unwind and must not alias another owned value.
-    pub(super) unsafe fn move_entity_to_archetype(
+    pub(super) fn move_entity_to_archetype(
         &mut self,
         entity: Entity,
         old_archetype_id: ArchetypeId,
         old_row: u32,
         new_archetype_id: ArchetypeId,
-        extra_components: &[(ComponentTypeId, *const u8)],
+        extra_components: &mut [&mut dyn crate::column::ComponentSource],
         added_cursor: Option<ChangeCursor>,
     ) {
+        let mut removed = SmallVec::new();
+        self.move_entity_between_archetypes(
+            entity,
+            (old_archetype_id, old_row),
+            new_archetype_id,
+            extra_components,
+            added_cursor,
+            &mut removed,
+        );
+        debug_assert!(
+            removed.is_empty(),
+            "an add target keeps every source column"
+        );
+    }
+
+    /// Move an entity to an archetype that keeps a subset of its columns.
+    ///
+    pub(super) fn move_entity_without_data(
+        &mut self,
+        entity: Entity,
+        old_archetype_id: ArchetypeId,
+        old_row: u32,
+        new_archetype_id: ArchetypeId,
+    ) -> SmallVec<[OwnedValue; 8]> {
+        let mut removed = SmallVec::new();
+        self.move_entity_between_archetypes(
+            entity,
+            (old_archetype_id, old_row),
+            new_archetype_id,
+            &mut [],
+            None,
+            &mut removed,
+        );
+        removed
+    }
+
+    fn move_entity_between_archetypes(
+        &mut self,
+        entity: Entity,
+        old_location: (ArchetypeId, u32),
+        new_archetype_id: ArchetypeId,
+        extra_components: &mut [&mut dyn crate::column::ComponentSource],
+        added_cursor: Option<ChangeCursor>,
+        removed: &mut SmallVec<[OwnedValue; 8]>,
+    ) {
+        let (old_archetype_id, old_row) = old_location;
         if old_row == u32::MAX {
             let added = added_cursor.expect("reserved components require an addition cursor");
             let change_data: SmallVec<[(ComponentTypeId, RowChange); 16]> = extra_components
                 .iter()
-                .map(|(type_id, _)| {
+                .map(|source| {
                     (
-                        *type_id,
+                        source.type_id(),
                         RowChange {
                             added,
                             changed: ChangeCursor::START,
@@ -42,12 +76,9 @@ impl World {
                     )
                 })
                 .collect();
-            let new_row = unsafe {
-                // SAFETY: a reserved entity has no retained columns, so the
-                // caller supplies every initialized value in the target row.
+            let new_row =
                 self.archetypes
-                    .push_row(new_archetype_id, entity, extra_components, &change_data)
-            };
+                    .push_row(new_archetype_id, entity, extra_components, &change_data);
             let meta = &mut self.entities[entity.index() as usize];
             meta.archetype_id = new_archetype_id;
             meta.row = new_row as u32;
@@ -55,16 +86,14 @@ impl World {
             return;
         }
 
-        let (new_row, swapped) = unsafe {
-            self.archetypes.transfer_row(
-                old_archetype_id,
-                old_row as usize,
-                new_archetype_id,
-                entity,
-                extra_components,
-                added_cursor,
-            )
-        };
+        let (new_row, swapped) = self.archetypes.transfer_row(
+            (old_archetype_id, old_row as usize),
+            new_archetype_id,
+            entity,
+            extra_components,
+            added_cursor,
+            removed,
+        );
         if let Some(moved_entity) = swapped {
             self.entities[moved_entity.index() as usize].row = old_row;
         }
@@ -80,34 +109,6 @@ impl World {
         // the old column and into the new one, and the swap-remove also shifted
         // another entity's row -- both invalidate outstanding raw pointers.
         self.bump_structural_epoch();
-    }
-
-    /// Move an entity to an archetype that keeps a subset of its columns.
-    ///
-    /// Columns absent from the target are forgotten, not dropped: the
-    /// removal paths stage those values out first
-    /// (`stage_removed_component_values`) and finish them afterwards
-    /// (`finish_component_removals`).
-    pub(super) fn move_entity_without_data(
-        &mut self,
-        entity: Entity,
-        old_archetype_id: ArchetypeId,
-        old_row: u32,
-        new_archetype_id: ArchetypeId,
-    ) {
-        // SAFETY: no component pointers are supplied, so nothing is read
-        // through one; every retained column is moved by the checked column
-        // ops inside `transfer_row`.
-        unsafe {
-            self.move_entity_to_archetype(
-                entity,
-                old_archetype_id,
-                old_row,
-                new_archetype_id,
-                &[],
-                None,
-            )
-        }
     }
 
     /// Walk the requirement graph starting from `primary_type_id` and return

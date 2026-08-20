@@ -121,7 +121,10 @@ impl TilemapRenderResources {
 /// swapchain in standalone 2D or `RenderTargetSettings.ldr_format` when the
 /// feature is inserted before UI/composite in the LDR chain.
 pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::World) {
-    let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
+    let Some(settings) = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+    else {
         return;
     };
     let target_format = tilemap_target_format(world, &settings);
@@ -150,13 +153,15 @@ pub fn prepare_tilemap_render_resources_system(world: &mut acacia_ecs::world::Wo
     else {
         return;
     };
-    match TilemapRenderResources::with_color_format(
-        gpu,
+    let result = TilemapRenderResources::with_color_format(
+        &gpu,
         &shaders,
         &settings,
         target_format,
         &view_bgl,
-    ) {
+    );
+    drop(gpu);
+    match result {
         Ok(resources) => {
             world.insert_resource(resources);
         }

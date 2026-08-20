@@ -142,20 +142,13 @@ pub fn register_script_components(
 
         let drop_thunk = item.drop;
         let clone_thunk = item.clone;
-        // SAFETY: native script manifests enter the registry only through the
-        // unsafe manifest boundary, which guarantees the record's clone thunk
-        // writes one independently owned clone of a live element into aligned
-        // destination storage of the record's layout, so it satisfies
-        // `CloneFn::new`'s contract; the drop thunk likewise drops one live
-        // element in place, which `DropFn::call`'s contract hands it.
+        // The thunks remain unsafe guest calls at the manifest boundary.
         let drop_fn = DropFn::new(item.layout, move |bytes| unsafe {
             drop_thunk(bytes.as_mut_ptr().cast())
         });
-        let clone_fn = unsafe {
-            CloneFn::new(item.layout, move |source, destination| {
-                clone_thunk(source.as_ptr().cast(), destination.as_mut_ptr().cast())
-            })
-        };
+        let clone_fn = CloneFn::new(item.layout, move |source, destination| unsafe {
+            clone_thunk(source.as_ptr().cast(), destination.as_mut_ptr().cast())
+        });
         world.component_registry_mut().register_by_id(
             id,
             item.layout,

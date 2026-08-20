@@ -62,7 +62,7 @@ impl RenderFeature for ImmediateDepthFeature {
         }
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let key = ImmediatePipelineKey {
             color_format: target_settings.hdr_format,

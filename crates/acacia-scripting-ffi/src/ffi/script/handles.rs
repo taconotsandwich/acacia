@@ -29,16 +29,21 @@ pub(super) fn collect_live_gc_handles(world: &World) -> Result<HashSet<u64>, Liv
             }
         }
     }
-    for (_, pointer) in
-        world.iter_component_by_id(acacia_core::ComponentTypeId::of::<ScriptReferenceTable>())
-    {
-        let table = unsafe { &*pointer.cast::<ScriptReferenceTable>() };
+    let mut duplicate = None;
+    world.for_each_component::<ScriptReferenceTable>(|_, table| {
+        if duplicate.is_some() {
+            return;
+        }
         for (_, entry) in table.iter() {
             let handle = entry.gc_handle().0;
             if handle != 0 && !handles.insert(handle) {
-                return Err(LiveHandleAlias { handle });
+                duplicate = Some(LiveHandleAlias { handle });
+                return;
             }
         }
+    });
+    if let Some(error) = duplicate {
+        return Err(error);
     }
     Ok(handles)
 }

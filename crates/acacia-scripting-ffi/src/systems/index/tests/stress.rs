@@ -40,6 +40,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.len(), SCRIPT_COUNT);
     assert_eq!(index.derived_rebuild_count, initial_rebuilds);
+    drop(index);
 
     assert!(ensure_dispatch_index(&mut world));
     let index = world.resource::<ScriptDispatchIndex>();
@@ -53,6 +54,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     );
 
     let prepared_rebuilds = index.derived_rebuild_count;
+    drop(index);
     for entity in entities {
         let revisions_before = world.resource::<ManagedScriptStore>().revisions();
         assert!(world
@@ -64,6 +66,7 @@ fn hot_attach_and_remove_thousands_rebuilds_dense_order_once_per_wave() {
     let index = world.resource::<ScriptDispatchIndex>();
     assert!(index.is_empty());
     assert_eq!(index.derived_rebuild_count, prepared_rebuilds);
+    drop(index);
 
     assert!(ensure_dispatch_index(&mut world));
     assert_eq!(

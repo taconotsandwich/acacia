@@ -56,7 +56,10 @@ pub fn parallax_offset_system(world: &mut World) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(layer) = world.get_component::<ParallaxLayer>(entity).copied() else {
+            let Some(layer) = world
+                .get_component::<ParallaxLayer>(entity)
+                .map(|layer| *layer)
+            else {
                 continue;
             };
             targets.push((entity, cam_pos * layer.scroll_factor));
@@ -109,7 +112,10 @@ mod tests {
 
         parallax_offset_system(&mut world);
 
-        let offset = world.get_component::<ParallaxOffset>(bg).copied().unwrap();
+        let offset = world
+            .get_component::<ParallaxOffset>(bg)
+            .map(|offset| *offset)
+            .unwrap();
         assert_eq!(offset.0, Vec2::new(5.0, 10.0));
     }
 
@@ -169,7 +175,10 @@ mod tests {
 
         parallax_offset_system(&mut world);
 
-        let offset = world.get_component::<ParallaxOffset>(bg).copied().unwrap();
+        let offset = world
+            .get_component::<ParallaxOffset>(bg)
+            .map(|offset| *offset)
+            .unwrap();
         assert_eq!(offset.0, Vec2::new(50.0, 100.0));
     }
 
@@ -207,7 +216,10 @@ mod tests {
         let scratch = world.get_resource::<ParallaxOffsetScratch>().unwrap();
         assert_eq!(scratch.targets.len(), 0);
         assert_eq!(scratch.targets.capacity(), original_capacity);
-        let offset = world.get_component::<ParallaxOffset>(bg).copied().unwrap();
+        let offset = world
+            .get_component::<ParallaxOffset>(bg)
+            .map(|offset| *offset)
+            .unwrap();
         assert_eq!(offset.0, Vec2::new(5.0, 10.0));
     }
 }

@@ -52,10 +52,11 @@ pub fn fire_entity_script_teardown(world: &mut World, entity: Entity) {
 
 pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u64) {
     let script_type_id = crate::ScriptTypeId(script_type_id);
-    let Some((entry, attachment_identity, was_lifecycle_active)) = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .map(|stored| {
+    let stored = {
+        let Some(store) = world.get_resource::<ManagedScriptStore>() else {
+            return;
+        };
+        store.get(entity, script_type_id).map(|stored| {
             let slot = *stored.slot();
             (
                 DispatchLifecycleEntry {
@@ -67,7 +68,8 @@ pub fn fire_script_teardown(world: &mut World, entity: Entity, script_type_id: u
                 stored.is_lifecycle_active(),
             )
         })
-    else {
+    };
+    let Some((entry, attachment_identity, was_lifecycle_active)) = stored else {
         return;
     };
     if entry.gc_handle == 0 {

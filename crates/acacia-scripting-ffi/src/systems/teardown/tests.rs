@@ -217,6 +217,7 @@ fn fatal_teardown_completes_native_cleanup_and_preserves_root_panic() {
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.rebuild_count(), rebuilds);
     assert_eq!(index.ordered().count(), 0);
+    drop(index);
     assert_ne!(world.resource::<ScriptStorageEpoch>().get(), epoch_before);
     assert!(world
         .get_resource::<ActiveManagedDispatchSerial>()

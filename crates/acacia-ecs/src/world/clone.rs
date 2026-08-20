@@ -52,12 +52,12 @@ impl World {
                 .component_registry
                 .get(type_id)
                 .expect("clone component selector only returns registered components");
-            info.clone_fn.is_none().then_some(info.name)
+            (!info.clone_supported).then_some(info.name)
         })
     }
 
     /// Copy `source`'s authored component data onto the already-alive `cloned`
-    /// entity: deep-copying heap-owning components via their `clone_fn`, skipping
+    /// entity: deep-copying heap-owning components via their row cloner, skipping
     /// hierarchy edges (rebuilt by the caller), then recording the recursive-clone
     /// mapping and firing clone observers.
     ///
@@ -72,42 +72,32 @@ impl World {
         component_type_ids: &[ComponentTypeId],
     ) {
         for &type_id in component_type_ids {
-            let (layout, clone_fn, drop_fn, name) = {
+            let name = {
                 let info = self
                     .component_registry
                     .get(type_id)
                     .expect("clone component selector only returns registered components");
-                (
-                    info.layout,
-                    info.clone_fn.clone(),
-                    info.drop_fn.clone(),
-                    info.name,
-                )
+                info.name
             };
-            let (source_archetype_id, source_row) = self
-                .entity_location(source)
-                .expect("source entity is not alive");
-            let src_table = self.archetypes.get(source_archetype_id);
-            let Some(source_column) = src_table.get_owned_column(type_id) else {
-                continue;
+            let staged = {
+                let (source_archetype_id, source_row) = self
+                    .entity_location(source)
+                    .expect("source entity is not alive");
+                let src_table = self.archetypes.get(source_archetype_id);
+                let Some(source_column) = src_table.get_owned_column(type_id) else {
+                    continue;
+                };
+                self.archetypes
+                    .column_registration(type_id)
+                    .clone_row(&source_column, source_row)
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "cannot clone component '{}' that is not registered as clonable; register it with World::register_clonable_component",
+                            name
+                        )
+                    })
             };
-            let source_bytes = source_column.row(source_row);
-
-            match clone_fn {
-                Some(clone_fn) => {
-                    let staged = OwnedErasedValue::clone_from_bytes(
-                        layout,
-                        drop_fn,
-                        clone_fn,
-                        source_bytes,
-                    );
-                    let _ = self.add_owned_component_by_id(cloned, type_id, staged);
-                }
-                None => panic!(
-                    "cannot clone component '{}' without clone_fn; register it with World::register_clonable_component",
-                    name
-                ),
-            }
+            let _ = self.add_owned_component_by_id(cloned, type_id, staged);
         }
 
         self.record_recursive_clone(source, cloned);
@@ -125,9 +115,8 @@ impl World {
     /// Produce a deep clone of this `World` suitable for undo/redo and editor
     /// state capture.
     ///
-    /// All archetype component data is deep-cloned via each column's
-    /// `clone_fn`. This panics for any component type that was not registered
-    /// with a clone function (i.e. whose `ComponentInfo::clone_fn` is `None`).
+    /// All archetype component data is deep-cloned via each column's cloner.
+    /// This panics for any component type not registered as clonable.
     ///
     /// Resources are NOT cloned into the snapshot -- the snapshot receives a
     /// fresh empty `Resources`. This is intentional: resources often contain

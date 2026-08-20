@@ -18,7 +18,7 @@ fn camera2d_context(
 ) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), CameraProjectionError2D> {
     let camera = world
         .get_component::<Camera2D>(entity)
-        .copied()
+        .map(|camera| *camera)
         .ok_or_else(|| {
             CameraProjectionError2D::new(StatusCode::ComponentNotFound, "entity has no Camera2D")
         })?;
@@ -33,11 +33,11 @@ fn camera2d_context(
         .unwrap_or(Vec2::ZERO);
     let screen = world
         .get_resource::<ScreenSize>()
-        .copied()
+        .map(|screen| *screen)
         .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
 
     Ok((camera, position, screen, ppu))

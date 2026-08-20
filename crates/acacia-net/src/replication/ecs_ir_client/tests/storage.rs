@@ -16,13 +16,12 @@ fn snapshot_materializes_managed_placeholder_storage() {
         .resource::<NetworkEntityMappings>()
         .resolve(fixture.peer, fixture.network_id)
         .unwrap();
-    let entry = fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
-        .unwrap();
-    assert_eq!(entry.slot().gc_handle, 0);
-    assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
+    {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        assert_eq!(entry.slot().gc_handle, 0);
+        assert_eq!(entry.fixed_fields(), 120_i32.to_le_bytes());
+    }
     assert!(fixture.world.resource::<ScriptStorageEpoch>().get() > initial_storage_epoch);
     assert_eq!(
         fixture
@@ -123,14 +122,13 @@ fn snapshot_update_preserves_live_attachment_and_publishes_owner_resync() {
         .apply_snapshot(&mut fixture.world, fixture.peer, &fixture.catalog, &update)
         .unwrap();
 
-    let entry = fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId(SCRIPT_TYPE_ID))
-        .unwrap();
-    assert_eq!(entry.slot().gc_handle, 0xcafe);
-    assert_eq!(entry.attachment_identity(), attachment_identity);
-    assert_eq!(entry.fixed_fields(), 121_i32.to_le_bytes());
+    {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        let entry = store.get(entity, ScriptTypeId(SCRIPT_TYPE_ID)).unwrap();
+        assert_eq!(entry.slot().gc_handle, 0xcafe);
+        assert_eq!(entry.attachment_identity(), attachment_identity);
+        assert_eq!(entry.fixed_fields(), 121_i32.to_le_bytes());
+    }
     assert_ne!(
         fixture.world.resource::<ScriptStorageEpoch>().get(),
         first_epoch

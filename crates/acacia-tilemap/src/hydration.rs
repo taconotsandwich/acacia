@@ -63,8 +63,9 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
     }
 
     for (entity, tile_data_handle) in candidates {
-        let tile_data_handle =
-            canonical_tile_data_handle(world.get_resource::<AssetServer>(), &tile_data_handle);
+        let server = world.get_resource::<AssetServer>();
+        let tile_data_handle = canonical_tile_data_handle(server.as_deref(), &tile_data_handle);
+        drop(server);
         let Some(loaded) = tile_data_handle.get() else {
             continue;
         };
@@ -76,7 +77,8 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
             size: tilemap_ref.size(),
             cell_count: loaded.tiles.len(),
         };
-        if tiles_already_match(tilemap_ref, &loaded) {
+        if tiles_already_match(&tilemap_ref, &loaded) {
+            drop(tilemap_ref);
             world.add_component(entity, marker);
             continue;
         }
@@ -85,6 +87,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         // (matches the pattern used by `sync_camera2d_projection_system`).
         let new_tiles = loaded.tiles.clone();
         let mut updated = tilemap_ref.clone();
+        drop(tilemap_ref);
         if updated
             .apply_tile_data(&TileData { tiles: new_tiles })
             .is_ok()

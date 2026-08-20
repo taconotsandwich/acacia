@@ -55,11 +55,8 @@ fn fixed_blob_storage_is_not_part_of_batch_dispatch() {
 
     assert_eq!(update_count(), 1);
     assert_eq!(batch_calls(), vec![(PHASE_UPDATE, 1)]);
-    let bytes = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, tid)
-        .unwrap()
-        .fixed_fields();
+    let store = world.resource::<ManagedScriptStore>();
+    let bytes = store.get(entity, tid).unwrap().fixed_fields();
     assert_eq!(bytes.len(), blob_size);
     assert!(bytes.iter().all(|byte| *byte == 0xA5));
 }

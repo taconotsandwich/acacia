@@ -269,14 +269,14 @@ mod tests {
         // upload_active_tiles_system does after a second edit.
         let tile = world
             .get_component::<TerrainTile>(tile_entity)
-            .cloned()
+            .map(|tile| tile.clone())
             .unwrap();
         let handle = tile.tile_data.as_ref().unwrap();
         let second = small_tile(UVec2::new(0, 0), u16::MAX);
         handle.reload_with(second.clone());
         let mut tile = world
             .get_component::<TerrainTile>(tile_entity)
-            .cloned()
+            .map(|tile| tile.clone())
             .unwrap();
         tile.pending_collider_rebuild = true;
         world.add_component(tile_entity, tile);
@@ -404,13 +404,13 @@ mod tests {
             let stroke = small_tile(UVec2::new(0, 0), (u16::MAX / 6) * i);
             let tile = world
                 .get_component::<TerrainTile>(tile_entity)
-                .cloned()
+                .map(|tile| tile.clone())
                 .unwrap();
             let handle = tile.tile_data.as_ref().unwrap();
             handle.reload_with(stroke.clone());
             let mut tile = world
                 .get_component::<TerrainTile>(tile_entity)
-                .cloned()
+                .map(|tile| tile.clone())
                 .unwrap();
             tile.pending_collider_rebuild = true;
             world.add_component(tile_entity, tile);

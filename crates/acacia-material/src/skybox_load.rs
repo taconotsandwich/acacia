@@ -65,7 +65,10 @@ impl Resource for SkyboxLoadState {}
 /// When the config resource is absent (skybox feature removed or has no
 /// faces), tears down any previously built cubemap and disables the skybox.
 pub fn load_skybox_cubemap(world: &mut World) {
-    let Some(config) = world.get_resource::<SkyboxCubemapConfig>().cloned() else {
+    let Some(config) = world
+        .get_resource::<SkyboxCubemapConfig>()
+        .map(|config| config.clone())
+    else {
         teardown(world);
         return;
     };
@@ -87,17 +90,25 @@ pub fn load_skybox_cubemap(world: &mut World) {
             return;
         };
         let mut handles = Vec::with_capacity(6);
+        let mut failure = None;
         for key in &config.faces {
             match server.load_key::<Texture>(key) {
                 Ok(handle) => handles.push(handle),
                 Err(err) => {
-                    tracing::warn!("skybox cubemap face \"{key}\" failed to load: {err}");
-                    let state = state_mut(world);
-                    state.pending = None;
-                    state.applied_for = Some(config);
-                    return;
+                    failure = Some(format!(
+                        "skybox cubemap face \"{key}\" failed to load: {err}"
+                    ));
+                    break;
                 }
             }
+        }
+        drop(server);
+        if let Some(failure) = failure {
+            tracing::warn!("{failure}");
+            let state = state_mut(world);
+            state.pending = None;
+            state.applied_for = Some(config);
+            return;
         }
         let handles: [Handle<Texture>; 6] = handles.try_into().expect("six face handles");
         state_mut(world).pending = Some((config.clone(), handles));
@@ -120,6 +131,7 @@ pub fn load_skybox_cubemap(world: &mut World) {
                 "skybox cubemap face \"{}\" failed to load",
                 config.faces[failed]
             );
+            drop(state);
             let state = state_mut(world);
             state.pending = None;
             state.applied_for = Some(config);
@@ -178,33 +190,38 @@ pub fn load_skybox_cubemap(world: &mut World) {
     let pipeline_res = {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let bind_groups = world.resource::<BindGroupStore>();
         let camera_ub = world.resource::<CameraUniformBuffer>();
-        let Ok(camera_layout) = bind_groups.get_layout(camera_ub.layout) else {
-            let _ = textures.destroy(cubemap);
-            world.insert_resource(textures);
-            world.insert_resource(gpu);
-            return;
-        };
-        let cube_view = textures
-            .texture(cubemap)
-            .expect("cubemap texture just created")
-            .create_view(&acacia_gpu::api::TextureViewDescriptor {
-                label: Some("skybox_cube_view"),
-                dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
-                array_layer_count: Some(6),
-                ..Default::default()
-            });
-        SkyboxPipelineRes::new(
-            &gpu,
-            &shaders,
-            camera_layout,
-            &cube_view,
-            config.intensity,
-            &target_settings,
-        )
+        bind_groups
+            .get_layout(camera_ub.layout)
+            .ok()
+            .map(|camera_layout| {
+                let cube_view = textures
+                    .texture(cubemap)
+                    .expect("cubemap texture just created")
+                    .create_view(&acacia_gpu::api::TextureViewDescriptor {
+                        label: Some("skybox_cube_view"),
+                        dimension: Some(acacia_gpu::api::TextureViewDimension::Cube),
+                        array_layer_count: Some(6),
+                        ..Default::default()
+                    });
+                SkyboxPipelineRes::new(
+                    &gpu,
+                    &shaders,
+                    camera_layout,
+                    &cube_view,
+                    config.intensity,
+                    &target_settings,
+                )
+            })
+    };
+    let Some(pipeline_res) = pipeline_res else {
+        let _ = textures.destroy(cubemap);
+        world.insert_resource(textures);
+        world.insert_resource(gpu);
+        return;
     };
     let pipeline_res = match pipeline_res {
         Ok(pipeline) => pipeline,

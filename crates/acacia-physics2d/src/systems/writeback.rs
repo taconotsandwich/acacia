@@ -225,7 +225,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
 
             let prev_gt = world
                 .get_component::<GlobalTransform2D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or(GlobalTransform2D::identity());
             let new_global = GlobalTransform2D {
                 position: world_pos,
@@ -245,7 +245,7 @@ pub fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapsho
                     }
                 } else if let Some(parent_global) = world.get_component::<GlobalTransform2D>(pe) {
                     let (position, rotation) =
-                        local_from_parent_global(parent_global, world_pos, world_angle);
+                        local_from_parent_global(&parent_global, world_pos, world_angle);
                     LocalTransform2D {
                         position,
                         rotation,

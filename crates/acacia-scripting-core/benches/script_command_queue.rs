@@ -100,20 +100,20 @@ impl StructuralFixture {
         assert_eq!(self.world.alive_count() as usize, self.entities.len());
         for (index, entity) in self.entities.iter().copied().enumerate() {
             assert_eq!(
-                self.world.get::<RetainedTransform>(entity),
-                Some(&RetainedTransform([index as u64 ^ seed, 2, 3, 4]))
+                *self.world.get::<RetainedTransform>(entity).unwrap(),
+                RetainedTransform([index as u64 ^ seed, 2, 3, 4])
             );
             assert_eq!(
-                self.world.get::<RetainedVelocity>(entity),
-                Some(&RetainedVelocity([(index as u64 + 5) ^ seed, 6]))
+                *self.world.get::<RetainedVelocity>(entity).unwrap(),
+                RetainedVelocity([(index as u64 + 5) ^ seed, 6])
             );
             assert_eq!(
-                self.world.get::<RetainedHealth>(entity),
-                Some(&RetainedHealth((index as u64 + 7) ^ seed))
+                *self.world.get::<RetainedHealth>(entity).unwrap(),
+                RetainedHealth((index as u64 + 7) ^ seed)
             );
             assert_eq!(
-                self.world.get::<RetainedTeam>(entity),
-                Some(&RetainedTeam(((index as u64 ^ seed) % 4) as u32))
+                *self.world.get::<RetainedTeam>(entity).unwrap(),
+                RetainedTeam(((index as u64 ^ seed) % 4) as u32)
             );
             assert!(self.world.get::<StructuralMarker>(entity).is_none());
         }

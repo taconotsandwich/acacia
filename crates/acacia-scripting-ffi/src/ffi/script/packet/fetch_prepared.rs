@@ -20,9 +20,8 @@ pub(super) fn handle(
     let transaction_id = view.header().transaction_id;
     let storage_epoch = world.resource::<ScriptStorageEpoch>().get();
     let response = {
-        let entry = world
-            .resource::<PreparedTransactionRegistry>()
-            .get(transaction_id)?;
+        let registry = world.resource::<PreparedTransactionRegistry>();
+        let entry = registry.get(transaction_id)?;
         require_entry_serial(entry, active_serial)?;
         let adoptions = entry
             .transaction

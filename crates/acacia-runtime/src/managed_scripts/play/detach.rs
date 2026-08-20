@@ -114,7 +114,7 @@ pub(super) fn collect_managed_detach_intents(
         })
         .collect::<Vec<_>>();
     intents.sort_by_key(|intent| {
-        match script_types.and_then(|script_types| {
+        match script_types.as_ref().and_then(|script_types| {
             script_types.dispatch_registration_index(intent.script_type_id)
         }) {
             Some(index) => (false, u64::from(index), 0),
@@ -170,9 +170,16 @@ pub(super) fn validate_managed_script_topology(
             ));
         }
     }
-    let entry = world
+    let store = world
         .get_resource::<acacia_scripting_core::ManagedScriptStore>()
-        .and_then(|store| store.get(topology.entity, topology.script_type_id))
+        .ok_or_else(|| {
+            format!(
+                "managed script disappeared before detach entity={:#x} type={:#x}",
+                topology.entity_bits, topology.script_type_id.0
+            )
+        })?;
+    let entry = store
+        .get(topology.entity, topology.script_type_id)
         .ok_or_else(|| {
             format!(
                 "managed script disappeared before detach entity={:#x} type={:#x}",

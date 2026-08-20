@@ -1,6 +1,6 @@
 use acacia_app::App;
 use acacia_core::Entity;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D, World};
+use acacia_ecs::{Borrow, GlobalTransform3D, LocalTransform3D, World};
 use acacia_node::NodePlugin;
 use acacia_physics3d::{
     BodyType3D, Collider3D, ColliderProps3D, CollisionEvent3D, CollisionEventKind3D,
@@ -61,16 +61,12 @@ fn new_app() -> App {
 /// double-buffered and swapped at the top of every frame. A read taken after
 /// `app.update()` therefore returns the events produced by the *previous*
 /// update, so callers must accumulate across ticks rather than sample once.
-fn collision_events(app: &App) -> &[CollisionEvent3D] {
-    app.world
-        .read_events::<CollisionEvent3D>()
-        .unwrap_or_default()
+fn collision_events(app: &App) -> Option<Borrow<'_, [CollisionEvent3D]>> {
+    app.world.read_events::<CollisionEvent3D>()
 }
 
-fn trigger_events(app: &App) -> &[TriggerEvent3D] {
-    app.world
-        .read_events::<TriggerEvent3D>()
-        .unwrap_or_default()
+fn trigger_events(app: &App) -> Option<Borrow<'_, [TriggerEvent3D]>> {
+    app.world.read_events::<TriggerEvent3D>()
 }
 
 #[path = "physics_phase_gate_cases/app_queries.rs"]

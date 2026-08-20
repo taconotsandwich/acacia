@@ -148,7 +148,7 @@ fn animator3d_round_trips_the_complete_on_disk_table() {
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(authored.clone())).unwrap();
 
     assert_fresh_animator(
-        world.get_component::<Animator3D>(entity).unwrap(),
+        &world.get_component::<Animator3D>(entity).unwrap(),
         graph,
         0.5,
         false,
@@ -255,7 +255,7 @@ fn migrated_components_decode_and_reencode_the_spec_defaults() {
     let animator_descriptor = registry.get_by_name("Animator3D").unwrap();
     (animator_descriptor.deserialize_fn)(&mut world, animator_entity, &empty).unwrap();
     assert_fresh_animator(
-        world.get_component::<Animator3D>(animator_entity).unwrap(),
+        &world.get_component::<Animator3D>(animator_entity).unwrap(),
         AssetId::NIL,
         1.0,
         true,

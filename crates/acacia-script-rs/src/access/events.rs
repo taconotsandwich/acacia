@@ -118,12 +118,11 @@ unsafe extern "C" fn read_event_stream<E: Event>(
     // SAFETY: the caller guarantees no mutable reference to this stream is live;
     // the shared world and `Events` borrows preserve stream-level aliasing.
     let (ptr, len) = unsafe {
-        WorldAccess::with_raw(world.cast::<World>(), |world| {
-            world
-                .events()
-                .read_queue::<E>()
-                .map(|slice| (NonNull::from(&*slice).cast::<u8>(), slice.len()))
-        })
+        let world = &*world.cast::<World>();
+        WorldAccess::from_shared(world)
+            .events()
+            .read_queue::<E>()
+            .map(|slice| (NonNull::from(&*slice).cast::<u8>(), slice.len()))
     }?;
     // SAFETY: `out_len` addresses one writable `usize` per the contract.
     unsafe { out_len.write(len) };

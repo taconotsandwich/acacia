@@ -41,10 +41,12 @@ pub fn apply_collision_matrix_2d(
 /// `physics2d_simulate` (Script-mode) path, which does not run the scheduled
 /// FixedUpdate systems.
 pub(crate) fn apply_collision_matrix_2d_exclusive(world: &mut World) {
-    let Some(bridge) = world.get_resource::<CollisionMatrices>() else {
-        return;
+    let target = {
+        let Some(bridge) = world.get_resource::<CollisionMatrices>() else {
+            return;
+        };
+        bridge.matrix_2d
     };
-    let target = bridge.matrix_2d;
     if let Some(matrix) = world.get_resource_mut::<CollisionMatrix2D>() {
         if matrix.masks != target {
             matrix.masks = target;
@@ -426,15 +428,19 @@ fn collect_child_collider_snapshots_into(world: &World, out: &mut Vec<ChildColli
                 None => continue,
             };
             let parent = world.get_component::<Parent>(entity).map(|parent| parent.0);
-            let props = world.get_component::<ColliderProps2D>(entity).copied();
-            let layers = world.get_component::<Layers2D>(entity).copied();
+            let props = world
+                .get_component::<ColliderProps2D>(entity)
+                .map(|props| *props);
+            let layers = world
+                .get_component::<Layers2D>(entity)
+                .map(|layers| *layers);
             let lt = world
                 .get_component::<LocalTransform2D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or_else(LocalTransform2D::identity);
             let gt = world
                 .get_component::<GlobalTransform2D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or_else(GlobalTransform2D::identity);
             out.push((entity, collider, props, layers, parent, lt, gt));
         }
@@ -479,11 +485,17 @@ fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<RigidbodySnapsh
             };
             let gt = world
                 .get_component::<GlobalTransform2D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or(GlobalTransform2D::identity());
-            let collider = world.get_component::<Collider2D>(entity).cloned();
-            let props = world.get_component::<ColliderProps2D>(entity).copied();
-            let layers = world.get_component::<Layers2D>(entity).copied();
+            let collider = world
+                .get_component::<Collider2D>(entity)
+                .map(|collider| collider.clone());
+            let props = world
+                .get_component::<ColliderProps2D>(entity)
+                .map(|props| *props);
+            let layers = world
+                .get_component::<Layers2D>(entity)
+                .map(|layers| *layers);
             out.push((entity, rb, gt, collider, props, layers));
         }
     }
@@ -516,7 +528,7 @@ fn collect_interpolation_toggles_into(
             };
             let gt = world
                 .get_component::<GlobalTransform2D>(entity)
-                .copied()
+                .map(|transform| *transform)
                 .unwrap_or(GlobalTransform2D::identity());
             if needs_init || rb.interpolation == Interpolation2D::Interpolate {
                 out.push((

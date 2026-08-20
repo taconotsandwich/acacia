@@ -1,4 +1,3 @@
-use acacia_core::ComponentTypeId;
 use acacia_scripting_core::script_host::{CallbackMask, GCHandle, ScriptTypeId};
 use acacia_scripting_core::script_slot::ScriptSlot;
 use acacia_scripting_core::{
@@ -22,12 +21,9 @@ fn reload_staging_is_empty_without_live_scripts() {
     assert!(stage_managed_scripts_for_reload(&mut world)
         .expect("empty reload staging")
         .is_empty());
-    assert_eq!(
-        world
-            .iter_component_by_id(ComponentTypeId::of::<PendingScriptFields>())
-            .count(),
-        0
-    );
+    let mut pending_count = 0;
+    world.for_each_component::<PendingScriptFields>(|_, _| pending_count += 1);
+    assert_eq!(pending_count, 0);
 }
 
 #[test]
@@ -354,8 +350,8 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
         .expect_err("same-key attachment replacement must fail frozen topology");
 
     assert!(error.contains("attachment identity changed"));
-    let replacement = world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let replacement = store
         .get(entity, script_type_id)
         .expect("replacement script");
     assert_eq!(replacement.slot().gc_handle, 22);

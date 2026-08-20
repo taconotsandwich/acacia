@@ -436,7 +436,7 @@ volume_db = -2.5
         world.insert_resource(original.clone());
 
         assert!(invalid.prepare_apply(&world).is_err());
-        assert_eq!(world.resource::<AudioConfig>(), &original);
+        assert_eq!(&*world.resource::<AudioConfig>(), &original);
     }
 
     #[test]

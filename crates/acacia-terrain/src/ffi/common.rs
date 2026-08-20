@@ -49,7 +49,10 @@ pub(super) fn resolve_resident_tile_terrain(
         set_last_error("terrain entity is dead");
         return Err(StatusCode::EntityDead);
     }
-    let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+    let Some(terrain) = world
+        .get_component::<Terrain3D>(e)
+        .map(|terrain| terrain.clone())
+    else {
         set_last_error("entity has no Terrain3D component");
         return Err(StatusCode::ComponentNotFound);
     };

@@ -439,8 +439,7 @@ impl World {
             .component_registry
             .get(type_id)
             .expect("component was just registered")
-            .clone_fn
-            .is_some()
+            .clone_supported
         {
             ColumnRegistration::typed_clonable::<T>()
         } else {

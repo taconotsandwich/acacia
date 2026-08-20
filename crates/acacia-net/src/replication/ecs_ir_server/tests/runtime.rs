@@ -64,6 +64,7 @@ fn interest_leave_and_reentry_despawn_then_full_spawn_with_stable_identity() {
     assert_eq!(registry.id_for(fixture.entity), Some(stable_id));
     assert!(registry.domain_contains(NetworkEntityRegistryDomain::Components, fixture.entity));
     assert!(registry.domain_contains(NetworkEntityRegistryDomain::EcsIr, fixture.entity));
+    drop(registry);
 
     let mut tracker = fixture.world.remove_resource::<InterestTracker>().unwrap();
     tracker.update_position(fixture.entity, Vec3::ZERO);

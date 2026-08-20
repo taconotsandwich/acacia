@@ -97,7 +97,10 @@ fn instantiate_node_file_internal(
         if let Some(field_map) =
             world.get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
         {
-            crate::node_instance::normalize_node_file_script_fields(&mut node_file, field_map)?;
+            crate::node_instance::normalize_node_file_script_fields(
+                &mut node_file,
+                &field_map,
+            )?;
         }
         node_file
     };

@@ -36,98 +36,104 @@ impl ViewportRenderer {
                 .app
                 .world
                 .get_resource::<acacia_render2d::PixelsPerUnit>()
-                .copied()
+                .map(|ppu| *ppu)
                 .unwrap_or_default();
-            for (entity, camera) in self
-                .app
+            self.app
                 .world
-                .iter_all_instances::<acacia_render2d::Camera2D>()
-            {
-                if entity == self.editor_camera_2d || !camera.enabled {
-                    continue;
-                }
-                let position = self.camera2d_position(entity);
-                let camera_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
-                let color = if Some(entity) == selected {
-                    EDITOR_GUIDE_CAMERA_SELECTED
-                } else {
-                    EDITOR_GUIDE_CAMERA
-                };
-                self.draw_world_rect_2d(frame, rect, camera_rect, color);
-            }
+                .for_each_instance::<acacia_render2d::Camera2D>(|entity, camera| {
+                    if entity == self.editor_camera_2d || !camera.enabled {
+                        return;
+                    }
+                    let position = self.camera2d_position(entity);
+                    let camera_rect =
+                        acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
+                    let color = if Some(entity) == selected {
+                        EDITOR_GUIDE_CAMERA_SELECTED
+                    } else {
+                        EDITOR_GUIDE_CAMERA
+                    };
+                    self.draw_world_rect_2d(frame, rect, camera_rect, color);
+                });
             return;
         }
 
         let Some(view_proj) = self.editor_view_projection_3d() else {
             return;
         };
-        for (entity, camera) in self.app.world.iter_all_instances::<Camera3D>() {
-            if entity == self.camera {
-                continue;
-            }
-            let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            let color = if Some(entity) == selected {
-                EDITOR_GUIDE_CAMERA_SELECTED
-            } else {
-                EDITOR_GUIDE_CAMERA
-            };
-            self.draw_camera3d_frustum(frame, camera, transform, view_proj, color);
-        }
+        self.app
+            .world
+            .for_each_instance::<Camera3D>(|entity, camera| {
+                if entity == self.camera {
+                    return;
+                }
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = if Some(entity) == selected {
+                    EDITOR_GUIDE_CAMERA_SELECTED
+                } else {
+                    EDITOR_GUIDE_CAMERA
+                };
+                self.draw_camera3d_frustum(frame, camera, &transform, view_proj, color);
+            });
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]
     fn draw_canvas_guides(&self, frame: &mut [u8]) {
         let selected = self.selected_entity();
-        for (entity, canvas) in self.app.world.iter_all_instances::<acacia_ui::UICanvas>() {
-            let selected_canvas = Some(entity) == selected;
-            match canvas.mode {
-                acacia_ui::RenderMode::WorldSpace => {
-                    let color = if selected_canvas {
-                        EDITOR_GUIDE_CANVAS_SELECTED
-                    } else {
-                        EDITOR_GUIDE_CANVAS
-                    };
-                    #[cfg(feature = "editor-package-acacia-rendering2d")]
-                    if let Some(rect) = self.editor_2d_view_rect() {
-                        if let Some(transform) = self.canvas_world_placement_transform_2d(canvas) {
-                            self.draw_canvas2d_rect(
+        self.app
+            .world
+            .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+                let selected_canvas = Some(entity) == selected;
+                match canvas.mode {
+                    acacia_ui::RenderMode::WorldSpace => {
+                        let color = if selected_canvas {
+                            EDITOR_GUIDE_CANVAS_SELECTED
+                        } else {
+                            EDITOR_GUIDE_CANVAS
+                        };
+                        #[cfg(feature = "editor-package-acacia-rendering2d")]
+                        if let Some(rect) = self.editor_2d_view_rect() {
+                            if let Some(transform) =
+                                self.canvas_world_placement_transform_2d(canvas)
+                            {
+                                self.draw_canvas2d_rect(
+                                    frame,
+                                    rect,
+                                    &transform,
+                                    canvas.world_size,
+                                    color,
+                                );
+                            }
+                            return;
+                        }
+                        if let (Some(view_proj), Some(transform)) = (
+                            self.editor_view_projection_3d(),
+                            self.canvas_world_placement_transform_3d(canvas),
+                        ) {
+                            self.draw_canvas3d_rect(
                                 frame,
-                                rect,
-                                transform,
+                                &transform,
                                 canvas.world_size,
+                                view_proj,
                                 color,
                             );
                         }
-                        continue;
                     }
-                    if let (Some(view_proj), Some(transform)) = (
-                        self.editor_view_projection_3d(),
-                        self.canvas_world_placement_transform_3d(canvas),
-                    ) {
-                        self.draw_canvas3d_rect(
-                            frame,
-                            transform,
-                            canvas.world_size,
-                            view_proj,
-                            color,
-                        );
+                    acacia_ui::RenderMode::ScreenSpaceOverlay
+                    | acacia_ui::RenderMode::ScreenSpaceCamera => {
+                        let color = if selected_canvas {
+                            EDITOR_GUIDE_CANVAS_SELECTED
+                        } else {
+                            EDITOR_GUIDE_SCREEN_CANVAS
+                        };
+                        if let Some([x, y, w, h]) = self.screen_canvas_authoring_rect(canvas) {
+                            draw_screen_rect(frame, self.width, self.height, [x, y, w, h], color);
+                        }
                     }
                 }
-                acacia_ui::RenderMode::ScreenSpaceOverlay
-                | acacia_ui::RenderMode::ScreenSpaceCamera => {
-                    let color = if selected_canvas {
-                        EDITOR_GUIDE_CANVAS_SELECTED
-                    } else {
-                        EDITOR_GUIDE_SCREEN_CANVAS
-                    };
-                    if let Some([x, y, w, h]) = self.screen_canvas_authoring_rect(canvas) {
-                        draw_screen_rect(frame, self.width, self.height, [x, y, w, h], color);
-                    }
-                }
-            }
-        }
+            });
     }
 
     #[cfg(feature = "editor-package-acacia-ui")]

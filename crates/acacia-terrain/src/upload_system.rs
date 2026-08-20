@@ -109,7 +109,10 @@ fn build_upload_plan(world: &mut World) -> UploadPlan {
             continue;
         }
         for entity in table.entities() {
-            let Some(tile) = world.get_component::<TerrainTile>(*entity).cloned() else {
+            let Some(tile) = world
+                .get_component::<TerrainTile>(*entity)
+                .map(|tile| tile.clone())
+            else {
                 continue;
             };
             let Some(parent) = world.get_component::<Parent>(*entity) else {
@@ -184,6 +187,7 @@ fn schedule_upload(
     if !needs_upload {
         return;
     }
+    drop(storage);
 
     let upload_tile = if dirty.is_some() {
         let mut refreshed = tile_data.as_ref().clone();
@@ -259,7 +263,7 @@ fn schedule_upload(
 }
 
 fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
 
@@ -461,7 +465,10 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
         if !successful_tile_uploads.contains(&job.tile_entity) {
             continue;
         }
-        if let Some(mut tile) = world.get_component::<TerrainTile>(job.tile_entity).cloned() {
+        if let Some(mut tile) = world
+            .get_component::<TerrainTile>(job.tile_entity)
+            .map(|tile| tile.clone())
+        {
             if job.dirty_region.is_some() {
                 tile.pending_collider_rebuild = true;
             }

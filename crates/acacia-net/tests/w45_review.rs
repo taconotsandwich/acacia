@@ -259,6 +259,7 @@ fn validation_baseline_disconnect_cleanup() {
     baseline.put_typed::<NetworkOwner>(dead_entity, NetworkOwner(dead_conn));
     baseline.put_typed::<NetworkOwner>(live_entity, NetworkOwner(live_conn));
     assert_eq!(world.resource::<ValidationBaseline>().len(), 2);
+    drop(baseline);
 
     world.register_event::<NetEvent>();
     world.send_event(NetEvent::Disconnected {
@@ -455,7 +456,7 @@ fn auth_reject_reason_surfaces_on_client_disconnect() {
         server.update();
         client.update();
         if let Some(events) = client.world.read_events::<NetEvent>() {
-            for ev in events {
+            for ev in events.iter() {
                 if let NetEvent::Disconnected {
                     reason: acacia_net::DisconnectReason::AuthRejected(reason),
                     ..

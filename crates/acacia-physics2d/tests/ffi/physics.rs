@@ -347,7 +347,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
     assert!(
         matches!(
             world.get_component::<Collider2D>(e),
-            Some(Collider2D::Circle { .. })
+            Some(collider) if matches!(&*collider, Collider2D::Circle { .. })
         ),
         "deferred 2D collider write must not touch the live world before flush"
     );
@@ -356,7 +356,7 @@ fn deferred_box_collider_2d_reads_through_and_flushes() {
     exit_deferred();
     flush_world_commands(&mut world);
 
-    match world.get_component::<Collider2D>(e) {
+    match world.get_component::<Collider2D>(e).as_deref() {
         Some(Collider2D::Box { half_extents }) => assert_eq!(half_extents.x, 3.0),
         other => panic!("expected flushed 2D box collider, got {other:?}"),
     }
@@ -459,7 +459,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
     );
     assert_eq!(out.max_limit, 7.0);
 
-    match world.get_component::<Joint2D>(e) {
+    match world.get_component::<Joint2D>(e).as_deref() {
         Some(Joint2D {
             joint_type: JointType2D::Distance { max_distance },
             ..
@@ -471,7 +471,7 @@ fn deferred_joint_2d_reads_through_and_flushes() {
     exit_deferred();
     flush_world_commands(&mut world);
 
-    match world.get_component::<Joint2D>(e) {
+    match world.get_component::<Joint2D>(e).as_deref() {
         Some(Joint2D {
             joint_type: JointType2D::Distance { max_distance },
             body_a,

@@ -35,7 +35,7 @@ fn entity_is_overlay_dirty(entity: Entity) -> bool {
 fn overlaid_local(world: &World, entity: Entity) -> LocalTransform3D {
     let mut local = world
         .get_component::<LocalTransform3D>(entity)
-        .copied()
+        .map(|value| *value)
         .unwrap_or_else(LocalTransform3D::identity);
     if let Some(pending) = crate::script_commands::overlay_get(entity) {
         if let Some(p) = pending.position {
@@ -107,7 +107,7 @@ pub(super) fn overlaid_global_transform_3d(
     }
     // The read-through only overlays a *live* component; if the entity has no
     // GlobalTransform3D the caller reports ComponentNotFound, unchanged.
-    world.get_component::<GlobalTransform3D>(entity)?;
+    let _ = world.get_component::<GlobalTransform3D>(entity)?;
 
     // Walk up the (overlay-aware) ancestor chain, recording it top-to-bottom is
     // easier as bottom-to-top then reverse. Track the index of the HIGHEST
@@ -141,7 +141,7 @@ pub(super) fn overlaid_global_transform_3d(
     let base = match overlaid_parent(world, chain[highest_dirty]) {
         Some(p) => world
             .get_component::<GlobalTransform3D>(p)
-            .copied()
+            .map(|value| *value)
             .unwrap_or_else(GlobalTransform3D::identity),
         None => GlobalTransform3D::identity(),
     };

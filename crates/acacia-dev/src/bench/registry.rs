@@ -500,7 +500,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
         let extended = text
-            .replacen("expected_count = 100", "expected_count = 101", 1)
+            .replacen("expected_count = 110", "expected_count = 111", 1)
             .replacen(
                 "\"tilemap\", \"terrain\", \"build\"]",
                 "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
@@ -511,7 +511,7 @@ mod tests {
         );
         let registry = BenchmarkRegistry::parse(&extended).unwrap();
         assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
-        assert_eq!(registry.select("all").unwrap().case_count(), 101);
+        assert_eq!(registry.select("all").unwrap().case_count(), 111);
     }
 
     #[test]

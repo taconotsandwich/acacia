@@ -27,7 +27,7 @@ fn placement(world: &World, entity: Entity) -> Option<Affine3A> {
     }
     let transform = world
         .get_component::<GlobalTransform3D>(entity)
-        .copied()
+        .map(|transform| *transform)
         .unwrap_or_else(GlobalTransform3D::identity);
     Some(Affine3A::from_scale_rotation_translation(
         transform.scale,
@@ -124,7 +124,7 @@ fn collect(world: &World) -> Vec<(Entity, ResolvedColliders)> {
             {
                 continue;
             }
-            work.push((*entity, resolve_cloth(world, cloth)));
+            work.push((*entity, resolve_cloth(world, &cloth)));
         }
     }
     work

@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::AssetId;
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
@@ -21,18 +21,13 @@ pub fn hydrate_mesh_assets(
     world: &mut World,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
-    let pending: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<MeshFilter3D>()
-        .iter()
-        .filter_map(|(entity, filter)| {
-            let id = filter.mesh.id();
-            if id == AssetId::NIL || filter.mesh.get().is_some() {
-                None
-            } else {
-                Some((*entity, id))
-            }
-        })
-        .collect();
+    let mut pending = Vec::new();
+    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+        let id = filter.mesh.id();
+        if id != AssetId::NIL && filter.mesh.get().is_none() {
+            pending.push((entity, id));
+        }
+    });
 
     let mut loaded = 0;
     for (entity, asset_id) in pending {
@@ -55,24 +50,23 @@ pub fn rehydrate_mesh_assets(
     changed: &HashSet<AssetId>,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
-    let targets: Vec<(Entity, AssetId, bool)> = world
-        .iter_all_instances::<MeshFilter3D>()
-        .iter()
-        .filter_map(|(entity, filter)| {
-            let base_id = filter.mesh.id();
-            let base_changed = changed.contains(&base_id);
-            let lod_changed = filter
-                .lod_meshes
-                .iter()
-                .any(|handle| changed.contains(&handle.id()))
-                || filter.mesh.get().is_some_and(|mesh| {
-                    (0..mesh.lods.len()).any(|index| {
-                        changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}")))
-                    })
-                });
-            (base_changed || lod_changed).then_some((*entity, base_id, base_changed))
-        })
-        .collect();
+    let mut targets = Vec::new();
+    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+        let base_id = filter.mesh.id();
+        let base_changed = changed.contains(&base_id);
+        let lod_changed = filter
+            .lod_meshes
+            .iter()
+            .any(|handle| changed.contains(&handle.id()))
+            || filter.mesh.get().is_some_and(|mesh| {
+                (0..mesh.lods.len()).any(|index| {
+                    changed.contains(&AssetId::subasset(base_id, &format!("lod/{index}")))
+                })
+            });
+        if base_changed || lod_changed {
+            targets.push((entity, base_id, base_changed));
+        }
+    });
 
     let mut decoded: HashMap<AssetId, Option<Mesh>> = HashMap::new();
     let mut loaded = 0;
@@ -89,8 +83,7 @@ pub fn rehydrate_mesh_assets(
             Some(None) => None,
             None => world
                 .get_component::<MeshFilter3D>(entity)
-                .and_then(|filter| filter.mesh.get())
-                .map(|mesh| (*mesh).clone()),
+                .and_then(|filter| filter.mesh.get().map(|mesh| (*mesh).clone())),
         };
         let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) else {
             continue;
@@ -120,20 +113,19 @@ pub fn rehydrate_mesh_assets(
 }
 
 pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usize {
-    let targets: Vec<(Entity, bool, Vec<usize>)> = world
-        .iter_all_instances::<MeshFilter3D>()
-        .iter()
-        .filter_map(|(entity, filter)| {
-            let base_removed = removed.contains(&filter.mesh.id());
-            let lods: Vec<usize> = filter
-                .lod_meshes
-                .iter()
-                .enumerate()
-                .filter_map(|(index, handle)| removed.contains(&handle.id()).then_some(index))
-                .collect();
-            (base_removed || !lods.is_empty()).then_some((*entity, base_removed, lods))
-        })
-        .collect();
+    let mut targets = Vec::new();
+    world.for_each_instance::<MeshFilter3D>(|entity, filter| {
+        let base_removed = removed.contains(&filter.mesh.id());
+        let lods: Vec<usize> = filter
+            .lod_meshes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, handle)| removed.contains(&handle.id()).then_some(index))
+            .collect();
+        if base_removed || !lods.is_empty() {
+            targets.push((entity, base_removed, lods));
+        }
+    });
     let mut removed_handles = 0;
     for (entity, base_removed, lods) in targets {
         if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
@@ -282,6 +274,7 @@ mod tests {
             filter.lod_meshes[0].get().unwrap().vertex_count(),
             first_lod.vertex_count()
         );
+        drop(filter);
 
         cache.borrow_mut().insert(lod_id, encode_mesh(&second_lod));
         let changed = HashSet::from([base_id, lod_id]);

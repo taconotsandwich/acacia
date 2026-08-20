@@ -312,8 +312,7 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
             .component_registry()
             .get(id)
             .unwrap()
-            .clone_fn
-            .is_some());
+            .clone_supported);
     }
 
     let fixture = spawn_node_clone_safety_fixture(&mut world, "source-first");

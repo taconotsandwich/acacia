@@ -59,7 +59,7 @@ impl Resource for VfxBillboardTarget {}
 pub(crate) fn billboard_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
         world

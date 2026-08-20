@@ -41,7 +41,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 

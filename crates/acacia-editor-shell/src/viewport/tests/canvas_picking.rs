@@ -148,7 +148,7 @@ pub(super) fn world_to_pixel(r: &ViewportRenderer, world: Vec2) -> Vec2 {
         .app
         .world
         .get_component::<acacia_render2d::Camera2D>(r.editor_camera_2d)
-        .copied()
+        .map(|camera| *camera)
         .expect("editor 2D camera configured");
     let position = r.camera2d_position(r.editor_camera_2d);
     let screen = acacia_render2d::ScreenSize {
@@ -159,7 +159,7 @@ pub(super) fn world_to_pixel(r: &ViewportRenderer, world: Vec2) -> Vec2 {
         .app
         .world
         .get_resource::<acacia_render2d::PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
     acacia_render2d::world_to_screen(&camera, position, world, &screen, &ppu)
 }

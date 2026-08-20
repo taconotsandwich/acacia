@@ -39,12 +39,14 @@ pub fn install_fullscreen_pipelines(world: &mut World) {
     else {
         return;
     };
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
-        return;
+    let pipelines = {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return;
+        };
+        FullscreenPipelineRes::new(&gpu, &shaders).unwrap_or_else(|error| {
+            panic!("post GPU initialization rejected baked shader packages: {error}")
+        })
     };
-    let pipelines = FullscreenPipelineRes::new(gpu, &shaders).unwrap_or_else(|error| {
-        panic!("post GPU initialization rejected baked shader packages: {error}")
-    });
     world.insert_resource(pipelines);
 }
 

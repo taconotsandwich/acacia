@@ -74,8 +74,11 @@ pub fn registration<T: NodeComponent>() -> NodeComponentDescriptor {
 pub fn with_authoring_codecs<T: NodeComponent>(
     registration: NodeComponentDescriptor,
 ) -> NodeComponentDescriptor {
-    let serialize_fn: SerializeFn =
-        Arc::new(|world, entity| Ok(world.get_component::<T>(entity).map(T::encode_component)));
+    let serialize_fn: SerializeFn = Arc::new(|world, entity| {
+        Ok(world
+            .get_component::<T>(entity)
+            .map(|component| T::encode_component(&*component)))
+    });
     let default_fn: DefaultFn = Arc::new(|| Ok(T::default_component_value()));
     registration.with_authoring(serialize_fn, Some(default_fn))
 }

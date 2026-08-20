@@ -9,7 +9,11 @@ use super::http_status;
 pub(super) fn with_server<R>(
     operation: impl FnOnce(&HttpServer) -> Result<R, HttpError>,
 ) -> Result<R, u32> {
-    match read_world(|world| world.get_resource::<HttpServer>().map(operation)) {
+    match read_world(|world| {
+        world
+            .get_resource::<HttpServer>()
+            .map(|server| operation(&server))
+    }) {
         Some(Some(Ok(value))) => Ok(value),
         Some(Some(Err(error))) => Err(map_error(error)),
         Some(None) => {

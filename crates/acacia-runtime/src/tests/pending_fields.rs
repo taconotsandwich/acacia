@@ -87,7 +87,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
         .get_component::<acacia_scripting_core::PendingScriptFields>(clone)
         .expect("failed clone attach remains pending");
     assert_eq!(source_pending.scripts, clone_pending.scripts);
-    assert!(!std::ptr::eq(source_pending, clone_pending));
+    assert!(!std::ptr::eq(&*source_pending, &*clone_pending));
 }
 
 #[test]
@@ -208,8 +208,8 @@ fn attach_pending_managed_scripts_hydrates_authored_field_blob_in_managed_storag
         "pending script fields must still be consumed after attach"
     );
     let expected = uuid::Uuid::parse_str(ASSET_ID).unwrap();
-    let blob = world
-        .resource::<acacia_scripting_core::ManagedScriptStore>()
+    let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
+    let blob = store
         .get(entity, type_id)
         .expect("attach must materialize managed script storage")
         .fixed_fields();

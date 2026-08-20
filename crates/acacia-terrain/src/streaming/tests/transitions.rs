@@ -265,7 +265,7 @@ fn empty_source_set_unloads_streamed_tiles() {
     let tile_entity = world.get_component::<Children>(terrain_entity).unwrap().0[0];
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     tile.state = TileState::Active;
     let handle = Handle::<TileData>::new(AssetId::new());
@@ -296,7 +296,7 @@ fn streaming_system_unloads_far_active_tile() {
         .unwrap();
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     tile.state = TileState::Active;
     let synthetic = Handle::<TileData>::new(AssetId::new());
@@ -333,7 +333,7 @@ fn streaming_system_never_unloads_scripted_tile() {
         .unwrap();
     let mut tile = world
         .get_component::<TerrainTile>(tile_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     tile.state = TileState::Active;
     tile.scripted = true;
@@ -387,7 +387,7 @@ fn memory_budget_never_evicts_scripted_tile() {
         .expect("tile (0,0)");
     let mut scripted = world
         .get_component::<TerrainTile>(scripted_entity)
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     scripted.scripted = true;
     world.add_component(scripted_entity, scripted);
@@ -451,7 +451,10 @@ fn state_machine_obeys_spec_transitions_under_random_camera_walks() {
         // marking the handle Loaded once it's been Loading for a
         // while.
         for child in &children {
-            let tile = world.get_component::<TerrainTile>(*child).cloned().unwrap();
+            let tile = world
+                .get_component::<TerrainTile>(*child)
+                .map(|tile| tile.clone())
+                .unwrap();
             if tile.state == TileState::Loading {
                 if let Some(handle) = &tile.tile_data {
                     if tick % 3 == 0 {

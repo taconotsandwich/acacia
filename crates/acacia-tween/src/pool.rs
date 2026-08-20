@@ -1,7 +1,5 @@
 //! Generational tween slot pool: TweenPool, TweenId, TweenData, TweenValue (see spec 7f §4.5-4.7).
 
-use core::fmt;
-
 use acacia_core::Entity;
 use glam::{Quat, Vec3, Vec4};
 
@@ -51,22 +49,14 @@ pub enum TweenState {
 
 /// Type-erased interpolation endpoint. See spec 7f §4.1.
 ///
-/// The active variant is determined by the tween's [`TweenProperty`]. All reads
-/// are `unsafe` because the union itself does not track which field is live.
-#[derive(Clone, Copy)]
-pub union TweenValue {
-    pub f32_val: f32,
-    pub vec3_val: Vec3,
-    pub vec4_val: Vec4,
-    pub quat_val: Quat,
-}
-
-impl fmt::Debug for TweenValue {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // The active variant is unknown from the union alone; print raw bytes.
-        let bytes: [u8; 16] = unsafe { core::mem::transmute_copy(self) };
-        f.debug_tuple("TweenValue").field(&bytes).finish()
-    }
+/// The value is tagged, and [`crate::property::write_interpolated_value`]
+/// rejects a property/variant mismatch.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TweenValue {
+    F32(f32),
+    Vec3(Vec3),
+    Vec4(Vec4),
+    Quat(Quat),
 }
 
 /// Per-slot tween state. See spec 7f §4.5.
@@ -235,8 +225,8 @@ mod tests {
         let id = pool.alloc(TweenData {
             entity: Entity::new(1, 1),
             property: crate::property::TweenProperty::Position,
-            value_from: TweenValue { f32_val: 0.0 },
-            value_to: TweenValue { f32_val: 1.0 },
+            value_from: TweenValue::F32(0.0),
+            value_to: TweenValue::F32(1.0),
             elapsed: 0.0,
             duration: 1.0,
             ease_fn: crate::ease::EaseKind::Linear.func(),
@@ -252,7 +242,7 @@ mod tests {
 
     #[test]
     fn tween_value_debug_prints_marker() {
-        let v = TweenValue { f32_val: 1.5 };
-        assert!(format!("{:?}", v).contains("TweenValue"));
+        let v = TweenValue::F32(1.5);
+        assert_eq!(format!("{:?}", v), "F32(1.5)");
     }
 }

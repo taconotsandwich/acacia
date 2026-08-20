@@ -77,6 +77,7 @@ fn authored_renderer_merge_overwrites_sprite_plugin_y_sort_scale_default() {
         .get_resource::<acacia_render2d::YSortScale>()
         .expect("SpritePlugin should default the YSortScale resource");
     assert_eq!(default_scale.0, 1.0);
+    drop(default_scale);
 
     apply_project_renderer_merge(&mut app.world, &config)
         .expect("authored 2D renderer merge succeeds");

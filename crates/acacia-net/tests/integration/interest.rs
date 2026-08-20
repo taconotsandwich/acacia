@@ -22,7 +22,7 @@ fn build_server_rep_interest(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_resource(tracker);
     // NB: We don't use the InterestPlugin here because we want to drive the
     // tracker manually in the test. We also need to add it through the
-    // ECS register so `iter_component_by_id` for NetworkOwner works.
+    // ECS registry so typed component visitors for NetworkOwner work.
     app.add_plugin(rep);
     app.world
         .resource::<NetworkSession>()
@@ -152,11 +152,11 @@ fn replication_plus_interest_gates_per_client() {
 
     // Inside entity replicated, outside entity did NOT (relevancy gating).
     assert_eq!(
-        client.world.get_component::<Health>(client_inside),
-        Some(&Health {
+        *client.world.get_component::<Health>(client_inside).unwrap(),
+        Health {
             current: 100.0,
             max: 100.0
-        })
+        }
     );
     let outside_network_id = server
         .world
@@ -194,11 +194,14 @@ fn replication_plus_interest_gates_per_client() {
     );
     let client_outside = mapped_client_entity(&server, &client, outside_entity).unwrap();
     assert_eq!(
-        client.world.get_component::<Health>(client_outside),
-        Some(&Health {
+        *client
+            .world
+            .get_component::<Health>(client_outside)
+            .unwrap(),
+        Health {
             current: 50.0,
             max: 50.0
-        })
+        }
     );
 
     let stable_inside_id = server
@@ -355,11 +358,8 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     server.update();
     client.update();
 
-    let ack_state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(conn)
-        .unwrap();
+    let acks = server.world.resource::<ReplicationAcks>();
+    let ack_state = acks.get(conn).unwrap();
     assert!(
         !ack_state
             .baselines
@@ -376,6 +376,7 @@ fn interest_reentry_refreshes_after_ack_advances_while_absent() {
     );
     assert!(mapped_client_entity(&server, &client, entity_a).is_none());
     assert!(!client.world.is_alive(client_a));
+    drop(acks);
 
     server
         .world

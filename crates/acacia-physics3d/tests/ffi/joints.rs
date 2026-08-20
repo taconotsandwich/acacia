@@ -77,7 +77,10 @@ fn deferred_joint_reads_through_and_flushes() {
     );
     assert_eq!(out.max_limit, 5.0);
 
-    match world.get_component::<acacia_physics3d::Joint3D>(e) {
+    match world
+        .get_component::<acacia_physics3d::Joint3D>(e)
+        .as_deref()
+    {
         Some(acacia_physics3d::Joint3D {
             joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
             ..
@@ -89,7 +92,10 @@ fn deferred_joint_reads_through_and_flushes() {
     exit_deferred();
     flush_world_commands(&mut world);
 
-    match world.get_component::<acacia_physics3d::Joint3D>(e) {
+    match world
+        .get_component::<acacia_physics3d::Joint3D>(e)
+        .as_deref()
+    {
         Some(acacia_physics3d::Joint3D {
             joint_type: acacia_physics3d::JointType3D::Rope { max_distance, .. },
             ..

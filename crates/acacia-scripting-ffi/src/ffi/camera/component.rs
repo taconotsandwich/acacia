@@ -243,7 +243,7 @@ pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
                 .or_else(|| {
                     world
                         .get_component::<acacia_render3d::Camera3D>(e)
-                        .cloned()
+                        .map(|camera| camera.clone())
                         .map(FfiCamera3D::from)
                 })
                 .unwrap_or_default();
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn acacia_camera3d_set_culling_mask(
         }
         let mut camera = world
             .get_component::<acacia_render3d::Camera3D>(e)
-            .cloned()
+            .map(|camera| camera.clone())
             .unwrap_or_default();
         camera.culling_mask = mask;
         world.add_component(e, camera);

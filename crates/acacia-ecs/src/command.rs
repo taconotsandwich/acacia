@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use acacia_core::Entity;
 
 use crate::component::Component;
-use crate::world::{BundleComponent, World};
+use crate::world::World;
 use crate::world_access::WorldAccess;
 
 /// A deferred operation to apply to the World.
@@ -415,11 +415,11 @@ macro_rules! impl_bundle_tuple {
         impl<$($name: Component + Send + Sync),+> Bundle for ($($name,)+) {
             fn apply(self, entity: Entity, world: &mut World) {
                 $(world.register_component::<$name>($name::name());)+
-                let bundle = std::mem::ManuallyDrop::new(self);
-                let components = [$(BundleComponent::new(&bundle.$idx)),+];
-                let hook_types = unsafe {
-                    world.insert_bundle_components(entity, &components)
-                };
+                let mut sources = ($(crate::column::TypedSource::new(self.$idx),)+);
+                let mut refs = [
+                    $(&mut sources.$idx as &mut dyn crate::column::ComponentSource),+
+                ];
+                let hook_types = world.insert_bundle_components(entity, &mut refs);
                 world.finish_bundle_insert(entity, &hook_types);
             }
         }

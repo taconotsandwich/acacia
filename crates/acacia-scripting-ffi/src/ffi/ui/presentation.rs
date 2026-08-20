@@ -3,7 +3,7 @@ use super::*;
 fn mounted_state(
     world: &acacia_ecs::World,
     canvas: acacia_core::Entity,
-) -> Result<&acacia_ui::UICanvasState, StatusCode> {
+) -> Result<acacia_ecs::Borrow<'_, acacia_ui::UICanvasState>, StatusCode> {
     if !world.is_alive(canvas) {
         set_last_error("canvas entity is not alive");
         return Err(StatusCode::EntityDead);
@@ -12,13 +12,19 @@ fn mounted_state(
         set_last_error("entity has no UICanvas");
         return Err(StatusCode::ComponentNotFound);
     }
-    world
+    let store = world
         .get_resource::<acacia_ui::UiDocumentStore>()
-        .and_then(|store| store.get(canvas))
         .ok_or_else(|| {
             set_last_error("UICanvas document is not mounted");
             StatusCode::ComponentNotFound
-        })
+        })?;
+    if store.get(canvas).is_none() {
+        set_last_error("UICanvas document is not mounted");
+        return Err(StatusCode::ComponentNotFound);
+    }
+    Ok(acacia_ecs::Borrow::map(store, |store| {
+        store.get(canvas).expect("canvas presence checked above")
+    }))
 }
 
 fn mounted_state_mut(
@@ -269,7 +275,7 @@ pub unsafe extern "C" fn acacia_ui_presentation_hit_test_window(
             Ok(state) => state,
             Err(status) => return status,
         };
-        let hit = acacia_ui::hit_test_canvas_from_window(world, state, [x, y]);
+        let hit = acacia_ui::hit_test_canvas_from_window(world, &state, [x, y]);
         let action_id = hit
             .and_then(|node| acacia_ui::action_id_for_node(&state.dom, node))
             .unwrap_or(0);

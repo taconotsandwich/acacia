@@ -12,9 +12,8 @@ pub(super) fn handle(view: &PacketView<'_>, world: &mut World) -> PacketResult<V
     let active_serial = require_active_serial(world)?;
     let transaction_id = view.header().transaction_id;
     {
-        let entry = world
-            .resource::<PreparedTransactionRegistry>()
-            .get(transaction_id)?;
+        let registry = world.resource::<PreparedTransactionRegistry>();
+        let entry = registry.get(transaction_id)?;
         require_entry_serial(entry, active_serial)?;
     }
     world

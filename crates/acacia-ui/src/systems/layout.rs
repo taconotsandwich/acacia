@@ -269,7 +269,7 @@ pub(super) fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<Windo
         }
     }
     if let Some(ws) = world.get_resource::<WindowState>() {
-        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(ws));
+        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(&ws));
     }
     if sizes.is_empty() {
         sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));

@@ -66,12 +66,14 @@ fn clear_component_instances<T>(world: &mut acacia_ecs::World)
 where
     T: AudioSourceComponent,
 {
-    let component_type_id = acacia_core::ComponentTypeId::of::<T>();
-    if world.component_registry().get(component_type_id).is_some() {
-        for (_, ptr) in world.iter_component_by_id_mut(component_type_id) {
-            let component = unsafe { &mut *(ptr as *mut T) };
+    if world
+        .component_registry()
+        .get(acacia_core::ComponentTypeId::of::<T>())
+        .is_some()
+    {
+        world.for_each_component_mut::<T>(|_, component| {
             component.settings_mut().instances.clear();
-        }
+        });
     }
 }
 

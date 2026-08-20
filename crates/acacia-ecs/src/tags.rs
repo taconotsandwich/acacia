@@ -130,12 +130,7 @@ impl Name {
     pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
         let id = world.register_clonable_component::<Self>("Name");
         assert!(
-            world
-                .component_registry()
-                .get(id)
-                .unwrap()
-                .clone_fn
-                .is_some(),
+            world.component_registry().get(id).unwrap().clone_supported,
             "Name must be clonable from its first registration"
         );
         id
@@ -167,12 +162,7 @@ impl GameTag {
     pub fn register(world: &mut World) -> acacia_core::ComponentTypeId {
         let id = world.register_clonable_component::<Self>("GameTag");
         assert!(
-            world
-                .component_registry()
-                .get(id)
-                .unwrap()
-                .clone_fn
-                .is_some(),
+            world.component_registry().get(id).unwrap().clone_supported,
             "GameTag must be clonable from its first registration"
         );
         id

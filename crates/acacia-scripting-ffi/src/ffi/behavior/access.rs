@@ -50,8 +50,9 @@ pub(super) fn validate_live_owner(world: &World, owner: BehaviorOwner) -> Result
         return Err(invalid_handle("behavior owner attachment is retiring"));
     }
 
-    let Some(entry) = world
-        .get_resource::<ManagedScriptStore>()
+    let store = world.get_resource::<ManagedScriptStore>();
+    let Some(entry) = store
+        .as_deref()
         .and_then(|store| store.get(owner.entity, script_type_id))
         .filter(|entry| entry.slot().gc_handle != 0)
     else {
@@ -90,8 +91,9 @@ pub(super) fn with_instance<T>(
 ) -> Result<T, StatusCode> {
     with_bound_world(|world| {
         validate_live_owner(world, owner)?;
-        let Some(instance) = world
-            .get_component::<BehaviorRuntimeSet>(owner.entity)
+        let instances = world.get_component::<BehaviorRuntimeSet>(owner.entity);
+        let Some(instance) = instances
+            .as_deref()
             .and_then(|set| set.get(BehaviorInstanceId::from_bits(handle)))
         else {
             return Err(invalid_handle("behavior instance handle is stale"));

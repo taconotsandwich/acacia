@@ -79,7 +79,7 @@ fn query_mut_modifies() {
         health.hp = 50;
     });
 
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 50 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 50 }));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn query_mut_with_added_filter_is_allowed() {
     });
 
     assert_eq!(seen, 1);
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 6 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 6 }));
 }
 
 #[test]

@@ -6,6 +6,7 @@ use super::*;
 use crate::archetype::ArchetypeTable;
 use crate::component::Health;
 use crate::query::filter::{Changed, QueryFilter};
+use crate::query::iter::TableGuard;
 use crate::world_access::WorldAccess;
 
 static PARALLEL_ROW_CHECKS: AtomicUsize = AtomicUsize::new(0);
@@ -182,12 +183,17 @@ fn parallel_change_filter_skips_clean_chunks_before_row_checks() {
         })
         .unwrap();
 
+    let mut table_guard =
+        TableGuard::<Entity, ParallelCountingChangedHealth>::acquire(table, ChangeCursor::START);
+    let TableGuard { guard, filter, len } = &mut table_guard;
+    let fetch = <Entity as crate::query::WorldQuery>::fetch_mut(guard);
     PARALLEL_ROW_CHECKS.store(0, Ordering::SeqCst);
     let visited = AtomicUsize::new(0);
     Query::<'_, Entity, ParallelCountingChangedHealth>::par_iterate_table(
-        table,
+        fetch,
+        filter,
+        *len,
         read,
-        ChangeCursor::START,
         &|entity| {
             assert_eq!(entity, changed_entity);
             visited.fetch_add(1, Ordering::SeqCst);
@@ -218,9 +224,11 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
     let cell = WorldAccess::from_world(&mut world);
     let query =
         <Query<'_, &Rare, ActiveScanCountingFilter> as SystemParam>::get_param(&mut state, cell);
-
-    assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 77);
     assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
+
+    ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
+    assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 77);
+    assert_eq!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 
     ACTIVE_SCAN_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let parallel_sum = AtomicUsize::new(0);
@@ -228,7 +236,7 @@ fn historical_cache_uses_active_candidates_for_serial_and_parallel_iteration() {
         parallel_sum.fetch_add(rare.0 as usize, Ordering::SeqCst);
     });
     assert_eq!(parallel_sum.load(Ordering::SeqCst), 77);
-    assert!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst) > 0);
+    assert_eq!(ACTIVE_SCAN_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 }
 
 #[test]
@@ -247,10 +255,13 @@ fn selective_cache_stays_cached_for_serial_and_parallel_iteration() {
     let cell = WorldAccess::from_world(&mut world);
     let query =
         <Query<'_, &Rare, CachedSourceCountingFilter> as SystemParam>::get_param(&mut state, cell);
+    assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 
+    CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
     assert_eq!(query.iter().map(|rare| rare.0).sum::<u32>(), 91);
     assert_eq!(CACHED_SOURCE_MATCH_CHECKS.load(Ordering::SeqCst), 0);
 
+    CACHED_SOURCE_MATCH_CHECKS.store(0, Ordering::SeqCst);
     let parallel_sum = AtomicUsize::new(0);
     query.par_each(|rare| {
         parallel_sum.fetch_add(rare.0 as usize, Ordering::SeqCst);

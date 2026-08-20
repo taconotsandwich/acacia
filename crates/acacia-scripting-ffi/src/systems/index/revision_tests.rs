@@ -87,6 +87,7 @@ fn ensure_repairs_unpaired_insert_and_remove() {
         vec![11]
     );
     assert_eq!(index.rebuild_count(), rebuilds + 1);
+    drop(index);
 
     world
         .resource_mut::<ManagedScriptStore>()
@@ -150,6 +151,7 @@ fn ensure_refreshes_unpaired_enabled_and_started_state_without_rebuild() {
     let index = world.resource::<ScriptDispatchIndex>();
     assert_eq!(index.ordered().next().unwrap().enabled, 0);
     assert_eq!(index.rebuild_count(), rebuilds);
+    drop(index);
 
     assert!(world.resource_mut::<ManagedScriptStore>().mark_started(
         entity,

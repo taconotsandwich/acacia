@@ -27,42 +27,54 @@ pub(super) fn exists(
         43 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Collider2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Collider2D::Circle { .. })
             )
         ),
         44 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Collider2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Collider2D::Box { .. })
             )
         ),
         45 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Collider2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Collider2D::Capsule { .. })
             )
         ),
         46 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Collider2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Collider2D::Polygon { .. })
             )
         ),
         47 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Collider2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Collider2D::Edge { .. })
             )
         ),
         48 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Joint2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Fixed,
                     ..
@@ -72,7 +84,9 @@ pub(super) fn exists(
         49 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Joint2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Revolute { .. },
                     ..
@@ -82,7 +96,9 @@ pub(super) fn exists(
         50 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Joint2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Prismatic { .. },
                     ..
@@ -92,7 +108,9 @@ pub(super) fn exists(
         51 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Joint2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Distance { .. },
                     ..
@@ -102,7 +120,9 @@ pub(super) fn exists(
         52 => gated_component_exists!(
             feature = "acacia-physics2d",
             matches!(
-                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                world
+                    .get_component::<acacia_physics2d::Joint2D>(entity)
+                    .as_deref(),
                 Some(acacia_physics2d::Joint2D {
                     joint_type: acacia_physics2d::JointType2D::Spring { .. },
                     ..

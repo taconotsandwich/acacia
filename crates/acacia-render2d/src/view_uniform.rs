@@ -162,21 +162,23 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
             return;
         };
-        let Ok(buffer) = SpriteViewBuffer::new(gpu, &resources.view_bgl) else {
+        let Ok(buffer) = SpriteViewBuffer::new(&gpu, &resources.view_bgl) else {
             tracing::error!("failed to initialize sprite view buffer");
             return;
         };
+        drop(resources);
+        drop(gpu);
         world.insert_resource(buffer);
         created_buffer = true;
     }
 
     let screen = world
         .get_resource::<ScreenSize>()
-        .copied()
+        .map(|screen| *screen)
         .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
 
     // Phase 2: pick the active 2D camera and build the shared view data.
@@ -201,15 +203,21 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         return;
     }
 
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+    let upload_result = {
+        let gpu = world.get_resource::<GpuDevice>();
+        let buffer_res = world.get_resource::<SpriteViewBuffer>();
+        match (gpu.as_deref(), buffer_res.as_deref()) {
+            (Some(gpu), Some(buffer_res)) => {
+                Some(gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform)))
+            }
+            _ => None,
+        }
+    };
+    let Some(upload_result) = upload_result else {
         world.insert_resource(upload_state);
         return;
     };
-    let Some(buffer_res) = world.get_resource::<SpriteViewBuffer>() else {
-        world.insert_resource(upload_state);
-        return;
-    };
-    if let Err(error) = gpu.write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform)) {
+    if let Err(error) = upload_result {
         tracing::warn!(%error, "failed to upload sprite view uniform");
         world.insert_resource(upload_state);
         return;

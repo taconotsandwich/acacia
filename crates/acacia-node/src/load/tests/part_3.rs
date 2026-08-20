@@ -231,11 +231,14 @@ fn install_live_existing_native_reference_owner(world: &mut World, entity: acaci
     let root = 4u64.to_le_bytes();
     let mut script_types = ScriptTypeMap::new();
     let script_type_id = ScriptTypeId(REFERENCE_SCRIPT_TYPE);
-    let layout_fingerprint = world
+    let field_map = world
         .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        .and_then(|field_map| field_map.get_by_id(script_type_id.0))
+        .expect("reference script metadata must be installed before registration");
+    let layout_fingerprint = field_map
+        .get_by_id(script_type_id.0)
         .map(|entry| entry.layout_fingerprint)
         .expect("reference script metadata must be installed before registration");
+    drop(field_map);
     script_types.register(
         script_type_id,
         REFERENCE_SCRIPT_NAME.to_string(),

@@ -243,7 +243,7 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
     assert_eq!(
         missing_world
             .get_resource::<ManagedScriptStore>()
-            .map_or(0, ManagedScriptStore::len),
+            .map_or(0, |store| store.len()),
         0
     );
 
@@ -269,7 +269,7 @@ fn missing_and_cyclic_requirements_leave_no_partial_storage() {
     assert_eq!(
         cycle_world
             .get_resource::<ManagedScriptStore>()
-            .map_or(0, ManagedScriptStore::len),
+            .map_or(0, |store| store.len()),
         0
     );
 }

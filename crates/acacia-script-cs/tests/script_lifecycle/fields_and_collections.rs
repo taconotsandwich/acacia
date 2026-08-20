@@ -414,8 +414,8 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
 
     drop(world_scope);
     script_update(&mut world, 0.016);
-    let rotations = &world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let rotations = &store
         .dynamic_fields(entity)
         .expect("dynamic script fields must be present")
         .get(type_id.0, "Rotations")
@@ -432,6 +432,7 @@ fn managed_math_collections_hydrate_and_preserve_native_value_semantics() {
         0x7ff,
         "math collection bits cover native defaults, signed-zero vector keys, direct replacement, persisted mutations, remove/add, and NaN set equality",
     );
+    drop(store);
 
     let _world_scope = acacia_script_cs::ffi::world_ptr::enter_world_ptr(&mut world as *mut World)
         .expect("ambient world must reinstall for detach");

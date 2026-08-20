@@ -331,14 +331,15 @@ pub(super) fn drive_preview_ui_systems(renderer: &mut ViewportRenderer) {
 pub(super) fn preview_canvas_state(
     renderer: &ViewportRenderer,
     entity: acacia_core::Entity,
-) -> &acacia_ui::UICanvasState {
-    renderer
+) -> acacia_ecs::Borrow<'_, acacia_ui::UICanvasState> {
+    let store = renderer
         .app
         .world
         .get_resource::<acacia_ui::UiDocumentStore>()
-        .expect("UI document store")
-        .get(entity)
-        .expect("mounted preview canvas")
+        .expect("UI document store");
+    acacia_ecs::Borrow::map(store, |store| {
+        store.get(entity).expect("mounted preview canvas")
+    })
 }
 
 #[cfg(feature = "editor-package-acacia-ui")]

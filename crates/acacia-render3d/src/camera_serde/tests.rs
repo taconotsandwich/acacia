@@ -291,7 +291,8 @@ fn camera_orthographic_framing_round_trips() {
 
     let loaded = world.spawn();
     (descriptor.deserialize_fn)(&mut world, loaded, &value).unwrap();
-    match world.get_component::<Camera3D>(loaded).unwrap().projection {
+    let camera = world.get_component::<Camera3D>(loaded).unwrap();
+    match camera.projection {
         Projection::Orthographic {
             left,
             right,

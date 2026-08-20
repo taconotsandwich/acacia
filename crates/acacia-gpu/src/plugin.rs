@@ -37,7 +37,11 @@ impl GpuPlugin {
         if app.world.get_resource::<GpuDevice>().is_some() {
             return Ok(());
         }
-        let gpu = match app.world.get_resource::<GraphicsConfig>().cloned() {
+        let gpu = match app
+            .world
+            .get_resource::<GraphicsConfig>()
+            .map(|config| config.clone())
+        {
             Some(config) => GpuDevice::new_with_config(&config)?,
             None => GpuDevice::new(None)?,
         };
@@ -194,18 +198,18 @@ mod tests {
         let mut app = App::new();
         GpuPlugin::insert_device(&mut app, gpu.clone());
 
-        app.world.resource::<GpuDevice>();
-        app.world.resource::<GraphicsRuntimeInfo>();
-        app.world.resource::<BufferStore>();
-        app.world.resource::<BufferPool>();
-        app.world.resource::<TextureStore>();
-        app.world.resource::<TexturePool>();
-        app.world.resource::<SamplerCache>();
-        app.world.resource::<ShaderModuleStore>();
-        app.world.resource::<BindGroupStore>();
-        app.world.resource::<PipelineCache>();
-        app.world.resource::<Tex2DRegistry>();
-        app.world.resource::<RenderTextureRegistry>();
+        let _ = app.world.resource::<GpuDevice>();
+        let _ = app.world.resource::<GraphicsRuntimeInfo>();
+        let _ = app.world.resource::<BufferStore>();
+        let _ = app.world.resource::<BufferPool>();
+        let _ = app.world.resource::<TextureStore>();
+        let _ = app.world.resource::<TexturePool>();
+        let _ = app.world.resource::<SamplerCache>();
+        let _ = app.world.resource::<ShaderModuleStore>();
+        let _ = app.world.resource::<BindGroupStore>();
+        let _ = app.world.resource::<PipelineCache>();
+        let _ = app.world.resource::<Tex2DRegistry>();
+        let _ = app.world.resource::<RenderTextureRegistry>();
         #[cfg(feature = "compute")]
         {
             assert!(app.world.get_resource::<ComputeShaderRegistry>().is_none());
@@ -225,10 +229,10 @@ mod tests {
         GpuPlugin::insert_device(&mut app, gpu.clone());
         app.add_plugin(GpuComputePlugin);
 
-        app.world.resource::<ComputeShaderRegistry>();
-        app.world.resource::<ComputeBufferRegistry>();
-        app.world.resource::<ComputeDispatchQueue>();
-        app.world.resource::<ReadbackRegistry>();
+        let _ = app.world.resource::<ComputeShaderRegistry>();
+        let _ = app.world.resource::<ComputeBufferRegistry>();
+        let _ = app.world.resource::<ComputeDispatchQueue>();
+        let _ = app.world.resource::<ReadbackRegistry>();
         app.update();
     }
 
@@ -275,8 +279,8 @@ mod tests {
             app.world.resource::<GraphicsRuntimeInfo>().adapter(),
             gpu.adapter_info()
         );
-        app.world.resource::<TextureStore>();
-        app.world.resource::<BufferStore>();
+        let _ = app.world.resource::<TextureStore>();
+        let _ = app.world.resource::<BufferStore>();
     }
 
     #[test]

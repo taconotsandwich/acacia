@@ -22,7 +22,7 @@ pub(super) fn apply_to_world(world: &mut World, width: u32, height: u32, resized
         if world.get_resource::<Windows>().is_none() {
             let primary = world
                 .get_resource::<WindowState>()
-                .cloned()
+                .map(|primary| primary.clone())
                 .unwrap_or_default();
             world.insert_resource(Windows::from_primary(primary));
         }

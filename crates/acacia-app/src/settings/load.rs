@@ -152,6 +152,7 @@ fn load_matching_settings_tables(
         }
         to_load.push((descriptor.prepare_fn, key, table));
     }
+    drop(registry);
     if !errors.is_empty() {
         return SettingsLoadReport { errors };
     }

@@ -9,42 +9,54 @@ pub(super) fn exists(
         3 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Box { .. })
             )
         ),
         4 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Sphere { .. })
             )
         ),
         5 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Capsule { .. })
             )
         ),
         6 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Cylinder { .. })
             )
         ),
         7 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Cone { .. })
             )
         ),
         8 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(
                     acacia_physics3d::Collider3D::ConvexHull { .. }
                         | acacia_physics3d::Collider3D::TriMesh { .. }
@@ -54,7 +66,9 @@ pub(super) fn exists(
         9 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Collider3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Collider3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Collider3D::Heightfield { .. })
             )
         ),
@@ -73,7 +87,9 @@ pub(super) fn exists(
         21 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Fixed,
                     ..
@@ -83,7 +99,9 @@ pub(super) fn exists(
         22 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Revolute { .. },
                     ..
@@ -93,7 +111,9 @@ pub(super) fn exists(
         23 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Prismatic { .. },
                     ..
@@ -103,7 +123,9 @@ pub(super) fn exists(
         24 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Spherical { .. },
                     ..
@@ -113,7 +135,9 @@ pub(super) fn exists(
         25 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Rope { .. },
                     ..
@@ -123,7 +147,9 @@ pub(super) fn exists(
         26 => gated_component_exists!(
             feature = "acacia-physics3d",
             matches!(
-                world.get_component::<acacia_physics3d::Joint3D>(entity),
+                world
+                    .get_component::<acacia_physics3d::Joint3D>(entity)
+                    .as_deref(),
                 Some(acacia_physics3d::Joint3D {
                     joint_type: acacia_physics3d::JointType3D::Spring { .. },
                     ..

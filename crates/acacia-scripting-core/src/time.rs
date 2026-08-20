@@ -87,6 +87,7 @@ mod driver {
         let delta_time = app_time.delta_secs();
         let elapsed = app_time.total_secs();
         let frame_count = app_time.frame_count();
+        drop(app_time);
         let fixed_delta_time = world
             .get_resource::<FixedTimestep>()
             .map(|fixed| fixed.fixed_delta_secs)
@@ -155,6 +156,7 @@ mod driver_tests {
         assert_eq!(time.delta_time, Duration::from_millis(20).as_secs_f32());
         assert_eq!(time.elapsed, Duration::from_millis(20).as_secs_f64());
         assert_eq!(time.frame_count, 1);
+        drop(time);
 
         app.world
             .resource_mut::<Time>()

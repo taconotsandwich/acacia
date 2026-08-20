@@ -14,21 +14,17 @@ impl Archetypes {
 
     /// Append one row and update nonempty-archetype occupancy.
     ///
-    /// # Safety
-    ///
-    /// The safety requirements are identical to [`ArchetypeTable::push_row`].
-    pub(crate) unsafe fn push_row(
+    pub(crate) fn push_row(
         &mut self,
         archetype: ArchetypeId,
         entity: Entity,
-        component_data: &[(ComponentTypeId, *const u8)],
+        component_data: &mut [&mut dyn crate::column::ComponentSource],
         change_data: &[(ComponentTypeId, RowChange)],
     ) -> usize {
         let was_empty = self.get(archetype).is_empty();
-        let row = unsafe {
-            self.get_mut(archetype)
-                .push_row(entity, component_data, change_data)
-        };
+        let row = self
+            .get_mut(archetype)
+            .push_row(entity, component_data, change_data);
         if was_empty {
             self.activate(archetype);
         }
@@ -38,9 +34,7 @@ impl Archetypes {
     /// Append `entity` to the empty archetype, which has no columns and so
     /// takes no component data.
     pub(crate) fn push_empty_row(&mut self, entity: Entity) -> usize {
-        // SAFETY: the empty archetype has zero columns, so `push_row` reads no
-        // pointer; the empty lists match its column count exactly.
-        unsafe { self.push_row(ArchetypeId::EMPTY, entity, &[], &[]) }
+        self.push_row(ArchetypeId::EMPTY, entity, &mut [], &[])
     }
 
     pub(crate) fn swap_remove_row(&mut self, archetype: ArchetypeId, row: usize) -> Option<Entity> {

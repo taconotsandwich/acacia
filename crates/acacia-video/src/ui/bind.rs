@@ -121,19 +121,19 @@ pub(super) fn restore_background(
 /// PreRender: upload changed frames and release textures for removed surfaces.
 pub fn video_ui_bind_system(world: &mut World) {
     let state_ptr: *const VideoState = match world.get_resource::<VideoState>() {
-        Some(state) => state,
+        Some(state) => &*state,
         None => return,
     };
     let streams_ptr: *const UiVideoStreams = match world.get_resource::<UiVideoStreams>() {
-        Some(streams) => streams,
+        Some(streams) => &*streams,
         None => return,
     };
     let gpu_ptr: *const GpuDevice = match world.get_resource::<GpuDevice>() {
-        Some(gpu) => gpu,
+        Some(gpu) => &*gpu,
         None => return,
     };
     let pipeline_ptr: *const UiPipelineRes = match world.get_resource::<UiPipelineRes>() {
-        Some(pipeline) => pipeline,
+        Some(pipeline) => &*pipeline,
         None => return,
     };
     let mut scratch = world

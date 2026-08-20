@@ -24,12 +24,8 @@ fn out_bounce_position_trace_60_ticks() {
     let tween = TweenData {
         entity,
         property: TweenProperty::Position,
-        value_from: TweenValue {
-            vec3_val: Vec3::ZERO,
-        },
-        value_to: TweenValue {
-            vec3_val: Vec3::new(0.0, 10.0, 0.0),
-        },
+        value_from: TweenValue::Vec3(Vec3::ZERO),
+        value_to: TweenValue::Vec3(Vec3::new(0.0, 10.0, 0.0)),
         elapsed: 0.0,
         duration: 1.0,
         ease_fn: ease.func(),

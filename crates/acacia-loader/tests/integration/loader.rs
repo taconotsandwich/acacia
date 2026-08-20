@@ -484,6 +484,7 @@ fn app_integration_with_all_plugins() {
     let events = app.world.read_events::<AssetEvent>().unwrap();
     assert_eq!(events.len(), 1);
     assert!(matches!(&events[0], AssetEvent::Loaded { id, .. } if *id == binary_id));
+    drop(events);
 
     // Also test text loading through the App pipeline
     let text_id = AssetId::new();

@@ -32,7 +32,7 @@ pub unsafe extern "C" fn acacia_cone_collider_get(
             set_last_error("collider is not a Cone");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Cone {
                 half_height,
                 radius,

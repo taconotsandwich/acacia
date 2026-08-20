@@ -447,20 +447,19 @@ sample_count = 4
         let apply = round_tripped.prepare_apply(&world).unwrap();
         apply(&mut world);
 
-        assert_eq!(
-            world.get_resource::<RenderPipelineSettings>(),
-            Some(&expected_settings)
-        );
-        assert_eq!(
-            world.get_resource::<RenderTargetSettings>(),
-            Some(&RenderTargetSettings {
-                render_scale: 0.5,
-                hdr_format: TextureFormat::Rgba32Float,
-                ldr_format: TextureFormat::Bgra8Unorm,
-                depth_format: TextureFormat::Depth24Plus,
-                sample_count: 4,
-            })
-        );
+        assert!(world
+            .get_resource::<RenderPipelineSettings>()
+            .is_some_and(|settings| *settings == expected_settings));
+        assert!(world
+            .get_resource::<RenderTargetSettings>()
+            .is_some_and(|settings| *settings
+                == RenderTargetSettings {
+                    render_scale: 0.5,
+                    hdr_format: TextureFormat::Rgba32Float,
+                    ldr_format: TextureFormat::Bgra8Unorm,
+                    depth_format: TextureFormat::Depth24Plus,
+                    sample_count: 4,
+                }));
     }
 
     #[test]

@@ -310,7 +310,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
             let should_have_collider = tile.state == TileState::Active;
             if should_have_collider && !has_marker {
                 if let Some((collider, origin, props, layers)) =
-                    build_collider_for_tile(world, *entity, tile)
+                    build_collider_for_tile(world, *entity, &tile)
                 {
                     work.push(ColliderAction {
                         entity: *entity,
@@ -324,7 +324,7 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                 // the heightfield collider so the physics surface
                 // matches the visible mesh. Spec §7 line ~717.
                 if let Some((collider, _origin, _props, _layers)) =
-                    build_collider_for_tile(world, *entity, tile)
+                    build_collider_for_tile(world, *entity, &tile)
                 {
                     work.push(ColliderAction {
                         entity: *entity,
@@ -435,7 +435,10 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // First-time insert already reads the freshest tile
             // data, so drop any stale rebuild latch the tile may
             // have carried across a prior unload/reload cycle.
-            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+            if let Some(mut tile) = world
+                .get_component::<TerrainTile>(action.entity)
+                .map(|tile| tile.clone())
+            {
                 if tile.pending_collider_rebuild {
                     tile.pending_collider_rebuild = false;
                     world.add_component(action.entity, tile);
@@ -454,7 +457,10 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
             // Clear the latch so subsequent ticks don't keep
             // rebuilding the collider until another stroke flips
             // it back on.
-            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+            if let Some(mut tile) = world
+                .get_component::<TerrainTile>(action.entity)
+                .map(|tile| tile.clone())
+            {
                 tile.pending_collider_rebuild = false;
                 world.add_component(action.entity, tile);
             }
@@ -462,7 +468,10 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         ColliderActionKind::ClearStaleRebuildLatch => {
             // Just clear the latch — no collider work. See the
             // `ClearStaleRebuildLatch` doc-comment for the rationale.
-            if let Some(mut tile) = world.get_component::<TerrainTile>(action.entity).cloned() {
+            if let Some(mut tile) = world
+                .get_component::<TerrainTile>(action.entity)
+                .map(|tile| tile.clone())
+            {
                 tile.pending_collider_rebuild = false;
                 world.add_component(action.entity, tile);
             }

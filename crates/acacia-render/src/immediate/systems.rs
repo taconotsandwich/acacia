@@ -20,7 +20,7 @@ pub fn prepare_immediate_draw_gpu(world: &mut World) {
         let Ok(package) = shaders.library().package(&key) else {
             return;
         };
-        let Ok(gpu_draw) = ImmediateDrawGpu::new(gpu, package) else {
+        let Ok(gpu_draw) = ImmediateDrawGpu::new(&gpu, package) else {
             return;
         };
         gpu_draw

@@ -17,7 +17,7 @@ use slint::{
     ComponentHandle, Model, SharedString,
 };
 
-use crate::{EditorBridge, LogContract, MainWindow, WorldHierarchyContract};
+use crate::{LogContract, MainWindow, WorldHierarchyContract};
 
 use super::{
     projection::{project_command, project_state, WorldMetadata},

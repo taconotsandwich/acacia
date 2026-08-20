@@ -158,7 +158,7 @@ mod tests {
         let mut phase_entries = Vec::new();
         let mut started = Vec::new();
         build_update_batch(
-            world.resource::<ScriptDispatchIndex>(),
+            &world.resource::<ScriptDispatchIndex>(),
             &mut phase_entries,
             &mut started,
         );

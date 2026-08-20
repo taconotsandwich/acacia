@@ -61,12 +61,8 @@ fn collision_event_sequence_snapshot() {
 
     for tick in 0..300_u32 {
         app.update();
-        let evs: Vec<&CollisionEvent2D> = app
-            .world
-            .read_events::<CollisionEvent2D>()
-            .map(|s| s.iter().collect())
-            .unwrap_or_default();
-        for ev in evs {
+        let evs = app.world.read_events::<CollisionEvent2D>();
+        for ev in evs.as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 let kind_str = match ev.kind {
@@ -148,12 +144,8 @@ fn trigger_event_sequence_snapshot() {
         if !collisions.is_empty() {
             saw_collision_for_pair = true;
         }
-        let trig_evs: Vec<&TriggerEvent2D> = app
-            .world
-            .read_events::<TriggerEvent2D>()
-            .map(|s| s.iter().collect())
-            .unwrap_or_default();
-        for ev in trig_evs {
+        let trig_evs = app.world.read_events::<TriggerEvent2D>();
+        for ev in trig_evs.as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&ball) && ids.contains(&sensor) {
                 let kind_str = match ev.kind {

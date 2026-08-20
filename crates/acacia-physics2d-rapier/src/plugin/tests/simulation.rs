@@ -395,6 +395,7 @@ fn physics_step_does_not_see_in_frame_spawns() {
         !pw.get(WorldId2D(0)).unwrap().has_body(e),
         "physics_step should not see in-frame spawns; rapier body should be absent after tick 1"
     );
+    drop(pw);
 
     // Tick 2: sync runs AFTER tick 1's command flush, sees the entity,
     // creates the rapier body.

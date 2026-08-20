@@ -230,6 +230,8 @@ pub fn client_rpc_sender_for<T>(world: &World) -> Option<ClientRpcSender<T>>
 where
     T: NetMessage + crate::rpc::ClientRpcMarker + Clone,
 {
-    let sender = world.get_resource::<Sender<T>>().cloned()?;
+    let sender = world
+        .get_resource::<Sender<T>>()
+        .map(|sender| sender.clone())?;
     Some(ClientRpcSender::new(sender))
 }

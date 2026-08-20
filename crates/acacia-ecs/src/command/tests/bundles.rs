@@ -26,7 +26,10 @@ fn world_bundle_uses_one_archetype_transition() {
             .find_add_target(ArchetypeId::EMPTY, ComponentTypeId::of::<Position>()),
         None
     );
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 70 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 70 })
+    );
     assert!(world.get::<BundleMarker>(entity).is_some());
 }
 
@@ -45,7 +48,10 @@ fn deferred_bundle_skips_empty_archetype_transition() {
     assert!(queue.apply(&mut world));
     assert_eq!(world.structural_epoch(), 1);
     assert_eq!(world.archetypes().len(), 2);
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 90 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 90 })
+    );
 }
 
 #[test]
@@ -82,7 +88,10 @@ fn bundle_overwrites_and_adds_with_one_transition() {
     assert_eq!(world.structural_epoch(), epoch + 1);
     assert_eq!(world.archetypes().len(), 3);
     assert_eq!(world.get::<Position>(entity).unwrap().x, 9.0);
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 55 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 55 })
+    );
 }
 
 #[test]
@@ -264,7 +273,10 @@ fn bundle_in_place_replacement_keeps_structural_epoch() {
     assert_eq!(world.structural_epoch(), epoch);
     assert_eq!(drops.load(Ordering::SeqCst), 1);
     assert_eq!(world.get::<DropTracked>(entity).unwrap().value, 2);
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 2 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 2 })
+    );
     let read = world.change_read(&reader);
     for component_id in [
         ComponentTypeId::of::<DropTracked>(),

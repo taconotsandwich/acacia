@@ -9,16 +9,14 @@ pub(super) struct ManagedScriptRetrySnapshot {
 
 impl ManagedScriptRetrySnapshot {
     pub(super) fn capture(world: &acacia_ecs::World) -> Self {
-        let component_id = acacia_core::ComponentTypeId::of::<PendingScriptFields>();
-        let pending = world
-            .iter_component_by_id(component_id)
-            .map(|(entity, ptr)| {
-                let fields = unsafe { &*(ptr as *const PendingScriptFields) };
-                (entity, fields.clone())
-            })
-            .collect();
+        let mut pending = Vec::new();
+        world.for_each_component::<PendingScriptFields>(|entity, fields| {
+            pending.push((entity, fields.clone()));
+        });
         Self {
-            store: world.get_resource::<ManagedScriptStore>().cloned(),
+            store: world
+                .get_resource::<ManagedScriptStore>()
+                .map(|store| store.clone()),
             pending,
         }
     }
@@ -200,10 +198,8 @@ mod tests {
 
         snapshot.restore(&mut world);
 
-        let restored = world
-            .resource::<ManagedScriptStore>()
-            .get(entity, script_type)
-            .unwrap();
+        let store = world.resource::<ManagedScriptStore>();
+        let restored = store.get(entity, script_type).unwrap();
         assert_eq!(restored.slot().gc_handle, 0);
         assert_eq!(restored.attachment_identity(), 0);
         assert!(!restored.slot().is_enabled());
@@ -219,24 +215,27 @@ mod tests {
             [9, 8]
         );
 
-        let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
-        assert_eq!(
-            pending.origin("Game.Authored"),
-            Some(PendingScriptFieldOrigin::AuthoredFields)
-        );
-        assert_eq!(pending.scripts["Game.Authored"], integer_fields("Speed", 3));
-        assert_eq!(
-            pending.origin("Game.Materialized"),
-            Some(PendingScriptFieldOrigin::MaterializedBlob)
-        );
-        assert_eq!(pending.scripts["Game.Materialized"], [4, 5]);
-        assert_eq!(pending.is_enabled("Game.Materialized"), Some(false));
-        assert_eq!(
-            pending.origin("Game.Reload"),
-            Some(PendingScriptFieldOrigin::ExistingNativeStorage)
-        );
-        assert_eq!(pending.is_enabled("Game.Reload"), Some(false));
-        assert!(pending.scripts.contains_key("Game.Later"));
+        drop(store);
+        {
+            let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+            assert_eq!(
+                pending.origin("Game.Authored"),
+                Some(PendingScriptFieldOrigin::AuthoredFields)
+            );
+            assert_eq!(pending.scripts["Game.Authored"], integer_fields("Speed", 3));
+            assert_eq!(
+                pending.origin("Game.Materialized"),
+                Some(PendingScriptFieldOrigin::MaterializedBlob)
+            );
+            assert_eq!(pending.scripts["Game.Materialized"], [4, 5]);
+            assert_eq!(pending.is_enabled("Game.Materialized"), Some(false));
+            assert_eq!(
+                pending.origin("Game.Reload"),
+                Some(PendingScriptFieldOrigin::ExistingNativeStorage)
+            );
+            assert_eq!(pending.is_enabled("Game.Reload"), Some(false));
+            assert!(pending.scripts.contains_key("Game.Later"));
+        }
 
         let mut replacement = ScriptSlot::new(GCHandle(99), entity_bits, CallbackMask::NONE);
         replacement.enabled = 1;

@@ -191,7 +191,11 @@ pub(super) fn reject_managed_play_service_start() -> Option<u32> {
 /// `net_status::NetMissing` if the resource is absent and
 /// `net_status::WorldUnavailable` if the world pointer is not set.
 pub(super) fn with_net<R>(f: impl FnOnce(&NetworkSession) -> Result<R, u32>) -> Result<R, u32> {
-    match with_world(|world| world.get_resource::<NetworkSession>().map(f)) {
+    match with_world(|world| {
+        world
+            .get_resource::<NetworkSession>()
+            .map(|session| f(&session))
+    }) {
         Some(Some(Ok(r))) => Ok(r),
         Some(Some(Err(code))) => Err(code),
         Some(None) => {
@@ -213,7 +217,7 @@ pub(super) fn with_replication_bridge<R>(
     match with_world(|world| {
         world
             .get_resource::<crate::replication::ReplicationBridgeSession>()
-            .map(f)
+            .map(|session| f(&session))
     }) {
         Some(Some(Ok(result))) => Ok(result),
         Some(Some(Err(code))) => Err(code),

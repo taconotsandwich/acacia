@@ -235,10 +235,8 @@ fn presentation_updates_mounted_authored_elements() {
         },
         StatusCode::Ok
     );
-    let state = world
-        .resource::<acacia_ui::UiDocumentStore>()
-        .get(acacia_core::Entity::from(canvas))
-        .unwrap();
+    let store = world.resource::<acacia_ui::UiDocumentStore>();
+    let state = store.get(acacia_core::Entity::from(canvas)).unwrap();
     let label = state.dom.query_selector("#label").unwrap();
     assert_eq!(
         state.dom.nodes[label as usize].text_content.as_deref(),

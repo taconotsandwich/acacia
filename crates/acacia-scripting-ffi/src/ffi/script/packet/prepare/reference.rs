@@ -80,7 +80,7 @@ fn prepare_reference(
         .get_component::<ScriptReferenceTable>(entity)
         .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "reference table is absent"))?;
     let mut transaction = PreparedReferenceTransaction::prepare_existing(
-        table,
+        &table,
         source,
         None,
         &patches,
@@ -88,6 +88,7 @@ fn prepare_reference(
         external_owner(request.external_table_owner_id)?,
     )
     .map_err(super::transaction::map_transaction_error)?;
+    drop(table);
     let roots = collect_script_roots(world, entity, transaction.staged_table(), None)?;
     transaction
         .stage_mark_and_sweep(&roots)
@@ -122,4 +123,3 @@ fn prepare_reference(
         mutation_field_ids,
     })
 }
-

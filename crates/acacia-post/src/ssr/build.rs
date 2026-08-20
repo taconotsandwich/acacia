@@ -389,7 +389,7 @@ macro_rules! ssr_build {
                 if has_state && !use_temporal {
                     if let Some(state) = world.get_resource::<SsrTemporalState>() {
                         if store_ssr_history(
-                            state,
+                            &*state,
                             device,
                             ctx.pass(),
                             ssr_view,
@@ -609,7 +609,7 @@ macro_rules! ssr_build {
                     // new `prev_depth`. Both copies write only the persistent
                     // textures, never `ssr_result_temporal`/`hdr`.
                     if store_ssr_history(
-                        state,
+                        &*state,
                         device,
                         ctx.pass(),
                         &out_view,

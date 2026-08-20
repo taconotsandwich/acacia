@@ -116,7 +116,7 @@ fn run_simulate_3d(world: &mut World) {
 }
 
 #[cfg(feature = "particles3d")]
-fn emitter_3d(world: &World, entity: Entity) -> &ParticleSystem3D {
+fn emitter_3d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem3D> {
     world
         .get_component::<ParticleSystem3D>(entity)
         .expect("emitter component")
@@ -371,7 +371,7 @@ fn run_simulate_2d(world: &mut World) {
 }
 
 #[cfg(feature = "particles2d")]
-fn emitter_2d(world: &World, entity: Entity) -> &ParticleSystem2D {
+fn emitter_2d(world: &World, entity: Entity) -> acacia_ecs::Borrow<'_, ParticleSystem2D> {
     world
         .get_component::<ParticleSystem2D>(entity)
         .expect("emitter component")

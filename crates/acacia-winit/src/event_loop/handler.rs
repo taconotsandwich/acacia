@@ -122,7 +122,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 });
                 if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
                     if let Some(surface) = self.surfaces.get_mut(&id) {
-                        surface.resize(gpu, size.width, size.height);
+                        surface.resize(&gpu, size.width, size.height);
                     }
                 }
                 self.push_window_event(

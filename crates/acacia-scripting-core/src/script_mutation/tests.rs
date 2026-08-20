@@ -158,6 +158,7 @@
         assert_eq!(observation.epoch, Some(publication_revision));
         assert!(observation.journal_was_empty);
         assert_eq!(observation.mutations, mutations);
+        drop(observation);
 
         assert_eq!(
             publication.finish(&mut world, &mutations),

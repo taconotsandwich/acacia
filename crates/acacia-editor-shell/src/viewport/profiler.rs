@@ -37,11 +37,13 @@ impl ViewportRenderer {
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         let server = world.get_resource::<AssetServer>();
         let asset_status = self.viewport_asset_status();
+        let mut global_transforms_2d = 0;
+        world.for_each_instance::<acacia_ecs::GlobalTransform2D>(|_, _| {
+            global_transforms_2d += 1;
+        });
         #[cfg_attr(not(feature = "editor-package-acacia-rendering2d"), allow(unused_mut))]
         let mut stats = ViewportDebugStats {
-            global_transforms_2d: world
-                .iter_all_instances::<acacia_ecs::GlobalTransform2D>()
-                .len(),
+            global_transforms_2d,
             fullscreen_pipeline: world
                 .get_resource::<acacia_post::FullscreenPipelineRes>()
                 .is_some(),
@@ -58,9 +60,9 @@ impl ViewportRenderer {
         };
         #[cfg(feature = "editor-package-acacia-rendering2d")]
         {
-            stats.cameras_2d = world
-                .iter_all_instances::<acacia_render2d::Camera2D>()
-                .len();
+            world.for_each_instance::<acacia_render2d::Camera2D>(|_, _| {
+                stats.cameras_2d += 1;
+            });
             stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
             stats.sprite_render_resources = world
                 .get_resource::<acacia_render2d::SpriteRenderResources>()
@@ -143,32 +145,40 @@ impl ViewportRenderer {
                 }
             }
 
-            for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer>() {
+            world.for_each_instance::<acacia_render2d::SpriteRenderer>(|_, renderer| {
                 stats.sprite_renderers += 1;
                 let id = renderer.sprite.id();
-                if server.is_some_and(|server| server.has_catalog_entry(id)) {
+                if server
+                    .as_ref()
+                    .is_some_and(|server| server.has_catalog_entry(id))
+                {
                     stats.sprite_catalog_hits += 1;
                 }
                 let loaded = renderer.sprite.get().is_some()
                     || server
+                        .as_ref()
                         .and_then(|server| server.get_handle::<acacia_render2d::Sprite>(id))
                         .and_then(|handle| handle.get())
                         .is_some();
                 if loaded {
                     stats.sprite_loaded += 1;
                 }
-            }
+            });
 
             #[cfg(feature = "editor-package-acacia-tilemap")]
             {
-                for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap2D>() {
+                world.for_each_instance::<acacia_tilemap::Tilemap2D>(|_, tilemap| {
                     stats.tilemaps += 1;
                     let tileset_id = tilemap.tileset().id();
-                    if server.is_some_and(|server| server.has_catalog_entry(tileset_id)) {
+                    if server
+                        .as_ref()
+                        .is_some_and(|server| server.has_catalog_entry(tileset_id))
+                    {
                         stats.tile_catalog_hits += 1;
                     }
                     let loaded = tilemap.tileset().get().is_some()
                         || server
+                            .as_ref()
                             .and_then(|server| {
                                 server.get_handle::<acacia_tilemap::Tileset>(tileset_id)
                             })
@@ -177,7 +187,7 @@ impl ViewportRenderer {
                     if loaded {
                         stats.tile_loaded += 1;
                     }
-                }
+                });
             }
         }
         stats

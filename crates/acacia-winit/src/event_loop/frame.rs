@@ -116,7 +116,7 @@ impl AcaciaApp {
                 self.capture.as_mut(),
                 self.app.world.get_resource::<GpuDevice>(),
             ) {
-                (Some(capture), Some(gpu)) => capture.on_frame(gpu, &frame.texture),
+                (Some(capture), Some(gpu)) => capture.on_frame(&gpu, &frame.texture),
                 _ => false,
             };
 
@@ -206,7 +206,7 @@ impl AcaciaApp {
                 WindowCommand::SetVsync { id, vsync } => {
                     if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
                         if let Some(surface) = self.surfaces.get_mut(&id) {
-                            if let Err(err) = surface.set_present_mode(gpu, vsync) {
+                            if let Err(err) = surface.set_present_mode(&gpu, vsync) {
                                 eprintln!("failed to update present mode for window {}: {err}", id.0);
                             }
                         }

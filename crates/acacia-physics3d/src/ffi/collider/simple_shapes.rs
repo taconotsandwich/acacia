@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_box_collider_get(
             set_last_error("collider is not a Box");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Box { half_extents }) => {
                 unsafe {
                     *out = FfiBoxCollider {
@@ -182,7 +182,7 @@ pub unsafe extern "C" fn acacia_sphere_collider_get(
             set_last_error("collider is not a Sphere");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Sphere { radius }) => {
                 unsafe { *out = FfiSphereCollider { radius: *radius } };
                 StatusCode::Ok
@@ -295,7 +295,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_get(
             set_last_error("collider is not a Capsule");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Capsule {
                 half_height,
                 radius,
@@ -425,7 +425,7 @@ pub unsafe extern "C" fn acacia_cylinder_collider_get(
             set_last_error("collider is not a Cylinder");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(Collider3D::Cylinder {
                 half_height,
                 radius,

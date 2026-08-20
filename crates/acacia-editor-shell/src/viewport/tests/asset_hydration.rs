@@ -110,13 +110,15 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     configure_import_store(&mut renderer, dir.path());
     renderer.set_world(&world).unwrap();
 
-    let loaded: Vec<usize> = renderer
+    let mut loaded = Vec::new();
+    renderer
         .app
         .world
-        .iter_all_instances::<MeshFilter3D>()
-        .iter()
-        .filter_map(|(_, filter)| filter.mesh.get().map(|mesh| mesh.positions.len()))
-        .collect();
+        .for_each_instance::<MeshFilter3D>(|_, filter| {
+            if let Some(mesh) = filter.mesh.get() {
+                loaded.push(mesh.positions.len());
+            }
+        });
     assert!(
         loaded.contains(&expected),
         "expected the real {expected}-vertex sphere to load, got {loaded:?}"
@@ -258,9 +260,13 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
                     .app
                     .world
                     .get_component::<MeshFilter3D>(*entity)
-                    .and_then(|filter| filter.lod_meshes.first())
-                    .and_then(Handle::get)
-                    .map(|mesh| mesh.vertex_count())
+                    .and_then(|filter| {
+                        filter
+                            .lod_meshes
+                            .first()
+                            .and_then(Handle::get)
+                            .map(|mesh| mesh.vertex_count())
+                    })
             })
             .unwrap()
     };
@@ -531,13 +537,8 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
         .contains(MaterialId(material_id)));
 
     renderer.reload_world(&material_world).unwrap();
-    let material = renderer
-        .app
-        .world
-        .get_resource::<MaterialStore>()
-        .unwrap()
-        .get::<UnlitMaterial>(MaterialId(material_id))
-        .unwrap();
+    let store = renderer.app.world.get_resource::<MaterialStore>().unwrap();
+    let material = store.get::<UnlitMaterial>(MaterialId(material_id)).unwrap();
     assert_eq!(material.base_color, [1.0, 0.0, 0.0, 1.0]);
 }
 

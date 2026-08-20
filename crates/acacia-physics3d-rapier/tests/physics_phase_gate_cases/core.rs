@@ -84,7 +84,7 @@ fn collision_event_correctness() {
     let mut collision_found = false;
     for _ in 0..60 {
         app.update();
-        for ev in collision_events(&app) {
+        for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&entity_a)
                 && ids.contains(&entity_b)
@@ -305,7 +305,7 @@ fn force_collision_event_pipeline() {
     let mut collision_found = false;
     for _ in 0..120 {
         app.update();
-        for ev in collision_events(&app) {
+        for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&body_a)
                 && ids.contains(&body_b)

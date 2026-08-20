@@ -215,7 +215,10 @@ unsafe fn write_tile_content(
                     acacia_loader::Handle::<TileData>::new(acacia_core::AssetId::new());
                 handle.set_loading();
                 handle.set_loaded(tile_data);
-                let Some(mut tile) = world.get_component::<TerrainTile>(child).cloned() else {
+                let Some(mut tile) = world
+                    .get_component::<TerrainTile>(child)
+                    .map(|tile| tile.clone())
+                else {
                     set_last_error("terrain tile vanished during create");
                     return StatusCode::InternalError;
                 };

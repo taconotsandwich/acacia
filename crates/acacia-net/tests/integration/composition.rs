@@ -360,7 +360,8 @@ fn prediction_bridge_reconciles_from_replication() {
         client
             .world
             .get_resource::<PredictedState<PlayerState>>()
-            .map(|s| &s.current)
+            .as_deref()
+            .map(|state| &state.current)
     );
 
     // Mutate Position on the server and verify the bridge propagates.
@@ -384,6 +385,7 @@ fn prediction_bridge_reconciles_from_replication() {
         client
             .world
             .get_resource::<PredictedState<PlayerState>>()
-            .map(|s| &s.current)
+            .as_deref()
+            .map(|state| &state.current)
     );
 }

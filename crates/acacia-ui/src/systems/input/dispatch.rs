@@ -420,21 +420,30 @@ pub fn ui_input_system(world: &mut World) {
         }
     }
 
+    drop(frame_context);
+
     // Reconcile the window's text-input (IME) enable state with focus. This is
     // what makes committed characters flow to a focused input in a shipped
     // build; it is a no-op in headless tests that inject text directly. Only
     // push a command when the desired state actually differs from the current
     // one so the command queue is not spammed each frame.
-    let current_text_input = world
-        .get_resource::<acacia_window::Windows>()
-        .and_then(|windows| windows.get(PRIMARY_WINDOW_ID))
-        .map(|state| state.text_input_enabled)
-        .or_else(|| {
-            world
-                .get_resource::<acacia_window::WindowState>()
+    let current_text_input = {
+        let windows = world.get_resource::<acacia_window::Windows>();
+        let current = windows.as_deref().and_then(|windows| {
+            windows
+                .get(PRIMARY_WINDOW_ID)
                 .map(|state| state.text_input_enabled)
-        })
-        .unwrap_or(false);
+        });
+        drop(windows);
+        current
+    };
+    let fallback_text_input = {
+        let state = world.get_resource::<acacia_window::WindowState>();
+        let current = state.as_deref().map(|state| state.text_input_enabled);
+        drop(state);
+        current
+    };
+    let current_text_input = current_text_input.or(fallback_text_input).unwrap_or(false);
     if current_text_input != any_focused_input {
         if let Some(commands) = world.get_resource_mut::<acacia_window::WindowCommands>() {
             commands.set_text_input_enabled_for(PRIMARY_WINDOW_ID, any_focused_input);

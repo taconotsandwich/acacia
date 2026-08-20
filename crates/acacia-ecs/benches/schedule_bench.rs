@@ -47,7 +47,7 @@ fn add_declared_system(executor: &mut PhaseExecutor) {
 
 fn add_world_barrier(executor: &mut PhaseExecutor) {
     executor.add_exclusive_system(Box::new(|world: &mut World| {
-        exercise_workload(world.resource::<ScheduleWorkload>());
+        exercise_workload(&world.resource::<ScheduleWorkload>());
     }));
 }
 

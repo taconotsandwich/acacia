@@ -20,12 +20,7 @@ impl DynamicComponents {
     pub fn register(world: &mut crate::World) -> acacia_core::ComponentTypeId {
         let id = world.register_clonable_component::<Self>("DynamicComponents");
         assert!(
-            world
-                .component_registry()
-                .get(id)
-                .unwrap()
-                .clone_fn
-                .is_some(),
+            world.component_registry().get(id).unwrap().clone_supported,
             "DynamicComponents must be clonable from its first registration"
         );
         id

@@ -1,5 +1,5 @@
 use std::alloc::Layout;
-use std::ptr;
+use std::any::Any;
 use std::sync::Arc;
 
 use super::{CloneFn, ComponentTypeId, DropFn};
@@ -25,11 +25,13 @@ pub enum RemovalPolicy {
 pub struct RequiredComponent {
     pub type_id: ComponentTypeId,
     pub name: &'static str,
-    /// Writes default bytes for this component into the buffer. `None` if no
-    /// default is available (caller must supply data).
-    pub default_fn: Option<Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>>,
+    /// Produces a typed default value. `None` makes this requirement
+    /// removal-only.
+    pub default_fn: Option<RequiredDefaultFn>,
     pub removal_policy: RemovalPolicy,
 }
+
+pub type RequiredDefaultFn = Arc<dyn Fn() -> Box<dyn Any + Send + Sync> + Send + Sync>;
 
 // ---------------------------------------------------------------------------
 // ComponentInfo
@@ -41,12 +43,15 @@ pub struct RequiredComponent {
 pub struct ComponentInfo {
     pub type_id: ComponentTypeId,
     pub layout: Layout,
-    /// Drop glue carrying its layout. `None` when `T: !Drop`; when present it
-    /// is called only through [`DropFn::call`].
+    /// Byte drop glue for byte-accessible registrations. Typed components
+    /// always set this to `None`.
     pub drop_fn: Option<DropFn>,
-    /// Optional clone glue carrying its layout, called only through
-    /// [`CloneFn::call`].
+    /// Byte clone glue for byte-accessible registrations. Typed components
+    /// always set this to `None`.
     pub clone_fn: Option<CloneFn>,
+    /// Whether a whole row can be cloned. Typed components set this through
+    /// `of_clone`/`register_clone`; byte components set it with clone glue.
+    pub clone_supported: bool,
     pub name: &'static str,
     /// Whether callers may copy this component's complete byte representation.
     /// This is enabled only for components registered through the dynamic path.
@@ -60,20 +65,12 @@ impl ComponentInfo {
     ///
     /// `clone_fn` is set to `None`; use `of_clone` when `T: Clone`.
     pub fn of<T: Send + Sync + 'static>(name: &'static str) -> Self {
-        let drop_fn = std::mem::needs_drop::<T>().then(|| {
-            DropFn::new(Layout::new::<T>(), |bytes| {
-                // SAFETY: `call` checked the length and alignment against `T`'s
-                // layout, and its contract makes `bytes` one live `T` that is
-                // never used as a `T` again.
-                unsafe { ptr::drop_in_place(bytes.as_mut_ptr().cast::<T>()) }
-            })
-        });
-
         ComponentInfo {
             type_id: ComponentTypeId::of::<T>(),
             layout: Layout::new::<T>(),
-            drop_fn,
+            drop_fn: None,
             clone_fn: None,
+            clone_supported: false,
             name,
             byte_accessible: false,
             required_components: Vec::new(),
@@ -82,18 +79,10 @@ impl ComponentInfo {
 
     /// Build a `ComponentInfo` for a `Clone + Send + Sync + 'static` type.
     ///
-    /// Identical to `of` but also fills in `clone_fn`.
+    /// Identical to `of` but marks the typed component as clonable.
     pub fn of_clone<T: Clone + Send + Sync + 'static>(name: &'static str) -> Self {
         let mut info = Self::of::<T>(name);
-        // SAFETY: the glue reads one live `T` from the checked source and writes
-        // exactly one clone into the checked destination, so it satisfies
-        // `CloneFn::new`'s contract; the closure body runs inside this block.
-        info.clone_fn = Some(unsafe {
-            CloneFn::new(Layout::new::<T>(), |source, destination| {
-                let cloned = (*source.as_ptr().cast::<T>()).clone();
-                ptr::write(destination.as_mut_ptr().cast::<T>(), cloned);
-            })
-        });
+        info.clone_supported = true;
         info
     }
 
@@ -105,16 +94,7 @@ impl ComponentInfo {
         removal_policy: RemovalPolicy,
     ) -> &mut Self {
         let type_id = ComponentTypeId::of::<R>();
-        let default_fn: Arc<dyn Fn(&mut Vec<u8>) + Send + Sync> = Arc::new(|buf| {
-            let val = R::default();
-            let size = std::mem::size_of::<R>();
-            buf.reserve(size);
-            unsafe {
-                let src = &val as *const R as *const u8;
-                buf.extend_from_slice(std::slice::from_raw_parts(src, size));
-            }
-            std::mem::forget(val);
-        });
+        let default_fn: RequiredDefaultFn = Arc::new(|| Box::new(R::default()));
         self.required_components.push(RequiredComponent {
             type_id,
             name,
@@ -126,17 +106,13 @@ impl ComponentInfo {
 
     /// Declare a requirement by dynamic id.
     ///
-    /// # Safety
-    ///
-    /// If `default_fn` is present, every successful call must append exactly
-    /// one complete, valid, owned value of the representation registered for
-    /// `type_id`. That representation must be `Send + Sync + 'static`.
-    #[allow(clippy::type_complexity)]
-    pub unsafe fn add_required_by_id(
+    /// A `None` default makes the requirement removal-only. A default that
+    /// produces another type panics when materialized into storage.
+    pub fn add_required_by_id(
         &mut self,
         type_id: ComponentTypeId,
         name: &'static str,
-        default_fn: Option<Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>>,
+        default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> &mut Self {
         self.required_components.push(RequiredComponent {

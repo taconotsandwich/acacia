@@ -12,8 +12,8 @@ fn make_data() -> TweenData {
     TweenData {
         entity: Entity::new(1, 1),
         property: TweenProperty::Position,
-        value_from: TweenValue { f32_val: 0.0 },
-        value_to: TweenValue { f32_val: 1.0 },
+        value_from: TweenValue::F32(0.0),
+        value_to: TweenValue::F32(1.0),
         elapsed: 0.0,
         duration: 1.0,
         ease_fn: EaseKind::Linear.func(),

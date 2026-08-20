@@ -255,8 +255,8 @@ fn validation_rejects_component_removal_conflicts() {
         .expect("removal and update for one component must conflict");
     assert!(error.contains("duplicate or conflicting component identity"));
     assert_eq!(
-        world.get_component::<ComponentReplica>(entity),
-        Some(&ComponentReplica(5))
+        *world.get_component::<ComponentReplica>(entity).unwrap(),
+        ComponentReplica(5)
     );
 }
 
@@ -317,8 +317,8 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
         Ok(Some(entity))
     );
     assert_eq!(
-        world.get_component::<ComponentReplica>(entity),
-        Some(&ComponentReplica(77))
+        *world.get_component::<ComponentReplica>(entity).unwrap(),
+        ComponentReplica(77)
     );
 
     let removal = ReplicationMessage {
@@ -376,6 +376,7 @@ fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
         mappings.inbound_state(peer, network_id, InboundEntityDomain::EcsIr),
         Ok(Some(InboundEntityLeaseState::Active))
     );
+    drop(mappings);
 
     let final_release = world
         .resource_mut::<NetworkEntityMappings>()

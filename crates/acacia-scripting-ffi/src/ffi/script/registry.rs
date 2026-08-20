@@ -42,7 +42,7 @@ pub extern "C" fn acacia_script_registration_commit() -> StatusCode {
     match with_world_mut(|world| {
         let registration_set_active = world
             .get_resource::<ScriptTypeMap>()
-            .is_some_and(ScriptTypeMap::registration_set_active);
+            .is_some_and(|types| types.registration_set_active());
         if !registration_set_active {
             if let Some(script_types) = world.get_resource_mut::<ScriptTypeMap>() {
                 script_types.abort_registration_set();
@@ -117,14 +117,16 @@ pub unsafe extern "C" fn acacia_script_set_lifecycle_descriptor(
 
     match with_world_mut(|world| {
         let script_type_id = ScriptTypeId::from(type_id);
-        let Some(info) = world
-            .get_resource::<ScriptTypeMap>()
-            .and_then(|types| types.registration_info(script_type_id))
-        else {
+        let info = world.get_resource::<ScriptTypeMap>().and_then(|types| {
+            types
+                .registration_info(script_type_id)
+                .map(|info| info.callback_mask)
+        });
+        let Some(callback_mask) = info else {
             set_last_error("script type must be registered before its lifecycle descriptor");
             return StatusCode::ScriptNotFound;
         };
-        if !info.callback_mask.has(callback_bit) {
+        if !callback_mask.has(callback_bit) {
             set_last_error("lifecycle descriptor names a callback not implemented by the script");
             return StatusCode::InvalidArgument;
         }
@@ -239,10 +241,10 @@ pub unsafe extern "C" fn acacia_script_register_type(
         // regardless of the staging above - so the id never enters a reload's
         // registration set, which the managed loader then abandons uncommitted
         // rather than half-applying.
-        if let Some(rust_name) = world
+        let rust_name = world
             .get_resource::<NativeScriptClaims>()
-            .and_then(|claims| claims.claimant(tid))
-        {
+            .and_then(|claims| claims.claimant(tid).map(str::to_owned));
+        if let Some(rust_name) = rust_name {
             set_last_error(&format!(
                 "C# script `{name}` collides with Rust script `{rust_name}`: \
                  both claim script id {}",
@@ -272,10 +274,10 @@ pub unsafe extern "C" fn acacia_script_register_type(
         );
 
         if !registration_set_active {
-            let field_layout = world
-                .get_resource::<FieldMapResource>()
-                .and_then(|fmr| fmr.get_by_id(type_id.0))
-                .map(|entry| (entry.blob_size, entry.blob_alignment));
+            let field_layout = world.get_resource::<FieldMapResource>().and_then(|fmr| {
+                fmr.get_by_id(type_id.0)
+                    .map(|entry| (entry.blob_size, entry.blob_alignment))
+            });
 
             let status = match field_layout {
                 Some((blob_size, blob_alignment)) => register_field_blob_layout(

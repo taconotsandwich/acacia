@@ -76,19 +76,19 @@ pub(super) fn viewport_asset_status(world: &World) -> ViewportAssetStatus {
             return status;
         };
 
-        count_asset_states::<acacia_render2d::Sprite>(server, &refs.sprites, &mut status);
+        count_asset_states::<acacia_render2d::Sprite>(&server, &refs.sprites, &mut status);
         #[cfg(feature = "editor-package-acacia-animation2d")]
         {
             count_asset_states::<acacia_animation2d::AnimationClip2D>(
-                server,
+                &server,
                 &refs.anim_clips,
                 &mut status,
             );
         }
         #[cfg(feature = "editor-package-acacia-tilemap")]
         {
-            count_asset_states::<acacia_tilemap::Tileset>(server, &refs.tilesets, &mut status);
-            count_asset_states::<acacia_tilemap::TileData>(server, &refs.tile_data, &mut status);
+            count_asset_states::<acacia_tilemap::Tileset>(&server, &refs.tilesets, &mut status);
+            count_asset_states::<acacia_tilemap::TileData>(&server, &refs.tile_data, &mut status);
         }
         status
     }
@@ -106,21 +106,21 @@ struct ViewportAssetRefs {
 #[cfg(feature = "editor-package-acacia-rendering2d")]
 fn collect_viewport_asset_refs(world: &World) -> ViewportAssetRefs {
     let mut refs = ViewportAssetRefs::default();
-    for (_, renderer) in world.iter_all_instances::<acacia_render2d::SpriteRenderer>() {
+    world.for_each_instance::<acacia_render2d::SpriteRenderer>(|_, renderer| {
         push_asset_id(&mut refs.sprites, renderer.sprite.id());
-    }
+    });
     #[cfg(feature = "editor-package-acacia-animation2d")]
     {
-        for (_, animator) in world.iter_all_instances::<acacia_animation2d::Animator2D>() {
+        world.for_each_instance::<acacia_animation2d::Animator2D>(|_, animator| {
             push_asset_id(&mut refs.anim_clips, animator.animation().id());
-        }
+        });
     }
     #[cfg(feature = "editor-package-acacia-tilemap")]
     {
-        for (_, tilemap) in world.iter_all_instances::<acacia_tilemap::Tilemap2D>() {
+        world.for_each_instance::<acacia_tilemap::Tilemap2D>(|_, tilemap| {
             push_asset_id(&mut refs.tilesets, tilemap.tileset().id());
             push_asset_id(&mut refs.tile_data, tilemap.tile_data().id());
-        }
+        });
     }
     refs
 }

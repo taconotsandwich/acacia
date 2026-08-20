@@ -51,14 +51,16 @@ fn collision_enter_reaches_the_ecs_event_stream() {
         enter = app
             .world
             .read_events::<CollisionEvent3D>()
-            .unwrap_or_default()
-            .iter()
-            .find(|ev| {
-                ev.kind == CollisionEventKind3D::Enter
-                    && [ev.entity_a, ev.entity_b].contains(&ball)
-                    && [ev.entity_a, ev.entity_b].contains(&floor)
-            })
-            .cloned();
+            .and_then(|events| {
+                events
+                    .iter()
+                    .find(|ev| {
+                        ev.kind == CollisionEventKind3D::Enter
+                            && [ev.entity_a, ev.entity_b].contains(&ball)
+                            && [ev.entity_a, ev.entity_b].contains(&floor)
+                    })
+                    .cloned()
+            });
         if enter.is_some() {
             break;
         }
@@ -114,12 +116,12 @@ fn trigger_enter_reaches_the_ecs_event_stream() {
         entered = app
             .world
             .read_events::<TriggerEvent3D>()
-            .unwrap_or_default()
-            .iter()
-            .any(|ev| {
-                ev.kind == TriggerEventKind3D::Enter
-                    && [ev.entity_a, ev.entity_b].contains(&sensor)
-                    && [ev.entity_a, ev.entity_b].contains(&mover)
+            .is_some_and(|events| {
+                events.iter().any(|ev| {
+                    ev.kind == TriggerEventKind3D::Enter
+                        && [ev.entity_a, ev.entity_b].contains(&sensor)
+                        && [ev.entity_a, ev.entity_b].contains(&mover)
+                })
             });
         if entered {
             break;

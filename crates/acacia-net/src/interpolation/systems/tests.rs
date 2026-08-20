@@ -63,7 +63,7 @@ fn fan_out_record() -> InterpolatedTypeRecord {
         ingest_current: Arc::new(|world, entity, tick| {
             let value = world
                 .get_component::<FanOutValue>(entity)
-                .copied()
+                .map(|value| *value)
                 .ok_or_else(|| "FanOutValue component is missing".to_owned())?;
             world
                 .resource_mut::<SnapshotBuffer<FanOutValue>>()
@@ -310,7 +310,7 @@ fn fan_out_removal_then_readd_starts_a_fresh_snapshot_lifetime() {
     );
     assert!(buffer.oldest(entity).is_none());
     assert_eq!(
-        world.get_component::<FanOutValue>(entity),
-        Some(&FanOutValue(11))
+        *world.get_component::<FanOutValue>(entity).unwrap(),
+        FanOutValue(11)
     );
 }

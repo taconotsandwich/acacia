@@ -40,21 +40,25 @@ fn entry_bootstrap_registers_referenced_package_script_in_one_metadata_set() {
     assert!(crate::setup_managed_play(&mut app, scripts_dir.path())
         .expect("run the single entry managed bootstrap"));
 
-    let registration = app
-        .world
-        .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>()
-        .get(acacia_scripting_core::script_host::ScriptTypeId(
-            expected_type_id,
-        ))
-        .expect("entry bootstrap must register the referenced package script");
-    assert_eq!(registration.name, PACKAGE_SCRIPT);
-    assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);
-    let installed = app
-        .world
-        .resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        .get_by_name(PACKAGE_SCRIPT)
-        .expect("installed paired metadata must retain the package script");
-    assert_eq!(installed.layout_fingerprint, expected_layout_fingerprint);
+    {
+        let script_types = app
+            .world
+            .resource::<acacia_scripting_core::script_type_map::ScriptTypeMap>();
+        let registration = script_types
+            .get(acacia_scripting_core::script_host::ScriptTypeId(
+                expected_type_id,
+            ))
+            .expect("entry bootstrap must register the referenced package script");
+        assert_eq!(registration.name, PACKAGE_SCRIPT);
+        assert_eq!(registration.layout_fingerprint, expected_layout_fingerprint);
+        let field_map = app
+            .world
+            .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        let installed = field_map
+            .get_by_name(PACKAGE_SCRIPT)
+            .expect("installed paired metadata must retain the package script");
+        assert_eq!(installed.layout_fingerprint, expected_layout_fingerprint);
+    }
 
     crate::teardown_managed_play(&mut app.world).expect("shutdown managed play runtime");
 }

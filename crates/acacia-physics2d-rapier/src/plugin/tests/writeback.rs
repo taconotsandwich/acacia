@@ -8,11 +8,10 @@ fn writeback_updates_global_transform() {
     let gt_after_tick = app
         .world
         .get_component::<GlobalTransform2D>(e)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
-    let pw = app
-        .world
-        .resource::<PhysicsWorlds2D>()
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let pw = worlds
         .get(WorldId2D(0))
         .unwrap();
     let (pose_pos, _pose_angle) = pw.body_pose(e).unwrap();
@@ -60,12 +59,12 @@ fn writeback_local_space_under_parent() {
     let child_global = app
         .world
         .get_component::<GlobalTransform2D>(child)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
     let child_local = app
         .world
         .get_component::<LocalTransform2D>(child)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
     assert!(
         (child_global.position.x - 10.0).abs() < 1e-3,
@@ -111,17 +110,17 @@ fn writeback_with_no_physics_parent() {
     let cg = app
         .world
         .get_component::<GlobalTransform2D>(child)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
     let cl = app
         .world
         .get_component::<LocalTransform2D>(child)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
     let pg = app
         .world
         .get_component::<GlobalTransform2D>(parent)
-        .copied()
+        .map(|transform| *transform)
         .unwrap();
     let body_pos = {
         let worlds = app.world.resource::<PhysicsWorlds2D>();

@@ -101,8 +101,8 @@ impl ComponentTypeId {
 /// A typed handle to a component's process-local type id.
 ///
 /// This lets hot systems hoist the `ComponentTypeId::of::<T>()` lookup once
-/// and pass the result back to typed ECS accessors without exposing an unsafe
-/// raw-id path to every caller.
+/// and pass the result back to typed ECS accessors without exposing a raw-id
+/// path that bypasses the type/id association to every caller.
 pub struct TypedComponentTypeId<T: 'static> {
     raw: ComponentTypeId,
     _marker: PhantomData<fn() -> T>,

@@ -99,7 +99,7 @@ pub unsafe extern "C" fn acacia_input_read_control(
         let input = world.resource::<InputResource>();
         let value =
             acacia_input::mapping::resolve_control_value(path, &input.raw_state, &input.interner);
-        let value = validated_control_value(input, value);
+        let value = validated_control_value(&input, value);
         unsafe { *out_value = action_value_to_ffi_control_value(&value) };
         StatusCode::Ok
     }) {

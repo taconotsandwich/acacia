@@ -28,7 +28,7 @@ impl ViewportRenderer {
         let aspect = width / height;
         let camera_transform = self.editor_camera.global_transform();
         let camera = self.app.world.get_component::<Camera3D>(self.camera);
-        let projection = match camera {
+        let projection = match camera.as_ref() {
             Some(camera) => match &camera.projection {
                 Projection::Perspective {
                     fov_y, near, far, ..
@@ -38,6 +38,7 @@ impl ViewportRenderer {
             None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
         };
         let view = camera
+            .as_ref()
             .map(|camera| camera.view_matrix(&camera_transform))
             .unwrap_or_else(|| {
                 look_at_mat4(

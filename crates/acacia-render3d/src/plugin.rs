@@ -234,7 +234,7 @@ mod tests {
         let graph = app.world.resource::<RenderGraph>();
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
-        app.world.resource::<BillboardQuadGpuMesh>();
+        let _ = app.world.resource::<BillboardQuadGpuMesh>();
     }
 
     #[test]
@@ -242,8 +242,8 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(RenderCorePlugin);
 
-        app.world.resource::<RenderPipelineSettings>();
-        app.world.resource::<CameraSourceProviders>();
+        let _ = app.world.resource::<RenderPipelineSettings>();
+        let _ = app.world.resource::<CameraSourceProviders>();
         assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
         assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
         assert!(app

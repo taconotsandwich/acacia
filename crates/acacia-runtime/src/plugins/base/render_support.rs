@@ -57,7 +57,7 @@ mod tests {
             &mut app_2d,
             &config_with(&["acacia-rendering", "acacia-rendering2d"]),
         );
-        app_2d.world.resource::<acacia_render::RenderGraph>();
+        drop(app_2d.world.resource::<acacia_render::RenderGraph>());
         assert!(app_2d
             .world
             .component_registry()

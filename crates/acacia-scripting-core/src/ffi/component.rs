@@ -65,10 +65,7 @@ pub unsafe extern "C" fn acacia_entity_add_component(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                // SAFETY: The caller guarantees these bytes are the complete,
-                // valid registered representation, has transferred ownership,
-                // and holds no other owned alias.
-                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                let value = DeferredComponentValue::new(cid, bytes);
                 access::enqueue(CoreCommand::InsertComponentById { entity: e, value });
                 return StatusCode::Ok;
             }
@@ -247,10 +244,7 @@ pub unsafe extern "C" fn acacia_entity_add_instance(
         match access::is_alive(e) {
             Ok(true) => {
                 let bytes = unsafe { std::slice::from_raw_parts(data, data_len) }.to_vec();
-                // SAFETY: The caller guarantees these bytes are the complete,
-                // valid registered representation, has transferred ownership,
-                // and holds no other owned alias.
-                let value = unsafe { DeferredComponentValue::new(cid, bytes) };
+                let value = DeferredComponentValue::new(cid, bytes);
                 access::enqueue(CoreCommand::AddInstanceById { entity: e, value });
                 unsafe { *out_index = -1 };
                 return StatusCode::Ok;

@@ -36,6 +36,7 @@ fn quic_host_ffi_starts_host_without_self_dial() {
     assert_eq!(status.state, SessionState::Listening);
     assert!(session.connections().is_empty());
     let first_generation = status.generation;
+    drop(session);
 
     let stop_status = ffi::acacia_net_stop();
     assert_eq!(stop_status, StatusCode::Ok as u32, "{}", read_error());

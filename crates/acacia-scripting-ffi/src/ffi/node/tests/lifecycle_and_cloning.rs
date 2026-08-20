@@ -557,7 +557,7 @@ fn node_clone_2d_preserves_2d_transform() {
     );
     let cloned_local = world
         .get_component::<LocalTransform2D>(cloned)
-        .copied()
+        .map(|transform| *transform)
         .expect("2D clone keeps its 2D local transform");
     assert_eq!(cloned_local, local);
     assert!(

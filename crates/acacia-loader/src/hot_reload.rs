@@ -34,8 +34,7 @@ struct ProcessReloadsCommand {
 impl Command for ProcessReloadsCommand {
     fn apply(self: Box<Self>, world: &mut World) {
         let server = world
-            .resources()
-            .get::<AssetServer>()
+            .get_resource::<AssetServer>()
             .expect("AssetServer resource not found");
         for reload in &self.reloads {
             // Perform the actual reload: decode bytes and swap in new data.

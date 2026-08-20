@@ -157,6 +157,7 @@
             Vec2::ZERO,
             "live world must not be mutated before flush"
         );
+        drop(before);
 
         // The world pointer must be released before flush takes &mut world.
         clear_world_ptr();

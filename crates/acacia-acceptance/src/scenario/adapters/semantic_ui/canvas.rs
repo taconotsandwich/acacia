@@ -66,7 +66,8 @@ impl HeadlessCanvas {
     }
 
     pub fn hit(&self, position: [f32; 2]) -> Result<Option<u32>, String> {
-        Ok(hit_test_canvas_at(self.state()?, position))
+        let state = self.state()?;
+        Ok(hit_test_canvas_at(&state, position))
     }
 
     pub fn click(&mut self, position: [f32; 2]) -> Result<(), String> {
@@ -131,19 +132,22 @@ impl HeadlessCanvas {
         Ok(())
     }
 
-    fn state(&self) -> Result<&UICanvasState, String> {
-        self.world
+    fn state(&self) -> Result<acacia_ecs::Borrow<'_, UICanvasState>, String> {
+        let store = self
+            .world
             .get_resource::<UiDocumentStore>()
-            .ok_or_else(|| "headless UI document store is absent".to_owned())?
-            .get(self.entity)
-            .ok_or_else(|| "headless UI canvas is not mounted".to_owned())
+            .ok_or_else(|| "headless UI document store is absent".to_owned())?;
+        acacia_ecs::Borrow::try_map(store, |store| store.get(self.entity))
+            .map_err(|_| "headless UI canvas is not mounted".to_owned())
     }
 
-    fn events(&self) -> Result<&[UiEvent], String> {
-        Ok(&self
+    fn events(&self) -> Result<acacia_ecs::Borrow<'_, [UiEvent]>, String> {
+        let events = self
             .world
             .get_resource::<UiEventQueue>()
-            .ok_or_else(|| "headless UI event queue is absent".to_owned())?
-            .events)
+            .ok_or_else(|| "headless UI event queue is absent".to_owned())?;
+        Ok(acacia_ecs::Borrow::map(events, |events| {
+            events.events.as_slice()
+        }))
     }
 }

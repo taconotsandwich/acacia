@@ -1,5 +1,6 @@
 use acacia_derive::Component;
 
+use crate::borrow::Borrow;
 use crate::world::World;
 
 /// Marker trait for types that can be stored as components in the ECS.
@@ -61,8 +62,8 @@ impl World {
         self.remove_component::<T>(entity)
     }
 
-    /// Get a shared reference to a component, using the `Component` trait.
-    pub fn get<T: Component>(&self, entity: acacia_core::Entity) -> Option<&T> {
+    /// Get a shared component guard, using the `Component` trait.
+    pub fn get<T: Component>(&self, entity: acacia_core::Entity) -> Option<Borrow<'_, T>> {
         self.get_component::<T>(entity)
     }
 
@@ -142,7 +143,7 @@ mod tests {
             },
         );
         assert_eq!(
-            world.get::<Position>(e),
+            world.get::<Position>(e).as_deref(),
             Some(&Position {
                 x: 1.0,
                 y: 2.0,
@@ -175,7 +176,7 @@ mod tests {
 
         assert!(world.get::<Position>(e).is_some());
         assert!(world.get::<Velocity>(e).is_some());
-        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 100 }));
+        assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 100 }));
     }
 
     #[test]
@@ -183,7 +184,7 @@ mod tests {
         let mut world = World::new();
         let e = world.spawn();
         world.insert(e, Tag);
-        assert_eq!(world.get::<Tag>(e), Some(&Tag));
+        assert_eq!(world.get::<Tag>(e).as_deref(), Some(&Tag));
     }
 
     #[test]
@@ -205,6 +206,6 @@ mod tests {
             h.hp = 25;
         }
 
-        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 25 }));
+        assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 25 }));
     }
 }

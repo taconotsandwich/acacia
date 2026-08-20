@@ -142,8 +142,8 @@ fn creates_streaming_playback_and_marks_node() {
     };
     assert!(world.resource::<UiVideoStreams>().current_for(id).is_some());
 
-    let node = world
-        .resource::<UiDocumentStore>()
+    let store = world.resource::<UiDocumentStore>();
+    let node = store
         .get(entity)
         .expect("canvas")
         .dom
@@ -155,6 +155,7 @@ fn creates_streaming_playback_and_marks_node() {
         .attributes
         .iter()
         .any(|(key, value)| key == "style:background-image" && value.starts_with("url(\"video:")));
+    drop(store);
 
     assert!(handle.reload_with(VideoClip::from_bytes(WEBM).expect("replacement clip")));
     let replacement = handle.get().expect("replacement loaded");
@@ -295,14 +296,12 @@ fn seek_repositions_stream_and_publishes_status() {
     let state = world.resource::<VideoState>();
     let (&id, playback) = state.playbacks.iter().next().expect("playback");
     assert!((playback.clock - target).abs() < 1e-6);
-    let frame = world
-        .resource::<UiVideoStreams>()
-        .current_for(id)
-        .expect("frame after seek");
+    let streams = world.resource::<UiVideoStreams>();
+    let frame = streams.current_for(id).expect("frame after seek");
     assert!(frame.pts <= target + 1e-6);
 
-    let node = world
-        .resource::<UiDocumentStore>()
+    let store = world.resource::<UiDocumentStore>();
+    let node = store
         .get(entity)
         .expect("canvas")
         .dom
@@ -355,12 +354,8 @@ fn playing_again_after_end_restarts_from_zero() {
     }
 
     ui_video_system(&mut world);
-    let playback = world
-        .resource::<VideoState>()
-        .playbacks
-        .values()
-        .next()
-        .expect("playback");
+    let state = world.resource::<VideoState>();
+    let playback = state.playbacks.values().next().expect("playback");
     assert_eq!(playback.state, PlaybackState::Playing);
     assert_eq!(playback.clock, 0.0);
 
@@ -389,14 +384,17 @@ fn missing_source_reports_error() {
         .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
         .count();
     assert_eq!(error_count, 1);
+    drop(state);
 
     ui_video_system(&mut world);
-    let repeated_count = world
-        .resource::<VideoState>()
-        .events
-        .iter()
-        .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
-        .count();
+    let repeated_count = {
+        let state = world.resource::<VideoState>();
+        state
+            .events
+            .iter()
+            .filter(|event| matches!(event.kind, VideoEventKind::Error(_)))
+            .count()
+    };
     assert_eq!(repeated_count, 1, "unchanged failed sources stay latched");
 
     std::fs::write(&video, WEBM).expect("create previously missing source");
@@ -502,8 +500,8 @@ fn disappearing_or_empty_node_releases_stream() {
         .resource::<AssetServer>()
         .get_handle::<VideoClip>(asset_id)
         .is_none());
-    let node = world
-        .resource::<UiDocumentStore>()
+    let store = world.resource::<UiDocumentStore>();
+    let node = store
         .get(entity)
         .expect("canvas")
         .dom

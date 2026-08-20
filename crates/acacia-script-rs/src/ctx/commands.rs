@@ -144,15 +144,20 @@ impl ScriptCtx {
         // SAFETY: exclusive callback dispatch keeps the world structurally
         // stable until deferred commands flush after the callback.
         let status = unsafe {
-            WorldAccess::with_raw(world, |world| {
-                script_commands::preflight_recursive_clone_cell(world, prototype)
-            })
+            let world = &*world;
+            script_commands::preflight_recursive_clone_cell(
+                WorldAccess::from_shared(world),
+                prototype,
+            )
         };
         if status != StatusCode::Ok {
             return Err(status);
         }
         // SAFETY: the exclusive context owns entity-allocator access.
-        let root = unsafe { WorldAccess::with_raw(world, |world| world.reserve_entity()) };
+        let root = unsafe {
+            let world = &*world;
+            WorldAccess::from_shared(world).reserve_entity()
+        };
         self.enqueue(|seam| (seam.clone_recursive_into)(prototype, root));
         Ok(root)
     }

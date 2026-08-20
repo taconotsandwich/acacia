@@ -132,11 +132,14 @@ fn collect_nodes(
         .copied()
         .map(|id| DesiredEventNode {
             id,
-            execution_order: types.map_or(0, |map| map.execution_order(id.script_type_id)),
+            execution_order: types
+                .as_deref()
+                .map_or(0, |map| map.execution_order(id.script_type_id)),
             registration_index: types
+                .as_deref()
                 .and_then(|map| map.dispatch_registration_index(id.script_type_id))
                 .unwrap_or(u32::MAX),
-            descriptor: event_descriptor(descriptors, id),
+            descriptor: event_descriptor(descriptors.as_deref(), id),
         })
         .collect::<Vec<_>>();
     desired.sort_by_key(|node| {

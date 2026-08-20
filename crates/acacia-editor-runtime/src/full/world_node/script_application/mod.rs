@@ -77,7 +77,7 @@ pub(super) fn prepare_script_application(
         ));
     }
 
-    let desired = match field_map {
+    let desired = match field_map.as_deref() {
         Some(field_map) => prepare_desired_scripts(world, node, field_map)?,
         None => Vec::new(),
     };
@@ -89,7 +89,9 @@ pub(super) fn prepare_script_application(
     for existing in &current {
         if existing.gc_handle != 0
             && desired_by_type.contains_key(&existing.type_id)
-            && !script_types.is_some_and(|types| types.is_registered(existing.type_id))
+            && !script_types
+                .as_ref()
+                .is_some_and(|types| types.is_registered(existing.type_id))
         {
             return Err(PlayError::backend(format!(
                 "live script type {:#018x} is no longer registered",
@@ -114,7 +116,7 @@ pub(super) fn prepare_script_application(
         }
     }
 
-    let references = match field_map {
+    let references = match field_map.as_deref() {
         Some(field_map) => materialize_node_reference_table(node, field_map, registry)
             .map_err(|error| PlayError::backend(format!("invalid script references: {error}")))?,
         None => None,
@@ -295,6 +297,7 @@ fn validate_script_application_state(
     let current = world.get_resource::<ManagedScriptStore>();
     for expected in &application.current {
         let entry = current
+            .as_ref()
             .and_then(|store| store.get(entity, expected.type_id))
             .ok_or_else(|| {
                 PlayError::backend(format!(
@@ -314,6 +317,7 @@ fn validate_script_application_state(
         }
     }
     let actual_count = current
+        .as_ref()
         .map(|store| store.scripts_for_entity(entity).count())
         .unwrap_or(0);
     if actual_count != application.current.len() {

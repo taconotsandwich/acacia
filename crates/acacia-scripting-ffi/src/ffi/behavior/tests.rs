@@ -115,6 +115,7 @@ fn owner_cleanup_removes_exact_instances_and_empty_component() {
         .get_component::<BehaviorRuntimeSet>(entity)
         .expect("surviving owner keeps component");
     assert_eq!(survivors.len(), 1);
+    drop(survivors);
 
     assert_eq!(remove_owner_instances(&mut world, second_owner), 1);
     assert!(world.get_component::<BehaviorRuntimeSet>(entity).is_none());

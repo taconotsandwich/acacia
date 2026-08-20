@@ -8,8 +8,11 @@ use crate::component::Component;
 
 /// Trait for types that can be fetched from archetype tables during a query.
 pub trait WorldQuery {
-    type Fetch<'w>: Send;
-    type Item<'w>;
+    /// Column access for one table, acquired once and held by the query param.
+    type Guard<'w>;
+    /// Row cursor reborrowed from a guard; enters rayon tasks, so it is `Send`.
+    type Fetch<'q>: Send;
+    type Item<'q>;
 
     /// Record what this query reads/writes.
     fn update_access(access: &mut Access);
@@ -17,41 +20,41 @@ pub trait WorldQuery {
     /// Return true if this archetype table can satisfy this query.
     fn matches_archetype(table: &ArchetypeTable) -> bool;
 
-    /// Initialize the fetch state for a specific archetype table.
-    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_>;
+    /// Acquire column access for a specific archetype table.
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Guard<'_>;
+
+    /// Open a mutable row cursor by reborrowing a guard.
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q>;
 
     /// Split an unconsumed fetch into adjacent, disjoint row ranges.
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>);
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>);
 
     /// Fetch a monotonically increasing row from this fetch's range.
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w>;
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q>;
 }
 
-/// Marker trait for `WorldQuery` types that only read data.
-///
-/// Types implementing this trait can be used with `World::query_each(&self)`,
-/// which takes a shared reference to the world.
-///
-/// # Safety
-///
-/// Implementors must not produce mutable references from `fetch`.
-pub unsafe trait ReadOnlyWorldQuery: WorldQuery {}
+/// Trait for `WorldQuery` types that only read data.
+pub trait ReadOnlyWorldQuery: WorldQuery {
+    /// Open a row cursor by sharing a guard.
+    fn fetch_shared<'q, 'w: 'q>(guard: &'q Self::Guard<'w>) -> Self::Fetch<'q>;
+}
 
 // ---------------------------------------------------------------------------
 // &T -- shared component reference
 // ---------------------------------------------------------------------------
 
-pub struct ReadFetch<'w, T> {
-    values: Borrow<'w, [T]>,
+pub struct ReadFetch<'q, T> {
+    values: &'q [T],
     base_row: usize,
 }
 
 impl<T: Component> WorldQuery for &T {
-    type Fetch<'w> = ReadFetch<'w, T>;
-    type Item<'w> = &'w T;
+    type Guard<'w> = Borrow<'w, [T]>;
+    type Fetch<'q> = ReadFetch<'q, T>;
+    type Item<'q> = &'q T;
 
     fn update_access(access: &mut Access) {
         access.add_component_read(ComponentTypeId::of::<T>());
@@ -61,19 +64,23 @@ impl<T: Component> WorldQuery for &T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Guard<'_> {
+        table
+            .borrow_typed_slice::<T>()
+            .expect("typed query resolved to a non-typed component column")
+    }
+
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
         ReadFetch {
-            values: table
-                .borrow_typed_slice::<T>()
-                .expect("typed query resolved to a non-typed component column"),
+            values: guard,
             base_row: 0,
         }
     }
 
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at(left_len);
         (
             ReadFetch {
@@ -87,35 +94,46 @@ impl<T: Component> WorldQuery for &T {
         )
     }
 
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         fetch
             .values
-            .as_slice()
             .get(row - fetch.base_row)
             .expect("query row is outside its component slice")
     }
 }
 
-// SAFETY: &T only produces shared references.
-unsafe impl<T: Component> ReadOnlyWorldQuery for &T {}
+impl<T: Component> ReadOnlyWorldQuery for &T {
+    fn fetch_shared<'q, 'w: 'q>(guard: &'q Self::Guard<'w>) -> Self::Fetch<'q> {
+        ReadFetch {
+            values: guard,
+            base_row: 0,
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // &mut T -- exclusive component reference
 // ---------------------------------------------------------------------------
 
-/// Fetch state for `&mut T` queries. It is created only after exclusive access
-/// to the component column has been established and owns one disjoint mutable
-/// slice; splitting it preserves that disjointness.
-pub struct WriteFetch<'w, T> {
+pub struct WriteGuard<'w, T> {
     values: BorrowMut<'w, [T]>,
-    next_row: usize,
     change_trackers: &'w ComponentChangeTrackers,
     write_cursor: ChangeCursor,
 }
 
+/// Fetch state for `&mut T` queries. Each fetch owns one disjoint mutable slice;
+/// splitting it preserves that disjointness.
+pub struct WriteFetch<'q, T> {
+    values: &'q mut [T],
+    next_row: usize,
+    change_trackers: &'q ComponentChangeTrackers,
+    write_cursor: ChangeCursor,
+}
+
 impl<T: Component> WorldQuery for &mut T {
-    type Fetch<'w> = WriteFetch<'w, T>;
-    type Item<'w> = &'w mut T;
+    type Guard<'w> = WriteGuard<'w, T>;
+    type Fetch<'q> = WriteFetch<'q, T>;
+    type Item<'q> = &'q mut T;
 
     fn update_access(access: &mut Access) {
         access.add_component_write(ComponentTypeId::of::<T>());
@@ -125,24 +143,32 @@ impl<T: Component> WorldQuery for &mut T {
         table.has_component(ComponentTypeId::of::<T>())
     }
 
-    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Guard<'_> {
         let change_trackers = table
             .change_trackers(ComponentTypeId::of::<T>())
             .expect("matches_archetype was true but change tracker not found");
-        WriteFetch {
+        WriteGuard {
             values: table
                 .borrow_typed_slice_mut::<T>()
                 .expect("typed query resolved to a non-typed component column"),
-            next_row: 0,
             change_trackers,
             write_cursor,
         }
     }
 
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
+        WriteFetch {
+            values: &mut guard.values,
+            next_row: 0,
+            change_trackers: guard.change_trackers,
+            write_cursor: guard.write_cursor,
+        }
+    }
+
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at_mut(left_len);
         (
             WriteFetch {
@@ -160,15 +186,19 @@ impl<T: Component> WorldQuery for &mut T {
         )
     }
 
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         assert!(
             row >= fetch.next_row,
             "query rows must increase monotonically"
         );
-        let value = fetch
-            .values
-            .take(row - fetch.next_row)
+        let values = std::mem::take(&mut fetch.values);
+        let (_, remaining) = values
+            .split_at_mut_checked(row - fetch.next_row)
             .expect("query row is outside its component slice");
+        let (value, tail) = remaining
+            .split_first_mut()
+            .expect("query row is outside its component slice");
+        fetch.values = tail;
         fetch.next_row = row + 1;
         fetch.change_trackers.mark_changed(row, fetch.write_cursor);
         value
@@ -180,8 +210,9 @@ impl<T: Component> WorldQuery for &mut T {
 // ---------------------------------------------------------------------------
 
 impl<T: Component> WorldQuery for Option<&T> {
-    type Fetch<'w> = Option<ReadFetch<'w, T>>;
-    type Item<'w> = Option<&'w T>;
+    type Guard<'w> = Option<<&'w T as WorldQuery>::Guard<'w>>;
+    type Fetch<'q> = Option<ReadFetch<'q, T>>;
+    type Item<'q> = Option<&'q T>;
 
     fn update_access(access: &mut Access) {
         access.add_component_read(ComponentTypeId::of::<T>());
@@ -191,22 +222,20 @@ impl<T: Component> WorldQuery for Option<&T> {
         true
     }
 
-    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        if !table.has_component(ComponentTypeId::of::<T>()) {
-            return None;
-        }
-        Some(ReadFetch {
-            values: table
-                .borrow_typed_slice::<T>()
-                .expect("typed query resolved to a non-typed component column"),
-            base_row: 0,
-        })
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Guard<'_> {
+        table
+            .has_component(ComponentTypeId::of::<T>())
+            .then(|| <&T as WorldQuery>::init_guard(table, write_cursor))
     }
 
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
+        guard.as_mut().map(<&T as WorldQuery>::fetch_mut)
+    }
+
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         match fetch {
             Some(fetch) => {
                 let (left, right) = <&T as WorldQuery>::split_fetch(fetch, left_len);
@@ -216,23 +245,27 @@ impl<T: Component> WorldQuery for Option<&T> {
         }
     }
 
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         fetch
             .as_mut()
             .map(|fetch| <&T as WorldQuery>::fetch(fetch, row))
     }
 }
 
-// SAFETY: Option<&T> only produces shared references.
-unsafe impl<T: Component> ReadOnlyWorldQuery for Option<&T> {}
+impl<T: Component> ReadOnlyWorldQuery for Option<&T> {
+    fn fetch_shared<'q, 'w: 'q>(guard: &'q Self::Guard<'w>) -> Self::Fetch<'q> {
+        guard.as_ref().map(<&T as ReadOnlyWorldQuery>::fetch_shared)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Option<&mut T> -- optional exclusive component reference
 // ---------------------------------------------------------------------------
 
 impl<T: Component> WorldQuery for Option<&mut T> {
-    type Fetch<'w> = Option<WriteFetch<'w, T>>;
-    type Item<'w> = Option<&'w mut T>;
+    type Guard<'w> = Option<<&'w mut T as WorldQuery>::Guard<'w>>;
+    type Fetch<'q> = Option<WriteFetch<'q, T>>;
+    type Item<'q> = Option<&'q mut T>;
 
     fn update_access(access: &mut Access) {
         access.add_component_write(ComponentTypeId::of::<T>());
@@ -242,17 +275,20 @@ impl<T: Component> WorldQuery for Option<&mut T> {
         true
     }
 
-    fn init_fetch(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Fetch<'_> {
-        if !table.has_component(ComponentTypeId::of::<T>()) {
-            return None;
-        }
-        Some(<&mut T as WorldQuery>::init_fetch(table, write_cursor))
+    fn init_guard(table: &ArchetypeTable, write_cursor: ChangeCursor) -> Self::Guard<'_> {
+        table
+            .has_component(ComponentTypeId::of::<T>())
+            .then(|| <&mut T as WorldQuery>::init_guard(table, write_cursor))
     }
 
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
+        guard.as_mut().map(<&mut T as WorldQuery>::fetch_mut)
+    }
+
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         match fetch {
             Some(fetch) => {
                 let (left, right) = <&mut T as WorldQuery>::split_fetch(fetch, left_len);
@@ -262,7 +298,7 @@ impl<T: Component> WorldQuery for Option<&mut T> {
         }
     }
 
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         fetch
             .as_mut()
             .map(|fetch| <&mut T as WorldQuery>::fetch(fetch, row))
@@ -273,14 +309,15 @@ impl<T: Component> WorldQuery for Option<&mut T> {
 // Entity -- fetch the entity handle itself
 // ---------------------------------------------------------------------------
 
-pub struct EntityFetch<'w> {
-    values: &'w [acacia_core::Entity],
+pub struct EntityFetch<'q> {
+    values: &'q [acacia_core::Entity],
     base_row: usize,
 }
 
 impl WorldQuery for acacia_core::Entity {
-    type Fetch<'w> = EntityFetch<'w>;
-    type Item<'w> = acacia_core::Entity;
+    type Guard<'w> = &'w [acacia_core::Entity];
+    type Fetch<'q> = EntityFetch<'q>;
+    type Item<'q> = acacia_core::Entity;
 
     fn update_access(_access: &mut Access) {}
 
@@ -288,17 +325,21 @@ impl WorldQuery for acacia_core::Entity {
         true
     }
 
-    fn init_fetch(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Fetch<'_> {
+    fn init_guard(table: &ArchetypeTable, _write_cursor: ChangeCursor) -> Self::Guard<'_> {
+        table.entities()
+    }
+
+    fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
         EntityFetch {
-            values: table.entities(),
+            values: guard,
             base_row: 0,
         }
     }
 
-    fn split_fetch<'w>(
-        fetch: Self::Fetch<'w>,
+    fn split_fetch<'q>(
+        fetch: Self::Fetch<'q>,
         left_len: usize,
-    ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+    ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
         let (left, right) = fetch.values.split_at(left_len);
         (
             EntityFetch {
@@ -312,7 +353,7 @@ impl WorldQuery for acacia_core::Entity {
         )
     }
 
-    fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+    fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
         *fetch
             .values
             .get(row - fetch.base_row)
@@ -320,8 +361,14 @@ impl WorldQuery for acacia_core::Entity {
     }
 }
 
-// SAFETY: Entity only produces Copy values, no references.
-unsafe impl ReadOnlyWorldQuery for acacia_core::Entity {}
+impl ReadOnlyWorldQuery for acacia_core::Entity {
+    fn fetch_shared<'q, 'w: 'q>(guard: &'q Self::Guard<'w>) -> Self::Fetch<'q> {
+        EntityFetch {
+            values: guard,
+            base_row: 0,
+        }
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Tuple impls (macro-generated, 0..=12 elements)
@@ -330,8 +377,9 @@ unsafe impl ReadOnlyWorldQuery for acacia_core::Entity {}
 macro_rules! impl_world_query_tuple {
     () => {
         impl WorldQuery for () {
-            type Fetch<'w> = ();
-            type Item<'w> = ();
+            type Guard<'w> = ();
+            type Fetch<'q> = ();
+            type Item<'q> = ();
 
             fn update_access(_access: &mut Access) {}
 
@@ -339,31 +387,34 @@ macro_rules! impl_world_query_tuple {
                 true
             }
 
-            fn init_fetch(
+            fn init_guard(
                 _table: &ArchetypeTable,
                 _write_cursor: ChangeCursor,
-            ) -> Self::Fetch<'_> {
+            ) -> Self::Guard<'_> {
             }
 
-            fn split_fetch<'w>(
-                _fetch: Self::Fetch<'w>,
+            fn fetch_mut<'q, 'w: 'q>(_guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {}
+
+            fn split_fetch<'q>(
+                _fetch: Self::Fetch<'q>,
                 _left_len: usize,
-            ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+            ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
                 ((), ())
             }
 
-            fn fetch<'w>(_fetch: &mut Self::Fetch<'w>, _row: usize) -> Self::Item<'w> {
-            }
+            fn fetch<'q>(_fetch: &mut Self::Fetch<'q>, _row: usize) -> Self::Item<'q> {}
         }
 
-        // SAFETY: () produces no references at all.
-        unsafe impl ReadOnlyWorldQuery for () {}
+        impl ReadOnlyWorldQuery for () {
+            fn fetch_shared<'q, 'w: 'q>(_guard: &'q Self::Guard<'w>) -> Self::Fetch<'q> {}
+        }
     };
     ($($name:ident),+) => {
         #[allow(non_snake_case)]
         impl<$($name: WorldQuery),+> WorldQuery for ($($name,)+) {
-            type Fetch<'w> = ($($name::Fetch<'w>,)+);
-            type Item<'w> = ($($name::Item<'w>,)+);
+            type Guard<'w> = ($($name::Guard<'w>,)+);
+            type Fetch<'q> = ($($name::Fetch<'q>,)+);
+            type Item<'q> = ($($name::Item<'q>,)+);
 
             fn update_access(access: &mut Access) {
                 $($name::update_access(access);)+
@@ -373,31 +424,41 @@ macro_rules! impl_world_query_tuple {
                 $($name::matches_archetype(table))&&+
             }
 
-            fn init_fetch(
+            fn init_guard(
                 table: &ArchetypeTable,
                 write_cursor: ChangeCursor,
-            ) -> Self::Fetch<'_> {
-                ($($name::init_fetch(table, write_cursor),)+)
+            ) -> Self::Guard<'_> {
+                ($($name::init_guard(table, write_cursor),)+)
             }
 
-            fn split_fetch<'w>(
-                fetch: Self::Fetch<'w>,
+            fn fetch_mut<'q, 'w: 'q>(guard: &'q mut Self::Guard<'w>) -> Self::Fetch<'q> {
+                let ($($name,)+) = guard;
+                ($($name::fetch_mut($name),)+)
+            }
+
+            fn split_fetch<'q>(
+                fetch: Self::Fetch<'q>,
                 left_len: usize,
-            ) -> (Self::Fetch<'w>, Self::Fetch<'w>) {
+            ) -> (Self::Fetch<'q>, Self::Fetch<'q>) {
                 let ($($name,)+) = fetch;
                 let ($($name,)+) = ($($name::split_fetch($name, left_len),)+);
                 (($($name.0,)+), ($($name.1,)+))
             }
 
             #[allow(clippy::unused_unit)]
-            fn fetch<'w>(fetch: &mut Self::Fetch<'w>, row: usize) -> Self::Item<'w> {
+            fn fetch<'q>(fetch: &mut Self::Fetch<'q>, row: usize) -> Self::Item<'q> {
                 let ($($name,)+) = fetch;
                 ($($name::fetch($name, row),)+)
             }
         }
 
-        // SAFETY: a tuple is read-only if all elements are read-only.
-        unsafe impl<$($name: ReadOnlyWorldQuery),+> ReadOnlyWorldQuery for ($($name,)+) {}
+        #[allow(non_snake_case)]
+        impl<$($name: ReadOnlyWorldQuery),+> ReadOnlyWorldQuery for ($($name,)+) {
+            fn fetch_shared<'q, 'w: 'q>(guard: &'q Self::Guard<'w>) -> Self::Fetch<'q> {
+                let ($($name,)+) = guard;
+                ($($name::fetch_shared($name),)+)
+            }
+        }
     };
 }
 

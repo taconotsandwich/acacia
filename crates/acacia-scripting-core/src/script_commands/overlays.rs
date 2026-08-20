@@ -1,6 +1,6 @@
+use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::mem::{size_of, MaybeUninit};
 
 #[cfg(feature = "dimension-2d")]
 use acacia_core::AssetId;
@@ -19,6 +19,8 @@ use crate::types::{FfiLight2D, FfiTransform2D};
 type TilemapTileWrites = HashMap<(u32, u32), Option<u32>>;
 #[cfg(feature = "dimension-2d")]
 type TilemapTileOverlay = HashMap<Entity, TilemapTileWrites>;
+type GenericOverlayKey = (Entity, &'static str);
+type TypedOverlay = HashMap<GenericOverlayKey, Box<dyn Any>>;
 
 /// Per-entity pending transform writes for the currently-dispatching script.
 ///
@@ -189,8 +191,9 @@ pub struct PendingBillboardRenderer {
 
 thread_local! {
     static OVERLAY_SCOPE_ACTIVE: Cell<bool> = const { Cell::new(false) };
-    static BYTE_OVERLAY: RefCell<HashMap<(Entity, &'static str), Vec<u8>>> =
+    static BYTE_OVERLAY: RefCell<HashMap<GenericOverlayKey, Vec<u8>>> =
         RefCell::new(HashMap::new());
+    static TYPED_OVERLAY: RefCell<TypedOverlay> = RefCell::new(HashMap::new());
     static NAME_OVERLAY: RefCell<HashMap<Entity, String>> = RefCell::new(HashMap::new());
     static ACTIVE_OVERLAY: RefCell<HashMap<Entity, bool>> = RefCell::new(HashMap::new());
     static PARENT_OVERLAY: RefCell<HashMap<Entity, Option<Entity>>> = RefCell::new(HashMap::new());
@@ -235,4 +238,6 @@ thread_local! {
 
 include!("overlays/lifecycle_and_transforms.rs");
 include!("overlays/components.rs");
-include!("overlays/generic_and_render.rs");
+#[path = "overlays/generic_and_render.rs"]
+mod generic_and_render;
+pub use generic_and_render::*;

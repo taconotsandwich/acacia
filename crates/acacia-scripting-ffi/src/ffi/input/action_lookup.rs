@@ -18,7 +18,7 @@ pub unsafe extern "C" fn acacia_input_find_action(name_ptr: *const u8, name_len:
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        match lookup_action(input, name) {
+        match lookup_action(&input, name) {
             Some(id) => action_id_to_ffi(id),
             None => 0,
         }
@@ -33,7 +33,7 @@ pub extern "C" fn acacia_input_action_value_kind(action_id: u64) -> u8 {
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        lookup_action_value_type(input, action_id)
+        lookup_action_value_type(&input, action_id)
             .map(|value_type| value_type.ffi_kind())
             .unwrap_or(0)
     })
@@ -47,7 +47,7 @@ pub extern "C" fn acacia_input_action_value_type_id(action_id: u64) -> u64 {
     };
     with_world(|world| {
         let input = world.resource::<InputResource>();
-        lookup_action_value_type(input, action_id)
+        lookup_action_value_type(&input, action_id)
             .map(|value_type| value_type.type_id())
             .unwrap_or(0)
     })

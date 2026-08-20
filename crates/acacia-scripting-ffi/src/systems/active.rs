@@ -31,10 +31,13 @@ pub fn dispatch_active_transitions(world: &mut World) {
     {
         let current_attachment = world
             .get_resource::<acacia_scripting_core::ManagedScriptStore>()
-            .and_then(|store| store.get(attachment.key.entity, attachment.key.script_type_id))
-            .is_some_and(|entry| {
-                entry.attachment_identity() == attachment.attachment_identity
-                    && entry.slot().gc_handle == gc_handle
+            .is_some_and(|store| {
+                store
+                    .get(attachment.key.entity, attachment.key.script_type_id)
+                    .is_some_and(|entry| {
+                        entry.attachment_identity() == attachment.attachment_identity
+                            && entry.slot().gc_handle == gc_handle
+                    })
             });
         if !current_attachment {
             continue;

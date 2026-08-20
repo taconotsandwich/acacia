@@ -1,8 +1,6 @@
+use super::{CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy, RequiredDefaultFn};
 use std::alloc::Layout;
 use std::collections::HashMap;
-use std::sync::Arc;
-
-use super::{CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy};
 
 // ---------------------------------------------------------------------------
 // ComponentRegistry
@@ -101,6 +99,7 @@ impl ComponentRegistry {
             type_id: id,
             layout,
             drop_fn,
+            clone_supported: clone_fn.is_some(),
             clone_fn,
             name,
             byte_accessible: true,
@@ -144,26 +143,20 @@ impl ComponentRegistry {
     /// Returns `false` if `component_id` is not registered. Call
     /// [`Self::rebuild_required_by`] after all requirements are installed.
     ///
-    /// # Safety
-    ///
-    /// If `default_fn` is present, every successful call must append exactly
-    /// one complete, valid, owned value of the representation registered for
-    /// `required_id`. That representation must be `Send + Sync + 'static`.
-    #[allow(clippy::type_complexity)]
-    pub unsafe fn add_required_by_id(
+    /// A `None` default makes the requirement removal-only. A default that
+    /// produces another type panics when materialized into storage.
+    pub fn add_required_by_id(
         &mut self,
         component_id: ComponentTypeId,
         required_id: ComponentTypeId,
         name: &'static str,
-        default_fn: Option<Arc<dyn Fn(&mut Vec<u8>) + Send + Sync>>,
+        default_fn: Option<RequiredDefaultFn>,
         removal_policy: RemovalPolicy,
     ) -> bool {
         let Some(info) = self.get_mut(component_id) else {
             return false;
         };
-        unsafe {
-            info.add_required_by_id(required_id, name, default_fn, removal_policy);
-        }
+        info.add_required_by_id(required_id, name, default_fn, removal_policy);
         true
     }
 

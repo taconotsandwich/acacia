@@ -136,7 +136,8 @@ fn window_setters_update_state_and_queue_backend_commands() {
         1
     );
     assert!(state.close_requested);
-    let primary = world.resource::<Windows>().primary().unwrap();
+    let windows = world.resource::<Windows>();
+    let primary = windows.primary().unwrap();
     assert_eq!(primary.title, "Game");
     assert_eq!(primary.width, 800);
     assert!(primary.close_requested);
@@ -179,10 +180,8 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
     assert_eq!(acacia_windows_count(), 2);
     assert_eq!(acacia_window_get_width_by_id(window_id), 640);
     assert_eq!(acacia_window_get_height_by_id(window_id), 480);
-    let created = world
-        .resource::<Windows>()
-        .get(WindowId(window_id))
-        .unwrap();
+    let windows = world.resource::<Windows>();
+    let created = windows.get(WindowId(window_id)).unwrap();
     assert!(created.transparent);
     assert!(!created.decorations);
     assert!(created.click_through);
@@ -209,9 +208,8 @@ fn window_create_allocates_id_lists_state_and_queues_create() {
 #[test]
 fn targeted_window_setters_update_target_state_and_queue_targeted_commands() {
     let mut world = setup_world();
-    world.insert_resource(Windows::from_primary(
-        world.resource::<WindowState>().clone(),
-    ));
+    let primary = world.resource::<WindowState>().clone();
+    world.insert_resource(Windows::from_primary(primary));
     let descriptor = WindowDescriptor {
         title: "Tool".to_string(),
         width: 640,
@@ -225,7 +223,8 @@ fn targeted_window_setters_update_target_state_and_queue_targeted_commands() {
     assert_eq!(acacia_window_set_resizable_by_id(id.0, 0), StatusCode::Ok);
     assert_eq!(acacia_window_request_close_by_id(id.0), StatusCode::Ok);
 
-    let state = world.resource::<Windows>().get(id).unwrap();
+    let windows = world.resource::<Windows>();
+    let state = windows.get(id).unwrap();
     assert_eq!(state.width, 320);
     assert_eq!(state.height, 200);
     assert!(!state.resizable);

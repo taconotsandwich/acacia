@@ -156,7 +156,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
 pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
     let config = world
         .get_resource::<AudioConfig>()
-        .cloned()
+        .map(|config| config.clone())
         .unwrap_or_default();
     refresh_audio_mixer_state_with_config(world, &config);
 }

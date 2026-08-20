@@ -1,5 +1,3 @@
-use std::marker::PhantomData;
-
 use acacia_core::ArchetypeId;
 
 use super::SystemParam;
@@ -8,7 +6,7 @@ use crate::change_detection::{ChangeCursor, ChangeRead, CHANGE_CHUNK_ROWS};
 use crate::query::access::Access;
 use crate::query::fetch::{ReadOnlyWorldQuery, WorldQuery};
 use crate::query::filter::QueryFilter;
-use crate::query::iter::QueryIter;
+use crate::query::iter::{acquire_matched, QueryIter, QueryIterMut, TableGuard};
 use crate::query::state::QueryState;
 use crate::world::World;
 use crate::world_access::WorldAccess;
@@ -18,31 +16,35 @@ use crate::world_access::WorldAccess;
 // ---------------------------------------------------------------------------
 
 pub struct Query<'w, Q: WorldQuery, F: QueryFilter = ()> {
-    world: WorldAccess<'w>,
-    /// When running inside a system, this holds the cached list of matched
-    /// archetype IDs from the system's `QueryState`. Ad-hoc queries created
-    /// outside systems set this to `None` and scan active archetypes.
-    matched_archetypes: Option<&'w [ArchetypeId]>,
+    tables: Vec<TableGuard<'w, Q, F>>,
     read: ChangeRead,
-    write_cursor: ChangeCursor,
-    _marker: PhantomData<(Q, F)>,
 }
 
 impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
-    /// Iterate over one matching table in parallel.
-    pub(super) fn par_iterate_table(
-        table: &crate::archetype::ArchetypeTable,
+    pub(crate) fn acquire(
+        archetypes: &'w Archetypes,
+        cached: Option<&[ArchetypeId]>,
         read: ChangeRead,
         write_cursor: ChangeCursor,
+    ) -> Self {
+        Self {
+            tables: acquire_matched(archetypes, cached, write_cursor),
+            read,
+        }
+    }
+
+    /// Iterate over one matching table in parallel.
+    pub(super) fn par_iterate_table<'q>(
+        fetch: Q::Fetch<'q>,
+        filter: &F::Fetch<'_>,
+        len: usize,
+        read: ChangeRead,
         f: &(impl Fn(Q::Item<'_>) + Send + Sync),
     ) {
         const MIN_BATCH_SIZE: usize = 64;
-        let len = table.len();
         if len == 0 {
             return;
         }
-        let fetch = Q::init_fetch(table, write_cursor);
-        let filter_fetch = F::init_fetch(table);
         let batch_size = MIN_BATCH_SIZE.max(len / rayon::current_num_threads());
 
         rayon::scope(|scope| {
@@ -59,7 +61,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
                     batch_end - batch_start,
                 );
                 remaining_fetch = Some(rest);
-                let filter_ref = &filter_fetch;
+                let filter_ref = filter;
                 let f_ref = &f;
 
                 scope.spawn(move |_| {
@@ -88,35 +90,8 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         });
     }
 
-    fn par_iterate_matches(
-        archetypes: &Archetypes,
-        cached: Option<&[ArchetypeId]>,
-        read: ChangeRead,
-        write_cursor: ChangeCursor,
-        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
-    ) {
-        if let Some(cached) = cached.filter(|ids| !archetypes.should_scan_active(ids.len())) {
-            for &id in cached {
-                Self::par_iterate_table(archetypes.get(id), read, write_cursor, f);
-            }
-            return;
-        }
-
-        for &id in archetypes.active_ids() {
-            let table = archetypes.get(id);
-            if Q::matches_archetype(table) && F::matches_archetype(table) {
-                Self::par_iterate_table(table, read, write_cursor, f);
-            }
-        }
-    }
-
-    pub fn iter_mut<'q>(&'q mut self) -> QueryIter<'q, Q, F>
-    where
-        'w: 'q,
-    {
-        let archetypes = self.world.archetypes();
-        let matched_archetypes = self.matched_archetypes.map(|ids| ids as &'q [ArchetypeId]);
-        QueryIter::new(archetypes, matched_archetypes, self.read, self.write_cursor)
+    pub fn iter_mut(&mut self) -> QueryIterMut<'_, 'w, Q, F> {
+        QueryIterMut::new(&mut self.tables, self.read)
     }
 
     /// Iterate over all matching entities with exclusive query access.
@@ -132,26 +107,17 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        let archetypes = self.world.archetypes();
-        Self::par_iterate_matches(
-            archetypes,
-            self.matched_archetypes,
-            self.read,
-            self.write_cursor,
-            &f,
-        );
+        for table in &mut self.tables {
+            let TableGuard { guard, filter, len } = table;
+            let fetch = Q::fetch_mut(guard);
+            Self::par_iterate_table(fetch, filter, *len, self.read, &f);
+        }
     }
 }
 
 impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
-    pub fn iter(&self) -> QueryIter<'w, Q, F> {
-        let archetypes = self.world.archetypes();
-        QueryIter::new(
-            archetypes,
-            self.matched_archetypes,
-            self.read,
-            self.write_cursor,
-        )
+    pub fn iter(&self) -> QueryIter<'_, 'w, Q, F> {
+        QueryIter::new(&self.tables, self.read)
     }
 
     /// Iterate over all matching entities, calling `f` for each.
@@ -170,14 +136,10 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
-        let archetypes = self.world.archetypes();
-        Self::par_iterate_matches(
-            archetypes,
-            self.matched_archetypes,
-            self.read,
-            self.write_cursor,
-            &f,
-        );
+        for table in &self.tables {
+            let fetch = Q::fetch_shared(&table.guard);
+            Self::par_iterate_table(fetch, &table.filter, table.len, self.read, &f);
+        }
     }
 }
 
@@ -228,13 +190,12 @@ impl<Q: WorldQuery + 'static, F: QueryFilter + 'static> SystemParam for Query<'_
         } else {
             ChangeCursor::START
         };
-        Query {
-            world,
-            matched_archetypes: Some(state.query_state.matched_archetypes()),
+        Query::acquire(
+            world.archetypes(),
+            Some(state.query_state.matched_archetypes()),
             read,
             write_cursor,
-            _marker: PhantomData,
-        }
+        )
     }
 
     fn advance_change_cursors(state: &mut Self::State, cursor: ChangeCursor) {

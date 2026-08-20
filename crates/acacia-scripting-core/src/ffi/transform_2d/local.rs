@@ -234,7 +234,7 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d(
         if !w.is_alive(e) {
             return None;
         }
-        w.get_component::<LocalTransform2D>(e).copied()
+        w.get_component::<LocalTransform2D>(e).map(|value| *value)
     });
     let Some(maybe_lt) = existing else {
         set_last_error("no world pointer set");
@@ -432,7 +432,11 @@ pub unsafe extern "C" fn acacia_entity_set_rotation_2d(
         return StatusCode::Ok;
     }
 
-    if let Some(lt) = with_world(|w| w.get_component::<LocalTransform2D>(e).copied()).flatten() {
+    if let Some(lt) = with_world(|w| {
+        w.get_component::<LocalTransform2D>(e).map(|value| *value)
+    })
+    .flatten()
+    {
         let mut updated = lt;
         updated.rotation = new_rot;
         access::insert_component(e, updated)

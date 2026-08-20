@@ -27,7 +27,7 @@
 //! image boundary the two sides do not agree on.
 
 use acacia_core::{Asset, AssetId};
-use acacia_ecs::{World, WorldAccess};
+use acacia_ecs::World;
 
 use super::super::{CtxWorld, ScriptCtx};
 use super::{AssetError, AssetHandle, AssetSeam};
@@ -41,26 +41,21 @@ impl ScriptCtx {
 
     /// Run `operation` against the world this context reaches.
     ///
-    /// The seam's world-touching entries want a shared `&World`, which is what
-    /// [`WorldAccess::with_raw`] forms for the length of its call; this hands
-    /// that same reference on. Per-arm like every other world helper here, so
-    /// each arm carries its own reason for being allowed to form it.
+    /// The seam's world-touching entries want a shared `&World`. Per-arm like
+    /// every other world helper here, each arm carries its own reason for being
+    /// allowed to form that reference.
     fn with_world<R>(&self, operation: impl FnOnce(&World) -> R) -> R {
         match self.world {
             // SAFETY: exclusive callback dispatch owns the whole world, so a
             // shared reborrow of it for the length of this call aliases nothing.
-            CtxWorld::Exclusive(_) => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |cell| operation(&*cell.world_ptr()))
-            },
+            CtxWorld::Exclusive(_) => unsafe { operation(&*self.world_ptr()) },
             // SAFETY: the cell wraps the one live world, which the declared
             // runner keeps alive for the whole dispatch. The reference is
             // shared, and everything reached through it - the asset server, its
             // residency map, the handle table - is read shared and mutated only
             // through interior synchronization, so it aliases no concurrent
             // worker's projection.
-            CtxWorld::Declared(view) => unsafe {
-                WorldAccess::with_raw(view.world, |cell| operation(&*cell.world_ptr()))
-            },
+            CtxWorld::Declared(view) => unsafe { operation(&*view.world) },
         }
     }
 

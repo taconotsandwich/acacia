@@ -219,17 +219,13 @@ fn direct_parent_despawn_detaches_live_children() {
 fn direct_parent_despawn_forces_required_parent_dependents_to_detach() {
     let mut world = setup_world();
     world.register_component::<RequiresParent>("RequiresParent");
-    // SAFETY: `Parent` is registered with its `Send + Sync` concrete
-    // representation and this requirement does not produce default bytes.
-    unsafe {
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<RequiresParent>(),
-            ComponentTypeId::of::<Parent>(),
-            "Parent",
-            None,
-            RemovalPolicy::Prevent,
-        ));
-    }
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<RequiresParent>(),
+        ComponentTypeId::of::<Parent>(),
+        "Parent",
+        None,
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
 
     let parent = world.spawn();
@@ -248,17 +244,13 @@ fn direct_parent_despawn_forces_required_parent_dependents_to_detach() {
 fn direct_parent_despawn_respects_reentrant_child_reparenting() {
     let mut world = setup_world();
     world.register_component::<RequiresParent>("RequiresParent");
-    // SAFETY: `Parent` is registered with its `Send + Sync` concrete
-    // representation and this requirement does not produce default bytes.
-    unsafe {
-        assert!(world.component_registry_mut().add_required_by_id(
-            ComponentTypeId::of::<RequiresParent>(),
-            ComponentTypeId::of::<Parent>(),
-            "Parent",
-            None,
-            RemovalPolicy::Prevent,
-        ));
-    }
+    assert!(world.component_registry_mut().add_required_by_id(
+        ComponentTypeId::of::<RequiresParent>(),
+        ComponentTypeId::of::<Parent>(),
+        "Parent",
+        None,
+        RemovalPolicy::Prevent,
+    ));
     world.component_registry_mut().rebuild_required_by();
     let dying_parent = world.spawn();
     let replacement_parent = world.spawn();

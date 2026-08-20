@@ -211,6 +211,7 @@ fn joint_2d_break_event_fires_above_threshold() {
         .get_component::<Joint2D>(joint)
         .expect("joint entity should still be alive");
     assert!(joint_comp.broken, "Joint2D.broken flag should be set");
+    drop(joint_comp);
 
     // Apply continuous opposing forces; without a joint the bodies should
     // drift apart faster than the (now-broken) joint would have allowed.
@@ -262,6 +263,7 @@ fn joint_2d_cleanup_when_body_despawned() {
         1,
         "joint should be tracked after sync"
     );
+    drop(pw);
 
     app.world.despawn(b);
     app.update();

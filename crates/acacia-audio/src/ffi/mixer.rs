@@ -21,6 +21,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_volume(bus_id: u32, volume: f32) ->
             set_last_error("audio mixer bus not found");
             return StatusCode::InvalidArgument;
         }
+        drop(mixer_view);
         if world.get_resource::<AudioState>().is_none() {
             set_last_error("AudioState resource not found");
             return StatusCode::InternalError;
@@ -97,6 +98,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_muted(bus_id: u32, muted: u8) -> St
             set_last_error("audio mixer bus not found");
             return StatusCode::InvalidArgument;
         }
+        drop(mixer_view);
         if world.get_resource::<AudioState>().is_none() {
             set_last_error("AudioState resource not found");
             return StatusCode::InternalError;
@@ -172,6 +174,7 @@ pub extern "C" fn acacia_audio_mixer_set_bus_paused(bus_id: u32, paused: u8) -> 
             set_last_error("audio mixer bus not found");
             return StatusCode::InvalidArgument;
         }
+        drop(mixer_view);
         if world.get_resource::<AudioState>().is_none() {
             set_last_error("AudioState resource not found");
             return StatusCode::InternalError;

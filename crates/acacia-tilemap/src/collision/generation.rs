@@ -12,22 +12,27 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         return;
     };
     if tilemap.is_empty() {
+        drop(tilemap);
         clear_if_generated(world, tilemap_entity);
         return;
     }
     let Some(tileset) = tilemap.tileset().get() else {
+        drop(tilemap);
         clear_if_generated(world, tilemap_entity);
         return;
     };
 
     let existing = world.get_component::<TilemapColliderState>(tilemap_entity);
-    if existing.is_some_and(|state| state.is_current(tilemap, &tileset, ppu)) {
+    if existing
+        .as_deref()
+        .is_some_and(|state| state.is_current(&tilemap, &tileset, ppu))
+    {
         return;
     }
 
-    let (replace_all, chunks) = match existing {
+    let (replace_all, chunks) = match existing.as_deref() {
         None => (true, chunks_for_size(tilemap.size())),
-        Some(state) if !state.dependencies_match(tilemap, &tileset, ppu) => {
+        Some(state) if !state.dependencies_match(&tilemap, &tileset, ppu) => {
             (true, chunks_for_size(tilemap.size()))
         }
         Some(state) => match tilemap.collision_invalidation_since(state.tilemap_revision()) {
@@ -37,7 +42,7 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         },
     };
 
-    let generated = generate_colliders(tilemap, &tileset, ppu, &chunks);
+    let generated = generate_colliders(&tilemap, &tileset, ppu, &chunks);
     let next_state = TilemapColliderState::new(
         tilemap.revision(),
         tilemap.tileset().id(),
@@ -46,6 +51,8 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         tilemap.projection(),
         ppu,
     );
+    drop(existing);
+    drop(tilemap);
 
     if replace_all {
         despawn_prior_children(world, tilemap_entity);

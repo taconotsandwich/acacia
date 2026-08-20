@@ -148,11 +148,15 @@ fn trigger_enter_exit_cycle() {
     let mut entered = false;
     for _ in 0..10 {
         app.update();
-        entered |= trigger_events(&app).iter().any(|ev| {
-            ev.kind == TriggerEventKind3D::Enter
-                && (ev.entity_a == sensor || ev.entity_b == sensor)
-                && (ev.entity_a == mover || ev.entity_b == mover)
-        });
+        entered |= trigger_events(&app)
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .any(|ev| {
+                ev.kind == TriggerEventKind3D::Enter
+                    && (ev.entity_a == sensor || ev.entity_b == sensor)
+                    && (ev.entity_a == mover || ev.entity_b == mover)
+            });
     }
 
     assert!(
@@ -168,11 +172,15 @@ fn trigger_enter_exit_cycle() {
     let mut exited = false;
     for _ in 0..10 {
         app.update();
-        exited |= trigger_events(&app).iter().any(|ev| {
-            ev.kind == TriggerEventKind3D::Exit
-                && (ev.entity_a == sensor || ev.entity_b == sensor)
-                && (ev.entity_a == mover || ev.entity_b == mover)
-        });
+        exited |= trigger_events(&app)
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .any(|ev| {
+                ev.kind == TriggerEventKind3D::Exit
+                    && (ev.entity_a == sensor || ev.entity_b == sensor)
+                    && (ev.entity_a == mover || ev.entity_b == mover)
+            });
     }
 
     assert!(
@@ -205,10 +213,14 @@ fn layer_filtering_end_to_end() {
     let mut collision_between_ab = false;
     for _ in 0..60 {
         app.update();
-        collision_between_ab |= collision_events(&app).iter().any(|ev| {
-            let ids = [ev.entity_a, ev.entity_b];
-            ids.contains(&body_a) && ids.contains(&body_b)
-        });
+        collision_between_ab |= collision_events(&app)
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .any(|ev| {
+                let ids = [ev.entity_a, ev.entity_b];
+                ids.contains(&body_a) && ids.contains(&body_b)
+            });
     }
 
     assert!(

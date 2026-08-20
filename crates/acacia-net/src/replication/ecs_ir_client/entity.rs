@@ -104,7 +104,11 @@ pub(super) fn prepare_entity(
         .and_then(|entity| store.dynamic_fields(entity).cloned())
         .unwrap_or_default();
     let mut pending = existing
-        .and_then(|entity| world.get_component::<PendingScriptFields>(entity).cloned())
+        .and_then(|entity| {
+            world
+                .get_component::<PendingScriptFields>(entity)
+                .map(|pending| pending.clone())
+        })
         .unwrap_or_default();
     let mut present_scripts = BTreeSet::new();
     if let Some(entity) = existing {
@@ -241,8 +245,9 @@ pub(super) fn prepare_entity(
     let local_has_reference_scripts = local_closure
         .iter()
         .any(|script_type_id| script_has_references(&metadata.scripts[script_type_id].field_map));
-    let mut reference_base =
-        live_table.map(|table| (table.owner(), table.revision(), table.graph_revision()));
+    let mut reference_base = live_table
+        .as_ref()
+        .map(|table| (table.owner(), table.revision(), table.graph_revision()));
     let mut staged_table = if let Some(table) = live_table {
         Some(table.staged_snapshot())
     } else if needs_reference_import || has_reference_scripts {
@@ -391,11 +396,11 @@ pub(super) fn prepare_entity(
         .map(|(script_type_id, removed)| {
             let attachment_identity = existing_entity
                 .and_then(|entity| {
-                    world
-                        .resource::<ManagedScriptStore>()
+                    let store = world.resource::<ManagedScriptStore>();
+                    store
                         .get(entity, ScriptTypeId(script_type_id))
+                        .map(ManagedScriptEntry::attachment_identity)
                 })
-                .map(ManagedScriptEntry::attachment_identity)
                 .filter(|identity| *identity != 0);
             TouchedScript {
                 script_type_id,
@@ -429,7 +434,7 @@ fn script_present(world: &World, entity: Entity, script: &ScriptMetadata) -> boo
         .is_some_and(|store| store.contains(entity, ScriptTypeId(script.field_map.type_id)))
         || world
             .get_component::<PendingScriptFields>(entity)
-            .and_then(|pending| pending_origin(pending, &script.type_name))
+            .and_then(|pending| pending_origin(&pending, &script.type_name))
             == Some(PendingScriptFieldOrigin::ExistingNativeStorage)
 }
 
@@ -468,20 +473,25 @@ fn read_fixed_blob(
         entity: network_id,
         script_type_id,
     })?;
-    let Some(bytes) = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, ScriptTypeId(script_type_id)))
-        .map(|entry| entry.fixed_fields())
-    else {
-        return Err(EcsIrClientApplyError::MissingFixedStorage {
-            entity: network_id,
-            script_type_id,
-        });
+    let bytes = {
+        let store = world.get_resource::<ManagedScriptStore>().ok_or(
+            EcsIrClientApplyError::MissingFixedStorage {
+                entity: network_id,
+                script_type_id,
+            },
+        )?;
+        let entry = store.get(entity, ScriptTypeId(script_type_id)).ok_or(
+            EcsIrClientApplyError::MissingFixedStorage {
+                entity: network_id,
+                script_type_id,
+            },
+        )?;
+        entry.fixed_fields().to_vec()
     };
     if bytes.len() != info.blob_size {
         return Err(EcsIrClientApplyError::FixedStorageMetadata { script_type_id });
     }
-    Ok(bytes.to_vec())
+    Ok(bytes)
 }
 
 fn seed_dynamic_defaults(

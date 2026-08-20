@@ -328,7 +328,10 @@ impl SpriteRenderResources {
 /// attachment. Falls back to `RenderTargetSettings.hdr_format` for headless
 /// builds (tests, server, editor offscreen) where no swapchain exists yet.
 pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::World) {
-    let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
+    let Some(settings) = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+    else {
         // Without target settings we can't know the format; defer until
         // `RenderCorePlugin` (which inserts `RenderTargetSettings`) is
         // available.
@@ -357,7 +360,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     };
     let resources = {
         let gpu = world.get_resource::<GpuDevice>().unwrap();
-        SpriteRenderResources::new(gpu, &shaders, &settings, target_format, &mut textures)
+        SpriteRenderResources::new(&gpu, &shaders, &settings, target_format, &mut textures)
     };
     world.insert_resource(textures);
     match resources {

@@ -19,7 +19,7 @@ fn add_instance_first_uses_base() {
     assert_eq!(idx, 0);
     // Should be accessible via normal get_component.
     assert_eq!(
-        world.get_component::<Collider>(e),
+        world.get_component::<Collider>(e).as_deref(),
         Some(&Collider { radius: 1.0 })
     );
 }
@@ -35,30 +35,33 @@ fn add_multiple_instances() {
     assert_eq!(i1, 1);
     assert_eq!(i2, 2);
 
-    let instances = world.get_instances::<Collider>(e);
+    let mut instances = Vec::new();
+    world.for_each_instance_of::<Collider>(e, |collider| instances.push(*collider));
     assert_eq!(instances.len(), 3);
-    assert_eq!(instances[0], &Collider { radius: 1.0 });
-    assert_eq!(instances[1], &Collider { radius: 2.0 });
-    assert_eq!(instances[2], &Collider { radius: 3.0 });
+    assert_eq!(instances[0], Collider { radius: 1.0 });
+    assert_eq!(instances[1], Collider { radius: 2.0 });
+    assert_eq!(instances[2], Collider { radius: 3.0 });
 }
 
 #[test]
-fn get_instances_single_returns_one() {
+fn for_each_instance_of_single_visits_one() {
     let mut world = world_with_collider();
     let e = world.spawn();
     world.add_component(e, Collider { radius: 5.0 });
 
-    let instances = world.get_instances::<Collider>(e);
+    let mut instances = Vec::new();
+    world.for_each_instance_of::<Collider>(e, |collider| instances.push(*collider));
     assert_eq!(instances.len(), 1);
-    assert_eq!(instances[0], &Collider { radius: 5.0 });
+    assert_eq!(instances[0], Collider { radius: 5.0 });
 }
 
 #[test]
-fn get_instances_none_returns_empty() {
+fn for_each_instance_of_none_visits_nothing() {
     let mut world = world_with_collider();
     let e = world.spawn();
-    let instances = world.get_instances::<Collider>(e);
-    assert!(instances.is_empty());
+    let mut visits = 0;
+    world.for_each_instance_of::<Collider>(e, |_| visits += 1);
+    assert_eq!(visits, 0);
 }
 
 #[test]
@@ -68,15 +71,27 @@ fn statically_registered_components_reject_byte_reads() {
     world.add_component(e, Collider { radius: 5.0 });
 
     let type_id = ComponentTypeId::of::<Collider>();
-    let mut out = [0u8; std::mem::size_of::<Collider>()];
+    assert!(world.get_component_bytes_by_id(e, type_id).is_none());
+    let error = match world.get_instance_by_id(e, type_id, 0) {
+        Ok(_) => panic!("typed component byte read must fail"),
+        Err(error) => error,
+    };
+    assert_eq!(error, "component 'Collider' is not byte-accessible");
+}
+
+#[test]
+fn add_instance_by_id_rejects_a_typed_id() {
+    let mut world = world_with_collider();
+    let entity = world.spawn();
     assert_eq!(
-        unsafe { world.get_component_bytes_by_id(e, type_id, out.as_mut_ptr(), out.len()) },
-        None
+        world.add_instance_by_id(
+            entity,
+            ComponentTypeId::of::<Collider>(),
+            &5.0f32.to_ne_bytes(),
+        ),
+        Err("component is not byte accessible")
     );
-    assert_eq!(
-        unsafe { world.get_instance_by_id(e, type_id, 0, out.as_mut_ptr(), out.len()) },
-        Err("component 'Collider' is not byte-accessible".to_owned())
-    );
+    assert!(world.get_component::<Collider>(entity).is_none());
 }
 
 #[test]
@@ -91,10 +106,11 @@ fn remove_extra_instance() {
     // Side-table uses swap-remove: radius 3.0 moves to index 0.
     assert!(world.remove_instance::<Collider>(e, 0));
 
-    let instances = world.get_instances::<Collider>(e);
+    let mut instances = Vec::new();
+    world.for_each_instance_of::<Collider>(e, |collider| instances.push(*collider));
     assert_eq!(instances.len(), 2);
-    assert_eq!(instances[0], &Collider { radius: 1.0 }); // base unchanged
-    assert_eq!(instances[1], &Collider { radius: 3.0 }); // swapped from end
+    assert_eq!(instances[0], Collider { radius: 1.0 }); // base unchanged
+    assert_eq!(instances[1], Collider { radius: 3.0 }); // swapped from end
 }
 
 #[test]
@@ -120,7 +136,7 @@ fn despawn_cleans_multi_instances() {
 }
 
 #[test]
-fn iter_all_instances_across_entities() {
+fn for_each_instance_across_entities() {
     let mut world = world_with_collider();
     let e1 = world.spawn();
     let e2 = world.spawn();
@@ -129,11 +145,14 @@ fn iter_all_instances_across_entities() {
     world.add_instance(e1, Collider { radius: 2.0 });
     world.add_instance(e2, Collider { radius: 3.0 });
 
-    let all = world.iter_all_instances::<Collider>();
+    let mut all = Vec::new();
+    world.for_each_instance::<Collider>(|entity, collider| {
+        all.push((entity, collider.radius));
+    });
     assert_eq!(all.len(), 3);
 
     // Check that all values are present (order may vary).
-    let radii: Vec<f32> = all.iter().map(|(_, c)| c.radius).collect();
+    let radii: Vec<f32> = all.iter().map(|(_, radius)| *radius).collect();
     assert!(radii.contains(&1.0));
     assert!(radii.contains(&2.0));
     assert!(radii.contains(&3.0));

@@ -341,8 +341,8 @@ fn a_script_in_a_plugin_dylib_responds_to_a_real_physics_collision() {
         published += app
             .world
             .read_events::<CollisionEvent3D>()
-            .unwrap_or_default()
-            .len();
+            .map(|events| events.len())
+            .unwrap_or_default();
         if read_counter(&app, LIB, b"script_event_plugin_bouncer_hits\0") > 0
             && read_counter(&app, LIB, b"script_event_plugin_bumper_hits\0") > 0
         {

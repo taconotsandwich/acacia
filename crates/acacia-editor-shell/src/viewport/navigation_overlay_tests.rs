@@ -127,9 +127,8 @@ fn navigation_overlay_rasterizes_loaded_debug_mesh() {
     let captured = renderer.app.world.resource::<CapturedNavigationQueue>();
     assert_eq!(captured.triangles, 2);
     assert_eq!(captured.lines, 4);
-    let pass_names = acacia_render::debug::pass_names(
-        renderer.app.world.resource::<acacia_render::RenderGraph>(),
-    );
+    let graph = renderer.app.world.resource::<acacia_render::RenderGraph>();
+    let pass_names = acacia_render::debug::pass_names(&graph);
     assert!(
         pass_names.contains(&"immediate_depth"),
         "viewport graph should contain immediate depth pass: {pass_names:?}"

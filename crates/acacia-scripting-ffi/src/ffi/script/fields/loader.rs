@@ -44,7 +44,7 @@ fn validate_and_commit_registration_set(
 ) -> StatusCode {
     let registrations = world
         .get_resource::<ScriptTypeMap>()
-        .map(ScriptTypeMap::registration_snapshot)
+        .map(|types| types.registration_snapshot())
         .unwrap_or_default();
 
     let quarantined = match field_map.triage_runtime_registrations(
@@ -106,7 +106,7 @@ fn validate_and_commit_registration_set(
     for entity in touched_pending_entities {
         let remove_component = world
             .get_component::<PendingScriptFields>(entity)
-            .is_some_and(PendingScriptFields::is_empty);
+            .is_some_and(|pending| pending.is_empty());
         if remove_component {
             world.remove_component::<PendingScriptFields>(entity);
         }
@@ -198,24 +198,28 @@ pub unsafe extern "C" fn acacia_field_map_load(path_ptr: *const u8, path_len: i3
     };
 
     match with_world_mut(|world| {
-        if let Some(active_field_map) = world.get_resource::<FieldMapResource>() {
-            if let Err(error) = active_field_map.validate_reference_reload_compatibility(&fmr) {
-                abort_registration_set_in_world(world);
-                return registration_error(format!(
-                    "paired reference metadata cannot be installed transactionally: {error}"
-                ));
-            }
+        let compatibility = world
+            .get_resource::<FieldMapResource>()
+            .map(|active_field_map| active_field_map.validate_reference_reload_compatibility(&fmr));
+        if let Some(Err(error)) = compatibility {
+            abort_registration_set_in_world(world);
+            return registration_error(format!(
+                "paired reference metadata cannot be installed transactionally: {error}"
+            ));
         }
 
         let mut reference_fields = world
             .get_resource::<ScriptReferenceFieldRegistry>()
-            .cloned()
+            .map(|fields| fields.clone())
             .unwrap_or_default();
-        if let Err(error) = replace_script_reference_fields(
+        let active_field_map = world.get_resource::<FieldMapResource>();
+        let replace_result = replace_script_reference_fields(
             &mut reference_fields,
-            world.get_resource::<FieldMapResource>(),
+            active_field_map.as_deref(),
             &fmr,
-        ) {
+        );
+        drop(active_field_map);
+        if let Err(error) = replace_result {
             abort_registration_set_in_world(world);
             return registration_error(format!(
                 "paired script reference metadata cannot be installed: {error}"

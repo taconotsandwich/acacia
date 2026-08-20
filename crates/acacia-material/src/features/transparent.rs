@@ -30,7 +30,7 @@ impl RenderFeature for TransparentFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
 
@@ -70,7 +70,7 @@ impl RenderFeature for TransparentFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg = lit_pipeline.and_then(|pipeline| {
+                let forward_plus_bg = lit_pipeline.as_deref().and_then(|pipeline| {
                     let params_id = *res.resource_names.get("forward_plus_params")?;
                     let clusters_id = *res.resource_names.get("forward_plus_clusters")?;
                     let indices_id = *res.resource_names.get("forward_plus_light_indices")?;
@@ -155,7 +155,8 @@ impl RenderFeature for TransparentFeature {
                             }
                         }
                         MaterialPipelineKind::Lit => {
-                            let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg)
+                            let (Some(lit_pipeline), Some(light_bg)) =
+                                (lit_pipeline.as_deref(), lit_light_bg.as_ref())
                             else {
                                 continue;
                             };
@@ -171,7 +172,7 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Lit) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
+                                pass.set_bind_group(1, *light_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
                                 if let Some(bg) = forward_plus_bg.as_ref() {
                                     pass.set_bind_group(5, bg, &[]);
@@ -180,7 +181,8 @@ impl RenderFeature for TransparentFeature {
                             }
                         }
                         MaterialPipelineKind::Pbr => {
-                            let (Some(pbr_pipeline), Some(light_bg)) = (pbr_pipeline, lit_light_bg)
+                            let (Some(pbr_pipeline), Some(light_bg)) =
+                                (pbr_pipeline.as_deref(), lit_light_bg.as_ref())
                             else {
                                 continue;
                             };
@@ -193,13 +195,13 @@ impl RenderFeature for TransparentFeature {
                             }
                             if current_kind != Some(MaterialPipelineKind::Pbr) {
                                 pass.set_bind_group(0, camera_bg, &[]);
-                                pass.set_bind_group(1, light_bg, &[]);
+                                pass.set_bind_group(1, *light_bg, &[]);
                                 pass.set_bind_group(4, instance_bg, &[]);
                                 current_kind = Some(MaterialPipelineKind::Pbr);
                             }
                         }
                         MaterialPipelineKind::Stylized => {
-                            let Some(stylized_pipeline) = stylized_pipeline else {
+                            let Some(stylized_pipeline) = stylized_pipeline.as_deref() else {
                                 continue;
                             };
                             let target = stylized_pipeline

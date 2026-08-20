@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_collider_2d_get_type(
             unsafe { *out = kind };
             return StatusCode::Ok;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Circle { .. }) => {
                 unsafe { *out = COLLIDER_2D_TYPE_CIRCLE };
                 StatusCode::Ok
@@ -149,7 +149,9 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
             script_commands::overlay_record_value(e, COLLIDER_2D_PROPS_KEY, ffi);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    let prev = world.get_component::<ColliderProps2D>(e).copied();
+                    let prev = world
+                        .get_component::<ColliderProps2D>(e)
+                        .map(|props| *props);
                     world.add_component(e, collider_props_from_ffi(ffi, prev));
                 }
             });
@@ -170,7 +172,9 @@ pub unsafe extern "C" fn acacia_collider_props_2d_set(
         }
         // Preserve the existing PhysicsMaterial2D when the C# side writes via
         // the FFI (the FFI struct does not carry material data).
-        let prev = world.get_component::<ColliderProps2D>(e).copied();
+        let prev = world
+            .get_component::<ColliderProps2D>(e)
+            .map(|props| *props);
         world.add_component(e, collider_props_from_ffi(ffi, prev));
         StatusCode::Ok
     }) {
@@ -213,7 +217,7 @@ pub unsafe extern "C" fn acacia_circle_collider_2d_get(
             set_last_error("collider is not a Circle");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Circle { radius }) => {
                 unsafe { *out = FfiCircleCollider2D { radius: *radius } };
                 StatusCode::Ok
@@ -322,7 +326,7 @@ pub unsafe extern "C" fn acacia_box_collider_2d_get(
             set_last_error("collider is not a Box");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Box { half_extents }) => {
                 unsafe {
                     *out = FfiBoxCollider2D {
