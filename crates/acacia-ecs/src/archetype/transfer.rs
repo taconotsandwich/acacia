@@ -40,19 +40,22 @@ impl Archetypes {
             if added_types.contains(&type_id) {
                 continue;
             }
-            let source = source_table
+            let source_type = source_table
                 .columns
-                .get(&type_id)
+                .get_mut(&type_id)
                 .expect("retained component must exist in source archetype")
-                .get();
-            let destination = target_table
+                .get_mut()
+                .as_any()
+                .type_id();
+            let destination_type = target_table
                 .columns
-                .get(&type_id)
+                .get_mut(&type_id)
                 .expect("retained component must exist in target archetype")
-                .get();
+                .get_mut()
+                .as_any()
+                .type_id();
             assert_eq!(
-                source.as_any().type_id(),
-                destination.as_any().type_id(),
+                source_type, destination_type,
                 "matching component id resolved to different column implementations"
             );
         }

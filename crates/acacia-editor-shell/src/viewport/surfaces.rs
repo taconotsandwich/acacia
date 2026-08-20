@@ -14,23 +14,23 @@ use super::ViewportRenderer;
 impl ViewportRenderer {
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     pub(super) fn has_2d_editor_surface(&self) -> bool {
+        let mut has_sprite = false;
+        self.app
+            .world
+            .for_each_instance::<acacia_render2d::SpriteRenderer>(|_, _| has_sprite = true);
         self.has_authored_camera2d()
-            || !self
-                .app
-                .world
-                .iter_all_instances::<acacia_render2d::SpriteRenderer>()
-                .is_empty()
+            || has_sprite
             || self.has_tilemap_surface()
             || self.has_world_space_canvas2d()
     }
 
     #[cfg(feature = "editor-package-acacia-tilemap")]
     fn has_tilemap_surface(&self) -> bool {
-        !self
-            .app
+        let mut found = false;
+        self.app
             .world
-            .iter_all_instances::<acacia_tilemap::Tilemap2D>()
-            .is_empty()
+            .for_each_instance::<acacia_tilemap::Tilemap2D>(|_, _| found = true);
+        found
     }
 
     #[cfg(not(feature = "editor-package-acacia-tilemap"))]
@@ -65,14 +65,14 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-ui")]
     fn has_world_space_canvas2d(&self) -> bool {
+        let mut found = false;
         self.app
             .world
-            .iter_all_instances::<acacia_ui::UICanvas>()
-            .into_iter()
-            .any(|(_, canvas)| {
-                canvas.mode == acacia_ui::RenderMode::WorldSpace
-                    && self.canvas_has_2d_world_placement(canvas)
-            })
+            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+                found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
+                    && self.canvas_has_2d_world_placement(canvas);
+            });
+        found
     }
 
     #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -82,14 +82,14 @@ impl ViewportRenderer {
 
     #[cfg(feature = "editor-package-acacia-ui")]
     fn has_world_space_canvas3d(&self) -> bool {
+        let mut found = false;
         self.app
             .world
-            .iter_all_instances::<acacia_ui::UICanvas>()
-            .into_iter()
-            .any(|(_, canvas)| {
-                canvas.mode == acacia_ui::RenderMode::WorldSpace
-                    && self.canvas_has_3d_world_placement(canvas)
-            })
+            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+                found |= canvas.mode == acacia_ui::RenderMode::WorldSpace
+                    && self.canvas_has_3d_world_placement(canvas);
+            });
+        found
     }
 
     #[cfg(not(feature = "editor-package-acacia-ui"))]
@@ -148,7 +148,7 @@ impl ViewportRenderer {
     pub(super) fn canvas_world_placement_transform_2d(
         &self,
         canvas: &acacia_ui::UICanvas,
-    ) -> Option<&GlobalTransform2D> {
+    ) -> Option<acacia_ecs::Borrow<'_, GlobalTransform2D>> {
         let placement = canvas.world_placement?;
         self.app.world.get_component::<GlobalTransform2D>(placement)
     }
@@ -157,17 +157,19 @@ impl ViewportRenderer {
     pub(super) fn canvas_world_placement_transform_3d(
         &self,
         canvas: &acacia_ui::UICanvas,
-    ) -> Option<&GlobalTransform3D> {
+    ) -> Option<acacia_ecs::Borrow<'_, GlobalTransform3D>> {
         let placement = canvas.world_placement?;
         self.app.world.get_component::<GlobalTransform3D>(placement)
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
     fn has_authored_camera2d(&self) -> bool {
+        let mut found = false;
         self.app
             .world
-            .iter_all_instances::<acacia_render2d::Camera2D>()
-            .into_iter()
-            .any(|(entity, _)| entity != self.editor_camera_2d)
+            .for_each_instance::<acacia_render2d::Camera2D>(|entity, _| {
+                found |= entity != self.editor_camera_2d;
+            });
+        found
     }
 }

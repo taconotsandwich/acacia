@@ -44,7 +44,10 @@ pub unsafe extern "C" fn acacia_terrain_try_sample_height(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
@@ -94,7 +97,10 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
         if !world.is_alive(e) {
             return -1;
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             return -1;
         };
         let local_x = world_x - terrain.world_origin_xz.x;
@@ -158,7 +164,10 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
@@ -254,7 +263,10 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
             set_last_error("terrain entity is dead");
             return Err(-1);
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             set_last_error("entity has no Terrain3D component");
             return Err(-1);
         };

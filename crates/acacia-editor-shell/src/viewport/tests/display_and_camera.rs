@@ -10,26 +10,26 @@ fn resize_display_syncs_runtime_window_and_sprite_sizes() {
     assert_eq!(r.height(), 720);
     assert_eq!(r.scale_factor(), 2.0);
     assert_eq!(
-        r.app.world.resource::<acacia_render2d::ScreenSize>(),
-        &acacia_render2d::ScreenSize {
+        *r.app.world.resource::<acacia_render2d::ScreenSize>(),
+        acacia_render2d::ScreenSize {
             width: 1280,
             height: 720,
         }
     );
-    let window = r.app.world.resource::<WindowState>();
-    assert_eq!(window.width, 1280);
-    assert_eq!(window.height, 720);
-    assert_eq!(window.scale_factor, 2.0);
-    assert!(window.resized);
-    let primary = r
-        .app
-        .world
-        .resource::<Windows>()
-        .primary()
-        .expect("primary window state should exist");
-    assert_eq!(primary.width, 1280);
-    assert_eq!(primary.height, 720);
-    assert_eq!(primary.scale_factor, 2.0);
+    {
+        let window = r.app.world.resource::<WindowState>();
+        assert_eq!(window.width, 1280);
+        assert_eq!(window.height, 720);
+        assert_eq!(window.scale_factor, 2.0);
+        assert!(window.resized);
+        let windows = r.app.world.resource::<Windows>();
+        let primary = windows
+            .primary()
+            .expect("primary window state should exist");
+        assert_eq!(primary.width, 1280);
+        assert_eq!(primary.height, 720);
+        assert_eq!(primary.scale_factor, 2.0);
+    }
 
     r.resize_display(1280, 720, 2.0);
 

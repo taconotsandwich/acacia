@@ -34,13 +34,12 @@ impl ViewportRenderer {
             );
         }
         let camera2d_count = self.camera2d_count();
-        let camera3d_count = self
-            .app
-            .world
-            .iter_all_instances::<Camera3D>()
-            .iter()
-            .filter(|(entity, _)| *entity != self.camera)
-            .count();
+        let mut camera3d_count = 0;
+        self.app.world.for_each_instance::<Camera3D>(|entity, _| {
+            if entity != self.camera {
+                camera3d_count += 1;
+            }
+        });
         format!(
             "No enabled runtime camera | Camera2D {camera2d_count} | Camera3D {camera3d_count} | output {output}"
         )
@@ -52,13 +51,20 @@ impl ViewportRenderer {
     }
 
     fn active_camera3d(&self) -> Option<(Entity, Camera3D)> {
+        let mut active: Option<(Entity, Camera3D)> = None;
         self.app
             .world
-            .iter_all_instances::<Camera3D>()
-            .into_iter()
-            .filter(|(entity, camera)| *entity != self.camera && camera.enabled)
-            .max_by_key(|(_, camera)| camera.priority)
-            .map(|(entity, camera)| (entity, camera.clone()))
+            .for_each_instance::<Camera3D>(|entity, camera| {
+                if entity != self.camera
+                    && camera.enabled
+                    && active
+                        .as_ref()
+                        .is_none_or(|(_, current)| camera.priority >= current.priority)
+                {
+                    active = Some((entity, camera.clone()));
+                }
+            });
+        active
     }
 
     #[cfg(feature = "editor-package-acacia-rendering2d")]
@@ -68,12 +74,15 @@ impl ViewportRenderer {
         // `runtime_camera_status`'s inline Camera3D fallback, `active_runtime_camera2d`).
         // Without it, a pure-3D scene with zero authored Camera2D nodes still
         // reported "Camera2D 1" here (finding E18).
+        let mut count = 0;
         self.app
             .world
-            .iter_all_instances::<acacia_render2d::Camera2D>()
-            .into_iter()
-            .filter(|(entity, _)| *entity != self.editor_camera_2d)
-            .count()
+            .for_each_instance::<acacia_render2d::Camera2D>(|entity, _| {
+                if entity != self.editor_camera_2d {
+                    count += 1;
+                }
+            });
+        count
     }
 
     #[cfg(not(feature = "editor-package-acacia-rendering2d"))]
@@ -85,14 +94,15 @@ impl ViewportRenderer {
     pub(in crate::viewport) fn active_runtime_camera2d(
         &self,
     ) -> Option<(Entity, acacia_render2d::Camera2D, Vec2)> {
-        let (entity, camera, ()) = acacia_render2d::select_active_camera2d(
-            self.app
-                .world
-                .iter_all_instances::<acacia_render2d::Camera2D>()
-                .into_iter()
-                .filter(|(entity, _)| *entity != self.editor_camera_2d)
-                .map(|(entity, camera)| (entity, *camera, ())),
-        )?;
+        let mut cameras = Vec::new();
+        self.app
+            .world
+            .for_each_instance::<acacia_render2d::Camera2D>(|entity, camera| {
+                if entity != self.editor_camera_2d {
+                    cameras.push((entity, *camera, ()));
+                }
+            });
+        let (entity, camera, ()) = acacia_render2d::select_active_camera2d(cameras)?;
         let position = self.camera2d_position(entity);
         Some((entity, camera, position))
     }

@@ -144,9 +144,10 @@ fn managed_reference_value(
         .expect("LifecycleReference.Value metadata");
     let offset = usize::from(field.ecs_offset);
     let id = acacia_scripting_core::ReferenceId::new(reference_id).expect("valid reference ID");
-    let fixed = world
+    let references = world
         .get_component::<acacia_scripting_core::ScriptReferenceTable>(entity)
-        .expect("entity must carry a script reference table")
+        .expect("entity must carry a script reference table");
+    let fixed = references
         .get(id)
         .expect("reference entry must exist")
         .fixed();
@@ -170,8 +171,8 @@ fn managed_reference_script_state(
     layout: &acacia_scripting_core::field_map::FieldBlobEntry,
 ) -> ManagedReferenceScriptState {
     let type_id = acacia_scripting_core::ScriptTypeId(layout.type_id);
-    let entry = world
-        .resource::<acacia_scripting_core::ManagedScriptStore>()
+    let store = world.resource::<acacia_scripting_core::ManagedScriptStore>();
+    let entry = store
         .get(entity, type_id)
         .expect("ReferenceLifecycleScript managed storage");
     let fixed = entry.fixed_fields();

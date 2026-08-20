@@ -58,7 +58,10 @@ fn get_component_projects_typed_storage() {
     let _debug_scope = debug_access_scope(&access);
 
     let cell = WorldAccess::from_world(&mut world);
-    assert_eq!(cell.get_component::<Position>(entity), Some(&Position(7)));
+    assert_eq!(
+        cell.get_component::<Position>(entity).as_deref(),
+        Some(&Position(7))
+    );
 }
 
 #[test]
@@ -89,7 +92,7 @@ fn get_component_ptr_mut_projects_mutable_storage() {
             .cast::<Position>()
     };
     unsafe { (*ptr).0 = 9 };
-    assert_eq!(world.get::<Position>(entity), Some(&Position(9)));
+    assert_eq!(world.get::<Position>(entity).as_deref(), Some(&Position(9)));
 }
 
 #[cfg(debug_assertions)]

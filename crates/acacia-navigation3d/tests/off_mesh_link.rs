@@ -218,8 +218,12 @@ fn off_mesh_link_pauses_agent_and_fires_event() {
             .read_events::<OffMeshLinkTraversal>()
             .expect("event type registered");
         collected_events.extend(events.iter().cloned());
-        let agent = app.world.get_component::<NavMeshAgent3D>(entity).unwrap();
-        if agent.is_on_off_mesh_link() {
+        drop(events);
+        let is_on_off_mesh_link = app
+            .world
+            .get_component::<NavMeshAgent3D>(entity)
+            .is_some_and(|agent| agent.is_on_off_mesh_link());
+        if is_on_off_mesh_link {
             paused = true;
             // Tick once more to pick up the event from the pause frame.
             tick(&mut app);

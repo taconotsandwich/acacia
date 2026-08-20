@@ -20,7 +20,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_down(
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Keyboard/{key}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.keyboard.is_down(id)),
             None => FfiBool::FALSE,
         }
@@ -41,7 +41,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_held(
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Keyboard/{key}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.keyboard.is_held(id)),
             None => FfiBool::FALSE,
         }
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
     with_world(|world| {
         let input = world.resource::<InputResource>();
         let path = format!("Keyboard/{key}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(input.raw_state.keyboard.is_up(id)),
             None => FfiBool::FALSE,
         }

@@ -83,6 +83,7 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     let revisions = ScriptDispatchIndex::store_revisions(world);
     let index = world.resource::<ScriptDispatchIndex>();
     if !index.observes_store_topology(revisions) {
+        drop(index);
         let index = world
             .remove_resource::<ScriptDispatchIndex>()
             .expect("dispatch index was checked above")
@@ -98,6 +99,7 @@ pub(crate) fn ensure_dispatch_index(world: &mut World) -> bool {
     {
         return true;
     }
+    drop(index);
     let mut index = world.remove_resource::<ScriptDispatchIndex>().unwrap();
     if state_changed {
         index.synchronize_dispatch_state(world);
@@ -118,27 +120,30 @@ pub(crate) fn index_attached_script(
 ) {
     let attachment_metadata = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .map(|entry| {
-            (
-                entry.attachment_identity(),
-                entry.insertion_sequence(),
-                *entry.slot(),
-            )
+        .and_then(|store| {
+            store.get(entity, script_type_id).map(|entry| {
+                (
+                    entry.attachment_identity(),
+                    entry.insertion_sequence(),
+                    *entry.slot(),
+                )
+            })
         });
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let Some(mut index) = world.remove_resource::<ScriptDispatchIndex>() else {
         return;
     };
+    if attachment_metadata.is_some()
+        && !index.accept_attachment_change(revisions_before, revisions_after)
+    {
+        world.insert_resource(index);
+        return;
+    }
     if let (Some((attachment_identity, insertion_sequence, slot)), Some(type_map)) =
         (attachment_metadata, world.get_resource::<ScriptTypeMap>())
     {
         // Metadata reconciliation may still be pending, but the current type map
         // already provides valid metadata for this new entry.
-        if !index.accept_attachment_change(revisions_before, revisions_after) {
-            world.insert_resource(index);
-            return;
-        }
         index.upsert(
             DispatchIndexKey {
                 entity,
@@ -147,7 +152,7 @@ pub(crate) fn index_attached_script(
             attachment_identity,
             insertion_sequence,
             &slot,
-            type_map,
+            &type_map,
             world.is_active_in_hierarchy(entity),
         );
     }
@@ -174,7 +179,7 @@ pub(crate) fn remove_indexed_script(
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
-        .map_or(0, ScriptTypeMap::dispatch_revision);
+        .map_or(0, |types| types.dispatch_revision());
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_topology_change(revisions_before, revisions_after)
@@ -196,7 +201,7 @@ pub(crate) fn remove_indexed_entity(
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
-        .map_or(0, ScriptTypeMap::dispatch_revision);
+        .map_or(0, |types| types.dispatch_revision());
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_topology_change(revisions_before, revisions_after)
@@ -217,7 +222,7 @@ pub(crate) fn set_indexed_enabled(
     let revisions_after = ScriptDispatchIndex::store_revisions(world);
     let type_revision = world
         .get_resource::<ScriptTypeMap>()
-        .map_or(0, ScriptTypeMap::dispatch_revision);
+        .map_or(0, |types| types.dispatch_revision());
     if let Some(index) = world.get_resource_mut::<ScriptDispatchIndex>() {
         if index.observed_type_revision != type_revision
             || !index.accept_state_change(revisions_before, revisions_after)
@@ -247,7 +252,7 @@ pub(crate) fn indexed_handles_for_entity(
         .and_then(|index| {
             let type_revision = world
                 .get_resource::<ScriptTypeMap>()
-                .map_or(0, ScriptTypeMap::dispatch_revision);
+                .map_or(0, |types| types.dispatch_revision());
             if index.observed_type_revision != type_revision || !index.observes_store(world) {
                 return None;
             }
@@ -256,7 +261,7 @@ pub(crate) fn indexed_handles_for_entity(
             };
             Some(
                 index
-                    .handles_for_entity(world, store, entity, enabled_only)
+                    .handles_for_entity(world, &store, entity, enabled_only)
                     .unwrap_or_default(),
             )
         })

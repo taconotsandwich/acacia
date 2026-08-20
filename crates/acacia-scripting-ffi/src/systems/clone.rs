@@ -54,8 +54,7 @@ fn reshell_cloned_scripts(world: &mut World, source: Entity, cloned: Entity) {
         let tid = cloned_script.script_type_id;
         let type_name = world
             .get_resource::<ScriptTypeMap>()
-            .and_then(|types| types.type_name(tid))
-            .map(str::to_owned);
+            .and_then(|types| types.type_name(tid).map(str::to_owned));
         let Some(type_name) = type_name else {
             continue;
         };
@@ -109,6 +108,7 @@ fn remove_cloned_pending_script(
                             || name.as_str() == type_name.rsplit('.').next().unwrap_or(type_name)
                     }) || authored_type_id == script_type_id.0
                         || field_map
+                            .as_deref()
                             .and_then(|field_map| field_map.get_by_id(authored_type_id))
                             .is_some_and(|entry| entry.type_id == script_type_id.0)
                 })

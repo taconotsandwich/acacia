@@ -20,7 +20,7 @@ fn collision_stay_fires_while_in_contact() {
 
     for _ in 0..300 {
         app.update();
-        for ev in collision_events(&app) {
+        for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 match ev.kind {
@@ -74,7 +74,7 @@ fn trigger_stay_fires_while_overlapping() {
 
     for _ in 0..30 {
         app.update();
-        for ev in trigger_events(&app) {
+        for ev in trigger_events(&app).as_deref().unwrap_or_default() {
             let involves_pair = (ev.entity_a == sensor || ev.entity_b == sensor)
                 && (ev.entity_a == mover || ev.entity_b == mover);
             if involves_pair {
@@ -121,7 +121,8 @@ fn contact_normal_direction() {
         app.update();
     }
 
-    let contact_event = collision_events(&app).iter().find(|ev| {
+    let events = collision_events(&app);
+    let contact_event = events.as_deref().unwrap_or_default().iter().find(|ev| {
         let ids = [ev.entity_a, ev.entity_b];
         ids.contains(&entity_a) && ids.contains(&entity_b) && !ev.contact_points.is_empty()
     });
@@ -198,7 +199,7 @@ fn collision_event_sequence_snapshot() {
         // The stream read after update `tick` carries the events produced by
         // update `tick - 1`, so the recorded index stays the producing tick.
         let produced_at = tick.saturating_sub(1);
-        for ev in collision_events(&app) {
+        for ev in collision_events(&app).as_deref().unwrap_or_default() {
             let ids = [ev.entity_a, ev.entity_b];
             if ids.contains(&floor) && ids.contains(&ball) {
                 let kind_str = match ev.kind {

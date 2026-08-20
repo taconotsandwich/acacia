@@ -14,6 +14,7 @@ use acacia_core::{
 };
 
 use crate::archetype::Archetypes;
+use crate::borrow::Borrow;
 use crate::change_detection::{
     ChangeClock, ChangeCursor, ChangeRead, ChangeReader, ComponentChange, RowChange,
 };

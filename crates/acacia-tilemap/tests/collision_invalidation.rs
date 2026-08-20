@@ -121,7 +121,7 @@ fn assert_box_geometry(world: &World, tilemap: Entity, size: UVec2, solid: &[boo
             .get_component::<LocalTransform2D>(child)
             .unwrap()
             .position;
-        let half_extents = match world.get_component::<Collider2D>(child).unwrap() {
+        let half_extents = match &*world.get_component::<Collider2D>(child).unwrap() {
             Collider2D::Box { half_extents } => *half_extents,
             collider => panic!("expected box collider, got {collider:?}"),
         };
@@ -237,7 +237,7 @@ fn custom_polygons_remain_one_child_per_tile_across_chunks() {
     assert!(all_children(&world, entity)
         .into_iter()
         .all(|child| matches!(
-            world.get_component::<Collider2D>(child),
+            world.get_component::<Collider2D>(child).as_deref(),
             Some(Collider2D::Polygon { .. })
         )));
 

@@ -223,10 +223,8 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
 
     ui_layout_system(&mut world);
     {
-        let state = world
-            .resource::<UiDocumentStore>()
-            .get(entity)
-            .expect("canvas should exist");
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(entity).expect("canvas should exist");
         assert_eq!(state.last_layout_size, Some([800.0, 600.0]));
     }
     {
@@ -245,10 +243,8 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
 
     ui_layout_system(&mut world);
 
-    let state = world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .expect("canvas should exist");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas should exist");
     assert_eq!(state.last_layout_size, Some([1024.0, 768.0]));
     assert!(
         state.geometry_cache.get(0).is_none(),
@@ -296,10 +292,8 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
 
     ui_layout_system(&mut world);
 
-    let state = world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .expect("canvas should exist");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas should exist");
     let [width, height] = state.last_layout_size.expect("layout should run");
     assert!((width - 960.0).abs() < 0.001);
     assert!((height - 448.0).abs() < 0.001);
@@ -347,12 +341,13 @@ fn layout_size_for_screen_match_mode(
 
     ui_layout_system(&mut world);
 
-    world
+    let size = world
         .resource::<UiDocumentStore>()
         .get(entity)
         .expect("canvas should exist")
         .last_layout_size
-        .expect("layout should run")
+        .expect("layout should run");
+    size
 }
 
 #[test]
@@ -476,13 +471,12 @@ fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
 
-    let state = world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .expect("canvas should exist");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas should exist");
     assert_eq!(state.last_layout_size, Some([960.0, 448.0]));
 
-    let overlay_entries = &world.resource::<UiOverlayDrawList>().entries;
+    let overlay_draw_list = world.resource::<UiOverlayDrawList>();
+    let overlay_entries = &overlay_draw_list.entries;
     assert_eq!(overlay_entries.len(), 1);
     assert_eq!(overlay_entries[0].screen_rect, Some([120, 80, 600, 280]));
     assert_eq!(overlay_entries[0].layout_size, [960.0, 448.0]);
@@ -595,13 +589,12 @@ fn screen_space_camera_authoring_preview_layout_uses_target_size() {
     ui_layout_system(&mut world);
     ui_paint_system(&mut world);
 
-    let state = world
-        .resource::<UiDocumentStore>()
-        .get(entity)
-        .expect("canvas should exist");
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).expect("canvas should exist");
     assert_eq!(state.last_layout_size, Some([960.0, 448.0]));
 
-    let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
+    let camera_draw_list = world.resource::<UiScreenCameraDrawList>();
+    let camera_entries = &camera_draw_list.entries;
     assert_eq!(camera_entries.len(), 1);
     assert_eq!(camera_entries[0].screen_rect, Some([120, 80, 600, 280]));
     assert_eq!(camera_entries[0].layout_size, [960.0, 448.0]);

@@ -282,7 +282,10 @@ impl TerrainStreamingSourceIndex {
 ///
 /// Returns the count of newly spawned tile entities.
 pub fn spawn_tiles_for_terrain(world: &mut World, terrain_entity: Entity) -> u32 {
-    let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity).cloned() else {
+    let Some(terrain) = world
+        .get_component::<Terrain3D>(terrain_entity)
+        .map(|terrain| terrain.clone())
+    else {
         return 0;
     };
     let existing_coords = existing_tile_coords(world, terrain_entity);
@@ -343,33 +346,18 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 /// exceeded": the system never panics or overshoots the limit, even
 /// when sources are parked next to a high-resolution grid.
 pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]) {
-    // The asset server is interior-mutable (`DashMap` + atomic
-    // handles), so a `&AssetServer` borrow does not need to outlive
-    // the world mutations that follow. We capture it once via a raw
-    // pointer so the borrow checker doesn't object to the subsequent
-    // `&mut World` access in `apply_transitions_for_terrain`. SAFETY:
-    // (a) we never remove the AssetServer resource during this call;
-    // (b) the AssetServer's methods we touch (`load_key`) only need
-    // `&self` and use lock-free / atomic primitives; (c) the pointer
-    // is dereferenced via a short-lived `&AssetServer` in
-    // `apply_transition` and not held across world mutations.
-    let asset_server_ptr: Option<*const AssetServer> = world
-        .get_resource::<AssetServer>()
-        .map(|s| s as *const AssetServer);
-
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
         spawn_tiles_for_terrain(world, terrain_entity);
-        let Some(terrain) = world.get_component::<Terrain3D>(terrain_entity).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(terrain_entity)
+            .map(|terrain| terrain.clone())
+        else {
             continue;
         };
         let source_index =
             TerrainStreamingSourceIndex::new(sources, terrain.streaming_config.unload_distance());
-        // SAFETY: see the module-level comment on the raw pointer
-        // hand-off above. The dereference is bounded to the inner
-        // function's scope and never escapes into a stored reference.
-        let asset_server: Option<&AssetServer> = asset_server_ptr.map(|p| unsafe { &*p });
-        apply_transitions_for_terrain(world, terrain_entity, &terrain, &source_index, asset_server);
+        apply_transitions_for_terrain(world, terrain_entity, &terrain, &source_index);
         enforce_memory_budget(world, terrain_entity, &terrain, &source_index);
     }
 }
@@ -563,7 +551,10 @@ fn enforce_memory_budget(
     for (entity, _) in active.into_iter().take(to_evict) {
         // Active -> Loaded keeps the asset in CPU memory; the next
         // tick can re-promote when a source moves closer.
-        if let Some(mut tile) = world.get_component::<TerrainTile>(entity).cloned() {
+        if let Some(mut tile) = world
+            .get_component::<TerrainTile>(entity)
+            .map(|tile| tile.clone())
+        {
             if tile.state.can_transition_to(TileState::Loaded) {
                 tile.state = TileState::Loaded;
                 world.add_component(entity, tile);

@@ -152,15 +152,15 @@ pub(crate) fn collect_sprites_into(
 
     let screen = world
         .get_resource::<ScreenSize>()
-        .copied()
+        .map(|screen| *screen)
         .unwrap_or_default();
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default();
     let y_sort_scale = world
         .get_resource::<YSortScale>()
-        .copied()
+        .map(|scale| *scale)
         .unwrap_or_default()
         .0;
     let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
@@ -178,7 +178,7 @@ pub(crate) fn collect_sprites_into(
         if let Some(atlas) = atlas_handle.get() {
             return Some(atlas);
         }
-        let server = asset_server?;
+        let server = asset_server.as_ref()?;
         let canonical = server
             .get_handle::<crate::sprite_asset::TextureAtlas>(atlas_handle.id())
             .or_else(|| {
@@ -198,7 +198,7 @@ pub(crate) fn collect_sprites_into(
         if let Some(sprite) = sprite_handle.get() {
             return Some(sprite);
         }
-        let server = asset_server?;
+        let server = asset_server.as_ref()?;
         let canonical = server
             .get_handle::<crate::sprite_asset::Sprite>(sprite_handle.id())
             .or_else(|| {
@@ -236,13 +236,18 @@ pub(crate) fn collect_sprites_into(
         );
 
         for &entity in table.entities() {
-            let Some(renderer) = world.get_component_with_id(entity, renderer_tid).cloned() else {
+            let Some(renderer) = world
+                .get_component_with_id(entity, renderer_tid)
+                .map(|renderer| renderer.clone())
+            else {
                 continue;
             };
             if !renderer.is_visible() {
                 continue;
             }
-            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
+            let Some(transform) = world
+                .get_component_with_id(entity, transform_tid)
+                .map(|transform| *transform)
             else {
                 continue;
             };
@@ -262,7 +267,7 @@ pub(crate) fn collect_sprites_into(
             let parallax = if has_parallax {
                 world
                     .get_component_with_id(entity, parallax_tid)
-                    .copied()
+                    .map(|offset| *offset)
                     .unwrap_or(ParallaxOffset(Vec2::ZERO))
                     .0
             } else {
@@ -297,7 +302,7 @@ pub(crate) fn collect_sprites_into(
             } else if has_iso {
                 let iso = world
                     .get_resource::<IsometricProjection>()
-                    .copied()
+                    .map(|projection| *projection)
                     .unwrap_or_default();
                 Some(clamp_to_i16(
                     -iso.project(transform.position) * y_sort_scale,
@@ -393,9 +398,11 @@ pub(crate) fn collect_sprites_into(
         // Fall back to the side-table cache populated by
         // `upload_sprite_atlas_textures_system` so runtime-loaded atlases
         // resolve through the asset → Texture → GPU bridge.
-        let atlas_texture = atlas
-            .gpu_texture
-            .or_else(|| atlas_textures.and_then(|cache| cache.get(sprite.atlas.id())));
+        let atlas_texture = atlas.gpu_texture.or_else(|| {
+            atlas_textures
+                .as_ref()
+                .and_then(|cache| cache.get(sprite.atlas.id()))
+        });
         scratch.sprites_with_entity.push((
             c.entity,
             CollectedSprite {

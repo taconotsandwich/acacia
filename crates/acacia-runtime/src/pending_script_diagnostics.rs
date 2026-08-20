@@ -74,8 +74,7 @@ fn report_changed_diagnostic(world: &mut acacia_ecs::World, diagnostic: Option<S
 
     let already_reported = world
         .get_resource::<PendingScriptDiagnosticState>()
-        .and_then(|state| state.last_reported.as_deref())
-        == Some(diagnostic.as_str());
+        .is_some_and(|state| state.last_reported.as_deref() == Some(diagnostic.as_str()));
     if already_reported {
         return;
     }
@@ -126,7 +125,10 @@ pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result
             .get_entity_id(entity)
             .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
         for script_name in pending.scripts.keys() {
-            let reason = if owners.is_some_and(|owners| owners.contains_script(script_name)) {
+            let reason = if owners
+                .as_ref()
+                .is_some_and(|owners| owners.contains_script(script_name))
+            {
                 "its selected script host did not consume it"
             } else {
                 "no selected script host owns it"

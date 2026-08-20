@@ -27,7 +27,7 @@ pub fn register_graph_view_descriptor(registry: &mut NodeComponentRegistry) {
         };
         let interactive = world
             .get_component::<GraphViewUi>(entity)
-            .map(GraphViewUi::interactive)
+            .map(|ui| ui.interactive())
             .unwrap_or(true);
         let mut table = acacia_binary::Table::new();
         table.insert(

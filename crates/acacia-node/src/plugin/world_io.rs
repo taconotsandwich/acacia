@@ -26,7 +26,7 @@ pub fn save_world_node(
     let registry = world.resource::<NodeComponentRegistry>();
     save_node_with_root_policy(
         world,
-        registry,
+        &registry,
         node_id,
         name,
         entities,

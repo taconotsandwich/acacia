@@ -254,7 +254,7 @@ pub(crate) fn net_sync_server(world: &mut World) {
 
     let budgets = world
         .get_resource::<ReplicationBudgets>()
-        .copied()
+        .map(|budgets| *budgets)
         .unwrap_or_default();
     let max_message_frame_bytes = budgets
         .max_frame_bytes_per_message
@@ -389,7 +389,8 @@ pub(crate) fn net_sync_server(world: &mut World) {
             let is_spawn = identity_plan.is_spawn(*entity, network_id);
 
             let (baseline, pending_bytes) = {
-                let state = world.resource::<ReplicationAcks>().get(*conn).unwrap();
+                let acks = world.resource::<ReplicationAcks>();
+                let state = acks.get(*conn).unwrap();
                 (
                     state.baselines.get(&key).cloned(),
                     state.latest_pending_bytes(key).cloned(),

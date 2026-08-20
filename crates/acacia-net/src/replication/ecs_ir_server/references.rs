@@ -42,7 +42,7 @@ impl ServerReferenceIdentities {
                 .get(network_entity)
                 .expect("retained network entity has a local entity");
             if let Some(table) = world.get_component::<ScriptReferenceTable>(*local_entity) {
-                let removed = identities.reconcile_table(table);
+                let removed = identities.reconcile_table(&table);
                 self.total_assignments -= removed;
             } else {
                 let removed = identities.clear_owner();
@@ -207,32 +207,33 @@ pub(super) fn materialize_script_snapshot(
             .get_resource::<FieldMapResource>()
             .ok_or(EcsIrServerError::MissingResource("FieldMapResource"))?
             .reference_schema();
-        let empty_table;
-        let table = match world.get_component::<ScriptReferenceTable>(runtime.entity) {
-            Some(table) => table,
+        let mut identity_error = None;
+        let mut detach = |table: &ScriptReferenceTable| {
+            detach_script_reference_fields(
+                schema,
+                &reference_fields,
+                reference_schema.as_ref(),
+                table,
+                |source_id| match reference_identities.network_id_for(
+                    key.entity(),
+                    table.owner(),
+                    source_id,
+                ) {
+                    Ok(network_id) => Some(network_id),
+                    Err(error) => {
+                        identity_error = Some(error);
+                        None
+                    }
+                },
+            )
+        };
+        let result = match world.get_component::<ScriptReferenceTable>(runtime.entity) {
+            Some(table) => detach(&table),
             None => {
-                empty_table = ScriptReferenceTable::new(reference_schema.clone());
-                &empty_table
+                let empty_table = ScriptReferenceTable::new(reference_schema.clone());
+                detach(&empty_table)
             }
         };
-        let mut identity_error = None;
-        let result = detach_script_reference_fields(
-            schema,
-            &reference_fields,
-            reference_schema.as_ref(),
-            table,
-            |source_id| match reference_identities.network_id_for(
-                key.entity(),
-                table.owner(),
-                source_id,
-            ) {
-                Ok(network_id) => Some(network_id),
-                Err(error) => {
-                    identity_error = Some(error);
-                    None
-                }
-            },
-        );
         if let Some(error) = identity_error {
             return Err(error);
         }

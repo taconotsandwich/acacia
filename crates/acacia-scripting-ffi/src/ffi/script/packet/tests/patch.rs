@@ -47,11 +47,8 @@ fn stale_script_attachment_owner_is_rejected_by_fetch_patch_and_prepare() {
     let prepared = exchange(prepare_packet(stale_owner, 1, 526, 512));
     assert_eq!(prepared.header().status, PacketStatus::IdentityMismatch);
 
-    let replacement = fixture
-        .world
-        .resource::<ManagedScriptStore>()
-        .get(fixture.entity, ScriptTypeId(TYPE_A))
-        .unwrap();
+    let store = fixture.world.resource::<ManagedScriptStore>();
+    let replacement = store.get(fixture.entity, ScriptTypeId(TYPE_A)).unwrap();
     assert_eq!(replacement.attachment_identity(), replacement_identity);
     assert_eq!(replacement.fixed_fields(), replacement_fixed);
     assert_eq!(replacement.slot().gc_handle, 0xbeef);
@@ -184,6 +181,7 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
         .get(acacia_scripting_core::ReferenceId::new(reference_owner.reference_id).unwrap())
         .unwrap();
     assert_eq!(&entry.fixed()[..4], &42i32.to_le_bytes());
+    drop(table);
     assert_eq!(
         drain_mutations(&mut fixture.world).fields,
         vec![ScriptFieldMutation {
@@ -206,21 +204,19 @@ fn patch_script_and_reference_responses_are_exact_and_failures_are_atomic() {
     let limited = exchange(patch_limit_packet(fixture.owner_a, 545));
     assert_eq!(limited.header().status, PacketStatus::LimitExceeded);
     assert_eq!(fixture.fixed_a(), before_limit_fixed);
-    assert_eq!(
-        fixture
-            .world
-            .resource::<ManagedScriptStore>()
+    let after_limit_dynamic = {
+        let store = fixture.world.resource::<ManagedScriptStore>();
+        store
             .dynamic_fields(fixture.entity)
             .unwrap()
             .get(TYPE_A, "Label")
             .unwrap()
-            .bytes,
-        before_limit_dynamic
-    );
-    assert_eq!(
-        fixture.world.resource::<ScriptStorageEpoch>().get(),
-        before_limit_epoch
-    );
+            .bytes
+            .clone()
+    };
+    assert_eq!(after_limit_dynamic, before_limit_dynamic);
+    let after_limit_epoch = fixture.world.resource::<ScriptStorageEpoch>().get();
+    assert_eq!(after_limit_epoch, before_limit_epoch);
     assert!(drain_mutations(&mut fixture.world).is_empty());
 
     let mut values = 1i32.to_le_bytes().to_vec();

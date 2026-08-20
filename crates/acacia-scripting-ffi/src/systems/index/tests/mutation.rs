@@ -93,7 +93,12 @@ fn enable_remove_and_entity_lookup_are_incremental() {
     );
 
     assert_eq!(
-        index.handles_for_entity(&world, world.resource::<ManagedScriptStore>(), entity, true),
+        index.handles_for_entity(
+            &world,
+            &world.resource::<ManagedScriptStore>(),
+            entity,
+            true
+        ),
         Some(vec![30])
     );
     world
@@ -108,13 +113,18 @@ fn enable_remove_and_entity_lookup_are_incremental() {
         false,
     );
     assert_eq!(
-        index.handles_for_entity(&world, world.resource::<ManagedScriptStore>(), entity, true),
+        index.handles_for_entity(
+            &world,
+            &world.resource::<ManagedScriptStore>(),
+            entity,
+            true
+        ),
         Some(Vec::new())
     );
     assert_eq!(
         index.handles_for_entity(
             &world,
-            world.resource::<ManagedScriptStore>(),
+            &world.resource::<ManagedScriptStore>(),
             entity,
             false,
         ),
@@ -125,7 +135,7 @@ fn enable_remove_and_entity_lookup_are_incremental() {
     assert_eq!(
         index.handles_for_entity(
             &world,
-            world.resource::<ManagedScriptStore>(),
+            &world.resource::<ManagedScriptStore>(),
             entity,
             false,
         ),

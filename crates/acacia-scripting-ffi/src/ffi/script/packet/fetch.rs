@@ -184,8 +184,11 @@ fn collect_script(
     let script_type_id = ScriptTypeId(query.owner.concrete_type_id);
     let attached = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .is_some_and(|entry| entry.slot().gc_handle != 0);
+        .is_some_and(|store| {
+            store
+                .get(entity, script_type_id)
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        });
     if !attached {
         return Err(PacketFailure::new(
             PacketStatus::NotFound,
@@ -203,7 +206,11 @@ fn collect_script(
     let selected = selected_dynamic_fields(&blob, &field_ids, requested_ids, query.flags)?;
     let dynamic_component = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.dynamic_fields(entity));
+        .and_then(|store| {
+            store
+                .dynamic_fields(entity)
+                .map(|fields| fields.clone_script(blob.type_id))
+        });
     let mut dynamic = Vec::with_capacity(selected.len());
     let mut observed_versions = Vec::with_capacity(blob.dynamic_fields.len());
     for metadata in &blob.dynamic_fields {
@@ -214,12 +221,15 @@ fn collect_script(
             )
         })?;
         let source_version = dynamic_component
+            .as_ref()
             .and_then(|fields| fields.get(blob.type_id, &metadata.name))
             .map_or(0, |value| value.version);
         observed_versions.push((field_id, source_version));
     }
     for (field_id, metadata) in selected {
-        let value = dynamic_component.and_then(|fields| fields.get(blob.type_id, &metadata.name));
+        let value = dynamic_component
+            .as_ref()
+            .and_then(|fields| fields.get(blob.type_id, &metadata.name));
         let bytes = match value {
             Some(value) => value.bytes.clone(),
             None => {
@@ -270,7 +280,7 @@ fn collect_script(
 
     let graph_revision = world
         .get_component::<ScriptReferenceTable>(entity)
-        .map_or(1, ScriptReferenceTable::graph_revision);
+        .map_or(1, |table| table.graph_revision());
     let resolved = if query.flags & FETCH_FLAG_RESOLVE_REFERENCES != 0 {
         let payload = script_payload(world, entity, &blob, fixed.clone())?;
         resolve_references(
@@ -466,16 +476,19 @@ pub(super) fn copy_fixed(
 ) -> PacketResult<Vec<u8>> {
     let fields = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script storage is absent"))?
-        .fixed_fields();
+        .and_then(|store| {
+            store
+                .get(entity, script_type_id)
+                .map(|entry| entry.fixed_fields().to_vec())
+        })
+        .ok_or_else(|| PacketFailure::new(PacketStatus::NotFound, "script storage is absent"))?;
     if fields.len() != length {
         return Err(PacketFailure::new(
             PacketStatus::Internal,
             "script fixed storage length disagrees with metadata",
         ));
     }
-    Ok(fields.to_vec())
+    Ok(fields)
 }
 
 pub(super) fn script_payload(
@@ -486,10 +499,15 @@ pub(super) fn script_payload(
 ) -> PacketResult<ReferencePayload> {
     let fields = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.dynamic_fields(entity));
+        .and_then(|store| {
+            store
+                .dynamic_fields(entity)
+                .map(|fields| fields.clone_script(blob.type_id))
+        });
     let mut dynamic = BTreeMap::new();
     for metadata in &blob.dynamic_fields {
         let bytes = fields
+            .as_ref()
             .and_then(|values| values.get(blob.type_id, &metadata.name))
             .map(|value| value.bytes.clone())
             .or_else(|| {

@@ -212,7 +212,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     };
     let ppu = world
         .get_resource::<PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default()
         .0;
 
@@ -255,7 +255,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
-            let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
+            let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
             let tileset = tileset_handle.get()?;
             let atlas_id = tileset.atlas.id();
             if atlas_id == AssetId::NIL {
@@ -288,7 +288,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         };
         let tileset_asset = tilemap.tileset().id();
         let server = world.get_resource::<AssetServer>();
-        let tileset_handle = canonical_tileset_handle(server, tilemap.tileset());
+        let tileset_handle = canonical_tileset_handle(server.as_deref(), tilemap.tileset());
         let Some(tileset) = tileset_handle.get() else {
             continue;
         };
@@ -325,7 +325,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         let tile_uvs = prep_cache.tile_uvs(tile_uvs_key, &tileset, &atlas);
         let overhang = prep_cache.tile_overhang(tile_geom_key, tile_geom.as_ref(), tile_world_size);
         let range = tilemap_visible_range_with_overhang(
-            tilemap,
+            &tilemap,
             world_origin,
             tile_world_size,
             viewport,
@@ -341,7 +341,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         });
         let prepared_key = tilemap_prepared_cache_key(
             entity,
-            tilemap,
+            &tilemap,
             world_origin,
             range,
             atlas_index,
@@ -357,7 +357,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         }
         if let Some(mut collected) = prepare_tilemap_with_prepared_tables(
             TilemapPreparation {
-                tilemap,
+                tilemap: &tilemap,
                 tileset: &tileset,
                 atlas: &atlas,
                 atlas_index,

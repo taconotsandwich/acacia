@@ -3,8 +3,7 @@ use super::ViewportRenderer;
 impl ViewportRenderer {
     #[allow(dead_code)]
     pub fn ui_overlay_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize, usize) {
-        let canvas_refs = self.app.world.iter_all_instances::<acacia_ui::UICanvas>();
-        let counts = self.ui_canvas_debug_counts(&canvas_refs);
+        let counts = self.ui_canvas_debug_counts();
         let entries = self
             .app
             .world
@@ -19,8 +18,7 @@ impl ViewportRenderer {
     pub fn ui_screen_camera_debug_counts(
         &self,
     ) -> (usize, usize, usize, usize, usize, usize, usize) {
-        let canvas_refs = self.app.world.iter_all_instances::<acacia_ui::UICanvas>();
-        let counts = self.ui_canvas_debug_counts(&canvas_refs);
+        let counts = self.ui_canvas_debug_counts();
         let entries = self
             .app
             .world
@@ -33,8 +31,7 @@ impl ViewportRenderer {
 
     #[allow(dead_code)]
     pub fn ui_world_space_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize, usize) {
-        let canvas_refs = self.app.world.iter_all_instances::<acacia_ui::UICanvas>();
-        let counts = self.ui_canvas_debug_counts(&canvas_refs);
+        let counts = self.ui_canvas_debug_counts();
         let entries = self
             .app
             .world
@@ -45,24 +42,21 @@ impl ViewportRenderer {
         )
     }
 
-    fn ui_canvas_debug_counts(
-        &self,
-        canvas_refs: &[(acacia_core::Entity, &acacia_ui::UICanvas)],
-    ) -> (usize, usize, usize, usize, usize, usize) {
-        let canvases = canvas_refs.len();
-        let loaded_documents = canvas_refs
-            .iter()
-            .filter(|(_entity, canvas)| canvas.document.get().is_some())
-            .count();
-        let cached_documents = self
-            .app
+    fn ui_canvas_debug_counts(&self) -> (usize, usize, usize, usize, usize, usize) {
+        let assets = self.app.world.get_resource::<acacia_ui::UiDocumentAssets>();
+        let mut canvases = 0;
+        let mut loaded_documents = 0;
+        let mut cached_documents = 0;
+        self.app
             .world
-            .get_resource::<acacia_ui::UiDocumentAssets>()
-            .map_or(0, |assets| {
-                canvas_refs
-                    .iter()
-                    .filter(|(_entity, canvas)| assets.get(canvas.document.id()).is_some())
-                    .count()
+            .for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+                canvases += 1;
+                loaded_documents += usize::from(canvas.document.get().is_some());
+                cached_documents += usize::from(
+                    assets
+                        .as_ref()
+                        .is_some_and(|assets| assets.get(canvas.document.id()).is_some()),
+                );
             });
         let mounted = self
             .app

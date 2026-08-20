@@ -255,6 +255,7 @@ impl EcsIrClientReplication {
                 }
             }
         }
+        drop(mappings);
         let mut plans = Vec::with_capacity(peers.len());
         let mut reference_mapping_count = self.reference_mapping_count;
         let mut owned_script_count = self.owned_script_count;
@@ -414,7 +415,10 @@ fn run_once_in_dispatch_scope<T>(
     world: &mut World,
     operation: impl FnOnce(&mut World) -> Result<T, EcsIrClientApplyError>,
 ) -> Result<T, EcsIrClientApplyError> {
-    let Some(scope) = world.get_resource::<ScriptDispatchScope>().copied() else {
+    let Some(scope) = world
+        .get_resource::<ScriptDispatchScope>()
+        .map(|scope| *scope)
+    else {
         if has_managed_dispatch_callback(world) {
             return Err(EcsIrClientApplyError::MissingDispatchScope);
         }

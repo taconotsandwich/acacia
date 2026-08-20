@@ -79,7 +79,7 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
 
     let shadow_config = world
         .get_resource::<ShadowConfig>()
-        .cloned()
+        .map(|config| config.clone())
         .unwrap_or_default();
     let shaders = world
         .get_resource::<ShaderVariantCache>()
@@ -175,7 +175,7 @@ pub(super) fn apply_built_pipeline(world: &mut World, built: BuiltPipeline) -> S
     {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         rebuild_material_pipeline_resources(world, &target_settings);
     }

@@ -138,15 +138,19 @@ fn unacked_health_update_survives_unrelated_archetype_move() {
             &mut server,
             &mut client,
             |s, c| {
-                let baseline_acked = s
+                let connection = s
                     .world
                     .resource::<NetworkSession>()
                     .connections()
                     .first()
-                    .and_then(|conn| s.world.resource::<ReplicationAcks>().get(*conn))
-                    .is_some_and(|state| {
-                        state.baselines.contains_key(&(server_entity, health_type))
-                    });
+                    .copied();
+                let acks = s.world.resource::<ReplicationAcks>();
+                let baseline_acked =
+                    connection
+                        .and_then(|conn| acks.get(conn))
+                        .is_some_and(|state| {
+                            state.baselines.contains_key(&(server_entity, health_type))
+                        });
                 let client_has_health = mapped_client_entity(s, c, server_entity)
                     .and_then(|entity| c.world.get_component::<Health>(entity))
                     .is_some();

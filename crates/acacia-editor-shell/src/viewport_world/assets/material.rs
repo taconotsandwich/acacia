@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{Asset, AssetId, Entity, Resource};
+use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::World;
 use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
@@ -44,18 +44,13 @@ pub fn hydrate_material_assets(
             .is_some_and(|store| store.contains(MaterialId(id)))
     };
 
-    let pending: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<MeshRenderer3D>()
-        .iter()
-        .filter_map(|(entity, renderer)| {
-            let id = renderer.material.0;
-            if id == AssetId::NIL {
-                None
-            } else {
-                Some((*entity, id))
-            }
-        })
-        .collect();
+    let mut pending = Vec::new();
+    world.for_each_instance::<MeshRenderer3D>(|entity, renderer| {
+        let id = renderer.material.0;
+        if id != AssetId::NIL {
+            pending.push((entity, id));
+        }
+    });
 
     let mut loaded = 0;
     for (_entity, asset_id) in pending {
@@ -419,6 +414,7 @@ mod tests {
         let store = world.get_resource::<MaterialStore>().unwrap();
         assert!(!store.contains(MaterialId(imported_id)));
         assert!(store.contains(MaterialId(retained_id)));
+        drop(store);
         assert_eq!(clear_direct_hydrated_material_assets(&mut world), 0);
     }
 

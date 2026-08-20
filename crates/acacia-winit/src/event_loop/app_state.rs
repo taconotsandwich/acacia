@@ -64,7 +64,7 @@ impl AcaciaApp {
         self.app
             .world
             .get_resource::<PlayerConfig>()
-            .cloned()
+            .map(|config| config.clone())
             .unwrap_or_default()
     }
 
@@ -93,8 +93,7 @@ impl AcaciaApp {
         self.app
             .world
             .get_resource::<Windows>()
-            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID))
-            .map(|state| state.vsync)
+            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|state| state.vsync))
             .or_else(|| {
                 self.app
                     .world
@@ -108,8 +107,7 @@ impl AcaciaApp {
         self.app
             .world
             .get_resource::<Windows>()
-            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID))
-            .map(|state| state.minimized)
+            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID).map(|state| state.minimized))
             .or_else(|| {
                 self.app
                     .world
@@ -154,8 +152,7 @@ impl AcaciaApp {
         self.app
             .world
             .get_resource::<Windows>()
-            .and_then(|windows| windows.get(id))
-            .map(|state| state.text_input_enabled)
+            .and_then(|windows| windows.get(id).map(|state| state.text_input_enabled))
             .or_else(|| {
                 (id == PRIMARY_WINDOW_ID)
                     .then(|| self.app.world.get_resource::<WindowState>())
@@ -174,7 +171,7 @@ impl AcaciaApp {
                 .app
                 .world
                 .get_resource::<WindowState>()
-                .cloned()
+                .map(|state| state.clone())
                 .unwrap_or_default();
             self.app
                 .world

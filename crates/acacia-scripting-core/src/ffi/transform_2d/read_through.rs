@@ -39,7 +39,7 @@ fn entity_is_overlay_dirty_2d(entity: Entity) -> bool {
 fn overlaid_local_2d(world: &World, entity: Entity) -> LocalTransform2D {
     let mut local = world
         .get_component::<LocalTransform2D>(entity)
-        .copied()
+        .map(|value| *value)
         .unwrap_or_else(LocalTransform2D::identity);
     if let Some(pending) = crate::script_commands::overlay_get_2d(entity) {
         if let Some(p) = pending.position {
@@ -113,7 +113,7 @@ pub(super) fn overlaid_global_transform_2d(
     }
     // The read-through only overlays a *live* component; if the entity has no
     // GlobalTransform2D the caller reports ComponentNotFound, unchanged.
-    world.get_component::<GlobalTransform2D>(entity)?;
+    let _ = world.get_component::<GlobalTransform2D>(entity)?;
 
     // Walk up the (overlay-aware) ancestor chain, recording it bottom-to-top.
     // Track the index of the HIGHEST overlay-dirty entity; everything strictly
@@ -147,7 +147,7 @@ pub(super) fn overlaid_global_transform_2d(
     let base = match overlaid_parent_2d(world, chain[highest_dirty]) {
         Some(p) => world
             .get_component::<GlobalTransform2D>(p)
-            .copied()
+            .map(|value| *value)
             .unwrap_or_else(GlobalTransform2D::identity),
         None => GlobalTransform2D::identity(),
     };

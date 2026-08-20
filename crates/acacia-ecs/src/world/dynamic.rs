@@ -416,35 +416,31 @@ impl World {
         self.archetypes.active_ids().iter().flat_map(move |id| {
             let table = self.archetypes.get(*id);
             table
-                .get_owned_column(type_id)
-                .into_iter()
-                .flat_map(move |column| {
+                .entities()
+                .iter()
+                .enumerate()
+                .filter_map(move |(row, entity)| {
                     table
-                        .entities()
-                        .iter()
-                        .enumerate()
-                        .map(move |(row, entity)| (*entity, column.ptr_at(row)))
+                        .column_ptr_at(type_id, row)
+                        .map(|pointer| (*entity, pointer))
                 })
         })
     }
 
-    /// Iterate statically registered components through their typed column.
-    /// A dynamically registered component id panics inside `typed_slice_by_id`
-    /// rather than silently reinterpreting its bytes.
-    pub fn iter_component<T: Component>(&self) -> impl Iterator<Item = (Entity, &T)> + '_ {
-        self.archetypes.active_ids().iter().flat_map(move |id| {
-            let table = self.archetypes.get(*id);
-            table
-                .typed_slice::<T>()
-                .into_iter()
-                .flat_map(move |components| {
-                    table
-                        .entities()
-                        .iter()
-                        .enumerate()
-                        .map(move |(row, entity)| (*entity, &components[row]))
-                })
-        })
+    /// Visit every `(Entity, &T)` across all archetypes that contain a typed
+    /// column for `T`. Each archetype's column guard is held only while its
+    /// rows are visited. A dynamically registered component id panics inside
+    /// `typed_slice` rather than silently reinterpreting its bytes.
+    pub fn for_each_component<T: Component>(&self, mut f: impl FnMut(Entity, &T)) {
+        for &id in self.archetypes.active_ids() {
+            let table = self.archetypes.get(id);
+            let Some(values) = table.typed_slice::<T>() else {
+                continue;
+            };
+            for (entity, value) in table.entities().iter().copied().zip(values.iter()) {
+                f(entity, value);
+            }
+        }
     }
 
     /// Iterate all `(Entity, *mut u8)` pairs across every archetype that

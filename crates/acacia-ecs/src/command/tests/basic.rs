@@ -43,7 +43,7 @@ fn insert_component_via_commands() {
     }
     assert!(world.get::<Health>(e).is_none());
     queue.apply(&mut world);
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 42 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 42 }));
 }
 
 #[test]
@@ -82,12 +82,15 @@ fn bundle_spawn() {
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
     assert_eq!(
-        world.get::<Position>(entity),
+        world.get::<Position>(entity).as_deref(),
         Some(&Position {
             x: 1.0,
             y: 2.0,
             z: 3.0
         })
     );
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 50 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 50 })
+    );
 }

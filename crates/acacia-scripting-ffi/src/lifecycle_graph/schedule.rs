@@ -55,11 +55,11 @@ pub fn reconcile_managed_lifecycle_graph(app: &mut App) {
     let type_revision = app
         .world
         .get_resource::<ScriptTypeMap>()
-        .map_or(0, ScriptTypeMap::dispatch_revision);
+        .map_or(0, |types| types.dispatch_revision());
     let descriptor_revision = app
         .world
         .get_resource::<ManagedLifecycleRegistry>()
-        .map_or(0, ManagedLifecycleRegistry::revision);
+        .map_or(0, |registry| registry.revision());
     let mut state = app
         .world
         .remove_resource::<ManagedLifecycleGraphState>()
@@ -158,6 +158,7 @@ fn desired_nodes(world: &acacia_ecs::World) -> Vec<DesiredNode> {
                 continue;
             }
             let descriptor = descriptors
+                .as_deref()
                 .map_or_else(ManagedLifecycleDescriptor::world_exclusive, |registry| {
                     registry.descriptor_or_fallback(script_type_id, stage.callback_bit())
                 });

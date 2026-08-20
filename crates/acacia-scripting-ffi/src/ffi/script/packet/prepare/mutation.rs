@@ -280,7 +280,11 @@ fn script_dynamic_versions(
 ) -> PacketResult<Vec<(u32, u64)>> {
     let dynamic = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.dynamic_fields(entity));
+        .and_then(|store| {
+            store
+                .dynamic_fields(entity)
+                .map(|fields| fields.clone_script(blob.type_id))
+        });
     blob.dynamic_fields
         .iter()
         .map(|metadata| {
@@ -293,6 +297,7 @@ fn script_dynamic_versions(
             Ok((
                 field_id,
                 dynamic
+                    .as_ref()
                     .and_then(|fields| fields.get(blob.type_id, &metadata.name))
                     .map_or(0, |value| value.version),
             ))
@@ -326,8 +331,11 @@ fn stage_script_dynamic(
     } else {
         let mut fields = world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.dynamic_fields(entity))
-            .map(|fields| fields.clone_script(blob.type_id))
+            .and_then(|store| {
+                store
+                    .dynamic_fields(entity)
+                    .map(|fields| fields.clone_script(blob.type_id))
+            })
             .ok_or_else(|| {
                 PacketFailure::new(
                     PacketStatus::Internal,
@@ -349,15 +357,23 @@ fn stage_script_dynamic(
             })?;
             let changed =
                 previous.dynamic().get(&metadata.name) != next.dynamic().get(&metadata.name);
-            let version = staged
-                .as_ref()
-                .or_else(|| {
+            let version = staged.as_ref().map_or_else(
+                || {
                     world
                         .get_resource::<ManagedScriptStore>()
-                        .and_then(|store| store.dynamic_fields(entity))
-                })
-                .and_then(|fields| fields.get(blob.type_id, &metadata.name))
-                .map_or(0, |value| value.version);
+                        .map_or(0, |store| {
+                            store
+                                .dynamic_fields(entity)
+                                .and_then(|fields| fields.get(blob.type_id, &metadata.name))
+                                .map_or(0, |value| value.version)
+                        })
+                },
+                |fields| {
+                    fields
+                        .get(blob.type_id, &metadata.name)
+                        .map_or(0, |value| value.version)
+                },
+            );
             Ok((field_id, version, changed))
         })
         .collect::<PacketResult<Vec<_>>>()?;

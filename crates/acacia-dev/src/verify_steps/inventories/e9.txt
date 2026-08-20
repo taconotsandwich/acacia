@@ -422,6 +422,7 @@ resource::tests::insert_cloneable_remove_works
 resource::tests::missing_resource_returns_none
 resource::tests::multiple_resource_types_coexist
 resource::tests::remove_returns_value
+resource::tests::shared_read_guard_blocks_exclusive_borrow_while_live - should panic
 schedule::executor::tests::execution::nested_single_worker_pool_uses_deadlock_free_sequential_path
 schedule::executor::tests::execution::parallel_sequential_and_profiled_paths_have_identical_effects
 schedule::executor::tests::execution::schedule_thread_node_stays_on_caller_and_overlaps_compatible_worker
@@ -630,9 +631,9 @@ world::tests::instances::add_instance_by_id_rejects_a_typed_id
 world::tests::instances::add_instance_first_uses_base
 world::tests::instances::add_multiple_instances
 world::tests::instances::despawn_cleans_multi_instances
-world::tests::instances::get_instances_none_returns_empty
-world::tests::instances::get_instances_single_returns_one
-world::tests::instances::iter_all_instances_across_entities
+world::tests::instances::for_each_instance_across_entities
+world::tests::instances::for_each_instance_of_none_visits_nothing
+world::tests::instances::for_each_instance_of_single_visits_one
 world::tests::instances::multi_instance_on_add_hooks_fire
 world::tests::instances::multi_instance_on_remove_hooks_fire_on_despawn
 world::tests::instances::multi_instance_on_remove_hooks_fire_on_remove_instance

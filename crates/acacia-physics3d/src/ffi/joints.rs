@@ -46,7 +46,7 @@ pub unsafe extern "C" fn acacia_joint_get(entity: FfiEntity, out: *mut FfiJoint)
         }
         match world.get_component::<crate::Joint3D>(e) {
             Some(joint) => {
-                unsafe { *out = joint_to_ffi(joint) };
+                unsafe { *out = joint_to_ffi(&joint) };
                 StatusCode::Ok
             }
             None => {

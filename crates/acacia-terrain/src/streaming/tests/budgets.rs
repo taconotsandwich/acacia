@@ -192,6 +192,7 @@ fn loading_to_unloaded_drops_handle() {
     let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
     assert_eq!(tile.state, TileState::Loading);
     assert!(tile.tile_data.is_some(), "Loading tile must hold a handle");
+    drop(tile);
 
     // Tick 2: camera far past unload_distance -> Unloaded, handle dropped.
     terrain_streaming_system(&mut world, Vec3::new(10_000.0, 0.0, 10_000.0));
@@ -369,7 +370,7 @@ fn max_concurrent_loads_releases_slot_when_load_completes() {
     // on the next tick; that frees the load slot.
     let first_tile = world
         .get_component::<TerrainTile>(first_loading[0])
-        .cloned()
+        .map(|tile| tile.clone())
         .unwrap();
     if let Some(handle) = &first_tile.tile_data {
         handle.set_loaded(stub_tile_data(first_tile.coord));

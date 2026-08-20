@@ -266,24 +266,26 @@ fn hydrates_and_reloads_imported_animation_assets_without_a_catalog() {
         &HashSet::new(),
         |id| cache.borrow().get(&id).cloned(),
     );
-    let server = world.get_resource::<AssetServer>().unwrap();
-    assert!(server.get_handle::<AnimationClip3D>(clip_id).is_none());
-    assert_eq!(
-        server
-            .get_handle::<AnimationClip3D>(replacement_clip_id)
-            .unwrap()
-            .get()
-            .unwrap()
-            .duration,
-        4.0
-    );
-    assert_eq!(
-        world
-            .get_resource::<ImportedAnimationClipCache>()
-            .unwrap()
-            .ids,
-        HashSet::from([replacement_clip_id])
-    );
+    {
+        let server = world.get_resource::<AssetServer>().unwrap();
+        assert!(server.get_handle::<AnimationClip3D>(clip_id).is_none());
+        assert_eq!(
+            server
+                .get_handle::<AnimationClip3D>(replacement_clip_id)
+                .unwrap()
+                .get()
+                .unwrap()
+                .duration,
+            4.0
+        );
+        assert_eq!(
+            world
+                .get_resource::<ImportedAnimationClipCache>()
+                .unwrap()
+                .ids,
+            HashSet::from([replacement_clip_id])
+        );
+    }
 
     world
         .get_component_mut::<SkinningData>(mesh)

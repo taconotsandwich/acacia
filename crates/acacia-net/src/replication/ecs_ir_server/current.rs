@@ -117,7 +117,7 @@ pub(super) fn collect_current_scripts(
                 actual: attached.len(),
             });
         }
-        validate_live_required_script_storage(runtime_types, scripts, &attached)?;
+        validate_live_required_script_storage(&runtime_types, &scripts, &attached)?;
         attached
     };
 

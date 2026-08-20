@@ -157,7 +157,7 @@ pub unsafe extern "C" fn acacia_input_get_value_tagged(
     match with_world(|world| {
         let input = world.resource::<InputResource>();
         let value = input.intent_log.current_value(action_id, None);
-        let value = validated_action_value(input, action_id, value);
+        let value = validated_action_value(&input, action_id, value);
         unsafe { *out_value = action_value_to_ffi_control_value(&value) };
         StatusCode::Ok
     }) {
@@ -207,7 +207,7 @@ pub unsafe extern "C" fn acacia_input_get_value_custom(
             return StatusCode::ComponentNotFound;
         }
         if !custom_payload_matches_action(
-            input,
+            &input,
             action_id,
             value_type_id,
             value_schema_hash,

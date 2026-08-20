@@ -115,11 +115,11 @@ pub extern "C" fn acacia_tilemap_set_tile(
             set_last_error("entity has no Tilemap2D");
             return Err(StatusCode::ComponentNotFound);
         };
-        let (cx, cy) = checked_cell(tilemap, x, y)?;
+        let (cx, cy) = checked_cell(&tilemap, x, y)?;
         let tile = if tile_id == -1 {
             TileCell::EMPTY
         } else {
-            let tileset = loaded_tileset(world, tilemap)?;
+            let tileset = loaded_tileset(world, &tilemap)?;
             TileCell::new(checked_tile_id(&tileset, tile_id)?)
         };
         Ok((cx, cy, tile))

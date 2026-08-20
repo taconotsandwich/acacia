@@ -102,7 +102,7 @@ fn drain_window_commands_into_scratch(
 fn requested_exit_code(app: &App) -> Option<i32> {
     app.world
         .get_resource::<AppExit>()
-        .and_then(AppExit::exit_code)
+        .and_then(|exit| exit.exit_code())
 }
 
 struct AppOwner {

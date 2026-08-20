@@ -74,11 +74,11 @@ fn resolve_requirements_direct() {
     world.add_component(e, Camera { fov: 90.0 });
 
     assert_eq!(
-        world.get_component::<Camera>(e),
+        world.get_component::<Camera>(e).as_deref(),
         Some(&Camera { fov: 90.0 })
     );
     assert_eq!(
-        world.get_component::<Transform3D>(e),
+        world.get_component::<Transform3D>(e).as_deref(),
         Some(&Transform3D::default())
     );
 }
@@ -125,9 +125,12 @@ fn resolve_requirements_already_present() {
     // Now add Camera: Transform3D should NOT be overwritten.
     world.add_component(e, Camera { fov: 90.0 });
 
-    assert_eq!(world.get_component::<Transform3D>(e), Some(&custom_t));
     assert_eq!(
-        world.get_component::<Camera>(e),
+        world.get_component::<Transform3D>(e).as_deref(),
+        Some(&custom_t)
+    );
+    assert_eq!(
+        world.get_component::<Camera>(e).as_deref(),
         Some(&Camera { fov: 90.0 })
     );
 }
@@ -183,14 +186,14 @@ fn required_defaults_use_the_direct_requirement_edge() {
     let a_entity = world.spawn();
     world.add_component(a_entity, RequiresSharedA);
     assert_eq!(
-        world.get_component::<SharedRequired>(a_entity),
+        world.get_component::<SharedRequired>(a_entity).as_deref(),
         Some(&SharedRequired { value: 11 })
     );
 
     let b_entity = world.spawn();
     world.add_component(b_entity, RequiresSharedB);
     assert_eq!(
-        world.get_component::<SharedRequired>(b_entity),
+        world.get_component::<SharedRequired>(b_entity).as_deref(),
         Some(&SharedRequired { value: 22 })
     );
 }
@@ -318,7 +321,7 @@ fn add_component_by_id_resolves_requirements() {
         75.0
     );
     assert_eq!(
-        world.get_component::<Transform3D>(e),
+        world.get_component::<Transform3D>(e).as_deref(),
         Some(&Transform3D::default())
     );
 }

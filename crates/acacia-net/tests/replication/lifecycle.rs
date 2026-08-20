@@ -81,11 +81,8 @@ fn encode_full_cache_invalidates_on_entity_despawn() {
             .get(server_entity, health_type),
         0
     );
-    let ack_state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap();
+    let acks = server.world.resource::<ReplicationAcks>();
+    let ack_state = acks.get(connection).unwrap();
     assert!(!ack_state
         .baselines
         .contains_key(&(server_entity, health_type)));
@@ -155,11 +152,8 @@ fn removed_component_state_is_bounded_across_readd_churn() {
             0
         );
         {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             assert!(!state.baselines.contains_key(&(server_entity, health_type)));
             assert!(!state
                 .pending_records()
@@ -184,11 +178,8 @@ fn removed_component_state_is_bounded_across_readd_churn() {
                 let client_current = mapped_client_entity(s, c, server_entity)
                     .and_then(|entity| c.world.get_component::<Health>(entity))
                     .map(|health| health.current);
-                let state = s
-                    .world
-                    .resource::<ReplicationAcks>()
-                    .get(connection)
-                    .unwrap();
+                let acks = s.world.resource::<ReplicationAcks>();
+                let state = acks.get(connection).unwrap();
                 let acked = state.baselines.contains_key(&(server_entity, health_type));
                 let pending = state
                     .pending_records()
@@ -253,8 +244,10 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
             acknowledged
                 && mapped_client_entity(server, client, server_entity).is_some_and(|entity| {
                     client.world.get_component::<Health>(entity).is_some()
-                        && client.world.get_component::<SecondaryState>(entity)
-                            == Some(&SecondaryState { value: 7 })
+                        && client
+                            .world
+                            .get_component::<SecondaryState>(entity)
+                            .is_some_and(|state| *state == SecondaryState { value: 7 })
                 })
         },
         50,
@@ -271,8 +264,10 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                     .world
                     .get_component::<Health>(client_entity)
                     .is_none()
-                && client.world.get_component::<SecondaryState>(client_entity)
-                    == Some(&SecondaryState { value: 7 })
+                && client
+                    .world
+                    .get_component::<SecondaryState>(client_entity)
+                    .is_some_and(|state| *state == SecondaryState { value: 7 })
         },
         50,
     ));
@@ -294,8 +289,10 @@ fn removing_one_component_preserves_the_mapped_entity_and_other_state() {
                     .world
                     .get_component::<Health>(client_entity)
                     .is_some_and(|health| health.current == 25.0)
-                && client.world.get_component::<SecondaryState>(client_entity)
-                    == Some(&SecondaryState { value: 7 })
+                && client
+                    .world
+                    .get_component::<SecondaryState>(client_entity)
+                    .is_some_and(|state| *state == SecondaryState { value: 7 })
         },
         50,
     ));

@@ -127,7 +127,7 @@ mod tests {
         let collider = world
             .get_component::<Collider2D>(kids[0])
             .expect("collider on child");
-        match collider {
+        match &*collider {
             Collider2D::Box { half_extents } => {
                 // tile_size 16 / ppu 100 = 0.16 per tile; 10 tiles → half = 5 tiles.
                 assert!((half_extents.x - 5.0 * 0.16).abs() < 1e-5);
@@ -194,7 +194,7 @@ mod tests {
         assert_eq!(kids.len(), 2, "two polygon children, no merge");
         for child in kids {
             let collider = world.get_component::<Collider2D>(child).unwrap();
-            match collider {
+            match &*collider {
                 Collider2D::Polygon { vertices } => {
                     assert_eq!(vertices.len(), 3);
                     // Vertices scaled by 1/ppu = 1/100 → first vertex at (0, 0)
@@ -227,8 +227,8 @@ mod tests {
         generate_tilemap_colliders_system(&mut world);
 
         let child = collider_children(&world, e).pop().expect("polygon child");
-        let Collider2D::Polygon { vertices } = world.get_component::<Collider2D>(child).unwrap()
-        else {
+        let collider = world.get_component::<Collider2D>(child).unwrap();
+        let Collider2D::Polygon { vertices } = &*collider else {
             panic!("expected transformed polygon");
         };
         let expected = [
@@ -287,7 +287,7 @@ mod tests {
             .unwrap()
             .position;
         assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
-        match world.get_component::<Collider2D>(kids[0]).unwrap() {
+        match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
             Collider2D::Polygon { vertices } => {
                 assert_eq!(vertices.len(), 4);
                 // The cell diamond, CCW: top, left, bottom, right.
@@ -297,7 +297,7 @@ mod tests {
                 assert_vec2_eq(vertices[3], Vec2::new(0.08, 0.0), "right corner");
             }
             other => panic!("expected Polygon for iso Full cell, got {other:?}"),
-        }
+        };
     }
 
     #[test]
@@ -326,7 +326,7 @@ mod tests {
             .position;
         // Centroid = iso image of the grid-rect centre (0.5, 0.5).
         assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
-        match world.get_component::<Collider2D>(kids[0]).unwrap() {
+        match &*world.get_component::<Collider2D>(kids[0]).unwrap() {
             Collider2D::Polygon { vertices } => {
                 assert_eq!(vertices.len(), 4);
                 // A 2x2 grid block maps to a double-size diamond.
@@ -336,7 +336,7 @@ mod tests {
                 assert_vec2_eq(vertices[3], Vec2::new(0.16, 0.0), "grid +x corner");
             }
             other => panic!("expected Polygon for merged iso block, got {other:?}"),
-        }
+        };
     }
 
     #[test]
@@ -384,7 +384,7 @@ mod tests {
         generate_tilemap_colliders_system(&mut world);
         let kids = collider_children(&world, e);
         assert!(matches!(
-            world.get_component::<Collider2D>(kids[0]).unwrap(),
+            &*world.get_component::<Collider2D>(kids[0]).unwrap(),
             Collider2D::Box { .. }
         ));
 
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(kids.len(), 1);
         assert!(
             matches!(
-                world.get_component::<Collider2D>(kids[0]).unwrap(),
+                &*world.get_component::<Collider2D>(kids[0]).unwrap(),
                 Collider2D::Polygon { .. }
             ),
             "projection flip must regenerate the collider set"
@@ -434,7 +434,7 @@ mod tests {
         let mut boxes = 0;
         let mut polys = 0;
         for child in kids {
-            match world.get_component::<Collider2D>(child).unwrap() {
+            match &*world.get_component::<Collider2D>(child).unwrap() {
                 Collider2D::Box { .. } => boxes += 1,
                 Collider2D::Polygon { .. } => polys += 1,
                 other => panic!("unexpected collider {other:?}"),

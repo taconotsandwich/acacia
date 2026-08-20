@@ -28,21 +28,23 @@ pub unsafe extern "C" fn acacia_entity_get_name(
         } else {
             None
         };
-        let name_str = match pending.as_deref() {
-            Some(name) => name,
-            None => match world.get_component::<acacia_ecs::tags::Name>(e) {
-                Some(name) => name.0.as_str(),
-                None => return 0,
-            },
+        let write_name = |name: &str| {
+            let bytes = name.as_bytes();
+            if out_buf.is_null() || (buf_len as usize) < bytes.len() {
+                return -(bytes.len() as i32);
+            }
+            unsafe {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
+            }
+            bytes.len() as i32
         };
-        let bytes = name_str.as_bytes();
-        if out_buf.is_null() || (buf_len as usize) < bytes.len() {
-            return -(bytes.len() as i32);
+        match pending.as_deref() {
+            Some(name) => write_name(name),
+            None => match world.get_component::<acacia_ecs::tags::Name>(e) {
+                Some(name) => write_name(&name.0),
+                None => 0,
+            },
         }
-        unsafe {
-            std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len());
-        }
-        bytes.len() as i32
     })
     .unwrap_or(0)
 }

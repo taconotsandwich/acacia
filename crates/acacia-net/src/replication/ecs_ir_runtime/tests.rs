@@ -42,6 +42,7 @@ fn empty_metadata_app(role: ReplicationBridgeRole) -> App {
     let bridge = app.world.resource::<ReplicationBridgeSession>();
     bridge.transition(role, 1).unwrap();
     bridge.connect_peer(ConnectionId(7)).unwrap();
+    drop(bridge);
     app
 }
 
@@ -112,6 +113,7 @@ fn protocol_reset_releases_only_the_authoritative_ecs_ir_registry_domain() {
     assert_eq!(registry.id_for(entity), Some(stable_id));
     assert!(registry.domain_contains(NetworkEntityRegistryDomain::Components, entity));
     assert!(!registry.domain_contains(NetworkEntityRegistryDomain::EcsIr, entity));
+    drop(registry);
     resources.restore(&mut app.world);
 }
 
@@ -149,6 +151,7 @@ fn host_excludes_the_local_zero_peer_from_runtime_state() {
     let bridge = app.world.resource::<ReplicationBridgeSession>();
     bridge.transition(ReplicationBridgeRole::Host, 1).unwrap();
     bridge.connect_peer(ConnectionId(0)).unwrap();
+    drop(bridge);
 
     ecs_ir_apply(&mut app.world);
 
@@ -173,6 +176,7 @@ fn server_handshake_becomes_ready_only_after_the_exact_acceptance() {
     let acceptance = ScriptSchemaAccept::new(offer.generation(), offer.digest());
     let payload = encode_ecs_ir_message(&EcsIrMessage::SchemaAccept(acceptance)).unwrap();
     bridge.push_inbound(ConnectionId(7), &payload).unwrap();
+    drop(bridge);
 
     ecs_ir_apply(&mut app.world);
 
@@ -190,6 +194,7 @@ fn wrong_role_message_requests_terminal_disconnect() {
     let ack = EcsIrAck::new(std::num::NonZeroU64::MIN);
     let payload = encode_ecs_ir_message(&EcsIrMessage::Ack(ack)).unwrap();
     bridge.push_inbound(ConnectionId(7), &payload).unwrap();
+    drop(bridge);
 
     ecs_ir_apply(&mut app.world);
 
@@ -208,18 +213,22 @@ fn wrong_role_message_requests_terminal_disconnect() {
 #[test]
 fn schema_offer_global_backpressure_retries_without_disconnect() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Server);
-    let bridge = app.world.resource::<ReplicationBridgeSession>();
-    saturate_global_outbound(bridge);
+    {
+        let bridge = app.world.resource::<ReplicationBridgeSession>();
+        saturate_global_outbound(&bridge);
+    }
 
     ecs_ir_apply(&mut app.world);
 
-    let runtime = app.world.resource::<EcsIrRuntimeState>();
-    assert!(!runtime.offers_sent.contains(&ConnectionId(7)));
-    let bridge = app.world.resource::<ReplicationBridgeSession>();
-    assert!(bridge.lease_disconnect_request().unwrap().is_none());
-    let mut payload = [0_u8; 1];
-    let lease = bridge.lease_outbound_into(&mut payload).unwrap().unwrap();
-    bridge.complete_outbound(lease.id, true).unwrap();
+    {
+        let runtime = app.world.resource::<EcsIrRuntimeState>();
+        assert!(!runtime.offers_sent.contains(&ConnectionId(7)));
+        let bridge = app.world.resource::<ReplicationBridgeSession>();
+        assert!(bridge.lease_disconnect_request().unwrap().is_none());
+        let mut payload = [0_u8; 1];
+        let lease = bridge.lease_outbound_into(&mut payload).unwrap().unwrap();
+        bridge.complete_outbound(lease.id, true).unwrap();
+    }
 
     ecs_ir_apply(&mut app.world);
 
@@ -240,6 +249,7 @@ fn schema_offer_peer_backpressure_disconnects_only_the_offender() {
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
         bridge.enqueue_outbound(offender, vec![0]).unwrap();
     }
+    drop(bridge);
 
     ecs_ir_apply(&mut app.world);
 
@@ -262,7 +272,8 @@ fn schema_offer_peer_backpressure_disconnects_only_the_offender() {
 fn schema_accept_global_backpressure_is_bounded_and_retried() {
     let mut app = empty_metadata_app(ReplicationBridgeRole::Client);
     let bridge = app.world.resource::<ReplicationBridgeSession>();
-    saturate_global_outbound(bridge);
+    saturate_global_outbound(&bridge);
+    drop(bridge);
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.session = Some(SessionIdentity {
         role: ReplicationBridgeRole::Client,
@@ -468,6 +479,7 @@ fn pending_reply_peer_backpressure_disconnects_only_the_offender() {
     for _ in 0..MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER {
         bridge.enqueue_outbound(blocked, vec![0]).unwrap();
     }
+    drop(bridge);
 
     let mut resources = RuntimeResources::take(&mut app.world).unwrap();
     resources.runtime.session = Some(SessionIdentity {

@@ -162,8 +162,9 @@ pub(super) fn collect_script_tables(
                 if scripts.contains_key(script_name) {
                     continue;
                 }
-                let Some(entry) =
-                    field_map.and_then(|field_map| field_map.get_by_name(script_name))
+                let Some(entry) = field_map
+                    .as_ref()
+                    .and_then(|field_map| field_map.get_by_name(script_name))
                 else {
                     return Err(pending_script_storage_error(
                         node_id,
@@ -210,40 +211,40 @@ pub(super) fn collect_script_tables(
                             .to_string(),
                     ));
                 }
-                if let Some(dynamic) = world
-                    .get_resource::<ManagedScriptStore>()
-                    .and_then(|store| store.dynamic_fields(entity))
-                {
-                    if let Some((unknown, _)) =
-                        dynamic.iter_script(entry.type_id).find(|(name, _)| {
-                            !entry.dynamic_fields.iter().any(|field| field.name == *name)
-                        })
-                    {
-                        return Err(pending_script_storage_error(
-                            node_id,
-                            script_name,
-                            strict_reference_graph,
-                            format!(
-                                "stored dynamic field {unknown:?} has no authoritative field-map layout"
-                            ),
-                        ));
-                    }
-                    for field in &entry.dynamic_fields {
-                        let Some(value) = dynamic.get(entry.type_id, &field.name) else {
-                            continue;
-                        };
-                        let value = dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
-                            pending_script_storage_error(
+                if let Some(store) = world.get_resource::<ManagedScriptStore>() {
+                    if let Some(dynamic) = store.dynamic_fields(entity) {
+                        if let Some((unknown, _)) =
+                            dynamic.iter_script(entry.type_id).find(|(name, _)| {
+                                !entry.dynamic_fields.iter().any(|field| field.name == *name)
+                            })
+                        {
+                            return Err(pending_script_storage_error(
                                 node_id,
                                 script_name,
                                 strict_reference_graph,
                                 format!(
-                                    "stored dynamic field {:?} does not match its authoritative layout",
-                                    field.name
+                                    "stored dynamic field {unknown:?} has no authoritative field-map layout"
                                 ),
-                            )
-                        })?;
-                        fields.insert(field.name.clone(), value);
+                            ));
+                        }
+                        for field in &entry.dynamic_fields {
+                            let Some(value) = dynamic.get(entry.type_id, &field.name) else {
+                                continue;
+                            };
+                            let value =
+                                dynamic_binary_to_value(&value.bytes, field).ok_or_else(|| {
+                                    pending_script_storage_error(
+                                        node_id,
+                                        script_name,
+                                        strict_reference_graph,
+                                        format!(
+                                            "stored dynamic field {:?} does not match its authoritative layout",
+                                            field.name
+                                        ),
+                                    )
+                                })?;
+                            fields.insert(field.name.clone(), value);
+                        }
                     }
                 }
                 set_script_table_enabled(&mut fields, pending_enabled);
@@ -267,7 +268,9 @@ pub(super) fn collect_script_tables(
                     .as_table()
                     .map(crate::file::script_table_enabled)
                     .unwrap_or(true);
-            let entry = field_map.and_then(|field_map| field_map.get_by_name(script_name));
+            let entry = field_map
+                .as_ref()
+                .and_then(|field_map| field_map.get_by_name(script_name));
             if let (Some(entry), Some(table)) = (entry, value.as_table()) {
                 let normalized =
                     canonicalize_authored_script_table(table, entry).map_err(|message| {

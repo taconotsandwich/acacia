@@ -66,7 +66,7 @@ impl RenderFeature for LineRenderFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let target = self.target.clone();
         let color_format = line_color_format(world, &target);
@@ -91,7 +91,7 @@ impl RenderFeature for LineRenderFeature {
 pub(crate) fn ensure_line_render_feature(world: &mut World) {
     let target = world
         .get_resource::<LineRenderTarget>()
-        .cloned()
+        .map(|target| target.clone())
         .unwrap_or_default();
     let Some(pipeline) = world.get_resource_mut::<RenderPipeline>() else {
         return;

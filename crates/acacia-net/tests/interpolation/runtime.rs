@@ -118,6 +118,7 @@ fn end_to_end_position_smoothes_over_3_ticks() {
     // the +x axis (the waypoints are monotone). We collect the x
     // values across a few ticks and check the trend.
     let mut xs = vec![pos_before.xyz[0]];
+    drop(pos_before);
     for _ in 0..10 {
         client.update();
         server.update();
@@ -218,13 +219,13 @@ fn standalone_interpolation_replaces_unacknowledged_pending_history() {
 
     assert!(newest_tick > tick_after_cap);
     let connection = server.world.resource::<NetworkSession>().connections()[0];
-    let state = server
+    let acks = server
         .world
-        .resource::<acacia_net::replication::ReplicationAcks>()
-        .get(connection)
-        .unwrap();
+        .resource::<acacia_net::replication::ReplicationAcks>();
+    let state = acks.get(connection).unwrap();
     assert!(state.baselines.is_empty());
     assert_eq!(state.pending_records().len(), 1);
+    drop(acks);
 
     server.update();
     client.update();

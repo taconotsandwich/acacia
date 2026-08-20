@@ -360,7 +360,7 @@ fn serde_descriptor<T: 'static + NodeRegistrationComponent>(
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             world
                 .get_component::<T>(entity)
-                .map(acacia_binary::to_value)
+                .map(|component| acacia_binary::to_value(&*component))
                 .transpose()
                 .map_err(|error| NodeError::ComponentSerialize {
                     component: std::any::type_name::<T>().to_string(),
@@ -388,7 +388,7 @@ fn serde_default_descriptor<T: 'static + NodeRegistrationComponent + Default>(
         let serialize_fn: SerializeFn = Arc::new(|world, entity| {
             world
                 .get_component::<T>(entity)
-                .map(acacia_binary::to_value)
+                .map(|component| acacia_binary::to_value(&*component))
                 .transpose()
                 .map_err(|error| NodeError::ComponentSerialize {
                     component: std::any::type_name::<T>().to_string(),

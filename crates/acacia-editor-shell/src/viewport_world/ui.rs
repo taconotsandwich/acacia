@@ -20,18 +20,13 @@ pub fn hydrate_ui_document_assets(
     world: &mut World,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
-    let pending: HashSet<AssetId> = world
-        .iter_all_instances::<acacia_ui::UICanvas>()
-        .iter()
-        .filter_map(|(_entity, canvas)| {
-            let id = canvas.document.id();
-            if id == AssetId::NIL {
-                None
-            } else {
-                Some(id)
-            }
-        })
-        .collect();
+    let mut pending = HashSet::new();
+    world.for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+        let id = canvas.document.id();
+        if id != AssetId::NIL {
+            pending.insert(id);
+        }
+    });
 
     if pending.is_empty() {
         return 0;
@@ -48,16 +43,18 @@ pub fn hydrate_ui_document_assets(
             Ok(document) => document,
             Err(_) => continue,
         };
-        let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
-            continue;
-        };
-        assets.insert(asset_id, document.clone());
-        let handles: Vec<_> = world
-            .iter_all_instances::<acacia_ui::UICanvas>()
-            .iter()
-            .filter(|(_entity, canvas)| canvas.document.id() == asset_id)
-            .map(|(_entity, canvas)| canvas.document.clone())
-            .collect();
+        {
+            let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
+                continue;
+            };
+            assets.insert(asset_id, document.clone());
+        }
+        let mut handles = Vec::new();
+        world.for_each_instance::<acacia_ui::UICanvas>(|_, canvas| {
+            if canvas.document.id() == asset_id {
+                handles.push(canvas.document.clone());
+            }
+        });
         for handle in handles {
             match handle.state() {
                 HandleState::Loaded => {

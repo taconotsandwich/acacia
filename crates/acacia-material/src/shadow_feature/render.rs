@@ -30,7 +30,7 @@ impl RenderFeature for ShadowFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let config = world
             .get_resource::<ShadowConfig>()
-            .cloned()
+            .map(|config| config.clone())
             .unwrap_or_default();
         let atlas_size = config.atlas_size.max(1);
 
@@ -41,7 +41,7 @@ impl RenderFeature for ShadowFeature {
         // the lit sampling path agree.
         let multiview_view_count = world
             .get_resource::<MultiviewSupport>()
-            .copied()
+            .map(|support| *support)
             .unwrap_or_default()
             .0;
         let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
@@ -128,7 +128,7 @@ impl RenderFeature for ShadowFeature {
                     let Some(cascade_pipeline) = shadow_pipeline.cascade_pipeline.as_ref() else {
                         return;
                     };
-                    if shadow_state.cascades.is_empty() || draw_lists_empty(draw_lists) {
+                    if shadow_state.cascades.is_empty() || draw_lists_empty(&draw_lists) {
                         return;
                     }
 
@@ -160,7 +160,7 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, cascade_resolution, cascade_resolution);
                     pass.set_bind_group(0, &cascade_vp_bg, &[]);
                     // One draw per caster, broadcast across all cascade layers.
-                    draw_shadow_casters(pass, draw_lists, res, indirect_args);
+                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
                 });
             });
         }
@@ -195,7 +195,7 @@ impl RenderFeature for ShadowFeature {
                     let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
                         return;
                     };
-                    if draw_lists_empty(draw_lists) {
+                    if draw_lists_empty(&draw_lists) {
                         return;
                     }
 
@@ -239,7 +239,7 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                     pass.set_bind_group(0, &cube_vp_bg, &[]);
                     // One draw per caster, broadcast across the light's six faces.
-                    draw_shadow_casters(pass, draw_lists, res, indirect_args);
+                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
                 });
             });
         }
@@ -274,7 +274,7 @@ impl RenderFeature for ShadowFeature {
                     let Some(spot_pipeline) = shadow_pipeline.spot_pipeline.as_ref() else {
                         return;
                     };
-                    if draw_lists_empty(draw_lists) {
+                    if draw_lists_empty(&draw_lists) {
                         return;
                     }
 
@@ -318,7 +318,7 @@ impl RenderFeature for ShadowFeature {
                     pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                     pass.set_bind_group(0, &spot_vp_bg, &[]);
                     // One draw per caster, broadcast across the window's spot layers.
-                    draw_shadow_casters(pass, draw_lists, res, indirect_args);
+                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
                 });
             });
         }
@@ -370,7 +370,7 @@ impl RenderFeature for ShadowFeature {
                         });
 
                 if (cascade_tiles.is_empty() && local_tiles.clone().next().is_none())
-                    || draw_lists_empty(draw_lists)
+                    || draw_lists_empty(&draw_lists)
                 {
                     return;
                 }
@@ -419,7 +419,7 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
-                    draw_shadow_casters(pass, draw_lists, res, indirect_args);
+                    draw_shadow_casters(pass, &draw_lists, res, indirect_args);
                 }
             });
         });

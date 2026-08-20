@@ -289,7 +289,7 @@ impl World {
     }
 
     /// Get a shared reference to a component on an entity.
-    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<&T> {
+    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<Borrow<'_, T>> {
         if !self.is_alive(entity) {
             return None;
         }
@@ -303,7 +303,7 @@ impl World {
         &self,
         entity: Entity,
         type_id: TypedComponentTypeId<T>,
-    ) -> Option<&T> {
+    ) -> Option<Borrow<'_, T>> {
         self.get_component_by_id(entity, type_id.raw())
     }
 
@@ -311,10 +311,11 @@ impl World {
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
-    ) -> Option<&T> {
+    ) -> Option<Borrow<'_, T>> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let table = self.archetypes.get(archetype_id);
-        table.typed_slice_by_id::<T>(type_id)?.get(row)
+        let column = table.typed_slice_by_id::<T>(type_id)?;
+        (row < column.len()).then(|| Borrow::map(column, |values| &values[row]))
     }
 
     /// Get an exclusive reference to a component on an entity.

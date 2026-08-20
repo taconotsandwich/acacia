@@ -49,7 +49,7 @@ pub unsafe extern "C" fn acacia_capsule_collider_2d_get(
             set_last_error("collider is not a Capsule");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Capsule {
                 half_height,
                 radius,
@@ -251,7 +251,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertex_count(
             set_last_error("collider is not a Polygon");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Polygon { vertices }) => {
                 unsafe { *out_count = vertices.len() as i32 };
                 StatusCode::Ok
@@ -316,7 +316,7 @@ pub unsafe extern "C" fn acacia_polygon_collider_2d_get_vertices(
             }
             return count;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Polygon { vertices }) => {
                 let count = vertices.len().min(cap);
                 for (i, v) in vertices.iter().take(count).enumerate() {
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn acacia_edge_collider_2d_get(
             set_last_error("collider is not an Edge");
             return StatusCode::ComponentNotFound;
         }
-        match world.get_component::<Collider2D>(e) {
+        match world.get_component::<Collider2D>(e).as_deref() {
             Some(Collider2D::Edge { a, b }) => {
                 unsafe {
                     *out = FfiEdgeCollider2D {

@@ -113,7 +113,7 @@ fn three_level_chain_propagation_matches_composed_affines() {
 
     let child_global = world
         .get_component::<GlobalTransform2D>(child)
-        .copied()
+        .map(|value| *value)
         .expect("Child should have GlobalTransform2D");
 
     // Manually compose the affines and compare.
@@ -159,7 +159,7 @@ fn non_uniform_scale_chain_is_lossy_but_finite() {
 
     let child_global = world
         .get_component::<GlobalTransform2D>(child)
-        .copied()
+        .map(|value| *value)
         .expect("Child should have GlobalTransform2D");
 
     // The translation should still be reasonable (within a few units of the
@@ -186,7 +186,7 @@ fn single_root_propagation_is_identity_through_chain() {
     world.propagate_transforms_2d();
     let g = world
         .get_component::<GlobalTransform2D>(e)
-        .copied()
+        .map(|value| *value)
         .unwrap();
     assert!(vec2_approx_eq(g.position, Vec2::new(5.5, -2.0), 1e-4));
     assert!(approx_eq(g.rotation, 0.75, 1e-4));

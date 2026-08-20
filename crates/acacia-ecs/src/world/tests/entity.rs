@@ -108,7 +108,7 @@ fn add_and_get_component() {
         z: 3.0,
     };
     world.add_component(e, pos);
-    assert_eq!(world.get_component::<Position>(e), Some(&pos));
+    assert_eq!(world.get_component::<Position>(e).as_deref(), Some(&pos));
 }
 
 #[test]
@@ -165,7 +165,7 @@ fn remove_component_moves_archetype() {
     assert!(removed);
     assert!(world.get_component::<Position>(e).is_none());
     assert_eq!(
-        world.get_component::<Velocity>(e),
+        world.get_component::<Velocity>(e).as_deref(),
         Some(&Velocity {
             x: 4.0,
             y: 5.0,
@@ -184,7 +184,10 @@ fn get_component_mut_modifies() {
         h.hp = 50;
     }
 
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 50 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 50 })
+    );
 }
 
 #[test]
@@ -239,7 +242,7 @@ fn multiple_entities_same_archetype() {
     );
 
     assert_eq!(
-        world.get_component::<Position>(e0),
+        world.get_component::<Position>(e0).as_deref(),
         Some(&Position {
             x: 1.0,
             y: 0.0,
@@ -247,7 +250,7 @@ fn multiple_entities_same_archetype() {
         })
     );
     assert_eq!(
-        world.get_component::<Position>(e1),
+        world.get_component::<Position>(e1).as_deref(),
         Some(&Position {
             x: 2.0,
             y: 0.0,
@@ -255,7 +258,7 @@ fn multiple_entities_same_archetype() {
         })
     );
     assert_eq!(
-        world.get_component::<Position>(e2),
+        world.get_component::<Position>(e2).as_deref(),
         Some(&Position {
             x: 3.0,
             y: 0.0,
@@ -302,7 +305,10 @@ fn overwrite_existing_component() {
     let e = world.spawn();
     world.add_component(e, Health { hp: 100 });
     world.add_component(e, Health { hp: 42 });
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 42 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 42 })
+    );
 }
 
 #[test]
@@ -346,10 +352,16 @@ fn reserved_entity_can_receive_component_before_flush() {
     world.add_component(e, Health { hp: 7 });
 
     assert!(world.is_alive(e));
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 7 })
+    );
 
     world.flush_reserved_entity(e);
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 7 })
+    );
 }
 
 #[test]

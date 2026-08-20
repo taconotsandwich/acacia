@@ -218,7 +218,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
         let server = world.resource::<AssetServer>();
         for child in &children {
             let tile = world.get_component::<TerrainTile>(*child).unwrap();
-            wait_for_loaded(tile.tile_data.as_ref().unwrap(), server);
+            wait_for_loaded(tile.tile_data.as_ref().unwrap(), &server);
         }
     }
 
@@ -311,6 +311,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         tile.tile_data.as_ref().unwrap().state(),
         HandleState::Failed
     );
+    drop(tile);
 
     terrain_streaming_system(&mut world, Vec3::ZERO);
     let tile = world.get_component::<TerrainTile>(child).unwrap();

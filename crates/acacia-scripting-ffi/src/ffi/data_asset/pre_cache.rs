@@ -31,24 +31,28 @@ pub fn pre_cache_acaciadata(
     world: &mut acacia_ecs::World,
     label: Option<&str>,
 ) -> Result<usize, String> {
-    let server = world
-        .get_resource::<acacia_loader::AssetServer>()
-        .ok_or_else(|| "pre_cache_acaciadata requires AssetServer".to_string())?;
     // The store is created lazily by the first `RegisterDataType` call, so its
     // absence means the project registered zero managed data-asset types -- not
     // that registration has yet to run: every caller runs managed initialization
     // as a hard gate ahead of this pass. An absent store therefore filters like
     // an empty one, leaving every catalog entry native-only.
-    let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
-    let ids: Vec<acacia_core::AssetId> = server.entry_ids_matching(|entry| {
-        is_acaciadata_entry(entry)
-            && managed_types
-                .is_some_and(|types| types.registered_type_id(&entry.type_name).is_some())
-            && match label {
-                Some(selected) => entry.labels.iter().any(|entry| entry == selected),
-                None => true,
-            }
-    });
+    let ids: Vec<acacia_core::AssetId> = {
+        let server = world
+            .get_resource::<acacia_loader::AssetServer>()
+            .ok_or_else(|| "pre_cache_acaciadata requires AssetServer".to_string())?;
+        let managed_types =
+            world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
+        server.entry_ids_matching(|entry| {
+            is_acaciadata_entry(entry)
+                && managed_types
+                    .as_deref()
+                    .is_some_and(|types| types.registered_type_id(&entry.type_name).is_some())
+                && match label {
+                    Some(selected) => entry.labels.iter().any(|entry| entry == selected),
+                    None => true,
+                }
+        })
+    };
 
     if ids.is_empty() {
         return Ok(0);
@@ -131,37 +135,42 @@ pub fn pre_cache_project_settings(
         return Ok(0);
     }
 
-    let settings_registry = world
-        .get_resource::<acacia_app::SettingsRegistry>()
-        .ok_or_else(|| "pre_cache_project_settings requires SettingsRegistry".to_string())?;
-    let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
-    let mut managed_files = Vec::new();
-    for file in files {
-        let descriptor = settings_registry.get(&file.key).ok_or_else(|| {
-            format!(
-                "project settings '{}' has no registered native provider",
-                file.key
-            )
-        })?;
-        if descriptor.scope != file.scope {
-            return Err(format!(
-                "project settings '{}' is in {} scope but its provider requires {} scope",
-                file.key,
-                file.scope.directory_name(),
-                descriptor.scope.directory_name()
-            ));
+    let managed_files = {
+        let settings_registry = world
+            .get_resource::<acacia_app::SettingsRegistry>()
+            .ok_or_else(|| "pre_cache_project_settings requires SettingsRegistry".to_string())?;
+        let managed_types =
+            world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
+        let mut managed_files = Vec::new();
+        for file in files {
+            let descriptor = settings_registry.get(&file.key).ok_or_else(|| {
+                format!(
+                    "project settings '{}' has no registered native provider",
+                    file.key
+                )
+            })?;
+            if descriptor.scope != file.scope {
+                return Err(format!(
+                    "project settings '{}' is in {} scope but its provider requires {} scope",
+                    file.key,
+                    file.scope.directory_name(),
+                    descriptor.scope.directory_name()
+                ));
+            }
+            let payload = std::fs::read(&file.path)
+                .map_err(|error| format!("failed to read {}: {error}", file.path.display()))?;
+            let type_name = super::extract_type_name(&payload)
+                .map_err(|error| format!("failed to inspect {}: {error}", file.path.display()))?;
+            let is_managed = managed_types
+                .as_deref()
+                .and_then(|types| types.registered_type_id(&type_name))
+                .is_some();
+            if is_managed {
+                managed_files.push((file.key, payload));
+            }
         }
-        let payload = std::fs::read(&file.path)
-            .map_err(|error| format!("failed to read {}: {error}", file.path.display()))?;
-        let type_name = super::extract_type_name(&payload)
-            .map_err(|error| format!("failed to inspect {}: {error}", file.path.display()))?;
-        let is_managed = managed_types
-            .and_then(|types| types.registered_type_id(&type_name))
-            .is_some();
-        if is_managed {
-            managed_files.push((file.key, payload));
-        }
-    }
+        managed_files
+    };
 
     if managed_files.is_empty() {
         return Ok(0);

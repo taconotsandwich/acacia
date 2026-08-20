@@ -78,7 +78,7 @@ fn resolve_references(
             });
             continue;
         }
-        let table = table.ok_or_else(|| {
+        let table = table.as_deref().ok_or_else(|| {
             PacketFailure::new(
                 PacketStatus::IdentityMismatch,
                 "nonnull RID has no reference table",

@@ -179,15 +179,16 @@ impl LoopbackReplicationSession {
             .and_then(|(peer, network_id)| mappings.resolve(peer, network_id));
         let health = mapped_client_entity
             .and_then(|entity| client.world.get_component::<LoopbackHealth>(entity))
-            .map(NetworkHealthProjection::from);
+            .map(|health| NetworkHealthProjection::from(&*health));
         let cursor = client
             .world
             .get_resource::<acacia_net::replication::ClientAckCursor>()
             .ok_or_else(|| "loopback client is missing ClientAckCursor".to_owned())?;
         let server_connections = server.world.resource::<NetworkSession>().connections();
+        let acks = server.world.resource::<ReplicationAcks>();
         let server_pending_records = server_connections
             .first()
-            .and_then(|connection| server.world.resource::<ReplicationAcks>().get(*connection))
+            .and_then(|connection| acks.get(*connection))
             .map_or(0, |state| state.pending_records().len());
 
         Ok(NetworkStateProjection {

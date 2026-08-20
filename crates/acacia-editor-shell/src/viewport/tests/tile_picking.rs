@@ -241,7 +241,7 @@ fn iso_cell_center(r: &ViewportRenderer, origin: Vec2, tile_px: u32, gx: i32, gy
         .app
         .world
         .get_resource::<acacia_render2d::PixelsPerUnit>()
-        .copied()
+        .map(|ppu| *ppu)
         .unwrap_or_default()
         .0;
     let t = tile_px as f32 / ppu;

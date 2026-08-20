@@ -289,7 +289,7 @@ pub fn prepare_gpu_billboard_pipeline_system(world: &mut World) {
             return;
         }
     }
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(shaders) = world
@@ -318,7 +318,7 @@ pub fn prepare_gpu_billboard_pipeline_system(world: &mut World) {
 fn billboard_target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat, u32) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     let target = world
         .get_resource::<VfxBillboardTarget>()
@@ -340,7 +340,7 @@ fn billboard_target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, a
 fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     (settings.hdr_format, settings.depth_format)
 }

@@ -100,7 +100,10 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         None => return,
     };
     for child in children {
-        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+        let Some(tile) = world
+            .get_component::<TerrainTile>(child)
+            .map(|tile| tile.clone())
+        else {
             continue;
         };
         if tile.state == TileState::Loading {

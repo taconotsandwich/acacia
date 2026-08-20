@@ -129,10 +129,11 @@ impl ManagedRuntimeHarness {
     }
 
     pub(super) fn type_id(&self, name: &str, expected: u64) -> ScriptTypeId {
-        let entry = self
+        let field_map = self
             .app
             .world
-            .resource::<acacia_scripting_core::field_map::FieldMapResource>()
+            .resource::<acacia_scripting_core::field_map::FieldMapResource>();
+        let entry = field_map
             .get_by_name(name)
             .expect("managed script must have field-map identity");
         assert_eq!(entry.type_id, expected);
@@ -213,14 +214,14 @@ fn teardown_projection(app: &App, detached_scripts: usize) -> ManagedTeardownArt
         managed_store_entries: app
             .world
             .get_resource::<ManagedScriptStore>()
-            .map_or(0, ManagedScriptStore::len),
+            .map_or(0, |store| store.len()),
         script_registration_staged: app
             .world
             .get_resource::<ScriptTypeMap>()
-            .is_some_and(ScriptTypeMap::registration_set_active),
+            .is_some_and(|types| types.registration_set_active()),
         lifecycle_registration_staged: app
             .world
             .get_resource::<ManagedLifecycleRegistry>()
-            .is_some_and(ManagedLifecycleRegistry::registration_set_active),
+            .is_some_and(|registry| registry.registration_set_active()),
     }
 }

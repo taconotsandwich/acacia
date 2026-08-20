@@ -149,6 +149,7 @@ fn active_reference_transaction_blocks_non_reference_patches_until_abort() {
         .unwrap();
     let graph_revision = table.graph_revision();
     let table_owner_id = table.owner().get();
+    drop(table);
     let world_ptr = &mut fixture.world as *mut World;
     let _guard = enter_world_ptr(world_ptr).unwrap();
 

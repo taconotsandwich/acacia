@@ -100,7 +100,9 @@ fn dynamic_scalar_removal_cleans_extras_with_typed_hook_observations() {
         *observations.lock().expect("observation lock"),
         [(false, 1), (false, 0)]
     );
-    assert!(world.iter_all_instances::<TrackedValue>().is_empty());
+    let mut count = 0;
+    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    assert_eq!(count, 0);
 }
 
 #[test]
@@ -123,10 +125,14 @@ fn base_drop_panic_cannot_orphan_multi_instance_extras() {
     assert_eq!(extra_drops.load(Ordering::SeqCst), 1);
     assert!(world.is_alive(entity));
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
-    assert!(world.iter_all_instances::<TrackedValue>().is_empty());
+    let mut count = 0;
+    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    assert_eq!(count, 0);
 
     world.add_component(entity, TrackedValue::new(3, &replacement_drops));
-    assert_eq!(world.get_instances::<TrackedValue>(entity).len(), 1);
+    let mut instance_count = 0;
+    world.for_each_instance_of::<TrackedValue>(entity, |_| instance_count += 1);
+    assert_eq!(instance_count, 1);
     assert!(world.remove_component::<TrackedValue>(entity));
     assert_eq!(replacement_drops.load(Ordering::SeqCst), 1);
 }
@@ -161,7 +167,9 @@ fn extra_hook_panic_cleans_storage_and_restores_hook_depth() {
     assert_eq!(world.hook_depth, 0);
     assert_eq!(drops.load(Ordering::SeqCst), 2);
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
-    assert!(world.iter_all_instances::<TrackedValue>().is_empty());
+    let mut count = 0;
+    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    assert_eq!(count, 0);
 
     world.add_component(entity, TrackedValue::new(3, &drops));
     assert!(world.remove_component::<TrackedValue>(entity));
@@ -265,7 +273,9 @@ fn reentrant_extra_drop_panic_cannot_leave_a_live_side_table_row() {
     assert_eq!(extra_drops.load(Ordering::SeqCst), 1);
     assert_eq!(world.hook_depth, 0);
     assert_eq!(world.multi_instance_map().extra_count(entity, type_id), 0);
-    assert!(world.iter_all_instances::<TrackedValue>().is_empty());
+    let mut count = 0;
+    world.for_each_instance::<TrackedValue>(|_, _| count += 1);
+    assert_eq!(count, 0);
 }
 
 #[test]

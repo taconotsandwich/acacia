@@ -307,8 +307,8 @@ fn reload_detach_preserves_neutralized_native_fields() {
         StatusCode::Ok
     );
 
-    let stored = world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let stored = store
         .get(entity, TYPE_ID)
         .expect("reload detach keeps native storage");
     assert_eq!(stored.slot().gc_handle, 0);

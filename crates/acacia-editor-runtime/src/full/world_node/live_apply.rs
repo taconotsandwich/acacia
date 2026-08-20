@@ -80,8 +80,12 @@ impl LiveNodeRollback {
             active: world
                 .get_component::<acacia_ecs::Disabled>(entity)
                 .is_none(),
-            transform_3d: world.get_component::<LocalTransform3D>(entity).copied(),
-            transform_2d: world.get_component::<LocalTransform2D>(entity).copied(),
+            transform_3d: world
+                .get_component::<LocalTransform3D>(entity)
+                .map(|transform| *transform),
+            transform_2d: world
+                .get_component::<LocalTransform2D>(entity)
+                .map(|transform| *transform),
             restore_transform_3d: node.transform_3d.is_some(),
             restore_transform_2d: node.transform_2d.is_some(),
             components,
@@ -157,7 +161,7 @@ pub(in crate::full) fn apply_to_live_world(
             if name == "acacia.core.Disabled" {
                 continue;
             }
-            if let Some((descriptor, value)) = live_component_update(registry, name, value)? {
+            if let Some((descriptor, value)) = live_component_update(&registry, name, value)? {
                 updates.push(PreparedLiveComponentUpdate {
                     name: descriptor.name.to_string(),
                     type_id: descriptor.type_id,
@@ -172,7 +176,7 @@ pub(in crate::full) fn apply_to_live_world(
                 });
             }
         }
-        let script_application = prepare_script_application(world, entity, node, registry)?;
+        let script_application = prepare_script_application(world, entity, node, &registry)?;
         (updates, script_application)
     };
     let rollback = LiveNodeRollback::capture(world, entity, node, &updates)?;

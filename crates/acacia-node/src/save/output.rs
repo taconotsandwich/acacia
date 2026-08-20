@@ -86,11 +86,12 @@ pub(super) fn derive_sibling_order(world: &World, entity: Entity) -> i32 {
     };
 
     let children = match world.get_component::<Children>(parent) {
-        Some(c) => &c.0,
+        Some(c) => c,
         None => return 0,
     };
 
     children
+        .0
         .iter()
         .position(|&e| e == entity)
         .map(|i| (i as i32) * 10)

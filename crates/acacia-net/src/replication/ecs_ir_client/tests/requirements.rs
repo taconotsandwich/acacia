@@ -240,8 +240,11 @@ fn clear_peer_preserves_local_requirement_storage_and_dynamic_values() {
     );
     assert!(fixture.world.is_alive(entity));
     assert_eq!(
-        fixture.world.get_component::<ComponentDomainMarker>(entity),
-        Some(&ComponentDomainMarker(91))
+        *fixture
+            .world
+            .get_component::<ComponentDomainMarker>(entity)
+            .unwrap(),
+        ComponentDomainMarker(91)
     );
     assert_eq!(
         managed_fixed_fields(&fixture.world, entity, REQUIRED_SCRIPT_TYPE_ID),

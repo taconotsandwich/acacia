@@ -204,10 +204,8 @@ fn failed_reload_restores_original_after_same_key_replacement() {
     .expect_err("same-key replacement failure must propagate");
 
     assert_eq!(error, "replacement callback failed");
-    let original = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, script_type_id)
-        .unwrap();
+    let store = world.resource::<ManagedScriptStore>();
+    let original = store.get(entity, script_type_id).unwrap();
     assert_eq!(original.slot().gc_handle, 0);
     assert_eq!(original.fixed_fields(), &[7]);
 }
@@ -281,9 +279,7 @@ fn reload_detach_panic_restores_neutralized_retry_storage() {
     }));
 
     assert!(panic.is_err());
-    let restored = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, script_type_id)
-        .expect("retry storage");
+    let store = world.resource::<ManagedScriptStore>();
+    let restored = store.get(entity, script_type_id).expect("retry storage");
     assert_eq!(restored.slot().gc_handle, 0);
 }

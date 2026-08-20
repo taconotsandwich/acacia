@@ -100,12 +100,12 @@ fn client_rpc_owner_target_routes_only_to_owner() {
         server
             .world
             .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-            .cloned()
+            .map(|sender| sender.clone())
             .unwrap(),
     );
     sender
         .send_rpc(
-            server.world.resource::<NetworkSession>(),
+            &server.world.resource::<NetworkSession>(),
             &server.world,
             Some(entity),
             RpcTarget::Owner,
@@ -199,12 +199,12 @@ fn client_rpc_others_target_routes_to_non_owners() {
         server
             .world
             .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-            .cloned()
+            .map(|sender| sender.clone())
             .unwrap(),
     );
     sender
         .send_rpc(
-            server.world.resource::<NetworkSession>(),
+            &server.world.resource::<NetworkSession>(),
             &server.world,
             Some(entity),
             RpcTarget::Others,
@@ -371,7 +371,7 @@ fn unauthorized_server_rpc_is_dropped_and_warned() {
     let sender_b = client_b
         .world
         .get_resource::<acacia_net::Sender<RequestFire>>()
-        .cloned()
+        .map(|sender| sender.clone())
         .expect("RequestFire sender on client_b");
 
     let (cap, _guard) = install_warn_capture();

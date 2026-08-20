@@ -43,7 +43,7 @@ impl FrameTiming {
     /// it is absent (e.g. a bare test world).
     pub(crate) fn read(world: &World) -> Self {
         match world.get_resource::<TimeResource>() {
-            Some(time) => Self::from_time(time),
+            Some(time) => Self::from_time(&time),
             None => Self::default(),
         }
     }

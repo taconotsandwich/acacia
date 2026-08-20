@@ -79,23 +79,24 @@ impl World {
                     .expect("clone component selector only returns registered components");
                 info.name
             };
-            let (source_archetype_id, source_row) = self
-                .entity_location(source)
-                .expect("source entity is not alive");
-            let src_table = self.archetypes.get(source_archetype_id);
-            let Some(source_column) = src_table.get_owned_column(type_id) else {
-                continue;
+            let staged = {
+                let (source_archetype_id, source_row) = self
+                    .entity_location(source)
+                    .expect("source entity is not alive");
+                let src_table = self.archetypes.get(source_archetype_id);
+                let Some(source_column) = src_table.get_owned_column(type_id) else {
+                    continue;
+                };
+                self.archetypes
+                    .column_registration(type_id)
+                    .clone_row(&source_column, source_row)
+                    .unwrap_or_else(|| {
+                        panic!(
+                            "cannot clone component '{}' that is not registered as clonable; register it with World::register_clonable_component",
+                            name
+                        )
+                    })
             };
-            let staged = self
-                .archetypes
-                .column_registration(type_id)
-                .clone_row(source_column, source_row)
-                .unwrap_or_else(|| {
-                    panic!(
-                        "cannot clone component '{}' that is not registered as clonable; register it with World::register_clonable_component",
-                        name
-                    )
-                });
             let _ = self.add_owned_component_by_id(cloned, type_id, staged);
         }
 

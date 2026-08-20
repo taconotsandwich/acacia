@@ -160,8 +160,8 @@ fn disabled_script_clone_replaces_colliding_pending_and_preserves_unrelated() {
         .clone_entity_recursive(source_entity, None)
         .expect("clone succeeds");
 
-    let cloned_entry = world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let cloned_entry = store
         .get(clone, ScriptTypeId::from(TYPE_ID))
         .expect("disabled clone keeps neutralized storage");
     assert_eq!(cloned_entry.slot().gc_handle, 0);
@@ -306,8 +306,8 @@ fn clone_with_missing_script_type_map_preserves_neutralized_storage() {
         .clone_entity_recursive(source, None)
         .expect("clone succeeds without script type metadata");
 
-    let cloned_entry = world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let cloned_entry = store
         .get(clone, script_type_id)
         .expect("neutralized storage survives without a type map");
     assert_eq!(cloned_entry.slot().gc_handle, 0);

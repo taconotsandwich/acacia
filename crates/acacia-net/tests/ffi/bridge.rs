@@ -122,6 +122,7 @@ fn ecs_ir_bridge_ffi_contains_a_saturated_inbound_peer() {
         .unwrap()
         .expect("saturated peer did not retain a terminal disconnect");
     assert_eq!(disconnect.peer, ConnectionId(7));
+    drop(bridge);
 
     clear_world_ptr();
     app.shutdown().expect("network app shutdown");
@@ -205,6 +206,7 @@ fn disconnect_ffi_propagates_native_command_backpressure() {
     }
 
     assert_eq!(ffi::acacia_net_disconnect(77), net_status::Backpressure);
+    drop(net);
 
     clear_world_ptr();
     app.run_once();

@@ -365,7 +365,7 @@ fn phase_gate_10_entity_full_round_trip() {
                 let loaded = world2
                     .get_component::<Health>(loaded_entity)
                     .unwrap_or_else(|| panic!("Missing Health on loaded UUID {}", uuid));
-                assert_eq!(orig, loaded, "Health mismatch for UUID {}", uuid);
+                assert_eq!(*orig, *loaded, "Health mismatch for UUID {}", uuid);
             }
             None => {
                 assert!(
@@ -382,7 +382,7 @@ fn phase_gate_10_entity_full_round_trip() {
                 let loaded = world2
                     .get_component::<Speed>(loaded_entity)
                     .unwrap_or_else(|| panic!("Missing Speed on loaded UUID {}", uuid));
-                assert_eq!(orig, loaded, "Speed mismatch for UUID {}", uuid);
+                assert_eq!(*orig, *loaded, "Speed mismatch for UUID {}", uuid);
             }
             None => {
                 assert!(
@@ -399,7 +399,7 @@ fn phase_gate_10_entity_full_round_trip() {
                 let loaded = world2
                     .get_component::<Damage>(loaded_entity)
                     .unwrap_or_else(|| panic!("Missing Damage on loaded UUID {}", uuid));
-                assert_eq!(orig, loaded, "Damage mismatch for UUID {}", uuid);
+                assert_eq!(*orig, *loaded, "Damage mismatch for UUID {}", uuid);
             }
             None => {
                 assert!(
@@ -416,7 +416,7 @@ fn phase_gate_10_entity_full_round_trip() {
                 let loaded = world2
                     .get_component::<Layers>(loaded_entity)
                     .unwrap_or_else(|| panic!("Missing Layers on loaded UUID {}", uuid));
-                assert_eq!(orig, loaded, "Layers mismatch for UUID {}", uuid);
+                assert_eq!(*orig, *loaded, "Layers mismatch for UUID {}", uuid);
             }
             None => {
                 assert!(

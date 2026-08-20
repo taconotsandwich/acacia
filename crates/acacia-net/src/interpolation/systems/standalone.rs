@@ -197,11 +197,14 @@ fn validate_standalone_structures(
                 removal.entity
             ));
         }
-        if world
+        let registered = world
             .get_resource::<InterpolationRegistry>()
-            .and_then(|registry| registry.by_wire(ReplicatedTypeId(removal.type_id)))
-            .is_none()
-        {
+            .is_some_and(|registry| {
+                registry
+                    .by_wire(ReplicatedTypeId(removal.type_id))
+                    .is_some()
+            });
+        if !registered {
             return Err(format!(
                 "component removal wire id 0x{:016x} is not registered",
                 removal.type_id

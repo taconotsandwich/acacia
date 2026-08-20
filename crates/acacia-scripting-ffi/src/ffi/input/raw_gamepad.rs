@@ -94,7 +94,7 @@ pub unsafe extern "C" fn acacia_input_gamepad_is_down(
             return FfiBool::FALSE;
         };
         let path = format!("Gamepad/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(g.is_down(id)),
             None => FfiBool::FALSE,
         }
@@ -122,7 +122,7 @@ pub unsafe extern "C" fn acacia_input_gamepad_is_held(
             return FfiBool::FALSE;
         };
         let path = format!("Gamepad/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(g.is_held(id)),
             None => FfiBool::FALSE,
         }
@@ -150,7 +150,7 @@ pub unsafe extern "C" fn acacia_input_gamepad_is_up(
             return FfiBool::FALSE;
         };
         let path = format!("Gamepad/{button}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => FfiBool::from(g.is_up(id)),
             None => FfiBool::FALSE,
         }
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn acacia_input_gamepad_axis(
             return 0.0;
         };
         let path = format!("Gamepad/{axis}");
-        match control_id_for(input, &path) {
+        match control_id_for(&input, &path) {
             Some(id) => g.axis(id),
             None => 0.0,
         }

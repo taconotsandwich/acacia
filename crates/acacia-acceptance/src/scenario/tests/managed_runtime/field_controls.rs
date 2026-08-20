@@ -116,6 +116,8 @@ fn registration_control(
             .collect::<Vec<_>>(),
         "{control_id} did not keep the healthy subset registered"
     );
+    drop(quarantine);
+    drop(script_types);
 
     let after = native_state_digest(harness, entity, type_id, Some(FIELD_SCRIPT_NAME));
     assert_eq!(
@@ -158,7 +160,7 @@ fn repair_registration_set(
             .app
             .world
             .get_resource::<ScriptQuarantine>()
-            .is_none_or(ScriptQuarantine::is_empty),
+            .is_none_or(|quarantine| quarantine.is_empty()),
         "a repaired registration set must clear the quarantine"
     );
     assert!(
@@ -328,7 +330,7 @@ fn native_state_digest(
     let pending = world
         .get_component::<PendingScriptFields>(entity)
         .map(|pending| PendingProjection {
-            fields: sorted_pending_fields(pending),
+            fields: sorted_pending_fields(&pending),
         });
     let store = world.resource::<ManagedScriptStore>();
     let store_revisions = store.revisions();

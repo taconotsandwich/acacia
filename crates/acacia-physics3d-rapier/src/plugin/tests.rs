@@ -146,8 +146,11 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let loaded = load.root_entities[0];
 
     assert_eq!(
-        loaded_app.world.get_component::<Collider3D>(loaded),
-        Some(&Collider3D::capsule(0.5, 0.25))
+        *loaded_app
+            .world
+            .get_component::<Collider3D>(loaded)
+            .unwrap(),
+        Collider3D::capsule(0.5, 0.25)
     );
     let props = loaded_app
         .world
@@ -219,9 +222,21 @@ fn writeback_under_transform_only_parent_keeps_global_world_space() {
         app.update();
     }
 
-    let cg = app.world.get::<GlobalTransform3D>(child).copied().unwrap();
-    let cl = app.world.get::<LocalTransform3D>(child).copied().unwrap();
-    let pg = app.world.get::<GlobalTransform3D>(parent).copied().unwrap();
+    let cg = app
+        .world
+        .get::<GlobalTransform3D>(child)
+        .map(|transform| *transform)
+        .unwrap();
+    let cl = app
+        .world
+        .get::<LocalTransform3D>(child)
+        .map(|transform| *transform)
+        .unwrap();
+    let pg = app
+        .world
+        .get::<GlobalTransform3D>(parent)
+        .map(|transform| *transform)
+        .unwrap();
     let body_pos = {
         let physics_world = app.world.resource::<PhysicsWorld3D>();
         physics_world.body_pose(child).unwrap().0
@@ -492,9 +507,11 @@ fn spawn_layered_body(app: &mut App, pos: Vec3, layer: u32) -> acacia_core::Enti
 fn pair_in_contact(app: &App, a: acacia_core::Entity, b: acacia_core::Entity) -> bool {
     app.world
         .read_events::<CollisionEvent3D>()
-        .unwrap_or_default()
-        .iter()
-        .any(|ev| (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a))
+        .is_some_and(|events| {
+            events.iter().any(|ev| {
+                (ev.entity_a == a && ev.entity_b == b) || (ev.entity_a == b && ev.entity_b == a)
+            })
+        })
 }
 
 #[test]

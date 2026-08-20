@@ -4,7 +4,7 @@ impl ScriptDispatchIndex {
     pub(super) fn store_revisions(world: &World) -> ManagedScriptStoreRevisions {
         world
             .get_resource::<ManagedScriptStore>()
-            .map(ManagedScriptStore::revisions)
+            .map(|store| store.revisions())
             .unwrap_or_default()
     }
 
@@ -158,30 +158,44 @@ impl ScriptDispatchIndex {
         let missing = world
             .get_resource::<ManagedScriptStore>()
             .into_iter()
-            .flat_map(ManagedScriptStore::iter)
-            .filter_map(|(entity, script_type_id, stored)| {
-                let &(execution_order, registration_index, callback_mask) =
-                    metadata.get(&script_type_id)?;
-                let slot = *stored.slot();
-                let key = DispatchIndexKey {
-                    entity,
-                    script_type_id,
-                };
-                if slot.gc_handle == 0 || !indexed.insert(key) {
-                    return None;
-                }
-                let active_in_hierarchy = world.is_active_in_hierarchy(entity);
-                Some((
-                    key,
-                    stored.attachment_identity(),
-                    stored.insertion_sequence(),
-                    slot,
-                    execution_order,
-                    registration_index,
-                    callback_mask,
-                    active_in_hierarchy,
-                ))
+            .flat_map(|store| {
+                store
+                    .iter()
+                    .map(|(entity, script_type_id, stored)| {
+                        (
+                            entity,
+                            script_type_id,
+                            stored.attachment_identity(),
+                            stored.insertion_sequence(),
+                            *stored.slot(),
+                        )
+                    })
+                    .collect::<Vec<_>>()
             })
+            .filter_map(
+                |(entity, script_type_id, attachment_identity, insertion_sequence, slot)| {
+                    let &(execution_order, registration_index, callback_mask) =
+                        metadata.get(&script_type_id)?;
+                    let key = DispatchIndexKey {
+                        entity,
+                        script_type_id,
+                    };
+                    if slot.gc_handle == 0 || !indexed.insert(key) {
+                        return None;
+                    }
+                    let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+                    Some((
+                        key,
+                        attachment_identity,
+                        insertion_sequence,
+                        slot,
+                        execution_order,
+                        registration_index,
+                        callback_mask,
+                        active_in_hierarchy,
+                    ))
+                },
+            )
             .collect::<Vec<_>>();
         for (
             key,

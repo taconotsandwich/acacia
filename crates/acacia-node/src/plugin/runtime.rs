@@ -211,7 +211,9 @@ pub fn node_dimension(world: &World, entity: Entity) -> Option<NodeDimension> {
     if !world.is_alive(entity) {
         return None;
     }
-    world.get_component::<NodeDimension>(entity).copied()
+    world
+        .get_component::<NodeDimension>(entity)
+        .map(|dimension| *dimension)
 }
 
 /// Whether a direct parent/child edge between two node kinds satisfies the

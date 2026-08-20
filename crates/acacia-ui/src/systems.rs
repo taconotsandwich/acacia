@@ -1,7 +1,7 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ops::Deref;
 
-use acacia_ecs::{Resource, World};
+use acacia_ecs::{Borrow, Resource, World};
 use acacia_ui_paint::UiScreenCameraAuthoringPreview;
 use acacia_window::WindowId;
 
@@ -142,7 +142,7 @@ impl UiFrameContext {
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
             .get_resource::<UiScreenCameraAuthoringPreview>()
-            .cloned();
+            .map(|preview| preview.clone());
     }
 
     fn from_world(world: &World) -> Self {
@@ -160,10 +160,26 @@ pub fn ui_frame_context_system(world: &mut World) {
     world.insert_resource(context);
 }
 
-pub(super) fn ui_frame_context(world: &World) -> Cow<'_, UiFrameContext> {
+enum UiFrameContextRead<'a> {
+    Guard(Borrow<'a, UiFrameContext>),
+    Owned(Box<UiFrameContext>),
+}
+
+impl Deref for UiFrameContextRead<'_> {
+    type Target = UiFrameContext;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Guard(context) => context,
+            Self::Owned(context) => context,
+        }
+    }
+}
+
+pub(super) fn ui_frame_context(world: &World) -> impl Deref<Target = UiFrameContext> + '_ {
     match world.get_resource::<UiFrameContext>() {
-        Some(context) => Cow::Borrowed(context),
-        None => Cow::Owned(UiFrameContext::from_world(world)),
+        Some(context) => UiFrameContextRead::Guard(context),
+        None => UiFrameContextRead::Owned(Box::new(UiFrameContext::from_world(world))),
     }
 }
 

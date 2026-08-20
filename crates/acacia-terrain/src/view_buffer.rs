@@ -49,7 +49,7 @@ use crate::render_resources::TerrainRenderResources;
 /// as "no visible terrain" and skip the draw, which is the correct
 /// behaviour for editor-without-camera and smoke tests.
 pub fn prepare_terrain_view_uniform_system(world: &mut World) {
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(resources) = world.get_resource::<TerrainRenderResources>() else {

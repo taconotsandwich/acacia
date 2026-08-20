@@ -109,7 +109,7 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
         .ok_or_else(|| "no managed script type registry is loaded".to_owned())
         .and_then(|script_types| {
-            validate_managed_play_response_records(response, &pending, script_types)
+            validate_managed_play_response_records(response, &pending, &script_types)
         });
     if let Err(error) = response_validation {
         tracing::error!(%error, "managed play enter returned an invalid response");
@@ -145,7 +145,7 @@ pub(super) fn attach_pending_managed_scripts_in_scope(
         pending
             .into_iter()
             .map(|request| {
-                let omission = classify_pending_script_omission(&request, script_types);
+                let omission = classify_pending_script_omission(&request, &script_types);
                 (request, omission)
             })
             .collect::<Vec<_>>()

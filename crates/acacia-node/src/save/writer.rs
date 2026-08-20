@@ -114,9 +114,13 @@ pub(crate) fn save_node_with_root_policy(
         // a 3D node only `transform_3d` (even at identity). Refuse to serialize an
         // entity whose marker and component set disagree.
         #[cfg(feature = "dimension-2d")]
-        let lt2d = world.get_component::<LocalTransform2D>(entity).copied();
+        let lt2d = world
+            .get_component::<LocalTransform2D>(entity)
+            .map(|transform| *transform);
         #[cfg(feature = "dimension-3d")]
-        let lt3d = world.get_component::<LocalTransform3D>(entity).copied();
+        let lt3d = world
+            .get_component::<LocalTransform3D>(entity)
+            .map(|transform| *transform);
         let dimension = node_dimension(world, entity)
             .ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
         #[cfg(feature = "dimension-3d")]
@@ -320,7 +324,7 @@ fn collect_reference_table(
         .get_resource::<FieldMapResource>()
         .ok_or(NodeError::ReferenceFieldMapRequired { node: node_id })?;
     let mark = crate::reference_persistence::mark_reachable_node_references(
-        components, scripts, field_map, registry, table,
+        components, scripts, &field_map, registry, &table,
     )
     .map_err(|message| NodeError::ReferenceTable {
         node: node_id,

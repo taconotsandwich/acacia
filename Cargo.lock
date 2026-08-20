@@ -530,6 +530,7 @@ dependencies = [
  "criterion",
  "glam 0.33.2",
  "insta",
+ "parking_lot",
  "proptest",
  "rayon",
  "serde",

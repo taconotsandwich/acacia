@@ -308,14 +308,17 @@ where
 
     let prepare_delta: crate::replication::registry::PrepareDeltaFn =
         Arc::new(|world: &World, entity: Entity, bytes: &[u8]| {
-            let mut value = world.get_component::<T>(entity).cloned().ok_or_else(|| {
-                format!(
-                    "prepare_delta({}): {:?} has no {} component",
-                    T::wire_type_name(),
-                    entity,
-                    T::wire_type_name()
-                )
-            })?;
+            let mut value = world
+                .get_component::<T>(entity)
+                .map(|value| value.clone())
+                .ok_or_else(|| {
+                    format!(
+                        "prepare_delta({}): {:?} has no {} component",
+                        T::wire_type_name(),
+                        entity,
+                        T::wire_type_name()
+                    )
+                })?;
             value
                 .apply_delta(bytes)
                 .map_err(|error| format!("prepare_delta({}): {error}", T::wire_type_name()))?;

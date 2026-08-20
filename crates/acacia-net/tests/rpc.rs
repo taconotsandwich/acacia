@@ -145,7 +145,7 @@ fn server_rpc_round_trip_within_one_tick() {
     let sender = client
         .world
         .get_resource::<acacia_net::Sender<RequestFire>>()
-        .cloned()
+        .map(|sender| sender.clone())
         .expect("RequestFire sender registered on client");
 
     sender
@@ -219,7 +219,7 @@ fn client_rpc_broadcast_to_all_clients() {
     let server_sender: acacia_net::Sender<PlayMuzzleFlash> = server
         .world
         .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-        .cloned()
+        .map(|sender| sender.clone())
         .expect("PlayMuzzleFlash sender registered on server");
     broadcast_rpc(
         &server_sender,
@@ -316,12 +316,12 @@ fn client_rpc_single_target_only_routes_to_target() {
         server
             .world
             .get_resource::<acacia_net::Sender<PlayMuzzleFlash>>()
-            .cloned()
+            .map(|sender| sender.clone())
             .unwrap(),
     );
     sender
         .send_rpc(
-            server.world.resource::<NetworkSession>(),
+            &server.world.resource::<NetworkSession>(),
             &server.world,
             None,
             RpcTarget::Single(target_conn),

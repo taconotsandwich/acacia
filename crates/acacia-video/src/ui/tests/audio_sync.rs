@@ -143,9 +143,8 @@ fn audio_clock_drives_video_and_seek_restarts_voice() {
             .push(("data-seek".to_string(), "0.01".to_string()));
     }
     ui_video_system(&mut app.world);
-    let playback = app
-        .world
-        .resource::<VideoState>()
+    let state = app.world.resource::<VideoState>();
+    let playback = state
         .playbacks
         .values()
         .next()

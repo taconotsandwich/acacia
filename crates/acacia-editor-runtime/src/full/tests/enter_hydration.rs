@@ -122,6 +122,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
         .get_component::<acacia_light3d::DirectionalLight3D>(entity)
         .expect("DirectionalLight3D must load into the headless play world");
     assert_eq!(light.intensity, 2.5);
+    drop(light);
 
     let registry = session
         .app
@@ -138,6 +139,7 @@ fn enter_round_trips_render3d_components_in_headless_play() {
             .descriptor
             .id,
     );
+    drop(registry);
 
     let before_step = backend.snapshot().unwrap();
     backend.step(1).unwrap();

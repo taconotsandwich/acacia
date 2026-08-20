@@ -173,14 +173,14 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
             .unwrap_or_else(|| {
                 world
                     .get_resource::<RenderTargetSettings>()
-                    .copied()
+                    .map(|settings| *settings)
                     .unwrap_or_default()
                     .ldr_format
             })
     } else {
         world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format
     };
@@ -210,9 +210,9 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 ctx.pass(),
                 &overlay_list.entries,
                 UiEntryRenderInput {
-                    draw_list,
-                    pipeline_res,
-                    gpu_buffers,
+                    draw_list: &draw_list,
+                    pipeline_res: &pipeline_res,
+                    gpu_buffers: &gpu_buffers,
                     target_size,
                     depth_attachment: false,
                 },
@@ -256,7 +256,7 @@ impl RenderFeature for UiScreenCameraFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format;
 
@@ -286,14 +286,14 @@ impl RenderFeature for UiScreenCameraFeature {
                 let current_view = world.get_resource::<CurrentRenderView>();
                 let authoring_preview = world
                     .get_resource::<UiScreenCameraAuthoringPreview>()
-                    .is_some_and(UiScreenCameraAuthoringPreview::is_active);
+                    .is_some_and(|preview| preview.is_active());
                 render_ui_entries(
                     ctx.pass(),
                     &camera_list.entries,
                     UiEntryRenderInput {
-                        draw_list,
-                        pipeline_res,
-                        gpu_buffers,
+                        draw_list: &draw_list,
+                        pipeline_res: &pipeline_res,
+                        gpu_buffers: &gpu_buffers,
                         target_size,
                         depth_attachment: true,
                     },
@@ -301,8 +301,8 @@ impl RenderFeature for UiScreenCameraFeature {
                         entry_targets_render_window(entry, render_window)
                             && screen_camera_entry_targets_current_camera(
                                 entry,
-                                current_camera,
-                                current_view,
+                                current_camera.as_deref(),
+                                current_view.as_deref(),
                                 authoring_preview,
                             )
                     },
@@ -346,7 +346,7 @@ impl RenderFeature for UiWorldSpaceFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format;
 
@@ -375,7 +375,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                 };
                 let screen = world
                     .get_resource::<ScreenSize>()
-                    .copied()
+                    .map(|screen| *screen)
                     .unwrap_or_default();
                 let render_window = current_render_window(world);
 
@@ -385,10 +385,10 @@ impl RenderFeature for UiWorldSpaceFeature {
                     {
                         continue;
                     }
-                    let Some(matrix) = world_canvas_matrix(entry, world, current_view) else {
+                    let Some(matrix) = world_canvas_matrix(entry, world, &current_view) else {
                         continue;
                     };
-                    if !projected_canvas_is_stable(entry, matrix, current_view) {
+                    if !projected_canvas_is_stable(entry, matrix, &current_view) {
                         continue;
                     };
                     let view_index = entry.view_index as usize;
@@ -402,8 +402,8 @@ impl RenderFeature for UiWorldSpaceFeature {
                         pass,
                         &draw_list.batches[start..end],
                         UiBatchRenderInput {
-                            pipeline_res,
-                            gpu_buffers,
+                            pipeline_res: &pipeline_res,
+                            gpu_buffers: &gpu_buffers,
                             view_offset: gpu_buffers.view_dynamic_offset(view_index),
                             depth_test: entry.depth_test,
                             depth_attachment: true,

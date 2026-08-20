@@ -69,7 +69,9 @@ pub unsafe extern "C" fn acacia_node_load(
                 return StatusCode::InternalError;
             }
         };
-        if manager.is_loaded(tree_id) {
+        let already_loaded = manager.is_loaded(tree_id);
+        drop(manager);
+        if already_loaded {
             set_last_error(&format!("duplicate node ID: {tree_id}"));
             return StatusCode::InvalidArgument;
         }

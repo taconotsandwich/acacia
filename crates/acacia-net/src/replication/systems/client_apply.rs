@@ -70,7 +70,7 @@ pub(super) fn prepare_message(
                 removal.type_id
             )
         })?;
-        require_active_removal_mapping(world, mappings, peer, removal.entity)?;
+        require_active_removal_mapping(world, &mappings, peer, removal.entity)?;
         let entity = mappings
             .resolve_inbound(peer, removal.entity)
             .map_err(|error| error.to_string())?
@@ -130,7 +130,7 @@ pub(super) fn prepare_message(
             continue;
         }
 
-        require_active_mapping(world, mappings, peer, entry.entity)?;
+        require_active_mapping(world, &mappings, peer, entry.entity)?;
         let entity = mappings
             .resolve_inbound(peer, entry.entity)
             .map_err(|error| error.to_string())?
@@ -424,10 +424,12 @@ fn acquire_spawn(
     peer: ConnectionId,
     network_id: NetworkEntityId,
 ) -> Result<(Entity, SpawnAcquisition), String> {
-    let mappings = world.resource::<NetworkEntityMappings>();
-    let state = mappings
-        .inbound_state(peer, network_id, InboundEntityDomain::Components)
-        .map_err(|error| error.to_string())?;
+    let state = {
+        let mappings = world.resource::<NetworkEntityMappings>();
+        mappings
+            .inbound_state(peer, network_id, InboundEntityDomain::Components)
+            .map_err(|error| error.to_string())?
+    };
     if state == Some(InboundEntityLeaseState::Reserved) {
         let entity = world
             .resource_mut::<NetworkEntityMappings>()
@@ -437,10 +439,12 @@ fn acquire_spawn(
         return Ok((entity, SpawnAcquisition::HydratedReservation));
     }
 
-    let existing = world
-        .resource::<NetworkEntityMappings>()
-        .resolve_inbound(peer, network_id)
-        .map_err(|error| error.to_string())?;
+    let existing = {
+        let mappings = world.resource::<NetworkEntityMappings>();
+        mappings
+            .resolve_inbound(peer, network_id)
+            .map_err(|error| error.to_string())?
+    };
     let (entity, acquisition) = existing.map_or_else(
         || (world.spawn(), SpawnAcquisition::CreatedPhysical),
         |entity| (entity, SpawnAcquisition::AddedDomain),
@@ -538,8 +542,11 @@ fn forget_interpolated_entity(world: &mut World, entity: Entity) {
 fn forget_interpolated_component(world: &mut World, entity: Entity, wire_id: ReplicatedTypeId) {
     let forget = world
         .get_resource::<crate::interpolation::registry::InterpolationRegistry>()
-        .and_then(|registry| registry.by_wire(wire_id))
-        .map(|record| record.forget_snapshot.clone());
+        .and_then(|registry| {
+            registry
+                .by_wire(wire_id)
+                .map(|record| record.forget_snapshot.clone())
+        });
     if let Some(forget) = forget {
         forget(world, entity);
     }

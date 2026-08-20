@@ -95,7 +95,7 @@ impl RenderFeature for TonemapFeature {
         let contrast = self.config.contrast;
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format;
 

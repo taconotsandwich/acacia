@@ -30,7 +30,7 @@ impl RenderFeature for OpaqueUnlitFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let hdr_format = target_settings.hdr_format;
         let depth_format = target_settings.depth_format;
@@ -115,8 +115,9 @@ impl RenderFeature for OpaqueUnlitFeature {
                 } else {
                     None
                 };
-                let forward_plus_bg =
-                    lit_pipeline.and_then(|pipeline| forward_plus_bind_group(res, pipeline));
+                let forward_plus_bg = lit_pipeline
+                    .as_deref()
+                    .and_then(|pipeline| forward_plus_bind_group(res, pipeline));
 
                 let Ok(camera_bg) = res.bind_groups.get_group(camera_ub.bind_group) else {
                     tracing::warn!("unlit_forward: camera bind group lookup failed");
@@ -166,6 +167,7 @@ impl RenderFeature for OpaqueUnlitFeature {
                         .and_then(|g| g.batches.clone());
                     // Coexistence uses the producer's eligible group-3 representative.
                     let representative_mbg = coexist_state
+                        .as_deref()
                         .map(|s| s.representative_material_bg)
                         .or_else(|| {
                             shared.and_then(|cmd| {
@@ -239,13 +241,14 @@ impl RenderFeature for OpaqueUnlitFeature {
                             // array; each instance samples its own albedo by its
                             // `material_id`. Otherwise this is exactly the #4/#5
                             // path (gpu_driven_pipeline, no group 5).
+                            let bindless_registry =
+                                world.get_resource::<crate::bindless::BindlessTextures>();
                             let bindless = world
                                 .get_resource::<crate::draw::BindlessDraw>()
                                 .map(|b| b.enabled)
                                 .unwrap_or(false)
                                 .then(|| {
-                                    let registry = world
-                                        .get_resource::<crate::bindless::BindlessTextures>()?;
+                                    let registry = bindless_registry.as_deref()?;
                                     let bind_group = registry.bind_group()?;
                                     let pipeline = pipeline_res.bindless_pipeline.as_ref()?;
                                     Some((pipeline, bind_group))
@@ -405,8 +408,10 @@ impl RenderFeature for OpaqueUnlitFeature {
                                 .get_resource::<crate::gpu_driven_lit::LitGpuDrivenDraw>()
                                 .filter(|g| g.enabled)
                                 .and_then(|g| g.batches.clone());
-                            let bindless = world
-                                .get_resource::<crate::bindless::BindlessTextures>()
+                            let bindless_registry =
+                                world.get_resource::<crate::bindless::BindlessTextures>();
+                            let bindless = bindless_registry
+                                .as_deref()
                                 .and_then(|registry| registry.bind_group());
                             if let (
                                 Some(bindless_pipeline),

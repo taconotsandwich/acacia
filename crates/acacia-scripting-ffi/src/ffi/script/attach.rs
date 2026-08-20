@@ -121,8 +121,11 @@ fn attach_script_storage(
 
     let already_attached = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(e, tid))
-        .is_some_and(|entry| entry.slot().gc_handle != 0);
+        .is_some_and(|store| {
+            store
+                .get(e, tid)
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        });
     if already_attached {
         set_last_error("entity already has a script of this type");
         return Err(StatusCode::AlreadyExists);
@@ -131,8 +134,11 @@ fn attach_script_storage(
     for required_type in &required_types {
         let present = world
             .get_resource::<ManagedScriptStore>()
-            .and_then(|store| store.get(e, *required_type))
-            .is_some_and(|entry| entry.slot().gc_handle != 0);
+            .is_some_and(|store| {
+                store
+                    .get(e, *required_type)
+                    .is_some_and(|entry| entry.slot().gc_handle != 0)
+            });
         if !present {
             set_last_error(
                 "a required component is missing; attach all required \
@@ -165,8 +171,7 @@ fn attach_script_storage(
     let has_dynamic_fields = script_has_dynamic_fields(world, tid);
     let has_field_map_entry = world
         .get_resource::<acacia_scripting_core::field_map::FieldMapResource>()
-        .and_then(|field_map| field_map.get_by_id(tid.0))
-        .is_some();
+        .is_some_and(|field_map| field_map.get_by_id(tid.0).is_some());
     let resolved_fields = if fixed_blob_size.is_some() || has_dynamic_fields || has_field_map_entry
     {
         Some(resolve_pending_script_fields(

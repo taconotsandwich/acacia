@@ -101,7 +101,10 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
     }
 
     for entity in terrain_entities {
-        let Some(terrain) = world.get_component::<Terrain3D>(entity).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(entity)
+            .map(|terrain| terrain.clone())
+        else {
             continue;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
@@ -137,7 +140,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
                 slot,
                 0,
                 &layer.albedo,
-                storage,
+                &storage,
                 layer_resolution,
             );
             // Normal (channel 1), optional.
@@ -149,7 +152,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
                     slot,
                     1,
                     normal_handle,
-                    storage,
+                    &storage,
                     layer_resolution,
                 );
             }
@@ -207,7 +210,7 @@ fn collect_layer_upload(
 }
 
 fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let mut uploaded = Vec::new();

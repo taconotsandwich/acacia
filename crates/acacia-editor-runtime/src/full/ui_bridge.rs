@@ -76,18 +76,13 @@ pub(super) fn hydrate_documents_from_project(
     world: &mut World,
     project_root: &Path,
 ) -> Result<usize, acacia_asset::AssetRegistryError> {
-    let pending: std::collections::HashSet<AssetId> = world
-        .iter_all_instances::<acacia_ui::UICanvas>()
-        .iter()
-        .filter_map(|(_entity, canvas)| {
-            let id = canvas.document.id();
-            if id == AssetId::NIL || canvas.document.get().is_some() {
-                None
-            } else {
-                Some(id)
-            }
-        })
-        .collect();
+    let mut pending = std::collections::HashSet::new();
+    world.for_each_instance::<acacia_ui::UICanvas>(|_entity, canvas| {
+        let id = canvas.document.id();
+        if id != AssetId::NIL && canvas.document.get().is_none() {
+            pending.insert(id);
+        }
+    });
 
     if pending.is_empty() {
         return Ok(0);

@@ -239,7 +239,8 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     ui_css_restyle_system(&mut world);
 
-    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
     assert_eq!(state.stylesheets.len(), 1);
     assert_eq!(
         state.external_stylesheets[mounted_order],
@@ -296,7 +297,8 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     assert!(removal_handle.set_missing());
     ui_css_restyle_system(&mut world);
 
-    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
     assert!(state.stylesheets.is_empty());
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
@@ -354,7 +356,8 @@ fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     }));
     ui_css_restyle_system(&mut world);
 
-    let state = world.resource::<UiDocumentStore>().get(entity).unwrap();
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
     assert_eq!(
         state.stylesheets,
         vec![first_sheet, second_sheet],

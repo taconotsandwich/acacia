@@ -104,20 +104,6 @@ impl Events {
             .send(event);
     }
 
-    /// Read events of the given type from the front buffer. Panics if the queue
-    /// is exclusively borrowed through [`send_queue`](Self::send_queue) at the
-    /// time of the read.
-    pub fn read<E: Event>(&self) -> Option<&[E]> {
-        self.queues.get(&TypeId::of::<E>()).map(|cell| {
-            let queue = cell.get();
-            queue
-                .as_any()
-                .downcast_ref::<EventQueue<E>>()
-                .expect("type mismatch")
-                .read()
-        })
-    }
-
     /// Acquire a checked event writer without requiring `&mut self`.
     pub fn send_queue<E: Event>(&self) -> BorrowMut<'_, EventQueue<E>> {
         let type_id = TypeId::of::<E>();
@@ -125,9 +111,11 @@ impl Events {
             .queues
             .get(&type_id)
             .unwrap_or_else(|| panic!("event type {} not registered", std::any::type_name::<E>()));
-        cell.borrow_mut()
-            .filter_map(|queue| queue.as_any_mut().downcast_mut::<EventQueue<E>>())
-            .expect("type mismatch")
+        BorrowMut::try_map(cell.borrow_mut(), |queue| {
+            queue.as_any_mut().downcast_mut::<EventQueue<E>>()
+        })
+        .ok()
+        .expect("type mismatch")
     }
 
     /// Acquire a checked event reader without requiring exclusive access.
@@ -137,7 +125,7 @@ impl Events {
             .get(&type_id)
             .map(BorrowCell::borrow)
             .map(|queue| {
-                queue.map(|queue| {
+                Borrow::map(queue, |queue| {
                     queue
                         .as_any()
                         .downcast_ref::<EventQueue<E>>()
@@ -189,8 +177,8 @@ mod tests {
         events.send(Damage(10));
         events.send(Damage(20));
         events.swap_all();
-        let read = events.read::<Damage>().unwrap();
-        assert_eq!(read, &[Damage(10), Damage(20)]);
+        let read = events.read_queue::<Damage>().unwrap();
+        assert_eq!(&*read, &[Damage(10), Damage(20)]);
     }
 
     #[test]
@@ -199,9 +187,9 @@ mod tests {
         events.register::<Damage>();
         events.send(Damage(5));
         events.swap_all();
-        assert_eq!(events.read::<Damage>().unwrap(), &[Damage(5)]);
+        assert_eq!(&*events.read_queue::<Damage>().unwrap(), &[Damage(5)]);
         events.swap_all();
-        assert!(events.read::<Damage>().unwrap().is_empty());
+        assert!(events.read_queue::<Damage>().unwrap().is_empty());
     }
 
     #[test]
@@ -212,8 +200,8 @@ mod tests {
         events.send(Damage(30));
         events.send(Heal(15));
         events.swap_all();
-        assert_eq!(events.read::<Damage>().unwrap(), &[Damage(30)]);
-        assert_eq!(events.read::<Heal>().unwrap(), &[Heal(15)]);
+        assert_eq!(&*events.read_queue::<Damage>().unwrap(), &[Damage(30)]);
+        assert_eq!(&*events.read_queue::<Heal>().unwrap(), &[Heal(15)]);
     }
 
     #[test]
@@ -221,14 +209,14 @@ mod tests {
         let mut events = Events::new();
         events.register::<Damage>();
         events.swap_all();
-        assert!(events.read::<Damage>().unwrap().is_empty());
+        assert!(events.read_queue::<Damage>().unwrap().is_empty());
     }
 
     #[test]
     fn read_before_any_send_returns_empty() {
         let mut events = Events::new();
         events.register::<Damage>();
-        assert!(events.read::<Damage>().unwrap().is_empty());
+        assert!(events.read_queue::<Damage>().unwrap().is_empty());
     }
 
     #[test]
@@ -237,7 +225,7 @@ mod tests {
         let mut events = Events::new();
         events.register::<Damage>();
         let _writer = events.send_queue::<Damage>();
-        let _ = events.read::<Damage>();
+        let _ = events.read_queue::<Damage>();
     }
 
     #[test]

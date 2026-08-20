@@ -22,7 +22,10 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };
@@ -35,7 +38,10 @@ pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32)
             set_last_error("no tile at the requested coordinate");
             return StatusCode::InvalidHandle;
         };
-        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+        let Some(tile) = world
+            .get_component::<TerrainTile>(child)
+            .map(|tile| tile.clone())
+        else {
             set_last_error("no tile at the requested coordinate");
             return StatusCode::InvalidHandle;
         };
@@ -90,7 +96,10 @@ pub unsafe extern "C" fn acacia_terrain_get_tile_state(
             set_last_error("terrain entity is dead");
             return StatusCode::EntityDead;
         }
-        let Some(terrain) = world.get_component::<Terrain3D>(e).cloned() else {
+        let Some(terrain) = world
+            .get_component::<Terrain3D>(e)
+            .map(|terrain| terrain.clone())
+        else {
             set_last_error("entity has no Terrain3D component");
             return StatusCode::ComponentNotFound;
         };

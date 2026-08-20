@@ -53,39 +53,35 @@ impl World {
         extra_index + 1
     }
 
-    /// Get all instances of component `T` on `entity`. The first element is
-    /// always the base (archetype) instance. Returns an empty vec if the entity
-    /// has no `T` at all.
-    pub fn get_instances<T: 'static>(&self, entity: Entity) -> Vec<&T> {
+    /// Visit every instance of `T` on `entity`, base (archetype) instance
+    /// first, then the extra instances in order. Visits nothing if the entity
+    /// has no `T` at all. The base column's guard is held only while the base
+    /// instance is visited.
+    pub fn for_each_instance_of<T: 'static>(&self, entity: Entity, mut f: impl FnMut(&T)) {
         let Some((archetype_id, row)) = self.entity_location(entity) else {
-            return Vec::new();
+            return;
         };
 
         let base_id = ComponentTypeId::of::<T>();
         let table = self.archetypes.get(archetype_id);
-
-        let mut result = Vec::new();
-
-        // Base instance from archetype.
         if !table.has_component(base_id) {
-            return Vec::new();
+            return;
         }
-        let value = table
-            .typed_slice::<T>()
-            .expect("typed multi-instance access resolved to a raw component column")
-            .get(row)
-            .expect("component row is out of bounds");
-        result.push(value);
-
-        // Extra instances from side-table.
+        {
+            let values = table
+                .typed_slice::<T>()
+                .expect("typed multi-instance access resolved to a raw component column");
+            let value = values.get(row).expect("component row is out of bounds");
+            f(value);
+        }
         if let Some(values) = self
             .multi_instance_map
             .get_typed_extras::<T>(entity, base_id)
         {
-            result.extend(values);
+            for value in values {
+                f(value);
+            }
         }
-
-        result
     }
 
     /// Remove the extra instance at `extra_index` (0-based among extras, i.e.
@@ -111,13 +107,11 @@ impl World {
         true
     }
 
-    /// Iterate all instances of `T` across all entities. Yields
-    /// `(Entity, &T)` for every instance (base + extras).
-    pub fn iter_all_instances<T: 'static>(&self) -> Vec<(Entity, &T)> {
+    /// Visit every instance of `T` (base component + extras) across all
+    /// entities. Base columns are visited under their archetype's column
+    /// guard; extra instances come from the multi-instance side table.
+    pub fn for_each_instance<T: 'static>(&self, mut f: impl FnMut(Entity, &T)) {
         let base_id = ComponentTypeId::of::<T>();
-        let mut result = Vec::new();
-
-        // Resolve each base column once, then walk its typed slice.
         for &archetype_id in self.archetypes.active_ids() {
             let table = self.archetypes.get(archetype_id);
             if !table.has_component(base_id) {
@@ -126,18 +120,18 @@ impl World {
             let values = table
                 .typed_slice::<T>()
                 .expect("typed multi-instance iteration resolved to a raw component column");
-            result.extend(table.entities().iter().copied().zip(values));
+            for (entity, value) in table.entities().iter().copied().zip(values.iter()) {
+                f(entity, value);
+            }
         }
-
-        // Collect extra instances from side-table.
         for (entity, values) in self
             .multi_instance_map
             .iter_typed_extras_for_type::<T>(base_id)
         {
-            result.extend(values.iter().map(|value| (entity, value)));
+            for value in values {
+                f(entity, value);
+            }
         }
-
-        result
     }
 
     // ------------------------------------------------------------------

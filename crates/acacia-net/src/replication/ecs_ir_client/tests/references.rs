@@ -48,6 +48,7 @@ fn shared_network_reference_identity_survives_cross_script_updates_without_churn
     assert_eq!(table.get(local_a).unwrap().fixed(), 99_i32.to_le_bytes());
     let revision = table.revision();
     let graph_revision = table.graph_revision();
+    drop(table);
 
     let identical = fixture.batch(3, &[REFERENCE_SCRIPT_A], false);
     fixture
@@ -108,8 +109,11 @@ fn clear_peer_removes_network_reference_identity_but_preserves_local_reference_g
     assert_eq!(fixture.client.owned_script_count, 0);
     assert!(fixture.client.script_ownership.is_empty());
     assert_eq!(
-        fixture.world.get_component::<ComponentDomainMarker>(entity),
-        Some(&ComponentDomainMarker(73))
+        *fixture
+            .world
+            .get_component::<ComponentDomainMarker>(entity)
+            .unwrap(),
+        ComponentDomainMarker(73)
     );
 }
 

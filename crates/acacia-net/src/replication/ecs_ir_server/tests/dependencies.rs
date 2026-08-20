@@ -511,7 +511,7 @@ fn live_required_storage_validation_follows_nonreplicated_transitive_requirement
     assert_eq!(
         validate_live_required_script_storage(
             &script_types,
-            world.resource::<ManagedScriptStore>(),
+            &world.resource::<ManagedScriptStore>(),
             &[(entity, ROOT, 1)],
         ),
         Err(EcsIrServerError::MissingLiveRequiredScript {

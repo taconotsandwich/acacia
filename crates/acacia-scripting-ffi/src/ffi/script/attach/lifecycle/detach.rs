@@ -142,8 +142,9 @@ fn prepare_detach(
     }
     let script_type_id = ScriptTypeId::from(type_id);
     let (gc_handle, was_lifecycle_active, attachment_identity) = {
-        let Some(stored) = world
-            .get_resource::<ManagedScriptStore>()
+        let store = world.get_resource::<ManagedScriptStore>();
+        let Some(stored) = store
+            .as_deref()
             .and_then(|store| store.get(entity, script_type_id))
         else {
             set_last_error("script not found on entity");

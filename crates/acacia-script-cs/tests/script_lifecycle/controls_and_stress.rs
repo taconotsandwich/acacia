@@ -84,12 +84,14 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
     assert_eq!(observed as u32, 1, "Update must complete exactly once");
     assert_eq!(observed >> 32, 1, "deferred Disable must run after Update");
     assert_eq!(disabled_cancelled(gc_handle), 1);
-    let entry = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, type_id)
-        .expect("script storage must survive its authored disable");
-    assert!(!entry.slot().is_enabled());
-    assert!(!entry.is_lifecycle_active());
+    {
+        let store = world.resource::<ManagedScriptStore>();
+        let entry = store
+            .get(entity, type_id)
+            .expect("script storage must survive its authored disable");
+        assert!(!entry.slot().is_enabled());
+        assert!(!entry.is_lifecycle_active());
+    }
 
     world.set_active(entity, false);
     acacia_script_cs::systems::script_active_transitions(&mut world);
@@ -100,12 +102,14 @@ fn enabled_setter_defers_reentrant_controls_and_preserves_hierarchy_enable_token
         assert_eq!(set_enabled(gc_handle, 1), 0);
     }
     assert_eq!(disabled_cancelled(gc_handle), 1);
-    let entry = world
-        .resource::<ManagedScriptStore>()
-        .get(entity, type_id)
-        .expect("script storage must survive its inactive authored enable");
-    assert!(entry.slot().is_enabled());
-    assert!(!entry.is_lifecycle_active());
+    {
+        let store = world.resource::<ManagedScriptStore>();
+        let entry = store
+            .get(entity, type_id)
+            .expect("script storage must survive its inactive authored enable");
+        assert!(entry.slot().is_enabled());
+        assert!(!entry.is_lifecycle_active());
+    }
 
     world.set_active(entity, true);
     acacia_script_cs::systems::script_active_transitions(&mut world);

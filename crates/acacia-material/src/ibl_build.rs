@@ -54,13 +54,15 @@ pub fn build_ibl_from_skybox(world: &mut World) {
     // Resolve the skybox cubemap handle, skipping when no usable skybox is
     // configured. A disabled skybox or a placeholder handle leaves the IBL
     // resources absent so the lighting pass keeps its flat-ambient fallback.
-    let Some(skybox) = world.get_resource::<Skybox>() else {
-        return;
+    let cubemap = {
+        let Some(skybox) = world.get_resource::<Skybox>() else {
+            return;
+        };
+        if !skybox.enabled || skybox.cubemap == TextureHandle::PLACEHOLDER {
+            return;
+        }
+        skybox.cubemap
     };
-    if !skybox.enabled || skybox.cubemap == TextureHandle::PLACEHOLDER {
-        return;
-    }
-    let cubemap = skybox.cubemap;
 
     // Change-detection guard: bail out before any GPU work if we already
     // built for this exact handle. `built_for` defaults to `None` so the

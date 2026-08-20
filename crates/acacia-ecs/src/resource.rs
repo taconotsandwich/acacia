@@ -64,15 +64,6 @@ impl Resources {
         );
     }
 
-    /// Read a resource without a guard. Panics if the resource is exclusively
-    /// borrowed through [`borrow_mut`](Self::borrow_mut) at the time of the read.
-    pub fn get<R: Resource>(&self) -> Option<&R> {
-        self.data
-            .get(&TypeId::of::<R>())
-            .map(BorrowCell::get)
-            .and_then(|entry| entry.value.downcast_ref::<R>())
-    }
-
     pub fn get_mut<R: Resource>(&mut self) -> Option<&mut R> {
         self.data
             .get_mut(&TypeId::of::<R>())
@@ -86,7 +77,7 @@ impl Resources {
             .get(&TypeId::of::<R>())
             .map(BorrowCell::borrow)
             .map(|entry| {
-                entry.map(|entry| {
+                Borrow::map(entry, |entry| {
                     entry
                         .value
                         .downcast_ref::<R>()
@@ -100,7 +91,9 @@ impl Resources {
         self.data
             .get(&TypeId::of::<R>())
             .map(BorrowCell::borrow_mut)
-            .and_then(|entry| entry.filter_map(|entry| entry.value.downcast_mut::<R>()))
+            .and_then(|entry| {
+                BorrowMut::try_map(entry, |entry| entry.value.downcast_mut::<R>()).ok()
+            })
     }
 
     pub fn remove<R: Resource>(&mut self) -> Option<R> {
@@ -167,7 +160,7 @@ mod tests {
     fn insert_and_get_resource() {
         let mut resources = Resources::new();
         resources.insert(Score(42));
-        assert_eq!(resources.get::<Score>().unwrap().0, 42);
+        assert_eq!(resources.borrow::<Score>().unwrap().0, 42);
     }
 
     #[test]
@@ -175,7 +168,7 @@ mod tests {
         let mut resources = Resources::new();
         resources.insert(Score(10));
         resources.get_mut::<Score>().unwrap().0 = 99;
-        assert_eq!(resources.get::<Score>().unwrap().0, 99);
+        assert_eq!(resources.borrow::<Score>().unwrap().0, 99);
     }
 
     #[test]
@@ -184,7 +177,7 @@ mod tests {
         let mut resources = Resources::new();
         resources.insert(Score(1));
         let _write = resources.borrow_mut::<Score>().unwrap();
-        let _ = resources.get::<Score>();
+        let _ = resources.borrow::<Score>();
     }
 
     #[test]
@@ -195,7 +188,7 @@ mod tests {
             let mut write = resources.borrow_mut::<Score>().unwrap();
             write.0 = 5;
         }
-        assert_eq!(resources.get::<Score>().unwrap().0, 5);
+        assert_eq!(resources.borrow::<Score>().unwrap().0, 5);
     }
 
     #[test]
@@ -204,7 +197,7 @@ mod tests {
         resources.insert(Score(7));
         let removed = resources.remove::<Score>().unwrap();
         assert_eq!(removed.0, 7);
-        assert!(resources.get::<Score>().is_none());
+        assert!(resources.borrow::<Score>().is_none());
     }
 
     #[test]
@@ -218,7 +211,7 @@ mod tests {
     #[test]
     fn missing_resource_returns_none() {
         let resources = Resources::new();
-        assert!(resources.get::<Score>().is_none());
+        assert!(resources.borrow::<Score>().is_none());
     }
 
     #[test]
@@ -226,8 +219,8 @@ mod tests {
         let mut resources = Resources::new();
         resources.insert(Score(100));
         resources.insert(Name("player"));
-        assert_eq!(resources.get::<Score>().unwrap().0, 100);
-        assert_eq!(resources.get::<Name>().unwrap().0, "player");
+        assert_eq!(resources.borrow::<Score>().unwrap().0, 100);
+        assert_eq!(resources.borrow::<Name>().unwrap().0, "player");
     }
 
     #[test]
@@ -237,6 +230,15 @@ mod tests {
         resources.insert(Score(1));
         let _read = resources.borrow::<Score>().unwrap();
         let _write = resources.borrow_mut::<Score>();
+    }
+
+    #[test]
+    #[should_panic(expected = "Score")]
+    fn shared_read_guard_blocks_exclusive_borrow_while_live() {
+        let mut world = crate::world::World::new();
+        world.insert_resource(Score(1));
+        let _read = world.get_resource::<Score>().unwrap();
+        let _write = world.resources().borrow_mut::<Score>();
     }
 
     // -- clone_cloneable tests --
@@ -256,7 +258,7 @@ mod tests {
         let mut resources = Resources::new();
         resources.insert_cloneable(Level(5));
         let cloned = resources.clone_cloneable();
-        assert_eq!(cloned.get::<Level>().unwrap().0, 5);
+        assert_eq!(cloned.borrow::<Level>().unwrap().0, 5);
     }
 
     #[test]
@@ -268,7 +270,7 @@ mod tests {
         // Non-cloneable resource is silently skipped.
         assert!(!cloned.contains::<GpuHandle>());
         // Cloneable resource is present.
-        assert_eq!(cloned.get::<Level>().unwrap().0, 3);
+        assert_eq!(cloned.borrow::<Level>().unwrap().0, 3);
     }
 
     #[test]
@@ -279,16 +281,16 @@ mod tests {
         // Mutate the original.
         resources.get_mut::<Level>().unwrap().0 = 999;
         // The clone is unaffected.
-        assert_eq!(cloned.get::<Level>().unwrap().0, 10);
+        assert_eq!(cloned.borrow::<Level>().unwrap().0, 10);
     }
 
     #[test]
     fn insert_cloneable_get_and_get_mut_work() {
         let mut resources = Resources::new();
         resources.insert_cloneable(Level(1));
-        assert_eq!(resources.get::<Level>().unwrap().0, 1);
+        assert_eq!(resources.borrow::<Level>().unwrap().0, 1);
         resources.get_mut::<Level>().unwrap().0 = 42;
-        assert_eq!(resources.get::<Level>().unwrap().0, 42);
+        assert_eq!(resources.borrow::<Level>().unwrap().0, 42);
     }
 
     #[test]

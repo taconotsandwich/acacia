@@ -214,7 +214,8 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     // Phase 1: collect sprites (CPU-side; reads world immutably).
     collect_sprites_into(world, &mut scratch.collected, &mut scratch.collect_scratch);
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
-    resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings);
+    resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings.as_deref());
+    drop(normal_bindings);
     scratch.instances.clear();
     scratch
         .instances
@@ -291,15 +292,16 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
             world.insert_resource(scratch);
             return;
         }
-        let (Some(gpu), Some(buffer_res)) = (
-            world.get_resource::<GpuDevice>(),
-            world.get_resource::<SpriteInstanceBuffer>(),
-        ) else {
-            return;
+        let upload = {
+            let gpu = world.get_resource::<GpuDevice>();
+            let buffer_res = world.get_resource::<SpriteInstanceBuffer>();
+            match (gpu.as_deref(), buffer_res.as_deref()) {
+                (Some(gpu), Some(buffer_res)) => buffer_res
+                    .buffer()
+                    .map(|buffer| gpu.write_buffer(buffer, 0, bytes)),
+                _ => return,
+            }
         };
-        let upload = buffer_res
-            .buffer()
-            .map(|buffer| gpu.write_buffer(buffer, 0, bytes));
         if let Some(Err(error)) = upload {
             tracing::warn!(%error, "failed to upload sprite instances");
             if let Some(buffer_res) = world.get_resource_mut::<SpriteInstanceBuffer>() {

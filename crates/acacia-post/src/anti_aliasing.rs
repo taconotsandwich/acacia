@@ -124,7 +124,7 @@ impl RenderFeature for AntiAliasingFeature {
 
         let ldr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .ldr_format;
         let settings = AntiAliasingSettings::from_config(self.config);

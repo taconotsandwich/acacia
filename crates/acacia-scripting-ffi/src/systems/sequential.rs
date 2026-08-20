@@ -36,7 +36,7 @@ pub fn script_update(world: &mut World, delta_time: f32) {
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     build_update_batch(
-        world.resource::<ScriptDispatchIndex>(),
+        &world.resource::<ScriptDispatchIndex>(),
         &mut scratch.phase_entries,
         &mut scratch.started,
     );
@@ -129,7 +129,7 @@ fn dispatch_tick_phase(
         .remove_resource::<ScriptDispatchScratch>()
         .unwrap_or_default();
     build_tick_batch(
-        world.resource::<ScriptDispatchIndex>(),
+        &world.resource::<ScriptDispatchIndex>(),
         &mut scratch.phase_entries,
         mask_bit,
     );

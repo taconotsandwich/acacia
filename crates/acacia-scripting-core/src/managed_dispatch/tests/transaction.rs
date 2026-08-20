@@ -172,6 +172,7 @@ fn alternating_nested_controls_hit_budget_clear_queue_and_poison() {
         .expect("deferred control queue");
     assert!(queue.calls.is_empty());
     assert!(!queue.draining);
+    drop(queue);
     assert!(world.get_resource::<ManagedDispatchPoison>().is_some());
     let fatal = catch_unwind(AssertUnwindSafe(|| {
         bail_if_managed_dispatch_failed(&mut world);
@@ -203,6 +204,7 @@ fn nested_payload_budget_rejects_large_call_and_poison() {
     assert!(queue.calls.is_empty());
     assert!(!queue.draining);
     assert_eq!(queue.accepted_work_items, 0);
+    drop(queue);
     assert!(world.get_resource::<ManagedDispatchPoison>().is_some());
     let fatal = catch_unwind(AssertUnwindSafe(|| {
         bail_if_managed_dispatch_failed(&mut world);
@@ -237,6 +239,7 @@ fn fatal_root_dispatch_drops_staged_completion_and_poison_rejects_crossings() {
         .expect("deferred control queue");
     assert!(queue.calls.is_empty());
     assert!(!queue.draining);
+    drop(queue);
     assert!(world.get_resource::<ManagedDispatchPoison>().is_some());
     FATAL_RESPONSE.with(|fatal| fatal.set(false));
     assert!(!dispatch_controls(

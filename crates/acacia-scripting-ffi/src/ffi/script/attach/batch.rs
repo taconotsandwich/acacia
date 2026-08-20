@@ -156,16 +156,20 @@ fn unresolved_dependency_error(
     let missing = world
         .get_resource::<acacia_scripting_core::ScriptTypeMap>()
         .into_iter()
-        .flat_map(|types| types.required_components(ScriptTypeId::from(request.1)))
+        .flat_map(|types| {
+            types
+                .required_components(ScriptTypeId::from(request.1))
+                .to_vec()
+        })
         .any(|required| {
-            !has_live_script(world, entity, *required)
+            !has_live_script(world, entity, required)
                 && !requests
                     .iter()
                     .enumerate()
                     .any(|(candidate_index, candidate)| {
                         !completed[candidate_index]
                             && candidate.0 == request.0
-                            && ScriptTypeId::from(candidate.1) == *required
+                            && ScriptTypeId::from(candidate.1) == required
                     })
         });
     if missing {
@@ -182,8 +186,11 @@ fn has_live_script(
 ) -> bool {
     world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, type_id))
-        .is_some_and(|entry| entry.slot().gc_handle != 0)
+        .is_some_and(|store| {
+            store
+                .get(entity, type_id)
+                .is_some_and(|entry| entry.slot().gc_handle != 0)
+        })
 }
 
 fn dispatch_attached_batch(world: &mut acacia_ecs::World, staged: &[AttachDispatch]) -> bool {
@@ -253,7 +260,7 @@ fn rollback_attached_storage(world: &mut acacia_ecs::World, staged: &[AttachDisp
         let native_result = catch_unwind(AssertUnwindSafe(|| {
             let Some(revisions_before) = world
                 .get_resource::<ManagedScriptStore>()
-                .map(ManagedScriptStore::revisions)
+                .map(|store| store.revisions())
             else {
                 return;
             };

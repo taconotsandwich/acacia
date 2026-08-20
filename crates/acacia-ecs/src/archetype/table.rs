@@ -191,13 +191,20 @@ impl ArchetypeTable {
 
     /// Return a shared erased column for raw-id APIs.
     #[inline]
-    pub(crate) fn get_column(&self, type_id: ComponentTypeId) -> Option<&dyn ComponentColumn> {
-        self.columns.get(&type_id).map(ColumnCell::get)
+    pub(crate) fn get_column<'a>(
+        &'a self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'a, dyn ComponentColumn + 'a>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Some(Borrow::map(column, |column| column.get()))
     }
 
     #[inline]
-    pub(crate) fn get_owned_column(&self, type_id: ComponentTypeId) -> Option<&OwnedColumn> {
-        self.columns.get(&type_id).map(ColumnCell::owned)
+    pub(crate) fn get_owned_column(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'_, OwnedColumn>> {
+        self.columns.get(&type_id).map(ColumnCell::borrow)
     }
 
     #[inline]
@@ -256,14 +263,14 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn typed_slice<T: 'static>(&self) -> Option<&[T]> {
+    pub(crate) fn typed_slice<T: 'static>(&self) -> Option<Borrow<'_, [T]>> {
         self.typed_slice_by_id(ComponentTypeId::of::<T>())
     }
 
     #[inline]
     pub(crate) fn borrow_typed_slice<T: 'static>(&self) -> Option<Borrow<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow();
-        Some(column.map(|column| {
+        Some(Borrow::map(column, |column| {
             column
                 .get()
                 .as_any()
@@ -274,16 +281,19 @@ impl ArchetypeTable {
     }
 
     #[inline]
-    pub(crate) fn typed_slice_by_id<T: 'static>(&self, type_id: ComponentTypeId) -> Option<&[T]> {
-        let column = self.columns.get(&type_id)?;
-        Some(
+    pub(crate) fn typed_slice_by_id<T: 'static>(
+        &self,
+        type_id: ComponentTypeId,
+    ) -> Option<Borrow<'_, [T]>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Some(Borrow::map(column, |column| {
             column
                 .get()
                 .as_any()
                 .downcast_ref::<TypedColumn<T>>()
                 .expect("typed component id resolved to a non-typed column")
-                .as_slice(),
-        )
+                .as_slice()
+        }))
     }
 
     #[inline]
@@ -302,13 +312,14 @@ impl ArchetypeTable {
     #[inline]
     pub(crate) fn borrow_typed_slice_mut<T: 'static>(&self) -> Option<BorrowMut<'_, [T]>> {
         let column = self.columns.get(&ComponentTypeId::of::<T>())?.borrow_mut();
-        column.filter_map(|column| {
+        BorrowMut::try_map(column, |column| {
             column
                 .get_mut()
                 .as_any_mut()
                 .downcast_mut::<TypedColumn<T>>()
                 .map(TypedColumn::as_mut_slice)
         })
+        .ok()
     }
 
     #[inline]

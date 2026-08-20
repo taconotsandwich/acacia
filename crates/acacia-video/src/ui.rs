@@ -216,7 +216,7 @@ pub fn ui_video_system(world: &mut World) {
         .map_or(0.0, |t| f64::from(t.delta_secs()));
 
     let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
-        Some(server) => server,
+        Some(server) => &*server,
         None => return,
     };
     let state_ptr: *mut VideoState = match world.get_resource_mut::<VideoState>() {
@@ -232,11 +232,11 @@ pub fn ui_video_system(world: &mut World) {
     #[cfg(feature = "audio")]
     let audio_state_ptr: Option<*const acacia_audio::AudioState> = world
         .get_resource::<acacia_audio::AudioState>()
-        .map(|s| s as *const _);
+        .map(|s| &*s as *const _);
     #[cfg(feature = "audio")]
     let audio_clock_ptr: Option<*const acacia_audio::AudioClock> = world
         .get_resource::<acacia_audio::AudioClock>()
-        .map(|c| c as *const _);
+        .map(|c| &*c as *const _);
     let mut scratch = world
         .remove_resource::<VideoUiScratch>()
         .unwrap_or_default();

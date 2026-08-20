@@ -17,9 +17,9 @@ impl World {
     }
 
     /// Get a shared reference to a resource. Panics if not present.
-    pub fn resource<R: Resource>(&self) -> &R {
+    pub fn resource<R: Resource>(&self) -> Borrow<'_, R> {
         self.resources
-            .get::<R>()
+            .borrow::<R>()
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
     }
 
@@ -30,8 +30,8 @@ impl World {
             .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()))
     }
 
-    pub fn get_resource<R: Resource>(&self) -> Option<&R> {
-        self.resources.get::<R>()
+    pub fn get_resource<R: Resource>(&self) -> Option<Borrow<'_, R>> {
+        self.resources.borrow::<R>()
     }
 
     pub fn get_resource_mut<R: Resource>(&mut self) -> Option<&mut R> {
@@ -54,8 +54,8 @@ impl World {
         self.events.send(event);
     }
 
-    pub fn read_events<E: Event>(&self) -> Option<&[E]> {
-        self.events.read::<E>()
+    pub fn read_events<E: Event>(&self) -> Option<Borrow<'_, [E]>> {
+        self.events.read_queue::<E>()
     }
 
     pub fn swap_events(&mut self) {

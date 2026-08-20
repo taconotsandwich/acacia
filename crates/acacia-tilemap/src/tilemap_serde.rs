@@ -109,7 +109,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         let (tileset_handle, tile_data_handle) = {
             let server_opt = world.get_resource::<acacia_loader::AssetServer>();
             let ts = if tileset_id != AssetId::NIL {
-                match server_opt {
+                match server_opt.as_deref() {
                     Some(server) => server.load::<Tileset>(tileset_id),
                     None => Handle::<Tileset>::new(tileset_id),
                 }
@@ -117,7 +117,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
                 Handle::<Tileset>::new(tileset_id)
             };
             let td = if tile_data_id != AssetId::NIL {
-                match server_opt {
+                match server_opt.as_deref() {
                     Some(server) => server.load::<TileData>(tile_data_id),
                     None => Handle::<TileData>::new(tile_data_id),
                 }

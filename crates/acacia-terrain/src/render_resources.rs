@@ -224,7 +224,10 @@ impl TerrainRenderResources {
 /// falls back to `RenderTargetSettings.ldr_format` for headless
 /// contexts (tests, editor preview without a window).
 pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::World) {
-    let Some(settings) = world.get_resource::<RenderTargetSettings>().copied() else {
+    let Some(settings) = world
+        .get_resource::<RenderTargetSettings>()
+        .map(|settings| *settings)
+    else {
         return;
     };
     let debug_color_format = world
@@ -238,16 +241,19 @@ pub fn prepare_terrain_render_resources_system(world: &mut acacia_ecs::world::Wo
         }
     }
 
-    let Some(gpu) = world.get_resource::<GpuDevice>() else {
-        return;
+    let result = {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return;
+        };
+        let Some(shaders) = world
+            .get_resource::<ShaderVariantCache>()
+            .map(|cache| Arc::clone(cache.library()))
+        else {
+            return;
+        };
+        TerrainRenderResources::with_debug_format(&gpu, &shaders, &settings, debug_color_format)
     };
-    let Some(shaders) = world
-        .get_resource::<ShaderVariantCache>()
-        .map(|cache| Arc::clone(cache.library()))
-    else {
-        return;
-    };
-    match TerrainRenderResources::with_debug_format(gpu, &shaders, &settings, debug_color_format) {
+    match result {
         Ok(resources) => world.insert_resource(resources),
         Err(error) => tracing::error!(%error, "failed to initialize terrain render resources"),
     }

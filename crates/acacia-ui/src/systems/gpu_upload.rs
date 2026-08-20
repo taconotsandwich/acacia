@@ -72,7 +72,7 @@ fn ui_pipeline_target_format(
 pub fn ui_gpu_upload_system(world: &mut World) {
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
         return;
@@ -85,19 +85,23 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         });
 
     if needs_pipeline {
-        if let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() {
+        let pipeline_result = {
+            let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
+                return;
+            };
             let Some(shaders) = world
                 .get_resource::<acacia_shader::ShaderVariantCache>()
                 .map(|cache| Arc::clone(cache.library()))
             else {
                 return;
             };
-            match UiPipelineRes::new(gpu, &shaders, target_format, depth_format) {
-                Ok(pipeline_res) => world.insert_resource(pipeline_res),
-                Err(error) => {
-                    tracing::error!(%error, "failed to initialize UI pipeline");
-                    return;
-                }
+            UiPipelineRes::new(&gpu, &shaders, target_format, depth_format)
+        };
+        match pipeline_result {
+            Ok(pipeline_res) => world.insert_resource(pipeline_res),
+            Err(error) => {
+                tracing::error!(%error, "failed to initialize UI pipeline");
+                return;
             }
         }
     }
@@ -146,7 +150,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         return;
     };
     let draw_list = &*draw_list;
-    let gpu = &*gpu;
+    let gpu = &gpu;
     let pipeline_res = &*pipeline_res;
     let atlas = &mut *atlas;
     let gpu_buffers = &mut *gpu_buffers;
@@ -211,7 +215,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice) {
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
         return;

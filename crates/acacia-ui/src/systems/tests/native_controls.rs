@@ -24,12 +24,14 @@ fn key_frame(world: &mut World, position: [f32; 2], keys: &[&str]) {
     ui_input_system(world);
 }
 
-pub(super) fn canvas(world: &World, entity: acacia_core::Entity) -> &UICanvasState {
-    world
-        .get_resource::<UiDocumentStore>()
-        .unwrap()
-        .get(entity)
-        .unwrap()
+pub(super) fn canvas(
+    world: &World,
+    entity: acacia_core::Entity,
+) -> acacia_ecs::Borrow<'_, UICanvasState> {
+    acacia_ecs::Borrow::map(
+        world.get_resource::<UiDocumentStore>().unwrap(),
+        |store| store.get(entity).unwrap(),
+    )
 }
 
 const TOGGLE_DOC: &str = r#"<html><head><style>
@@ -365,7 +367,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (world, entity) = input_canvas(&visible, 200, 200);
     let a = node_index(&world, entity, "#a");
     assert_eq!(
-        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
         Some(a),
         "a visible element should be hit"
     );
@@ -376,7 +378,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (world, entity) = input_canvas(&hidden, 200, 200);
     let a = node_index(&world, entity, "#a");
     assert_ne!(
-        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
         Some(a),
         "a visibility:hidden element must not be hit"
     );
@@ -410,12 +412,12 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     // The revealed child is hit-testable; the inheriting-hidden child is not.
     assert_eq!(
-        hit_test_canvas_at(canvas(&world, entity), [60.0, 10.0]),
+        hit_test_canvas_at(&canvas(&world, entity), [60.0, 10.0]),
         Some(revealed),
         "the revealed child should be hit-testable"
     );
     assert_ne!(
-        hit_test_canvas_at(canvas(&world, entity), [10.0, 10.0]),
+        hit_test_canvas_at(&canvas(&world, entity), [10.0, 10.0]),
         Some(inherited),
         "the inheriting-hidden child must not be hit"
     );

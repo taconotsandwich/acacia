@@ -161,7 +161,7 @@ impl World {
             }
             let Some(local) = self
                 .get_component_by_id::<LocalTransform2D>(entity, local_tid)
-                .copied()
+                .map(|value| *value)
             else {
                 continue;
             };
@@ -171,7 +171,7 @@ impl World {
             {
                 let Some(parent_global) = self
                     .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
-                    .copied()
+                    .map(|value| *value)
                 else {
                     continue;
                 };
@@ -211,13 +211,13 @@ impl World {
             }
             let Some(local) = self
                 .get_component_by_id::<LocalTransform2D>(child, local_tid)
-                .copied()
+                .map(|value| *value)
             else {
                 continue;
             };
             let Some(parent_global) = self
                 .get_component_by_id::<GlobalTransform2D>(parent, global_tid)
-                .copied()
+                .map(|value| *value)
             else {
                 continue;
             };

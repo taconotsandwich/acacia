@@ -504,7 +504,7 @@ path = "Keyboard/W"
             .expect("missing InputResource must reject the settings");
 
         assert!(error.to_string().contains("InputResource is not installed"));
-        assert_eq!(world.resource::<InputSettings>(), &original);
+        assert_eq!(&*world.resource::<InputSettings>(), &original);
     }
 
     #[test]
@@ -519,7 +519,7 @@ path = "Keyboard/W"
         world.insert_resource(original.clone());
 
         assert!(settings.prepare_apply(&world).is_err());
-        assert_eq!(world.resource::<InputSettings>(), &original);
+        assert_eq!(&*world.resource::<InputSettings>(), &original);
     }
 
     #[test]

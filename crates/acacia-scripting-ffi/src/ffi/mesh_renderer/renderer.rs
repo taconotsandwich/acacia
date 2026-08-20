@@ -27,7 +27,7 @@ pub unsafe extern "C" fn acacia_mesh_renderer_get(
         }
         let live = world
             .get_component::<MeshRenderer3D>(e)
-            .cloned()
+            .map(|renderer| renderer.clone())
             .map(FfiMeshRenderer::from);
         if acacia_scripting_core::script_commands::is_deferred() {
             if let Some(pending) =

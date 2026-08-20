@@ -5,7 +5,6 @@ pub(super) fn apply_transitions_for_terrain(
     terrain_entity: Entity,
     terrain: &Terrain3D,
     source_index: &TerrainStreamingSourceIndex,
-    asset_server: Option<&AssetServer>,
 ) {
     use acacia_ecs::hierarchy::Children;
     let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
@@ -110,13 +109,7 @@ pub(super) fn apply_transitions_for_terrain(
     }
 
     for (entity, _current_state, _distance, transition) in pending {
-        apply_transition(
-            world,
-            entity,
-            transition,
-            &terrain.terrain_data,
-            asset_server,
-        );
+        apply_transition(world, entity, transition, &terrain.terrain_data);
     }
 
     // Refresh every tile's `target_mip` from the nearest-source distance so
@@ -126,7 +119,10 @@ pub(super) fn apply_transitions_for_terrain(
     // it here keeps the hot path in one place rather than duplicating
     // the lookup in the upload system.
     for child in &children {
-        let Some(tile) = world.get_component::<TerrainTile>(*child).cloned() else {
+        let Some(tile) = world
+            .get_component::<TerrainTile>(*child)
+            .map(|tile| tile.clone())
+        else {
             continue;
         };
         // Script-created tiles keep the mip the script uploaded; the
@@ -151,15 +147,20 @@ fn apply_transition(
     entity: Entity,
     transition: TileTransition,
     parent_handle: &Handle<TerrainData>,
-    asset_server: Option<&AssetServer>,
 ) {
-    let Some(tile) = world.get_component::<TerrainTile>(entity).cloned() else {
+    let Some(tile) = world
+        .get_component::<TerrainTile>(entity)
+        .map(|tile| tile.clone())
+    else {
         return;
     };
     let next = match transition {
         TileTransition::BeginLoading => {
             assert_eq!(tile.state, TileState::Unloaded);
-            let handle = begin_tile_load(parent_handle, tile.coord, asset_server);
+            let handle = {
+                let asset_server = world.get_resource::<AssetServer>();
+                begin_tile_load(parent_handle, tile.coord, asset_server.as_deref())
+            };
             let mut next = tile;
             next.state = TileState::Loading;
             next.tile_data = Some(handle);

@@ -48,7 +48,7 @@ use acacia_ecs::World;
 use acacia_loader::AssetServer;
 
 /// The one place an operation reaches the server the world holds.
-fn asset_server(world: &World) -> Result<&AssetServer, AssetOpError> {
+fn asset_server(world: &World) -> Result<acacia_ecs::Borrow<'_, AssetServer>, AssetOpError> {
     world
         .get_resource::<AssetServer>()
         .ok_or(AssetOpError::NoAssetServer)

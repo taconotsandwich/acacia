@@ -511,9 +511,8 @@ fn collider_shape_change_detected_at_runtime() {
         app.update();
     }
     {
-        let pw = app
-            .world
-            .resource::<PhysicsWorlds2D>()
+        let worlds = app.world.resource::<PhysicsWorlds2D>();
+        let pw = worlds
             .get(WorldId2D(0))
             .unwrap()
             .backend_as_any()
@@ -530,9 +529,8 @@ fn collider_shape_change_detected_at_runtime() {
     app.world.insert(e, Collider2D::circle(2.0));
     app.update();
 
-    let pw = app
-        .world
-        .resource::<PhysicsWorlds2D>()
+    let worlds = app.world.resource::<PhysicsWorlds2D>();
+    let pw = worlds
         .get(WorldId2D(0))
         .unwrap()
         .backend_as_any()

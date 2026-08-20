@@ -46,7 +46,7 @@ fn recursive_clone_with_transform_3d_overrides_only_root_position_and_rotation()
     assert_eq!(cloned_transform.rotation, rotation);
     assert_eq!(cloned_transform.scale, source_transform.scale);
     assert_eq!(
-        world.get_component::<LocalTransform3D>(source),
+        world.get_component::<LocalTransform3D>(source).as_deref(),
         Some(&source_transform)
     );
 }

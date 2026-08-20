@@ -44,10 +44,10 @@ fn submit_tilemap_draw(
     let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
         return;
     };
-    let Some(draw) = world
-        .get_resource::<TilemapGpuPreparedFrame>()
-        .and_then(|frame| frame.draws().get(item_index))
-    else {
+    let Some(frame) = world.get_resource::<TilemapGpuPreparedFrame>() else {
+        return;
+    };
+    let Some(draw) = frame.draws().get(item_index) else {
         return;
     };
 

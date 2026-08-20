@@ -10,7 +10,7 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
             return;
         }
     }
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(shaders) = world
@@ -37,13 +37,16 @@ pub fn prepare_vfx_render_resources_system(world: &mut World) {
 /// factor reflects this frame's live particle state.
 pub fn prepare_vfx_view_uniform_system(world: &mut World) {
     if world.get_resource::<VfxViewBuffer>().is_none() {
-        let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
             return;
         };
-        let Some(resources) = world.get_resource::<VfxRenderResources>() else {
-            return;
+        let buffer = {
+            let Some(resources) = world.get_resource::<VfxRenderResources>() else {
+                return;
+            };
+            VfxViewBuffer::new(&gpu, &resources.view_bgl)
         };
-        match VfxViewBuffer::new(&gpu, &resources.view_bgl) {
+        match buffer {
             Ok(buffer) => world.insert_resource(buffer),
             Err(error) => {
                 tracing::error!(%error, "failed to initialize VFX view buffer");
@@ -52,7 +55,7 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         }
     }
 
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(view) = world.get_resource::<VfxViewBuffer>() else {
@@ -74,11 +77,11 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         if let Some((camera, camera_pos)) = active_camera_2d(world) {
             let screen = world
                 .get_resource::<ScreenSize>()
-                .copied()
+                .map(|screen| *screen)
                 .unwrap_or_default();
             let ppu = world
                 .get_resource::<PixelsPerUnit>()
-                .copied()
+                .map(|ppu| *ppu)
                 .unwrap_or_default();
             let uniform = build_view_uniform_2d(
                 &camera,
@@ -202,7 +205,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 }
 
                 if emitter.particle_count() > 0 {
-                    let effect = resolve_effect(world, emitter);
+                    let effect = resolve_effect(world, &emitter);
                     let grid = sheet_grid(&effect);
                     let draw = draw_for_effect(
                         &effect,
@@ -296,7 +299,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 }
 
                 if emitter.particle_count() > 0 {
-                    let effect = resolve_effect_2d(world, emitter);
+                    let effect = resolve_effect_2d(world, &emitter);
                     let grid = sheet_grid(&effect);
                     let draw = draw_for_effect(
                         &effect,

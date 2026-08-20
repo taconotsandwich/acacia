@@ -47,7 +47,7 @@ impl RenderFeature for DeferredLightingFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let hdr_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .hdr_format;
 

@@ -339,7 +339,10 @@ pub fn build_app() -> App {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn prepare_app_for_execution(mut app: App) -> Result<App, AppPreparationError> {
-    let failure = app.world.get_resource::<StartupFailure>().cloned();
+    let failure = app
+        .world
+        .get_resource::<StartupFailure>()
+        .map(|failure| failure.clone());
     if let Some(failure) = failure {
         return match app.shutdown() {
             Ok(()) => Err(AppPreparationError::Startup(failure)),

@@ -31,7 +31,7 @@ impl ViewportRenderer {
         let aspect = width / height;
         let camera_transform = self.editor_camera.global_transform();
         let camera = self.app.world.get_component::<Camera3D>(self.camera);
-        let projection = match camera {
+        let projection = match camera.as_ref() {
             Some(camera) => match &camera.projection {
                 Projection::Perspective {
                     fov_y, near, far, ..
@@ -41,6 +41,7 @@ impl ViewportRenderer {
             None => perspective(std::f32::consts::FRAC_PI_4, aspect, 0.1, 1000.0),
         };
         let view = camera
+            .as_ref()
             .map(|camera| camera.view_matrix(&camera_transform))
             .unwrap_or_else(|| {
                 look_at_mat4(
@@ -145,43 +146,52 @@ impl ViewportRenderer {
         let height = self.height.max(1) as f32;
         let selected = self.selected_entity();
 
-        for (entity, _light) in self.app.world.iter_all_instances::<PointLight3D>() {
-            let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            let color = if Some(entity) == selected {
-                EDITOR_GUIDE_LIGHT_POINT_SELECTED
-            } else {
-                EDITOR_GUIDE_LIGHT_POINT
-            };
-            self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
-        }
+        self.app
+            .world
+            .for_each_instance::<PointLight3D>(|entity, _light| {
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = if Some(entity) == selected {
+                    EDITOR_GUIDE_LIGHT_POINT_SELECTED
+                } else {
+                    EDITOR_GUIDE_LIGHT_POINT
+                };
+                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
+            });
 
-        for (entity, _light) in self.app.world.iter_all_instances::<SpotLight3D>() {
-            let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            let color = if Some(entity) == selected {
-                EDITOR_GUIDE_LIGHT_SPOT_SELECTED
-            } else {
-                EDITOR_GUIDE_LIGHT_SPOT
-            };
-            self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
-            self.draw_light_direction(frame, transform, view_proj, width, height, color);
-        }
+        self.app
+            .world
+            .for_each_instance::<SpotLight3D>(|entity, _light| {
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = if Some(entity) == selected {
+                    EDITOR_GUIDE_LIGHT_SPOT_SELECTED
+                } else {
+                    EDITOR_GUIDE_LIGHT_SPOT
+                };
+                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
+                self.draw_light_direction(frame, &transform, view_proj, width, height, color);
+            });
 
-        for (entity, _light) in self.app.world.iter_all_instances::<DirectionalLight3D>() {
-            let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
-                continue;
-            };
-            let color = if Some(entity) == selected {
-                EDITOR_GUIDE_LIGHT_DIRECTIONAL_SELECTED
-            } else {
-                EDITOR_GUIDE_LIGHT_DIRECTIONAL
-            };
-            self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
-            self.draw_light_direction(frame, transform, view_proj, width, height, color);
-        }
+        self.app
+            .world
+            .for_each_instance::<DirectionalLight3D>(|entity, _light| {
+                let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity)
+                else {
+                    return;
+                };
+                let color = if Some(entity) == selected {
+                    EDITOR_GUIDE_LIGHT_DIRECTIONAL_SELECTED
+                } else {
+                    EDITOR_GUIDE_LIGHT_DIRECTIONAL
+                };
+                self.draw_light_icon(frame, transform.position, view_proj, width, height, color);
+                self.draw_light_direction(frame, &transform, view_proj, width, height, color);
+            });
     }
 
     /// Small wireframe octahedron ("light bulb" marker) centered on

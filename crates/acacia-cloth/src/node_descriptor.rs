@@ -125,7 +125,8 @@ mod tests {
         let entity = world.spawn();
         (descriptor.deserialize_fn)(&mut world, entity, &acacia_binary::Value::Table(table))
             .expect("authored Cloth deserializes");
-        world.get_component::<ClothData>(entity).unwrap().clone()
+        let cloth = world.get_component::<ClothData>(entity).unwrap().clone();
+        cloth
     }
 
     #[test]

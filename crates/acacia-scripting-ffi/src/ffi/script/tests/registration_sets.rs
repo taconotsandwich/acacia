@@ -332,7 +332,7 @@ fn registration_commit_registers_the_healthy_subset_beside_a_quarantined_type() 
     );
     assert!(world
         .get_resource::<ScriptQuarantine>()
-        .is_none_or(ScriptQuarantine::is_empty));
+        .is_none_or(|quarantine| quarantine.is_empty()));
 
     clear_world_ptr();
 }
@@ -501,8 +501,8 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
         world.resource::<ScriptTypeMap>().get(active_type_id),
         Some(&active_info)
     );
-    let retained = world
-        .resource::<FieldMapResource>()
+    let field_map = world.resource::<FieldMapResource>();
+    let retained = field_map
         .get_by_id(active.type_id)
         .expect("previous field map remains active");
     assert_eq!(retained.layout_fingerprint, active.layout_fingerprint);

@@ -186,7 +186,7 @@ pub fn net_interest_drain_queues(world: &mut acacia_ecs::World) {
     // If a sibling registers as active consumer, defer to it.
     if matches!(
         world.get_resource::<InterestQueueConsumer>(),
-        Some(InterestQueueConsumer::Active),
+        Some(consumer) if *consumer == InterestQueueConsumer::Active,
     ) {
         return;
     }

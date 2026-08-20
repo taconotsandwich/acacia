@@ -48,33 +48,29 @@ impl ViewportRenderer {
 
         // Snapshot (entity, local AABB) for every entity with a loaded mesh,
         // releasing the world borrow before we query transforms below.
-        let candidates: Vec<(Entity, [f32; 3], [f32; 3])> = self
-            .app
+        let mut candidates = Vec::new();
+        self.app
             .world
-            .iter_all_instances::<MeshFilter3D>()
-            .iter()
-            .filter_map(|(entity, filter)| {
+            .for_each_instance::<MeshFilter3D>(|entity, filter| {
                 // The gizmo axis-handles and the ground grid carry meshes too;
                 // never pick the editor overlays.
-                if self.gizmo_axes.contains(entity)
-                    || self.gizmo_tips.contains(entity)
-                    || *entity == self.grid_entity
+                if self.gizmo_axes.contains(&entity)
+                    || self.gizmo_tips.contains(&entity)
+                    || entity == self.grid_entity
                 {
-                    return None;
+                    return;
                 }
-                filter
-                    .mesh
-                    .get()
-                    .map(|mesh| (*entity, mesh.bounds.min, mesh.bounds.max))
-            })
-            .collect();
+                if let Some(mesh) = filter.mesh.get() {
+                    candidates.push((entity, mesh.bounds.min, mesh.bounds.max));
+                }
+            });
 
         let mut nearest: Option<(f32, Entity)> = None;
         for (entity, local_min, local_max) in candidates {
             let Some(transform) = self.app.world.get_component::<GlobalTransform3D>(entity) else {
                 continue;
             };
-            if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, transform) {
+            if let Some(t) = ray_aabb_world(origin, dir, local_min, local_max, &transform) {
                 if nearest.is_none_or(|(best, _)| t < best) {
                     nearest = Some((t, entity));
                 }
@@ -83,21 +79,24 @@ impl ViewportRenderer {
 
         #[cfg(feature = "editor-package-acacia-ui")]
         {
-            for (entity, canvas) in self.app.world.iter_all_instances::<acacia_ui::UICanvas>() {
-                if canvas.mode != acacia_ui::RenderMode::WorldSpace
-                    || !self.entity_to_node.contains_key(&entity)
-                {
-                    continue;
-                }
-                let Some(transform) = self.canvas_world_placement_transform_3d(canvas) else {
-                    continue;
-                };
-                if let Some(t) = ray_canvas3d_world(origin, dir, transform, canvas.world_size) {
-                    if nearest.is_none_or(|(best, _)| t < best) {
-                        nearest = Some((t, entity));
+            self.app
+                .world
+                .for_each_instance::<acacia_ui::UICanvas>(|entity, canvas| {
+                    if canvas.mode != acacia_ui::RenderMode::WorldSpace
+                        || !self.entity_to_node.contains_key(&entity)
+                    {
+                        return;
                     }
-                }
-            }
+                    let Some(transform) = self.canvas_world_placement_transform_3d(canvas) else {
+                        return;
+                    };
+                    if let Some(t) = ray_canvas3d_world(origin, dir, &transform, canvas.world_size)
+                    {
+                        if nearest.is_none_or(|(best, _)| t < best) {
+                            nearest = Some((t, entity));
+                        }
+                    }
+                });
         }
 
         let (_, entity) = nearest?;
@@ -132,7 +131,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_component::<acacia_render2d::Camera2D>(self.editor_camera_2d)
-            .copied()?;
+            .map(|camera| *camera)?;
         let cam_position = self.camera2d_position(self.editor_camera_2d);
         let screen = ScreenSize {
             width: self.width,
@@ -142,7 +141,7 @@ impl ViewportRenderer {
             .app
             .world
             .get_resource::<acacia_render2d::PixelsPerUnit>()
-            .copied()
+            .map(|ppu| *ppu)
             .unwrap_or_default();
         let world =
             acacia_render2d::screen_to_world(&camera, cam_position, Vec2::new(x, y), &screen, &ppu);

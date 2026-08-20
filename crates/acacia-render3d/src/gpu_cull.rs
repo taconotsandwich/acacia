@@ -363,9 +363,10 @@ impl RenderFeature for GpuCullFeature {
                 // the shader's atomicAdd starts from zero. The `upload_instances`
                 // pass only declares the buffer; the write happens here so it is
                 // ordered before the dispatch within the same submission.
-                let all_bytes = world
-                    .get_resource::<InstanceBuffer>()
-                    .map(|b| b.as_bytes())
+                let instance_data = world.get_resource::<InstanceBuffer>();
+                let all_bytes = instance_data
+                    .as_ref()
+                    .map(|buffer| buffer.as_bytes())
                     .unwrap_or(&[]);
                 // Clamp to the allocated capacity so an oversized scene cannot
                 // overrun the instance_data / visible_instances buffers.

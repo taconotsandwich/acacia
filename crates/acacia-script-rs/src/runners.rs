@@ -350,15 +350,17 @@ fn collect_update_plan<'a>(
             let mut active = Vec::new();
             let mut unstarted = Vec::new();
             for entity in column_instances(world, cid) {
-                let enabled = states.is_none_or(|s| s.is_enabled(entity, cid));
+                let enabled = states.as_ref().is_none_or(|s| s.is_enabled(entity, cid));
                 let effective = enabled && world.is_active_in_hierarchy(entity);
-                let was = states.is_some_and(|s| s.is_lifecycle_active(entity, cid));
+                let was = states
+                    .as_ref()
+                    .is_some_and(|s| s.is_lifecycle_active(entity, cid));
                 if effective != was {
                     transitions.push((entity, effective));
                 }
                 if effective {
                     active.push(entity);
-                    if !states.is_some_and(|s| s.is_started(entity, cid)) {
+                    if !states.as_ref().is_some_and(|s| s.is_started(entity, cid)) {
                         unstarted.push(entity);
                     }
                 }
@@ -401,8 +403,8 @@ fn collect_tick_plan<'a>(
         .map(|(entry, thunk, cid)| {
             let entities = active_instances(world, cid)
                 .into_iter()
-                .filter(|&e| states.is_some_and(|s| s.is_started(e, cid)))
-                .filter(|&e| states.is_none_or(|s| s.is_enabled(e, cid)))
+                .filter(|&e| states.as_ref().is_some_and(|s| s.is_started(e, cid)))
+                .filter(|&e| states.as_ref().is_none_or(|s| s.is_enabled(e, cid)))
                 .collect();
             TickTypePlan {
                 entry,

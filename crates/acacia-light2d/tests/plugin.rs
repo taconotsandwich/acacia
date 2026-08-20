@@ -93,20 +93,23 @@ fn light2d_round_trips_components_on_entity() {
     app.world.add_component(entity, ShadowCaster2D::default());
 
     assert_eq!(
-        app.world.get_component::<PointLight2D>(entity),
-        Some(&PointLight2D::default())
+        &*app.world.get_component::<PointLight2D>(entity).unwrap(),
+        &PointLight2D::default()
     );
     assert_eq!(
-        app.world.get_component::<DirectionalLight2D>(entity),
-        Some(&DirectionalLight2D::default())
+        &*app
+            .world
+            .get_component::<DirectionalLight2D>(entity)
+            .unwrap(),
+        &DirectionalLight2D::default()
     );
     assert_eq!(
-        app.world.get_component::<AmbientLight2D>(entity),
-        Some(&AmbientLight2D::default())
+        &*app.world.get_component::<AmbientLight2D>(entity).unwrap(),
+        &AmbientLight2D::default()
     );
     assert_eq!(
-        app.world.get_component::<ShadowCaster2D>(entity),
-        Some(&ShadowCaster2D::default())
+        &*app.world.get_component::<ShadowCaster2D>(entity).unwrap(),
+        &ShadowCaster2D::default()
     );
 }
 
@@ -150,20 +153,23 @@ fn light2d_round_trips_non_default_values() {
     app.world.add_component(entity, shadow.clone());
 
     assert_eq!(
-        app.world.get_component::<PointLight2D>(entity),
-        Some(&point)
+        &*app.world.get_component::<PointLight2D>(entity).unwrap(),
+        &point
     );
     assert_eq!(
-        app.world.get_component::<DirectionalLight2D>(entity),
-        Some(&directional)
+        &*app
+            .world
+            .get_component::<DirectionalLight2D>(entity)
+            .unwrap(),
+        &directional
     );
     assert_eq!(
-        app.world.get_component::<AmbientLight2D>(entity),
-        Some(&ambient)
+        &*app.world.get_component::<AmbientLight2D>(entity).unwrap(),
+        &ambient
     );
     assert_eq!(
-        app.world.get_component::<ShadowCaster2D>(entity),
-        Some(&shadow)
+        &*app.world.get_component::<ShadowCaster2D>(entity).unwrap(),
+        &shadow
     );
 }
 

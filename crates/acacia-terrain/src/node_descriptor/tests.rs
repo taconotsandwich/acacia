@@ -246,7 +246,7 @@ fn streaming_source_descriptor_round_trips_enabled_state() {
     assert_eq!(
         world
             .get_component::<TerrainStreamingSource>(loaded)
-            .copied(),
+            .map(|source| *source),
         Some(TerrainStreamingSource { enabled: false })
     );
 }
@@ -285,7 +285,7 @@ fn absent_enabled_key_decodes_to_an_enabled_source() {
     assert_eq!(
         world
             .get_component::<TerrainStreamingSource>(entity)
-            .copied(),
+            .map(|source| *source),
         Some(TerrainStreamingSource { enabled: true })
     );
 }

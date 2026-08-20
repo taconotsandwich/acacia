@@ -72,19 +72,20 @@ pub(crate) fn script_entry(
     world: &World,
     entity: acacia_core::Entity,
     type_id: FfiScriptTypeId,
-) -> &acacia_scripting_core::ManagedScriptEntry {
-    world
-        .resource::<ManagedScriptStore>()
-        .get(entity, ScriptTypeId::from(type_id))
-        .expect("managed script entry")
+) -> acacia_ecs::Borrow<'_, acacia_scripting_core::ManagedScriptEntry> {
+    acacia_ecs::Borrow::map(world.resource::<ManagedScriptStore>(), |store| {
+        store
+            .get(entity, ScriptTypeId::from(type_id))
+            .expect("managed script entry")
+    })
 }
 
 pub(crate) fn script_fixed_fields(
     world: &World,
     entity: acacia_core::Entity,
     type_id: FfiScriptTypeId,
-) -> &[u8] {
-    script_entry(world, entity, type_id).fixed_fields()
+) -> Vec<u8> {
+    script_entry(world, entity, type_id).fixed_fields().to_vec()
 }
 
 pub(crate) fn script_attachment_identity(
@@ -98,11 +99,12 @@ pub(crate) fn script_attachment_identity(
 pub(crate) fn script_dynamic_fields(
     world: &World,
     entity: acacia_core::Entity,
-) -> &acacia_scripting_core::DynamicScriptFields {
-    world
-        .resource::<ManagedScriptStore>()
-        .dynamic_fields(entity)
-        .expect("managed dynamic script fields")
+) -> acacia_ecs::Borrow<'_, acacia_scripting_core::DynamicScriptFields> {
+    acacia_ecs::Borrow::map(world.resource::<ManagedScriptStore>(), |store| {
+        store
+            .dynamic_fields(entity)
+            .expect("managed dynamic script fields")
+    })
 }
 
 pub(crate) fn register_type(type_id: FfiScriptTypeId) -> StatusCode {

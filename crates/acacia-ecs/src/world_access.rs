@@ -262,16 +262,10 @@ impl<'w> WorldAccess<'w> {
     /// Shared typed component reference, or `None` if the entity is dead or lacks
     /// the component. The reference is projected directly from typed column storage.
     /// returned reference is valid only while no structural mutation runs.
-    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<&'w T> {
-        let type_id = ComponentTypeId::of::<T>();
+    pub fn get_component<T: 'static>(&self, entity: Entity) -> Option<Borrow<'w, T>> {
         #[cfg(debug_assertions)]
-        assert_component_read(type_id);
-        let (archetype_id, row) = self.world.entity_location(entity)?;
-        self.world
-            .archetypes()
-            .get(archetype_id)
-            .typed_slice_by_id::<T>(type_id)?
-            .get(row)
+        assert_component_read(ComponentTypeId::of::<T>());
+        self.world.get_component::<T>(entity)
     }
 
     /// Shared raw pointer to `entity`'s `type_id` component, or `None` if the

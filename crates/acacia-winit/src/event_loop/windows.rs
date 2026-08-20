@@ -122,7 +122,7 @@ impl AcaciaApp {
             let reused_primary_surface = false;
             if !reused_primary_surface {
                 match Surface::new_with_usage(
-                    gpu,
+                    &gpu,
                     window.clone(),
                     size.width.max(1),
                     size.height.max(1),
@@ -237,11 +237,12 @@ impl AcaciaApp {
                 self.app
                     .world
                     .get_resource::<Windows>()
-                    .and_then(|windows| windows.get(id))
-                    .is_some_and(|state| state.transparent),
+                    .is_some_and(|windows| {
+                        windows.get(id).is_some_and(|state| state.transparent)
+                    }),
             );
             match Surface::new_with_usage(
-                gpu,
+                &gpu,
                 window.clone(),
                 size.width.max(1),
                 size.height.max(1),

@@ -184,7 +184,9 @@ fn collect_entity_teardown<'a>(
             Some(TeardownRecord {
                 entry,
                 cid,
-                lifecycle_active: states.is_some_and(|s| s.is_lifecycle_active(entity, cid)),
+                lifecycle_active: states
+                    .as_ref()
+                    .is_some_and(|s| s.is_lifecycle_active(entity, cid)),
             })
         })
         .collect()

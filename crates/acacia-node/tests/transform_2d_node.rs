@@ -187,7 +187,7 @@ scale = [1.0, 1.0]
         .expect("child looked up by UUID");
     let child_global = world
         .get_component::<GlobalTransform2D>(child_entity)
-        .copied()
+        .map(|transform| *transform)
         .expect("child has GlobalTransform2D after propagation");
     assert!((child_global.position.x - 15.0).abs() < 1e-4);
     assert!((child_global.position.y - 20.0).abs() < 1e-4);

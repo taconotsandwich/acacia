@@ -161,8 +161,11 @@ fn register_script_type(
     }
     let layout_fingerprint = world
         .get_resource::<FieldMapResource>()
-        .and_then(|field_map| field_map.get_by_id(script_type_id.0))
-        .map(|entry| entry.layout_fingerprint)
+        .and_then(|field_map| {
+            field_map
+                .get_by_id(script_type_id.0)
+                .map(|entry| entry.layout_fingerprint)
+        })
         // Only synthetic fieldless bookkeeping tests omit shipped metadata;
         // production registration has no fingerprint fallback.
         .unwrap_or(TEST_LAYOUT_FINGERPRINT);
@@ -321,8 +324,11 @@ fn is_script_started(
 ) -> bool {
     world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-        .is_some_and(|entry| entry.slot().started != 0)
+        .is_some_and(|store| {
+            store
+                .get(entity, script_type_id)
+                .is_some_and(|entry| entry.slot().started != 0)
+        })
 }
 
 fn has_script(world: &World, entity: acacia_core::Entity, script_type_id: ScriptTypeId) -> bool {

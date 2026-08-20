@@ -582,6 +582,7 @@ fn deferred_set_tile_overlays_reads_and_flushes() {
         .get_component::<Tilemap2D>(e)
         .expect("tilemap present");
     assert_eq!(live.get_tile(0, 0), TileCell::new(1));
+    drop(live);
 
     end_script_overlay();
     assert!(

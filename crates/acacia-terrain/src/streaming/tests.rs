@@ -116,7 +116,10 @@ fn force_all_active(world: &mut World, terrain_entity: Entity) {
         .map(|c| c.0.iter().copied().collect())
         .unwrap_or_default();
     for child in children {
-        let mut tile = world.get_component::<TerrainTile>(child).cloned().unwrap();
+        let mut tile = world
+            .get_component::<TerrainTile>(child)
+            .map(|tile| tile.clone())
+            .unwrap();
         tile.state = TileState::Active;
         let handle = Handle::<TileData>::new(AssetId::new());
         // set_loaded requires Loading -> Loaded.

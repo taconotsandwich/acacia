@@ -44,11 +44,10 @@ pub(super) fn inject_placeholder_geometry(world: &mut World) {
     placeholder.set_loading();
     placeholder.set_loaded(cube_mesh());
 
-    let renderers: Vec<(Entity, MaterialId)> = world
-        .iter_all_instances::<MeshRenderer3D>()
-        .iter()
-        .map(|(entity, renderer)| (*entity, renderer.material))
-        .collect();
+    let mut renderers: Vec<(Entity, MaterialId)> = Vec::new();
+    world.for_each_instance::<MeshRenderer3D>(|entity, renderer| {
+        renderers.push((entity, renderer.material));
+    });
 
     for (entity, material) in renderers {
         let needs_mesh = world

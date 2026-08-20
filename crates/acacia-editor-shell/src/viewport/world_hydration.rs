@@ -68,14 +68,14 @@ impl ViewportRenderer {
         let removed: HashSet<AssetId> = removed.iter().copied().collect();
         let mut refreshed = ImportedAssetRefresh::default();
 
-        let removed_lod_ids: HashSet<AssetId> = self
-            .app
+        let mut removed_lod_ids = HashSet::new();
+        self.app
             .world
-            .iter_all_instances::<MeshFilter3D>()
-            .iter()
-            .filter(|(_, filter)| removed.contains(&filter.mesh.id()))
-            .flat_map(|(_, filter)| filter.lod_meshes.iter().map(|handle| handle.id()))
-            .collect();
+            .for_each_instance::<MeshFilter3D>(|_, filter| {
+                if removed.contains(&filter.mesh.id()) {
+                    removed_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
+                }
+            });
 
         if let Some(store) = self.import_store.clone() {
             refreshed.meshes += rehydrate_mesh_assets(&mut self.app.world, &changed, |id| {
@@ -83,14 +83,14 @@ impl ViewportRenderer {
             });
         }
         refreshed.meshes += remove_mesh_assets(&mut self.app.world, &removed);
-        let reloaded_lod_ids: HashSet<AssetId> = self
-            .app
+        let mut reloaded_lod_ids = HashSet::new();
+        self.app
             .world
-            .iter_all_instances::<MeshFilter3D>()
-            .iter()
-            .filter(|(_, filter)| changed.contains(&filter.mesh.id()))
-            .flat_map(|(_, filter)| filter.lod_meshes.iter().map(|handle| handle.id()))
-            .collect();
+            .for_each_instance::<MeshFilter3D>(|_, filter| {
+                if changed.contains(&filter.mesh.id()) {
+                    reloaded_lod_ids.extend(filter.lod_meshes.iter().map(|handle| handle.id()));
+                }
+            });
 
         #[cfg(feature = "editor-package-acacia-animation3d")]
         if let Some(store) = self.import_store.clone() {

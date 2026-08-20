@@ -77,7 +77,10 @@ fn add_component_inplace_overwrite_does_not_bump() {
         before,
         "in-place component overwrite is a value write, not a structural change"
     );
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 7 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 7 })
+    );
 }
 
 #[test]
@@ -107,7 +110,10 @@ fn component_value_write_does_not_bump() {
         before,
         "mutating a component's bytes in place must not move the epoch"
     );
-    assert_eq!(world.get_component::<Health>(e), Some(&Health { hp: 50 }));
+    assert_eq!(
+        world.get_component::<Health>(e).as_deref(),
+        Some(&Health { hp: 50 })
+    );
 }
 
 #[test]

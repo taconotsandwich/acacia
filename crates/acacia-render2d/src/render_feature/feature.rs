@@ -146,7 +146,7 @@ impl RenderFeature for RenderFeature2D {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
         let format = render2d_target_format(world, &settings, &self.target);
 
@@ -184,7 +184,7 @@ impl RenderFeature for RenderFeature2D {
                 let mut ordered = Vec::new();
                 let mut contributed = Vec::new();
 
-                if let Some(registry) = registry {
+                if let Some(registry) = registry.as_ref() {
                     for (contributor_index, contributor) in registry.iter().enumerate() {
                         contributed.clear();
                         contributor.collect(world, &mut contributed);
@@ -217,6 +217,7 @@ impl RenderFeature for RenderFeature2D {
                             item_index,
                         } => {
                             let Some(contributor) = registry
+                                .as_ref()
                                 .and_then(|registry| registry.iter().nth(contributor_index))
                             else {
                                 continue;
@@ -270,10 +271,10 @@ fn submit_sprite_batch(
     let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
         return;
     };
-    let Some(instance_buffer) = world
-        .get_resource::<SpriteInstanceBuffer>()
-        .and_then(SpriteInstanceBuffer::buffer)
-    else {
+    let Some(instance_buffer_resource) = world.get_resource::<SpriteInstanceBuffer>() else {
+        return;
+    };
+    let Some(instance_buffer) = instance_buffer_resource.buffer() else {
         return;
     };
     let Some(first) = prepared.sprites.get(start) else {

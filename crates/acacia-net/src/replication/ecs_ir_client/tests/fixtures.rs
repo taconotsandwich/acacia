@@ -331,7 +331,7 @@ impl RequiredFixture {
         let mut pending = self
             .world
             .get_component::<PendingScriptFields>(entity)
-            .cloned()
+            .map(|pending| pending.clone())
             .unwrap_or_default();
         pending.insert_existing_native("Game.LocalRoot".to_owned());
         self.world.add_component(entity, pending);
@@ -348,7 +348,7 @@ impl RequiredFixture {
         let mut pending = self
             .world
             .get_component::<PendingScriptFields>(entity)
-            .cloned()
+            .map(|pending| pending.clone())
             .unwrap_or_default();
         pending.insert_existing_native("Game.Dependent".to_owned());
         self.world.add_component(entity, pending);

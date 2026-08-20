@@ -83,7 +83,9 @@ fn prepare_script(
         ));
     }
     let existing_table = world.get_component::<ScriptReferenceTable>(entity);
-    let actual_graph_revision = existing_table.map_or(1, ScriptReferenceTable::graph_revision);
+    let actual_graph_revision = existing_table
+        .as_deref()
+        .map_or(1, |table| table.graph_revision());
     if actual_graph_revision != request.expected_graph_revision {
         return Err(revision_conflict(
             "script reference graph changed before PREPARE",
@@ -111,7 +113,7 @@ fn prepare_script(
     let source = ReferenceMutationSource::script(blob.type_id);
     let external_owner = external_owner(request.external_table_owner_id)?;
     let table_absent = existing_table.is_none();
-    let mut transaction = if let Some(table) = existing_table {
+    let mut transaction = if let Some(table) = existing_table.as_deref() {
         PreparedReferenceTransaction::prepare_existing(
             table,
             source,
@@ -132,6 +134,7 @@ fn prepare_script(
         )
     }
     .map_err(super::transaction::map_transaction_error)?;
+    drop(existing_table);
     let roots = collect_script_roots(
         world,
         entity,

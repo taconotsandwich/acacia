@@ -156,7 +156,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
         let base_entity = base.entity;
         jobs.push(base);
 
-        if let Some(stack) = overlay_stack {
+        if let Some(stack) = overlay_stack.as_deref() {
             for overlay_entity in stack.overlays(base_entity) {
                 if let Some((_, overlay_job)) = overlay_cameras
                     .iter()
@@ -186,7 +186,11 @@ pub(super) fn upload_camera_uniforms_for_job(
     {
         let gpu = world.resource::<GpuDevice>();
         let buffers = world.resource::<BufferStore>();
-        camera_buf.upload(gpu, buffers, &camera_uniforms(&job.camera, &job.transform));
+        camera_buf.upload(
+            &gpu,
+            &buffers,
+            &camera_uniforms(&job.camera, &job.transform),
+        );
     }
     world.insert_resource(camera_buf);
     true
@@ -209,7 +213,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         };
         let entity_layers = world
             .get_component::<Layers>(entity)
-            .copied()
+            .map(|layers| *layers)
             .unwrap_or_default();
         if !entity_layers.intersects(job.camera.culling_mask) {
             continue;
@@ -217,7 +221,7 @@ pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: 
         let Some(mesh) = mesh_filter.mesh.get() else {
             continue;
         };
-        let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+        let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
     }
 

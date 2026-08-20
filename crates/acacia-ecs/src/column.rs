@@ -212,7 +212,7 @@ impl OwnedColumn {
         Self { column }
     }
 
-    pub(crate) fn get(&self) -> &dyn ComponentColumn {
+    pub(crate) fn get<'a>(&self) -> &(dyn ComponentColumn + 'a) {
         &*self.column
     }
 
@@ -272,15 +272,6 @@ impl ColumnCell {
         self.column.borrow_mut()
     }
 
-    pub(crate) fn get(&self) -> &dyn ComponentColumn {
-        self.owned().get()
-    }
-
-    pub(crate) fn owned(&self) -> &OwnedColumn {
-        // SAFETY: safe callers only receive a shared projection.
-        unsafe { &*self.column.as_ptr() }
-    }
-
     pub(crate) fn owned_mut(&mut self) -> &mut OwnedColumn {
         self.column.get_mut()
     }
@@ -294,11 +285,11 @@ impl ColumnCell {
     }
 
     pub(crate) fn raw_parts(&self) -> (*const u8, usize) {
-        self.owned().raw_parts()
+        self.column.borrow().raw_parts()
     }
 
     pub(crate) fn ptr_at(&self, index: usize) -> *const u8 {
-        self.owned().ptr_at(index)
+        self.column.borrow().ptr_at(index)
     }
 
     pub(crate) fn ptr_at_mut(&mut self, index: usize) -> *mut u8 {

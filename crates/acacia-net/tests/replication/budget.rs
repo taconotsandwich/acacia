@@ -51,11 +51,8 @@ fn pending_budget_defers_without_evicting_ack_history() {
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             state.baselines.len() == FLOOD_COUNT + 1
                 && state.pending_records().is_empty()
                 && mapped_client_entity(server, client, target)
@@ -95,16 +92,14 @@ fn pending_budget_defers_without_evicting_ack_history() {
     }
     server.update();
 
-    let state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap();
+    let acks = server.world.resource::<ReplicationAcks>();
+    let state = acks.get(connection).unwrap();
     assert_eq!(state.pending_records().len(), FLOOD_COUNT);
     assert!(state
         .pending_records()
         .get(&(target, health_type))
         .is_some_and(|record| record.tick == target_first_tick));
+    drop(acks);
 
     server
         .world
@@ -117,11 +112,8 @@ fn pending_budget_defers_without_evicting_ack_history() {
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             let target_reverted = client
                 .world
                 .get_component::<Health>(client_target)
@@ -181,11 +173,8 @@ fn cold_start_crossing_pending_boundary_sends_each_entry_once() {
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             state.baselines.len() == ENTITY_COUNT
                 && state.pending_records().is_empty()
                 && mapped_client_entity(server, client, *entities.last().unwrap())
@@ -253,11 +242,8 @@ fn injected_frame_budget_splits_cold_start_without_duplicate_entries() {
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             state.baselines.len() == ENTITY_COUNT
                 && state.pending_records().is_empty()
                 && entities.iter().all(|entity| {
@@ -310,11 +296,8 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
-                .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
             state.baselines.contains_key(&(entity, health_type))
                 && state.pending_records().is_empty()
                 && mapped_client_entity(server, client, entity)
@@ -353,26 +336,28 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
 
     client.update();
     assert_eq!(
-        client.world.get_component::<Health>(client_entity),
-        Some(&Health {
+        *client.world.get_component::<Health>(client_entity).unwrap(),
+        Health {
             current: 1.0,
             max: 0.0,
-        })
+        }
     );
 
     assert!(pump_until(
         &mut server,
         &mut client,
         |server, client| {
-            let state = server
+            let acks = server.world.resource::<ReplicationAcks>();
+            let state = acks.get(connection).unwrap();
+            let converged = client
                 .world
-                .resource::<ReplicationAcks>()
-                .get(connection)
-                .unwrap();
-            let converged = client.world.get_component::<Health>(client_entity)
-                == Some(&Health {
-                    current: 0.0,
-                    max: 1.0,
+                .get_component::<Health>(client_entity)
+                .is_some_and(|health| {
+                    *health
+                        == Health {
+                            current: 0.0,
+                            max: 1.0,
+                        }
                 });
             converged && state.pending_records().is_empty()
         },
@@ -388,10 +373,10 @@ fn crossed_two_field_updates_converge_after_acknowledged_baseline() {
         .pending_records()
         .is_empty());
     assert_eq!(
-        client.world.get_component::<Health>(client_entity),
-        Some(&Health {
+        *client.world.get_component::<Health>(client_entity).unwrap(),
+        Health {
             current: 0.0,
             max: 1.0,
-        })
+        }
     );
 }

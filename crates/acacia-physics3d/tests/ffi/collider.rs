@@ -205,7 +205,7 @@ fn deferred_box_collider_reads_through_and_flushes() {
     assert!(
         matches!(
             world.get_component::<Collider3D>(e),
-            Some(Collider3D::Sphere { .. })
+            Some(collider) if matches!(&*collider, Collider3D::Sphere { .. })
         ),
         "deferred collider write must not touch the live world before flush"
     );
@@ -214,7 +214,7 @@ fn deferred_box_collider_reads_through_and_flushes() {
     exit_deferred();
     flush_world_commands(&mut world);
 
-    match world.get_component::<Collider3D>(e) {
+    match world.get_component::<Collider3D>(e).as_deref() {
         Some(Collider3D::Box { half_extents }) => assert_eq!(half_extents.x, 2.0),
         other => panic!("expected flushed box collider, got {other:?}"),
     }

@@ -385,7 +385,7 @@ fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHand
     crate::policy::apply_node_load_policy(world, &mut node_file);
     let asset_refs = {
         let registry = world.resource::<NodeComponentRegistry>();
-        collect_node_asset_refs(registry, &node_file)?
+        collect_node_asset_refs(&registry, &node_file)?
     };
 
     let server = world.resource_mut::<AssetServer>();

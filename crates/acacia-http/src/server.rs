@@ -176,13 +176,13 @@ impl Plugin for HttpPlugin {
 fn pump_managed_http(world: &mut World) {
     let callback = world
         .get_resource::<HttpServer>()
-        .and_then(HttpServer::pump_callback);
+        .and_then(|server| server.pump_callback());
     let Some(callback) = callback else {
         return;
     };
     let Some(scope) = world
         .get_resource::<acacia_scripting_core::ScriptDispatchScope>()
-        .copied()
+        .map(|scope| *scope)
     else {
         tracing::error!("HTTP managed pump requires ScriptDispatchScope");
         return;

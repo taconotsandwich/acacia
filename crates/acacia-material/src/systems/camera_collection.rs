@@ -118,9 +118,9 @@ pub(super) fn collect_draw_lists_for_camera(
             let Some(bounds_mesh) = bounds_mesh else {
                 continue;
             };
-            let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, transform);
+            let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, &transform);
             let Some(gpu_mesh) = resolve_lod_gpu_mesh(
-                mesh_filter,
+                &mesh_filter,
                 lod_level,
                 &mut mesh_gpu_store,
                 &gpu,
@@ -141,8 +141,9 @@ pub(super) fn collect_draw_lists_for_camera(
                 unlit_pipeline.model_bg_layout,
                 &model_matrix,
             );
-            let vertex_buffer_override =
-                vertex_overrides.and_then(|overrides| overrides.get(entity));
+            let vertex_buffer_override = vertex_overrides
+                .as_deref()
+                .and_then(|overrides| overrides.get(entity));
             live_entities.insert(entity);
             live_materials.insert(renderer.material);
 
@@ -242,7 +243,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 let Some(mesh) = mesh_filter.mesh.get() else {
                     continue;
                 };
-                let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, transform);
+                let (bounds_center, bounds_radius) = bounding_sphere(&mesh.bounds, &transform);
                 let Some(vertex_bytes) = skinned_renderer.build_vertex_bytes(mesh.as_ref()) else {
                     store.remove(entity, &mut buffers);
                     tracing::warn!(
@@ -332,7 +333,7 @@ pub(super) fn collect_draw_lists_for_camera(
             }
             let entity_layers = world
                 .get_component::<Layers>(entity)
-                .copied()
+                .map(|layers| *layers)
                 .unwrap_or_default();
             if !entity_layers.intersects(job.camera.culling_mask) {
                 continue;
@@ -347,7 +348,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 "billboard",
                 entity,
                 renderer.material,
-                material_store,
+                &material_store,
                 &mut material_bind_groups,
                 &gpu,
                 &mut buffers,
@@ -355,7 +356,7 @@ pub(super) fn collect_draw_lists_for_camera(
                 &mut textures,
                 &mut runtime_textures,
                 &mut samplers,
-                default_materials,
+                &default_materials,
             ) else {
                 continue;
             };
@@ -417,13 +418,15 @@ pub(super) fn collect_draw_lists_for_camera(
     }
 
     model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
+    let material_store = world.resource::<MaterialStore>();
     material_bind_groups.cleanup_stale(
         &live_materials,
-        Some(world.resource::<MaterialStore>()),
+        Some(&*material_store),
         &mut buffers,
         &mut bind_groups,
         &mut textures,
     );
+    drop(material_store);
     draw_lists.sort();
     if let Some(instances) = instance_buffer.as_mut() {
         draw_lists.rebuild_instance_buffer(instances);

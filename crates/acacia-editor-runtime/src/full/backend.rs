@@ -152,8 +152,8 @@ impl PlayModeBackend for RuntimePlayBackend {
                 let field_map = app.world.get_resource::<FieldMapResource>();
                 world_node::canonicalize_file(
                     node_file,
-                    registry,
-                    field_map,
+                    &registry,
+                    field_map.as_deref(),
                     keep_scripts,
                     project_root,
                 )?

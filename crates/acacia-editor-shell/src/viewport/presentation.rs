@@ -38,7 +38,7 @@ impl ViewportRenderer {
                 .world
                 .get_resource::<GpuDevice>()
                 .expect("ready GPU state implies GpuDevice present");
-            let completed = poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu);
+            let completed = poll_readback(&mut self.pending_readback, &mut self.last_frame, &gpu);
             (completed, gpu.is_device_lost())
         };
         self.apply_device_loss(device_lost);
@@ -182,7 +182,7 @@ impl ViewportRenderer {
                     .get_resource::<GpuDevice>()
                     .expect("ready GPU state implies GpuDevice present");
                 let completed =
-                    poll_readback(&mut self.pending_readback, &mut self.last_frame, gpu);
+                    poll_readback(&mut self.pending_readback, &mut self.last_frame, &gpu);
                 (completed, gpu.is_device_lost())
             };
             if self.apply_device_loss(device_lost) {

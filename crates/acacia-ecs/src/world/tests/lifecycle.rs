@@ -216,7 +216,7 @@ fn snapshot_skips_all_resources() {
     let entity = snap.spawn();
     snap.add_component(entity, SnapshotLate(7));
     assert_eq!(
-        snap.get_component::<SnapshotLate>(entity),
+        snap.get_component::<SnapshotLate>(entity).as_deref(),
         Some(&SnapshotLate(7))
     );
 }

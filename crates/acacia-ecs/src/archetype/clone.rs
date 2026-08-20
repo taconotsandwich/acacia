@@ -9,12 +9,13 @@ impl ArchetypeTable {
             .columns
             .iter()
             .map(|(type_id, column)| {
+                let column = column.borrow();
                 let registration = registrations
                     .get(type_id)
                     .expect("stored component column has no registration");
                 (
                     *type_id,
-                    ColumnCell::new(registration.clone_column(column.owned())),
+                    ColumnCell::new(registration.clone_column(&column)),
                 )
             })
             .collect();

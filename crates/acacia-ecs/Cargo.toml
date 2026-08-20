@@ -21,6 +21,7 @@ smallvec.workspace = true
 glam.workspace = true
 rayon.workspace = true
 tracing.workspace = true
+parking_lot = { workspace = true, features = ["send_guard"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

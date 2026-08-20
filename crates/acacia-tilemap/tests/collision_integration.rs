@@ -73,14 +73,14 @@ fn collider_boxes(app: &App, tilemap_entity: Entity) -> Vec<(LocalTransform2D, V
                 return None;
             }
             let collider = app.world.get_component::<Collider2D>(child)?;
-            let half_extents = match collider {
+            let half_extents = match &*collider {
                 Collider2D::Box { half_extents } => *half_extents,
                 _ => return None,
             };
             let lt = app
                 .world
                 .get_component::<LocalTransform2D>(child)
-                .copied()?;
+                .map(|transform| *transform)?;
             Some((lt, half_extents))
         })
         .collect()
@@ -211,7 +211,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     let initial_revision = app
         .world
         .get_component::<TilemapColliderState>(entity)
-        .map(TilemapColliderState::tilemap_revision)
+        .map(|state| state.tilemap_revision())
         .expect("state recorded after first run");
 
     // Clear one cell. The exclusive collision system reads the
@@ -234,7 +234,7 @@ fn runtime_tile_edit_triggers_regeneration() {
     let after_revision = app
         .world
         .get_component::<TilemapColliderState>(entity)
-        .map(TilemapColliderState::tilemap_revision)
+        .map(|state| state.tilemap_revision())
         .expect("state still present after edit");
     assert_ne!(
         initial_revision, after_revision,

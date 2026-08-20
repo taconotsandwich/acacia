@@ -26,13 +26,11 @@ fn cloning_pending_script_fields_yields_independent_maps() {
     // (identical pointer) and double-free on drop.
     let src_ptr = world
         .get_component::<PendingScriptFields>(source)
-        .and_then(|p| p.scripts.get("EnemyAI"))
-        .map(|b| b.as_ptr())
+        .and_then(|p| p.scripts.get("EnemyAI").map(|b| b.as_ptr()))
         .expect("source pending present");
     let clone_ptr = world
         .get_component::<PendingScriptFields>(clone)
-        .and_then(|p| p.scripts.get("EnemyAI"))
-        .map(|b| b.as_ptr())
+        .and_then(|p| p.scripts.get("EnemyAI").map(|b| b.as_ptr()))
         .expect("clone pending present");
     assert_ne!(
         src_ptr, clone_ptr,
@@ -61,6 +59,7 @@ fn cloning_pending_script_fields_yields_independent_maps() {
         !src_pending.scripts.contains_key("Other"),
         "the clone's inserted key must not leak into the source"
     );
+    drop(src_pending);
 
     // Both entities despawn without a double-free (independent allocations).
     assert!(world.despawn(clone));

@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
-use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor::play::PlayUiCanvasSnapshot;
 #[cfg(feature = "editor-package-acacia-ui")]
@@ -107,9 +106,9 @@ impl ViewportRenderer {
                         .project_root
                         .as_deref()
                         .ok_or("project root is required to load node instances")?;
-                    canonicalize_project_node_file(node_file, registry, false, project_root)?
+                    canonicalize_project_node_file(node_file, &registry, false, project_root)?
                 } else {
-                    canonicalize_node_file(node_file, registry, false)
+                    canonicalize_node_file(node_file, &registry, false)
                 };
             canonical
         };
@@ -316,12 +315,10 @@ impl ViewportRenderer {
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         let mut found = false;
         for &entity in &self.world_entities {
-            let Some(mesh) = self
-                .app
-                .world
-                .get_component::<MeshFilter3D>(entity)
-                .and_then(|filter| filter.mesh.get())
-            else {
+            let Some(filter) = self.app.world.get_component::<MeshFilter3D>(entity) else {
+                continue;
+            };
+            let Some(mesh) = filter.mesh.get() else {
                 continue;
             };
             let local_min = Vec3::from_array(mesh.bounds.min);
@@ -331,7 +328,7 @@ impl ViewportRenderer {
             }
             let transform = self.app.world.get_component::<GlobalTransform3D>(entity);
             for corner in aabb_corners(local_min, local_max) {
-                let world = match transform {
+                let world = match transform.as_ref() {
                     Some(t) => t.rotation * (corner * t.scale) + t.position,
                     None => corner,
                 };
@@ -348,14 +345,12 @@ impl ViewportRenderer {
     /// Disable every `Camera3D` except the editor camera, so the editor view is
     /// the only one rendered (the world's own cameras are for play, not editing).
     fn disable_world_cameras(&mut self) {
-        let others: Vec<Entity> = self
-            .app
-            .world
-            .iter_all_instances::<Camera3D>()
-            .iter()
-            .map(|(entity, _)| *entity)
-            .filter(|entity| *entity != self.camera)
-            .collect();
+        let mut others = Vec::new();
+        self.app.world.for_each_instance::<Camera3D>(|entity, _| {
+            if entity != self.camera {
+                others.push(entity);
+            }
+        });
         for entity in others {
             if let Some(camera) = self.app.world.get_component_mut::<Camera3D>(entity) {
                 camera.enabled = false;

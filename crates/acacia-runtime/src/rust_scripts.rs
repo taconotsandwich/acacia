@@ -231,7 +231,7 @@ mod wiring {
         let mut reference_fields = app
             .world
             .get_resource::<ScriptReferenceFieldRegistry>()
-            .cloned()
+            .map(|reference_fields| reference_fields.clone())
             .unwrap_or_default();
         reference_fields
             .merge(&native_reference_fields)

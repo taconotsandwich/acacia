@@ -29,19 +29,19 @@ pub fn write_world<T>(f: impl FnOnce(&mut World) -> T) -> Option<T> {
 }
 
 pub fn read_resource<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Result<T, StatusCode> {
-    with_world(|world| world.get_resource::<R>().map(f))
+    with_world(|world| world.get_resource::<R>().map(|resource| f(&resource)))
         .flatten()
         .ok_or(StatusCode::InternalError)
 }
 
 pub fn read_resource_optional<R: Resource, T>(f: impl FnOnce(&R) -> T) -> Option<Option<T>> {
-    with_world(|world| world.get_resource::<R>().map(f))
+    with_world(|world| world.get_resource::<R>().map(|resource| f(&resource)))
 }
 
 pub fn read_resource_or_default<R: Resource + Default, T>(f: impl FnOnce(&R) -> T) -> Option<T> {
     with_world(|world| {
         if let Some(resource) = world.get_resource::<R>() {
-            f(resource)
+            f(&resource)
         } else {
             f(&R::default())
         }
@@ -80,7 +80,7 @@ pub fn read_component<C: 'static, T>(
         }
         world
             .get_component::<C>(entity)
-            .map(f)
+            .map(|component| f(&component))
             .ok_or(StatusCode::ComponentNotFound)
     })
     .unwrap_or(Err(StatusCode::InternalError))

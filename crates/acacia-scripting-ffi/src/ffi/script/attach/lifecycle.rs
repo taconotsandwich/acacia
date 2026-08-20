@@ -50,19 +50,18 @@ pub unsafe fn acacia_script_remove_placeholder_from_world(
         return StatusCode::EntityDead;
     }
     let script_type_id = ScriptTypeId::from(type_id);
-    let Some(entry) = world
-        .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(entity, script_type_id))
-    else {
-        set_last_error("script placeholder not found on entity");
-        return StatusCode::ScriptNotFound;
+    let (attachment_identity, revisions_before) = {
+        let store = world.resource::<ManagedScriptStore>();
+        let Some(entry) = store.get(entity, script_type_id) else {
+            set_last_error("script placeholder not found on entity");
+            return StatusCode::ScriptNotFound;
+        };
+        if entry.slot().gc_handle != 0 {
+            set_last_error("live managed script must use the detach path");
+            return StatusCode::InvalidHandle;
+        }
+        (entry.attachment_identity(), store.revisions())
     };
-    if entry.slot().gc_handle != 0 {
-        set_last_error("live managed script must use the detach path");
-        return StatusCode::InvalidHandle;
-    }
-    let attachment_identity = entry.attachment_identity();
-    let revisions_before = world.resource::<ManagedScriptStore>().revisions();
     world
         .resource_mut::<ManagedScriptStore>()
         .remove(entity, script_type_id);
@@ -152,6 +151,7 @@ fn set_enabled_storage(
         set_last_error("script type not found on entity");
         return Err(StatusCode::ScriptNotFound);
     }
+    drop(types);
 
     if crate::systems::is_script_retiring(world, entity, script_type_id)
         || is_script_attachment_retiring(world, entity, script_type_id, attachment_identity)
@@ -244,8 +244,11 @@ fn set_enabled_storage(
 fn rollback_enabled_storage(world: &mut acacia_ecs::World, dispatch: &EnabledDispatch) {
     let exact_attachment = world
         .get_resource::<ManagedScriptStore>()
-        .and_then(|store| store.get(dispatch.entity, dispatch.script_type_id))
-        .is_some_and(|entry| entry.attachment_identity() == dispatch.attachment_identity);
+        .is_some_and(|store| {
+            store
+                .get(dispatch.entity, dispatch.script_type_id)
+                .is_some_and(|entry| entry.attachment_identity() == dispatch.attachment_identity)
+        });
     if !exact_attachment {
         return;
     }

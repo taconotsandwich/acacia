@@ -324,7 +324,7 @@ impl LineGpuResources {
 }
 
 pub fn prepare_line_gpu_resources(world: &mut World) {
-    let Some(gpu) = world.get_resource::<GpuDevice>().cloned() else {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
     let Some(shaders) = world
@@ -335,11 +335,11 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     };
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     let target = world
         .get_resource::<LineRenderTarget>()
-        .cloned()
+        .map(|target| target.clone())
         .unwrap_or_default();
     let color_format = line_color_format(world, &target.target);
     let sample_count = settings.sample_count();
@@ -370,7 +370,7 @@ pub fn prepare_line_gpu_resources(world: &mut World) {
     };
     let upload = world
         .get_resource::<LineDrawLists>()
-        .map(|draw_lists| build_gpu_upload(draw_lists, camera.exposure.exposure_multiplier()))
+        .map(|draw_lists| build_gpu_upload(&draw_lists, camera.exposure.exposure_multiplier()))
         .unwrap_or_default();
     let mut resources = world
         .remove_resource::<LineGpuResources>()
@@ -474,7 +474,7 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
 pub(crate) fn line_color_format(world: &World, target: &str) -> acacia_gpu::api::TextureFormat {
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     if target == FRAME_TARGET_GRAPH_OUTPUT {
         world

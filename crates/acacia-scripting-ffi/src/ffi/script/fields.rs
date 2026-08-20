@@ -41,13 +41,14 @@ pub(super) fn register_field_blob_layout(
 
     let existing = world
         .get_resource::<ScriptTypeMap>()
-        .and_then(|script_types| script_types.registration_info(type_id))
-        .map(|info| {
-            (
-                info.field_blob_size,
-                info.field_blob_alignment,
-                info.user_field_size,
-            )
+        .and_then(|script_types| {
+            script_types.registration_info(type_id).map(|info| {
+                (
+                    info.field_blob_size,
+                    info.field_blob_alignment,
+                    info.user_field_size,
+                )
+            })
         });
     if let Some((existing_blob_size, existing_alignment, existing_user_field_size)) = existing {
         let matches = existing_blob_size == total_blob_size
@@ -85,10 +86,10 @@ pub(super) fn register_field_blob_layout(
 }
 
 pub(super) fn script_has_dynamic_fields(world: &acacia_ecs::World, type_id: ScriptTypeId) -> bool {
-    world
-        .get_resource::<FieldMapResource>()
-        .and_then(|fmr| fmr.get_by_id(type_id.0))
-        .is_some_and(|entry| !entry.dynamic_fields.is_empty())
+    world.get_resource::<FieldMapResource>().is_some_and(|fmr| {
+        fmr.get_by_id(type_id.0)
+            .is_some_and(|entry| !entry.dynamic_fields.is_empty())
+    })
 }
 
 mod loader;
@@ -166,8 +167,9 @@ pub(super) fn validate_existing_native_script_storage(
         return Ok(());
     }
 
-    let Some(field_entry) = world
-        .get_resource::<FieldMapResource>()
+    let field_map = world.get_resource::<FieldMapResource>();
+    let Some(field_entry) = field_map
+        .as_deref()
         .and_then(|field_map| field_map.get_by_id(script_type_id.0))
     else {
         set_last_error("existing-native reload intent has no field-map entry");
@@ -181,8 +183,9 @@ pub(super) fn validate_existing_native_script_storage(
     let fixed = if field_blob_size == 0 {
         Vec::new()
     } else {
-        let Some(entry) = world
-            .get_resource::<ManagedScriptStore>()
+        let store = world.get_resource::<ManagedScriptStore>();
+        let Some(entry) = store
+            .as_deref()
             .and_then(|store| store.get(entity, script_type_id))
         else {
             set_last_error("existing-native reload intent lost its managed script storage");
@@ -196,8 +199,9 @@ pub(super) fn validate_existing_native_script_storage(
     };
 
     let mut dynamic = std::collections::BTreeMap::new();
-    if let Some(fields) = world
-        .get_resource::<ManagedScriptStore>()
+    let store = world.get_resource::<ManagedScriptStore>();
+    if let Some(fields) = store
+        .as_deref()
         .and_then(|store| store.dynamic_fields(entity))
     {
         for field in &field_entry.dynamic_fields {
@@ -286,8 +290,9 @@ pub(super) fn resolve_pending_script_fields(
         return Err(StatusCode::InternalError);
     };
 
-    let Some(entry) = world
-        .get_resource::<FieldMapResource>()
+    let field_map = world.get_resource::<FieldMapResource>();
+    let Some(entry) = field_map
+        .as_deref()
         .and_then(|fmr| fmr.get_by_id(script_type_id.0))
     else {
         set_last_error("registered script fields have no field-map entry");

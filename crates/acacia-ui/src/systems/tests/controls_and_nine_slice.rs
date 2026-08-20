@@ -99,11 +99,13 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 
     pointer_frame(&mut world, [50.0, 5.0], &["Left"]);
     key_frame(&mut world, [50.0, 5.0], &[key]);
-    canvas(&world, entity)
+    let value = canvas(&world, entity)
         .dom
         .node(s)
         .attribute("value")
         .expect("stepping should write a value")
+        .to_owned();
+    value
         .to_string()
 }
 

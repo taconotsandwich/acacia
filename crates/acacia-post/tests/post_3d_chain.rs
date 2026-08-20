@@ -44,7 +44,7 @@ impl RenderFeature for SceneGeometryStub {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let settings = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default();
 
         graph.add_pass("opaque_unlit", |b| {

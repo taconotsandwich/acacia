@@ -354,8 +354,8 @@ fn reload_detach_rejects_same_key_attachment_replacement_inside_dispatch_scope()
         .expect_err("same-key attachment replacement must fail frozen topology");
 
     assert!(error.contains("attachment identity changed"));
-    let replacement = world
-        .resource::<ManagedScriptStore>()
+    let store = world.resource::<ManagedScriptStore>();
+    let replacement = store
         .get(entity, script_type_id)
         .expect("replacement script");
     assert_eq!(replacement.slot().gc_handle, 22);

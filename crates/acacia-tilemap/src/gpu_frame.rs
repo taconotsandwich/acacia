@@ -361,7 +361,7 @@ pub fn upload_tilemap_gpu_frame_system(world: &mut World) {
         let prepared = world.get_resource::<TilemapPreparedFrame>();
         match (gpu, resources, textures, prepared) {
             (Some(gpu), Some(resources), Some(textures), Some(prepared)) => {
-                match gpu_frame.upload(gpu, resources, textures, prepared) {
+                match gpu_frame.upload(&gpu, &resources, &textures, &prepared) {
                     Ok(()) => true,
                     Err(error) => {
                         tracing::warn!(%error, "failed to upload tilemap GPU frame");

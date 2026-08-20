@@ -87,11 +87,8 @@ fn large_sparse_world_processes_only_changed_replication_rows() {
         server.world.resource::<ReplicationState>().miss_count() - misses_before,
         CHANGED_COUNT
     );
-    let ack_state = server
-        .world
-        .resource::<ReplicationAcks>()
-        .get(connection)
-        .unwrap();
+    let acks = server.world.resource::<ReplicationAcks>();
+    let ack_state = acks.get(connection).unwrap();
     assert_eq!(ack_state.pending_records().len(), CHANGED_COUNT);
 
     client.update();

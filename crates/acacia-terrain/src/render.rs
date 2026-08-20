@@ -104,7 +104,7 @@ impl RenderFeature for TerrainGBufferFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .map(|s| s.depth_format)
             .unwrap_or(TextureFormat::Depth32Float);
         // GBuffer color formats are fixed by the spec; see
@@ -136,7 +136,7 @@ impl RenderFeature for TerrainGBufferFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(ctx, world, resources, gpu, TerrainPassKind::GBuffer, None);
+                draw_terrain_passes(ctx, world, &resources, &gpu, TerrainPassKind::GBuffer, None);
             });
         });
     }
@@ -234,7 +234,7 @@ fn draw_terrain_passes(
     // headless tests that skip the render plugin.
     let render_settings = world
         .get_resource::<TerrainRenderSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
 
     for terrain_entity in terrains {
@@ -277,7 +277,7 @@ fn draw_terrain_passes(
         // "everything off, threshold 0.5, sharpness 4.0" so the
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
-        let frame = build_frame_uniform(terrain, &terrain_data, storage, render_settings);
+        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, render_settings);
         let frame_buffer = match gpu.create_buffer(&acacia_gpu::api::BufferDescriptor {
             label: Some("acacia.terrain.frame_uniform"),
             size: std::mem::size_of::<TerrainFrameUniform>() as u64,

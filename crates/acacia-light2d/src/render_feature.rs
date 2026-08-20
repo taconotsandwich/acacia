@@ -79,14 +79,14 @@ impl RenderFeature for LightRenderFeature2D {
                 .unwrap_or_else(|| {
                     world
                         .get_resource::<RenderTargetSettings>()
-                        .copied()
+                        .map(|settings| *settings)
                         .unwrap_or_default()
                         .ldr_format
                 })
         } else {
             world
                 .get_resource::<RenderTargetSettings>()
-                .copied()
+                .map(|settings| *settings)
                 .unwrap_or_default()
                 .ldr_format
         };
@@ -105,7 +105,10 @@ impl RenderFeature for LightRenderFeature2D {
                     return;
                 };
 
-                let Some(viewport) = world.get_resource::<LightViewport2D>().copied() else {
+                let Some(viewport) = world
+                    .get_resource::<LightViewport2D>()
+                    .map(|viewport| *viewport)
+                else {
                     tracing::warn!("light2d: LightViewport2D missing; skipping pass");
                     return;
                 };

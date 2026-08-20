@@ -453,6 +453,7 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 return None;
             }
             if vertex_overrides
+                .as_deref()
                 .and_then(|overrides| overrides.get(entity))
                 .is_some()
             {
@@ -475,12 +476,12 @@ fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bo
                 .get_component::<LodIndex>(entity)
                 .map(|l| l.0)
                 .unwrap_or(0);
-            let gpu_mesh = cached_lod_gpu_mesh(mesh_filter, level, mesh_gpu_store)?;
+            let gpu_mesh = cached_lod_gpu_mesh(&mesh_filter, level, &mesh_gpu_store)?;
             if gpu_mesh.vertex_format != VertexFormat::PositionNormalUv {
                 return None;
             }
             let mesh = mesh_filter.mesh.get()?;
-            let (center, radius) = bounding_sphere(&mesh.bounds, transform);
+            let (center, radius) = bounding_sphere(&mesh.bounds, &transform);
             let model = Mat4::from_scale_rotation_translation(
                 transform.scale,
                 transform.rotation,

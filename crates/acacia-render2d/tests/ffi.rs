@@ -387,6 +387,7 @@ fn deferred_sprite_renderer_read_through_and_flush() {
     assert!(!live.flip_x());
     assert!(live.is_visible());
     assert_eq!(live.order_in_layer, 0);
+    drop(live);
 
     end_script_overlay();
     assert!(

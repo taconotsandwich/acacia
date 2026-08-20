@@ -30,7 +30,7 @@ impl RenderFeature for GBufferFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .depth_format;
 

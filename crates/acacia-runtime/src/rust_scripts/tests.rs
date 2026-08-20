@@ -411,6 +411,7 @@ fn a_rust_only_script_host_drives_the_script_clock() {
         FIRST.as_secs_f32(),
         "the script's own `cx.delta_time()` must see the driven clock"
     );
+    drop(time);
 
     app.world
         .resource_mut::<Time>()

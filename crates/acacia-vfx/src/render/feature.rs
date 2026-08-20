@@ -79,7 +79,7 @@ impl RenderFeature for VfxBillboardFeature {
         let color_format = billboard_color_format(world, &self.target);
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
-            .copied()
+            .map(|settings| *settings)
             .unwrap_or_default()
             .depth_format;
         let target = self.target.clone();

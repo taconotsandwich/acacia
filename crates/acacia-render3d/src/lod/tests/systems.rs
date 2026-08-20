@@ -372,6 +372,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
 
     // Idempotent: a second run must not alter the already-wired handles.
     let before: Vec<AssetId> = filter.lod_meshes.iter().map(|h| h.id()).collect();
+    drop(filter);
     let mut system = lod_bridge_system.into_system();
     system.initialize(&mut world);
     system.run(&mut world);

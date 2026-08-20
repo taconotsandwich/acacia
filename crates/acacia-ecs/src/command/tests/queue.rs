@@ -68,9 +68,9 @@ fn commands_execute_in_order() {
         );
     }
     queue.apply(&mut world);
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 100 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 100 }));
     assert_eq!(
-        world.get::<Position>(e),
+        world.get::<Position>(e).as_deref(),
         Some(&Position {
             x: 1.0,
             y: 0.0,
@@ -92,7 +92,10 @@ fn spawn_then_insert_via_commands() {
     };
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
-    assert_eq!(world.get::<Health>(entity), Some(&Health { hp: 75 }));
+    assert_eq!(
+        world.get::<Health>(entity).as_deref(),
+        Some(&Health { hp: 75 })
+    );
 }
 
 #[test]
@@ -145,9 +148,9 @@ fn apply_reuses_command_storage() {
     assert!(queue.applying.is_empty());
     assert_eq!(queue.commands.capacity(), command_capacity);
     assert_eq!(queue.applying.capacity(), applying_capacity);
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 2 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 2 }));
     assert_eq!(
-        world.get::<Position>(e),
+        world.get::<Position>(e).as_deref(),
         Some(&Position {
             x: 1.0,
             y: 0.0,
@@ -155,7 +158,7 @@ fn apply_reuses_command_storage() {
         })
     );
     assert_eq!(
-        world.get::<Velocity>(e),
+        world.get::<Velocity>(e).as_deref(),
         Some(&Velocity {
             x: 0.0,
             y: 1.0,
@@ -180,7 +183,7 @@ fn bundle_single_component() {
     queue.apply(&mut world);
     assert!(world.is_alive(entity));
     assert_eq!(
-        world.get::<Velocity>(entity),
+        world.get::<Velocity>(entity).as_deref(),
         Some(&Velocity {
             x: 1.0,
             y: 2.0,
@@ -291,12 +294,12 @@ fn panic_guard_preserves_remaining_commands() {
     }));
     assert!(result.is_err());
 
-    assert_eq!(world.get::<Health>(e), Some(&Health { hp: 1 }));
+    assert_eq!(world.get::<Health>(e).as_deref(), Some(&Health { hp: 1 }));
     assert!(world.get::<Position>(e).is_none());
 
     queue.apply(&mut world);
     assert_eq!(
-        world.get::<Position>(e),
+        world.get::<Position>(e).as_deref(),
         Some(&Position {
             x: 9.0,
             y: 0.0,

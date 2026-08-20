@@ -23,7 +23,7 @@ pub(super) fn with_tilemap(
             set_last_error("entity has no Tilemap2D");
             return StatusCode::ComponentNotFound;
         };
-        f(world, e, tilemap)
+        f(world, e, &tilemap)
     });
     match result {
         Some(status) => status,
@@ -39,7 +39,7 @@ pub(super) fn loaded_tileset(
     tilemap: &Tilemap2D,
 ) -> Result<Arc<Tileset>, StatusCode> {
     let server = world.get_resource::<AssetServer>();
-    match canonical_tileset_handle(server, tilemap.tileset()).get() {
+    match canonical_tileset_handle(server.as_deref(), tilemap.tileset()).get() {
         Some(tileset) => Ok(tileset),
         None => {
             set_last_error("tileset asset is not loaded");

@@ -153,7 +153,7 @@ fn resolve_mesh_sample_data(
     };
     let id = mesh.id();
     let server = world.get_resource::<AssetServer>()?;
-    crate::shape::resolve_mesh_sample_data(server, id).map(|data| (id, data))
+    crate::shape::resolve_mesh_sample_data(&server, id).map(|data| (id, data))
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +270,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
         if emitter.backend != ParticleBackend::Gpu || emitter.state() == EmitterState::Stopped {
             continue;
         }
-        let effect = resolve_effect(world, emitter);
+        let effect = resolve_effect(world, &emitter);
         if let Some(reason) = cpu_only_reason(&effect) {
             match reason {
                 CpuOnlyReason::SubEmitters => tracing::warn!(
@@ -411,7 +411,7 @@ pub fn prepare_gpu_particles_system(world: &mut World) {
             .get_resource::<GpuDevice>()
             .expect("GpuDevice confirmed present above");
         for step in &steps {
-            if let Err(error) = dispatch_emitter(gpu, &pipelines, &mut state, step.entity, step) {
+            if let Err(error) = dispatch_emitter(&gpu, &pipelines, &mut state, step.entity, step) {
                 tracing::warn!(%error, entity = ?step.entity, "failed to dispatch GPU particles");
             }
         }

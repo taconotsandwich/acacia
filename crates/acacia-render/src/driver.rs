@@ -110,12 +110,13 @@ impl RenderPipelineFrame<'_> {
         let multiview_view_count = world
             .get_resource::<GpuDevice>()
             .filter(|gpu| gpu.supports_multiview())
-            .map(GpuDevice::max_multiview_view_count)
+            .map(|gpu| gpu.max_multiview_view_count())
             .unwrap_or(0);
         world.insert_resource(crate::MultiviewSupport(multiview_view_count));
 
         let pipeline = world.resource::<RenderPipeline>();
         pipeline.build_graph(self.graph, world);
+        drop(pipeline);
         self.graph.set_output(self.frame_target.output_resource());
         execute_graph(self.graph, world);
     }
@@ -142,12 +143,15 @@ pub fn drive_render_pipeline(
     {
         return;
     }
-    let Some(frame_target) = world.get_resource::<FrameTarget>().cloned() else {
+    let Some(frame_target) = world
+        .get_resource::<FrameTarget>()
+        .map(|target| target.clone())
+    else {
         return;
     };
     let target_settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
 
     if let Err(errors) = world.resource::<RenderPipeline>().validate() {

@@ -94,7 +94,8 @@ fn assert_full_round_trip<T>(
 
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(authored.clone())).unwrap();
 
-    let settings = world.get_component::<T>(entity).unwrap().settings();
+    let component = world.get_component::<T>(entity).unwrap();
+    let settings = component.settings();
     assert_eq!(settings.sound_id, Some(sound_id));
     assert_eq!(
         settings.sound.as_ref().map(|sound| sound.id()),
@@ -133,7 +134,8 @@ where
 
     (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
 
-    let settings = world.get_component::<T>(entity).unwrap().settings();
+    let component = world.get_component::<T>(entity).unwrap();
+    let settings = component.settings();
     assert!(settings.sound_id.is_none());
     assert!(settings.sound.is_none());
     assert!(settings.instances.is_empty());

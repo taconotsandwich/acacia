@@ -6,7 +6,7 @@ use acacia_animation3d::graph::descriptor::AnimationGraphLoader;
 use acacia_animation3d::morph::{MorphTargetLoader, MorphTargetRef, MorphWeights};
 use acacia_animation3d::skeleton::SkeletonLoader;
 use acacia_animation3d::skinning::{SkinLoader, SkinningData};
-use acacia_core::{Asset, AssetId, Entity, Resource};
+use acacia_core::{Asset, AssetId, Resource};
 use acacia_ecs::World;
 use acacia_loader::{AssetLoader, AssetServer, Handle, HandleState, LoadContext};
 
@@ -44,12 +44,13 @@ fn sync_animation_assets(
 ) -> usize {
     let mut loaded = 0;
 
-    let skeletons: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<SkeletonRef>()
-        .iter()
-        .map(|(entity, reference)| (*entity, reference.skeleton.id()))
-        .filter(|(_, id)| should_sync(*id, affected))
-        .collect();
+    let mut skeletons = Vec::new();
+    world.for_each_instance::<SkeletonRef>(|entity, reference| {
+        let id = reference.skeleton.id();
+        if should_sync(id, affected) {
+            skeletons.push((entity, id));
+        }
+    });
     for (entity, id) in skeletons {
         let Some(skeleton) = decode_asset(id, &SkeletonLoader, resolve) else {
             if let Some(reference) = world.get_component_mut::<SkeletonRef>(entity) {
@@ -77,12 +78,13 @@ fn sync_animation_assets(
         }
     }
 
-    let skins: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<SkinRef>()
-        .iter()
-        .map(|(entity, reference)| (*entity, reference.skin.id()))
-        .filter(|(_, id)| should_sync(*id, affected))
-        .collect();
+    let mut skins = Vec::new();
+    world.for_each_instance::<SkinRef>(|entity, reference| {
+        let id = reference.skin.id();
+        if should_sync(id, affected) {
+            skins.push((entity, id));
+        }
+    });
     for (entity, id) in skins {
         let Some(skin) = decode_asset(id, &SkinLoader, resolve) else {
             if let Some(reference) = world.get_component_mut::<SkinRef>(entity) {
@@ -100,12 +102,13 @@ fn sync_animation_assets(
         }
     }
 
-    let morphs: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<MorphTargetRef>()
-        .iter()
-        .map(|(entity, reference)| (*entity, reference.morphs.id()))
-        .filter(|(_, id)| should_sync(*id, affected))
-        .collect();
+    let mut morphs = Vec::new();
+    world.for_each_instance::<MorphTargetRef>(|entity, reference| {
+        let id = reference.morphs.id();
+        if should_sync(id, affected) {
+            morphs.push((entity, id));
+        }
+    });
     for (entity, id) in morphs {
         let Some(morph) = decode_asset(id, &MorphTargetLoader, resolve) else {
             if let Some(reference) = world.get_component_mut::<MorphTargetRef>(entity) {
@@ -125,12 +128,13 @@ fn sync_animation_assets(
 
     let mut clip_ids = HashSet::new();
 
-    let graphs: Vec<(Entity, AssetId)> = world
-        .iter_all_instances::<Animator3D>()
-        .iter()
-        .map(|(entity, animator)| (*entity, animator.graph_instance.graph_id()))
-        .filter(|(_, id)| should_sync(*id, affected))
-        .collect();
+    let mut graphs = Vec::new();
+    world.for_each_instance::<Animator3D>(|entity, animator| {
+        let id = animator.graph_instance.graph_id();
+        if should_sync(id, affected) {
+            graphs.push((entity, id));
+        }
+    });
     for (entity, id) in graphs {
         let Some(graph) = decode_asset(id, &AnimationGraphLoader, resolve) else {
             if let Some(animator) = world.get_component_mut::<Animator3D>(entity) {
@@ -168,12 +172,11 @@ fn sync_animation_assets(
     }
 
     let mut referenced_clip_ids = HashSet::new();
-    for (_, animator) in world.iter_all_instances::<Animator3D>() {
-        let Some(graph) = animator.graph_instance.graph.get() else {
-            continue;
-        };
-        referenced_clip_ids.extend(graph.clip_references.iter().copied());
-    }
+    world.for_each_instance::<Animator3D>(|_, animator| {
+        if let Some(graph) = animator.graph_instance.graph.get() {
+            referenced_clip_ids.extend(graph.clip_references.iter().copied());
+        }
+    });
     if let Some(affected) = affected {
         clip_ids.extend(
             referenced_clip_ids
@@ -233,6 +236,7 @@ fn sync_animation_assets(
         }
     }
 
+    drop(server);
     world.insert_resource(seeded_clips);
 
     loaded

@@ -306,9 +306,11 @@ mod tests {
             &to,
             1.0
         ));
-        let lt = world.get_component::<LocalTransform2D>(e).unwrap();
-        assert!((lt.position.x - 1.0).abs() < 1e-6);
-        assert!((lt.position.y - 2.0).abs() < 1e-6);
+        {
+            let lt = world.get_component::<LocalTransform2D>(e).unwrap();
+            assert!((lt.position.x - 1.0).abs() < 1e-6);
+            assert!((lt.position.y - 2.0).abs() < 1e-6);
+        }
 
         let sfrom = TweenValue {
             vec3_val: Vec3::ONE,

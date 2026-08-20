@@ -175,8 +175,10 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
         .get_resource::<CurrentRenderCamera>()
         .and_then(|c| c.entity)
     {
-        let cam = world.get_component::<Camera3D>(entity).cloned();
-        let xf = world.get_component::<GlobalTransform3D>(entity).copied();
+        let cam = world.get_component::<Camera3D>(entity).map(|camera| camera.clone());
+        let xf = world
+            .get_component::<GlobalTransform3D>(entity)
+            .map(|transform| *transform);
         if let (Some(cam), Some(xf)) = (cam, xf) {
             return Some((cam, xf));
         }
@@ -192,13 +194,19 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
             continue;
         }
         for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera3D>(entity).cloned() else {
+            let Some(cam) = world
+                .get_component::<Camera3D>(entity)
+                .map(|camera| camera.clone())
+            else {
                 continue;
             };
             if !cam.enabled {
                 continue;
             }
-            let Some(xf) = world.get_component::<GlobalTransform3D>(entity).copied() else {
+            let Some(xf) = world
+                .get_component::<GlobalTransform3D>(entity)
+                .map(|transform| *transform)
+            else {
                 continue;
             };
             if best
@@ -475,7 +483,7 @@ fn max_active_stretch_3d(world: &World) -> f32 {
             {
                 continue;
             }
-            let effect = resolve_effect(world, emitter);
+            let effect = resolve_effect(world, &emitter);
             stretch = stretch.max(stretch_for_mode(effect.render_mode));
         }
     }
@@ -501,7 +509,7 @@ fn max_active_stretch_2d(world: &World) -> f32 {
             {
                 continue;
             }
-            let effect = resolve_effect_2d(world, emitter);
+                    let effect = resolve_effect_2d(world, &emitter);
             stretch = stretch.max(stretch_for_mode(effect.render_mode));
         }
     }
@@ -547,7 +555,7 @@ fn dist2(p: [f32; 3], c: Vec3) -> f32 {
 fn target_formats(world: &World) -> (acacia_gpu::api::TextureFormat, acacia_gpu::api::TextureFormat, u32) {
     let settings = world
         .get_resource::<RenderTargetSettings>()
-        .copied()
+        .map(|settings| *settings)
         .unwrap_or_default();
     let target = world
         .get_resource::<VfxBillboardTarget>()

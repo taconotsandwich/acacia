@@ -101,7 +101,7 @@ pub fn collect_deferred_script_references_from_world(
         return Ok(0);
     };
     let owner = table.owner().get();
-    let roots = collect_script_roots(world, entity, table)?;
+    let roots = collect_script_roots(world, entity, &table)?;
     let mark = table
         .mark(&roots)
         .map_err(|error| format!("deferred reference collection failed: {error}"))?;
@@ -115,6 +115,7 @@ pub fn collect_deferred_script_references_from_world(
     if !has_managed_dispatch_callback(world) {
         return Err("deferred reference collection has no managed collection callback".to_owned());
     }
+    drop(table);
     let context_entity_bits = ((entity.generation() as u64) << 32) | entity.index() as u64;
     advance_reference_retirement_epoch(world).map_err(|error| {
         super::report_packet_epoch_exhaustion(

@@ -255,7 +255,7 @@ fn collect_persist_jobs(world: &World) -> Vec<PersistJob> {
             if !tile.pending_collider_rebuild {
                 continue;
             }
-            if let Some(job) = build_persist_job(world, *entity, tile) {
+            if let Some(job) = build_persist_job(world, *entity, &tile) {
                 jobs.push(job);
             }
         }

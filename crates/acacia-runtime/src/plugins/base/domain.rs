@@ -74,8 +74,10 @@ mod tests {
 
         add_domain_plugins(&mut app, &config);
 
-        let session = app.world.resource::<NetworkSession>();
-        assert_eq!(session.status(), acacia_net::SessionStatus::default());
+        {
+            let session = app.world.resource::<NetworkSession>();
+            assert_eq!(session.status(), acacia_net::SessionStatus::default());
+        }
         #[cfg(feature = "scripting")]
         assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
         app.shutdown().expect("network package shutdown");

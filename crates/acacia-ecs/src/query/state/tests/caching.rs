@@ -148,7 +148,7 @@ fn query_option_mut_modifies() {
         }
     });
 
-    assert_eq!(world.get::<Health>(e1), Some(&Health { hp: 42 }));
+    assert_eq!(world.get::<Health>(e1).as_deref(), Some(&Health { hp: 42 }));
 }
 
 #[test]

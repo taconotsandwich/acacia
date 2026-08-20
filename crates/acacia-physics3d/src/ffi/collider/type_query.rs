@@ -31,7 +31,7 @@ pub unsafe extern "C" fn acacia_collider_get_type(entity: FfiEntity, out: *mut u
             unsafe { *out = kind };
             return StatusCode::Ok;
         }
-        match world.get_component::<Collider3D>(e) {
+        match world.get_component::<Collider3D>(e).as_deref() {
             Some(collider) => {
                 let disc = match collider {
                     Collider3D::Sphere { .. } => COLLIDER_TYPE_SPHERE,
