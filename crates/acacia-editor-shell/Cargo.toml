@@ -286,7 +286,6 @@ editor-package-acacia-editor = [
     "acacia-editor-runtime/editor-package-acacia-editor",
 ]
 editor-package-acacia-window = [
-    "editor-package-acacia-input",
     "editor-package-acacia-rendering",
     "acacia-editor?/editor-package-acacia-window",
     "acacia-editor-host/editor-package-acacia-window",
