@@ -10072,6 +10072,7 @@ full::tests::configuration::project_2d_engine_packages_expose_managed_component_
 full::tests::configuration::project_2d_engine_packages_register_sprite_runtime
 full::tests::configuration::project_tilemap_package_registers_tilemap_runtime
 full::tests::configuration::scripting_play_app_registers_tween_runtime
+full::tests::enter_hydration::enter_expands_an_imported_node_subasset_instance
 full::tests::enter_hydration::enter_hydrates_authored_layer_settings_at_play_start
 full::tests::enter_hydration::enter_hydrates_ui_documents_for_live_play_snapshots
 full::tests::enter_hydration::enter_loads_multi_root_world
@@ -10624,6 +10625,9 @@ asset_tree::tests::join_collapses_empties
 asset_tree::tests::normalize_strips_slashes_and_assets_prefix
 asset_tree::tests::parent_and_immediate_child
 asset_tree::tests::subasset_entries_are_excluded_from_tree_and_listing
+data_fields::tests::builtin_engine_schema_rejects_non_engine_qualified_header_collision
+data_fields::tests::builtin_engine_schema_resolves_bare_header_with_original_full_name
+data_fields::tests::builtin_engine_schema_resolves_deep_header_with_bare_fields
 data_fields::tests::empty_manifest_default_is_empty
 data_fields::tests::enum_field_carries_variants
 data_fields::tests::fixed_v1_manifest_records_reject_unknown_fields
@@ -10909,7 +10913,9 @@ project::tests::create_project_script_asset_creates_file_and_registry_entry
 project::tests::create_project_script_asset_rejects_csharp_keywords
 project::tests::create_project_script_asset_rejects_invalid_name
 project::tests::create_project_script_asset_rejects_repeated_extension
+project::tests::create_project_script_asset_rejects_rust_only_project_before_scaffolding
 project::tests::create_rejects_manifest_path
+project::tests::create_through_relative_path_resolves_an_absolute_project_dir
 project::tests::create_timeline_asset_exposes_timeline_inspector_section
 project::tests::create_ui_document_writes_stable_element_ids
 project::tests::data_asset_array_field_is_read_only
@@ -10980,9 +10986,11 @@ project::tests::open_accepts_manifest_path
 project::tests::open_created_project_populates_world_and_assets
 project::tests::open_fresh_project_without_scripts_reports_manifest_as_info
 project::tests::open_project_with_authored_scripts_reports_manifest_as_warning
+project::tests::open_rejects_a_project_path_that_does_not_resolve
 project::tests::open_rejects_startup_world_outside_project
 project::tests::open_rejects_startup_world_symlink_outside_project
 project::tests::open_rust_only_project_lists_native_behaviors_and_keeps_picker_available
+project::tests::open_through_relative_path_resolves_an_absolute_project_dir
 project::tests::parse_script_field_descriptors_rejects_undecodable_field
 project::tests::parse_script_field_descriptors_tolerates_malformed_manifest
 project::tests::parse_timeline_tracks_clip_count_matches_surfaced_clips
@@ -11019,6 +11027,7 @@ project::tests::renderer_asset_uses_builtin_engine_schema_without_script_manifes
 project::tests::renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest
 project::tests::renderer_feature_builtin_schema_field_is_editable
 project::tests::run_build_scripts_aborts_before_work_when_already_cancelled
+project::tests::run_build_scripts_rejects_rust_only_project_before_scaffolding
 project::tests::run_cancellable_command_captures_output_when_not_cancelled
 project::tests::run_cancellable_command_kills_live_child_on_cancel
 project::tests::run_platform_build_blocking_short_circuits_when_cancelled
