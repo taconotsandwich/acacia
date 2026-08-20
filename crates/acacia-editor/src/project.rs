@@ -202,6 +202,7 @@ pub use scripts::create_project_script_asset;
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;
+pub use scripts::DATA_MANIFEST_FILE;
 use scripts::{
     canonicalize_node_file_script_fields, descriptor_status_console,
     load_reference_editor_metadata, load_script_behavior_manifest,
@@ -212,6 +213,9 @@ use scripts::{
     load_script_field_descriptors, parse_native_script_behaviors, parse_script_field_descriptors,
     reference_editor_metadata_from_field_map, DescriptorManifestStatus, BEHAVIOR_MANIFEST_FILE,
     DESCRIPTOR_MANIFEST_FILE, NATIVE_BEHAVIOR_MANIFEST_FILE,
+};
+pub(crate) use scripts::{
+    DATA_MANIFEST_SCHEMA_V1, NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1,
 };
 pub use settings::set_project_setting_journaled;
 #[cfg(test)]
