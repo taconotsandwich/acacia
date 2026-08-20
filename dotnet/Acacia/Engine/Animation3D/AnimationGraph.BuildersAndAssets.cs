@@ -161,3 +161,12 @@ public sealed class MirrorMappingAsset : Asset;
 
 [AssetCatalogType("acacia.animation3d.motiondatabase")]
 public sealed class MotionDatabaseAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.morphtargetdata")]
+public sealed class MorphTargetDataAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.parameterlayout")]
+public sealed class ParameterLayoutAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.skin")]
+public sealed class SkinAsset : Asset;
