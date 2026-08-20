@@ -12103,6 +12103,7 @@ viewport_world::assets::material::tests::untextured_material_hydrates_without_te
 viewport_world::assets::tests::hydrates_and_reloads_external_lod_subassets
 viewport_world::assets::tests::material_hydration_is_split_from_mesh_hydration
 viewport_world::authored_renderer::tests::compiles_authored_3d_renderer_with_expected_feature
+viewport_world::authored_renderer::tests::editor_default_3d_renderer_document_compiles
 viewport_world::authored_renderer::tests::unauthored_project_compiles_to_none
 viewport_world::canonicalize::tests::canonicalize_drops_scripts_unless_requested
 viewport_world::canonicalize::tests::canonicalize_drops_unknown_components_with_warning
