@@ -42,9 +42,11 @@ use crate::access::{AccessAxis, EventAccessRegistry, ResourceAccessRegistry};
 use crate::identity::ScriptName;
 use crate::mask::Callback;
 
+mod data_registry;
 mod error;
 mod manifest;
 
+pub use data_registry::{register_native_manifest, DataTypeEntry, NativeDataRegistry};
 pub use error::RegistryError;
 use manifest::{build_entry, callback_index};
 
@@ -448,6 +450,22 @@ impl NativeScriptRegistry {
         manifest: &ScriptManifest,
         foreign: Option<&dyn ForeignClaims>,
     ) -> Result<(), RegistryError> {
+        // SAFETY: the caller provides the complete script-section contract above.
+        let staged = unsafe { self.stage_manifest(manifest, foreign) }?;
+        self.by_id.extend(staged);
+        Ok(())
+    }
+
+    /// Validate and own a manifest's script section without mutating the registry.
+    ///
+    /// # Safety
+    ///
+    /// The caller must uphold [`Self::register_manifest`]'s safety contract.
+    pub(super) unsafe fn stage_manifest(
+        &self,
+        manifest: &ScriptManifest,
+        foreign: Option<&dyn ForeignClaims>,
+    ) -> Result<HashMap<ScriptTypeId, ScriptTypeEntry>, RegistryError> {
         if manifest.abi_revision != SCRIPT_ABI_REVISION {
             return Err(RegistryError::AbiRevisionMismatch {
                 expected: SCRIPT_ABI_REVISION,
@@ -455,7 +473,7 @@ impl NativeScriptRegistry {
             });
         }
         if manifest.record_count == 0 {
-            return Ok(());
+            return Ok(HashMap::new());
         }
         if manifest.records.is_null() {
             return Err(RegistryError::MalformedManifest {
@@ -506,8 +524,7 @@ impl NativeScriptRegistry {
             staged.insert(id, entry);
         }
 
-        self.by_id.extend(staged);
-        Ok(())
+        Ok(staged)
     }
 
     /// Assign the host-issued [`ComponentTypeId`] for a registered script. Called

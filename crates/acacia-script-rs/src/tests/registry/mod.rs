@@ -120,3 +120,5 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
 
 include!("registration.rs");
 include!("thunks_and_fields.rs");
+
+mod data_registration;

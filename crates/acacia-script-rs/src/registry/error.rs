@@ -4,7 +4,7 @@ use crate::identity::ScriptNameError;
 use crate::mask::Callback;
 
 /// A hard registration failure. Every variant carries enough context to name
-/// the offending script(s) and what disagreed.
+/// the offending native type(s) and what disagreed.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RegistryError {
     /// The manifest was built against a different ABI layout revision.
@@ -51,6 +51,24 @@ pub enum RegistryError {
         first: String,
         /// The name that collided with it.
         second: String,
+    },
+    /// Two Rust data-type records hash to the same [`ScriptTypeId`].
+    DuplicateDataType {
+        /// The colliding id.
+        id: ScriptTypeId,
+        /// The name that claimed the id first.
+        first: String,
+        /// The name that collided with it.
+        second: String,
+    },
+    /// A Rust script and data type collide on [`ScriptTypeId`].
+    CrossKindCollision {
+        /// The colliding id.
+        id: ScriptTypeId,
+        /// The script claimant's name.
+        script_name: String,
+        /// The data-type claimant's name.
+        data_name: String,
     },
     /// A Rust script collides with a foreign-language script on [`ScriptTypeId`].
     ForeignCollision {
@@ -114,6 +132,22 @@ impl std::fmt::Display for RegistryError {
                 f,
                 "two Rust scripts collide on script id {}: `{first}` and `{second}` \
                  hash to the same id",
+                id.0
+            ),
+            Self::DuplicateDataType { id, first, second } => write!(
+                f,
+                "two Rust data types collide on script id {}: `{first}` and `{second}` \
+                 hash to the same id",
+                id.0
+            ),
+            Self::CrossKindCollision {
+                id,
+                script_name,
+                data_name,
+            } => write!(
+                f,
+                "Rust script `{script_name}` and Rust data type `{data_name}` collide: \
+                 both claim script id {}",
                 id.0
             ),
             Self::ForeignCollision {

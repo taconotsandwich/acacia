@@ -4,7 +4,9 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 
-use acacia_script_rs::{data, DataRecord, FieldKind, FIELD_FLAG_LIST};
+use acacia_script_rs::{
+    data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, FIELD_FLAG_LIST,
+};
 use acacia_scripting_core::{decode_fields, encode_fields, AuthoredValue};
 
 use super::{_acacia_scripts, derived};
@@ -79,6 +81,16 @@ fn data_record(ty: &str) -> &'static DataRecord {
         .unwrap_or_else(|| panic!("data record `{expected}` must be registered"))
 }
 
+fn native_data_registry() -> NativeDataRegistry {
+    // SAFETY: the exported getter returns the macro's process-lifetime manifest;
+    // every data record span and thunk remains valid for the registry's lifetime.
+    let manifest = unsafe { &*_acacia_scripts() };
+    let mut registry = NativeDataRegistry::new();
+    // SAFETY: the macro-emitted data section satisfies the plugin ABI contract.
+    unsafe { registry.register_manifest(manifest) }.expect("data records must register");
+    registry
+}
+
 fn record_fields(record: &DataRecord) -> &'static [acacia_script_rs::FieldMeta] {
     if record.field_count == 0 {
         return &[];
@@ -119,6 +131,67 @@ fn data_manifest_carries_derived_name_layout_and_fields() {
             ("title", FieldKind::String, false),
             ("critical", FieldKind::Bool, false),
             ("levels", FieldKind::U32, true),
+        ]
+    );
+}
+
+#[test]
+fn data_macro_manifest_round_trips_through_the_native_registry() {
+    let registry = native_data_registry();
+    assert_eq!(registry.len(), 3);
+    let id = ScriptTypeId::from_name(&derived("WeaponStats"));
+    let entry = registry.get(id).expect("WeaponStats must be registered");
+    let raw = data_record("WeaponStats");
+
+    assert_eq!(entry.name().as_str(), derived("WeaponStats"));
+    assert_eq!(entry.type_id(), id);
+    assert_eq!(entry.size(), size_of::<WeaponStats>());
+    assert_eq!(entry.align(), align_of::<WeaponStats>());
+    assert!(std::ptr::fn_addr_eq(entry.construct(), raw.construct));
+    assert!(std::ptr::fn_addr_eq(
+        entry.drop_in_place(),
+        raw.drop_in_place
+    ));
+    assert!(std::ptr::fn_addr_eq(entry.deserialize(), raw.deserialize));
+    assert_eq!(
+        entry
+            .fields()
+            .iter()
+            .map(|field| (
+                field.name.as_str(),
+                field.kind,
+                field.list,
+                field.default.as_ref()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "damage",
+                FieldKind::F32,
+                false,
+                Some(&AuthoredValue::Float(12.5))
+            ),
+            (
+                "title",
+                FieldKind::String,
+                false,
+                Some(&AuthoredValue::Str("starter".to_owned()))
+            ),
+            (
+                "critical",
+                FieldKind::Bool,
+                false,
+                Some(&AuthoredValue::Bool(true))
+            ),
+            (
+                "levels",
+                FieldKind::U32,
+                true,
+                Some(&AuthoredValue::Array(vec![
+                    AuthoredValue::Integer(2),
+                    AuthoredValue::Integer(5),
+                ]))
+            ),
         ]
     );
 }

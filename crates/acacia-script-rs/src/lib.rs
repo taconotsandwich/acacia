@@ -141,8 +141,9 @@ pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::{
-    DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry,
-    RegistryError, ScriptFieldInfo, ScriptTypeEntry,
+    register_native_manifest, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
+    ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,
+    ScriptTypeEntry,
 };
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,
