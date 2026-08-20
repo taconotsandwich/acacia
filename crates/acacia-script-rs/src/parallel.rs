@@ -206,7 +206,7 @@ impl System for DeclaredScriptNode {
         // One deferred window for the whole pass: every structural command a
         // callback issues rides this worker thread's thread-local queue and is
         // applied at the flush barrier, never mid-pass.
-        let scope = DeferredScope::enter_without_write_access(world.world_ptr());
+        let scope = DeferredScope::enter_without_write_access_cell(world);
         let toggles = DeclaredToggleScope::enter();
         let timing = FrameTiming::read_cell(world);
         match self.stage {

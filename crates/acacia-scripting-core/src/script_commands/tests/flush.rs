@@ -340,9 +340,7 @@ fn flush_insert_component_by_id() {
     );
 
     let data = vec![1u8, 2, 3, 4];
-    // SAFETY: `data` is one complete `[u8; 4]` registered above, ownership is
-    // transferred into the token, and no other value owns these bytes.
-    let value = unsafe { DeferredComponentValue::new(comp_id, data) };
+    let value = DeferredComponentValue::new(comp_id, data);
     push_command(CoreCommand::InsertComponentById { entity, value });
 
     assert!(

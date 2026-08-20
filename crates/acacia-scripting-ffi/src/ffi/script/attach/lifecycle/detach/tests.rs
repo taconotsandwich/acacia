@@ -228,8 +228,7 @@ fn detach_inside_an_outer_deferred_scope_leaves_the_flush_to_the_scope_owner() {
     QUEUE_POST_CLEANUP_CHECK.store(true, Ordering::Release);
 
     // Play-mode shutdown detaches every managed script inside one deferred scope.
-    let scope =
-        script_commands::DeferredCommandScope::enter_without_write_access(&world as *const World);
+    let scope = script_commands::DeferredCommandScope::enter_without_write_access(&world);
 
     assert_eq!(
         detach_from_world(

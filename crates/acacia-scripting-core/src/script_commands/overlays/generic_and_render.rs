@@ -1,11 +1,13 @@
+#![forbid(unsafe_code)]
+
+use super::*;
+
 /// Record an arbitrary FFI value into the current script's read-through
 /// overlay. The `key` must be unique for the logical value, for example
 /// `"acacia.collider3d.box"`.
-pub fn overlay_record_value<T: Copy>(entity: Entity, key: &'static str, value: T) {
-    let ptr = &value as *const T as *const u8;
-    let bytes = unsafe { std::slice::from_raw_parts(ptr, size_of::<T>()) }.to_vec();
-    BYTE_OVERLAY.with(|o| {
-        o.borrow_mut().insert((entity, key), bytes);
+pub fn overlay_record_value<T: Copy + 'static>(entity: Entity, key: &'static str, value: T) {
+    TYPED_OVERLAY.with(|o| {
+        o.borrow_mut().insert((entity, key), Box::new(value));
     });
 }
 
@@ -17,24 +19,11 @@ pub fn overlay_record_bytes(entity: Entity, key: &'static str, bytes: Vec<u8>) {
 }
 
 /// Return an arbitrary FFI value from the current script's read-through
-/// overlay, if present and size-compatible with `T`.
-pub fn overlay_get_value<T: Copy>(entity: Entity, key: &'static str) -> Option<T> {
-    BYTE_OVERLAY.with(|o| {
+/// overlay, if it was recorded with exactly the type `T`.
+pub fn overlay_get_value<T: Copy + 'static>(entity: Entity, key: &'static str) -> Option<T> {
+    TYPED_OVERLAY.with(|o| {
         let map = o.borrow();
-        let bytes = map.get(&(entity, key))?;
-        if bytes.len() != size_of::<T>() {
-            return None;
-        }
-
-        let mut value = MaybeUninit::<T>::uninit();
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                bytes.as_ptr(),
-                value.as_mut_ptr() as *mut u8,
-                bytes.len(),
-            );
-            Some(value.assume_init())
-        }
+        map.get(&(entity, key))?.downcast_ref::<T>().copied()
     })
 }
 

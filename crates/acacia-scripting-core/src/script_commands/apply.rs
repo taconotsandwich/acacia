@@ -74,31 +74,15 @@ fn apply_deferred_component_value(
             return;
         }
         let layout = info.layout;
-        let allocation_layout =
-            std::alloc::Layout::from_size_align(layout.size().max(1), layout.align())
-                .expect("registered component layout must remain valid");
-        // SAFETY: `allocation_layout` is derived from the valid registered
-        // component layout and has nonzero size.
-        let drop_data = unsafe { std::alloc::alloc(allocation_layout) };
-        if drop_data.is_null() {
-            std::alloc::handle_alloc_error(allocation_layout);
-        }
-        // SAFETY: registration gives the representation `layout`, and
-        // `DeferredComponentValue` contains one complete, valid value for that
-        // registration. `drop_data` is aligned for and large enough to hold it.
-        unsafe {
-            std::ptr::copy_nonoverlapping(value.data().as_ptr(), drop_data, layout.size());
-        }
+        let mut buf = vec![0u8; layout.size() + layout.align() - 1];
+        let base = (layout.align() - (buf.as_ptr() as usize % layout.align())) % layout.align();
+        let staged = &mut buf[base..base + layout.size()];
+        staged.copy_from_slice(value.data());
         let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            // SAFETY: `drop_data` holds one complete, aligned, owned value of
-            // the registered representation that the world did not take; it is
-            // deallocated, never read, after this call.
-            let bytes = unsafe { std::slice::from_raw_parts_mut(drop_data, layout.size()) };
-            drop_fn.call(bytes);
+            drop_fn.call(staged);
         }));
-        // SAFETY: `drop_data` was allocated above with `allocation_layout`, and
-        // the registered drop function does not deallocate component storage.
-        unsafe { std::alloc::dealloc(drop_data, allocation_layout) };
+        // The registered drop function destroys the staged value but does not
+        // deallocate its storage; `buf` owns and frees that storage.
         if let Err(payload) = drop_result {
             std::panic::resume_unwind(payload);
         }

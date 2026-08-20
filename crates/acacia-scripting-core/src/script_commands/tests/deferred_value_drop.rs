@@ -1,17 +1,6 @@
-use std::mem::ManuallyDrop;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
-
-struct DropTrackedValue {
-    counter: &'static AtomicUsize,
-}
-
-impl Drop for DropTrackedValue {
-    fn drop(&mut self) {
-        self.counter.fetch_add(1, Ordering::SeqCst);
-    }
-}
 
 fn register_drop_tracked_value(
     world: &mut World,
@@ -19,7 +8,7 @@ fn register_drop_tracked_value(
     name: &'static str,
     counter: &'static AtomicUsize,
 ) {
-    let layout = std::alloc::Layout::new::<DropTrackedValue>();
+    let layout = std::alloc::Layout::new::<usize>();
     world.component_registry_mut().register_by_id(
         component_id,
         layout,
@@ -31,26 +20,12 @@ fn register_drop_tracked_value(
     );
 }
 
-unsafe fn deferred_drop_tracked_value(
+fn deferred_drop_tracked_value(
     component_id: ComponentTypeId,
-    counter: &'static AtomicUsize,
     trailing_bytes: usize,
 ) -> DeferredComponentValue {
-    let value = ManuallyDrop::new(DropTrackedValue { counter });
-    // SAFETY: the caller guarantees `component_id` is registered with the exact
-    // `DropTrackedValue` layout. `value` is live for this copy, and
-    // `ManuallyDrop` relinquishes the source ownership after it is copied.
-    let mut data = unsafe {
-        std::slice::from_raw_parts(
-            (&*value as *const DropTrackedValue).cast::<u8>(),
-            std::mem::size_of::<DropTrackedValue>(),
-        )
-    }
-    .to_vec();
-    data.resize(data.len() + trailing_bytes, 0);
-    // SAFETY: by the caller's registration guarantee, `data` starts with one
-    // complete, valid, independently owned `DropTrackedValue` representation.
-    unsafe { DeferredComponentValue::new(component_id, data) }
+    let size = std::mem::size_of::<usize>() + trailing_bytes;
+    DeferredComponentValue::new(component_id, vec![0u8; size])
 }
 
 #[test]
@@ -61,9 +36,7 @@ fn flush_insert_component_by_id_drops_value_when_entity_dies() {
     let entity = world.spawn();
     let component_id = ComponentTypeId::next_dynamic();
     register_drop_tracked_value(&mut world, component_id, "DeadInsertDropValue", &DROP_COUNT);
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
+    let value = deferred_drop_tracked_value(component_id, 0);
 
     push_command(CoreCommand::Despawn(entity));
     push_command(CoreCommand::InsertComponentById { entity, value });
@@ -87,11 +60,7 @@ fn flush_insert_component_by_id_does_not_drop_size_mismatched_value() {
         "RejectedInsertDropValue",
         &DROP_COUNT,
     );
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function. A buffer that is
-    // not the registered size is not a value of that type, so nothing can be
-    // dropped soundly and the value is deliberately left alone.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 1) };
+    let value = deferred_drop_tracked_value(component_id, 1);
 
     push_command(CoreCommand::InsertComponentById { entity, value });
     flush_core_commands(&mut world);
@@ -115,9 +84,7 @@ fn flush_insert_component_by_id_transfers_value_without_dropping_it() {
         "SuccessfulInsertDropValue",
         &DROP_COUNT,
     );
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
+    let value = deferred_drop_tracked_value(component_id, 0);
 
     push_command(CoreCommand::InsertComponentById { entity, value });
     flush_core_commands(&mut world);
@@ -141,9 +108,7 @@ fn flush_add_instance_by_id_drops_value_when_entity_dies() {
         "DeadInstanceDropValue",
         &DROP_COUNT,
     );
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
+    let value = deferred_drop_tracked_value(component_id, 0);
 
     push_command(CoreCommand::Despawn(entity));
     push_command(CoreCommand::AddInstanceById { entity, value });
@@ -167,11 +132,7 @@ fn flush_add_instance_by_id_does_not_drop_size_mismatched_value() {
         "RejectedInstanceDropValue",
         &DROP_COUNT,
     );
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function. A buffer that is
-    // not the registered size is not a value of that type, so nothing can be
-    // dropped soundly and the value is deliberately left alone.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 1) };
+    let value = deferred_drop_tracked_value(component_id, 1);
 
     push_command(CoreCommand::AddInstanceById { entity, value });
     flush_core_commands(&mut world);
@@ -195,9 +156,7 @@ fn flush_add_instance_by_id_transfers_value_without_dropping_it() {
         "SuccessfulInstanceDropValue",
         &DROP_COUNT,
     );
-    // SAFETY: `component_id` was registered immediately above with the exact
-    // `DropTrackedValue` representation and its drop function.
-    let value = unsafe { deferred_drop_tracked_value(component_id, &DROP_COUNT, 0) };
+    let value = deferred_drop_tracked_value(component_id, 0);
 
     push_command(CoreCommand::AddInstanceById { entity, value });
     flush_core_commands(&mut world);
