@@ -220,5 +220,9 @@ fn validate_target_token(name: &str, value: &str) -> Result<(), AssetRegistryErr
 }
 
 #[cfg(test)]
-#[path = "tests/target/mod.rs"]
+// Mirrors the module name everywhere but the directory itself. A tracked source
+// directory called `target` is matched by the `**/target/` build-output ignore,
+// so any tool that filters by those rules -- the remote sync among them -- drops
+// the file, and `git add` refuses to re-add it without `--force`.
+#[path = "tests/import_target/mod.rs"]
 mod tests;
