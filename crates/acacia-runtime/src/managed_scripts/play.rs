@@ -213,4 +213,5 @@ pub(super) fn reset_managed_play_for_tests() {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "../tests/managed_scripts/play/mod.rs"]
 mod tests;

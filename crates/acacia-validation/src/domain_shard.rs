@@ -581,4 +581,5 @@ fn validate_dotted_id(value: &str, minimum_segments: usize) -> Result<(), &'stat
 }
 
 #[cfg(test)]
+#[path = "tests/domain_shard/mod.rs"]
 mod tests;

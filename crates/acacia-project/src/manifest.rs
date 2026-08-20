@@ -346,4 +346,5 @@ impl ProjectManifest {
 }
 
 #[cfg(test)]
+#[path = "tests/manifest/mod.rs"]
 mod tests;

@@ -496,4 +496,5 @@ fn validate_host_target(host_target: &str) -> Result<(), NativePluginError> {
 }
 
 #[cfg(test)]
+#[path = "tests/native_plugins/mod.rs"]
 mod tests;

@@ -591,5 +591,5 @@ impl fmt::Debug for UntypedHandle {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "handle/tests.rs"]
+#[path = "tests/handle/mod.rs"]
 mod tests;

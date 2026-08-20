@@ -611,5 +611,5 @@ pub fn invoke_importer(
 }
 
 #[cfg(test)]
-#[path = "import_action/tests.rs"]
+#[path = "tests/import_action/mod.rs"]
 mod tests;

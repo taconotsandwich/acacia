@@ -57,29 +57,5 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
 }
 
 #[cfg(all(test, feature = "acacia-networking"))]
-mod tests {
-    #[cfg(feature = "scripting")]
-    use acacia_net::EcsIrReplicationStatus;
-    use acacia_net::NetworkSession;
-
-    use super::*;
-
-    #[test]
-    fn network_package_installs_an_inert_world_session() {
-        let mut app = App::new();
-        let config = RuntimeConfig {
-            engine_packages: vec!["acacia-networking".to_string()],
-            ..RuntimeConfig::default()
-        };
-
-        add_domain_plugins(&mut app, &config);
-
-        {
-            let session = app.world.resource::<NetworkSession>();
-            assert_eq!(session.status(), acacia_net::SessionStatus::default());
-        }
-        #[cfg(feature = "scripting")]
-        assert!(app.world.get_resource::<EcsIrReplicationStatus>().is_some());
-        app.shutdown().expect("network package shutdown");
-    }
-}
+#[path = "../../tests/plugins/base/domain/mod.rs"]
+mod tests;

@@ -382,5 +382,5 @@ fn normalize_dependencies(dependencies: &mut Vec<AssetId>) {
 }
 
 #[cfg(test)]
-#[path = "manifest_tests.rs"]
+#[path = "tests/manifest/mod.rs"]
 mod tests;

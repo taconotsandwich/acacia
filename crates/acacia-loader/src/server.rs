@@ -274,5 +274,5 @@ impl acacia_ecs::Event for AssetEvent {}
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "server/tests.rs"]
+#[path = "tests/server/mod.rs"]
 mod tests;

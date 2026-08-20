@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(test)]
-#[path = "../../../acacia-engine-packages/src/managed/test_fixture.rs"]
+#[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
 
 pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {

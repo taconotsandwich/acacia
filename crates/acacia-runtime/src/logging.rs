@@ -65,15 +65,8 @@ pub fn init_logging() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::init_logging;
-
-    #[test]
-    fn init_logging_is_idempotent() {
-        init_logging();
-        init_logging();
-    }
-}
+#[path = "tests/logging/mod.rs"]
+mod tests;
 
 #[cfg(target_arch = "wasm32")]
 mod web_console {

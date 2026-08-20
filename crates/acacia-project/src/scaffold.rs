@@ -541,4 +541,5 @@ fn create_project_package_driven(
 }
 
 #[cfg(test)]
+#[path = "tests/scaffold/mod.rs"]
 mod tests;

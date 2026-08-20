@@ -67,56 +67,9 @@ impl EntityMeta {
 }
 
 #[cfg(test)]
-mod proptest_tests {
-    use super::*;
-    use proptest::prelude::*;
-
-    proptest! {
-        #[test]
-        fn entity_index_generation_proptest(index in 0u32..=u32::MAX, generation in 0u32..=u32::MAX) {
-            let entity = Entity::new(index, generation);
-            prop_assert_eq!(entity.index(), index);
-            prop_assert_eq!(entity.generation(), generation);
-        }
-    }
-}
+#[path = "tests/entity/proptest_tests/mod.rs"]
+mod proptest_tests;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn entity_round_trip() {
-        let e = Entity::new(42, 7);
-        assert_eq!(e.index(), 42);
-        assert_eq!(e.generation(), 7);
-    }
-
-    #[test]
-    fn entity_round_trip_max_values() {
-        let e = Entity::new(u32::MAX, u32::MAX);
-        assert_eq!(e.index(), u32::MAX);
-        assert_eq!(e.generation(), u32::MAX);
-    }
-
-    #[test]
-    fn placeholder_has_generation_zero() {
-        assert_eq!(Entity::PLACEHOLDER.generation(), 0);
-        assert_eq!(Entity::PLACEHOLDER.index(), u32::MAX);
-    }
-
-    #[test]
-    fn same_index_different_generation_not_equal() {
-        let a = Entity::new(1, 1);
-        let b = Entity::new(1, 2);
-        assert_ne!(a, b);
-    }
-
-    #[test]
-    fn placeholder_is_not_a_valid_entity() {
-        // A live entity always has generation >= 1, so PLACEHOLDER (gen=0) never
-        // collides with a real entity.
-        let live = Entity::new(u32::MAX, 1);
-        assert_ne!(live, Entity::PLACEHOLDER);
-    }
-}
+#[path = "tests/entity/mod.rs"]
+mod tests;

@@ -312,4 +312,5 @@ fn ensure_generated_feature_section_marker(mut text: String) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/feature_sync/mod.rs"]
 mod tests;

@@ -327,4 +327,4 @@ impl ComposableCatalog {
 // Tests
 // ---------------------------------------------------------------------------
 
-include!("catalog/tests.rs");
+include!("tests/catalog/mod.rs");
