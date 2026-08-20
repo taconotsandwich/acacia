@@ -1,4 +1,5 @@
-//! Author-facing macros for Rust scripts: `#[script]` and `export_scripts!()`.
+//! Author-facing macros for Rust plugins: `#[script]`, `#[data]`, and
+//! `export_scripts!()`.
 //!
 //! This is the surface game code actually touches. It emits *no* runtime types
 //! of its own - every path it generates funnels through
@@ -25,11 +26,21 @@
 //!   *exclusive* script). `event_read` has no `event_write` counterpart - a
 //!   script observes engine events, it does not publish them.
 //!
+//! # `#[data]`
+//!
+//! An argument-free attribute on a `Default`-constructible data-asset struct.
+//! Like `#[script]`, it derives the type name, strips and publishes `#[field]`
+//! members in declaration order, emits authored-field deserialization and
+//! baked defaults, and auto-registers the type. A data type is not an ECS
+//! component and never runs callbacks, so its record carries none of a
+//! script's component, access, scheduling, or dispatch machinery.
+//!
 //! # `export_scripts!()`
 //!
 //! Invoked once in the plugin crate root. Emits the `_acacia_scripts` ABI
-//! symbol, whose body walks the distributed slice and returns a pointer to the
-//! plugin's `'static` [`ScriptManifest`](acacia_script_rs::abi::ScriptManifest).
+//! symbol, whose body walks the script and data distributed slices and returns
+//! a pointer to the plugin's `'static`
+//! [`ScriptManifest`](acacia_script_rs::abi::ScriptManifest).
 
 extern crate proc_macro;
 
@@ -39,7 +50,7 @@ use syn::parse_macro_input;
 mod emit;
 mod parse;
 
-use parse::ScriptInput;
+use parse::{DataInput, ScriptInput};
 
 /// Mark a struct as a Rust script and auto-register it. See the crate docs for
 /// the attribute grammar. Requires `Default`; names are derived, not authored.
@@ -49,6 +60,19 @@ pub fn script(attr: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
     match ScriptInput::parse(attr, item) {
         Ok(input) => emit::script(&input).into(),
+        Err(err) => err.to_compile_error().into(),
+    }
+}
+
+/// Mark a struct as a Rust data-asset type and auto-register it. Takes no
+/// arguments; requires `Default`, `Send`, `Sync`, and `'static`, but not
+/// `Clone`. Names are derived, not authored.
+#[proc_macro_attribute]
+pub fn data(attr: TokenStream, item: TokenStream) -> TokenStream {
+    let attr = proc_macro2::TokenStream::from(attr);
+    let item = proc_macro2::TokenStream::from(item);
+    match DataInput::parse(attr, item) {
+        Ok(input) => emit::data(&input).into(),
         Err(err) => err.to_compile_error().into(),
     }
 }

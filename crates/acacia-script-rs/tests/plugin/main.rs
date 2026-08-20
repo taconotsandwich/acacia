@@ -1,4 +1,5 @@
-//! End-to-end integration test for the `#[script]` / `export_scripts!` macros.
+//! End-to-end integration test for the `#[script]`, `#[data]`, and
+//! `export_scripts!` macros.
 //!
 //! A realistic "plugin" of several scripts is declared with `#[script]`, the
 //! `_acacia_scripts` symbol is emitted with `export_scripts!()`, and the
@@ -24,6 +25,7 @@ use acacia_scripting_core::glam::Vec3;
 // The `#[field]` contract - metadata, list stamping, the deserialize thunk, and
 // baked defaults - is asserted in [`fields`]; that the expansion resolves its
 // own support names rather than the author's is asserted in [`shadowing`].
+mod data;
 mod fields;
 mod shadowing;
 

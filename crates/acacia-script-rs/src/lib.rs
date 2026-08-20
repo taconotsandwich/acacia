@@ -106,11 +106,11 @@ mod equivalence;
 #[path = "export.rs"]
 pub mod __private;
 
-// The author-facing macros. `#[script]` marks a struct as a Rust script and
-// auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts`
-// symbol. Both funnel their generated paths through `__private`.
+// The author-facing macros. `#[script]` marks and registers a Rust script;
+// `#[data]` does the same for a data-asset type; `export_scripts!()` emits the
+// plugin's `_acacia_scripts` symbol. All generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{export_scripts, script};
+pub use acacia_script_rs_derive::{data, export_scripts, script};
 
 pub use abi::{
     AccessList, AccessName, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus,
