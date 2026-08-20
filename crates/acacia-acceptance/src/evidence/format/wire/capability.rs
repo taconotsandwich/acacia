@@ -629,4 +629,5 @@ fn require_absolute_path(value: &str, field: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/evidence/format/wire/capability/mod.rs"]
 mod tests;

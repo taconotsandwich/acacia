@@ -407,4 +407,5 @@ pub(super) const fn world_units(id: &'static str, expected: u64) -> ObservationS
 }
 
 #[cfg(test)]
+#[path = "../../tests/contract/catalog/checked_in/mod.rs"]
 mod tests;

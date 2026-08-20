@@ -300,5 +300,5 @@ impl ScenarioScope {
 }
 
 #[cfg(test)]
-#[path = "editor_ui/tests.rs"]
+#[path = "../../tests/scenario/adapters/editor_ui/mod.rs"]
 mod tests;

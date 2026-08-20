@@ -17,18 +17,22 @@ use crate::{feature_identity::FeatureCorpusSnapshot, FixtureSourceKind};
 
 mod authority_validation;
 #[cfg(test)]
+#[path = "../tests/contract/catalog/authority_validation_tests/mod.rs"]
 mod authority_validation_tests;
 mod checked_in;
 mod evidence_authority;
 mod policy;
 #[cfg(test)]
+#[path = "../tests/contract/catalog/policy_digest_tests/mod.rs"]
 mod policy_digest_tests;
 #[cfg(test)]
+#[path = "../tests/contract/catalog/policy_tests/mod.rs"]
 mod policy_tests;
 mod reviewed_corpus;
 mod reviewed_digest;
 mod reviewed_execution;
 #[cfg(test)]
+#[path = "../tests/contract/catalog/test_authority/mod.rs"]
 mod test_authority;
 pub use checked_in::checked_in_scenario_catalog;
 pub(crate) use evidence_authority::ScenarioEvidenceAuthority;

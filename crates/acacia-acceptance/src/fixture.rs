@@ -1,11 +1,13 @@
 mod authority;
+mod error;
 mod identity;
 #[cfg(test)]
+#[path = "tests/fixture/mod.rs"]
 mod tests;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    env, fmt, fs, io,
+    env, fs, io,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -630,11 +632,3 @@ impl FixtureIsolationError {
         Self { message }
     }
 }
-
-impl fmt::Display for FixtureIsolationError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.message)
-    }
-}
-
-impl std::error::Error for FixtureIsolationError {}

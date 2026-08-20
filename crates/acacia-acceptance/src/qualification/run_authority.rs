@@ -315,4 +315,5 @@ fn command_failure(context: &str, stdout: &[u8], stderr: &[u8]) -> String {
 }
 
 #[cfg(test)]
+#[path = "../tests/qualification/run_authority/mod.rs"]
 mod tests;

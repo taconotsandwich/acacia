@@ -10,6 +10,7 @@ use acacia_process_supervisor::{child_has_exited, wait_error_means_reaped, Proce
 use super::{ResourceCleanupFailure, ResourceCleanupObservation, ResourceCleanupReport};
 
 #[cfg(test)]
+#[path = "../tests/scenario/processes/mod.rs"]
 mod tests;
 
 const CONTAINMENT_DRAIN_TIMEOUT: Duration = Duration::from_secs(5);

@@ -515,5 +515,5 @@ impl ScenarioScope {
 }
 
 #[cfg(test)]
-#[path = "managed_coreclr/tests.rs"]
+#[path = "../../tests/scenario/adapters/managed_coreclr/mod.rs"]
 mod tests;

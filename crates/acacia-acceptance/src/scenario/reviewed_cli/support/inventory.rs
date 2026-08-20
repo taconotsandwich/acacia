@@ -329,5 +329,5 @@ fn normalized_relative(path: &Path) -> Result<String, String> {
 }
 
 #[cfg(test)]
-#[path = "inventory/tests.rs"]
+#[path = "../../../tests/scenario/reviewed_cli/support/inventory/mod.rs"]
 mod tests;

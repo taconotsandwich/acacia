@@ -100,34 +100,50 @@ pub(crate) fn test_run_provenance(
 }
 
 #[cfg(test)]
+#[path = "tests/evidence/artifact_tests/mod.rs"]
 mod artifact_tests;
 #[cfg(test)]
+#[path = "tests/evidence/envelope_tests/mod.rs"]
 mod envelope_tests;
 #[cfg(test)]
+#[path = "tests/evidence/failure_tests/mod.rs"]
 mod failure_tests;
 #[cfg(test)]
+#[path = "tests/evidence/manual_tests/mod.rs"]
 mod manual_tests;
 #[cfg(test)]
+#[path = "tests/evidence/model_tests/mod.rs"]
 mod model_tests;
 #[cfg(test)]
+#[path = "tests/evidence/negative_control_tests/mod.rs"]
 mod negative_control_tests;
 #[cfg(test)]
+#[path = "tests/evidence/observation_relation_tests/mod.rs"]
 mod observation_relation_tests;
 #[cfg(test)]
+#[path = "tests/evidence/observation_tests/mod.rs"]
 mod observation_tests;
 #[cfg(test)]
+#[path = "tests/evidence/outcome_binding_tests/mod.rs"]
 mod outcome_binding_tests;
 #[cfg(test)]
+#[path = "tests/evidence/outcome_terminal_tests/mod.rs"]
 mod outcome_terminal_tests;
 #[cfg(test)]
+#[path = "tests/evidence/outcome_tests/mod.rs"]
 mod outcome_tests;
 #[cfg(test)]
+#[path = "tests/evidence/outline_identity_tests/mod.rs"]
 mod outline_identity_tests;
 #[cfg(test)]
+#[path = "tests/evidence/record_tests/mod.rs"]
 mod record_tests;
 #[cfg(test)]
+#[path = "tests/evidence/retry_tests/mod.rs"]
 mod retry_tests;
 #[cfg(test)]
+#[path = "tests/evidence/skip_tests/mod.rs"]
 mod skip_tests;
 #[cfg(test)]
+#[path = "tests/evidence/mod.rs"]
 mod tests;

@@ -1,5 +1,6 @@
 mod artifact;
 #[cfg(test)]
+#[path = "../tests/scenario/reviewed_gpu/device/mod.rs"]
 mod device;
 mod observations;
 mod process;

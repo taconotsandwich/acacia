@@ -544,4 +544,5 @@ fn read_bounded_pipe(mut reader: impl Read) -> StreamCapture {
 }
 
 #[cfg(test)]
+#[path = "tests/bounded_process/mod.rs"]
 mod tests;

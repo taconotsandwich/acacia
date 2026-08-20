@@ -10,6 +10,7 @@ const FACADE_PACKAGE: &str = "acacia";
 
 mod provenance;
 #[cfg(test)]
+#[path = "../../tests/scenario/reviewed_rust_facade/model/mod.rs"]
 mod tests;
 
 pub(super) const REVIEWED_FACADE_FEATURES: &[&str] = &[

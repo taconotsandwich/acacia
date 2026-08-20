@@ -392,4 +392,5 @@ fn validate_runner_capability_declaration_value(
 }
 
 #[cfg(test)]
+#[path = "../../tests/contract/execution/preflight/mod.rs"]
 mod tests;

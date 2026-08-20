@@ -595,5 +595,5 @@ impl ScenarioScope {
 }
 
 #[cfg(test)]
-#[path = "editor_ndjson_process/tests.rs"]
+#[path = "../../tests/scenario/adapters/editor_ndjson_process/mod.rs"]
 mod tests;

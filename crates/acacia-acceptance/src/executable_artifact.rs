@@ -593,5 +593,5 @@ impl HostedExecutableArtifact {
 }
 
 #[cfg(test)]
-#[path = "executable_artifact/tests.rs"]
+#[path = "tests/executable_artifact/mod.rs"]
 mod tests;

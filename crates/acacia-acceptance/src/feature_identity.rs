@@ -241,15 +241,5 @@ fn append_field(encoded: &mut Vec<u8>, value: &[u8]) {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::path::Path;
-
-    #[test]
-    fn feature_identity_path_uses_a_platform_independent_separator() {
-        assert_eq!(
-            super::canonical_identity_path(Path::new("nested").join("contract.feature").as_path())
-                .unwrap(),
-            "nested/contract.feature"
-        );
-    }
-}
+#[path = "tests/feature_identity/mod.rs"]
+mod tests;

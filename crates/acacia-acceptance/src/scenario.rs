@@ -28,6 +28,7 @@ mod reviewed_semantic_ui;
 mod reviewed_unroutable_script;
 mod state;
 #[cfg(test)]
+#[path = "tests/scenario/mod.rs"]
 mod tests;
 
 use std::path::Path;

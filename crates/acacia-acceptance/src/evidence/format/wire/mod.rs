@@ -9,6 +9,7 @@ mod scalar;
 mod scenario;
 
 #[cfg(test)]
+#[path = "../../../tests/evidence/format/wire/mod.rs"]
 mod tests;
 
 pub(in crate::evidence) use document::CanonicalWireDocument;

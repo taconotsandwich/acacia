@@ -242,4 +242,5 @@ fn spawn_error(error: ProcessSpawnError) -> String {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/contract/execution/probes/containment/mod.rs"]
 mod tests;
