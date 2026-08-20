@@ -802,6 +802,8 @@ acacia_status_code acacia_animator3d_get_bool(acacia_entity entity, const uint8_
 acacia_status_code acacia_animator3d_get_int(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, int32_t* out);
 acacia_status_code acacia_animator3d_set_vec3(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, const acacia_vec3* value);
 acacia_status_code acacia_animator3d_get_vec3(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, acacia_vec3* out);
+acacia_status_code acacia_animator3d_set_graph(acacia_entity entity, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_animator3d_graph(acacia_entity entity, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_animator3d_get_speed(acacia_entity entity, float* out);
 acacia_status_code acacia_animator3d_set_speed(acacia_entity entity, float speed);
 acacia_status_code acacia_animator3d_get_enabled(acacia_entity entity, uint8_t* out);

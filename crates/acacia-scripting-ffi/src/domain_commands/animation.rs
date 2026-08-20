@@ -97,6 +97,11 @@ pub(super) fn apply(world: &mut acacia_ecs::World, cmd: AnimationCommand) {
                 }
             }
         }
+        AnimationCommand::SetAnimator3DGraph { entity, graph_id } => {
+            if world.is_alive(entity) {
+                crate::ffi::animation::write_graph(world, entity, graph_id);
+            }
+        }
         AnimationCommand::PlayMontage {
             entity,
             montage_id,

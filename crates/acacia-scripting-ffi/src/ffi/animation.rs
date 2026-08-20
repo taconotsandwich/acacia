@@ -69,6 +69,10 @@ pub use parameters::{
     acacia_animator3d_set_int, acacia_animator3d_set_trigger, acacia_animator3d_set_vec3,
 };
 
+mod graph;
+pub(crate) use graph::write_graph;
+pub use graph::{acacia_animator3d_graph, acacia_animator3d_set_graph};
+
 // ===========================================================================
 // Animator3D properties
 // ===========================================================================

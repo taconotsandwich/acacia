@@ -1,0 +1,280 @@
+use std::sync::Arc;
+
+use acacia_animation3d::graph::parameter::ParameterLayout;
+use acacia_ecs::World;
+use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+use acacia_scripting_core::script_commands::{enter_deferred, exit_deferred};
+
+use super::*;
+
+struct DispatchStateGuard;
+
+impl Drop for DispatchStateGuard {
+    fn drop(&mut self) {
+        exit_deferred();
+        crate::domain_commands::clear_domain_commands();
+        clear_world_ptr();
+    }
+}
+
+fn reset_dispatch_state() {
+    exit_deferred();
+    crate::domain_commands::clear_domain_commands();
+    clear_world_ptr();
+}
+
+fn setup_world() -> World {
+    let mut world = World::new();
+    world.register_component::<Animator3D>("Animator3D");
+    world
+}
+
+fn test_graph(state_size: u32) -> Arc<AnimationGraph> {
+    Arc::new(AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: Vec::new(),
+        parameter_layout: ParameterLayout::default(),
+        clip_references: Vec::new(),
+        max_concurrent_poses: 1,
+        state_size,
+        state_metadata: Vec::new(),
+    })
+}
+
+#[test]
+fn set_graph_rebinds_and_clears_previous_runtime_state() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    let old_id = AssetId::new();
+    let new_id = AssetId::new();
+    let old_graph = test_graph(4);
+    let mut animator = Animator3D::new(old_id, 4, &ParameterLayout::default());
+    animator.sync_to_graph(&old_graph);
+    animator.graph_instance.state.copy_from_slice(&[1, 2, 3, 4]);
+    animator.graph_instance.runtime.previous_entity_global = Some(glam::Mat4::IDENTITY);
+    assert_eq!(Arc::strong_count(&old_graph), 2);
+    world.add_component(entity, animator);
+    set_world_ptr(&mut world as *mut World);
+
+    let status = unsafe {
+        acacia_animator3d_set_graph(FfiEntity::from(entity), new_id.uuid().as_bytes().as_ptr())
+    };
+
+    assert_eq!(status, StatusCode::Ok);
+    let animator = world.get_component::<Animator3D>(entity).unwrap();
+    assert_eq!(animator.graph_instance.graph_id(), new_id);
+    assert!(animator.graph_instance.state.is_empty());
+    assert!(animator
+        .graph_instance
+        .runtime
+        .previous_entity_global
+        .is_none());
+    assert_eq!(Arc::strong_count(&old_graph), 1);
+
+    let mut out = [0u8; 16];
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr()) },
+        StatusCode::Ok
+    );
+    assert_eq!(out, *new_id.uuid().as_bytes());
+}
+
+#[test]
+fn set_graph_resets_state_when_rebinding_the_same_asset_id() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    let graph_id = AssetId::new();
+    let graph = test_graph(4);
+    let mut animator = Animator3D::new(graph_id, 4, &ParameterLayout::default());
+    animator.sync_to_graph(&graph);
+    animator.graph_instance.state.copy_from_slice(&[9, 8, 7, 6]);
+    animator.graph_instance.runtime.previous_entity_global = Some(glam::Mat4::IDENTITY);
+    assert_eq!(Arc::strong_count(&graph), 2);
+    world.add_component(entity, animator);
+    set_world_ptr(&mut world as *mut World);
+
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(
+                FfiEntity::from(entity),
+                graph_id.uuid().as_bytes().as_ptr(),
+            )
+        },
+        StatusCode::Ok
+    );
+
+    let animator = world.get_component::<Animator3D>(entity).unwrap();
+    assert_eq!(animator.graph_instance.graph_id(), graph_id);
+    assert!(animator.graph_instance.state.is_empty());
+    assert!(animator
+        .graph_instance
+        .runtime
+        .previous_entity_global
+        .is_none());
+    assert_eq!(Arc::strong_count(&graph), 1);
+}
+
+#[test]
+fn graph_writes_nil_for_an_unbound_animator() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        Animator3D::new(AssetId::NIL, 0, &ParameterLayout::default()),
+    );
+    set_world_ptr(&mut world as *mut World);
+    let mut out = [0xff; 16];
+
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr()) },
+        StatusCode::Ok
+    );
+    assert_eq!(out, [0; 16]);
+}
+
+#[test]
+fn graph_pointers_must_not_be_null() {
+    reset_dispatch_state();
+    let _guard = DispatchStateGuard;
+
+    assert_eq!(
+        unsafe { acacia_animator3d_set_graph(FfiEntity(1), std::ptr::null()) },
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity(1), std::ptr::null_mut()) },
+        StatusCode::InvalidArgument
+    );
+}
+
+#[test]
+fn graph_calls_reject_dead_entities() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    assert!(world.despawn(entity));
+    set_world_ptr(&mut world as *mut World);
+    let id = AssetId::new();
+    let mut out = [0u8; 16];
+
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        },
+        StatusCode::EntityDead
+    );
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr()) },
+        StatusCode::EntityDead
+    );
+
+    enter_deferred();
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        },
+        StatusCode::EntityDead
+    );
+    assert!(crate::domain_commands::take_domain_commands().is_empty());
+    exit_deferred();
+}
+
+#[test]
+fn graph_calls_report_a_missing_animator() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    set_world_ptr(&mut world as *mut World);
+    let id = AssetId::new();
+    let mut out = [0u8; 16];
+
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        },
+        StatusCode::ComponentNotFound
+    );
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity::from(entity), out.as_mut_ptr()) },
+        StatusCode::ComponentNotFound
+    );
+
+    enter_deferred();
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), id.uuid().as_bytes().as_ptr())
+        },
+        StatusCode::ComponentNotFound
+    );
+    assert!(crate::domain_commands::take_domain_commands().is_empty());
+    exit_deferred();
+}
+
+#[test]
+fn graph_calls_report_a_missing_world() {
+    reset_dispatch_state();
+    let _guard = DispatchStateGuard;
+    let id = AssetId::new();
+    let mut out = [0u8; 16];
+
+    assert_eq!(
+        unsafe { acacia_animator3d_set_graph(FfiEntity(1), id.uuid().as_bytes().as_ptr()) },
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        unsafe { acacia_animator3d_graph(FfiEntity(1), out.as_mut_ptr()) },
+        StatusCode::InternalError
+    );
+
+    enter_deferred();
+    assert_eq!(
+        unsafe { acacia_animator3d_set_graph(FfiEntity(1), id.uuid().as_bytes().as_ptr()) },
+        StatusCode::InternalError
+    );
+    assert!(crate::domain_commands::take_domain_commands().is_empty());
+    exit_deferred();
+}
+
+#[test]
+fn deferred_set_graph_queues_without_mutating_until_applied() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let _guard = DispatchStateGuard;
+    let entity = world.spawn();
+    let old_id = AssetId::new();
+    let new_id = AssetId::new();
+    let mut animator = Animator3D::new(old_id, 4, &ParameterLayout::default());
+    animator.graph_instance.state.copy_from_slice(&[5, 6, 7, 8]);
+    world.add_component(entity, animator);
+    set_world_ptr(&mut world as *mut World);
+    enter_deferred();
+
+    assert_eq!(
+        unsafe {
+            acacia_animator3d_set_graph(FfiEntity::from(entity), new_id.uuid().as_bytes().as_ptr())
+        },
+        StatusCode::Ok
+    );
+    {
+        let animator = world.get_component::<Animator3D>(entity).unwrap();
+        assert_eq!(animator.graph_instance.graph_id(), old_id);
+        assert_eq!(animator.graph_instance.state, [5, 6, 7, 8]);
+    }
+
+    let commands = crate::domain_commands::take_domain_commands();
+    assert_eq!(commands.len(), 1);
+    exit_deferred();
+    crate::domain_commands::apply_domain_commands(&mut world, commands);
+
+    let animator = world.get_component::<Animator3D>(entity).unwrap();
+    assert_eq!(animator.graph_instance.graph_id(), new_id);
+    assert!(animator.graph_instance.state.is_empty());
+}
