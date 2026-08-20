@@ -40,7 +40,7 @@ impl AssetLoader for AnimationGraphLoader {
     }
 }
 
-fn referenced_assets(descriptor: &AnimationGraphDescriptor) -> Vec<AssetId> {
+pub(crate) fn referenced_assets(descriptor: &AnimationGraphDescriptor) -> Vec<AssetId> {
     let mut assets = Vec::new();
     push_dependency(&mut assets, descriptor.skeleton_id);
     for node in &descriptor.nodes {
