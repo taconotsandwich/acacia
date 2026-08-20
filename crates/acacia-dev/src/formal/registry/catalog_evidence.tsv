@@ -3,7 +3,7 @@ formal.fast.import-format-contracts	fast	headless
 formal.fast.sprite-atlas-option-rejection	fast	headless
 formal.fast.editor-tests	fast	unix-desktop
 formal.fast.editor-runtime-tests	fast	unix-desktop
-formal.fast.editor-host-tests	fast	macos-aarch64
+formal.fast.editor-host-tests	fast	unix-desktop
 formal.fast.runtime-pending-script-diagnostics	fast	headless
 formal.fast.editor-shell-tests	fast	unix-desktop
 formal.editor.cli-session	editor	unix-desktop

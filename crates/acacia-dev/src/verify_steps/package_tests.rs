@@ -368,7 +368,11 @@ fn editor_host_package_test_step() -> Step {
             ],
         )],
     )
-    .requiring_host(HostPlatform::MacOsAarch64)
+    // These assertions moved out of the shell viewport_render integration
+    // test, which required only a unix desktop. They cover world and
+    // draw-entry construction rather than pixels, so the suite passes even
+    // where the Vulkan driver cannot open a render node.
+    .requiring_host(HostPlatform::UnixDesktop)
     .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
     .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
     .with_env("RUST_TEST_THREADS", "1")
