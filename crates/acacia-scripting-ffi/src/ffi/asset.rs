@@ -167,4 +167,5 @@ mod loaded;
 pub use loaded::*;
 
 #[cfg(test)]
+#[path = "../tests/ffi/asset/mod.rs"]
 mod tests;

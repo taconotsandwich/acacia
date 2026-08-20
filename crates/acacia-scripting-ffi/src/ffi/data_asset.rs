@@ -13,4 +13,5 @@ mod pre_cache;
 pub use pre_cache::{pre_cache_acaciadata, pre_cache_project_settings};
 
 #[cfg(test)]
+#[path = "../tests/ffi/data_asset/mod.rs"]
 mod tests;

@@ -17,4 +17,5 @@ pub use query::acacia_behavior_get_state;
 pub use snapshot::{acacia_behavior_snapshot_copy, acacia_behavior_snapshot_len};
 
 #[cfg(test)]
+#[path = "../../tests/ffi/behavior/mod.rs"]
 mod tests;

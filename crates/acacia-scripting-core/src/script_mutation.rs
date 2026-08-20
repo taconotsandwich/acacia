@@ -436,6 +436,5 @@ fn owner_sort_key(owner: &OwnerKey) -> (u32, u64, u64, u64, u64, u64) {
 }
 
 #[cfg(test)]
-mod tests {
-    include!("script_mutation/tests.rs");
-}
+#[path = "tests/script_mutation/mod.rs"]
+mod tests;

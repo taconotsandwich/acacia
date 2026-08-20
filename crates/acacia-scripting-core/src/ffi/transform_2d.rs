@@ -51,5 +51,5 @@ include!("transform_2d/local.rs");
 include!("transform_2d/global.rs");
 
 #[cfg(test)]
-#[path = "transform_2d/tests.rs"]
+#[path = "../tests/ffi/transform_2d/mod.rs"]
 mod tests;

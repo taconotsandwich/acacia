@@ -7,4 +7,5 @@ pub(crate) use component::{validate_light, write_light};
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "../tests/ffi/light/mod.rs"]
 mod tests;

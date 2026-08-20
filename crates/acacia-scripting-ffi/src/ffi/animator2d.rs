@@ -27,4 +27,5 @@ mod queries;
 pub use queries::{acacia_animator2d_current_frame, acacia_animator2d_just_finished};
 
 #[cfg(test)]
+#[path = "../tests/ffi/animator2d/mod.rs"]
 mod tests;

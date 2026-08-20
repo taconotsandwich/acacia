@@ -182,5 +182,5 @@ fn preserve_first_panic(failure: &mut Option<PanicPayload>, action: impl FnOnce(
 }
 
 #[cfg(test)]
-#[path = "teardown/tests.rs"]
+#[path = "../tests/systems/teardown/mod.rs"]
 mod tests;

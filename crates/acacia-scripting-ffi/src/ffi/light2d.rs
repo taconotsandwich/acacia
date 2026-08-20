@@ -12,4 +12,5 @@ pub use shadow_caster::{
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "../tests/ffi/light2d/mod.rs"]
 mod tests;

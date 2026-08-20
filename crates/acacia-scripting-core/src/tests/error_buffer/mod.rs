@@ -1,0 +1,68 @@
+use super::*;
+
+fn read_error() -> String {
+    let mut buf = vec![0u8; 256];
+    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    assert!(len > 0);
+    let s = std::str::from_utf8(&buf[..len as usize - 1]).unwrap();
+    s.to_owned()
+}
+
+#[test]
+fn set_and_read_error() {
+    set_last_error("something broke");
+    assert_eq!(read_error(), "something broke");
+}
+
+#[test]
+fn clear_error() {
+    set_last_error("error");
+    acacia_clear_error();
+    assert_eq!(read_error(), "");
+}
+
+#[test]
+fn empty_error_returns_one() {
+    acacia_clear_error();
+    let mut buf = [0u8; 16];
+    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    assert_eq!(len, 1);
+    assert_eq!(buf[0], 0);
+}
+
+#[test]
+fn null_buffer_returns_required_size() {
+    set_last_error("hello");
+    let len = unsafe { acacia_get_last_error(std::ptr::null_mut(), 0) };
+    assert_eq!(len, 6);
+}
+
+#[test]
+fn buffer_too_small_returns_required_size() {
+    set_last_error("hello world");
+    let mut buf = [0u8; 4];
+    let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+    assert_eq!(len, 12);
+}
+
+#[test]
+fn overwrite_previous_error() {
+    set_last_error("first");
+    set_last_error("second");
+    assert_eq!(read_error(), "second");
+}
+
+#[test]
+fn peek_returns_message_without_clearing() {
+    set_last_error("detail");
+    assert_eq!(peek_last_error(), "detail");
+    // Peeking does not clear, so a subsequent read still sees it.
+    assert_eq!(peek_last_error(), "detail");
+    assert_eq!(read_error(), "detail");
+}
+
+#[test]
+fn peek_empty_returns_empty_string() {
+    acacia_clear_error();
+    assert_eq!(peek_last_error(), "");
+}

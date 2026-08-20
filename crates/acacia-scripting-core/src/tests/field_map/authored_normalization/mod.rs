@@ -1,0 +1,138 @@
+use super::*;
+use crate::field_map::dynamic_field::dictionary_row;
+use crate::field_map::{DynamicFieldDefault, FieldEntry, DYNAMIC_TAG_I32, FIELD_TAG_NODE_REF};
+
+fn entry() -> FieldBlobEntry {
+    crate::field_map::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 1,
+        layout_fingerprint: 0,
+        blob_size: 8,
+        blob_alignment: 4,
+        fields: vec![FieldEntry {
+            replication: Default::default(),
+            type_tag: DYNAMIC_TAG_I32,
+            ecs_offset: 0,
+            name: "Stats.Count".into(),
+        }],
+        dynamic_fields: vec![DynamicFieldEntry {
+            replication: Default::default(),
+            kind: DynamicFieldKind::List,
+            element_tag: DYNAMIC_TAG_AGGREGATE,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Targets".into(),
+            element_layout: vec![AggregateLeaf {
+                path: "Node.Id".into(),
+                tag: FIELD_TAG_NODE_REF,
+            }],
+            key_layout: vec![],
+            value_layout: vec![],
+        }],
+        default_blob: vec![0; 8],
+        dynamic_defaults: Vec::<DynamicFieldDefault>::new(),
+    })
+    .expect("seal canonical v1 field-map fixture")
+}
+
+#[test]
+fn canonicalizes_nested_paths_and_preserves_unknowns() {
+    let table: acacia_binary::Table = toml::from_str(
+        r#"
+            Unknown = 7
+            [Stats]
+            Count = 3
+            [[Targets]]
+            [Targets.Node]
+            Id = "00000000-0000-0000-0000-000000000001"
+        "#,
+    )
+    .unwrap();
+    let normalized = canonicalize_authored_script_table(&table, &entry()).unwrap();
+    assert_eq!(normalized["Stats.Count"].as_integer(), Some(3));
+    assert_eq!(normalized["Unknown"].as_integer(), Some(7));
+    assert!(!normalized.contains_key("Stats"));
+    let target = normalized["Targets"].as_array().unwrap()[0]
+        .as_table()
+        .unwrap();
+    assert!(target.contains_key("Node.Id"));
+    assert!(!target.contains_key("Node"));
+}
+
+#[test]
+fn rejects_equal_duplicate_occurrences_within_one_layer() {
+    let mut table = acacia_binary::Table::new();
+    table.insert("Stats.Count".into(), acacia_binary::Value::Integer(3));
+    table.insert(
+        "Stats".into(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "Count".into(),
+            acacia_binary::Value::Integer(3),
+        )])),
+    );
+    assert!(canonicalize_authored_script_table(&table, &entry())
+        .unwrap_err()
+        .contains("literal and dotted-table"));
+}
+
+#[test]
+fn canonicalizes_aggregate_dictionary_key_value_and_set_roles() {
+    let layout = || {
+        vec![AggregateLeaf {
+            path: "New.Id".into(),
+            tag: DYNAMIC_TAG_I32,
+        }]
+    };
+    let mut entry = entry();
+    entry.fields.clear();
+    entry.dynamic_fields = vec![
+        DynamicFieldEntry {
+            replication: Default::default(),
+            kind: DynamicFieldKind::Dictionary,
+            element_tag: 0,
+            key_tag: DYNAMIC_TAG_AGGREGATE,
+            value_tag: DYNAMIC_TAG_AGGREGATE,
+            name: "Map".into(),
+            element_layout: vec![],
+            key_layout: layout(),
+            value_layout: layout(),
+        },
+        DynamicFieldEntry {
+            replication: Default::default(),
+            kind: DynamicFieldKind::Set,
+            element_tag: DYNAMIC_TAG_AGGREGATE,
+            key_tag: 0,
+            value_tag: 0,
+            name: "Set".into(),
+            element_layout: layout(),
+            key_layout: vec![],
+            value_layout: vec![],
+        },
+    ];
+    let aggregate = |value| {
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "New".into(),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                "Id".into(),
+                acacia_binary::Value::Integer(value),
+            )])),
+        )]))
+    };
+    let row = dictionary_row(aggregate(1), aggregate(2));
+    let table = acacia_binary::Table::from_iter([
+        ("Map".into(), acacia_binary::Value::Array(vec![row])),
+        (
+            "Set".into(),
+            acacia_binary::Value::Array(vec![aggregate(3)]),
+        ),
+    ]);
+
+    let normalized = canonicalize_authored_script_table(&table, &entry).unwrap();
+    let row = normalized["Map"].as_array().unwrap()[0].as_table().unwrap();
+    assert_eq!(row["Key"]["New.Id"].as_integer(), Some(1));
+    assert_eq!(row["Value"]["New.Id"].as_integer(), Some(2));
+    assert_eq!(
+        normalized["Set"].as_array().unwrap()[0]["New.Id"].as_integer(),
+        Some(3)
+    );
+}

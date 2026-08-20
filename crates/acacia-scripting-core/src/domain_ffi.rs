@@ -317,4 +317,5 @@ impl std::error::Error for DomainFfiScanError {
 }
 
 #[cfg(test)]
+#[path = "tests/domain_ffi/mod.rs"]
 mod tests;

@@ -16,4 +16,4 @@ include!("network/graph.rs");
 include!("network/table.rs");
 include!("network/wire.rs");
 include!("network/errors.rs");
-include!("network/tests.rs");
+include!("../tests/reference_table/network/mod.rs");

@@ -464,5 +464,5 @@ pub fn with_world_access_blocked<R>(f: impl FnOnce() -> R) -> Option<R> {
 }
 
 #[cfg(test)]
-#[path = "world_ptr/tests.rs"]
+#[path = "../tests/ffi/world_ptr/mod.rs"]
 mod tests;

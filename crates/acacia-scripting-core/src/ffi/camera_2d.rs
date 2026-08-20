@@ -198,5 +198,5 @@ pub unsafe extern "C" fn acacia_camera2d_set(
 }
 
 #[cfg(test)]
-#[path = "camera_2d/tests.rs"]
+#[path = "../tests/ffi/camera_2d/mod.rs"]
 mod tests;

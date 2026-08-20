@@ -19,6 +19,7 @@ use acacia_scripting_core::{FfiEntity, FfiScriptTypeId, ManagedScriptStore, Stat
 use crate::lifecycle_graph::dispatch_lifecycle_teardown;
 
 #[cfg(test)]
+#[path = "../../../../tests/ffi/script/attach/lifecycle/detach/mod.rs"]
 mod tests;
 
 struct DetachPlan {

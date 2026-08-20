@@ -30,5 +30,5 @@ pub(crate) use teardown::{
 };
 
 #[cfg(test)]
-#[path = "systems/tests.rs"]
+#[path = "tests/systems/mod.rs"]
 mod tests;

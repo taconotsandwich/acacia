@@ -5,4 +5,5 @@ pub use dispatch::{
 };
 
 #[cfg(test)]
+#[path = "../tests/ffi/collision_events/mod.rs"]
 mod tests;

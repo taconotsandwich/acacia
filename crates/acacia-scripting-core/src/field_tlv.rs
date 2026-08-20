@@ -335,4 +335,5 @@ fn authored_to_value(value: AuthoredValue) -> acacia_binary::Value {
 }
 
 #[cfg(test)]
+#[path = "tests/field_tlv/mod.rs"]
 mod tests;

@@ -402,5 +402,5 @@ pub extern "C" fn acacia_entity_remove_instance(
 }
 
 #[cfg(all(test, feature = "dimension-3d"))]
-#[path = "component/tests.rs"]
+#[path = "../tests/ffi/component/mod.rs"]
 mod tests;

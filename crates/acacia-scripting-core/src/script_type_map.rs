@@ -485,5 +485,5 @@ impl Default for ScriptTypeMap {
 }
 
 #[cfg(test)]
-#[path = "script_type_map/tests.rs"]
+#[path = "tests/script_type_map/mod.rs"]
 mod tests;

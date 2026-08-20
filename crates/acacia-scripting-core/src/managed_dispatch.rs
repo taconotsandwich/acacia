@@ -4,6 +4,7 @@ mod phase;
 mod response;
 
 #[cfg(test)]
+#[path = "tests/managed_dispatch/mod.rs"]
 mod tests;
 
 use acacia_ecs::{Resource, World};

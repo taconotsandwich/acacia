@@ -13,5 +13,5 @@ include!("transform3d/local.rs");
 include!("transform3d/global.rs");
 
 #[cfg(test)]
-#[path = "transform3d/tests.rs"]
+#[path = "../tests/ffi/transform3d/mod.rs"]
 mod tests;

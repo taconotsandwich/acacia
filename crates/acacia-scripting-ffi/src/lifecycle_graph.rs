@@ -18,17 +18,17 @@ pub use schedule::reconcile_managed_lifecycle_graph;
 pub(crate) use schedule::ManagedLifecycleGraphState;
 
 #[cfg(test)]
-#[path = "lifecycle_graph/tests.rs"]
+#[path = "tests/lifecycle_graph/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "lifecycle_graph/event_tests.rs"]
+#[path = "tests/lifecycle_graph/event_tests/mod.rs"]
 mod event_tests;
 
 #[cfg(test)]
-#[path = "lifecycle_graph/event_test_support.rs"]
+#[path = "tests/lifecycle_graph/event_test_support/mod.rs"]
 mod event_test_support;
 
 #[cfg(test)]
-#[path = "lifecycle_graph/panic_cleanup_tests.rs"]
+#[path = "tests/lifecycle_graph/panic_cleanup_tests/mod.rs"]
 mod panic_cleanup_tests;

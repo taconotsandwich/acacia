@@ -18,6 +18,7 @@ use registration::{
 mod registration;
 
 #[cfg(test)]
+#[path = "../../../tests/ffi/script/fields/loader/mod.rs"]
 mod tests;
 
 fn abort_registration_set() {

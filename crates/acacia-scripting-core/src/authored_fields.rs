@@ -328,4 +328,5 @@ impl AuthoredScriptFields {
 }
 
 #[cfg(test)]
+#[path = "tests/authored_fields/mod.rs"]
 mod tests;

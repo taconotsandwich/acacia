@@ -616,5 +616,5 @@ fn revision_conflict(message: &'static str) -> PacketFailure {
 }
 
 #[cfg(test)]
-#[path = "patch/tests.rs"]
+#[path = "../../../tests/ffi/script/packet/patch/tests.rs"]
 mod tests;

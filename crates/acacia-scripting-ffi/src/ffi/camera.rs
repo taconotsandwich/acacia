@@ -325,5 +325,5 @@ pub use screen::{
 };
 
 #[cfg(test)]
-#[path = "camera/tests.rs"]
+#[path = "../tests/ffi/camera/mod.rs"]
 mod tests;

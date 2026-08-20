@@ -47,4 +47,5 @@ pub use retirement::{
 };
 
 #[cfg(all(test, feature = "managed"))]
+#[path = "tests/script_teardown/mod.rs"]
 mod tests;

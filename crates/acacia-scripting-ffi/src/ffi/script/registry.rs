@@ -184,7 +184,7 @@ unsafe fn decode_logical_keys(
 }
 
 #[cfg(test)]
-#[path = "registry_tests.rs"]
+#[path = "../../tests/ffi/script/registry/mod.rs"]
 mod tests;
 
 /// Register a C# script type with the ScriptHost so that instances can be

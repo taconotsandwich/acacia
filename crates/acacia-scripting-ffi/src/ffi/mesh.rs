@@ -42,5 +42,5 @@ pub(super) unsafe fn asset_id_from_ptr(ptr: *const u8) -> AssetId {
 }
 
 #[cfg(test)]
-#[path = "mesh/tests.rs"]
+#[path = "../tests/ffi/mesh/mod.rs"]
 mod tests;

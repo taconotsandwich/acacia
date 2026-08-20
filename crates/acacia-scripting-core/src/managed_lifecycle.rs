@@ -210,5 +210,5 @@ fn validate_callback_bit(callback_bit: u8) -> Result<(), ManagedLifecycleRegistr
 }
 
 #[cfg(test)]
-#[path = "managed_lifecycle/tests.rs"]
+#[path = "tests/managed_lifecycle/mod.rs"]
 mod tests;

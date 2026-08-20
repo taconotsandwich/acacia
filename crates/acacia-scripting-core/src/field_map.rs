@@ -34,7 +34,7 @@ mod resource;
 mod types;
 
 #[cfg(test)]
-#[path = "field_map/tests.rs"]
+#[path = "tests/field_map/mod.rs"]
 mod tests;
 
 pub use types::{

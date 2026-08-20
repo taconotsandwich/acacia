@@ -159,4 +159,5 @@ pub use slots::{
 };
 
 #[cfg(test)]
+#[path = "../tests/ffi/persistence/mod.rs"]
 mod tests;

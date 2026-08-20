@@ -40,4 +40,5 @@ pub use queries::{
 pub use queries::{acacia_particle_emitter_get_particle_count, acacia_particle_emitter_is_playing};
 
 #[cfg(test)]
+#[path = "../tests/ffi/particle_emitter/mod.rs"]
 mod tests;

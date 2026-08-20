@@ -199,4 +199,5 @@ pub extern "C" fn acacia_node_asset_instantiate(
 }
 
 #[cfg(test)]
+#[path = "../tests/ffi/node_asset/mod.rs"]
 mod tests;

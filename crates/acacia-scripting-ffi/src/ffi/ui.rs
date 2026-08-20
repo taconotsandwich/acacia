@@ -30,5 +30,5 @@ pub use presentation::*;
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "ui/tests.rs"]
+#[path = "../tests/ffi/ui/mod.rs"]
 mod tests;

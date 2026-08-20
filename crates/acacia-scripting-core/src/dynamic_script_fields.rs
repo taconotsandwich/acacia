@@ -93,10 +93,5 @@ include!("dynamic_script_fields/collection_storage.rs");
 include!("dynamic_script_fields/encoding.rs");
 
 #[cfg(test)]
-mod tests {
-    include!("dynamic_script_fields/tests/support.rs");
-    include!("dynamic_script_fields/tests/basic.rs");
-    include!("dynamic_script_fields/tests/dictionary.rs");
-    include!("dynamic_script_fields/tests/equality.rs");
-    include!("dynamic_script_fields/tests/storage.rs");
-}
+#[path = "tests/dynamic_script_fields/mod.rs"]
+mod tests;

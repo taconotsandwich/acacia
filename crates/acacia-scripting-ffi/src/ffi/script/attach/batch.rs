@@ -18,6 +18,7 @@ use crate::lifecycle_graph::{
 use super::{attach_script_storage, validate_attach_context, AttachDispatch, AttachedStorageKind};
 
 #[cfg(test)]
+#[path = "../../../tests/ffi/script/attach/batch/mod.rs"]
 mod tests;
 
 #[derive(Clone, Copy)]
