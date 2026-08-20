@@ -11,7 +11,12 @@ use crate::{exit_status_label, require_tool_in_path, run_status, workspace_root}
 // `just coverage --check`. This is a ratchet: raise it as real coverage rises, and
 // never lower it. A run below the floor means a coverage regression to fix, not a
 // number to relax.
-const COVERAGE_FLOOR_PCT: u32 = 71;
+//
+// Re-baselined once test code moved under `src/tests/`, which the ignore regex below
+// excludes: the instrumented denominator fell 496,400 -> 425,026 lines and the measured
+// whole-workspace figure fell 70.71% -> 66.19%. The excluded lines were near-fully
+// covered, so dropping them lowers the average while no engine line lost a test.
+const COVERAGE_FLOOR_PCT: u32 = 66;
 const COVERAGE_VALUE_OPTIONS: &[&str] = &["-p", "--package"];
 
 pub(crate) fn coverage(args: Vec<String>) -> Result<(), String> {

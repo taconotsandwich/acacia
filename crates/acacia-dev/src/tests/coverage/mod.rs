@@ -164,7 +164,7 @@ Filename                Regions Missed  Cover Functions Missed  Cover  Lines Mis
 -----------------------------------------------------------------------------------------
 crates/a/src/lib.rs         100     20 80.00%        50     10 80.00%    200     40 80.00%
 -----------------------------------------------------------------------------------------
-TOTAL                      5000   1000 80.00%      2000    400 80.00%  10000   2868 71.32%
+TOTAL                      5000   1000 80.00%      2000    400 80.00%  10000   3360 66.40%
 ";
 
 const SUMMARY_BELOW_FLOOR: &str = "\
@@ -172,14 +172,14 @@ Filename                Regions Missed  Cover Functions Missed  Cover  Lines Mis
 -----------------------------------------------------------------------------------------
 crates/a/src/lib.rs         100     40 60.00%        50     20 60.00%    200     80 60.00%
 -----------------------------------------------------------------------------------------
-TOTAL                      5000   2000 60.00%      2000    800 60.00%  10000   3050 69.50%
+TOTAL                      5000   2000 60.00%      2000    800 60.00%  10000   3490 65.10%
 ";
 
 #[test]
 fn parses_total_line_coverage_above_floor() {
     let measured = parse_total_line_coverage(SUMMARY_ABOVE_FLOOR).unwrap();
 
-    assert!((measured - 71.32).abs() < 1e-9);
+    assert!((measured - 66.40).abs() < 1e-9);
     assert!(enforce_coverage_floor(SUMMARY_ABOVE_FLOOR, COVERAGE_FLOOR_PCT).is_ok());
 }
 
@@ -187,7 +187,7 @@ fn parses_total_line_coverage_above_floor() {
 fn enforce_coverage_floor_fails_below_floor() {
     let measured = parse_total_line_coverage(SUMMARY_BELOW_FLOOR).unwrap();
 
-    assert!((measured - 69.50).abs() < 1e-9);
+    assert!((measured - 65.10).abs() < 1e-9);
     assert!(enforce_coverage_floor(SUMMARY_BELOW_FLOOR, COVERAGE_FLOOR_PCT).is_err());
 }
 
