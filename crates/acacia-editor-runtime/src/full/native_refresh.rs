@@ -1,4 +1,4 @@
-//! Refreshing a project's native (Rust) behaviour manifest outside play.
+//! Refreshing a project's native (Rust) manifests outside play.
 //!
 //! The manifest is what tells the editor which Rust scripts a project has, so it
 //! has to exist before the first play session - otherwise a freshly opened
@@ -18,8 +18,8 @@ use super::{app_stack, native_manifest, native_play, project_config, SCRIPTS_DIR
 /// What a [`refresh_native_script_manifest`] call did.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NativeScriptManifestRefresh {
-    /// The project declares no native plugins; any stale manifest was deleted so
-    /// removed plugins stop showing ghost scripts in the attach list.
+    /// The project declares no native plugins; stale manifests were deleted so
+    /// removed plugins stop exposing ghost scripts or data schemas.
     NoPlugins,
     /// The named package has no compiled dev dylib yet, so nothing could be read
     /// and the manifest on disk was left exactly as it was. Not a fault: a
@@ -29,8 +29,7 @@ pub enum NativeScriptManifestRefresh {
     Written { plugins: usize },
 }
 
-/// Rewrite `project_root`'s native behaviour manifest from its prebuilt plugin
-/// dylibs.
+/// Rewrite `project_root`'s native manifests from its prebuilt plugin dylibs.
 ///
 /// Never builds anything and never enters play. The dylibs are loaded into a
 /// scratch `App` whose script libraries are then retained for the process
@@ -70,13 +69,21 @@ pub fn refresh_native_script_manifest(
 }
 
 fn remove_stale_manifest(scripts_dir: &Path) -> Result<(), String> {
-    let path = scripts_dir.join(native_manifest::FILE_NAME);
-    match std::fs::remove_file(&path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(format!(
-            "remove stale native behavior manifest {}: {error}",
-            path.display()
-        )),
+    for (file_name, kind) in [
+        (native_manifest::FILE_NAME, "behavior"),
+        (native_manifest::DATA_FILE_NAME, "data"),
+    ] {
+        let path = scripts_dir.join(file_name);
+        match std::fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(format!(
+                    "remove stale native {kind} manifest {}: {error}",
+                    path.display()
+                ));
+            }
+        }
     }
+    Ok(())
 }

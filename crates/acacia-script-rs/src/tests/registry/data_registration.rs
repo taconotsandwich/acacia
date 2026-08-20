@@ -163,6 +163,28 @@ fn data_manifest_round_trips_layout_thunks_fields_and_defaults() {
 }
 
 #[test]
+fn data_catalog_id_preserves_crate_and_lowercases_type_ident() {
+    let records = [
+        data_record("mygame::settings", &[], &[]),
+        data_record("mygame::WeaponStatsV2", &[], &[]),
+    ];
+    let manifest = data_manifest(&records);
+    let mut registry = NativeDataRegistry::new();
+
+    // SAFETY: both records and their name spans remain live for the call.
+    unsafe { registry.register_manifest(&manifest) }.unwrap();
+
+    let settings = registry
+        .get(ScriptTypeId::from_name("mygame::settings"))
+        .unwrap();
+    let weapon = registry
+        .get(ScriptTypeId::from_name("mygame::WeaponStatsV2"))
+        .unwrap();
+    assert_eq!(settings.catalog_id(), "mygame.settings");
+    assert_eq!(weapon.catalog_id(), "mygame.weaponstatsv2");
+}
+
+#[test]
 fn registered_data_construct_and_deserialize_thunks_work_on_real_storage() {
     let records = [data_record("test_game::WeaponData", &[], &[])];
     let manifest = data_manifest(&records);

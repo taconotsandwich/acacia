@@ -7,7 +7,7 @@ use acacia_scripting_core::ScriptTypeId;
 use crate::abi::{
     ConstructThunk, DataRecord, DeserializeThunk, DropThunk, ScriptManifest, SCRIPT_ABI_REVISION,
 };
-use crate::identity::ScriptName;
+use crate::identity::{ScriptName, RUST_PATH_SEPARATOR};
 
 use super::manifest::{decode_record_fields, read_manifest_str};
 use super::{ForeignClaims, NativeScriptRegistry, RegistryError, ScriptFieldInfo, ScriptTypeEntry};
@@ -36,6 +36,16 @@ impl DataTypeEntry {
     /// The type's id in the shared native identity hash space.
     pub fn type_id(&self) -> ScriptTypeId {
         self.type_id
+    }
+
+    /// The catalog id written into this Rust data type's `.acaciadata` header.
+    pub fn catalog_id(&self) -> String {
+        let (crate_name, type_ident) = self
+            .name
+            .as_str()
+            .split_once(RUST_PATH_SEPARATOR)
+            .expect("registered data names have exactly two segments");
+        format!("{crate_name}.{}", type_ident.to_ascii_lowercase())
     }
 
     /// `size_of` the data type.
