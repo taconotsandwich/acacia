@@ -1,3 +1,5 @@
+use acacia_core::Asset;
+
 use crate::ffi::asset::catalog::{catalog_type_matches_request, is_known_requested_type};
 
 /// Recognising a request and being able to satisfy it are separate questions,
@@ -103,4 +105,61 @@ fn material_request_matches_concrete_material_catalog_types() {
         "acacia.material.stylizedmaterial",
         "Material"
     ));
+}
+
+/// The request table copies ids that the Rust asset types declare, so every
+/// entry is pinned to the const it copies. A rename that moves a `TYPE_NAME`
+/// and leaves the literal behind fails here instead of silently emptying the
+/// editor's asset picker.
+#[test]
+fn every_request_id_is_the_id_its_rust_type_declares() {
+    assert_requestable::<acacia_loader::Bytes>();
+    assert_requestable::<acacia_loader::Text>();
+
+    #[cfg(feature = "acacia-rendering")]
+    {
+        assert_requestable::<acacia_image::Texture>();
+        assert_requestable::<acacia_shader::Shader>();
+    }
+    #[cfg(feature = "acacia-rendering3d")]
+    {
+        assert_requestable::<acacia_mesh::Mesh>();
+    }
+    #[cfg(feature = "acacia-rendering2d")]
+    {
+        assert_requestable::<acacia_render2d::Sprite>();
+        assert_requestable::<acacia_render2d::TextureAtlas>();
+    }
+    #[cfg(feature = "acacia-audio")]
+    {
+        assert_requestable::<acacia_audio::AudioClip>();
+    }
+    #[cfg(feature = "acacia-video")]
+    {
+        assert_requestable::<acacia_video::VideoClip>();
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        assert_requestable::<acacia_animation3d::AnimationClip3D>();
+        assert_requestable::<acacia_animation3d::montage::Montage>();
+    }
+    #[cfg(feature = "acacia-animation2d")]
+    {
+        assert_requestable::<acacia_animation2d::AnimationClip2D>();
+    }
+}
+
+/// One asset type the managed side may ask for, checked through its const so
+/// the assertion cannot drift with the literal it guards.
+fn assert_requestable<T: Asset>() {
+    assert!(
+        is_known_requested_type(T::TYPE_NAME),
+        "{} is declared on a Rust asset type but is not a requestable id",
+        T::TYPE_NAME
+    );
+    assert!(
+        catalog_type_matches_request(T::TYPE_NAME, T::TYPE_NAME),
+        "{} must satisfy a request for itself",
+        T::TYPE_NAME
+    );
 }
