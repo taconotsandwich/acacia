@@ -93,13 +93,12 @@ impl ResourceAccessor {
 unsafe extern "C" fn read_resource<R: Resource>(world: *const c_void) -> Option<NonNull<u8>> {
     // SAFETY: the caller guarantees `world` addresses one live `World`.
     unsafe {
-        WorldAccess::with_raw(world.cast::<World>(), |world| {
-            world
-                .resources()
-                .borrow::<R>()
-                .map(|resource| NonNull::from(&*resource))
-                .map(NonNull::cast)
-        })
+        let world = &*world.cast::<World>();
+        WorldAccess::from_shared(world)
+            .resources()
+            .borrow::<R>()
+            .map(|resource| NonNull::from(&*resource))
+            .map(NonNull::cast)
     }
 }
 
@@ -115,13 +114,12 @@ unsafe extern "C" fn write_resource<R: Resource>(world: *const c_void) -> Option
     // exclusive references through `&self`, so a concurrent worker holding a
     // different resource is not aliased.
     unsafe {
-        WorldAccess::with_raw(world.cast::<World>(), |world| {
-            world
-                .resources()
-                .borrow_mut::<R>()
-                .map(|mut resource| NonNull::from(&mut *resource))
-                .map(NonNull::cast)
-        })
+        let world = &*world.cast::<World>();
+        WorldAccess::from_shared(world)
+            .resources()
+            .borrow_mut::<R>()
+            .map(|mut resource| NonNull::from(&mut *resource))
+            .map(NonNull::cast)
     }
 }
 

@@ -9,14 +9,10 @@ pub(super) struct ManagedScriptRetrySnapshot {
 
 impl ManagedScriptRetrySnapshot {
     pub(super) fn capture(world: &acacia_ecs::World) -> Self {
-        let component_id = acacia_core::ComponentTypeId::of::<PendingScriptFields>();
-        let pending = world
-            .iter_component_by_id(component_id)
-            .map(|(entity, ptr)| {
-                let fields = unsafe { &*(ptr as *const PendingScriptFields) };
-                (entity, fields.clone())
-            })
-            .collect();
+        let mut pending = Vec::new();
+        world.for_each_component::<PendingScriptFields>(|entity, fields| {
+            pending.push((entity, fields.clone()));
+        });
         Self {
             store: world
                 .get_resource::<ManagedScriptStore>()

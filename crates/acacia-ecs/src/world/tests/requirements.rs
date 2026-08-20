@@ -311,13 +311,9 @@ fn add_component_by_id_resolves_requirements() {
     let result = world.add_component_by_id(e, camera_tid, &camera.fov.to_ne_bytes());
     assert!(result.is_ok());
 
+    let camera_bytes = world.get_component_bytes_by_id(e, camera_tid).unwrap();
     assert_eq!(
-        unsafe {
-            *world
-                .get_component_ptr_by_id(e, camera_tid)
-                .unwrap()
-                .cast::<f32>()
-        },
+        f32::from_ne_bytes(camera_bytes[..4].try_into().expect("f32 row")),
         75.0
     );
     assert_eq!(

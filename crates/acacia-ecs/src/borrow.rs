@@ -46,10 +46,6 @@ impl<T> BorrowCell<T> {
         self.value.into_inner()
     }
 
-    pub(crate) fn as_ptr(&self) -> *mut T {
-        self.value.data_ptr()
-    }
-
     pub(crate) fn name(&self) -> &'static str {
         self.name
     }

@@ -37,16 +37,16 @@ impl ScriptCtx {
             None => {
                 // SAFETY: exclusive callback dispatch freezes structural maps.
                 unsafe {
-                    WorldAccess::with_raw(self.world_ptr(), |world| {
-                        world.lookup_by_id(node_ref.uuid())
-                    })
+                    let world = &*self.world_ptr();
+                    WorldAccess::from_shared(world).lookup_by_id(node_ref.uuid())
                 }
             }
             // SAFETY: the authored-id map is frozen for this parallel window under
             // the node's widened `world_structural_allocation_read`; the cell
             // wraps the live world and forms no `&World`.
             Some(view) => unsafe {
-                WorldAccess::with_raw(view.world, |world| world.lookup_by_id(node_ref.uuid()))
+                let world = &*view.world;
+                WorldAccess::from_shared(world).lookup_by_id(node_ref.uuid())
             },
         }
     }
@@ -85,24 +85,23 @@ impl ScriptCtx {
         let id = self.resolve::<Name>()?;
         match self.declared_view() {
             None => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |world| {
-                    world
-                        .archetypes()
-                        .tables_iter()
-                        .filter(|table| table.has_component(id))
-                        .flat_map(|table| {
-                            table
-                                .entities()
-                                .iter()
-                                .enumerate()
-                                .filter_map(|(row, entity)| {
-                                    let ptr = table.column_raw_parts(id)?.0;
-                                    let value = &*ptr.cast::<Name>().add(row);
-                                    (value.0 == name).then_some(*entity)
-                                })
-                        })
-                        .min_by_key(|entity| entity.index())
-                })
+                let world = &*self.world_ptr();
+                WorldAccess::from_shared(world)
+                    .archetypes()
+                    .tables_iter()
+                    .filter(|table| table.has_component(id))
+                    .flat_map(|table| {
+                        table
+                            .entities()
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(row, entity)| {
+                                let ptr = table.column_raw_parts(id)?.0;
+                                let value = &*ptr.cast::<Name>().add(row);
+                                (value.0 == name).then_some(*entity)
+                            })
+                    })
+                    .min_by_key(|entity| entity.index())
             },
             // SAFETY: the view points to the live world and `id` is the host `Name`
             // column; `find_named` gates `read(Name)` before touching it.

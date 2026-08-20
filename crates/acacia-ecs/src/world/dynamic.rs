@@ -1,5 +1,7 @@
 use super::*;
-use crate::column::{BoxedSource, ByteSource, ComponentSource, OwnedSource};
+use crate::column::{
+    BoxedSource, ByteColumn, ByteSource, ComponentSource, OwnedSource, TypedColumn,
+};
 use crate::component::Component;
 
 pub(super) fn entity_location_in(
@@ -70,36 +72,53 @@ impl World {
             .column_ptr_at(type_id, row)
     }
 
-    /// Copy the raw bytes of a component into the caller-supplied buffer.
-    ///
-    /// Returns `Some(component_size)` on success, `None` if the entity is dead,
-    /// the component is absent, the type is unregistered, or the component was
-    /// registered through the static typed path.
-    ///
-    /// # Safety
-    ///
-    /// `out_buf` must point to at least `buf_len` writable bytes where
-    /// `buf_len >= component_size`.
-    pub unsafe fn get_component_bytes_by_id(
+    /// Borrow the raw bytes of a byte-registered component. Returns `None` if the
+    /// entity is dead, the component is absent, the type is unregistered, or the
+    /// component was registered through the static typed path.
+    pub fn get_component_bytes_by_id(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
-        out_buf: *mut u8,
-        buf_len: usize,
-    ) -> Option<usize> {
+    ) -> Option<Borrow<'_, [u8]>> {
         let (archetype_id, row) = self.entity_location(entity)?;
         let info = self.component_registry.get(type_id)?;
         if !info.byte_accessible {
             return None;
         }
-        let comp_size = info.layout.size();
-        let table = self.archetypes.get(archetype_id);
-        if buf_len < comp_size {
+        self.archetypes
+            .get(archetype_id)
+            .byte_slice_by_id(type_id, row)
+    }
+
+    /// Exclusive access to the raw bytes of a byte-registered component. Marks the
+    /// row changed. Same `None` conditions as `get_component_bytes_by_id`.
+    pub fn get_component_bytes_mut_by_id(
+        &mut self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<&mut [u8]> {
+        let (archetype_id, row) = self.entity_location(entity)?;
+        let info = self.component_registry.get(type_id)?;
+        if !info.byte_accessible {
             return None;
         }
-        let src_ptr = table.column_ptr_at(type_id, row)?;
-        unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
-        Some(comp_size)
+        if !self.archetypes.get(archetype_id).has_component(type_id) {
+            return None;
+        }
+        let change = self.change_clock.next();
+        let table = self.archetypes.get_mut(archetype_id);
+        let (column, trackers) = table
+            .column_and_changes_mut(type_id)
+            .unwrap_or_else(|| panic!("component column was checked above"));
+        trackers.mark_changed(row, change);
+        Some(
+            column
+                .get_mut()
+                .as_any_mut()
+                .downcast_mut::<ByteColumn>()
+                .expect("byte-accessible component resolved to a non-byte column")
+                .row_mut(row),
+        )
     }
 
     pub(super) fn add_owned_component_by_id(
@@ -252,16 +271,11 @@ impl World {
         Ok(())
     }
 
-    /// Return a mutable raw pointer to a component on an entity, identified
-    /// by dynamic component type id. Returns `None` if the entity is dead or
-    /// does not have the component.
-    ///
-    /// # Safety
-    ///
-    /// The returned pointer is valid for the lifetime of `&mut self`. The
-    /// caller must write only a value of the representation registered for
-    /// `type_id`: its layout and the drop and clone glue it was registered with.
-    pub unsafe fn get_component_ptr_mut_by_id(
+    /// Return the address of a component on an entity, identified by dynamic
+    /// component type id. Returns `None` if the entity is dead or does not have
+    /// the component. The pointer is valid only while no structural mutation
+    /// runs; dereferencing it is the caller's boundary contract.
+    pub fn component_ptr_mut_by_id(
         &mut self,
         entity: Entity,
         type_id: ComponentTypeId,
@@ -403,30 +417,6 @@ impl World {
         }
     }
 
-    /// Iterate all `(Entity, *const u8)` pairs across every archetype that
-    /// contains a column for the given `ComponentTypeId`.
-    ///
-    /// The returned pointers are valid for reads of `component_info.layout.size()`
-    /// bytes for the lifetime of the shared borrow on `self`. The iterator retains
-    /// this borrow, so the compiler prevents mutation of the world while iterating.
-    pub fn iter_component_by_id(
-        &self,
-        type_id: ComponentTypeId,
-    ) -> impl Iterator<Item = (Entity, *const u8)> + '_ {
-        self.archetypes.active_ids().iter().flat_map(move |id| {
-            let table = self.archetypes.get(*id);
-            table
-                .entities()
-                .iter()
-                .enumerate()
-                .filter_map(move |(row, entity)| {
-                    table
-                        .column_ptr_at(type_id, row)
-                        .map(|pointer| (*entity, pointer))
-                })
-        })
-    }
-
     /// Visit every `(Entity, &T)` across all archetypes that contain a typed
     /// column for `T`. Each archetype's column guard is held only while its
     /// rows are visited. A dynamically registered component id panics inside
@@ -443,22 +433,65 @@ impl World {
         }
     }
 
-    /// Iterate all `(Entity, *mut u8)` pairs across every archetype that
-    /// contains a column for the given `ComponentTypeId`.
-    ///
-    /// The returned pointers are valid for writes of `component_info.layout.size()`
-    /// bytes until the next structural change to the world. The returned vector is
-    /// not tied to any borrow of `self`; the exclusive borrow ends when this function
-    /// returns, and the compiler does not enforce the pointers' lifetime. Adding or
-    /// removing a component, spawning or despawning an entity, or any other structural
-    /// operation that can move or reallocate a component column invalidates the
-    /// pointers. The caller must finish using the vector before such a change and must
-    /// not hold multiple mutable pointers to the same slot simultaneously.
-    ///
-    /// Calling this function marks every row of every matching column as changed
-    /// before returning, even if the caller never writes through any pointer.
-    pub fn iter_component_by_id_mut(&mut self, type_id: ComponentTypeId) -> Vec<(Entity, *mut u8)> {
-        let mut result = Vec::new();
+    /// Visit every typed component mutably and mark each visited row changed.
+    pub fn for_each_component_mut<T: Component>(&mut self, mut f: impl FnMut(Entity, &mut T)) {
+        let change = self.change_clock.next();
+        let active_len = self.archetypes.active_ids().len();
+        for active_index in 0..active_len {
+            let id = self.archetypes.active_ids()[active_index];
+            let table = self.archetypes.get_mut(id);
+            let entities: Vec<Entity> = table.entities().to_vec();
+            let type_id = ComponentTypeId::of::<T>();
+            let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
+                continue;
+            };
+            let values = column
+                .get_mut()
+                .as_any_mut()
+                .downcast_mut::<TypedColumn<T>>()
+                .expect("typed component id resolved to a non-typed column")
+                .as_mut_slice();
+            for (row, (entity, value)) in entities.into_iter().zip(values.iter_mut()).enumerate() {
+                trackers.mark_changed(row, change);
+                f(entity, value);
+            }
+        }
+    }
+
+    /// Visit every byte-registered component row under its column guard.
+    pub fn for_each_component_bytes(
+        &self,
+        type_id: ComponentTypeId,
+        mut f: impl FnMut(Entity, &[u8]),
+    ) {
+        let Some(info) = self.component_registry.get(type_id) else {
+            return;
+        };
+        if !info.byte_accessible {
+            return;
+        }
+        for &id in self.archetypes.active_ids() {
+            let table = self.archetypes.get(id);
+            for (row, entity) in table.entities().iter().copied().enumerate() {
+                if let Some(bytes) = table.byte_slice_by_id(type_id, row) {
+                    f(entity, &bytes);
+                }
+            }
+        }
+    }
+
+    /// Visit every byte-registered component row mutably and mark each visited row changed.
+    pub fn for_each_component_bytes_mut(
+        &mut self,
+        type_id: ComponentTypeId,
+        mut f: impl FnMut(Entity, &mut [u8]),
+    ) {
+        let Some(info) = self.component_registry.get(type_id) else {
+            return;
+        };
+        if !info.byte_accessible {
+            return;
+        }
         let change = self.change_clock.next();
         let active_len = self.archetypes.active_ids().len();
         for active_index in 0..active_len {
@@ -468,14 +501,16 @@ impl World {
             let Some((column, trackers)) = table.column_and_changes_mut(type_id) else {
                 continue;
             };
-            for row in 0..entities.len() {
+            let values = column
+                .get_mut()
+                .as_any_mut()
+                .downcast_mut::<ByteColumn>()
+                .expect("byte-accessible component resolved to a non-byte column");
+            for (row, entity) in entities.into_iter().enumerate() {
                 trackers.mark_changed(row, change);
-            }
-            for (row, &entity) in entities.iter().enumerate() {
-                result.push((entity, column.ptr_at_mut(row)));
+                f(entity, values.row_mut(row));
             }
         }
-        result
     }
 
     pub fn resources(&self) -> &Resources {

@@ -86,8 +86,8 @@ pub(crate) fn invoke_callback(
 ) -> bool {
     // Re-fetch the instance pointer fresh: this releases its world borrow before
     // the context re-borrows the world (the two never overlap at the type level).
-    // SAFETY: `cid`'s column stores the script type; `entity` is alive here.
-    let Some(instance) = (unsafe { world.get_component_ptr_mut_by_id(entity, cid) }) else {
+    // `cid`'s column stores the script type; `entity` is alive here.
+    let Some(instance) = world.component_ptr_mut_by_id(entity, cid) else {
         return false;
     };
     let mut ctx = ScriptCtx::new(
@@ -151,11 +151,11 @@ pub(crate) unsafe fn invoke_callback_declared(
     script_name: &str,
     callback: Callback,
 ) -> bool {
-    // SAFETY: `cid` is the script's own column - a declared write via the
+    // `cid` is the script's own column - a declared write via the
     // implicit self-access - and `entity` is a live instance in it, so the cell
     // is the unique writer of this row for the dispatch. `None` (dead/absent)
     // just skips.
-    let Some(instance) = (unsafe { cell.get_component_ptr_mut_by_id(entity, cid) }) else {
+    let Some(instance) = cell.component_ptr_mut_by_id(entity, cid) else {
         return false;
     };
     // SAFETY: the caller's contract makes `cell`/`access`/`seams` live and

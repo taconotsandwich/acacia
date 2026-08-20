@@ -7,7 +7,8 @@ use crate::change_detection::{
     ChangeCursor, ChangeRead, ComponentChangeChunkIter, ComponentChangeTrackers, RowChange,
 };
 use crate::column::{
-    ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn, TypedColumn,
+    ByteColumn, ColumnCell, ColumnRegistration, ComponentColumn, ComponentSource, OwnedColumn,
+    TypedColumn,
 };
 
 /// A table that stores all entities sharing the exact same set of component
@@ -245,21 +246,20 @@ impl ArchetypeTable {
             .map(|column| column.ptr_at_mut(row))
     }
 
-    /// Resolve a mutable column through its interior-mutability boundary.
-    ///
-    /// # Safety
-    ///
-    /// The caller must have exclusive access to this component column for the
-    /// returned pointer's use and must prevent structural table mutation.
+    /// Compute the address of row `row` of `type_id`'s column through a momentary
+    /// exclusive borrow of the column cell. Panics (with the cell's name) if any
+    /// guard on that column is live. The returned pointer is a value: it is valid
+    /// only while no structural mutation runs, and dereferencing it is the
+    /// caller's boundary contract.
     #[inline]
-    pub(crate) unsafe fn column_ptr_at_mut_unchecked(
+    pub(crate) fn column_ptr_at_mut_shared(
         &self,
         type_id: ComponentTypeId,
         row: usize,
     ) -> Option<*mut u8> {
         let column = self.columns.get(&type_id)?;
-        // SAFETY: the caller guarantees exclusive access to the column.
-        Some(unsafe { (&mut *column.as_ptr()).ptr_at_mut(row) })
+        let mut column = column.borrow_mut();
+        Some(column.ptr_at_mut(row))
     }
 
     #[inline]
@@ -294,6 +294,23 @@ impl ArchetypeTable {
                 .expect("typed component id resolved to a non-typed column")
                 .as_slice()
         }))
+    }
+
+    #[inline]
+    pub(crate) fn byte_slice_by_id(
+        &self,
+        type_id: ComponentTypeId,
+        row: usize,
+    ) -> Option<Borrow<'_, [u8]>> {
+        let column = self.columns.get(&type_id)?.borrow();
+        Borrow::try_map(column, |column| {
+            column
+                .get()
+                .as_any()
+                .downcast_ref::<ByteColumn>()
+                .map(|values| values.row(row))
+        })
+        .ok()
     }
 
     #[inline]

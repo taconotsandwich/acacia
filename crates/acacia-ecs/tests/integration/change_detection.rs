@@ -1,3 +1,5 @@
+use std::alloc::Layout;
+
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::component::{Health, Position, Velocity};
 use acacia_ecs::query::filter::{Added, Changed};
@@ -379,17 +381,28 @@ fn direct_typed_mutable_access_is_observable() {
 #[test]
 fn direct_dynamic_mutable_access_is_observable() {
     let mut world = World::new();
+    let type_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::new::<u32>(),
+        None,
+        None,
+        "DynamicHealth",
+    );
     let first = world.spawn();
-    world.insert(first, Health { hp: 10 });
+    world
+        .add_component_by_id(first, type_id, &10u32.to_ne_bytes())
+        .unwrap();
     let second = world.spawn();
-    world.insert(second, Health { hp: 20 });
+    world
+        .add_component_by_id(second, type_id, &20u32.to_ne_bytes())
+        .unwrap();
 
-    let type_id = ComponentTypeId::of::<Health>();
     let mut pointer_reader = ChangeReader::from_cursor(world.change_cursor());
-    let pointer = unsafe { world.get_component_ptr_mut_by_id(first, type_id) }.unwrap();
-    unsafe {
-        (*pointer.cast::<Health>()).hp = 11;
-    }
+    world
+        .get_component_bytes_mut_by_id(first, type_id)
+        .unwrap()
+        .copy_from_slice(&11u32.to_ne_bytes());
 
     let pointer_changes: Vec<Entity> = world
         .iter_component_changes_by_id(type_id, world.change_read(&pointer_reader))
@@ -400,11 +413,10 @@ fn direct_dynamic_mutable_access_is_observable() {
     pointer_reader.commit(read);
 
     let mut iterator_reader = ChangeReader::from_cursor(world.change_cursor());
-    for (_entity, pointer) in world.iter_component_by_id_mut(type_id) {
-        unsafe {
-            (*pointer.cast::<Health>()).hp += 1;
-        }
-    }
+    world.for_each_component_bytes_mut(type_id, |_entity, bytes| {
+        let hp = u32::from_ne_bytes(bytes.try_into().expect("u32 row"));
+        bytes.copy_from_slice(&(hp + 1).to_ne_bytes());
+    });
 
     let mut iterator_changes: Vec<Entity> = world
         .iter_component_changes_by_id(type_id, world.change_read(&iterator_reader))

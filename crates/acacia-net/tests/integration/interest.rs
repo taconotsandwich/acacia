@@ -22,7 +22,7 @@ fn build_server_rep_interest(fabric: &LoopbackFabric, port: u16) -> App {
     app.add_resource(tracker);
     // NB: We don't use the InterestPlugin here because we want to drive the
     // tracker manually in the test. We also need to add it through the
-    // ECS register so `iter_component_by_id` for NetworkOwner works.
+    // ECS registry so typed component visitors for NetworkOwner work.
     app.add_plugin(rep);
     app.world
         .resource::<NetworkSession>()

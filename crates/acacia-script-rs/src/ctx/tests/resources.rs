@@ -131,19 +131,18 @@ fn resource_seam_is_looked_up_at_most_once_per_type() {
 unsafe fn declared_ctx(world: &mut World, access: &Access, seams: &ScriptSeams) -> ScriptCtx {
     let entity = world.spawn();
     unsafe {
-        WorldAccess::with_raw(world as *mut World, |cell| {
-            ScriptCtx::new_declared(
-                entity,
-                0.0,
-                0.0,
-                0.0,
-                cell,
-                access,
-                seams,
-                "test_game::Reader",
-                Callback::Update,
-            )
-        })
+        let world = &*(world as *mut World);
+        ScriptCtx::new_declared(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            WorldAccess::from_shared(world),
+            access,
+            seams,
+            "test_game::Reader",
+            Callback::Update,
+        )
     }
 }
 

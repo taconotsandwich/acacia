@@ -478,16 +478,10 @@ fn bench_dynamic_component(c: &mut Criterion, sample_bias: u32) {
             let mut sum = 0u64;
             for &entity in &read_entities {
                 let mut buf = [0u8; 32];
-                // SAFETY: `buf` provides 32 writable bytes for the registered 32-byte component.
-                let copied = unsafe {
-                    read_world.get_component_bytes_by_id(
-                        entity,
-                        read_id,
-                        buf.as_mut_ptr(),
-                        buf.len(),
-                    )
-                };
-                debug_assert_eq!(copied, Some(32));
+                let bytes = read_world
+                    .get_component_bytes_by_id(entity, read_id)
+                    .expect("dynamic component");
+                buf.copy_from_slice(&bytes);
                 sum += u64::from(buf[0]);
             }
             std::hint::black_box(sum)

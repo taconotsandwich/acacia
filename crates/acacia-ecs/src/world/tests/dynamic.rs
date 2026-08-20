@@ -13,10 +13,10 @@ fn register_dynamic_u32(world: &mut World, name: &'static str) -> ComponentTypeI
 }
 
 fn read_dynamic_u32(world: &World, entity: Entity, id: ComponentTypeId) -> u32 {
-    let pointer = world
-        .get_component_ptr_by_id(entity, id)
+    let bytes = world
+        .get_component_bytes_by_id(entity, id)
         .expect("dynamic component");
-    unsafe { *pointer.cast::<u32>() }
+    u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"))
 }
 
 #[test]
@@ -245,26 +245,17 @@ fn test_remove_component_by_id_dead_entity() {
 #[test]
 fn iter_component_by_id_finds_all_entities() {
     let mut world = world_with_components();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e1 = world.spawn();
     let e2 = world.spawn();
     let e3 = world.spawn();
 
-    world.add_component(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world
+        .add_component_by_id(e1, type_id, &1u32.to_ne_bytes())
+        .unwrap();
+    world
+        .add_component_by_id(e2, type_id, &2u32.to_ne_bytes())
+        .unwrap();
     world.add_component(
         e3,
         Velocity {
@@ -274,33 +265,34 @@ fn iter_component_by_id_finds_all_entities() {
         },
     );
 
-    let type_id = ComponentTypeId::of::<Position>();
-    let results: Vec<(Entity, *const u8)> = world.iter_component_by_id(type_id).collect();
+    let mut results = Vec::new();
+    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
 
     assert_eq!(results.len(), 2);
-    let entities: Vec<Entity> = results.iter().map(|(e, _)| *e).collect();
-    assert!(entities.contains(&e1));
-    assert!(entities.contains(&e2));
-    assert!(!entities.contains(&e3));
+    assert!(results.contains(&e1));
+    assert!(results.contains(&e2));
+    assert!(!results.contains(&e3));
 }
 
 #[test]
 fn iter_component_by_id_reads_correct_data() {
-    let mut world = world_with_components();
+    let mut world = World::new();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e = world.spawn();
-    let pos = Position {
-        x: 3.0,
-        y: 4.0,
-        z: 5.0,
-    };
-    world.add_component(e, pos);
+    world
+        .add_component_by_id(e, type_id, &3u32.to_ne_bytes())
+        .unwrap();
 
-    let type_id = ComponentTypeId::of::<Position>();
-    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+    let mut results = Vec::new();
+    world.for_each_component_bytes(type_id, |entity, bytes| {
+        results.push((
+            entity,
+            u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row")),
+        ));
+    });
 
     assert_eq!(results.len(), 1);
-    let read_pos = unsafe { &*(results[0].1 as *const Position) };
-    assert_eq!(*read_pos, pos);
+    assert_eq!(results[0], (e, 3));
 }
 
 #[test]
@@ -316,52 +308,45 @@ fn iter_component_by_id_empty_for_missing_type() {
         },
     );
 
-    let type_id = ComponentTypeId::of::<Health>();
-    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+    let type_id = ComponentTypeId::next_dynamic();
+    let mut results = Vec::new();
+    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
     assert!(results.is_empty());
 }
 
 #[test]
 fn iter_component_by_id_mut_modifies_data() {
-    let mut world = world_with_components();
+    let mut world = World::new();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e = world.spawn();
-    world.add_component(e, Health { hp: 100 });
+    world
+        .add_component_by_id(e, type_id, &100u32.to_ne_bytes())
+        .unwrap();
 
-    let type_id = ComponentTypeId::of::<Health>();
-    let results = world.iter_component_by_id_mut(type_id);
-    assert_eq!(results.len(), 1);
+    let mut visits = 0;
+    world.for_each_component_bytes_mut(type_id, |entity, bytes| {
+        assert_eq!(entity, e);
+        bytes.copy_from_slice(&42u32.to_ne_bytes());
+        visits += 1;
+    });
+    assert_eq!(visits, 1);
 
-    unsafe {
-        let hp_ptr = results[0].1 as *mut Health;
-        (*hp_ptr).hp = 42;
-    }
-
-    let health = world.get_component::<Health>(e).unwrap();
-    assert_eq!(health.hp, 42);
+    assert_eq!(read_dynamic_u32(&world, e, type_id), 42);
 }
 
 #[test]
 fn iter_component_by_id_across_archetypes() {
     let mut world = world_with_components();
+    let type_id = register_dynamic_u32(&mut world, "Dynamic");
     let e1 = world.spawn();
     let e2 = world.spawn();
 
-    world.add_component(
-        e1,
-        Position {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
-    world.add_component(
-        e2,
-        Position {
-            x: 2.0,
-            y: 0.0,
-            z: 0.0,
-        },
-    );
+    world
+        .add_component_by_id(e1, type_id, &1u32.to_ne_bytes())
+        .unwrap();
+    world
+        .add_component_by_id(e2, type_id, &2u32.to_ne_bytes())
+        .unwrap();
     world.add_component(
         e2,
         Velocity {
@@ -371,13 +356,12 @@ fn iter_component_by_id_across_archetypes() {
         },
     );
 
-    let type_id = ComponentTypeId::of::<Position>();
-    let results: Vec<_> = world.iter_component_by_id(type_id).collect();
+    let mut results = Vec::new();
+    world.for_each_component_bytes(type_id, |entity, _| results.push(entity));
 
     assert_eq!(results.len(), 2);
-    let entities: Vec<Entity> = results.iter().map(|(e, _)| *e).collect();
-    assert!(entities.contains(&e1));
-    assert!(entities.contains(&e2));
+    assert!(results.contains(&e1));
+    assert!(results.contains(&e2));
 }
 
 #[test]
@@ -387,7 +371,7 @@ fn iter_component_by_id_dynamic_registration() {
     // Test-only repr(C) POD blob standing in for a real dynamic component
     // (e.g. a script instance slot). The test only cares that an arbitrary
     // fixed-layout blob round-trips through add_component_by_id /
-    // iter_component_by_id -- it does not need the real script types.
+    // for_each_component_bytes -- it does not need the real script types.
     #[repr(C)]
     #[derive(Clone, Copy, Debug)]
     struct TestBlob {
@@ -436,20 +420,31 @@ fn iter_component_by_id_dynamic_registration() {
         .as_any()
         .is::<crate::column::ByteColumn>());
 
-    let results: Vec<_> = world.iter_component_by_id(comp_id).collect();
+    let mut results = Vec::new();
+    world.for_each_component_bytes(comp_id, |entity, bytes| {
+        results.push((entity, bytes.to_vec()));
+    });
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0, e);
 
-    let read_blob = unsafe { &*(results[0].1 as *const TestBlob) };
-    assert_eq!(read_blob.a, 42);
-    assert_eq!(read_blob.flag, 1);
+    assert_eq!(
+        u64::from_ne_bytes(results[0].1[..8].try_into().unwrap()),
+        42
+    );
+    assert_eq!(results[0].1[16], 1);
 
     let snapshot = world.snapshot();
-    let snapshot_results: Vec<_> = snapshot.iter_component_by_id(comp_id).collect();
+    let mut snapshot_results = Vec::new();
+    snapshot.for_each_component_bytes(comp_id, |entity, bytes| {
+        snapshot_results.push((entity, bytes.to_vec()));
+    });
     assert_eq!(snapshot_results.len(), 1);
-    let snapshot_blob = unsafe { &*snapshot_results[0].1.cast::<TestBlob>() };
-    assert_eq!(snapshot_blob.a, 42);
-    assert_eq!(snapshot_blob.flag, 1);
+    assert_eq!(
+        u64::from_ne_bytes(snapshot_results[0].1[..8].try_into().unwrap()),
+        42
+    );
+    assert_eq!(snapshot_results[0].1[16], 1);
+    assert_ne!(results[0].1.as_ptr(), snapshot_results[0].1.as_ptr());
 }
 
 #[test]

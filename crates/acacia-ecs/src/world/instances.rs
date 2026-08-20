@@ -1,5 +1,23 @@
 use super::*;
 
+/// A borrowed view of one instance's bytes: the base instance lives under its
+/// archetype column's guard, extras are plain side-table references.
+pub enum InstanceBytes<'a> {
+    Base(Borrow<'a, [u8]>),
+    Extra(&'a [u8]),
+}
+
+impl Deref for InstanceBytes<'_> {
+    type Target = [u8];
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Base(bytes) => bytes,
+            Self::Extra(bytes) => bytes,
+        }
+    }
+}
+
 impl World {
     // ------------------------------------------------------------------
     // Multi-instance components
@@ -196,22 +214,14 @@ impl World {
         1 + self.multi_instance_map.extra_count(entity, type_id)
     }
 
-    /// Read a specific instance of a component into the caller-provided buffer.
+    /// Borrow a specific instance of a component as bytes.
     /// Instance index 0 is the base (archetype) instance; index > 0 are extras.
-    ///
-    /// # Safety
-    ///
-    /// `out_buf` must be non-null and valid for at least `buf_len` writable
-    /// bytes, including when the registered component is zero-sized. It must
-    /// not overlap the selected component value.
-    pub unsafe fn get_instance_by_id(
+    pub fn get_instance_by_id(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
         instance_index: usize,
-        out_buf: *mut u8,
-        buf_len: usize,
-    ) -> Result<(), String> {
+    ) -> Result<InstanceBytes<'_>, String> {
         let Some((archetype_id, row)) = self.entity_location(entity) else {
             return Err("entity is dead".to_owned());
         };
@@ -222,27 +232,18 @@ impl World {
         if !info.byte_accessible {
             return Err(format!("component '{}' is not byte-accessible", info.name));
         }
-        let comp_size = info.layout.size();
-        if buf_len < comp_size {
-            return Err("buffer too small".to_owned());
-        }
-
         if !self.archetypes.get(archetype_id).has_component(type_id) {
             return Err("component not found".to_owned());
         }
 
         if instance_index == 0 {
             // Base instance from archetype.
-            let src_ptr = self
+            let bytes = self
                 .archetypes
                 .get(archetype_id)
-                .column_ptr_at(type_id, row)
+                .byte_slice_by_id(type_id, row)
                 .ok_or_else(|| "component not found".to_owned())?;
-            // SAFETY: `src_ptr` is the initialized registered row, `out_buf`
-            // satisfies this function's writable and non-overlap contract, and
-            // the validated buffer length covers `comp_size` bytes.
-            unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
-            Ok(())
+            Ok(InstanceBytes::Base(bytes))
         } else {
             // Extra instance from side-table.
             let extra_idx = instance_index - 1;
@@ -250,13 +251,7 @@ impl World {
                 .multi_instance_map
                 .get_extra(entity, type_id, extra_idx)
             {
-                Some(src_ptr) => {
-                    // SAFETY: `src_ptr` is the initialized checked extra row,
-                    // `out_buf` satisfies this function's writable and
-                    // non-overlap contract, and its length covers `comp_size`.
-                    unsafe { ptr::copy_nonoverlapping(src_ptr, out_buf, comp_size) };
-                    Ok(())
-                }
+                Some(bytes) => Ok(InstanceBytes::Extra(bytes)),
                 None => Err("instance index out of range".to_owned()),
             }
         }

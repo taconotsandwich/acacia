@@ -71,15 +71,12 @@ fn statically_registered_components_reject_byte_reads() {
     world.add_component(e, Collider { radius: 5.0 });
 
     let type_id = ComponentTypeId::of::<Collider>();
-    let mut out = [0u8; std::mem::size_of::<Collider>()];
-    assert_eq!(
-        unsafe { world.get_component_bytes_by_id(e, type_id, out.as_mut_ptr(), out.len()) },
-        None
-    );
-    assert_eq!(
-        unsafe { world.get_instance_by_id(e, type_id, 0, out.as_mut_ptr(), out.len()) },
-        Err("component 'Collider' is not byte-accessible".to_owned())
-    );
+    assert!(world.get_component_bytes_by_id(e, type_id).is_none());
+    let error = match world.get_instance_by_id(e, type_id, 0) {
+        Ok(_) => panic!("typed component byte read must fail"),
+        Err(error) => error,
+    };
+    assert_eq!(error, "component 'Collider' is not byte-accessible");
 }
 
 #[test]

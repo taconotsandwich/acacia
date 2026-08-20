@@ -20,6 +20,12 @@ pub struct PendingScriptFields {
     disabled_scripts: HashSet<String>,
 }
 
+impl acacia_ecs::Component for PendingScriptFields {
+    fn name() -> &'static str {
+        PENDING_SCRIPT_FIELDS_COMPONENT_NAME
+    }
+}
+
 /// The name `PendingScriptFields` is registered as an ECS component under. Both
 /// the registration ([`PendingScriptFields::register`]) and any consumer that
 /// resolves the column by name (e.g. the native Rust-script attach router) use

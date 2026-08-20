@@ -100,7 +100,7 @@ fn read_current_value(
             component_type,
             byte_offset,
         } => {
-            let base = unsafe { world.get_component_ptr_mut_by_id(entity, component_type)? };
+            let base = world.component_ptr_mut_by_id(entity, component_type)?;
             let value = unsafe {
                 let src = base.add(byte_offset as usize) as *const f32;
                 core::ptr::read_unaligned(src)
@@ -111,7 +111,7 @@ fn read_current_value(
             component_type,
             byte_offset,
         } => {
-            let base = unsafe { world.get_component_ptr_mut_by_id(entity, component_type)? };
+            let base = world.component_ptr_mut_by_id(entity, component_type)?;
             let value = unsafe {
                 let src = base.add(byte_offset as usize) as *const Vec4;
                 core::ptr::read_unaligned(src)

@@ -20,10 +20,8 @@ pub(super) fn collect_pending_managed_script_entries(
     Vec<PendingManagedScriptEntry>,
     Vec<PendingScriptOrderingFailure>,
 ) {
-    let type_id = acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let mut entries = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(type_id) {
-        let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
+    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(|entity, pending| {
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         for (script_name, field_payload) in &pending.scripts {
             entries.push(PendingManagedScriptEntry {
@@ -32,7 +30,7 @@ pub(super) fn collect_pending_managed_script_entries(
                 field_payload: field_payload.clone(),
             });
         }
-    }
+    });
 
     entries.sort_by(|a, b| {
         a.entity_bits

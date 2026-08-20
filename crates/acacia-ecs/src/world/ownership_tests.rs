@@ -212,8 +212,9 @@ fn overwrite_old_drop_panic_leaves_new_value_singly_owned() {
     assert!(result.is_err());
     assert_eq!(old_drops.load(Ordering::SeqCst), 1);
     assert_eq!(new_drops.load(Ordering::SeqCst), 0);
-    let stored = world.get_component_ptr_by_id(entity, type_id).unwrap();
-    assert_eq!(unsafe { *stored.cast::<u32>() }, 2);
+    let stored = world.get_component_bytes_by_id(entity, type_id).unwrap();
+    assert_eq!(u32::from_ne_bytes(stored[..4].try_into().unwrap()), 2);
+    drop(stored);
 
     assert_eq!(world.remove_component_by_id(entity, type_id), Ok(true));
     assert_eq!(new_drops.load(Ordering::SeqCst), 1);

@@ -142,8 +142,8 @@ fn assert_world_structural_allocation_write() {
 ///
 /// Systems normally receive this from the scheduler through
 /// [`System::run_shared`](crate::System::run_shared). Exclusive hosts mint one
-/// from `&mut World`, while FFI adapters that hold a raw pointer use the
-/// `WorldAccess::with_raw` constructor.
+/// from `&mut World`, while FFI adapters form a shared reference at their
+/// boundary and use [`WorldAccess::from_shared`].
 #[derive(Copy, Clone)]
 pub struct WorldAccess<'w> {
     world: &'w World,
@@ -163,19 +163,13 @@ impl<'w> WorldAccess<'w> {
         Self { world }
     }
 
-    /// Run `operation` with a capability scoped to this call.
+    /// Mint a capability from a shared world reference.
     ///
-    /// # Safety
-    ///
-    /// `world` must be valid to form a shared `World` reference for the whole
-    /// call. The caller must also uphold each projection's storage-specific
-    /// aliasing contract and exclude structural mutation while its references
-    /// or pointers remain live.
-    pub unsafe fn with_raw<R>(
-        world: *const World,
-        operation: impl for<'scope> FnOnce(WorldAccess<'scope>) -> R,
-    ) -> R {
-        operation(Self { world: &*world })
+    /// Safe because every `&self` storage read this capability projects is either
+    /// checked through the storage cells or a raw pointer *value* whose
+    /// dereference is the boundary caller's own contract.
+    pub fn from_shared(world: &'w World) -> Self {
+        Self { world }
     }
 
     /// Reserve a fresh entity handle through the world's atomic index cursor.
@@ -272,12 +266,10 @@ impl<'w> WorldAccess<'w> {
     /// entity is dead or lacks the column. The entity is located through the
     /// shared world view and the value through `Archetypes` storage.
     ///
-    /// # Safety
-    ///
-    /// The caller must have declared read access to `type_id`, and must not hold
-    /// a mutable reference to that column or the entity allocator concurrently.
-    /// The returned pointer is valid only while no structural mutation runs.
-    pub unsafe fn get_component_ptr_by_id(
+    /// The caller must have declared read access to `type_id`. The returned
+    /// pointer is valid only while no structural mutation runs; dereferencing
+    /// it is the boundary caller's contract.
+    pub fn get_component_ptr_by_id(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
@@ -297,14 +289,10 @@ impl<'w> WorldAccess<'w> {
     /// `Query<&mut T>` fetch uses), so two disjoint declared writers never race
     /// on the trackers or alias each other's rows.
     ///
-    /// # Safety
-    ///
-    /// The caller must have declared write access to `type_id`, and must be the
-    /// unique writer of that column for the current dispatch (the scheduler
-    /// guarantees this from the declared `Access`). The returned pointer must
-    /// not alias any reference another system can reach and is valid only while
-    /// no structural mutation runs.
-    pub unsafe fn get_component_ptr_mut_by_id(
+    /// The caller must have declared write access to `type_id`. The returned
+    /// pointer is valid only while no structural mutation runs; dereferencing
+    /// it is the boundary caller's contract.
+    pub fn component_ptr_mut_by_id(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
@@ -317,14 +305,12 @@ impl<'w> WorldAccess<'w> {
             return None;
         }
         // Mark changed through the atomic trackers with a freshly-bumped cursor,
-        // mirroring the exclusive `World::get_component_ptr_mut_by_id` path but
+        // mirroring the exclusive `World::component_ptr_mut_by_id` path but
         // via the shared-`&self` `mark_changed`, which is safe under concurrent
         // disjoint writers.
         let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
-        // SAFETY: declared write access grants this dispatch exclusive access
-        // to the column, and structural mutation is serialized against it.
-        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
+        table.column_ptr_at_mut_shared(type_id, row)
     }
 
     /// Shared projection of the host component registry for resolving component
@@ -370,9 +356,8 @@ impl<'w> WorldAccess<'w> {
                 }
             }
 
-            let children_id = ComponentTypeId::of::<Children>();
-            if let Some(ptr) = table.column_ptr_at(children_id, row) {
-                let children = unsafe { &*ptr.cast::<Children>() };
+            if let Some(children) = table.borrow_typed_slice::<Children>() {
+                let children = &children[row];
                 stack.extend(
                     children
                         .0
@@ -388,11 +373,9 @@ impl<'w> WorldAccess<'w> {
     }
 
     /// Mark and project a mutable component without debug access validation.
-    ///
-    /// # Safety
-    ///
-    /// The caller must exclusively own `type_id`'s column for the projection.
-    pub unsafe fn get_component_ptr_mut_by_id_unchecked(
+    /// The returned pointer is valid only while no structural mutation runs;
+    /// dereferencing it is the boundary caller's contract.
+    pub fn component_ptr_mut_by_id_unasserted(
         &self,
         entity: Entity,
         type_id: ComponentTypeId,
@@ -404,7 +387,7 @@ impl<'w> WorldAccess<'w> {
         }
         let cursor = self.next_change_cursor();
         table.mark_changed(type_id, row, cursor);
-        unsafe { table.column_ptr_at_mut_unchecked(type_id, row) }
+        table.column_ptr_at_mut_shared(type_id, row)
     }
 }
 

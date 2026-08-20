@@ -218,7 +218,10 @@ fn collect_native(
     registry: &NativeScriptRegistry,
 ) -> Vec<Staged> {
     let mut staged = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(pending_id) {
+    for entity in world.all_entities() {
+        let Some(ptr) = world.get_component_ptr_by_id(entity, pending_id) else {
+            continue;
+        };
         // SAFETY: the column resolved by name stores `PendingScriptFields`; `ptr`
         // addresses a live element and stays valid for this shared borrow.
         let pending = unsafe { &*ptr.cast::<PendingScriptFields>() };
@@ -312,16 +315,15 @@ unsafe fn init_and_insert(
 
 /// Remove `name` from the entity's `PendingScriptFields` (single-owner consume).
 fn consume_name(world: &mut World, entity: Entity, pending_id: ComponentTypeId, name: &str) {
-    // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `entity` is the
-    // one just iterated/attached, alive here, and uniquely borrowed via `&mut`.
-    let remove_component =
-        if let Some(ptr) = unsafe { world.get_component_ptr_mut_by_id(entity, pending_id) } {
-            let pending = unsafe { &mut *ptr.cast::<PendingScriptFields>() };
-            pending.remove(name);
-            pending.is_empty()
-        } else {
-            false
-        };
+    let remove_component = if let Some(ptr) = world.component_ptr_mut_by_id(entity, pending_id) {
+        // SAFETY: `pending_id`'s column stores `PendingScriptFields`; `entity` is the
+        // one just iterated/attached, alive here, and uniquely borrowed via `&mut`.
+        let pending = unsafe { &mut *ptr.cast::<PendingScriptFields>() };
+        pending.remove(name);
+        pending.is_empty()
+    } else {
+        false
+    };
     if remove_component {
         world
             .remove_component_by_id(entity, pending_id)

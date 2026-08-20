@@ -114,13 +114,9 @@ mod managed_policy_tests {
 }
 
 pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result<(), String> {
-    let component_id =
-        acacia_core::ComponentTypeId::of::<acacia_scripting_core::PendingScriptFields>();
     let owners = world.get_resource::<acacia_scripting_core::ScriptReferenceFieldRegistry>();
     let mut failures = Vec::new();
-    for (entity, ptr) in world.iter_component_by_id(component_id) {
-        // SAFETY: this column id is the concrete `PendingScriptFields` type id.
-        let pending = unsafe { &*(ptr as *const acacia_scripting_core::PendingScriptFields) };
+    world.for_each_component::<acacia_scripting_core::PendingScriptFields>(|entity, pending| {
         let node = world
             .get_entity_id(entity)
             .map_or_else(|| format!("{entity:?}"), |id| id.to_string());
@@ -135,7 +131,7 @@ pub(super) fn reject_unrouted_script_fields(world: &acacia_ecs::World) -> Result
             };
             failures.push(format!("{script_name} on node {node}: {reason}"));
         }
-    }
+    });
     failures.sort();
     if failures.is_empty() {
         Ok(())

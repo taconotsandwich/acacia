@@ -43,18 +43,12 @@ pub(crate) fn write_camera_2d(
     let Some(tid) = camera2d_type_id(world) else {
         return;
     };
-    // Find and overwrite the existing component in place. `CameraLayout2D`
-    // matches the registered `Camera2D` component (verified by
-    // `bindings/output/layout_assertions.rs`).
-    let entries = world.iter_component_by_id(tid);
-    for (ent, ptr) in entries {
-        if ent == entity {
-            unsafe {
-                *(ptr as *const CameraLayout2D as *mut CameraLayout2D) = layout;
-            }
-            return;
-        }
-    }
+    let Some(ptr) = world.component_ptr_mut_by_id(entity, tid) else {
+        return;
+    };
+    // Safety: CameraLayout2D's layout matches the registered Camera2D component
+    // (verified by `bindings/output/layout_assertions.rs`).
+    unsafe { *(ptr as *mut CameraLayout2D) = layout };
 }
 
 /// Read the entity's Camera2D component.
@@ -85,17 +79,12 @@ pub unsafe extern "C" fn acacia_camera2d_get(
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;
         }
-        // Safety: CameraLayout2D's layout matches the registered Camera2D
-        // component (verified by `bindings/output/layout_assertions.rs`).
-        let ptr = world
-            .iter_component_by_id(tid)
-            .into_iter()
-            .find(|(ent, _)| *ent == e)
-            .map(|(_, ptr)| ptr);
-        let Some(ptr) = ptr else {
+        let Some(ptr) = world.get_component_ptr_by_id(e, tid) else {
             set_last_error("entity has no Camera2D");
             return StatusCode::ComponentNotFound;
         };
+        // Safety: CameraLayout2D's layout matches the registered Camera2D
+        // component (verified by `bindings/output/layout_assertions.rs`).
         let layout = unsafe { *(ptr as *const CameraLayout2D) };
         // Read-through overlay: during deferred dispatch, return this script's
         // own pending whole-camera write so it observes its own writes within
@@ -190,18 +179,15 @@ pub unsafe extern "C" fn acacia_camera2d_set(
             set_last_error("entity has no Camera2D (set requires existing component)");
             return StatusCode::ComponentNotFound;
         }
-        // Find and overwrite the existing component in place.
-        let entries = world.iter_component_by_id(tid);
-        for (ent, ptr) in entries {
-            if ent == e {
-                unsafe {
-                    *(ptr as *const CameraLayout2D as *mut CameraLayout2D) = layout;
-                }
-                return StatusCode::Ok;
-            }
-        }
-        set_last_error("entity has no Camera2D");
-        StatusCode::ComponentNotFound
+        let Some(ptr) = acacia_ecs::WorldAccess::from_shared(world).component_ptr_mut_by_id(e, tid)
+        else {
+            set_last_error("entity has no Camera2D");
+            return StatusCode::ComponentNotFound;
+        };
+        // Safety: CameraLayout2D's layout matches the registered Camera2D component
+        // (verified by `bindings/output/layout_assertions.rs`).
+        unsafe { *(ptr as *mut CameraLayout2D) = layout };
+        StatusCode::Ok
     }) {
         Some(status) => status,
         None => {

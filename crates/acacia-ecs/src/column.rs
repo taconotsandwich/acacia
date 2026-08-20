@@ -280,10 +280,6 @@ impl ColumnCell {
         self.column.get_mut().get_mut()
     }
 
-    pub(crate) fn as_ptr(&self) -> *mut OwnedColumn {
-        self.column.as_ptr()
-    }
-
     pub(crate) fn raw_parts(&self) -> (*const u8, usize) {
         self.column.borrow().raw_parts()
     }

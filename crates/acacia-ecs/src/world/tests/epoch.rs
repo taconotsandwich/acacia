@@ -246,37 +246,35 @@ fn raw_component_pointer_is_stable_while_epoch_unchanged() {
     bytes[12] = blob.flag;
     world.add_component_by_id(e, comp_id, &bytes).unwrap();
 
-    // Fetch the raw pointer and record the epoch it was valid against.
+    // Fetch the byte view and record the epoch it was valid against.
     let epoch_at_fetch = world.structural_epoch();
-    let ptr = unsafe { world.get_component_ptr_mut_by_id(e, comp_id) }.expect("blob present");
+    let ptr = {
+        let view = world
+            .get_component_bytes_mut_by_id(e, comp_id)
+            .expect("blob present");
+        assert_eq!(u64::from_ne_bytes(view[..8].try_into().unwrap()), 42);
+        assert_eq!(u32::from_ne_bytes(view[8..12].try_into().unwrap()), 7);
+        assert_eq!(view[12], 1);
+        view[..8].copy_from_slice(&99u64.to_ne_bytes());
+        view.as_ptr()
+    };
 
-    // The pointer must genuinely address the field bytes.
-    unsafe {
-        let view = &*(ptr as *const FieldBlob);
-        assert_eq!(view.a, 42);
-        assert_eq!(view.b, 7);
-        assert_eq!(view.flag, 1);
-    }
-
-    // A value write through the pointer is not a structural op: the epoch holds
-    // and the same pointer keeps addressing the same bytes.
-    unsafe {
-        (*(ptr as *mut FieldBlob)).a = 99;
-    }
+    // An in-place byte write is not a structural op: the epoch holds and the
+    // same storage address keeps addressing the same bytes.
     assert_eq!(
         world.structural_epoch(),
         epoch_at_fetch,
         "writing through the pointer must not move the epoch"
     );
-    let ptr_again =
-        unsafe { world.get_component_ptr_mut_by_id(e, comp_id) }.expect("blob still present");
+    let view = world
+        .get_component_bytes_mut_by_id(e, comp_id)
+        .expect("blob still present");
+    let ptr_again = view.as_ptr();
     assert_eq!(
         ptr, ptr_again,
         "with the epoch unchanged the storage has not moved, so the pointer is stable"
     );
-    unsafe {
-        assert_eq!((*(ptr_again as *const FieldBlob)).a, 99);
-    }
+    assert_eq!(u64::from_ne_bytes(view[..8].try_into().unwrap()), 99);
 
     // A structural op (spawning another entity) advances the epoch, signalling
     // any holder that a cached pointer must be re-fetched before use.

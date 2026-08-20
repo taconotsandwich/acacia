@@ -420,10 +420,8 @@ fn collect_tick_plan<'a>(
 /// filter, so a hierarchy-inactive instance is still seen (it may be owed an
 /// `OnDisable` transition).
 fn column_instances(world: &World, cid: ComponentTypeId) -> Vec<Entity> {
-    let mut entities: Vec<Entity> = world
-        .iter_component_by_id(cid)
-        .map(|(entity, _)| entity)
-        .collect();
+    let mut entities = Vec::new();
+    world.for_each_component_bytes(cid, |entity, _| entities.push(entity));
     entities.sort_by_key(|e| e.index());
     entities
 }

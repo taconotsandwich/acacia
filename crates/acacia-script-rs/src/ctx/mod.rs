@@ -294,9 +294,8 @@ impl ScriptCtx {
     fn component_registry(&self) -> &ComponentRegistry {
         // SAFETY: component registration never runs during callback dispatch.
         let registry = unsafe {
-            WorldAccess::with_raw(self.world_ptr(), |world| {
-                world.component_registry() as *const ComponentRegistry
-            })
+            let world = &*self.world_ptr();
+            WorldAccess::from_shared(world).component_registry() as *const ComponentRegistry
         };
         // SAFETY: the context keeps the world live while the returned borrow is used.
         unsafe { &*registry }
@@ -344,9 +343,8 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
             CtxWorld::Exclusive(_) => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |world| {
-                    world.get_component_ptr_by_id(node, id)
-                })
+                let world = &*self.world_ptr();
+                WorldAccess::from_shared(world).get_component_ptr_by_id(node, id)
             },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
@@ -354,9 +352,8 @@ impl ScriptCtx {
                 // serializes any writer of `id`, and the cell wraps the live
                 // world; the projection forms no `&World`.
                 unsafe {
-                    WorldAccess::with_raw(view.world, |world| {
-                        world.get_component_ptr_by_id(node, id)
-                    })
+                    let world = &*view.world;
+                    WorldAccess::from_shared(world).get_component_ptr_by_id(node, id)
                 }
             }
         }
@@ -375,9 +372,8 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
             CtxWorld::Exclusive(_) => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |world| {
-                    world.get_component_ptr_mut_by_id_unchecked(node, id)
-                })
+                let world = &*self.world_ptr();
+                WorldAccess::from_shared(world).component_ptr_mut_by_id_unasserted(node, id)
             },
             CtxWorld::Declared(view) => {
                 view.require_writable(id, name);
@@ -385,9 +381,8 @@ impl ScriptCtx {
                 // this the unique writer of `id`, so the projected `*mut` aliases
                 // nothing another non-conflicting worker can reach.
                 unsafe {
-                    WorldAccess::with_raw(view.world, |world| {
-                        world.get_component_ptr_mut_by_id(node, id)
-                    })
+                    let world = &*view.world;
+                    WorldAccess::from_shared(world).component_ptr_mut_by_id(node, id)
                 }
             }
         }
@@ -401,15 +396,15 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns every component column.
             CtxWorld::Exclusive(_) => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |world| {
-                    world.has_component_by_id(node, id)
-                })
+                let world = &*self.world_ptr();
+                WorldAccess::from_shared(world).has_component_by_id(node, id)
             },
             CtxWorld::Declared(view) => {
                 view.require_readable(id, name);
                 // SAFETY: read is declared; cell wraps the live world.
                 unsafe {
-                    WorldAccess::with_raw(view.world, |world| world.has_component_by_id(node, id))
+                    let world = &*view.world;
+                    WorldAccess::from_shared(world).has_component_by_id(node, id)
                 }
             }
         }
@@ -459,12 +454,11 @@ impl ScriptCtx {
 
     fn native_script_states_mut(&mut self) -> Option<&mut crate::lifecycle::NativeScriptStates> {
         let states = unsafe {
-            WorldAccess::with_raw(self.world_ptr(), |world| {
-                world
-                    .resources()
-                    .borrow_mut::<crate::lifecycle::NativeScriptStates>()
-                    .map(|mut states| &mut *states as *mut crate::lifecycle::NativeScriptStates)
-            })
+            let world = &*self.world_ptr();
+            WorldAccess::from_shared(world)
+                .resources()
+                .borrow_mut::<crate::lifecycle::NativeScriptStates>()
+                .map(|mut states| &mut *states as *mut crate::lifecycle::NativeScriptStates)
         }?;
         // SAFETY: exclusive callback dispatch owns this resource projection.
         Some(unsafe { &mut *states })
@@ -475,13 +469,15 @@ impl ScriptCtx {
         match self.world {
             // SAFETY: exclusive callback dispatch owns the entity allocator.
             CtxWorld::Exclusive(_) => unsafe {
-                WorldAccess::with_raw(self.world_ptr(), |world| world.is_alive(node))
+                let world = &*self.world_ptr();
+                WorldAccess::from_shared(world).is_alive(node)
             },
             // SAFETY: the declared node declares entity-allocator read, which the
             // scheduler serializes against any allocator writer, so reading the
             // allocator field through the cell is sound.
             CtxWorld::Declared(view) => unsafe {
-                WorldAccess::with_raw(view.world, |world| world.is_alive(node))
+                let world = &*view.world;
+                WorldAccess::from_shared(world).is_alive(node)
             },
         }
     }

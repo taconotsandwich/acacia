@@ -164,10 +164,11 @@ pub unsafe fn read_dynamic_component(
         if buf_len < info.layout.size() {
             return StatusCode::InvalidArgument;
         }
-        match unsafe { world.get_component_bytes_by_id(entity, component_id, out_buf, buf_len) } {
-            Some(_) => StatusCode::Ok,
-            None => StatusCode::ComponentNotFound,
-        }
+        let Some(bytes) = world.get_component_bytes_by_id(entity, component_id) else {
+            return StatusCode::ComponentNotFound;
+        };
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_buf, bytes.len()) };
+        StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)
 }
@@ -288,16 +289,16 @@ pub unsafe fn read_dynamic_instance(
         if !world.is_alive(entity) {
             return StatusCode::EntityDead;
         }
-        match unsafe {
-            world.get_instance_by_id(entity, component_id, instance_index, out_buf, buf_len)
-        } {
-            Ok(()) => StatusCode::Ok,
+        match world.get_instance_by_id(entity, component_id, instance_index) {
+            Ok(view) if buf_len < view.len() => StatusCode::InvalidArgument,
+            Ok(view) => {
+                unsafe { std::ptr::copy_nonoverlapping(view.as_ptr(), out_buf, view.len()) };
+                StatusCode::Ok
+            }
             Err(msg) if msg.contains("not found") || msg.contains("not registered") => {
                 StatusCode::ComponentNotFound
             }
-            Err(msg) if msg.contains("too small") || msg.contains("out of range") => {
-                StatusCode::InvalidArgument
-            }
+            Err(msg) if msg.contains("out of range") => StatusCode::InvalidArgument,
             Err(_) => StatusCode::InternalError,
         }
     })

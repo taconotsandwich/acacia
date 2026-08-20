@@ -113,7 +113,7 @@ pub fn write_interpolated_value(
             let v = a + (b - a) * t;
             // SAFETY: type_id refers to a registered component; the caller is
             // responsible for offset correctness per spec §10.5.
-            let base = match unsafe { world.get_component_ptr_mut_by_id(entity, component_type) } {
+            let base = match world.component_ptr_mut_by_id(entity, component_type) {
                 Some(p) => p,
                 None => return false,
             };
@@ -137,7 +137,7 @@ pub fn write_interpolated_value(
             let v = a + (b - a) * t;
             // SAFETY: type_id refers to a registered component; the caller is
             // responsible for offset correctness per spec §10.5.
-            let base = match unsafe { world.get_component_ptr_mut_by_id(entity, component_type) } {
+            let base = match world.component_ptr_mut_by_id(entity, component_type) {
                 Some(p) => p,
                 None => return false,
             };
@@ -166,7 +166,7 @@ fn write_local_transform_field<T>(
     let tid = ComponentTypeId::of::<LocalTransform3D>();
     // SAFETY: ComponentTypeId resolves to the registered LocalTransform3D layout;
     // we hold exclusive `&mut World`.
-    let base = match unsafe { world.get_component_ptr_mut_by_id(entity, tid) } {
+    let base = match world.component_ptr_mut_by_id(entity, tid) {
         Some(p) => p,
         None => return false,
     };
@@ -252,7 +252,7 @@ fn write_local_transform2d_field(
     let tid = ComponentTypeId::of::<LocalTransform2D>();
     // SAFETY: ComponentTypeId resolves to the registered LocalTransform2D
     // layout; we hold exclusive `&mut World`.
-    let base = match unsafe { world.get_component_ptr_mut_by_id(entity, tid) } {
+    let base = match world.component_ptr_mut_by_id(entity, tid) {
         Some(p) => p,
         None => return false,
     };

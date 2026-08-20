@@ -192,17 +192,26 @@ fn get_component_mut_modifies() {
 
 #[test]
 fn dynamic_component_pointer_lookup_is_entity_direct() {
-    let mut world = world_with_components();
+    let mut world = World::new();
+    let health_type = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        health_type,
+        std::alloc::Layout::new::<u32>(),
+        None,
+        None,
+        "Health",
+    );
     let entity = world.spawn();
-    world.add_component(entity, Health { hp: 75 });
-    let health_type = ComponentTypeId::of::<Health>();
+    world
+        .add_component_by_id(entity, health_type, &75u32.to_ne_bytes())
+        .unwrap();
 
-    let pointer = world
-        .get_component_ptr_by_id(entity, health_type)
-        .expect("Health pointer");
-    let health = unsafe { &*(pointer as *const Health) };
+    let bytes = world
+        .get_component_bytes_by_id(entity, health_type)
+        .expect("Health bytes");
+    let health = u32::from_ne_bytes(bytes[..4].try_into().expect("u32 row"));
 
-    assert_eq!(health, &Health { hp: 75 });
+    assert_eq!(health, 75);
     assert_eq!(
         world.get_component_ptr_by_id(entity, ComponentTypeId::of::<Velocity>()),
         None

@@ -1,4 +1,4 @@
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::Entity;
 use acacia_ecs::world::World;
 
 use crate::managed_dispatch::{
@@ -49,14 +49,19 @@ pub fn drain_all_reference_handles(
     world: &mut World,
 ) -> Result<usize, crate::reference_table::ReferenceTableError> {
     let mut planned = Vec::new();
-    for (entity, pointer) in
-        world.iter_component_by_id_mut(ComponentTypeId::of::<ScriptReferenceTable>())
-    {
-        let table = unsafe { &*(pointer as *const ScriptReferenceTable) };
-        let required = table.preflight_drain_gc_handles()?;
-        if required != 0 {
-            planned.push((entity, required));
+    let mut preflight_error = None;
+    world.for_each_component_mut::<ScriptReferenceTable>(|entity, table| {
+        if preflight_error.is_some() {
+            return;
         }
+        match table.preflight_drain_gc_handles() {
+            Ok(required) if required != 0 => planned.push((entity, required)),
+            Ok(_) => {}
+            Err(error) => preflight_error = Some(error),
+        }
+    });
+    if let Some(error) = preflight_error {
+        return Err(error);
     }
     let count = planned.iter().map(|(_, required)| *required).sum();
     require_retirement_dispatcher(world, count);
@@ -91,17 +96,14 @@ pub fn drain_all_reference_handles(
 }
 
 pub fn discard_all_reference_handles(world: &mut World) -> usize {
-    let tables = world
-        .iter_component_by_id(ComponentTypeId::of::<ScriptReferenceTable>())
-        .map(|(entity, pointer)| {
-            let table = unsafe { &*(pointer as *const ScriptReferenceTable) };
-            let handles = table
-                .iter()
-                .filter(|(_, entry)| entry.gc_handle() != crate::script_host::GCHandle(0))
-                .count();
-            (entity, handles)
-        })
-        .collect::<Vec<_>>();
+    let mut tables = Vec::new();
+    world.for_each_component::<ScriptReferenceTable>(|entity, table| {
+        let handles = table
+            .iter()
+            .filter(|(_, entry)| entry.gc_handle() != crate::script_host::GCHandle(0))
+            .count();
+        tables.push((entity, handles));
+    });
     let mut discarded = 0usize;
     for (entity, handles) in tables {
         discarded = discarded

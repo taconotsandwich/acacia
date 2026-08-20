@@ -1,7 +1,6 @@
 use std::alloc::Layout;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Deref;
-use std::ptr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -293,6 +292,7 @@ mod dynamic;
 #[forbid(unsafe_code)]
 mod entity;
 mod instances;
+pub use instances::InstanceBytes;
 #[forbid(unsafe_code)]
 mod removal;
 #[forbid(unsafe_code)]

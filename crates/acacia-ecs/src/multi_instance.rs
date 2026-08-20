@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use acacia_core::{ComponentTypeId, Entity};
 
-use crate::column::{ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
+use crate::column::{ByteColumn, ColumnRegistration, ComponentColumn, OwnedColumn, TypedColumn};
 use crate::owned_value::OwnedValue;
 
 /// Side-table storage for extra instances of multi-instance engine components.
@@ -106,19 +106,20 @@ impl MultiInstanceMap {
             .unwrap_or(0)
     }
 
-    /// Return a pointer to extra instance at `extra_index`. Returns `None` if
+    /// Return the bytes of an extra instance at `extra_index`. Returns `None` if
     /// the index is out of range or no extras exist.
     pub fn get_extra(
         &self,
         entity: Entity,
         base_id: ComponentTypeId,
         extra_index: usize,
-    ) -> Option<*const u8> {
+    ) -> Option<&[u8]> {
         let column = self.storage.get(&(entity, base_id))?;
-        if extra_index >= column.len() {
-            return None;
-        }
-        Some(column.ptr_at(extra_index))
+        column
+            .get()
+            .as_any()
+            .downcast_ref::<ByteColumn>()
+            .and_then(|column| (extra_index < column.len()).then(|| column.row(extra_index)))
     }
 
     pub(crate) fn get_typed_extras<T: 'static>(
@@ -334,14 +335,10 @@ mod tests {
 
         assert_eq!(map.extra_count(e, base), 2);
 
-        let ptr0 = map.get_extra(e, base, 0).unwrap();
-        let ptr1 = map.get_extra(e, base, 1).unwrap();
-        // SAFETY: the checked indices point to initialized `TestComp` rows in
-        // the column registered above with `Layout::new::<TestComp>()`.
-        unsafe {
-            assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 10 });
-            assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 20 });
-        }
+        let bytes0 = map.get_extra(e, base, 0).unwrap();
+        let bytes1 = map.get_extra(e, base, 1).unwrap();
+        assert_eq!(bytes0, 10u32.to_ne_bytes());
+        assert_eq!(bytes1, 20u32.to_ne_bytes());
     }
 
     #[test]
@@ -368,14 +365,10 @@ mod tests {
         assert!(map.remove_extra(e, base, 0));
         assert_eq!(map.extra_count(e, base), 2);
 
-        let ptr0 = map.get_extra(e, base, 0).unwrap();
-        let ptr1 = map.get_extra(e, base, 1).unwrap();
-        // SAFETY: the checked indices point to initialized `TestComp` rows in
-        // the column registered above with `Layout::new::<TestComp>()`.
-        unsafe {
-            assert_eq!(*(ptr0 as *const TestComp), TestComp { value: 3 });
-            assert_eq!(*(ptr1 as *const TestComp), TestComp { value: 2 });
-        }
+        let bytes0 = map.get_extra(e, base, 0).unwrap();
+        let bytes1 = map.get_extra(e, base, 1).unwrap();
+        assert_eq!(bytes0, 3u32.to_ne_bytes());
+        assert_eq!(bytes1, 2u32.to_ne_bytes());
     }
 
     #[test]
@@ -478,15 +471,10 @@ mod tests {
 
         let cloned = map.clone_deep();
         assert_eq!(cloned.extra_count(e, base), 1);
-        // SAFETY: the checked cloned row is an initialized `TestComp` produced
-        // by `clone_test_comp` in the correspondingly registered raw column.
-        let cloned_value = unsafe {
-            *cloned
-                .get_extra(e, base, 0)
-                .expect("cloned extra must exist")
-                .cast::<TestComp>()
-        };
-        assert_eq!(cloned_value, value);
+        let cloned_bytes = cloned
+            .get_extra(e, base, 0)
+            .expect("cloned extra must exist");
+        assert_eq!(cloned_bytes, value.value.to_ne_bytes());
     }
 
     #[test]
