@@ -234,12 +234,8 @@ mod tests {
         pool.alloc(TweenData {
             entity: e,
             property: TweenProperty::Position,
-            value_from: TweenValue {
-                vec3_val: Vec3::ZERO,
-            },
-            value_to: TweenValue {
-                vec3_val: Vec3::new(1.0, 2.0, 0.0),
-            },
+            value_from: TweenValue::Vec3(Vec3::ZERO),
+            value_to: TweenValue::Vec3(Vec3::new(1.0, 2.0, 0.0)),
             elapsed: 0.0,
             duration: 0.0,
             ease_fn: EaseKind::Linear.func(),

@@ -60,16 +60,10 @@ pub extern "C" fn acacia_tween_set_from(
 ) -> StatusCode {
     with_tween_mut(index, generation, |tween| {
         tween.value_from = match tween.property {
-            TweenProperty::Position | TweenProperty::Scale => TweenValue {
-                vec3_val: Vec3::new(x, y, z),
-            },
-            TweenProperty::Rotation => TweenValue {
-                quat_val: Quat::from_xyzw(x, y, z, w),
-            },
-            TweenProperty::UniformScale | TweenProperty::Float { .. } => TweenValue { f32_val: x },
-            TweenProperty::Color { .. } => TweenValue {
-                vec4_val: Vec4::new(x, y, z, w),
-            },
+            TweenProperty::Position | TweenProperty::Scale => TweenValue::Vec3(Vec3::new(x, y, z)),
+            TweenProperty::Rotation => TweenValue::Quat(Quat::from_xyzw(x, y, z, w)),
+            TweenProperty::UniformScale | TweenProperty::Float { .. } => TweenValue::F32(x),
+            TweenProperty::Color { .. } => TweenValue::Vec4(Vec4::new(x, y, z, w)),
         };
         StatusCode::Ok
     })

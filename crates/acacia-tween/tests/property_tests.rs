@@ -1,5 +1,6 @@
 //! TweenProperty write/interpolate tests (see spec 7f §4.2, §4.11, §10.1 item 4).
 
+use std::alloc::Layout;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
 use acacia_core::ComponentTypeId;
@@ -36,6 +37,18 @@ fn world_with_transform() -> World {
     w
 }
 
+fn register_byte_component(world: &mut World, size: usize, name: &'static str) -> ComponentTypeId {
+    let type_id = ComponentTypeId::next_dynamic();
+    world.component_registry_mut().register_by_id(
+        type_id,
+        Layout::from_size_align(size, 4).unwrap(),
+        None,
+        None,
+        name,
+    );
+    type_id
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Component)]
 struct Health {
     value: f32,
@@ -53,12 +66,8 @@ fn position_lerps_to_target_at_t_05() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue {
-        vec3_val: Vec3::ZERO,
-    };
-    let to = TweenValue {
-        vec3_val: Vec3::new(10.0, 0.0, 0.0),
-    };
+    let from = TweenValue::Vec3(Vec3::ZERO);
+    let to = TweenValue::Vec3(Vec3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -82,12 +91,8 @@ fn position_at_t_zero_equals_from() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue {
-        vec3_val: Vec3::ZERO,
-    };
-    let to = TweenValue {
-        vec3_val: Vec3::new(10.0, 0.0, 0.0),
-    };
+    let from = TweenValue::Vec3(Vec3::ZERO);
+    let to = TweenValue::Vec3(Vec3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -106,12 +111,8 @@ fn position_at_t_one_equals_to() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue {
-        vec3_val: Vec3::ZERO,
-    };
-    let to = TweenValue {
-        vec3_val: Vec3::new(10.0, 0.0, 0.0),
-    };
+    let from = TweenValue::Vec3(Vec3::ZERO);
+    let to = TweenValue::Vec3(Vec3::new(10.0, 0.0, 0.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -134,12 +135,8 @@ fn rotation_slerps_quaternions() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue {
-        quat_val: Quat::IDENTITY,
-    };
-    let to = TweenValue {
-        quat_val: Quat::from_rotation_y(FRAC_PI_2),
-    };
+    let from = TweenValue::Quat(Quat::IDENTITY);
+    let to = TweenValue::Quat(Quat::from_rotation_y(FRAC_PI_2));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -165,12 +162,8 @@ fn scale_lerps_vec3() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue {
-        vec3_val: Vec3::ONE,
-    };
-    let to = TweenValue {
-        vec3_val: Vec3::splat(3.0),
-    };
+    let from = TweenValue::Vec3(Vec3::ONE);
+    let to = TweenValue::Vec3(Vec3::splat(3.0));
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -190,8 +183,8 @@ fn uniform_scale_broadcasts_f32() {
     let e = world.spawn();
     world.add_component(e, LocalTransform3D::identity());
 
-    let from = TweenValue { f32_val: 1.0 };
-    let to = TweenValue { f32_val: 4.0 };
+    let from = TweenValue::F32(1.0);
+    let to = TweenValue::F32(4.0);
     assert!(write_interpolated_value(
         &mut world,
         e,
@@ -208,6 +201,95 @@ fn uniform_scale_broadcasts_f32() {
 #[test]
 fn float_writes_at_byte_offset() {
     let mut world = World::new();
+    let type_id = register_byte_component(&mut world, 8, "DynamicHealth");
+    let e = world.spawn();
+    let mut initial = [0; 8];
+    initial[..4].copy_from_slice(&100.0f32.to_ne_bytes());
+    world.add_component_by_id(e, type_id, &initial).unwrap();
+
+    let from = TweenValue::F32(100.0);
+    let to = TweenValue::F32(0.0);
+    let prop = TweenProperty::Float {
+        component_type: type_id,
+        byte_offset: 0,
+    };
+    assert!(write_interpolated_value(
+        &mut world, e, &prop, &from, &to, 0.5
+    ));
+
+    let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
+    let value = f32::from_ne_bytes(bytes[..4].try_into().unwrap());
+    assert!((value - 50.0).abs() < EPS, "value = {value}");
+    assert_eq!(&bytes[4..], &[0; 4], "padding must be untouched");
+}
+
+#[test]
+fn color_writes_at_byte_offset() {
+    let mut world = World::new();
+    let type_id = register_byte_component(&mut world, 16, "DynamicTint");
+    let e = world.spawn();
+
+    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
+    let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
+    let initial: Vec<u8> = red
+        .to_array()
+        .into_iter()
+        .flat_map(f32::to_ne_bytes)
+        .collect();
+    world.add_component_by_id(e, type_id, &initial).unwrap();
+    let from = TweenValue::Vec4(red);
+    let to = TweenValue::Vec4(blue);
+    let prop = TweenProperty::Color {
+        component_type: type_id,
+        byte_offset: 0,
+    };
+    assert!(write_interpolated_value(
+        &mut world, e, &prop, &from, &to, 0.5
+    ));
+
+    let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
+    let mut color = [0.0; 4];
+    for (value, chunk) in color.iter_mut().zip(bytes.chunks_exact(4)) {
+        *value = f32::from_ne_bytes(chunk.try_into().unwrap());
+    }
+    let expected = Vec4::new(0.5, 0.0, 0.5, 1.0);
+    assert!(
+        vec4_close(Vec4::from_array(color), expected),
+        "got {:?}, expected {:?}",
+        color,
+        expected,
+    );
+}
+
+#[test]
+fn float_write_against_byte_registered_dynamic_id_round_trips() {
+    let mut world = World::new();
+    let type_id = register_byte_component(&mut world, 12, "DynamicFloatField");
+    let e = world.spawn();
+    world.add_component_by_id(e, type_id, &[0; 12]).unwrap();
+
+    let property = TweenProperty::Float {
+        component_type: type_id,
+        byte_offset: 4,
+    };
+    assert!(write_interpolated_value(
+        &mut world,
+        e,
+        &property,
+        &TweenValue::F32(2.0),
+        &TweenValue::F32(6.0),
+        0.5,
+    ));
+
+    let bytes = world.get_component_bytes_by_id(e, type_id).unwrap();
+    assert_eq!(&bytes[..4], &[0; 4]);
+    assert_eq!(f32::from_ne_bytes(bytes[4..8].try_into().unwrap()), 4.0);
+    assert_eq!(&bytes[8..], &[0; 4]);
+}
+
+#[test]
+fn float_write_aimed_at_present_typed_component_returns_false() {
+    let mut world = World::new();
     world.register_component::<Health>("Health");
     let e = world.spawn();
     world.add_component(
@@ -218,53 +300,56 @@ fn float_writes_at_byte_offset() {
         },
     );
 
-    let from = TweenValue { f32_val: 100.0 };
-    let to = TweenValue { f32_val: 0.0 };
-    let prop = TweenProperty::Float {
+    let property = TweenProperty::Float {
         component_type: ComponentTypeId::of::<Health>(),
         byte_offset: core::mem::offset_of!(Health, value) as u32,
     };
-    assert!(write_interpolated_value(
-        &mut world, e, &prop, &from, &to, 0.5
+    assert!(!write_interpolated_value(
+        &mut world,
+        e,
+        &property,
+        &TweenValue::F32(100.0),
+        &TweenValue::F32(0.0),
+        0.5,
     ));
-
-    let h = world.get_component::<Health>(e).unwrap();
-    assert!((h.value - 50.0).abs() < EPS, "value = {}", h.value);
-    assert_eq!(h.padding, 0, "padding must be untouched");
+    assert_eq!(world.get_component::<Health>(e).unwrap().value, 100.0);
 }
 
 #[test]
-fn color_writes_at_byte_offset() {
+fn float_write_out_of_bounds_returns_false() {
     let mut world = World::new();
-    world.register_component::<Tint>("Tint");
+    let type_id = register_byte_component(&mut world, 8, "DynamicShortField");
     let e = world.spawn();
-    world.add_component(
-        e,
-        Tint {
-            color: Vec4::new(1.0, 0.0, 0.0, 1.0),
-        },
-    );
+    world.add_component_by_id(e, type_id, &[0; 8]).unwrap();
 
-    let red = Vec4::new(1.0, 0.0, 0.0, 1.0);
-    let blue = Vec4::new(0.0, 0.0, 1.0, 1.0);
-    let from = TweenValue { vec4_val: red };
-    let to = TweenValue { vec4_val: blue };
-    let prop = TweenProperty::Color {
-        component_type: ComponentTypeId::of::<Tint>(),
-        byte_offset: core::mem::offset_of!(Tint, color) as u32,
+    let property = TweenProperty::Float {
+        component_type: type_id,
+        byte_offset: 5,
     };
-    assert!(write_interpolated_value(
-        &mut world, e, &prop, &from, &to, 0.5
+    assert!(!write_interpolated_value(
+        &mut world,
+        e,
+        &property,
+        &TweenValue::F32(0.0),
+        &TweenValue::F32(1.0),
+        0.5,
     ));
+}
 
-    let t = world.get_component::<Tint>(e).unwrap();
-    let expected = Vec4::new(0.5, 0.0, 0.5, 1.0);
-    assert!(
-        vec4_close(t.color, expected),
-        "got {:?}, expected {:?}",
-        t.color,
-        expected,
-    );
+#[test]
+fn property_variant_mismatch_returns_false() {
+    let mut world = world_with_transform();
+    let e = world.spawn();
+    world.add_component(e, LocalTransform3D::identity());
+
+    assert!(!write_interpolated_value(
+        &mut world,
+        e,
+        &TweenProperty::Position,
+        &TweenValue::F32(0.0),
+        &TweenValue::F32(1.0),
+        0.5,
+    ));
 }
 
 #[test]
@@ -274,12 +359,8 @@ fn dead_entity_returns_false() {
     world.add_component(e, LocalTransform3D::identity());
     assert!(world.despawn(e));
 
-    let from = TweenValue {
-        vec3_val: Vec3::ZERO,
-    };
-    let to = TweenValue {
-        vec3_val: Vec3::new(1.0, 2.0, 3.0),
-    };
+    let from = TweenValue::Vec3(Vec3::ZERO);
+    let to = TweenValue::Vec3(Vec3::new(1.0, 2.0, 3.0));
     let ok = write_interpolated_value(&mut world, e, &TweenProperty::Position, &from, &to, 0.5);
     assert!(!ok, "dead entity must return false");
 }

@@ -41,8 +41,8 @@ fn make_position_tween(
     TweenData {
         entity,
         property: TweenProperty::Position,
-        value_from: TweenValue { vec3_val: from },
-        value_to: TweenValue { vec3_val: to },
+        value_from: TweenValue::Vec3(from),
+        value_to: TweenValue::Vec3(to),
         elapsed: 0.0,
         duration,
         ease_fn: ease.func(),
