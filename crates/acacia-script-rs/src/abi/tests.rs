@@ -9,7 +9,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0xB7C1_5E44);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x5D3E_A9B6);
 }
 
 #[test]

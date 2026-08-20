@@ -37,6 +37,7 @@
 //! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
 //! `fixed_delta_time` are `f32` seconds, `elapsed` is `f64` seconds.
 
+mod assets;
 mod commands;
 mod components;
 mod events;
@@ -61,6 +62,7 @@ use crate::mask::Callback;
 
 use violation::{Violation, INSTANTIATE_GUIDANCE};
 
+pub use assets::{AssetError, AssetSeam, AssetState};
 pub use commands::CommandSeam;
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 
