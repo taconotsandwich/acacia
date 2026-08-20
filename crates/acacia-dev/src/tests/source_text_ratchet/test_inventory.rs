@@ -6,7 +6,7 @@ use std::{
 use syn::Item;
 
 use super::{
-    functions_from_parsed_sources, repository_parsed_sources, source_scope, FunctionFacts,
+    functions_with_declared_modules, repository_parsed_sources, source_scope, FunctionFacts,
     ParsedSource,
 };
 
@@ -16,8 +16,8 @@ const MAX_OVERRIDE_PASSES: usize = 16;
 pub(super) fn repository_test_inventory(root: &Path) -> Result<Vec<(String, String)>, String> {
     let sources = repository_parsed_sources(root)?;
     let overrides = include_module_overrides(&sources);
-    let functions = functions_from_parsed_sources(&sources);
-    let mut inventory = direct_test_inventory(&functions, &overrides);
+    let functions = functions_with_declared_modules(&sources, &overrides);
+    let mut inventory = direct_test_inventory(&functions);
     for source in &sources {
         let (_, default_module) = source_scope(&source.path);
         let modules = source_modules(&source.path, &default_module, &overrides);
@@ -28,35 +28,21 @@ pub(super) fn repository_test_inventory(root: &Path) -> Result<Vec<(String, Stri
     Ok(inventory.into_iter().collect())
 }
 
-fn direct_test_inventory(
-    functions: &[FunctionFacts],
-    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
-) -> BTreeSet<(String, String)> {
+fn direct_test_inventory(functions: &[FunctionFacts]) -> BTreeSet<(String, String)> {
     let mut inventory = BTreeSet::new();
     for function in functions {
         let Some(call_site) = function.test_call_site.as_deref() else {
             continue;
         };
-        let Some((path, _)) = call_site.split_once("::") else {
+        let Some((path, test)) = call_site.split_once("::") else {
             continue;
         };
-        let path = Path::new(path);
-        let (_, default_module) = source_scope(path);
-        let nested_module = function
-            .id
-            .module
-            .strip_prefix(default_module.as_slice())
-            .unwrap_or_default();
-        for mut module in source_modules(path, &default_module, overrides) {
-            module.extend_from_slice(nested_module);
-            module.push(function.id.name.clone());
-            inventory.insert((path.display().to_string(), module.join("::")));
-        }
+        inventory.insert((path.to_string(), test.to_string()));
     }
     inventory
 }
 
-fn source_modules(
+pub(super) fn source_modules(
     path: &Path,
     default_module: &[String],
     overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,

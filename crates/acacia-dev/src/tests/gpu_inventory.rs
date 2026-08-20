@@ -109,9 +109,10 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
     let mut rust_sources = Vec::new();
     collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let companions = redirect_companions(&rust_sources);
     let discovered = rust_sources
-        .into_iter()
-        .filter(|path| source_contains_gpu_probe_test(path))
+        .iter()
+        .filter(|path| source_contains_gpu_probe_test(path, &companions))
         .map(|path| {
             path.strip_prefix(&root)
                 .expect("crate source is beneath workspace root")
@@ -200,10 +201,13 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
 #[test]
 fn acacia_gpu_library_step_names_every_mac_runnable_hardware_probe() {
     let root = gpu_workspace_root();
+    let mut rust_sources = Vec::new();
+    collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let companions = redirect_companions(&rust_sources);
     let expected = ACACIA_GPU_LIBRARY_SOURCE_MODULES
         .iter()
         .flat_map(|(source, prefix)| {
-            mac_gpu_probe_test_names(&root.join(source))
+            mac_gpu_probe_test_names(&root.join(source), &companions)
                 .into_iter()
                 .map(move |name| format!("{prefix}{name}"))
         })
@@ -260,9 +264,12 @@ fn assert_compute_dispatch_probes_are_all_excluded_on_mac(relative_path: &str) {
     );
 }
 
-fn mac_gpu_probe_test_names(path: &std::path::Path) -> Vec<String> {
+fn mac_gpu_probe_test_names(
+    path: &std::path::Path,
+    companions: &RedirectCompanions,
+) -> Vec<String> {
     let functions = gpu_probe_functions(path);
-    let probes = propagated_probe_functions(&functions);
+    let probes = probe_names_across_redirect(path, &functions, companions);
     functions
         .into_iter()
         .filter(|function| {
@@ -294,14 +301,120 @@ fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path:
     }
 }
 
-fn source_contains_gpu_probe_test(path: &std::path::Path) -> bool {
+fn source_contains_gpu_probe_test(
+    path: &std::path::Path,
+    companions: &RedirectCompanions,
+) -> bool {
     let functions = gpu_probe_functions(path);
-    let probes = propagated_probe_functions(&functions);
+    let probes = probe_names_across_redirect(path, &functions, companions);
     functions.iter().any(|function| {
         function.is_test
             && (function.direct_probe
                 || function.calls.iter().any(|called| probes.contains(called)))
     })
+}
+
+type RedirectCompanions = std::collections::BTreeMap<
+    std::path::PathBuf,
+    std::collections::BTreeSet<std::path::PathBuf>,
+>;
+
+// A `#[cfg(test)] #[path = "..."] mod tests;` redirect splits what used to be one file in two:
+// the `#[cfg(test)]` probe helpers stay beside the engine code while the tests move under
+// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating.
+fn redirect_companions(sources: &[std::path::PathBuf]) -> RedirectCompanions {
+    let mut companions = RedirectCompanions::new();
+    for source in sources {
+        for target in redirected_module_files(source) {
+            companions
+                .entry(source.clone())
+                .or_default()
+                .insert(target.clone());
+            companions.entry(target).or_default().insert(source.clone());
+        }
+    }
+    companions
+}
+
+fn probe_names_across_redirect(
+    path: &std::path::Path,
+    functions: &[GpuProbeFunction],
+    companions: &RedirectCompanions,
+) -> std::collections::BTreeSet<String> {
+    let mut unit = functions.to_vec();
+    for companion in companions.get(path).into_iter().flatten() {
+        unit.extend(gpu_probe_functions(companion));
+    }
+    propagated_probe_functions(&unit)
+}
+
+fn redirected_module_files(path: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    if !source.contains("#[path") {
+        return Vec::new();
+    }
+    let Ok(syntax) = syn::parse_file(&source) else {
+        return Vec::new();
+    };
+    let parent = path.parent().unwrap_or_else(|| std::path::Path::new(""));
+    let mut targets = Vec::new();
+    collect_redirected_module_files(parent, &syntax.items, &mut targets);
+    targets
+}
+
+fn collect_redirected_module_files(
+    parent: &std::path::Path,
+    items: &[syn::Item],
+    targets: &mut Vec<std::path::PathBuf>,
+) {
+    for item in items {
+        let syn::Item::Mod(item_mod) = item else {
+            continue;
+        };
+        if let Some((_, nested)) = item_mod.content.as_ref() {
+            collect_redirected_module_files(parent, nested, targets);
+            continue;
+        }
+        let Some(relative) = item_mod.attrs.iter().find_map(module_path_attribute) else {
+            continue;
+        };
+        let target = normalize_module_path(parent.join(relative));
+        if target.is_file() {
+            targets.push(target);
+        }
+    }
+}
+
+fn module_path_attribute(attribute: &syn::Attribute) -> Option<String> {
+    if !attribute.path().is_ident("path") {
+        return None;
+    }
+    let syn::Meta::NameValue(value) = &attribute.meta else {
+        return None;
+    };
+    let syn::Expr::Lit(expression) = &value.value else {
+        return None;
+    };
+    let syn::Lit::Str(literal) = &expression.lit else {
+        return None;
+    };
+    Some(literal.value())
+}
+
+fn normalize_module_path(path: std::path::PathBuf) -> std::path::PathBuf {
+    let mut normalized = std::path::PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(component.as_os_str()),
+        }
+    }
+    normalized
 }
 
 fn gpu_probe_functions(path: &std::path::Path) -> Vec<GpuProbeFunction> {
@@ -338,6 +451,7 @@ fn propagated_probe_functions(
     }
 }
 
+#[derive(Clone)]
 struct GpuProbeFunction {
     name: String,
     is_test: bool,

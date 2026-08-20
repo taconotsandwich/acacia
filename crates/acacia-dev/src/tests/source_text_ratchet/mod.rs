@@ -316,16 +316,29 @@ fn parse_owned_sources(sources: &[(PathBuf, String)]) -> Result<Vec<ParsedSource
 }
 
 fn functions_from_parsed_sources(sources: &[ParsedSource]) -> Vec<FunctionFacts> {
+    let overrides = test_inventory::include_module_overrides(sources);
+    functions_with_declared_modules(sources, &overrides)
+}
+
+// A file sits in the module its declaration establishes, not the one its directory spells: a
+// `#[path]` redirect or an `include!` splice moves it. Deriving the module from the directory
+// instead both misnames the test and cuts call resolution to helpers in the declaring module.
+fn functions_with_declared_modules(
+    sources: &[ParsedSource],
+    overrides: &BTreeMap<PathBuf, Vec<Vec<String>>>,
+) -> Vec<FunctionFacts> {
     let mut functions = Vec::new();
     for source in sources {
-        let (scope, module) = source_scope(&source.path);
-        collect_functions(
-            &source.path,
-            &scope,
-            &module,
-            &source.syntax.items,
-            &mut functions,
-        );
+        let (scope, default_module) = source_scope(&source.path);
+        for module in test_inventory::source_modules(&source.path, &default_module, overrides) {
+            collect_functions(
+                &source.path,
+                &scope,
+                &module,
+                &source.syntax.items,
+                &mut functions,
+            );
+        }
     }
     functions
 }
