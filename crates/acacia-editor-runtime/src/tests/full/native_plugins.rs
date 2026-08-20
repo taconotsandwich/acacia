@@ -78,6 +78,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[1]["ty"]["kind"], "string");
     assert_eq!(fields[2]["ty"]["kind"], "entityRef");
     assert_eq!(fields[3]["ty"]["kind"], "assetRef");
+    assert_eq!(fields[3]["ty"]["asset_type"]["key"], "acacia.image.texture");
     // The plugin's own `Default` reaches the editor: a reference field's unset
     // spelling is the empty string, not a nil UUID or a missing key.
     assert_eq!(fields[0]["defaultValue"], serde_json::json!(0));
@@ -468,9 +469,12 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
 }
 
 #[test]
-fn data_only_plugin_manifest_writes_without_script_registry() {
+fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     const DATA_NAME: &str = "data_only::WeaponStatsV2";
-    const FIELD_NAME: &str = "damage";
+    const DAMAGE_FIELD: &str = "damage";
+    const ICON_FIELD: &str = "icon";
+    const TEXTURES_FIELD: &str = "textures";
+    const ASSET_TYPE: &str = "acacia.image.texture";
 
     unsafe extern "C" fn construct(dst: *mut core::ffi::c_void) {
         dst.cast::<u32>().write(7);
@@ -486,14 +490,34 @@ fn data_only_plugin_manifest_writes_without_script_registry() {
         acacia_script_rs::DeserializeStatus::OK
     }
 
-    let fields = [acacia_script_rs::FieldMeta {
-        name_ptr: FIELD_NAME.as_ptr(),
-        name_len: FIELD_NAME.len(),
-        kind: acacia_script_rs::FieldKind::U32 as u32,
-        flags: 0,
-    }];
+    let fields = [
+        acacia_script_rs::FieldMeta {
+            name_ptr: DAMAGE_FIELD.as_ptr(),
+            name_len: DAMAGE_FIELD.len(),
+            asset_type_ptr: std::ptr::null(),
+            asset_type_len: 0,
+            kind: acacia_script_rs::FieldKind::U32 as u32,
+            flags: 0,
+        },
+        acacia_script_rs::FieldMeta {
+            name_ptr: ICON_FIELD.as_ptr(),
+            name_len: ICON_FIELD.len(),
+            asset_type_ptr: ASSET_TYPE.as_ptr(),
+            asset_type_len: ASSET_TYPE.len(),
+            kind: acacia_script_rs::FieldKind::AssetRef as u32,
+            flags: 0,
+        },
+        acacia_script_rs::FieldMeta {
+            name_ptr: TEXTURES_FIELD.as_ptr(),
+            name_len: TEXTURES_FIELD.len(),
+            asset_type_ptr: ASSET_TYPE.as_ptr(),
+            asset_type_len: ASSET_TYPE.len(),
+            kind: acacia_script_rs::FieldKind::AssetRef as u32,
+            flags: acacia_script_rs::FIELD_FLAG_LIST,
+        },
+    ];
     let defaults = acacia_scripting_core::encode_fields(&[(
-        FIELD_NAME.to_owned(),
+        DAMAGE_FIELD.to_owned(),
         acacia_scripting_core::AuthoredValue::Integer(7),
     )]);
     let records = [acacia_script_rs::DataRecord {
@@ -536,6 +560,13 @@ fn data_only_plugin_manifest_writes_without_script_registry() {
     assert_eq!(written["types"][0]["catalogId"], "data_only.weaponstatsv2");
     assert_eq!(written["types"][0]["fields"][0]["ty"]["kind"], "u32");
     assert_eq!(written["types"][0]["fields"][0]["defaultValue"], 7);
+    let icon_type = &written["types"][0]["fields"][1]["ty"];
+    assert_eq!(icon_type["kind"], "assetRef");
+    assert_eq!(icon_type["asset_type"]["key"], ASSET_TYPE);
+    let textures_type = &written["types"][0]["fields"][2]["ty"];
+    assert_eq!(textures_type["kind"], "array");
+    assert_eq!(textures_type["element"]["kind"], "assetRef");
+    assert_eq!(textures_type["element"]["asset_type"]["key"], ASSET_TYPE);
     assert!(
         !native_manifest_path(project.path()).exists(),
         "a data-only registry must not publish a behavior manifest"

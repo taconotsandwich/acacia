@@ -9,7 +9,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0xB1F0_47C3);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x6A42_D9E1);
 }
 
 #[test]
@@ -38,9 +38,8 @@ fn data_record_size_and_align_pinned() {
 
 #[test]
 fn field_meta_size_and_align_pinned() {
-    // (ptr, len, u32, u32): the flags word fills what used to be tail
-    // padding, so the 64-bit host size is unchanged at three pointer slots.
-    assert_eq!(size_of::<FieldMeta>(), 24);
+    // Two (ptr, len) spans followed by the kind and flags u32 words.
+    assert_eq!(size_of::<FieldMeta>(), 40);
     assert_eq!(align_of::<FieldMeta>(), 8);
 }
 

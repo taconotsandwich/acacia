@@ -198,6 +198,22 @@ fn a_u64_beyond_i64_reads_from_its_canonical_decimal_string() {
 /// A stand-in asset type for the `AssetRef<T>` field tests.
 struct TestAsset;
 impl acacia_core::Resource for TestAsset {}
+impl acacia_core::Asset for TestAsset {
+    const TYPE_NAME: &'static str = "test.asset";
+}
+
+#[test]
+fn asset_reference_field_values_carry_the_target_catalog_type() {
+    assert_eq!(
+        <AssetRef<TestAsset> as FieldValue>::ASSET_TYPE,
+        Some(TestAsset::TYPE_NAME)
+    );
+    assert_eq!(
+        <Vec<AssetRef<TestAsset>> as FieldValue>::ASSET_TYPE,
+        Some(TestAsset::TYPE_NAME)
+    );
+    assert_eq!(<u32 as FieldValue>::ASSET_TYPE, None);
+}
 
 #[test]
 fn node_ref_reads_an_authored_uuid() {

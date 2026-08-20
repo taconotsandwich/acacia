@@ -288,6 +288,7 @@ fn field_metadata(
                     #field_keys,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
                     <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
+                    <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
                 )
             ),*
         ];

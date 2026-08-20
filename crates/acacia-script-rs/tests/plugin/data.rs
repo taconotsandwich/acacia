@@ -109,11 +109,31 @@ fn record_fields(record: &DataRecord) -> &'static [acacia_script_rs::FieldMeta] 
     unsafe { core::slice::from_raw_parts(record.fields, record.field_count) }
 }
 
+fn metadata_names(field: &acacia_script_rs::FieldMeta) -> (&'static str, Option<&'static str>) {
+    // SAFETY: field and asset-type names point into `'static` UTF-8 string
+    // literals for exactly their recorded lengths. A non-asset field carries
+    // the ABI's null/zero asset-type span.
+    let (name, asset_type) = unsafe {
+        let name = core::slice::from_raw_parts(field.name_ptr, field.name_len);
+        let asset_type = if field.asset_type_ptr.is_null() {
+            assert_eq!(field.asset_type_len, 0);
+            None
+        } else {
+            Some(core::slice::from_raw_parts(
+                field.asset_type_ptr,
+                field.asset_type_len,
+            ))
+        };
+        (name, asset_type)
+    };
+    (
+        core::str::from_utf8(name).expect("authored field name must be UTF-8"),
+        asset_type.map(|name| core::str::from_utf8(name).expect("asset type name must be UTF-8")),
+    )
+}
+
 fn authored_name(field: &acacia_script_rs::FieldMeta) -> &'static str {
-    // SAFETY: field names point into `'static` UTF-8 string literals for exactly
-    // `name_len` bytes.
-    let bytes = unsafe { core::slice::from_raw_parts(field.name_ptr, field.name_len) };
-    core::str::from_utf8(bytes).expect("authored field name must be UTF-8")
+    metadata_names(field).0
 }
 
 #[test]
@@ -233,7 +253,7 @@ fn every_registered_data_type_uses_its_catalog_id_as_asset_type_name() {
 }
 
 #[test]
-fn data_asset_ref_field_reports_kind_and_reads_authored_uuid() {
+fn data_asset_ref_field_carries_target_type_through_manifest_and_registry() {
     const AUTHORED_UUID: &str = "2f3f590b-74c7-468a-8c65-e230bf4772a6";
 
     let record = data_record("WeaponLoadout");
@@ -245,6 +265,16 @@ fn data_asset_ref_field_reports_kind_and_reads_authored_uuid() {
         Some(FieldKind::AssetRef)
     );
     assert_eq!(fields[0].flags & FIELD_FLAG_LIST, 0);
+    assert_eq!(metadata_names(&fields[0]).1, Some(WeaponStats::TYPE_NAME));
+
+    let registry = native_data_registry();
+    let entry = registry
+        .get(ScriptTypeId::from_name(&derived("WeaponLoadout")))
+        .expect("WeaponLoadout must be registered");
+    assert_eq!(
+        entry.fields()[0].asset_type.as_deref(),
+        Some(WeaponStats::TYPE_NAME)
+    );
 
     let payload = encode_fields(&[(
         "stats".to_owned(),

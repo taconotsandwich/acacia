@@ -96,12 +96,16 @@ fn field_metadata() -> [FieldMeta; 2] {
         FieldMeta {
             name_ptr: DAMAGE.as_ptr(),
             name_len: DAMAGE.len(),
+            asset_type_ptr: std::ptr::null(),
+            asset_type_len: 0,
             kind: FieldKind::U32 as u32,
             flags: 0,
         },
         FieldMeta {
             name_ptr: TITLE.as_ptr(),
             name_len: TITLE.len(),
+            asset_type_ptr: std::ptr::null(),
+            asset_type_len: 0,
             kind: FieldKind::String as u32,
             flags: 0,
         },
@@ -149,12 +153,14 @@ fn data_manifest_round_trips_layout_thunks_fields_and_defaults() {
             ScriptFieldInfo {
                 name: "damage".to_owned(),
                 kind: FieldKind::U32,
+                asset_type: None,
                 list: false,
                 default: Some(AuthoredValue::Integer(11)),
             },
             ScriptFieldInfo {
                 name: "title".to_owned(),
                 kind: FieldKind::String,
+                asset_type: None,
                 list: false,
                 default: Some(AuthoredValue::Str("starter".to_owned())),
             },

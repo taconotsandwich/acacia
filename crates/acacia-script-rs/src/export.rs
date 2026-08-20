@@ -305,14 +305,25 @@ pub const fn layout_claim<T>(name: &'static str, axis: usize) -> LayoutClaim {
     }
 }
 
-/// Wrap a `'static` field key, its [`FieldKind`] and its list-ness as a
-/// [`FieldMeta`] (a `const` the generated per-script `static [FieldMeta; N]`
-/// array is built from). For a `Vec<T>` field, `kind` is `T`'s kind and `list`
-/// is `true`.
-pub const fn field_meta(name: &'static str, kind: FieldKind, list: bool) -> FieldMeta {
+/// Wrap a `'static` field key, its [`FieldKind`], list-ness, and optional asset
+/// target as a [`FieldMeta`] (a `const` the generated per-type static array is
+/// built from). For a `Vec<T>` field, the kind and asset target are `T`'s and
+/// `list` is `true`.
+pub const fn field_meta(
+    name: &'static str,
+    kind: FieldKind,
+    list: bool,
+    asset_type: Option<&'static str>,
+) -> FieldMeta {
+    let (asset_type_ptr, asset_type_len) = match asset_type {
+        Some(asset_type) => (asset_type.as_ptr(), asset_type.len()),
+        None => (core::ptr::null(), 0),
+    };
     FieldMeta {
         name_ptr: name.as_ptr(),
         name_len: name.len(),
+        asset_type_ptr,
+        asset_type_len,
         kind: kind as u32,
         flags: if list { FIELD_FLAG_LIST } else { 0 },
     }

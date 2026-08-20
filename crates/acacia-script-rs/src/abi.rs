@@ -77,7 +77,7 @@ pub use data_record::DataRecord;
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xB1F0_47C3;
+pub const SCRIPT_ABI_REVISION: u32 = 0x6A42_D9E1;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -300,9 +300,10 @@ pub const FIELD_FLAG_LIST: u32 = 1 << 0;
 pub const FIELD_FLAGS_KNOWN: u32 = FIELD_FLAG_LIST;
 
 /// One authored `#[field]`'s metadata: its authored key (a UTF-8 byte span, like
-/// [`AccessName`]), its element [`FieldKind`], and its flags. The derive emits a
-/// `static [FieldMeta; N]` per script in `#[field]` declaration order;
-/// [`ScriptRecord::fields`] points at it.
+/// [`AccessName`]), its referenced asset catalog type when applicable, its
+/// element [`FieldKind`], and its flags. The derive emits a
+/// `static [FieldMeta; N]` per declared type in `#[field]` declaration order;
+/// [`ScriptRecord::fields`] or [`DataRecord::fields`] points at it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FieldMeta {
@@ -310,6 +311,12 @@ pub struct FieldMeta {
     pub name_ptr: *const u8,
     /// Number of bytes in the key.
     pub name_len: usize,
+    /// Pointer to the referenced asset type's catalog name, or null when this
+    /// field is not a [`FieldKind::AssetRef`].
+    pub asset_type_ptr: *const u8,
+    /// Number of bytes in the referenced asset type's catalog name, or zero
+    /// when this field is not a [`FieldKind::AssetRef`].
+    pub asset_type_len: usize,
     /// The field's [`FieldKind`] as its raw `u32` discriminant - the *element*
     /// kind when [`FIELD_FLAG_LIST`] is set. The host validates it with
     /// [`FieldKind::from_u32`].
@@ -324,6 +331,14 @@ pub struct FieldMeta {
 // `static [FieldMeta; N]` in the plugin.
 unsafe impl Send for FieldMeta {}
 unsafe impl Sync for FieldMeta {}
+
+// Compile-time ABI drift guard, on the same target-relative terms as
+// DataRecord: four pointer-sized words for the two spans, plus the two u32
+// words for kind and flags.
+const _: () = {
+    assert!(size_of::<FieldMeta>() == 4 * PTR + 8);
+    assert!(align_of::<FieldMeta>() == PTR);
+};
 
 /// [`LayoutClaim::axis`] value: the claim names an entry of the component
 /// `read(..)` list.
@@ -526,10 +541,6 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    // FieldMeta is (ptr, len, u32, u32) = 2 pointers plus two `u32`s. The flags
-    // word occupies the tail padding the kind used to leave, so this is 3 * PTR
-    // on a 64-bit host and 4 * PTR on 32-bit wasm - `2 * PTR + 8` on both.
-    assert!(size_of::<FieldMeta>() == 2 * PTR + 8);
     // LayoutClaim is an AccessName (2 pointers) plus three pointer-sized words.
     assert!(size_of::<LayoutClaim>() == 5 * PTR);
     // ScriptRecord occupies 32 pointer-sized slots plus 8 bytes: the
@@ -541,7 +552,6 @@ const _: () = {
 
     assert!(align_of::<AccessName>() == PTR);
     assert!(align_of::<AccessList>() == PTR);
-    assert!(align_of::<FieldMeta>() == PTR);
     assert!(align_of::<LayoutClaim>() == PTR);
     assert!(align_of::<ScriptRecord>() == PTR);
     assert!(align_of::<ScriptManifest>() == PTR);

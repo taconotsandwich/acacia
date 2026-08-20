@@ -61,6 +61,9 @@ pub struct ScriptFieldInfo {
     /// The field's editor kind, recovered and validated via
     /// [`FieldKind::from_u32`]. For a list field this is the *element* kind.
     pub kind: FieldKind,
+    /// The validated catalog type targeted by an asset reference. Present
+    /// exactly when [`Self::kind`] is [`FieldKind::AssetRef`].
+    pub asset_type: Option<String>,
     /// Whether the field holds a `Vec` of [`Self::kind`] rather than a single
     /// value (the [`FIELD_FLAG_LIST`](crate::abi::FIELD_FLAG_LIST) flag).
     pub list: bool,
@@ -434,9 +437,11 @@ impl NativeScriptRegistry {
     /// call: `records` points to `record_count` initialized
     /// [`crate::abi::ScriptRecord`]s;
     /// each `name_ptr`/access-name/layout-claim-name pointer references `len`
-    /// valid UTF-8 bytes that outlive the call; each record's `field_defaults`
-    /// span references `field_defaults_len` readable bytes and its
-    /// `layout_claims` pointer `layout_claim_count` initialized
+    /// valid UTF-8 bytes that outlive the call; each field pointer covers its
+    /// declared count, and every field-name and non-null asset-type span
+    /// references its stated number of readable bytes; each record's
+    /// `field_defaults` span references `field_defaults_len` readable bytes and
+    /// its `layout_claims` pointer `layout_claim_count` initialized
     /// [`crate::abi::LayoutClaim`]s, both outliving the call; and the recorded
     /// thunks are the real ABI thunks. Every record's concrete script
     /// representation must be `Send + Sync + 'static`, and its recorded size,

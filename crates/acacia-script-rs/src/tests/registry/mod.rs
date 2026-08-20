@@ -119,6 +119,8 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
 // ---- Round-trip ------------------------------------------------------------
 
 include!("registration.rs");
-include!("thunks_and_fields.rs");
+include!("thunks.rs");
+include!("fields.rs");
 
+mod asset_types;
 mod data_registration;

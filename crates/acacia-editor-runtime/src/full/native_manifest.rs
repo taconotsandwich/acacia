@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use acacia_api_desc::{DescriptorValue, FieldDescriptor, FieldType, FieldVisibility};
+use acacia_api_desc::{
+    DescriptorKey, DescriptorRef, DescriptorValue, FieldDescriptor, FieldType, FieldVisibility,
+};
 use acacia_script_rs::{FieldKind, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo};
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use serde::Serialize;
@@ -144,7 +146,7 @@ fn descriptor_fields(fields: &[ScriptFieldInfo]) -> Vec<FieldDescriptor> {
         .map(|field| FieldDescriptor {
             name: field.name.clone(),
             display_name: field.name.clone(),
-            ty: descriptor_field_type(field.kind, field.list),
+            ty: descriptor_field_type(field.kind, field.list, field.asset_type.as_deref()),
             default_value: field.default.as_ref().map(descriptor_value_for),
             attributes: Vec::new(),
             visibility: FieldVisibility::default(),
@@ -155,8 +157,8 @@ fn descriptor_fields(fields: &[ScriptFieldInfo]) -> Vec<FieldDescriptor> {
 /// The editor-facing type of one registered `#[field]`. A list field records its
 /// *element* kind in `kind` and sets `list`, so the array wrapper is rebuilt here
 /// rather than carried across the ABI as a distinct kind.
-fn descriptor_field_type(kind: FieldKind, list: bool) -> FieldType {
-    let element = field_type_for(kind);
+fn descriptor_field_type(kind: FieldKind, list: bool, asset_type: Option<&str>) -> FieldType {
+    let element = field_type_for(kind, asset_type);
     if list {
         FieldType::Array {
             element: Box::new(element),
@@ -201,7 +203,7 @@ fn json_value_for(value: &AuthoredValue) -> serde_json::Value {
     }
 }
 
-fn field_type_for(kind: FieldKind) -> FieldType {
+fn field_type_for(kind: FieldKind, asset_type: Option<&str>) -> FieldType {
     match kind {
         FieldKind::Bool => FieldType::Bool,
         FieldKind::I8 | FieldKind::I16 | FieldKind::I32 => FieldType::I32,
@@ -216,6 +218,14 @@ fn field_type_for(kind: FieldKind) -> FieldType {
         FieldKind::Vec4 => FieldType::Vec4,
         FieldKind::Quat => FieldType::Quat,
         FieldKind::NodeRef => FieldType::EntityRef,
-        FieldKind::AssetRef => FieldType::AssetRef { asset_type: None },
+        FieldKind::AssetRef => {
+            let name = asset_type.expect("registered AssetRef fields carry an asset type");
+            FieldType::AssetRef {
+                asset_type: Some(DescriptorRef::new(
+                    DescriptorKey::new(name)
+                        .expect("registered asset type names are valid descriptor keys"),
+                )),
+            }
+        }
     }
 }

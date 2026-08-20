@@ -127,9 +127,11 @@ impl NativeDataRegistry {
     ///
     /// `manifest` must use the current ABI revision for the duration of the
     /// call. `data_records` must point to `data_record_count` initialized
-    /// [`DataRecord`]s. Each record's name and field-name spans must reference
-    /// valid UTF-8 bytes, and each non-empty field-defaults span must reference
-    /// readable bytes; all spans must outlive the call. Every represented data
+    /// [`DataRecord`]s. Each record's name must reference valid UTF-8 bytes; its
+    /// field pointer must cover the declared count, and every field-name and
+    /// non-null asset-type span must reference its stated number of readable
+    /// bytes. Each non-empty field-defaults span must reference readable bytes;
+    /// all spans must outlive the call. Every represented data
     /// type must be `Send + Sync + 'static`, and its recorded size, alignment,
     /// construct, drop and deserialize thunks must describe that representation
     /// exactly. This function retains the thunk pointers, so their code must

@@ -37,7 +37,7 @@
 
 use core::ffi::c_void;
 
-use acacia_core::{AssetRef, Resource};
+use acacia_core::{Asset, AssetRef};
 use acacia_scripting_core::field_tlv::AuthoredValue;
 use acacia_scripting_core::glam::{Quat, Vec2, Vec3, Vec4};
 use uuid::Uuid;
@@ -55,8 +55,9 @@ use crate::reference::NodeRef;
 /// Implemented for exactly the supported `#[field]` types. The
 /// `on_unimplemented` note is what a script author sees if they mark a field of
 /// an unsupported type with `#[field]`. [`KIND`](FieldValue::KIND) and
-/// [`IS_LIST`](FieldValue::IS_LIST) let the derive stamp the field's type into
-/// the manifest. An absent authored value deliberately remains absent:
+/// [`IS_LIST`](FieldValue::IS_LIST) and [`ASSET_TYPE`](FieldValue::ASSET_TYPE)
+/// let the derive stamp the field's type into the manifest. An absent authored
+/// value deliberately remains absent:
 /// construction applies the script type's real `Default` before this reader
 /// overlays explicitly authored values.
 #[diagnostic::on_unimplemented(
@@ -70,6 +71,10 @@ pub trait FieldValue: Sized {
     /// For a `Vec<T>` this is `T`'s kind, with [`Self::IS_LIST`] carrying the
     /// arity.
     const KIND: FieldKind;
+
+    /// The catalog type an asset-reference field targets. Non-reference fields
+    /// carry no asset type; a `Vec<T>` forwards its element's value.
+    const ASSET_TYPE: Option<&'static str> = None;
 
     /// Whether this field holds a `Vec` of [`Self::KIND`] rather than a single
     /// value. The derive stamps it into the manifest as
@@ -123,6 +128,7 @@ pub trait FieldElement: FieldValue {
 /// thunk. See the module docs.
 impl<T: FieldElement> FieldValue for Vec<T> {
     const KIND: FieldKind = T::KIND;
+    const ASSET_TYPE: Option<&'static str> = T::ASSET_TYPE;
     const IS_LIST: bool = true;
 
     fn read_authored(
@@ -261,8 +267,9 @@ impl FieldElement for NodeRef {
 /// An asset reference: the handle *is* the asset id, so the deserialized value is
 /// already the usable handle - there is no separate runtime resolution step.
 /// Authored as the asset's UUID string, exactly like [`NodeRef`].
-impl<T: Resource> FieldValue for AssetRef<T> {
+impl<T: Asset> FieldValue for AssetRef<T> {
     const KIND: FieldKind = FieldKind::AssetRef;
+    const ASSET_TYPE: Option<&'static str> = Some(T::TYPE_NAME);
 
     fn read_authored(
         fields: &AuthoredScriptFields,
@@ -276,7 +283,7 @@ impl<T: Resource> FieldValue for AssetRef<T> {
     }
 }
 
-impl<T: Resource> FieldElement for AssetRef<T> {
+impl<T: Asset> FieldElement for AssetRef<T> {
     fn read_authored_list(
         fields: &AuthoredScriptFields,
         key: &str,

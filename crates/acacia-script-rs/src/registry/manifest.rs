@@ -152,9 +152,10 @@ pub(super) unsafe fn build_entry(record: &ScriptRecord) -> Result<ScriptTypeEntr
 ///
 /// # Safety
 ///
-/// `fields` must point to `field_count` initialized [`FieldMeta`]s whose name
-/// spans are valid UTF-8. When `field_defaults_len > 0`, `field_defaults` must
-/// point to that many readable bytes. All spans must outlive the call.
+/// `fields` must point to `field_count` initialized [`FieldMeta`]s whose field
+/// and non-null asset-type spans cover their stated readable byte lengths. When
+/// `field_defaults_len > 0`, `field_defaults` must point to that many readable
+/// bytes. All spans must outlive the call.
 pub(super) unsafe fn decode_record_fields(
     fields: *const FieldMeta,
     field_count: usize,
@@ -183,8 +184,8 @@ pub(super) unsafe fn decode_record_fields(
 ///
 /// # Safety
 ///
-/// `fields` must point to `field_count` valid [`FieldMeta`]s whose name spans
-/// are valid UTF-8.
+/// `fields` must point to `field_count` valid [`FieldMeta`]s whose field-name
+/// and non-null asset-type spans cover their stated readable byte lengths.
 unsafe fn read_field_metas(
     fields: *const FieldMeta,
     field_count: usize,
@@ -206,13 +207,16 @@ unsafe fn read_field_metas(
     let mut out = Vec::with_capacity(metas.len());
     let mut names = HashSet::with_capacity(metas.len());
     for meta in metas {
-        // SAFETY: each FieldMeta's name span is valid UTF-8 per contract.
-        let name = unsafe { read_manifest_str(meta.name_ptr, meta.name_len) }.ok_or_else(|| {
-            RegistryError::MalformedManifest {
-                reason: format!(
-                    "{owner_kind} `{owner_name}` field name is null or not valid UTF-8"
-                ),
-            }
+        // SAFETY: each FieldMeta's field-name and asset-type spans are valid
+        // readable bytes per contract.
+        let (name, raw_asset_type) = unsafe {
+            (
+                read_manifest_str(meta.name_ptr, meta.name_len),
+                read_manifest_str(meta.asset_type_ptr, meta.asset_type_len),
+            )
+        };
+        let name = name.ok_or_else(|| RegistryError::MalformedManifest {
+            reason: format!("{owner_kind} `{owner_name}` field name is null or not valid UTF-8"),
         })?;
         if name.is_empty() {
             return Err(RegistryError::MalformedManifest {
@@ -241,6 +245,61 @@ unsafe fn read_field_metas(
                     meta.kind
                 ),
             })?;
+        let asset_span_present = !meta.asset_type_ptr.is_null();
+        let asset_type = if kind == FieldKind::AssetRef {
+            if !asset_span_present {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` is AssetRef but its asset type span is null"
+                    ),
+                });
+            }
+            let asset_type = raw_asset_type.ok_or_else(|| RegistryError::MalformedManifest {
+                reason: format!(
+                    "{owner_kind} `{owner_name}` field `{name}` asset type is not valid UTF-8"
+                ),
+            })?;
+            if asset_type.is_empty() {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` has an empty asset type"
+                    ),
+                });
+            }
+            // These are exactly DescriptorKey::new's lexical rules. Enforcing
+            // them at registration leaves manifest publication infallible.
+            if !asset_type.is_ascii() {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` is not ASCII"
+                    ),
+                });
+            }
+            if asset_type.trim_ascii() != asset_type {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` asset type `{asset_type}` has leading or trailing ASCII whitespace"
+                    ),
+                });
+            }
+            if asset_type.chars().any(char::is_control) {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` asset type contains a control character"
+                    ),
+                });
+            }
+            Some(asset_type)
+        } else {
+            if asset_span_present || meta.asset_type_len != 0 {
+                return Err(RegistryError::MalformedManifest {
+                    reason: format!(
+                        "{owner_kind} `{owner_name}` field `{name}` has kind {kind:?} but carries an asset type span"
+                    ),
+                });
+            }
+            None
+        };
         // Refuse a flag this revision does not define rather than ignoring it: a
         // plugin that sets one means something by it, and quietly dropping the
         // meaning is how a field silently loses its arity.
@@ -256,6 +315,7 @@ unsafe fn read_field_metas(
         out.push(ScriptFieldInfo {
             name,
             kind,
+            asset_type,
             list,
             default: None,
         });
