@@ -530,4 +530,5 @@ fn flood_fill_bounds(
 }
 
 #[cfg(test)]
+#[path = "tests/sprite_slicing/mod.rs"]
 mod tests;

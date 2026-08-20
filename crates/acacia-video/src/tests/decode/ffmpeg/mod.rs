@@ -1,7 +1,7 @@
 use super::*;
 
-const WEBM: &[u8] = include_bytes!("../fixtures/tiny_av1_opus.webm");
-const MP4: &[u8] = include_bytes!("../fixtures/tiny_av1_aac.mp4");
+const WEBM: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_opus.webm");
+const MP4: &[u8] = include_bytes!("../../../decode/fixtures/tiny_av1_aac.mp4");
 
 fn drain(decoder: &mut FfmpegDecoder) -> Vec<VideoFrame> {
     let mut frames = Vec::new();

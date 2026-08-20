@@ -511,4 +511,5 @@ pub fn bake_atex_texture(
 }
 
 #[cfg(test)]
+#[path = "tests/compression/mod.rs"]
 mod tests;

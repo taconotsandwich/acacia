@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-const WEBM: &[u8] = include_bytes!("../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
 
 fn clip() -> Arc<VideoClip> {
     Arc::new(VideoClip::from_bytes(WEBM).expect("clip loads"))

@@ -5,7 +5,7 @@ use acacia_loader::{MemoryProvider, TomlCatalog};
 use acacia_ui::systems::{build_canvas_state_from_doc, UICanvasBuildConfig};
 use acacia_ui::{parse_ui_document, RenderMode};
 
-const WEBM: &[u8] = include_bytes!("../decode/fixtures/tiny_av1_opus.webm");
+const WEBM: &[u8] = include_bytes!("../../decode/fixtures/tiny_av1_opus.webm");
 
 fn write_temp_video(tag: &str) -> std::path::PathBuf {
     let path = std::env::temp_dir().join(format!(
@@ -520,4 +520,4 @@ fn disappearing_or_empty_node_releases_stream() {
 }
 
 #[cfg(feature = "audio")]
-include!("tests/audio_sync.rs");
+include!("audio_sync.rs");

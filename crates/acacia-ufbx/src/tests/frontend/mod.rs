@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn fbx_wrap_sampler_is_stored_on_texture_and_material_slot() {
         let scene = ufbx::load_memory(
-            include_bytes!("../../tests/fixtures/textured.fbx"),
+            include_bytes!("../../../tests/fixtures/textured.fbx"),
             ufbx::LoadOpts {
                 generate_missing_normals: true,
                 ..Default::default()
@@ -225,7 +225,7 @@ mod tests {
 
     #[test]
     fn first_non_base_texture_supplies_shared_uv_transform() {
-        let source = include_str!("../../tests/fixtures/textured.fbx").replace(
+        let source = include_str!("../../../tests/fixtures/textured.fbx").replace(
             "C: \"OP\",600,400, \"DiffuseColor\"",
             "C: \"OP\",600,400, \"NormalMap\"",
         );
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn distinct_fbx_specular_sources_report_combined_slot_data_loss() {
-        let source = include_str!("../../tests/fixtures/textured.fbx").replace(
+        let source = include_str!("../../../tests/fixtures/textured.fbx").replace(
             "\n}\n\nConnections:  {",
             r#"
 	Texture: 601, "Texture::SpecularColor", "" {

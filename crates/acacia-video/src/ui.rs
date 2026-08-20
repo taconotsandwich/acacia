@@ -617,4 +617,5 @@ fn apply_play_state(pb: &mut VideoPlayback, playing_attr: Option<&str>) {
 }
 
 #[cfg(test)]
+#[path = "tests/ui/mod.rs"]
 mod tests;

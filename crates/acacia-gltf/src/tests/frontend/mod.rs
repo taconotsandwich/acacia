@@ -557,5 +557,5 @@ mod tests {
         );
     }
 
-    include!("tests/animation.rs");
+    include!("animation.rs");
 }

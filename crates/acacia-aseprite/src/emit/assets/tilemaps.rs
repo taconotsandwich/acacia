@@ -632,4 +632,5 @@ fn bake_diagonal_tile(
 }
 
 #[cfg(test)]
+#[path = "../../tests/emit/assets/tilemaps/mod.rs"]
 mod tests;
