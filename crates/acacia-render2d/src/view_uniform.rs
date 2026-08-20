@@ -30,8 +30,8 @@ pub struct SpriteViewBuffer {
     /// The layout `bind_group` was created from. `SpriteRenderResources` is
     /// rebuilt whenever the sprite target format changes -- a project whose
     /// authored renderer draws into the graph output changes format once that
-/// pipeline is built -- and a bind group only works with the layout it was
-/// created from, so this buffer is rebuilt along with it.
+    /// pipeline is built -- and a bind group only works with the layout it was
+    /// created from, so this buffer is rebuilt along with it.
     layout: acacia_gpu::api::BindGroupLayout,
 }
 
