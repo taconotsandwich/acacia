@@ -71,7 +71,9 @@ fn remap_cloned_instance_root(world: &mut World, _source: Entity, cloned: Entity
 #[derive(Clone, Debug)]
 pub struct NodeAsset(pub NodeFile);
 impl acacia_core::Resource for NodeAsset {}
-impl acacia_core::Asset for NodeAsset {}
+impl acacia_core::Asset for NodeAsset {
+    const TYPE_NAME: &'static str = "acacia.node.nodeasset";
+}
 
 /// Loader for importer-emitted packed node assets.
 pub struct NodeAssetLoader;

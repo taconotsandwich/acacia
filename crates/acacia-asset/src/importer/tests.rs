@@ -43,7 +43,7 @@ impl Importer for CopyImporter {
         file.write_all(&source)?;
         Ok(ImportResult::single(
             request.asset_id(),
-            "BinaryAsset",
+            "acacia.loader.bytes",
             output_path,
             request
                 .asset_dependencies()

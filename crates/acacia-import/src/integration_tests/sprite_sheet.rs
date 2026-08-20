@@ -115,7 +115,7 @@ metadata = "sheet.json"
     let atlas_output = outcome
         .artifacts
         .iter()
-        .find(|output| output.type_name == "TextureAtlas")
+        .find(|output| output.type_name == "acacia.render2d.textureatlas")
         .expect("atlas output");
     let atlas = read_atlas(&atlas_output.output_path);
     assert_eq!(atlas.sprites.len(), 2);
@@ -163,7 +163,7 @@ format = "auto"
         &outcome
             .artifacts
             .iter()
-            .find(|output| output.type_name == "TextureAtlas")
+            .find(|output| output.type_name == "acacia.render2d.textureatlas")
             .expect("atlas output")
             .output_path,
     );
@@ -210,7 +210,7 @@ metadata = "sheet.json"
     let sprite_output = outcome
         .artifacts
         .iter()
-        .find(|output| output.type_name == "Sprite")
+        .find(|output| output.type_name == "acacia.render2d.sprite")
         .expect("sprite output");
     let sprite = read_sprite(&sprite_output.output_path);
     let trim = sprite.trim_rect.expect("trim_rect must be set");

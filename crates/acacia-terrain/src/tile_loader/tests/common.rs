@@ -1,12 +1,12 @@
 use acacia_core::AssetId;
 
-fn small_tile() -> TerrainTileData {
+fn small_tile() -> TileData {
     let resolution = 8;
     let mut mask = HoleMask::new(resolution);
     // Carve out a single hole to make the round-trip distinguish
     // between "all solid" and "loaded mask actually has data".
     mask.set_hole(3, 5, true).unwrap();
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::new(2, 1),
         heightmap: (0u8..(resolution as u8 * resolution as u8))
             .flat_map(|v| [v, v.wrapping_add(0x10)])

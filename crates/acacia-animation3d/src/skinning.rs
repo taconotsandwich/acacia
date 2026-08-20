@@ -30,7 +30,9 @@ pub struct Skin {
 }
 
 impl Resource for Skin {}
-impl Asset for Skin {}
+impl Asset for Skin {
+    const TYPE_NAME: &'static str = "acacia.animation3d.skin";
+}
 
 pub struct SkinLoader;
 

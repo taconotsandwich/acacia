@@ -101,7 +101,7 @@ fn read_imported_node_output(
         .iter()
         .find(|output| output.asset_id == asset_id)
         .expect("record_for_output returned the owning record");
-    if output.type_name != "Node" {
+    if output.type_name != "acacia.node.nodeasset" {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
@@ -172,7 +172,7 @@ mod tests {
         let source_id = registry
             .register_imported_source(
                 "assets/hero.model",
-                "Model",
+                "acacia.asset.model",
                 ImporterBinding::new("model", ImporterSettings::empty()).unwrap(),
             )
             .unwrap();
@@ -217,7 +217,7 @@ mod tests {
                     ManifestOutput {
                         asset_id: source_id,
                         subasset: None,
-                        type_name: "Model".to_owned(),
+                        type_name: "acacia.asset.model".to_owned(),
                         object_sha256: object_sha256.clone(),
                         dependencies: Vec::new(),
                     },
@@ -244,7 +244,8 @@ mod tests {
             "[node_file]\nformat_version = 1\n",
         )
         .unwrap();
-        let (_, store) = write_imported_node(project.path(), b"packed-node", "Node");
+        let (_, store) =
+            write_imported_node(project.path(), b"packed-node", "acacia.node.nodeasset");
 
         assert_eq!(
             resolve_node_instance_source(
@@ -273,7 +274,7 @@ mod tests {
     #[test]
     fn imported_sources_require_node_type_and_project_relative_paths() {
         let project = tempfile::tempdir().unwrap();
-        let (_, store) = write_imported_node(project.path(), b"not-node", "Mesh");
+        let (_, store) = write_imported_node(project.path(), b"not-node", "acacia.mesh.mesh");
         let wrong_type = resolve_node_instance_source(
             project.path(),
             &store,

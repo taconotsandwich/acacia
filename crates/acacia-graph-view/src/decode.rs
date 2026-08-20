@@ -1,4 +1,6 @@
-use crate::{GraphViewAsset, RawGraphViewAsset, GRAPH_VIEW_PAYLOAD_TYPE};
+use acacia_core::Asset;
+
+use crate::{GraphView, RawGraphView};
 
 const MAX_ASSET_BYTES: usize = 128 * 1024 * 1024;
 
@@ -38,14 +40,13 @@ pub enum GraphViewDecodeError {
 ///
 /// This is intentionally one-way. Encoding and topology construction are
 /// available only from the build-side `acacia-graph-view-build` crate.
-pub fn decode_graph_view_asset(bytes: &[u8]) -> Result<GraphViewAsset, GraphViewDecodeError> {
+pub fn decode_graph_view_asset(bytes: &[u8]) -> Result<GraphView, GraphViewDecodeError> {
     if bytes.len() > MAX_ASSET_BYTES {
         return Err(GraphViewDecodeError::AssetTooLarge {
             actual: bytes.len(),
             maximum: MAX_ASSET_BYTES,
         });
     }
-    let payload: RawGraphViewAsset =
-        acacia_binary::typed_payload::decode(GRAPH_VIEW_PAYLOAD_TYPE, bytes)?;
+    let payload: RawGraphView = acacia_binary::typed_payload::decode(GraphView::TYPE_NAME, bytes)?;
     payload.try_into()
 }

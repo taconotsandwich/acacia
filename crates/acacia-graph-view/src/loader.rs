@@ -1,12 +1,12 @@
 use acacia_app::{App, Plugin};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, LoadContext};
 
-use crate::{decode_graph_view_asset, GraphViewAsset};
+use crate::{decode_graph_view_asset, GraphView};
 
-pub struct GraphViewAssetLoader;
+pub struct GraphViewLoader;
 
-impl AssetLoader for GraphViewAssetLoader {
-    type Asset = GraphViewAsset;
+impl AssetLoader for GraphViewLoader {
+    type Asset = GraphView;
 
     fn load(&self, bytes: &[u8], _context: &mut LoadContext) -> Result<Self::Asset, AssetError> {
         decode_graph_view_asset(bytes).map_err(|error| AssetError::Deserialize(error.to_string()))
@@ -23,6 +23,6 @@ impl Plugin for GraphViewPlugin {
     fn build(&self, app: &mut App) {
         app.world
             .resource_mut::<AssetServer>()
-            .register_loader(GraphViewAssetLoader);
+            .register_loader(GraphViewLoader);
     }
 }

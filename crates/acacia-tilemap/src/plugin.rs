@@ -25,7 +25,7 @@ use crate::loader::TilesetLoader;
 use crate::tile_data::TileDataLoader;
 use crate::tilemap::Tilemap2D;
 use crate::tilemap_animation::{tilemap_animator_tick_system, TilemapAnimator};
-use crate::tilemap_animation_loader::TilemapAnimationClipLoader;
+use crate::tilemap_animation_loader::AnimationClipLoader;
 use crate::tilemap_animation_serde::register_tilemap_animator_descriptor;
 use crate::tilemap_serde::register_tilemap_descriptor;
 
@@ -82,7 +82,7 @@ impl Plugin for TilemapPlugin {
             acacia_render2d::register_texture_atlas_data_loaders(server);
             server.register_loader(TilesetLoader);
             server.register_loader(TileDataLoader);
-            server.register_loader(TilemapAnimationClipLoader);
+            server.register_loader(AnimationClipLoader);
         }
 
         app.schedule.add_system_to_set(

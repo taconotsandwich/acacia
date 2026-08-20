@@ -340,7 +340,7 @@ fn native_control_state_resets_on_document_reload() {
 
 #[test]
 fn ordinary_image_resolution_carries_full_uv_and_natural_size() {
-    let image = acacia_image::Image {
+    let image = acacia_image::Texture {
         width: 96,
         height: 48,
         format: acacia_image::ImageFormat::Rgba8,

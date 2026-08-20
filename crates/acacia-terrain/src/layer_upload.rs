@@ -29,7 +29,7 @@
 //! The terrain layer texture arrays are pinned at
 //! `Rgba8UnormSrgb` (albedo) and `Rgba8Unorm` (normal), matching
 //! [`crate::upload::allocate_terrain_textures`]. The source
-//! [`acacia_image::Image`] must therefore be
+//! [`acacia_image::Texture`] must therefore be
 //! [`ImageFormat::Rgba8`] and at the exact `layer_resolution`
 //! the storage was allocated for. Compressed formats (BC7,
 //! ASTC4x4, ETC2) are rejected with a warning until the texture-
@@ -38,7 +38,7 @@
 use acacia_core::ComponentTypeId;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
-use acacia_image::{Image, ImageFormat};
+use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 
 use crate::components::Terrain3D;
@@ -165,7 +165,7 @@ fn collect_layer_upload(
     terrain_entity: acacia_core::Entity,
     slot: u32,
     channel: u8,
-    handle: &Handle<Image>,
+    handle: &Handle<Texture>,
     storage: &TerrainGpuStorage,
     expected_resolution: u32,
 ) {

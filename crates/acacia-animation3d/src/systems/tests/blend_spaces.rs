@@ -11,7 +11,7 @@ fn test_evaluate_single_entity_blend_space_1d_exact_match_samples_one_entry() {
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace1D {
                 entries: vec![
@@ -91,7 +91,7 @@ fn test_evaluate_single_entity_blend_space_2d_samples_and_blends() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -163,7 +163,7 @@ fn test_evaluate_single_entity_blend_space_2d_missing_clip_advances_cursor_and_u
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -236,7 +236,7 @@ fn test_evaluate_single_entity_blend_space_2d_exact_match_samples_one_entry() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -311,7 +311,7 @@ fn test_evaluate_single_entity_blend_space_2d_weights_three_entries() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -381,7 +381,7 @@ fn test_evaluate_single_entity_blend_space_2d_far_parameters_still_normalize_wei
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -448,7 +448,7 @@ fn test_evaluate_single_entity_blend_space_1d_missing_clip_advances_cursor_and_u
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace1D {
                 entries: vec![
@@ -518,7 +518,7 @@ fn test_evaluate_single_entity_blend_space_1d_sync_samples_and_advances_cursors(
 
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::BlendSpace1D {
                 entries: vec![

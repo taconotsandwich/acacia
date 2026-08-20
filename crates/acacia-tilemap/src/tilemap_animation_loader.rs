@@ -6,7 +6,7 @@ use acacia_loader::Handle;
 use glam::UVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::tilemap_animation::{TilemapAnimationClip, TilemapAnimationFrame};
+use crate::tilemap_animation::{AnimationClip, TilemapAnimationFrame};
 use crate::TileData;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -20,25 +20,21 @@ pub struct StoredTilemapAnimationFrame {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StoredTilemapAnimationClip {
+pub struct StoredAnimationClip {
     pub frames: Vec<StoredTilemapAnimationFrame>,
     pub repeat_count: u32,
     pub direction: PlaybackDirection,
 }
 
-pub struct TilemapAnimationClipLoader;
+pub struct AnimationClipLoader;
 
-impl AssetLoader for TilemapAnimationClipLoader {
-    type Asset = TilemapAnimationClip;
+impl AssetLoader for AnimationClipLoader {
+    type Asset = AnimationClip;
 
-    fn load(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<TilemapAnimationClip, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationClip, AssetError> {
         let value = acacia_binary::binary_value::decode(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        let stored: StoredTilemapAnimationClip = acacia_binary::from_value(value)
+        let stored: StoredAnimationClip = acacia_binary::from_value(value)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let mut frames = Vec::with_capacity(stored.frames.len());
         let mut frame_durations = Vec::with_capacity(stored.frames.len());
@@ -50,7 +46,7 @@ impl AssetLoader for TilemapAnimationClipLoader {
             ));
             frame_durations.push(frame.duration);
         }
-        TilemapAnimationClip::new(
+        AnimationClip::new(
             frames,
             frame_durations,
             stored.repeat_count,
@@ -68,13 +64,13 @@ impl AssetLoader for TilemapAnimationClipLoader {
 mod tests {
     use super::*;
 
-    fn encode(stored: &StoredTilemapAnimationClip) -> Vec<u8> {
+    fn encode(stored: &StoredAnimationClip) -> Vec<u8> {
         let value = acacia_binary::to_value(stored).expect("serialize stored clip");
         acacia_binary::binary_value::encode(&value)
     }
 
-    fn stored() -> StoredTilemapAnimationClip {
-        StoredTilemapAnimationClip {
+    fn stored() -> StoredAnimationClip {
+        StoredAnimationClip {
             frames: vec![
                 StoredTilemapAnimationFrame {
                     tile_data: AssetId::new(),
@@ -98,7 +94,7 @@ mod tests {
     fn loader_preserves_order_sizes_durations_and_playback() {
         let stored = stored();
         let mut ctx = LoadContext::new(AssetId::new());
-        let loaded = TilemapAnimationClipLoader
+        let loaded = AnimationClipLoader
             .load(&encode(&stored), &mut ctx)
             .expect("load clip");
 
@@ -127,16 +123,14 @@ mod tests {
     #[test]
     fn loader_rejects_non_binary_text_bytes() {
         let mut ctx = LoadContext::new(AssetId::new());
-        assert!(TilemapAnimationClipLoader
-            .load(b"frames = []", &mut ctx)
-            .is_err());
+        assert!(AnimationClipLoader.load(b"frames = []", &mut ctx).is_err());
     }
 
     #[test]
     fn loader_rejects_invalid_duration() {
         let mut invalid = stored();
         invalid.frames[0].duration = 0.0;
-        assert!(TilemapAnimationClipLoader
+        assert!(AnimationClipLoader
             .load(&encode(&invalid), &mut LoadContext::new(AssetId::new()))
             .is_err());
     }
@@ -149,7 +143,7 @@ mod tests {
             height: 1,
             duration: 0.1,
         };
-        let mut value = acacia_binary::to_value(&StoredTilemapAnimationClip {
+        let mut value = acacia_binary::to_value(&StoredAnimationClip {
             frames: vec![frame],
             repeat_count: 0,
             direction: PlaybackDirection::Forward,
@@ -157,13 +151,13 @@ mod tests {
         .unwrap();
         let table = value.as_table_mut().unwrap();
         table.remove("repeat_count");
-        assert!(acacia_binary::from_value::<StoredTilemapAnimationClip>(value).is_err());
+        assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
 
         let mut value = acacia_binary::to_value(stored()).unwrap();
         value.as_table_mut().unwrap().insert(
             "schema".into(),
             acacia_binary::Value::String("other".into()),
         );
-        assert!(acacia_binary::from_value::<StoredTilemapAnimationClip>(value).is_err());
+        assert!(acacia_binary::from_value::<StoredAnimationClip>(value).is_err());
     }
 }

@@ -2,7 +2,7 @@
 //!
 //! Spec the design notes §8 line ~838 — "modified tile data is written
 //! to disk" once the editing stroke ends. The runtime authoring tools
-//! mutate the in-memory [`TerrainTileData`] via the FFI bridge; the
+//! mutate the in-memory [`TileData`] via the FFI bridge; the
 //! upload system flushes the GPU sub-rectangle and clears
 //! [`TerrainTile::dirty_region`], which latches
 //! [`TerrainTile::pending_collider_rebuild`]. The persistence layer
@@ -225,7 +225,7 @@ struct PersistJob {
     /// Encoded tile blob ready for `fs::write`. The encode runs on
     /// the main thread (cheap, deterministic) so the background
     /// thread only does I/O and the next stroke's encode sees the
-    /// most recent `TerrainTileData` even if the write is still in
+    /// most recent `TileData` even if the write is still in
     /// flight.
     bytes: Vec<u8>,
     /// Tile coordinate — for diagnostic logging and as part of the

@@ -47,7 +47,9 @@ pub struct BoneMask {
 }
 
 impl acacia_core::Resource for BoneMask {}
-impl acacia_core::Asset for BoneMask {}
+impl acacia_core::Asset for BoneMask {
+    const TYPE_NAME: &'static str = "acacia.animation3d.bonemask";
+}
 
 pub struct BoneMaskLoader;
 

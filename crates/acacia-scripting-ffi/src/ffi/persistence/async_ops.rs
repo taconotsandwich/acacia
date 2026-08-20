@@ -33,7 +33,7 @@ pub(super) fn discard_all_save_async_ops() -> Result<(), String> {
 }
 
 fn insert_pending_save_async_op() -> u64 {
-    let handle = acacia_scripting_core::ffi::async_ops::alloc_handle();
+    let handle = acacia_scripting_core::handle_ids::alloc_handle();
     save_async_ops()
         .lock()
         .expect("save async operation table poisoned")

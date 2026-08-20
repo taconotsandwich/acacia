@@ -9,7 +9,7 @@ namespace Acacia.Engine.Rendering;
 /// exposed today -- the underlying rect/pivot live on the atlas and are
 /// resolved by the renderer at draw time.
 /// </remarks>
-[AssetCatalogType("Sprite")]
+[AssetCatalogType("acacia.render2d.sprite")]
 public sealed class Sprite : Asset
 {
     private readonly AssetServerAssetState _state;

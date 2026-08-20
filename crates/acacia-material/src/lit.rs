@@ -8,7 +8,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     TextureHandle, TextureStore,
 };
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
@@ -25,7 +25,7 @@ pub use pipeline::LitPipelineRes;
 #[derive(Debug, Clone)]
 pub struct LitMaterial {
     pub base_color: [f32; 4],
-    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub shininess: f32,
     pub alpha_mode: AlphaMode,
@@ -36,7 +36,9 @@ pub struct LitMaterial {
 #[cfg(test)]
 mod tests;
 impl acacia_core::Resource for LitMaterial {}
-impl Asset for LitMaterial {}
+impl Asset for LitMaterial {
+    const TYPE_NAME: &'static str = "acacia.material.litmaterial";
+}
 
 impl Material for LitMaterial {
     fn as_any(&self) -> &dyn Any {
@@ -51,7 +53,7 @@ impl Material for LitMaterial {
     fn alpha_mode(&self) -> AlphaMode {
         self.alpha_mode
     }
-    fn base_texture(&self) -> Option<&Handle<Image>> {
+    fn base_texture(&self) -> Option<&Handle<Texture>> {
         self.albedo_texture.as_ref()
     }
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {

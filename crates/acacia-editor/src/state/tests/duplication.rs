@@ -9,7 +9,7 @@ fn selection_tool_and_asset_refresh_do_not_dirty_world() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
 
@@ -18,7 +18,7 @@ fn selection_tool_and_asset_refresh_do_not_dirty_world() {
     state.set_assets(vec![AssetEntry::new(
         "asset-2",
         "player.cs",
-        "Script",
+        "acacia.asset.script",
         "assets/scripts/player.cs",
     )]);
 

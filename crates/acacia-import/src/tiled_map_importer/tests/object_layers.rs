@@ -43,7 +43,7 @@ fn tmx_object_layer_emits_collider_nodes() {
     let node_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Node")
+        .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
@@ -187,7 +187,7 @@ fn ellipse_with_subpixel_rounding_still_becomes_circle() {
     let node_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Node")
+        .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)

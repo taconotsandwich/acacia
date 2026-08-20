@@ -7,7 +7,7 @@ use acacia_gpu::{
     BindGroupHandle, BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice,
     Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle, TextureHandle, TextureStore,
 };
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::MaterialId;
 use serde::{Deserialize, Serialize};
@@ -375,7 +375,7 @@ pub trait Material: Send + Sync + 'static {
     fn double_sided(&self) -> bool {
         false
     }
-    fn base_texture(&self) -> Option<&Handle<Image>> {
+    fn base_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
@@ -387,63 +387,63 @@ pub trait Material: Send + Sync + 'static {
     /// ignore the request. Setting the same handle each frame is cheap: the GPU
     /// signature only changes when the handle itself does.
     fn set_base_runtime_texture(&mut self, _texture: Option<GpuHandle<RuntimeTexture>>) {}
-    fn normal_texture(&self) -> Option<&Handle<Image>> {
+    fn normal_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn metallic_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn metallic_roughness_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn occlusion_texture(&self) -> Option<&Handle<Image>> {
+    fn occlusion_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn emissive_texture(&self) -> Option<&Handle<Image>> {
+    fn emissive_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn alpha_texture(&self) -> Option<&Handle<Image>> {
+    fn alpha_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Clearcoat lobe textures (strength/roughness/coat-normal). Only PBR
     /// materials with an authored clearcoat expose these; every other material
     /// leaves them `None`.
-    fn clearcoat_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_roughness_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn clearcoat_normal_texture(&self) -> Option<&Handle<Image>> {
+    fn clearcoat_normal_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Sheen lobe textures (sheen color / sheen roughness). Only PBR materials
     /// with an authored sheen expose these; every other material leaves them
     /// `None`.
-    fn sheen_color_texture(&self) -> Option<&Handle<Image>> {
+    fn sheen_color_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
-    fn sheen_roughness_texture(&self) -> Option<&Handle<Image>> {
+    fn sheen_roughness_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Combined specular lobe texture (F0 color in RGB, strength in A). Only
     /// PBR materials with an authored specular extension expose this; every
     /// other material leaves it `None`.
-    fn specular_texture(&self) -> Option<&Handle<Image>> {
+    fn specular_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Transmission factor texture (single channel). Only PBR materials with
     /// an authored transmission lobe expose this; every other material leaves
     /// it `None`.
-    fn transmission_texture(&self) -> Option<&Handle<Image>> {
+    fn transmission_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Volume thickness texture (single channel). Only PBR materials with an
     /// authored volume expose this; every other material leaves it `None`.
-    fn thickness_texture(&self) -> Option<&Handle<Image>> {
+    fn thickness_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
     /// Anisotropy direction/strength texture (RG=direction vector, B=strength).
     /// Only PBR materials with an authored anisotropy lobe expose this; every
     /// other material leaves it `None`.
-    fn anisotropy_texture(&self) -> Option<&Handle<Image>> {
+    fn anisotropy_texture(&self) -> Option<&Handle<Texture>> {
         None
     }
 

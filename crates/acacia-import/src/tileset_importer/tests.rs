@@ -55,7 +55,7 @@ fn grid_tileset_pixels_per_unit(texture_body: &str) -> Result<f32, AssetRegistry
         let sprite = result
             .outputs
             .iter()
-            .find(|output| output.type_name == "Sprite")
+            .find(|output| output.type_name == "acacia.render2d.sprite")
             .expect("grid slicing emits at least one sprite");
         read_stored_sprite(&sprite.output_path).pixels_per_unit
     });
@@ -127,22 +127,22 @@ cell_size = [16, 16]
     let texture_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Texture")
+        .filter(|o| o.type_name == "acacia.image.texture")
         .count();
     let sprite_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Sprite")
+        .filter(|o| o.type_name == "acacia.render2d.sprite")
         .count();
     let atlas_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "TextureAtlas")
+        .filter(|o| o.type_name == "acacia.render2d.textureatlas")
         .count();
     let tileset_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Tileset")
+        .filter(|o| o.type_name == "acacia.tilemap.tileset")
         .count();
 
     assert_eq!(texture_count, 1, "expected 1 Texture output");
@@ -154,7 +154,7 @@ cell_size = [16, 16]
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Tileset")
+        .find(|o| o.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset file");
     let mut load_ctx = LoadContext::new(asset_id);
@@ -213,7 +213,7 @@ walkable = false
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Tileset")
+        .find(|o| o.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
@@ -285,7 +285,7 @@ anchor = [32.0, 176.0]
     let tileset_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Tileset")
+        .find(|o| o.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
     let tileset_bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);

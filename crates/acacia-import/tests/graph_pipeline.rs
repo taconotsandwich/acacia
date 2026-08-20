@@ -128,7 +128,7 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
     )
     .expect("runtime artifact");
 
-    assert_eq!(entry.type_name(), "Shader");
+    assert_eq!(entry.type_name(), "acacia.shader.shader");
     assert!(wgsl.contains("fn fs_main"));
     assert!(!wgsl.contains("type = \"Graph\""));
 
@@ -136,7 +136,7 @@ fn project_service_compiles_graph_source_into_runtime_shader() {
         .registry()
         .lookup_by_path("assets/lit.acaciadata#graph/view.acaciadata")
         .expect("baked immutable GraphView subasset");
-    assert_eq!(view_entry.type_name(), "GraphView");
+    assert_eq!(view_entry.type_name(), "acacia.graphview.graphview");
     let view_bytes = std::fs::read(
         transaction
             .output_path(view_entry.id())

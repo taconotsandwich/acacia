@@ -55,7 +55,7 @@ const DATA_MANIFEST_FIXTURE: &str = r#"{
                         "kind": "assetRef",
                         "asset_type": {
                             "id": "ca8a3842-6b76-5869-93c2-15a943395265",
-                            "key": "Texture"
+                            "key": "acacia.image.texture"
                         }
                     }
                 }
@@ -145,10 +145,10 @@ fn data_kind_label_collapses_self_typed_registry_kind() {
         "WeaponStatsData (Data)"
     );
     assert_eq!(
-        data_kind_label("Data", Some("WeaponStatsData")),
-        "WeaponStatsData (Data)"
+        data_kind_label("acacia.asset.data", Some("WeaponStatsData")),
+        "WeaponStatsData (acacia.asset.data)"
     );
-    assert_eq!(data_kind_label("Texture", None), "Texture");
+    assert_eq!(data_kind_label("acacia.image.texture", None), "acacia.image.texture");
 }
 
 #[test]
@@ -159,17 +159,17 @@ fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
         "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
     );
     // The entry carries the data type's short name for the shell's header, and
-    // the read-only Kind meta row reads "WeaponStatsData (Data)" so the asset
-    // shows as its concrete ScriptableObject-style type rather than bare "Data".
+    // the read-only Kind meta row names the concrete ScriptableObject-style type
+    // ahead of the registry kind, rather than the bare kind alone.
     let entry = asset_entry_for(&state, &asset_id);
     assert_eq!(entry.data_type_name.as_deref(), Some("WeaponStatsData"));
-    assert_eq!(entry.kind, "Data");
+    assert_eq!(entry.kind, "acacia.asset.data");
     let kind_row = entry
         .inspector_fields
         .iter()
         .find(|f| f.group == "Asset" && f.name == "Kind")
         .unwrap();
-    assert_eq!(kind_row.value, "WeaponStatsData (Data)");
+    assert_eq!(kind_row.value, "WeaponStatsData (acacia.asset.data)");
 }
 
 #[test]
@@ -516,7 +516,7 @@ fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
     // The AssetRef row drives the reference picker: "asset" editor kind, and
     // the descriptor key so the picker filters by asset kind.
     assert_eq!(icon.editor_kind, "asset");
-    assert_eq!(icon.asset_type.as_deref(), Some("Texture"));
+    assert_eq!(icon.asset_type.as_deref(), Some("acacia.image.texture"));
     assert_eq!(icon.value, "11111111-2222-3333-4444-555555555555");
 }
 
@@ -536,7 +536,7 @@ fn absent_data_asset_ref_field_displays_empty_without_error() {
         .unwrap();
     assert_eq!(icon.editor_kind, "asset");
     assert_eq!(icon.value, "");
-    assert_eq!(icon.asset_type.as_deref(), Some("Texture"));
+    assert_eq!(icon.asset_type.as_deref(), Some("acacia.image.texture"));
 }
 
 #[test]
@@ -562,7 +562,7 @@ fn material_header_wins_over_data_dispatch() {
         "schemaVersion": 1,
         "types": [{
             "fullName": "X.acacia.material.unlit",
-            "name": "acacia.material.unlit",
+            "name": "acacia.material.unlitmaterial",
             "typeId": 1,
             "fields": [{ "name": "base_color", "tomlKey": "base_color", "type": { "kind": "string" } }]
         }]
@@ -577,10 +577,10 @@ fn material_header_wins_over_data_dispatch() {
     let source_file = project_dir.join(&relative_path);
     let asset_id = asset_id.to_string();
 
-    // Inspector: a "Material" section, no "acacia.material.unlit" data section.
+    // Inspector: a "Material" section, no "acacia.material.unlitmaterial" data section.
     let rows = inspector_rows_for(&state, &asset_id);
     assert!(rows.iter().any(|f| f.group == "Material"));
-    assert!(!rows.iter().any(|f| f.group == "acacia.material.unlit"));
+    assert!(!rows.iter().any(|f| f.group == "acacia.material.unlitmaterial"));
 
     // Edit: routes through the material path (Color parsing), not data
     // (which would reject "1, 0, 0, 1" as a string-keyed write).

@@ -1,10 +1,10 @@
 use acacia_core::AssetId;
 use acacia_ecs::{Component, World};
-use acacia_graph_view::{GraphView, GraphViewAsset};
+use acacia_graph_view::{GraphView, GraphViewer};
 use acacia_loader::Handle;
 use acacia_ui::{parse_ui_document, UICanvas, UIDocument};
 
-/// Presentation surface paired with a [`acacia_graph_view::GraphView`] and a
+/// Presentation surface paired with a [`acacia_graph_view::GraphViewer`] and a
 /// normal [`UICanvas`] on the same entity.
 ///
 /// Its document is generated and replaced only in memory. No caller-provided
@@ -87,20 +87,20 @@ impl Component for GraphViewUi {
 
 /// Convenient three-component runtime surface for code-created gameplay UI.
 ///
-/// Authored scenes can use the `GraphView` node descriptor installed by the
+/// Authored scenes can use the `GraphViewer` node descriptor installed by the
 /// plugin; this helper is the equivalent direct Rust path.
 pub struct GraphViewUiBundle {
-    pub graph_view: GraphView,
+    pub graph_view: GraphViewer,
     pub surface: GraphViewUi,
     pub canvas: UICanvas,
 }
 
 impl GraphViewUiBundle {
-    pub fn new(asset: Handle<GraphViewAsset>, mut canvas: UICanvas) -> Self {
+    pub fn new(asset: Handle<GraphView>, mut canvas: UICanvas) -> Self {
         let surface = GraphViewUi::new();
         surface.bind_canvas(&mut canvas);
         Self {
-            graph_view: GraphView::new(asset),
+            graph_view: GraphViewer::new(asset),
             surface,
             canvas,
         }

@@ -249,7 +249,7 @@ fn write_node_import_output(
             primary_asset_id: source_id,
             asset_id,
             subasset: Some("node.acacia"),
-            type_name: "Node",
+            type_name: "acacia.node.nodeasset",
             dependencies: &[],
         },
         file_name,

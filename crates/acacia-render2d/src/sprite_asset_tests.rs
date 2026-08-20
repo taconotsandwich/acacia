@@ -25,7 +25,7 @@ fn texture_atlas_default_is_empty() {
 #[test]
 fn texture_atlas_has_handle_typed_texture() {
     let atlas = TextureAtlas {
-        texture: Some(Handle::<Image>::new(AssetId::new())),
+        texture: Some(Handle::<Texture>::new(AssetId::new())),
         ..Default::default()
     };
     assert!(atlas.texture.is_some());

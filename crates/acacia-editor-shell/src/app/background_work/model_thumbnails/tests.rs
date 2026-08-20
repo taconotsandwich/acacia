@@ -1,11 +1,11 @@
 use super::*;
 
 fn model(id: &str, fp: &str, path: &str) -> AssetEntry {
-    AssetEntry::new(id, "hero", "Model", path).with_import_action_sha256(fp)
+    AssetEntry::new(id, "hero", "acacia.asset.model", path).with_import_action_sha256(fp)
 }
 
 fn node(path: &str) -> AssetEntry {
-    AssetEntry::new("node", "hero", "Node", path)
+    AssetEntry::new("node", "hero", "acacia.node.nodeasset", path)
 }
 
 #[test]
@@ -16,7 +16,7 @@ fn only_models_with_a_node_sibling_are_renderable() {
         // Bare mesh with no sibling: not renderable (would draw blank).
         model("m2", "fp", "assets/bare.glb"),
         // A texture is never a thumbnail target.
-        AssetEntry::new("t", "albedo", "Texture", "assets/albedo.png"),
+        AssetEntry::new("t", "albedo", "acacia.image.texture", "assets/albedo.png"),
     ];
     let targets = renderable_thumbnail_targets(&assets);
     assert_eq!(targets.len(), 1);
@@ -26,10 +26,10 @@ fn only_models_with_a_node_sibling_are_renderable() {
 
 #[test]
 fn stale_mesh_kind_dispatches_like_model() {
-    // The unified importer reports "Model", but a stale build-layer entry may
-    // still say "Mesh"; both are renderable when the sibling exists.
+    // The unified importer reports "acacia.asset.model", but a stale build-layer entry may
+    // still say "acacia.mesh.mesh"; both are renderable when the sibling exists.
     let assets = vec![
-        AssetEntry::new("m", "hero", "Mesh", "assets/hero.fbx"),
+        AssetEntry::new("m", "hero", "acacia.mesh.mesh", "assets/hero.fbx"),
         node("assets/hero.fbx#node.acacia"),
     ];
     assert_eq!(renderable_thumbnail_targets(&assets).len(), 1);
@@ -137,7 +137,7 @@ mod gpu_tests {
         let mut material = acacia_binary::Table::new();
         material.insert(
             "type".to_string(),
-            acacia_binary::Value::String("acacia.material.unlit".to_string()),
+            acacia_binary::Value::String("acacia.material.unlitmaterial".to_string()),
         );
         material.insert(
             "base_color".to_string(),
@@ -176,8 +176,8 @@ mod gpu_tests {
             source_id,
             asset_id,
             Some("node.acacia"),
-            "Model",
-            "Node",
+            "acacia.asset.model",
+            "acacia.node.nodeasset",
             bytes,
         );
     }
@@ -320,8 +320,8 @@ mod gpu_tests {
             mesh_id,
             mesh_id,
             None,
-            "Mesh",
-            "Mesh",
+            "acacia.mesh.mesh",
+            "acacia.mesh.mesh",
             &encode_mesh(&mesh),
         );
         write_manifest_output(
@@ -457,8 +457,8 @@ mod gpu_tests {
             mesh_id,
             mesh_id,
             None,
-            "Mesh",
-            "Mesh",
+            "acacia.mesh.mesh",
+            "acacia.mesh.mesh",
             &encode_mesh(&mesh),
         );
         write_manifest_output(
@@ -483,7 +483,7 @@ mod gpu_tests {
         let fragment = "assets/hero.glb#node.acacia";
         let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
         *write.registry_mut() = AssetRegistry::from_toml(&format!(
-                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+                "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"acacia.node.nodeasset\"\n"
             ))
             .unwrap();
         write.commit().unwrap();

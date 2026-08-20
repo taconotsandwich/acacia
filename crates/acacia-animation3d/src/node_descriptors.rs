@@ -14,7 +14,7 @@ use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, 
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, SkinRef, TransformAnimationTarget3D};
 use crate::graph::eval::GraphInstance;
-use crate::graph::node::CompiledAnimationGraph;
+use crate::graph::node::AnimationGraph;
 use crate::morph::{MorphTargetRef, MorphWeights};
 use crate::skeleton::BoneTransform;
 use crate::skinning::SkinningData;
@@ -116,7 +116,7 @@ impl DescriptorFieldGroup for AnimatorGraphKey {
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
         let graph_id = group_key(component, field, table, AssetId::NIL)?;
         let mut graph_instance = GraphInstance::new(graph_id, 0);
-        graph_instance.set_graph(Handle::<CompiledAnimationGraph>::new(graph_id));
+        graph_instance.set_graph(Handle::<AnimationGraph>::new(graph_id));
         Ok(graph_instance)
     }
 }

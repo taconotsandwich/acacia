@@ -35,8 +35,8 @@ fn scaffolded_registry_declares_node_type_names() {
             continue;
         }
         assert!(
-            entry.contains("type_name = \"Node\""),
-            "registry entry for {path} missing type_name=\"Node\":\n{entry}"
+            entry.contains("type_name = \"acacia.node.nodeasset\""),
+            "registry entry for {path} missing type_name=\"acacia.node.nodeasset\":\n{entry}"
         );
         checked += 1;
     }

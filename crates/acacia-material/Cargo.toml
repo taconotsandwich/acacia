@@ -26,7 +26,7 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-loader = { path = "../acacia-loader", default-features = false }
 # default-features = false: loose-image codecs are a graph-level choice made
 # at the acacia-build game-compile boundary (acacia-runtime/runtime-codecs);
-# this crate only consumes decoded `Image` data.
+# this crate only consumes decoded `Texture` data.
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-post = { path = "../acacia-post", features = ["post3d"] }
 tracing.workspace = true

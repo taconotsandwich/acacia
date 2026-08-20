@@ -532,10 +532,11 @@ fn asset_actions_use_native_context_menus() {
         "Dense List must be enabled only when grid view is active (switching away from it)"
     );
 
-    // The Instantiate item keeps its kind gate, now on the canonical "Node"
+    // The Instantiate item keeps its kind gate, now on the canonical "acacia.node.nodeasset"
     // kind (unified with the registry/importer type name).
     assert!(
-        assets_src.contains("enabled: EditorBridge.selected-asset-kind == \"Node\";"),
+        assets_src
+            .contains("enabled: EditorBridge.selected-asset-kind == \"acacia.node.nodeasset\";"),
         "Instantiate must stay gated on selected-asset-kind == Node"
     );
 

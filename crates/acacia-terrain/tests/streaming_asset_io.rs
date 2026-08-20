@@ -30,7 +30,7 @@ use acacia_loader::{AssetServer, DevelopmentCatalog, DevelopmentProvider, Handle
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
 use acacia_terrain::{
     terrain_streaming_system, HeightmapFormat, HoleMask, StreamingConfig, Terrain3D, TerrainData,
-    TerrainTile, TerrainTileData, TerrainTileDataLoader, TileState,
+    TerrainTile, TileData, TileDataLoader, TileState,
 };
 use glam::{UVec2, Vec3};
 
@@ -49,7 +49,7 @@ fn tempdir(stem: &str) -> PathBuf {
 /// container header so the round-tripped struct preserves identity.
 fn encode_flat_tile_bytes(coord: UVec2, resolution: u32) -> Vec<u8> {
     let pixels = (resolution * resolution) as usize;
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord,
         heightmap: vec![0u8; pixels * 2],
         heightmap_mips: Vec::new(),
@@ -121,12 +121,12 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     // `world-x{X}-y{Y}.terrain-tile`.
     let mut catalog = DevelopmentCatalog::new();
     for (_, filename, id) in &tile_ids {
-        catalog.register(*id, "TerrainTileData", filename, Some(filename));
+        catalog.register(*id, "acacia.terrain.tiledata", filename, Some(filename));
     }
 
     let provider = DevelopmentProvider::new(&dir);
     let mut server = AssetServer::new();
-    server.register_loader(TerrainTileDataLoader);
+    server.register_loader(TileDataLoader);
     server.add_catalog(catalog);
     server.add_provider(provider);
 
@@ -247,7 +247,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
 #[test]
 fn streaming_handles_missing_tile_blob_gracefully() {
     let mut server = AssetServer::new();
-    server.register_loader(TerrainTileDataLoader);
+    server.register_loader(TileDataLoader);
     // Catalog is intentionally empty — `load_key` will return a
     // `NotFound` AssetError that the streaming system logs.
     server.add_catalog(DevelopmentCatalog::new());

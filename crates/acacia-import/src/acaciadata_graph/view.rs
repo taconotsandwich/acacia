@@ -13,7 +13,10 @@ use acacia_graph_view_build::{
     GraphViewSnapshot, GraphViewVariableId, GraphViewVariableScope, GraphViewVariableSnapshot,
 };
 
-use super::{GRAPH_VIEW_OUTPUT_NAME, GRAPH_VIEW_RUNTIME_TYPE};
+use acacia_core::Asset;
+use acacia_graph_view_build::GraphView;
+
+use super::GRAPH_VIEW_OUTPUT_NAME;
 
 pub(super) fn append_graph_view_output(
     source: &GraphSourceDocument,
@@ -34,7 +37,7 @@ pub(super) fn append_graph_view_output(
     })?;
     output.auxiliary_outputs.push(GraphAuxiliaryOutput {
         name: GRAPH_VIEW_OUTPUT_NAME.to_owned(),
-        type_name: GRAPH_VIEW_RUNTIME_TYPE.to_owned(),
+        type_name: GraphView::TYPE_NAME.to_owned(),
         bytes,
     });
     Ok(())

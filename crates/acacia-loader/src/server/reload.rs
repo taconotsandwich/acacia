@@ -28,20 +28,23 @@ impl AssetServer {
         let load_record = self
             .load_records
             .get(&asset_id)
-            .map(|record| record.clone());
-        let rust_type_id = load_record
-            .as_ref()
-            .map(|record| record.rust_type_id)
-            .unwrap_or_else(|| untyped.asset_type_id());
+            .map(|record| record.clone())
+            .ok_or_else(|| {
+                AssetError::NoLoader(format!(
+                    "no load record for {}",
+                    untyped.asset_type_name()
+                ))
+            })?;
+        let rust_type_id = load_record.rust_type_id;
 
         let catalog_entry = self.catalogs.resolve_id(asset_id);
         if let Some(entry) = catalog_entry {
-            self.ensure_reload_catalog_type_matches(entry, load_record.as_ref(), &untyped)?;
+            self.ensure_reload_catalog_type_matches(entry, &load_record)?;
         }
         let loader_extension = catalog_entry.and_then(catalog_entry_extension).or_else(|| {
             load_record
-                .as_ref()
-                .and_then(|record| record.loader_extension.as_deref())
+                .loader_extension
+                .as_deref()
                 .map(str::to_string)
         });
         let registration = self
@@ -89,10 +92,7 @@ impl AssetServer {
                     parent_handle: untyped,
                     decoded_data: boxed,
                     dep_ids: dependencies,
-                    asset_type_id: load_record
-                        .as_ref()
-                        .map(|record| record.asset_type_id)
-                        .unwrap_or(AssetTypeId(0)),
+                    asset_type_id: load_record.asset_type_id,
                     completion: PendingCompletion::Reload,
                 };
                 self.begin_pending_load(pending);
@@ -107,11 +107,7 @@ impl AssetServer {
 
         Err(AssetError::TypeMismatch {
             id: asset_id,
-            requested: registration
-                .type_names
-                .first()
-                .cloned()
-                .unwrap_or_else(|| "unknown".to_string()),
+            requested: registration.type_name.to_string(),
             actual: untyped.asset_type_name().to_string(),
         })
     }
@@ -168,14 +164,13 @@ impl AssetServer {
         &self,
         entry: &crate::catalog::CatalogEntry,
     ) -> Result<(), AssetError> {
-        let type_names = registered_type_names::<T>();
-        if type_names.iter().any(|name| name == &entry.type_name) {
+        if entry.type_name == T::TYPE_NAME {
             return Ok(());
         }
 
         Err(AssetError::TypeMismatch {
             id: entry.asset_id,
-            requested: type_names[0].clone(),
+            requested: T::TYPE_NAME.to_string(),
             actual: entry.type_name.clone(),
         })
     }
@@ -194,7 +189,7 @@ impl AssetServer {
             id,
             AssetError::TypeMismatch {
                 id,
-                requested: registered_type_names::<T>()[0].clone(),
+                requested: T::TYPE_NAME.to_string(),
                 actual,
             },
         )
@@ -212,35 +207,20 @@ impl AssetServer {
     fn ensure_reload_catalog_type_matches(
         &self,
         entry: &crate::catalog::CatalogEntry,
-        load_record: Option<&AssetLoadRecord>,
-        untyped: &UntypedHandle,
+        load_record: &AssetLoadRecord,
     ) -> Result<(), AssetError> {
         let catalog_type = entry.type_name.trim();
         if catalog_type.is_empty() {
             return Ok(());
         }
 
-        let matches = match load_record {
-            Some(record) => record
-                .registered_type_names
-                .iter()
-                .any(|name| name == catalog_type),
-            None => {
-                let full = untyped.asset_type_name();
-                let short = full.rsplit("::").next().unwrap_or(full);
-                catalog_type == full || catalog_type == short
-            }
-        };
-
-        if matches {
+        if load_record.registered_type_name == catalog_type {
             return Ok(());
         }
 
         Err(AssetError::TypeMismatch {
             id: entry.asset_id,
-            requested: load_record
-                .and_then(|record| record.registered_type_names.first().cloned())
-                .unwrap_or_else(|| untyped.asset_type_name().to_string()),
+            requested: load_record.registered_type_name.to_string(),
             actual: catalog_type.to_string(),
         })
     }
@@ -325,7 +305,7 @@ impl AssetServer {
                     (!name.is_empty()).then(|| name.to_string())
                 }),
                 loader_extension: entry.and_then(catalog_entry_extension),
-                registered_type_names: registered_type_names::<T>(),
+                registered_type_name: T::TYPE_NAME,
             },
         );
     }

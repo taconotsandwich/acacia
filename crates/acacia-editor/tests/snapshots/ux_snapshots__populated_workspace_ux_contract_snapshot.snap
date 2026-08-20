@@ -321,7 +321,7 @@ expression: value
           "lifecycleState": "Imported",
           "name": "dogfood_actor.acaciadata",
           "path": "assets/materials/dogfood_actor.acaciadata",
-          "typeName": "acacia.material.unlit"
+          "typeName": "acacia.material.unlitmaterial"
         }
       ],
       "canRedo": false,

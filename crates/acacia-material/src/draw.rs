@@ -9,7 +9,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     Tex2DRegistry, TextureHandle, TextureStore,
 };
-use acacia_image::{Image, ImageFormat};
+use acacia_image::{ImageFormat, Texture};
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{

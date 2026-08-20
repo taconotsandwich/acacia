@@ -87,7 +87,7 @@ fn material_tables(result: &ImportResult) -> Vec<acacia_binary::Table> {
     result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "acacia.material.pbr")
+        .filter(|output| output.type_name == "acacia.material.pbrmaterial")
         .map(read_table)
         .collect()
 }
@@ -156,7 +156,7 @@ fn obj_materials_texture_and_inputs() {
     // The diffuse texture is emitted as a passthrough sub-asset (raw PNG bytes,
     // extension chosen from the source name), and the red material references it.
     let texture = by_subasset(&result, "texture/0.png");
-    assert_eq!(texture.type_name, "Texture");
+    assert_eq!(texture.type_name, "acacia.image.texture");
     let texture_bytes = fs::read(&texture.output_path).unwrap();
     let fixture_png = fs::read(fixtures_dir().join("red_diffuse.png")).unwrap();
     assert_eq!(
@@ -224,7 +224,7 @@ fn obj_node_structure() {
     let Imported { result, _cache, .. } = import_obj("cube.obj");
 
     let node_output = by_subasset(&result, "node.acacia");
-    assert_eq!(node_output.type_name, "Node");
+    assert_eq!(node_output.type_name, "acacia.node.nodeasset");
     let file = node_file(node_output);
 
     // Synthesized root (named after the source stem) -> the object node ->
@@ -260,12 +260,13 @@ fn selected_catalog_pipeline_is_applied() {
     let materials = result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "acacia.material.unlit")
+        .filter(|output| output.type_name == "acacia.material.unlitmaterial")
         .map(read_table)
         .collect::<Vec<_>>();
     assert_eq!(materials.len(), 2);
     assert!(materials.iter().all(|material| {
-        material.get("type").and_then(acacia_binary::Value::as_str) == Some("acacia.material.unlit")
+        material.get("type").and_then(acacia_binary::Value::as_str)
+            == Some("acacia.material.unlitmaterial")
     }));
 }
 
@@ -282,7 +283,7 @@ mod mesh_feature {
             .outputs
             .iter()
             .filter(|output| {
-                output.type_name == "Mesh"
+                output.type_name == "acacia.mesh.mesh"
                     && output
                         .subasset
                         .as_deref()
@@ -309,7 +310,7 @@ mod mesh_feature {
         let Imported { result, _cache, .. } = import_obj("cube.obj");
 
         // Mesh 0 is primary; both materials become sub-assets.
-        assert_eq!(result.outputs[0].type_name, "Mesh");
+        assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
 
         let meshes = mesh_outputs(&result);
         assert_eq!(

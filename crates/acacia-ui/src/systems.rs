@@ -60,7 +60,7 @@ use crate::geometry_cache::{GeometryCache, NodeGeometry};
 #[cfg(test)]
 use crate::integration::ResolvedUiImage;
 #[cfg(test)]
-use crate::{css_loader::ExternalStylesheet, transition};
+use crate::{css_loader::CascadingStyleSheets, transition};
 #[cfg(test)]
 use acacia_loader::AssetServer;
 #[cfg(test)]

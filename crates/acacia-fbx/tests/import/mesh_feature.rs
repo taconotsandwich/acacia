@@ -9,7 +9,7 @@ fn mesh_outputs(result: &ImportResult) -> Vec<&ImportOutput> {
         .outputs
         .iter()
         .filter(|output| {
-            output.type_name == "Mesh"
+            output.type_name == "acacia.mesh.mesh"
                 && output
                     .subasset
                     .as_deref()
@@ -32,10 +32,10 @@ fn cube_primary_mesh_geometry() {
     // Mesh 0 is primary; the material is now a sub-asset.
     let primary = &result.outputs[0];
     assert_eq!(primary.subasset, None);
-    assert_eq!(primary.type_name, "Mesh");
+    assert_eq!(primary.type_name, "acacia.mesh.mesh");
     assert_eq!(
         by_subasset(&result, "material/0.acaciadata").type_name,
-        "acacia.material.pbr"
+        "acacia.material.pbrmaterial"
     );
 
     // One mesh asset (excluding any LOD sub-assets).
@@ -71,7 +71,7 @@ fn skinned_skeleton_skin_and_clips() {
     } = import_fixture("skinned.fbx");
 
     // Mesh is primary under the mesh feature.
-    assert_eq!(result.outputs[0].type_name, "Mesh");
+    assert_eq!(result.outputs[0].type_name, "acacia.mesh.mesh");
 
     let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(
         &fs::read(&by_subasset(&result, "skeleton.acaciadata").output_path).unwrap(),

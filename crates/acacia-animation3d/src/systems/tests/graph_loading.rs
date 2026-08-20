@@ -7,7 +7,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
     let graph_id = AssetId::new();
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 4.0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -29,7 +29,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
             graph: graph.clone(),
         });
         add_test_graph_catalog(server, graph_id);
-        let graph_handle = server.load_from_bytes::<CompiledAnimationGraph>(graph_id, b"graph");
+        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
         assert_eq!(graph_handle.state(), HandleState::Loaded);
         let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
         let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
@@ -83,7 +83,7 @@ compression = "none"
 
 [[entries]]
 asset_id = "{graph_id}"
-type_name = "CompiledAnimationGraph"
+type_name = "acacia.animation3d.animationgraph"
 content_group = 1
 offset = 0
 compressed_size = 5
@@ -129,7 +129,7 @@ keys = ["project://assets/graphs/simple.acag-test"]
     let handle = {
         let server = app.world.resource::<AssetServer>();
         server
-            .get_handle::<CompiledAnimationGraph>(graph_id)
+            .get_handle::<AnimationGraph>(graph_id)
             .expect("catalog graph should create an AssetServer handle")
     };
     let start = std::time::Instant::now();
@@ -232,7 +232,7 @@ fn test_animation_evaluate_missing_graph_falls_back_without_failed_handle() {
 
     let server = app.world.resource::<AssetServer>();
     assert!(server
-        .get_handle::<CompiledAnimationGraph>(graph_id)
+        .get_handle::<AnimationGraph>(graph_id)
         .is_none());
 }
 
@@ -244,7 +244,7 @@ fn missing_non_nil_graph_clears_stale_morph_weights_but_nil_graph_preserves_manu
 
     let skeleton = make_test_skeleton(1);
     let missing_graph_id = AssetId::new();
-    let missing_graph = Handle::<CompiledAnimationGraph>::new(missing_graph_id);
+    let missing_graph = Handle::<AnimationGraph>::new(missing_graph_id);
     missing_graph.set_missing();
     let missing_entity = app.world.spawn();
     app.world.insert(

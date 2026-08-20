@@ -79,7 +79,7 @@ fn dirty_state_tracks_assets_settings_and_scripts_independently() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
 
@@ -88,7 +88,7 @@ fn dirty_state_tracks_assets_settings_and_scripts_independently() {
     state.set_assets_dirty(vec![AssetEntry::new(
         "asset-2",
         "player.cs",
-        "Script",
+        "acacia.asset.script",
         "assets/scripts/player.cs",
     )]);
     let snapshot = state.snapshot();
@@ -124,7 +124,7 @@ fn asset_registry_replacements_are_undoable() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "main.acacia",
-        "Node",
+        "acacia.node.nodeasset",
         "assets/worlds/main.acacia",
     )]);
     state.select_asset("asset-1");
@@ -169,7 +169,7 @@ fn set_assets_clears_undo_history_for_manual_import() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "hero.fbx",
-        "Model",
+        "acacia.asset.model",
         "assets/hero.fbx",
     )]);
 
@@ -179,8 +179,18 @@ fn set_assets_clears_undo_history_for_manual_import() {
     assert!(state.snapshot().can_undo, "node edit should be undoable");
 
     state.set_assets(vec![
-        AssetEntry::new("asset-1", "hero.fbx", "Model", "assets/hero.fbx"),
-        AssetEntry::new("asset-2", "prop.fbx", "Model", "assets/prop.fbx"),
+        AssetEntry::new(
+            "asset-1",
+            "hero.fbx",
+            "acacia.asset.model",
+            "assets/hero.fbx",
+        ),
+        AssetEntry::new(
+            "asset-2",
+            "prop.fbx",
+            "acacia.asset.model",
+            "assets/prop.fbx",
+        ),
     ]);
 
     let snapshot = state.snapshot();
@@ -202,7 +212,7 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
     state.set_assets(vec![AssetEntry::new(
         "asset-1",
         "hero.fbx",
-        "Model",
+        "acacia.asset.model",
         "assets/hero.fbx",
     )]);
 
@@ -212,9 +222,19 @@ fn set_assets_preserving_history_keeps_undo_history_for_background_import() {
     assert!(state.snapshot().can_undo, "node edit should be undoable");
 
     state.set_assets_preserving_history(vec![
-        AssetEntry::new("asset-1", "hero.fbx", "Model", "assets/hero.fbx")
-            .with_import_action_sha256("reimported"),
-        AssetEntry::new("asset-2", "prop.fbx", "Model", "assets/prop.fbx"),
+        AssetEntry::new(
+            "asset-1",
+            "hero.fbx",
+            "acacia.asset.model",
+            "assets/hero.fbx",
+        )
+        .with_import_action_sha256("reimported"),
+        AssetEntry::new(
+            "asset-2",
+            "prop.fbx",
+            "acacia.asset.model",
+            "assets/prop.fbx",
+        ),
     ]);
 
     let snapshot = state.snapshot();
@@ -258,7 +278,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     state.set_assets(vec![AssetEntry::new(
         fragment_id.to_string(),
         "hero",
-        "Node",
+        "acacia.node.nodeasset",
         fragment_path,
     )
     .with_import_action_sha256("first")]);
@@ -298,7 +318,7 @@ fn set_assets_preserving_history_rebuilds_instances_from_reimported_fragments() 
     state.set_assets_preserving_history(vec![AssetEntry::new(
         fragment_id.to_string(),
         "hero",
-        "Node",
+        "acacia.node.nodeasset",
         fragment_path,
     )
     .with_import_action_sha256("second")]);

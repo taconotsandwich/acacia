@@ -46,7 +46,7 @@ impl Importer for VideoImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "VideoClip",
+            <acacia_video::VideoClip as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -93,7 +93,7 @@ mod tests {
             acacia_asset::ImporterSettings::empty(),
         );
         let result = VideoImporter.execute(&ctx).expect("import succeeds");
-        assert_eq!(result.outputs[0].type_name, "VideoClip");
+        assert_eq!(result.outputs[0].type_name, "acacia.video.videoclip");
 
         let cached = fs::read(&result.outputs[0].output_path).expect("read cached video");
         assert_eq!(cached, WEBM);

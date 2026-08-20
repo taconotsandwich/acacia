@@ -1,16 +1,18 @@
-use acacia_loader::handle::HandleState;
+use acacia_scripting_core::assets::{
+    add_asset_ref, handle_error_message, handle_progress, handle_state, release_asset_handle,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-use super::{asset_handles, copy_utf8, group_handles, release_asset_handle};
+use super::{asset_failed, asset_status, copy_utf8};
 
 /// Get the loading state of an asset handle.
 #[no_mangle]
 pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
-    match asset_handles().get(&handle) {
-        Some(h) => h.handle().state() as u8,
-        None => {
-            set_last_error("invalid asset handle");
+    match handle_state(handle) {
+        Ok(state) => state as u8,
+        Err(error) => {
+            asset_failed(error.into());
             u8::MAX
         }
     }
@@ -19,21 +21,13 @@ pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
 /// Get the loading progress of an asset or group handle (0.0 to 1.0).
 #[no_mangle]
 pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
-    if let Some(asset) = asset_handles().get(&handle) {
-        return if asset.handle().state() == HandleState::Loaded {
-            1.0
-        } else {
-            0.0
-        };
-    }
-
-    group_handles()
-        .get(&handle)
-        .map(|g| g.progress())
-        .unwrap_or_else(|| {
-            set_last_error("invalid asset or group handle");
+    match handle_progress(handle) {
+        Ok(progress) => progress,
+        Err(error) => {
+            asset_failed(error.into());
             -1.0
-        })
+        }
+    }
 }
 
 /// Get the loading error message for an asset handle.
@@ -52,34 +46,30 @@ pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_
         return -1;
     }
 
-    let Some(asset) = asset_handles().get(&handle) else {
-        set_last_error("invalid asset handle");
-        return -1;
-    };
-
-    let Some(message) = asset.error_message() else {
-        return 0;
-    };
-    unsafe { copy_utf8(&message, out_ptr, out_len) }
+    match handle_error_message(handle) {
+        Ok(None) => 0,
+        Ok(Some(message)) => unsafe { copy_utf8(&message, out_ptr, out_len) },
+        Err(error) => {
+            asset_failed(error.into());
+            -1
+        }
+    }
 }
 
 /// Release an asset handle, decrementing its reference count.
 #[no_mangle]
 pub extern "C" fn acacia_handle_release(handle: u64) -> StatusCode {
-    release_asset_handle(handle)
+    match release_asset_handle(handle) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => asset_status(error.into()),
+    }
 }
 
 /// Add a reference to an asset handle.
 #[no_mangle]
 pub extern "C" fn acacia_handle_add_ref(handle: u64) -> StatusCode {
-    let Some(entry) = asset_handles().get(&handle) else {
-        set_last_error("invalid asset handle");
-        return StatusCode::InvalidArgument;
-    };
-
-    if !entry.add_ref() {
-        set_last_error("asset handle is released or reference count overflowed");
-        return StatusCode::InternalError;
+    match add_asset_ref(handle) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => asset_status(error.into()),
     }
-    StatusCode::Ok
 }

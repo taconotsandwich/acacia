@@ -1,9 +1,8 @@
-use acacia_loader::AssetServer;
+use acacia_scripting_core::assets::{load_by_id, load_by_key, reload_from_bytes};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::read_resource_optional;
 use acacia_scripting_core::StatusCode;
 
-use super::{alloc_asset_handle, asset_id_from_ptr};
+use super::{asset_id_from_ptr, asset_op, asset_status, required_str};
 
 /// Load an asset by key string. Returns a handle via `out_handle`.
 ///
@@ -23,41 +22,16 @@ pub unsafe extern "C" fn acacia_asset_load(
         return StatusCode::InvalidArgument;
     }
 
-    let key_slice = unsafe { std::slice::from_raw_parts(key_ptr, key_len as usize) };
-    let key_str = match std::str::from_utf8(key_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("key is not valid UTF-8");
-            return StatusCode::InvalidArgument;
-        }
-    };
-    if key_str.trim().is_empty() {
-        set_last_error("key cannot be empty");
+    let Some(key) = (unsafe { required_str(key_ptr, key_len, "key") }) else {
         return StatusCode::InvalidArgument;
-    }
+    };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        match server.load_by_key_untyped(key_str) {
-            Ok(handle) => {
-                let ffi_handle = alloc_asset_handle(handle);
-                unsafe { *out_handle = ffi_handle };
-                StatusCode::Ok
-            }
-            Err(e) => {
-                set_last_error(&format!("{e}"));
-                StatusCode::InternalError
-            }
+    match asset_op(|world| load_by_key(world, key)) {
+        Ok(handle) => {
+            unsafe { *out_handle = handle };
+            StatusCode::Ok
         }
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
@@ -81,26 +55,12 @@ pub unsafe extern "C" fn acacia_asset_load_ref(
         return StatusCode::InvalidArgument;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| match server.load_by_id_untyped(id) {
+    match asset_op(|world| load_by_id(world, id)) {
         Ok(handle) => {
-            let ffi_handle = alloc_asset_handle(handle);
-            unsafe { *out_handle = ffi_handle };
+            unsafe { *out_handle = handle };
             StatusCode::Ok
         }
-        Err(e) => {
-            set_last_error(&format!("{e}"));
-            StatusCode::InternalError
-        }
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
@@ -129,21 +89,8 @@ pub unsafe extern "C" fn acacia_asset_reload_ref(
         unsafe { std::slice::from_raw_parts(data_ptr, data_len as usize) }
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| match server.perform_reload(id, data) {
+    match asset_op(|world| reload_from_bytes(world, id, data)) {
         Ok(()) => StatusCode::Ok,
-        Err(err) => {
-            set_last_error(&format!("{err}"));
-            StatusCode::InternalError
-        }
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }

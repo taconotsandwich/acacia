@@ -160,8 +160,9 @@ fn reference_none_row() -> ReferenceOptionRow {
 /// An empty `asset_kind` (a bare AssetRef or script reference) keeps every
 /// visible asset.
 ///
-/// `AssetRef<AcaciaData>` (expected key normalizing to "acaciadata"/"data") is
-/// the base data-asset reference: it accepts ANY data asset. Concrete game data
+/// `AssetRef<AcaciaData>` (expected key normalizing to "acaciadata", or the
+/// catalog id `acacia.asset.data`) is the base data-asset reference: it accepts
+/// ANY data asset. Concrete game data
 /// types register under their own type name (e.g. "WeaponStatsData"), so an
 /// entry carrying a harvested `data_type_name` also matches that exact type.
 /// `AssetRef<MaterialAsset>` (expected key "material") is the base material
@@ -179,13 +180,14 @@ pub(super) fn filter_assets_by_kind<'a>(
         return visible().collect();
     }
     let expected = normalize_asset_kind(asset_kind);
-    let wants_any_data = matches!(expected.as_str(), "acaciadata" | "data");
+    let wants_any_data = matches!(expected.as_str(), "acaciadata" | "acaciaassetdata");
     let wants_any_material = expected == "material";
     visible()
         .filter(|asset| {
             let asset_kind = normalize_asset_kind(&asset.kind);
             asset_kind == expected
-                || (wants_any_data && (asset_kind == "data" || asset.data_type_name.is_some()))
+                || (wants_any_data
+                    && (asset_kind == "acaciaassetdata" || asset.data_type_name.is_some()))
                 || (wants_any_material && is_material_asset_kind_key(&asset_kind))
                 || asset
                     .data_type_name
@@ -199,7 +201,10 @@ pub(super) fn filter_assets_by_kind<'a>(
 fn is_material_asset_kind_key(kind: &str) -> bool {
     matches!(
         kind,
-        "material" | "acaciamaterialunlit" | "acaciamaterialpbr" | "acaciamaterialstylized"
+        "material"
+            | "acaciamaterialunlitmaterial"
+            | "acaciamaterialpbrmaterial"
+            | "acaciamaterialstylizedmaterial"
     )
 }
 

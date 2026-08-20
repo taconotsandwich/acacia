@@ -42,7 +42,7 @@ impl GraphCompiler for FakeCompiler {
             if self.authoring_type {
                 "Graph"
             } else {
-                "Shader"
+                "acacia.shader.shader"
             },
             self.bytes.to_vec(),
         );
@@ -105,7 +105,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
 
     let result = importer.execute(&context).unwrap();
     assert_eq!(result.outputs.len(), 3);
-    assert_eq!(result.outputs[0].type_name, "Shader");
+    assert_eq!(result.outputs[0].type_name, "acacia.shader.shader");
     assert_eq!(
         fs::read(&result.outputs[0].output_path).unwrap(),
         b"compiled-wgsl"
@@ -119,7 +119,7 @@ fn graph_compiler_output_is_installed_as_domain_runtime_assets() {
         fs::read(&result.outputs[1].output_path).unwrap(),
         b"reflection"
     );
-    assert_eq!(result.outputs[2].type_name, "GraphView");
+    assert_eq!(result.outputs[2].type_name, "acacia.graphview.graphview");
     assert_eq!(
         result.outputs[2].subasset.as_deref(),
         Some("graph/view.acaciadata")

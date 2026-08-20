@@ -9,11 +9,11 @@ fn names(assets: &[&AssetEntry]) -> Vec<String> {
 #[test]
 fn filtered_assets_empty_filter_is_folder_scoped_recursive() {
     let assets = vec![
-        AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
-        AssetEntry::new("b", "Brick", "Texture", "art/brick.png"),
+        AssetEntry::new("a", "Hero", "acacia.image.texture", "art/hero.png"),
+        AssetEntry::new("b", "Brick", "acacia.image.texture", "art/brick.png"),
         // Lives in a subfolder of "art"; the content pane lists the whole
         // subtree, so it appears with an empty filter too.
-        AssetEntry::new("c", "Button", "Texture", "art/ui/button.png"),
+        AssetEntry::new("c", "Button", "acacia.image.texture", "art/ui/button.png"),
     ];
 
     // Empty and whitespace-only filters both list the folder's whole subtree.
@@ -26,9 +26,9 @@ fn filtered_assets_empty_filter_is_folder_scoped_recursive() {
 #[test]
 fn browser_scope_lists_the_whole_subtree_while_tiles_stay_direct() {
     let assets = vec![
-        AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
+        AssetEntry::new("a", "Hero", "acacia.image.texture", "art/hero.png"),
         // Nested two folders below the root scope.
-        AssetEntry::new("b", "Button", "Texture", "art/ui/button.png"),
+        AssetEntry::new("b", "Button", "acacia.image.texture", "art/ui/button.png"),
     ];
 
     // The content pane at the root lists every asset in the project, including
@@ -48,20 +48,20 @@ fn browser_scope_lists_the_whole_subtree_while_tiles_stay_direct() {
 #[test]
 fn filtered_assets_non_empty_filter_is_folder_subtree_path_or_name_search() {
     let assets = vec![
-        AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
-        AssetEntry::new("b", "Brick", "Texture", "art/brick.png"),
-        AssetEntry::new("c", "Button", "Texture", "art/ui/button.png"),
-        AssetEntry::new("d", "Brush", "Texture", "tools/brush.png"),
+        AssetEntry::new("a", "Hero", "acacia.image.texture", "art/hero.png"),
+        AssetEntry::new("b", "Brick", "acacia.image.texture", "art/brick.png"),
+        AssetEntry::new("c", "Button", "acacia.image.texture", "art/ui/button.png"),
+        AssetEntry::new("d", "Brush", "acacia.image.texture", "tools/brush.png"),
         AssetEntry::new(
             "e",
             "Idle",
-            "AnimationClip2D",
+            "acacia.animation2d.animationclip2d",
             "sprites/sword1__idle_down.acaciadata",
         ),
         AssetEntry::new(
             "f",
             "Cache",
-            "TextAsset",
+            "acacia.loader.text",
             "scripts/.acacia-cache/obj/cache.txt",
         ),
     ];
@@ -151,8 +151,8 @@ fn implied_alpha_color_matches_rgb_channel_formatting() {
 #[test]
 fn asset_row_resolves_label_and_carries_raw_value() {
     let assets = vec![
-        AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png"),
-        AssetEntry::new("asset-2", "Brick", "Texture", "art/brick.png"),
+        AssetEntry::new("asset-1", "Hero", "acacia.image.texture", "art/hero.png"),
+        AssetEntry::new("asset-2", "Brick", "acacia.image.texture", "art/brick.png"),
     ];
     let field = ref_field("asset", "asset-2");
     let row = inspector_row(&field, &options(&assets, &[]));
@@ -168,7 +168,7 @@ fn asset_row_shows_none_for_unset_reference() {
     let assets = vec![AssetEntry::new(
         "asset-1",
         "Hero",
-        "Texture",
+        "acacia.image.texture",
         "art/hero.png",
     )];
     let field = ref_field("asset", "");
@@ -185,7 +185,7 @@ fn asset_row_marks_dangling_reference() {
     let assets = vec![AssetEntry::new(
         "asset-1",
         "Hero",
-        "Texture",
+        "acacia.image.texture",
         "art/hero.png",
     )];
     let field = ref_field("asset", "ghost-id");
@@ -204,26 +204,35 @@ fn asset_row_marks_dangling_reference() {
 #[test]
 fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
     // Registry type names and path-inferred kinds both resolve to a glyph.
-    assert_eq!(asset_kind_icon("Data"), "circle-stack");
+    assert_eq!(asset_kind_icon("acacia.asset.data"), "circle-stack");
     assert_eq!(asset_kind_icon("acaciadata"), "circle-stack");
-    assert_eq!(asset_kind_icon("Texture"), "photo");
-    assert_eq!(asset_kind_icon("Sprite"), "photo");
+    assert_eq!(asset_kind_icon("acacia.image.texture"), "photo");
+    assert_eq!(asset_kind_icon("acacia.render2d.sprite"), "photo");
     assert_eq!(asset_kind_icon("Image"), "photo");
-    assert_eq!(asset_kind_icon("TextureAtlas"), "photo");
-    assert_eq!(asset_kind_icon("Mesh"), "cube");
-    assert_eq!(asset_kind_icon("Model"), "cube");
-    assert_eq!(asset_kind_icon("AudioClip"), "musical-note");
+    assert_eq!(asset_kind_icon("acacia.render2d.textureatlas"), "photo");
+    assert_eq!(asset_kind_icon("acacia.mesh.mesh"), "cube");
+    assert_eq!(asset_kind_icon("acacia.asset.model"), "cube");
+    assert_eq!(asset_kind_icon("acacia.audio.audioclip"), "musical-note");
     assert_eq!(asset_kind_icon("Audio"), "musical-note");
-    assert_eq!(asset_kind_icon("AnimationClip2D"), "film");
-    assert_eq!(asset_kind_icon("AnimationClip3D"), "film");
+    assert_eq!(
+        asset_kind_icon("acacia.animation2d.animationclip2d"),
+        "film"
+    );
+    assert_eq!(
+        asset_kind_icon("acacia.animation3d.animationclip3d"),
+        "film"
+    );
     assert_eq!(asset_kind_icon("Timeline"), "film");
-    assert_eq!(asset_kind_icon("VideoClip"), "video-camera");
+    assert_eq!(asset_kind_icon("acacia.video.videoclip"), "video-camera");
     assert_eq!(asset_kind_icon("Material"), "swatch");
-    assert_eq!(asset_kind_icon("Node"), "globe-alt");
-    assert_eq!(asset_kind_icon("Script"), "document-text");
-    assert_eq!(asset_kind_icon("Tileset"), "map");
-    assert_eq!(asset_kind_icon("TileData"), "map");
-    assert_eq!(asset_kind_icon("UIDocument"), "rectangle-group");
+    assert_eq!(asset_kind_icon("acacia.node.nodeasset"), "globe-alt");
+    assert_eq!(asset_kind_icon("acacia.asset.script"), "document-text");
+    assert_eq!(asset_kind_icon("acacia.tilemap.tileset"), "map");
+    assert_eq!(asset_kind_icon("acacia.tilemap.tiledata"), "map");
+    assert_eq!(
+        asset_kind_icon("acacia.uicore.uidocument"),
+        "rectangle-group"
+    );
 }
 
 #[test]
@@ -232,12 +241,12 @@ fn asset_kind_icon_falls_back_to_document_for_unmatched_kinds() {
     // without a fitting Heroicon all share the generic document glyph rather
     // than stretching a metaphor.
     for kind in [
-        "TextAsset",
-        "BinaryAsset",
+        "acacia.loader.text",
+        "acacia.loader.bytes",
         "Script Project",
         "Solution",
-        "CompiledAnimationGraph",
-        "MorphTargetData",
+        "acacia.animation3d.animationgraph",
+        "acacia.animation3d.morphtargetdata",
         "Node File",
         "Totally Unknown",
         "",
@@ -254,14 +263,19 @@ fn asset_kind_icon_falls_back_to_document_for_unmatched_kinds() {
 fn asset_row_carries_kind_icon_and_thumbnail_flag() {
     let thumbs = ThumbnailCache::default();
     // A non-image asset: no real preview, so the row shows its kind glyph.
-    let data = AssetEntry::new("d1", "Goblin", "Data", "data/goblin.acaciadata");
+    let data = AssetEntry::new(
+        "d1",
+        "Goblin",
+        "acacia.asset.data",
+        "data/goblin.acaciadata",
+    );
     let data_row = asset_row(&data, "", &thumbs, "/unused");
     assert_eq!(data_row.icon.as_str(), "circle-stack");
     assert!(!data_row.has_thumbnail);
 
     // An image asset: a decoded preview exists, so the row keeps the thumbnail
     // and the per-kind glyph is suppressed by `has_thumbnail`.
-    let texture = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+    let texture = AssetEntry::new("t1", "Hero", "acacia.image.texture", "art/hero.png");
     let texture_row = asset_row(&texture, "", &thumbs, "/unused");
     assert_eq!(texture_row.icon.as_str(), "photo");
     assert!(texture_row.has_thumbnail);
@@ -269,7 +283,7 @@ fn asset_row_carries_kind_icon_and_thumbnail_flag() {
     // A video clip: a decoded poster frame exists, so the tile must show it
     // rather than fall back to the kind glyph. (Regression guard: the flag
     // must track `is_video_asset`, not just `is_image_path`.)
-    let clip = AssetEntry::new("v1", "Intro", "VideoClip", "videos/intro.avi");
+    let clip = AssetEntry::new("v1", "Intro", "acacia.video.videoclip", "videos/intro.avi");
     let clip_row = asset_row(&clip, "", &thumbs, "/unused");
     assert!(
         clip_row.has_thumbnail,
@@ -291,11 +305,21 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     // kind: animation clips and timelines still read as `film`, video clips as
     // `video-camera` (kind precedence, finding: the data-bucket short-circuit
     // hid these behind the generic database glyph).
-    let clip2d = AssetEntry::new("a2", "idle", "AnimationClip2D", "sprites/idle.acaciadata")
-        .with_data_type_name("AnimationClip2D");
+    let clip2d = AssetEntry::new(
+        "a2",
+        "idle",
+        "acacia.animation2d.animationclip2d",
+        "sprites/idle.acaciadata",
+    )
+    .with_data_type_name("acacia.animation2d.animationclip2d");
     assert_eq!(asset_icon(&clip2d), "film");
-    let clip3d = AssetEntry::new("a3", "walk", "AnimationClip3D", "anim/walk.acaciadata")
-        .with_data_type_name("AnimationClip3D");
+    let clip3d = AssetEntry::new(
+        "a3",
+        "walk",
+        "acacia.animation3d.animationclip3d",
+        "anim/walk.acaciadata",
+    )
+    .with_data_type_name("acacia.animation3d.animationclip3d");
     assert_eq!(asset_icon(&clip3d), "film");
     let timeline = AssetEntry::new(
         "tl",
@@ -305,15 +329,20 @@ fn asset_icon_lets_a_concrete_kind_win_over_the_data_bucket() {
     )
     .with_data_type_name("Timeline");
     assert_eq!(asset_icon(&timeline), "film");
-    let video = AssetEntry::new("v1", "intro", "VideoClip", "videos/intro.avi")
-        .with_data_type_name("VideoClip");
+    let video = AssetEntry::new("v1", "intro", "acacia.video.videoclip", "videos/intro.avi")
+        .with_data_type_name("acacia.video.videoclip");
     assert_eq!(asset_icon(&video), "video-camera");
 
-    // A generic data asset (registry kind "Data") still reads as the data
+    // A generic data asset (registry kind "acacia.asset.data") still reads as the data
     // bucket, and a plain untyped kind keeps its own glyph.
-    let generic = AssetEntry::new("d2", "Goblin", "Data", "data/goblin.acaciadata");
+    let generic = AssetEntry::new(
+        "d2",
+        "Goblin",
+        "acacia.asset.data",
+        "data/goblin.acaciadata",
+    );
     assert_eq!(asset_icon(&generic), "circle-stack");
-    let untyped = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+    let untyped = AssetEntry::new("t1", "Hero", "acacia.image.texture", "art/hero.png");
     assert_eq!(asset_icon(&untyped), "photo");
 }
 
@@ -323,11 +352,14 @@ fn asset_data_type_label_collapses_self_typed_kind() {
         .with_data_type_name("WeaponStatsData");
     assert_eq!(asset_data_type_label(&self_typed), "WeaponStatsData (Data)");
 
-    let plain_kind = AssetEntry::new("d2", "axe", "Data", "data/axe.acaciadata")
+    let plain_kind = AssetEntry::new("d2", "axe", "acacia.asset.data", "data/axe.acaciadata")
         .with_data_type_name("WeaponStatsData");
-    assert_eq!(asset_data_type_label(&plain_kind), "WeaponStatsData (Data)");
+    assert_eq!(
+        asset_data_type_label(&plain_kind),
+        "WeaponStatsData (acacia.asset.data)"
+    );
 
-    let non_data = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+    let non_data = AssetEntry::new("t1", "Hero", "acacia.image.texture", "art/hero.png");
     assert_eq!(asset_data_type_label(&non_data), "");
 }
 
@@ -341,23 +373,31 @@ fn filtered_ids(assets: &[AssetEntry], asset_kind: &str) -> Vec<String> {
 
 #[test]
 fn texture_asset_ref_matches_texture_kind() {
-    // `AssetRef<TextureAsset>` metadata is emitted with catalog key "Texture".
+    // `AssetRef<TextureAsset>` metadata is emitted with catalog key "acacia.image.texture".
     let assets = vec![
-        AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
-        AssetEntry::new("mesh", "Crate", "Mesh", "art/crate.obj"),
+        AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
+        AssetEntry::new("mesh", "Crate", "acacia.mesh.mesh", "art/crate.obj"),
     ];
-    assert_eq!(filtered_ids(&assets, "Texture"), vec!["tex"]);
+    assert_eq!(filtered_ids(&assets, "acacia.image.texture"), vec!["tex"]);
 }
 
 #[test]
 fn node_asset_ref_matches_canonical_node_kind() {
-    // `AssetRef<NodeAsset>` metadata is emitted with catalog key "Node".
+    // `AssetRef<NodeAsset>` metadata is emitted with catalog key "acacia.node.nodeasset".
     let assets = vec![
         AssetEntry::new("old", "Level", "Node File", "worlds/level.acacia"),
-        AssetEntry::new("imported", "NodeAsset", "Node", "worlds/node_asset.acacia"),
-        AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+        AssetEntry::new(
+            "imported",
+            "NodeAsset",
+            "acacia.node.nodeasset",
+            "worlds/node_asset.acacia",
+        ),
+        AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
     ];
-    assert_eq!(filtered_ids(&assets, "Node"), vec!["imported"]);
+    assert_eq!(
+        filtered_ids(&assets, "acacia.node.nodeasset"),
+        vec!["imported"]
+    );
 }
 
 #[test]
@@ -376,13 +416,18 @@ fn concrete_data_type_ref_matches_its_own_type_name() {
 #[test]
 fn acacia_data_ref_matches_all_data_assets() {
     // `AssetRef<AcaciaData>` is the base data reference: it accepts BOTH a
-    // path-inferred "Data" asset and a concrete typed one (data_type_name set),
+    // path-inferred "acacia.asset.data" asset and a concrete typed one (data_type_name set),
     // but not a non-data asset.
     let assets = vec![
-        AssetEntry::new("plain", "Levels", "Data", "data/levels.acaciadata"),
+        AssetEntry::new(
+            "plain",
+            "Levels",
+            "acacia.asset.data",
+            "data/levels.acaciadata",
+        ),
         AssetEntry::new("typed", "Axe", "WeaponStatsData", "data/axe.acaciadata")
             .with_data_type_name("WeaponStatsData"),
-        AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+        AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
     ];
     assert_eq!(filtered_ids(&assets, "AcaciaData"), vec!["plain", "typed"]);
 }
@@ -395,17 +440,22 @@ fn material_asset_ref_matches_material_variants() {
         AssetEntry::new(
             "unlit",
             "Flat",
-            "acacia.material.unlit",
+            "acacia.material.unlitmaterial",
             "materials/flat.acaciadata",
         ),
         AssetEntry::new(
             "pbr",
             "Rock",
-            "acacia.material.pbr",
+            "acacia.material.pbrmaterial",
             "materials/rock.acaciadata",
         ),
-        AssetEntry::new("data", "Stats", "Data", "data/stats.acaciadata"),
-        AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+        AssetEntry::new(
+            "data",
+            "Stats",
+            "acacia.asset.data",
+            "data/stats.acaciadata",
+        ),
+        AssetEntry::new("tex", "Hero", "acacia.image.texture", "art/hero.png"),
     ];
     assert_eq!(filtered_ids(&assets, "Material"), vec!["unlit", "pbr"]);
 }

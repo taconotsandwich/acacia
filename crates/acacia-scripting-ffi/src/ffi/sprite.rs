@@ -10,7 +10,7 @@ use acacia_render2d::sprite_asset::{Sprite, TextureAtlas};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-use crate::ffi::asset::loaded_asset;
+use acacia_scripting_core::assets::loaded_asset;
 
 unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     if out_len < 0 {

@@ -76,7 +76,12 @@ pub(super) fn renderable_thumbnail_targets(assets: &[AssetEntry]) -> Vec<Thumbna
     assets
         .iter()
         .filter(|asset| !asset.path.contains('#'))
-        .filter(|asset| matches!(asset.kind.as_str(), "Mesh" | "Model"))
+        .filter(|asset| {
+            matches!(
+                asset.kind.as_str(),
+                "acacia.mesh.mesh" | "acacia.asset.model"
+            )
+        })
         .filter_map(|asset| {
             let sibling = format!("{}#node.acacia", asset.path);
             assets

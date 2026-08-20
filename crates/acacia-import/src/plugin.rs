@@ -96,7 +96,7 @@ mod tests {
     #[cfg(feature = "import-worker-fixtures")]
     use acacia_ecs::{Phase, Resource, World};
     #[cfg(feature = "import-worker-fixtures")]
-    use acacia_loader::{AssetEvent, AssetServer, TextAsset};
+    use acacia_loader::{AssetEvent, AssetServer, Text};
 
     #[cfg(feature = "import-worker-fixtures")]
     use crate::{HostPluginRole, ProjectImportService};
@@ -222,7 +222,7 @@ mod tests {
         let asset_dir = canonical_temp_dir("e2e");
 
         // A `.txt` source is copied verbatim by `CopyImporter` and
-        // typed `TextAsset`, which `AssetLoaderPlugin` already knows how to load
+        // typed `Text`, which `AssetLoaderPlugin` already knows how to load
         // and reload. This exercises the real import -> store -> load -> reload
         // path with no bespoke test importer or loader.
         let source = asset_dir.join("doc.txt");
@@ -247,7 +247,7 @@ mod tests {
             .world
             .get_resource::<AssetServer>()
             .expect("asset server")
-            .load_from_bytes::<TextAsset>(id, &initial_bytes);
+            .load_from_bytes::<Text>(id, &initial_bytes);
         assert_eq!(handle.get().unwrap().text, "one");
 
         app.add_resource(service);

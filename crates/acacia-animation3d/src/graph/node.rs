@@ -125,7 +125,7 @@ pub enum GraphNode {
 }
 
 // ---------------------------------------------------------------------------
-// CompiledAnimationGraph
+// AnimationGraph
 // ---------------------------------------------------------------------------
 
 /// A fully compiled animation graph ready for evaluation.
@@ -134,7 +134,7 @@ pub enum GraphNode {
 /// flat array of [`GraphNode`]s in evaluation order, a shared
 /// [`ParameterLayout`], and bookkeeping metadata.
 #[derive(Debug, Clone)]
-pub struct CompiledAnimationGraph {
+pub struct AnimationGraph {
     pub nodes: Vec<GraphNode>,
     pub parameter_layout: ParameterLayout,
     pub clip_references: Vec<AssetId>,
@@ -143,8 +143,10 @@ pub struct CompiledAnimationGraph {
     pub state_metadata: Vec<StateDebugInfo>,
 }
 
-impl acacia_core::Resource for CompiledAnimationGraph {}
-impl acacia_core::Asset for CompiledAnimationGraph {}
+impl acacia_core::Resource for AnimationGraph {}
+impl acacia_core::Asset for AnimationGraph {
+    const TYPE_NAME: &'static str = "acacia.animation3d.animationgraph";
+}
 
 // ---------------------------------------------------------------------------
 // StateDebugInfo
@@ -258,7 +260,9 @@ pub struct MirrorMapping {
 }
 
 impl acacia_core::Resource for MirrorMapping {}
-impl acacia_core::Asset for MirrorMapping {}
+impl acacia_core::Asset for MirrorMapping {
+    const TYPE_NAME: &'static str = "acacia.animation3d.mirrormapping";
+}
 
 pub struct MirrorMappingLoader;
 
@@ -450,7 +454,7 @@ mod tests {
 
     #[test]
     fn test_compiled_graph_default() {
-        let graph = CompiledAnimationGraph {
+        let graph = AnimationGraph {
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),

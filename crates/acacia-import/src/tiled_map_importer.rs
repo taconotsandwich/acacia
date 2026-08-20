@@ -384,7 +384,7 @@ impl Importer for TiledMapImporter {
         let primary = ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
-            type_name: "Node".to_string(),
+            type_name: <acacia_node::NodeAsset as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path: node_output_path.to_string_lossy().into_owned(),
             dependencies: Vec::new(),
         };

@@ -59,7 +59,7 @@ impl Importer for NodeImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "Node",
+            <acacia_node::NodeAsset as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -108,7 +108,7 @@ mod tests {
         };
         let output = &result.outputs[0];
 
-        assert_eq!(output.type_name, "Node");
+        assert_eq!(output.type_name, "acacia.node.nodeasset");
         let cached = fs::read(&output.output_path).expect("read cache");
         let packed = acacia_node::binary::read_binary(&cached).expect("read packed node");
         assert_eq!(packed.header.id, uuid::Uuid::nil());

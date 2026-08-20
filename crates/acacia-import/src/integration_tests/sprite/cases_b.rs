@@ -126,7 +126,7 @@ path = "ui/*.png"
     let atlas_path = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TextureAtlas")
+        .find(|o| o.type_name == "acacia.render2d.textureatlas")
         .expect("atlas output")
         .output_path
         .clone();
@@ -170,7 +170,7 @@ fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     fs::write(
         &anim_path,
         r#"
-type = "AnimationClip2D"
+type = "acacia.animation2d.animationclip2d"
 schema = "acacia.animation_clip_2d"
 repeat_count = 0
 direction = "forward"
@@ -260,7 +260,7 @@ fn animation_clip3d_acaciadata_bakes_curve_tracks() {
     fs::write(
         asset_dir.join("anims/move.acaciadata"),
         r#"
-type = "AnimationClip3D"
+type = "acacia.animation3d.animationclip3d"
 schema = "acacia.animation_clip_3d.v1"
 duration = 1.0
 sample_rate = 30.0

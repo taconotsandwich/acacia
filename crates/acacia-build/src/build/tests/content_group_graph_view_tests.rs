@@ -72,7 +72,7 @@ schema = 2
 id = "{assigned_runtime}"
 path = "assets/textures/assigned.png"
 key = "project://assets/textures/assigned.png"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 
 [assets.importer]
 importer_id = "image"
@@ -83,7 +83,7 @@ importer_id = "image"
 id = "{assigned_view}"
 path = "assets/ui/graph/assigned.html"
 key = "project://assets/ui/graph/assigned.html"
-type_name = "UIDocument"
+type_name = "acacia.uicore.uidocument"
 labels = ["graph-view:acacia.test.node.assigned"]
 
 [assets.importer]
@@ -95,13 +95,13 @@ importer_id = "ui-document"
 id = "{assigned_css}"
 path = "assets/ui/graph/assigned.css"
 key = "project://assets/ui/graph/assigned.css"
-type_name = "TextAsset"
+type_name = "acacia.loader.text"
 
 [[assets]]
 id = "{default_runtime}"
 path = "assets/textures/default.png"
 key = "project://assets/textures/default.png"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 
 [assets.importer]
 importer_id = "image"
@@ -112,7 +112,7 @@ importer_id = "image"
 id = "{default_view}"
 path = "assets/ui/graph/default.html"
 key = "project://assets/ui/graph/default.html"
-type_name = "UIDocument"
+type_name = "acacia.uicore.uidocument"
 labels = ["graph-view:acacia.test.node.default"]
 
 [assets.importer]
@@ -124,7 +124,7 @@ importer_id = "ui-document"
 id = "{default_css}"
 path = "assets/ui/graph/default.css"
 key = "project://assets/ui/graph/default.css"
-type_name = "TextAsset"
+type_name = "acacia.loader.text"
 "#,
         ),
     );
@@ -183,7 +183,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "UIDocument"
+type_name = "acacia.uicore.uidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]
@@ -195,13 +195,13 @@ importer_id = "ui-document"
 id = "{recorded_css_id}"
 path = "assets/ui/recorded.css"
 key = "project://assets/ui/recorded.css"
-type_name = "TextAsset"
+type_name = "acacia.loader.text"
 
 [[assets]]
 id = "{source_css_id}"
 path = "assets/ui/source.css"
 key = "project://assets/ui/source.css"
-type_name = "TextAsset"
+type_name = "acacia.loader.text"
 "#,
     ))
     .unwrap();
@@ -239,7 +239,7 @@ schema = 2
 id = "{view_id}"
 path = "assets/ui/view.html"
 key = "project://assets/ui/view.html"
-type_name = "UIDocument"
+type_name = "acacia.uicore.uidocument"
 labels = ["graph-view:acacia.test"]
 
 [assets.importer]

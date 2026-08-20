@@ -213,7 +213,7 @@ impl Importer for AudioImporter {
         fs::write(&output_path, &data)?;
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "AudioClip",
+            <acacia_audio::AudioClip as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -412,7 +412,7 @@ mod tests {
         );
         let result = AudioImporter.execute(&ctx).expect("uppercase WAV imports");
 
-        assert_eq!(result.outputs[0].type_name, "AudioClip");
+        assert_eq!(result.outputs[0].type_name, "acacia.audio.audioclip");
         fs::remove_dir_all(source_dir).ok();
         fs::remove_dir_all(cache_dir).ok();
     }

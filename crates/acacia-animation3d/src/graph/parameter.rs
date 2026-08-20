@@ -17,7 +17,9 @@ pub struct ParameterLayout {
 }
 
 impl acacia_core::Resource for ParameterLayout {}
-impl acacia_core::Asset for ParameterLayout {}
+impl acacia_core::Asset for ParameterLayout {
+    const TYPE_NAME: &'static str = "acacia.animation3d.parameterlayout";
+}
 
 impl ParameterLayout {
     pub fn float_index(&self, name: &str) -> Option<u16> {

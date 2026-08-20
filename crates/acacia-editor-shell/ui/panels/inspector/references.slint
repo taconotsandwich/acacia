@@ -230,7 +230,7 @@ export component ObjectReferenceField inherits Rectangle {
     // "asset" or "node": picked up as the bridge `reference-kind` on open so the
     // sink fills `reference-options` from the right source list.
     in property <string> editor-kind;
-    // The expected asset descriptor key (e.g. "Texture") for an "asset" field;
+    // The expected asset descriptor key (e.g. "acacia.image.texture") for an "asset" field;
     // written to the bridge on open so the picker lists only that kind. Empty for
     // node fields and for bare/material asset fields (which list every asset).
     in property <string> expected-asset-kind;

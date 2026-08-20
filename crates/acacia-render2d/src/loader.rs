@@ -10,7 +10,7 @@
 //! in `acacia-animation2d`.
 
 use acacia_core::AssetId;
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
@@ -24,15 +24,15 @@ fn parse_atlas_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<TextureAtlas
     Handle::<TextureAtlas>::new(id)
 }
 
-fn parse_image_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Image> {
+fn parse_image_handle(id: AssetId, ctx: &mut LoadContext) -> Handle<Texture> {
     ctx.add_dependency(id);
-    Handle::<Image>::new(id)
+    Handle::<Texture>::new(id)
 }
 
 fn parse_optional_image_handle(
     id: Option<AssetId>,
     ctx: &mut LoadContext,
-) -> Option<Handle<Image>> {
+) -> Option<Handle<Texture>> {
     id.map(|id| parse_image_handle(id, ctx))
 }
 

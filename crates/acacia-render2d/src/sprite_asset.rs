@@ -18,7 +18,7 @@ use acacia_core::{Asset, AssetId, Resource};
 #[cfg(feature = "render")]
 use acacia_gpu::TextureHandle;
 #[cfg(feature = "render")]
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use glam::{Vec2, Vec4};
 use serde::{Deserialize, Serialize};
@@ -125,7 +125,7 @@ pub struct Sprite {
     pub physics_shape: Option<Vec<Vec<Vec2>>>,
     /// Optional companion normal map for `acacia-light2d` lighting.
     #[cfg(feature = "render")]
-    pub normal_map: Option<Handle<Image>>,
+    pub normal_map: Option<Handle<Texture>>,
     pub color_space: ColorSpace,
     pub premultiplied: bool,
     pub filter: SpriteFilter,
@@ -163,7 +163,9 @@ impl Sprite {
 }
 
 impl Resource for Sprite {}
-impl Asset for Sprite {}
+impl Asset for Sprite {
+    const TYPE_NAME: &'static str = "acacia.render2d.sprite";
+}
 
 /// CPU-side polygon mesh used when a sprite is sliced into a triangulated
 /// polygon (`mode = "polygon"` in the importer).
@@ -190,7 +192,7 @@ pub struct TextureAtlas {
     /// is constructed directly (e.g., renderer tests that upload to GPU
     /// without going through the asset system).
     #[cfg(feature = "render")]
-    pub texture: Option<Handle<Image>>,
+    pub texture: Option<Handle<Texture>>,
     /// GPU texture handle. `None` until the GPU upload has completed;
     /// rendering checks this each frame. Omitted from data-only builds.
     #[cfg(feature = "render")]
@@ -222,7 +224,9 @@ impl TextureAtlas {
 }
 
 impl Resource for TextureAtlas {}
-impl Asset for TextureAtlas {}
+impl Asset for TextureAtlas {
+    const TYPE_NAME: &'static str = "acacia.render2d.textureatlas";
+}
 
 /// Per-sprite metadata stored on an atlas. Used by the importer to record
 /// where each sprite lives within the packed texture.

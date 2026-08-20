@@ -1,5 +1,5 @@
 use acacia_core::AssetId;
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
@@ -285,7 +285,7 @@ fn parse_alpha_mode(s: &str) -> Result<AlphaMode, AssetError> {
 fn parse_texture_handle(
     value: Option<&str>,
     ctx: &mut LoadContext,
-) -> Result<Option<Handle<Image>>, AssetError> {
+) -> Result<Option<Handle<Texture>>, AssetError> {
     let id = parse_texture_asset_id(value)?;
     Ok(texture_handle_from_id(id, ctx))
 }
@@ -300,10 +300,10 @@ fn parse_texture_asset_id(value: Option<&str>) -> Result<Option<AssetId>, AssetE
         .map_err(|e: acacia_core::AssetIdParseError| AssetError::Deserialize(e.to_string()))
 }
 
-fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Image>> {
+fn texture_handle_from_id(id: Option<AssetId>, ctx: &mut LoadContext) -> Option<Handle<Texture>> {
     id.map(|id| {
         ctx.add_dependency(id);
-        Handle::<Image>::new(id)
+        Handle::<Texture>::new(id)
     })
 }
 
@@ -322,7 +322,7 @@ fn distinct_specular_texture_ids(
     factor.zip(color).filter(|(factor, color)| factor != color)
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.unlit"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.unlitmaterial"`
 /// into [`UnlitMaterial`].
 pub struct MaterialLoader;
 
@@ -356,7 +356,7 @@ impl AssetLoader for MaterialLoader {
     }
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.pbr"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.pbrmaterial"`
 /// into [`PbrMaterial`].
 pub struct PbrMaterialLoader;
 
@@ -574,7 +574,7 @@ impl AssetLoader for PbrMaterialLoader {
     }
 }
 
-/// Loads `.acaciadata` files with header `type = "acacia.material.stylized"`
+/// Loads `.acaciadata` files with header `type = "acacia.material.stylizedmaterial"`
 /// into [`StylizedMaterial`].
 pub struct StylizedMaterialLoader;
 

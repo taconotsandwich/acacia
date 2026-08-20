@@ -211,7 +211,7 @@ fn ui_document_preview_world_wraps_asset_in_explicit_screen_overlay_canvas() {
     let asset = AssetEntry::new(
         "e7ac48ca-a834-4c11-90e1-73cb2af7bc94",
         "HUD",
-        "UIDocument",
+        "acacia.uicore.uidocument",
         "ui/hud.html",
     );
     let world = ui_document_preview_world(&asset, UiDocumentPreviewMode::Overlay)
@@ -280,7 +280,7 @@ fn ui_document_preview_world_builds_camera_and_world_modes_with_required_refs() 
     let asset = AssetEntry::new(
         "e7ac48ca-a834-4c11-90e1-73cb2af7bc94",
         "HUD",
-        "UIDocument",
+        "acacia.uicore.uidocument",
         "ui/hud.html",
     );
 

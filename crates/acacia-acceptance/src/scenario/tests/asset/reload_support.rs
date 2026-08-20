@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use acacia_core::{Asset, AssetId, Resource};
-use acacia_loader::{AssetError, AssetLoader, LoadContext, TextAsset, TomlCatalog};
+use acacia_loader::{AssetError, AssetLoader, LoadContext, Text, TomlCatalog};
 
 use crate::{ClockControl, RandomnessControl, ScenarioAdapter};
 
@@ -58,7 +58,9 @@ pub(super) struct PrefixLoader {
 pub(super) struct IncompatibleAsset;
 
 impl Resource for IncompatibleAsset {}
-impl Asset for IncompatibleAsset {}
+impl Asset for IncompatibleAsset {
+    const TYPE_NAME: &'static str = "IncompatibleAsset";
+}
 
 pub(super) struct IncompatibleLoader;
 
@@ -101,15 +103,15 @@ impl PrefixLoader {
 }
 
 impl AssetLoader for PrefixLoader {
-    type Asset = TextAsset;
+    type Asset = Text;
 
-    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<TextAsset, AssetError> {
+    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Text, AssetError> {
         if self.reject && bytes == b"reject" {
             return Err(AssetError::Deserialize(REVIEWED_REJECTION.to_owned()));
         }
         let content = std::str::from_utf8(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        Ok(TextAsset {
+        Ok(Text {
             text: format!("{}:{content}", self.prefix),
         })
     }

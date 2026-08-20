@@ -126,7 +126,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
 
         // Resolve the sprite handle through the `AssetServer` when present so
         // the asset (and its transitive dependencies — `TextureAtlas` and
-        // `Image`) start loading. Falling back to a raw `Handle::new` when no
+        // `Texture`) start loading. Falling back to a raw `Handle::new` when no
         // server is wired preserves the existing test fixtures that
         // hand-populate handles via `set_loaded`.
         let sprite = if sprite_id != AssetId::NIL {

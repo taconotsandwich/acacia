@@ -411,7 +411,7 @@ fn paste_hole_mask_short_snapshot_is_noop() {
 #[test]
 fn tile_sample_data_borrows_tile_buffers() {
     use crate::data::HeightmapFormat;
-    let tile = crate::data::TerrainTileData {
+    let tile = crate::data::TileData {
         coord: UVec2::ZERO,
         heightmap: vec![0xFFu8; 17 * 17 * 2],
         heightmap_mips: Vec::new(),

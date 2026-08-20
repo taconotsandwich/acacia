@@ -11,7 +11,7 @@
 //!   resolves the tile's catalog key via
 //!   [`TerrainData::tile_asset_key`] and calls
 //!   [`AssetServer::load_key`] to obtain a real
-//!   [`Handle<TerrainTileData>`] that the asset runtime will resolve
+//!   [`Handle<TileData>`] that the asset runtime will resolve
 //!   asynchronously. Without an asset-managed path, the system issues
 //!   a synthetic [`Handle::new`] for the explicit programmatic terrain
 //!   contract; embeddings and tests can `set_loaded` directly.
@@ -78,7 +78,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TileState};
-use crate::data::{HeightmapFormat, TerrainData, TerrainTileData};
+use crate::data::{HeightmapFormat, TerrainData, TileData};
 
 /// Deferred-release queue for GPU texture-array slots freed by tile
 /// eviction. See the module docs' "GPU slot release is deferred, not
@@ -512,7 +512,7 @@ fn enforce_memory_budget(
         None => return,
     };
 
-    // Per-tile residency estimate. Without a loaded `TerrainTileData`
+    // Per-tile residency estimate. Without a loaded `TileData`
     // we can't read the exact splatmap count, so we use a conservative
     // estimate derived from the parent `TerrainData` once it's
     // available; otherwise we fall back to a 1-splatmap default

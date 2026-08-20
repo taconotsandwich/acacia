@@ -11,7 +11,7 @@ use acacia_rhi::{
     ArtifactFormatId, BackendId, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
 };
 use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi, WgpuOverrideMap};
-use acacia_shader::{ComposedVariant, ShaderAsset, ShaderLibrary};
+use acacia_shader::{ComposedVariant, Shader, ShaderLibrary};
 use sha2::{Digest, Sha256};
 
 use crate::{compose_project_shader, CrateRegistry, ProjectShaderSource, ENGINE_SHADER_REGISTRIES};
@@ -70,7 +70,7 @@ impl std::error::Error for ShaderLibraryBuildError {}
 #[derive(Debug, Clone)]
 pub struct BuiltProjectShader {
     pub library_key: String,
-    pub asset: Option<ShaderAsset>,
+    pub asset: Option<Shader>,
 }
 
 pub fn build_engine_shader_library(
@@ -488,7 +488,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         assert!(!encoded
             .windows(b"@compute".len())
             .any(|window| window == b"@compute"));
-        assert_eq!(ShaderAsset::decode(&encoded).unwrap(), *asset);
+        assert_eq!(Shader::decode(&encoded).unwrap(), *asset);
     }
 
     #[test]

@@ -123,27 +123,27 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         (
             skeleton_id,
             acacia_animation3d::asset_codec::encode(&skeleton).unwrap(),
-            "Skeleton",
+            "acacia.animation3d.skeleton",
         ),
         (
             skin_id,
             acacia_animation3d::asset_codec::encode(&skin).unwrap(),
-            "Skin",
+            "acacia.animation3d.skin",
         ),
         (
             morph_id,
             acacia_animation3d::asset_codec::encode(&morph).unwrap(),
-            "MorphTargetData",
+            "acacia.animation3d.morphtargetdata",
         ),
         (
             clip_id,
             acacia_animation3d::asset_codec::encode(&clip).unwrap(),
-            "AnimationClip3D",
+            "acacia.animation3d.animationclip3d",
         ),
         (
             graph_id,
             encode_clip_graph_descriptor(skeleton_id, clip_id),
-            "AnimationGraph",
+            "acacia.animation3d.animationgraph",
         ),
     ] {
         write_manifest_output(
@@ -198,7 +198,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
     );
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/animated.glb\"\nkey = \"project://assets/animated.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment_path}\"\nkey = \"project://{fragment_path}\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/animated.glb\"\nkey = \"project://assets/animated.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment_path}\"\nkey = \"project://{fragment_path}\"\ntype_name = \"acacia.node.nodeasset\"\n"
         ))
         .unwrap();
     write.commit().unwrap();
@@ -287,7 +287,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         skeleton_id,
         skeleton_id,
         None,
-        "Skeleton",
+        "acacia.animation3d.skeleton",
         &acacia_animation3d::asset_codec::encode(&replacement).unwrap(),
     );
     write_manifest_output(
@@ -296,7 +296,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         clip_id,
         clip_id,
         None,
-        "AnimationClip3D",
+        "acacia.animation3d.animationclip3d",
         &acacia_animation3d::asset_codec::encode(&replacement_clip).unwrap(),
     );
     renderer

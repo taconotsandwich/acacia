@@ -321,7 +321,7 @@ impl GraphViewElementRef<'_> {
 /// The sole construction path is the validated payload loader; authoring and
 /// encoding live in the build-only `acacia-graph-view-build` crate.
 #[derive(Debug, Clone)]
-pub struct GraphViewAsset {
+pub struct GraphView {
     pub(crate) graph_id: GraphViewGraphId,
     pub(crate) domain: GraphViewDescriptor,
     pub(crate) domain_version: u32,
@@ -334,10 +334,12 @@ pub struct GraphViewAsset {
     pub(crate) element_ids: HashSet<GraphViewElementId>,
 }
 
-impl Resource for GraphViewAsset {}
-impl Asset for GraphViewAsset {}
+impl Resource for GraphView {}
+impl Asset for GraphView {
+    const TYPE_NAME: &'static str = "acacia.graphview.graphview";
+}
 
-impl GraphViewAsset {
+impl GraphView {
     pub const fn graph_id(&self) -> GraphViewGraphId {
         self.graph_id
     }

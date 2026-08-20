@@ -13,7 +13,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"Node\"\n"
+        "schema = 2\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();
@@ -64,14 +64,14 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
                 ManifestOutput {
                     asset_id: source_id,
                     subasset: None,
-                    type_name: "Model".to_string(),
+                    type_name: "acacia.asset.model".to_string(),
                     object_sha256: primary_object_sha256,
                     dependencies: Vec::new(),
                 },
                 ManifestOutput {
                     asset_id: subasset_id,
                     subasset: Some("node.acacia".to_string()),
-                    type_name: "Node".to_string(),
+                    type_name: "acacia.node.nodeasset".to_string(),
                     object_sha256: subasset_object_sha256,
                     dependencies: Vec::new(),
                 },

@@ -19,7 +19,7 @@ use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_loader::handle::{Handle, UntypedHandle};
-use acacia_scripting_core::ffi::asset_registry::alloc_asset_handle;
+use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::script_commands::{
     clear_world_commands, end_script_overlay, exit_deferred, take_commands,
 };

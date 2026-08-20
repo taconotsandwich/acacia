@@ -29,7 +29,7 @@ pub(super) fn analyze(
     let analysis = ImportAnalysis::new(format!("{ACACIADATA_IMPORTER_ALGORITHM}|{selected}"))?;
     match type_name.as_str() {
         #[cfg(feature = "acacia-animation2d")]
-        "AnimationClip2D" if importer.animation2d_enabled => {
+        "acacia.animation2d.animationclip2d" if importer.animation2d_enabled => {
             let text = fs::read_to_string(source)?;
             let document: AnimationClip2DDocument = toml::from_str(&text).map_err(|error| {
                 AssetRegistryError::Import(format!(
@@ -43,7 +43,7 @@ pub(super) fn analyze(
             )?;
         }
         #[cfg(feature = "acacia-animation3d")]
-        "AnimationClip3D" if importer.animation3d_enabled => {
+        "acacia.animation3d.animationclip3d" if importer.animation3d_enabled => {
             let text = fs::read_to_string(source)?;
             let document: AnimationClip3DDocument = toml::from_str(&text).map_err(|error| {
                 AssetRegistryError::Import(format!(

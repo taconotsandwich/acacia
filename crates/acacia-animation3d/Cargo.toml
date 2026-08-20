@@ -17,7 +17,6 @@ editor = []
 runtime = [
     "dep:acacia-api-desc",
     "dep:acacia-app",
-    "dep:acacia-core",
     "dep:acacia-derive",
     "dep:acacia-ecs",
     "acacia-ecs/dimension-3d",
@@ -37,7 +36,7 @@ physics = ["dep:acacia-physics3d"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-api-desc = { path = "../acacia-api-desc", optional = true }
-acacia-core = { path = "../acacia-core", optional = true }
+acacia-core = { path = "../acacia-core" }
 acacia-derive = { path = "../acacia-derive", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }

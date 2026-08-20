@@ -224,7 +224,9 @@ pub struct AnimationClip3D {
 }
 
 impl acacia_core::Resource for AnimationClip3D {}
-impl acacia_core::Asset for AnimationClip3D {}
+impl acacia_core::Asset for AnimationClip3D {
+    const TYPE_NAME: &'static str = "acacia.animation3d.animationclip3d";
+}
 
 pub struct AnimationClipLoader3D;
 

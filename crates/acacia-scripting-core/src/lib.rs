@@ -1,3 +1,5 @@
+#[cfg(feature = "assets")]
+pub mod assets;
 pub mod authored_fields;
 
 pub const DOTNET_HOSTFXR_MARKER_FILE: &str = ".acacia-hostfxr-path";
@@ -21,6 +23,7 @@ pub mod field_map;
 pub mod field_tlv;
 #[cfg(feature = "managed")]
 pub mod generated;
+pub mod handle_ids;
 #[cfg(feature = "managed")]
 pub mod host_marker;
 #[cfg(feature = "managed")]

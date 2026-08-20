@@ -1,9 +1,9 @@
 use std::fmt::Write;
 
 use acacia_graph_view::{
-    GraphViewAsset, GraphViewDiagnosticSeverity, GraphViewEdge, GraphViewElementId,
-    GraphViewEndpoint, GraphViewExecutionStatus, GraphViewNode, GraphViewPortDirection,
-    GraphViewState, GraphViewTelemetry,
+    GraphView, GraphViewDiagnosticSeverity, GraphViewEdge, GraphViewElementId, GraphViewEndpoint,
+    GraphViewExecutionStatus, GraphViewNode, GraphViewPortDirection, GraphViewState,
+    GraphViewTelemetry,
 };
 use acacia_ui::{parse_ui_document, UIDocument};
 
@@ -32,7 +32,7 @@ impl GraphViewUiProjection {
 /// All asset strings are escaped. The stylesheet and element vocabulary are
 /// fixed in this crate; runtime code cannot provide templates or executable
 /// content.
-pub fn project_graph_view(asset: &GraphViewAsset, state: &GraphViewState) -> GraphViewUiProjection {
+pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphViewUiProjection {
     let mut markup =
         String::with_capacity(12_000 + asset.nodes().len() * 1_500 + asset.edges().len() * 700);
     markup.push_str("<!doctype html><html><head><style>");
@@ -209,12 +209,7 @@ fn push_node(markup: &mut String, state: &GraphViewState, node: &GraphViewNode) 
     markup.push_str("</article>");
 }
 
-fn push_edge(
-    markup: &mut String,
-    asset: &GraphViewAsset,
-    state: &GraphViewState,
-    edge: &GraphViewEdge,
-) {
+fn push_edge(markup: &mut String, asset: &GraphView, state: &GraphViewState, edge: &GraphViewEdge) {
     let Some(from) = endpoint_anchor(asset, edge.from(), true, state) else {
         return;
     };
@@ -301,7 +296,7 @@ fn push_vertical_segment(
 }
 
 fn endpoint_anchor(
-    asset: &GraphViewAsset,
+    asset: &GraphView,
     endpoint: GraphViewEndpoint,
     is_from: bool,
     state: &GraphViewState,

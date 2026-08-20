@@ -70,7 +70,7 @@ fn import_plan_orders_referenced_image_before_acaciadata() {
     let texture_path = texture_dir.join("sheet.png");
     fs::write(
         &animation_path,
-        br#"type = "AnimationClip2D"
+        br#"type = "acacia.animation2d.animationclip2d"
 schema = "acacia.animation_clip_2d"
 repeat_count = 0
 direction = "forward"
@@ -213,7 +213,7 @@ fn import_file_records_typed_subasset_outputs() {
         .lookup_by_path("assets/hero.multi")
         .expect("primary registry entry");
     assert_eq!(primary_entry.id(), primary_id);
-    assert_eq!(primary_entry.type_name(), "Mesh");
+    assert_eq!(primary_entry.type_name(), "acacia.mesh.mesh");
 
     let material_entry = pipeline
         .registry()
@@ -254,7 +254,7 @@ fn skipped_import_preserves_importer_output_type() {
             .registry()
             .lookup_by_path("assets/hero.multi")
             .map(|entry| entry.type_name()),
-        Some("Mesh")
+        Some("acacia.mesh.mesh")
     );
 
     pipeline.import_all().expect("unchanged import");
@@ -263,7 +263,7 @@ fn skipped_import_preserves_importer_output_type() {
             .registry()
             .lookup_by_path("assets/hero.multi")
             .map(|entry| entry.type_name()),
-        Some("Mesh")
+        Some("acacia.mesh.mesh")
     );
 
     fs::remove_dir_all(&asset_dir).ok();
@@ -349,7 +349,7 @@ schema = 2
 id = "{source_id}"
 path = "assets/hero.multi"
 key = "project://assets/hero.multi"
-type_name = "Mesh"
+type_name = "acacia.mesh.mesh"
 labels = []
 
 [assets.importer]

@@ -207,7 +207,7 @@ pub(super) fn emit_tilemaps(
             outputs.push(ImportOutput {
                 asset_id,
                 subasset: Some(fragment),
-                type_name: "TileData".to_string(),
+                type_name: <TileData as acacia_core::Asset>::TYPE_NAME.to_string(),
                 output_path: path,
                 dependencies: Vec::new(),
             });
@@ -347,7 +347,7 @@ pub(super) fn emit_tilesets(
         outputs.push(ImportOutput {
             asset_id: texture_id,
             subasset: Some(texture_fragment),
-            type_name: "Texture".to_string(),
+            type_name: "acacia.image.texture".to_string(),
             output_path: texture_path,
             dependencies: Vec::new(),
         });
@@ -431,7 +431,7 @@ pub(super) fn emit_tilesets(
         outputs.push(ImportOutput {
             asset_id,
             subasset: Some(fragment),
-            type_name: "Tileset".to_string(),
+            type_name: <acacia_tilemap::Tileset as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path: path,
             dependencies: vec![stored.atlas],
         });

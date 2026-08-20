@@ -10,7 +10,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
@@ -26,10 +26,10 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     state.set_assets(vec![AssetEntry::new(
         "idle-clip",
         "idle.acaciadata",
-        "AnimationClip2D",
+        "acacia.animation2d.animationclip2d",
         "assets/sprites/idle.acaciadata",
     )
-    .with_data_type_name("AnimationClip2D")]);
+    .with_data_type_name("acacia.animation2d.animationclip2d")]);
     state.select_asset("idle-clip");
 
     let view = selected_animation_view(&state).expect("animation clip view");
@@ -41,7 +41,7 @@ fn selected_animation_view_opens_animation_clip2d_frames() {
     assert_eq!(view.repeat_count, "0");
     assert!(view.loop_mode.is_empty());
     assert_eq!(view.direction, "forward");
-    assert_eq!(view.clip_kind, "AnimationClip2D");
+    assert_eq!(view.clip_kind, "acacia.animation2d.animationclip2d");
     assert_eq!(view.lanes.len(), 1);
     assert_eq!(view.lanes[0].group, "SpriteRenderer");
     assert_eq!(view.lanes[0].name, "Sprite");
@@ -68,7 +68,7 @@ fn animation_clip2d_sample_rate_edit_rewrites_all_frame_durations() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
@@ -141,7 +141,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip3D\"\n\
+        "type = \"acacia.animation3d.animationclip3d\"\n\
          schema = \"acacia.animation_clip_3d.v1\"\n\
          duration = 1.0\n\
          sample_rate = 24.0\n\
@@ -203,7 +203,7 @@ fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
@@ -248,7 +248,7 @@ fn animation_clip2d_timing_edits_reject_invalid_values() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
@@ -298,7 +298,7 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"goblin_idle_down\"\n\
          repeat_count = 0\n\
@@ -314,10 +314,10 @@ fn selected_animation_view_opens_animator2d_bound_clip_from_node_selection() {
     state.set_assets(vec![AssetEntry::new(
         "idle-clip",
         "goblin__idle_down.acaciadata",
-        "AnimationClip2D",
+        "acacia.animation2d.animationclip2d",
         "assets/sprites/goblin__idle_down.acaciadata",
     )
-    .with_data_type_name("AnimationClip2D")]);
+    .with_data_type_name("acacia.animation2d.animationclip2d")]);
 
     let mut animator = acacia_binary::Table::new();
     animator.insert(

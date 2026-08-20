@@ -472,7 +472,7 @@ fn timeline_move_clip_to_same_start_is_no_op() {
 fn set_asset_field_rewrites_material_file() {
     let (_temp, mut state, service, asset_id, source_file) = project_with_material();
     let before = std::fs::read_to_string(&source_file).unwrap();
-    assert!(before.contains("type = \"acacia.material.unlit\""));
+    assert!(before.contains("type = \"acacia.material.unlitmaterial\""));
 
     let op = set_project_asset_field_journaled(
         &service,
@@ -487,7 +487,7 @@ fn set_asset_field_rewrites_material_file() {
     let after = std::fs::read_to_string(&source_file).unwrap();
     // The edited key is rewritten and the type header (and the rest) is kept.
     assert!(after.contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
-    assert!(after.contains("type = \"acacia.material.unlit\""));
+    assert!(after.contains("type = \"acacia.material.unlitmaterial\""));
     assert!(after.contains("alpha_mode = \"opaque\""));
 }
 

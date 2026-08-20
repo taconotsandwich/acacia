@@ -5,7 +5,7 @@ use acacia_ui_layout::{computed_to_taffy, DirtyFlags};
 use acacia_ui_style::StyleResolver;
 
 use crate::canvas_state::{UICanvasState, UiDocumentStore};
-use crate::css_loader::ExternalStylesheet;
+use crate::css_loader::CascadingStyleSheets;
 use crate::transition;
 
 #[derive(Default)]
@@ -31,7 +31,7 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // they take precedence in the cascade.
 // ---------------------------------------------------------------------------
 
-/// Request `ExternalStylesheet` loads for any pending css keys on each canvas.
+/// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
 pub fn ui_css_load_system(world: &mut World) {
     let resources = world.resources();
     let Some(server) = resources.borrow::<AssetServer>() else {
@@ -55,7 +55,7 @@ pub fn ui_css_load_system(world: &mut World) {
             if order == state.external_stylesheets.len() {
                 state.external_stylesheets.push(None);
             }
-            match server.load_key::<ExternalStylesheet>(&key) {
+            match server.load_key::<CascadingStyleSheets>(&key) {
                 Ok(handle) => {
                     state.css_asset_orders.insert(handle.id(), order);
                     state.css_handles.push(handle);

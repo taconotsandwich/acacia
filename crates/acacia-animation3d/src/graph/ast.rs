@@ -1,5 +1,5 @@
 //! Graph AST: visual node representation for the editor.
-//! This is the "source" format before compilation to `CompiledAnimationGraph`.
+//! This is the "source" format before compilation to `AnimationGraph`.
 
 use serde::{Deserialize, Serialize};
 

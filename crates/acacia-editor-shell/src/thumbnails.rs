@@ -223,7 +223,7 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<Image> {
 /// excludes `.gif`, so admitting it here gives an animated GIF a first-frame
 /// poster thumbnail instead of a bare glyph.
 pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
-    if kind == "VideoClip" {
+    if kind == "acacia.video.videoclip" {
         return true;
     }
     let path = path.split('#').next().unwrap_or(path);
@@ -290,14 +290,14 @@ fn project_asset_source_path(project_path: &str, source: &str) -> std::path::Pat
 /// A stable color per asset kind so placeholders read as distinct categories.
 fn placeholder_color(kind: &str) -> [u8; 4] {
     match kind {
-        "Texture" | "Sprite" | "Image" => [0x4a, 0x6f, 0xa5, 0xff],
-        "Mesh" | "Model" => [0x6f, 0xa5, 0x4a, 0xff],
+        "acacia.image.texture" | "acacia.render2d.sprite" | "Image" => [0x4a, 0x6f, 0xa5, 0xff],
+        "acacia.mesh.mesh" | "acacia.asset.model" => [0x6f, 0xa5, 0x4a, 0xff],
         "Material" => [0xa5, 0x6f, 0x4a, 0xff],
-        "Shader" => [0x8a, 0x4a, 0xa5, 0xff],
-        "Audio" | "AudioClip" => [0xa5, 0x4a, 0x6f, 0xff],
-        "Video" | "VideoClip" => [0xa5, 0x4a, 0xa5, 0xff],
-        "Node" => [0x4a, 0xa5, 0xa5, 0xff],
-        "Script" => [0xa5, 0xa5, 0x4a, 0xff],
+        "acacia.shader.shader" => [0x8a, 0x4a, 0xa5, 0xff],
+        "Audio" | "acacia.audio.audioclip" => [0xa5, 0x4a, 0x6f, 0xff],
+        "Video" | "acacia.video.videoclip" => [0xa5, 0x4a, 0xa5, 0xff],
+        "acacia.node.nodeasset" => [0x4a, 0xa5, 0xa5, 0xff],
+        "acacia.asset.script" => [0xa5, 0xa5, 0x4a, 0xff],
         _ => [0x55, 0x55, 0x55, 0xff],
     }
 }
@@ -344,8 +344,13 @@ mod tests {
         img.save(dir.join("red.png")).unwrap();
 
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("id1", "red.png", "Texture", "assets/textures/red.png")
-            .with_import_action_sha256("fp1");
+        let asset = AssetEntry::new(
+            "id1",
+            "red.png",
+            "acacia.image.texture",
+            "assets/textures/red.png",
+        )
+        .with_import_action_sha256("fp1");
         let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
         // Aspect-preserving fit within 64x64: width clamps to 64, height to 32.
         assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
@@ -360,7 +365,12 @@ mod tests {
     #[test]
     fn missing_image_source_falls_back_to_placeholder() {
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("id2", "gone.png", "Texture", "textures/gone.png");
+        let asset = AssetEntry::new(
+            "id2",
+            "gone.png",
+            "acacia.image.texture",
+            "textures/gone.png",
+        );
         let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
         assert_eq!(thumb.size().width, THUMB_SIZE);
         assert_eq!(thumb.size().height, THUMB_SIZE);
@@ -369,7 +379,12 @@ mod tests {
     #[test]
     fn placeholder_is_square_for_any_kind() {
         let cache = ThumbnailCache::default();
-        for kind in ["Mesh", "Audio", "Script", "Totally Unknown"] {
+        for kind in [
+            "acacia.mesh.mesh",
+            "Audio",
+            "acacia.asset.script",
+            "Totally Unknown",
+        ] {
             let asset = AssetEntry::new("id", "x", kind, "x.bin");
             let thumb = cache.thumbnail_for(&asset, "/unused");
             assert_eq!(thumb.size().width, THUMB_SIZE);
@@ -379,14 +394,17 @@ mod tests {
 
     #[test]
     fn is_video_asset_matches_kind_and_container_extensions() {
-        assert!(is_video_asset("VideoClip", "videos/intro.avi"));
-        assert!(is_video_asset("VideoClip", "videos/intro.cache"));
+        assert!(is_video_asset("acacia.video.videoclip", "videos/intro.avi"));
+        assert!(is_video_asset(
+            "acacia.video.videoclip",
+            "videos/intro.cache"
+        ));
         assert!(is_video_asset("Unknown", "clips/loop.GIF"));
         assert!(is_video_asset("Unknown", "footage/scene.avi"));
         assert!(is_video_asset("Unknown", "footage/scene.MP4"));
         assert!(is_video_asset("Unknown", "footage/scene.mkv"));
-        assert!(!is_video_asset("Texture", "textures/hero.png"));
-        assert!(!is_video_asset("Mesh", "model.glb#mesh/Main"));
+        assert!(!is_video_asset("acacia.image.texture", "textures/hero.png"));
+        assert!(!is_video_asset("acacia.mesh.mesh", "model.glb#mesh/Main"));
     }
 
     /// A single-frame GIF, larger than the thumbnail box, so the poster decode
@@ -414,8 +432,13 @@ mod tests {
         std::fs::write(dir.join("intro.gif"), poster_gif()).unwrap();
 
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("vid1", "intro.gif", "VideoClip", "videos/intro.gif")
-            .with_import_action_sha256("fp1");
+        let asset = AssetEntry::new(
+            "vid1",
+            "intro.gif",
+            "acacia.video.videoclip",
+            "videos/intro.gif",
+        )
+        .with_import_action_sha256("fp1");
         let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
         // 128x64 fit within 64x64 -> 64x32: a real decode, not the 64x64 swatch.
         assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
@@ -432,7 +455,12 @@ mod tests {
     #[test]
     fn missing_video_source_falls_back_to_placeholder() {
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("vid2", "gone.avi", "VideoClip", "videos/gone.avi");
+        let asset = AssetEntry::new(
+            "vid2",
+            "gone.avi",
+            "acacia.video.videoclip",
+            "videos/gone.avi",
+        );
         let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
         assert_eq!(thumb.size().width, THUMB_SIZE);
         assert_eq!(thumb.size().height, THUMB_SIZE);
@@ -441,7 +469,7 @@ mod tests {
     #[test]
     fn cached_render_wins_over_a_model_placeholder() {
         let cache = ThumbnailCache::default();
-        let asset = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
+        let asset = AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
             .with_import_action_sha256("fp1");
 
         // No render yet: a Model row falls back to the per-kind placeholder swatch.
@@ -466,8 +494,9 @@ mod tests {
 
         // The row now carries a new action digest (a reimport): the old render is a
         // miss, so the browser shows the placeholder until the new render lands.
-        let reimported = AssetEntry::new("model-1", "hero", "Model", "assets/hero.fbx")
-            .with_import_action_sha256("fp2");
+        let reimported =
+            AssetEntry::new("model-1", "hero", "acacia.asset.model", "assets/hero.fbx")
+                .with_import_action_sha256("fp2");
         assert!(!cache.has_render(&reimported.id, &reimported.import_action_sha256));
         let shown = cache.thumbnail_for(&reimported, "/unused");
         assert_eq!(shown.size().width, THUMB_SIZE);

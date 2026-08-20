@@ -1,0 +1,163 @@
+//! A live asset reference that owns its share of the host's reference count.
+
+use core::fmt;
+use core::marker::PhantomData;
+
+use acacia_core::Asset;
+
+use super::{AssetError, AssetSeam, AssetState};
+
+/// One live reference to a loaded - or loading, or failed - asset, typed by the
+/// asset `T` the script expects it to be.
+///
+/// A handle is what [`ScriptCtx::load_asset`](crate::ScriptCtx::load_asset) and
+/// [`load_asset_by_id`](crate::ScriptCtx::load_asset_by_id) answer with. It
+/// holds one reference in the host's asset handle table for as long as it is
+/// alive: [`Clone`] takes another and [`Drop`] gives one back, so an asset stays
+/// resident exactly as long as some script still names it.
+///
+/// # Why the handle carries the seam by value
+///
+/// [`AssetSeam`] is [`Copy`] and eleven `fn` pointers wide, and the handle
+/// stores a copy rather than borrowing one from a
+/// [`ScriptCtx`](crate::ScriptCtx). That is deliberate: `Drop` runs wherever the
+/// handle happens to die - after the callback returned, inside a script struct's
+/// own field, in a collection outliving the dispatch - and has no context to ask
+/// for the seam. A handle that could not reach the table would leak a host
+/// reference for the life of the process, so it carries its own way back.
+///
+/// # `T` is a claim, not a proof
+///
+/// Nothing about the handle's existence proves the asset really is a `T`. The
+/// host stores assets untyped and answers the payload accessors by *asking* for
+/// the concrete type, so [`bytes`](Self::bytes) and [`text`](Self::text) answer
+/// only for assets that really are `acacia_loader::Bytes` and
+/// `acacia_loader::Text`; for anything else - including a `T` the asset simply
+/// is not - the host answers [`AssetError::NotLoaded`]. That is where a wrong
+/// `T` from [`load_asset`](crate::ScriptCtx::load_asset) surfaces.
+/// [`load_asset_by_id`](crate::ScriptCtx::load_asset_by_id) is the one entry
+/// that *can* check the claim up front, and does.
+///
+/// The payload accessors carry no bound naming those two types on purpose: the
+/// bound would put `acacia-loader` in the signature, and the methods would then
+/// vanish from a build without the `assets` feature instead of answering
+/// [`AssetError::Unavailable`] like the rest of the surface.
+pub struct AssetHandle<T: Asset> {
+    raw: u64,
+    seam: AssetSeam,
+    _marker: PhantomData<fn() -> T>,
+}
+
+impl<T: Asset> AssetHandle<T> {
+    /// Adopt the reference `raw` already stands for.
+    ///
+    /// The caller must have just taken it - every load entry answers with a
+    /// handle that already holds one reference - because the returned value
+    /// gives exactly one back when it drops.
+    pub(super) fn adopt(raw: u64, seam: AssetSeam) -> Self {
+        Self {
+            raw,
+            seam,
+            _marker: PhantomData,
+        }
+    }
+
+    /// How far along the asset this handle stands for is.
+    ///
+    /// A handle the table no longer answers for reads as
+    /// [`AssetState::Missing`] - "nothing answers to this asset" is exactly what
+    /// a vanished entry means, and a script branching on the state has nothing
+    /// else to do about it either way.
+    pub fn state(&self) -> AssetState {
+        self.seam.state(self.raw).unwrap_or(AssetState::Missing)
+    }
+
+    /// Whether the asset is resident and readable.
+    pub fn is_loaded(&self) -> bool {
+        self.state() == AssetState::Loaded
+    }
+
+    /// The fraction of this asset that has arrived, from 0.0 to 1.0.
+    ///
+    /// An asset is all or nothing, so this is 1.0 once loaded and 0.0 before -
+    /// including for a handle the table no longer answers for.
+    pub fn progress(&self) -> f32 {
+        self.seam.progress(self.raw).unwrap_or(0.0)
+    }
+
+    /// The message of the load error this handle carries, if it carries one.
+    ///
+    /// `None` covers both "the load did not fail" and "the table no longer
+    /// answers for this handle": neither has a message to report, and the seam
+    /// distinguishes them through [`state`](Self::state) already.
+    pub fn error(&self) -> Option<String> {
+        let mut message = String::new();
+        match self.seam.error_message(self.raw, &mut message) {
+            Ok(true) => Some(message),
+            Ok(false) | Err(_) => None,
+        }
+    }
+
+    /// The bytes of the loaded binary payload.
+    ///
+    /// Fails with [`AssetError::NotLoaded`] when the asset has not arrived or is
+    /// not `acacia_loader::Bytes` - see the [type docs](Self#t-is-a-claim-not-a-proof).
+    pub fn bytes(&self) -> Result<Vec<u8>, AssetError> {
+        // The buffer is allocated and freed on this side of the image boundary,
+        // which is the whole reason the seam takes an out-parameter.
+        let mut bytes = Vec::new();
+        self.seam.binary_bytes(self.raw, &mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// The loaded text payload.
+    ///
+    /// Fails with [`AssetError::NotLoaded`] when the asset has not arrived or is
+    /// not `acacia_loader::Text` - see the [type docs](Self#t-is-a-claim-not-a-proof).
+    pub fn text(&self) -> Result<String, AssetError> {
+        // Allocated here and freed here, as in `bytes`.
+        let mut text = String::new();
+        self.seam.text(self.raw, &mut text)?;
+        Ok(text)
+    }
+}
+
+impl<T: Asset> Clone for AssetHandle<T> {
+    /// Take one more reference to the same asset, so the clone keeps it
+    /// resident on its own.
+    ///
+    /// A refused `add_ref` is swallowed rather than panicking, and stays
+    /// balanced: the host refuses only when its entry is gone or already at
+    /// zero, and releasing such an entry is itself a no-op, so the clone's
+    /// `Drop` gives back exactly what this took - nothing.
+    fn clone(&self) -> Self {
+        let _ = self.seam.add_ref(self.raw);
+        Self {
+            raw: self.raw,
+            seam: self.seam,
+            _marker: PhantomData,
+        }
+    }
+}
+
+impl<T: Asset> Drop for AssetHandle<T> {
+    /// Give back the one reference this handle held; the host forgets the asset
+    /// once the last one goes.
+    fn drop(&mut self) {
+        // A drop has nowhere to report a failure and must not panic, and a
+        // refusal means the reference is already gone - which is the outcome
+        // asked for.
+        let _ = self.seam.release(self.raw);
+    }
+}
+
+impl<T: Asset> fmt::Debug for AssetHandle<T> {
+    /// Names the host handle and the asset type claimed for it. Written by hand
+    /// because `T` is only ever a marker here and need not be [`Debug`] itself.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AssetHandle")
+            .field("raw", &self.raw)
+            .field("type_name", &T::TYPE_NAME)
+            .finish()
+    }
+}

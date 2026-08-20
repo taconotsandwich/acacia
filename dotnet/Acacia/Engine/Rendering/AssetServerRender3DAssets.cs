@@ -4,7 +4,7 @@ using Acacia.Engine.Mathematics;
 namespace Acacia.Engine.Rendering;
 
 /// <summary>Mesh data loaded through the AssetServer.</summary>
-[AssetCatalogType("Mesh")]
+[AssetCatalogType("acacia.mesh.mesh")]
 public sealed class MeshAsset : Asset
 {
     private readonly AssetServerAssetState _state;

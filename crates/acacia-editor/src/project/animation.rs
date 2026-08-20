@@ -44,7 +44,7 @@ pub fn create_animation_clip_asset(
         std::fs::create_dir_all(parent)?;
     }
     let source = format!(
-        "type = \"AnimationClip3D\"\n\
+        "type = \"acacia.animation3d.animationclip3d\"\n\
          schema = \"acacia.animation_clip_3d.v1\"\n\
          duration = {}\n\
          sample_rate = {}\n\

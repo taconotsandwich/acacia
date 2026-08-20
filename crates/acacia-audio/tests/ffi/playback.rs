@@ -13,7 +13,7 @@ use acacia_audio::{
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_loader::handle::{Handle, UntypedHandle};
-use acacia_scripting_core::ffi::asset_registry::alloc_asset_handle;
+use acacia_scripting_core::assets::alloc_asset_handle;
 use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 use acacia_scripting_core::{FfiVec2, FfiVec3, StatusCode};
 use glam::Vec3;

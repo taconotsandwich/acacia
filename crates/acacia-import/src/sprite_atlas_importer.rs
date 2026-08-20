@@ -2,7 +2,7 @@
 //!
 //! Reads a TOML descriptor that lists source PNGs (possibly via glob),
 //! decodes each, rect-packs them onto a single packed page, and emits:
-//! - one packed `Image` (the atlas texture) at the primary `asset_id`
+//! - one packed `Texture` (the atlas texture) at the primary `asset_id`
 //! - one `StoredSprite` per packed source (with the rect inside the page)
 //! - one `StoredTextureAtlas` aggregating the per-sprite metadata
 //!
@@ -305,7 +305,7 @@ impl Importer for SpriteAtlasImporter {
         let primary = acacia_asset::ImportOutput {
             asset_id: ctx.asset_id(),
             subasset: None,
-            type_name: "Texture".to_string(),
+            type_name: "acacia.image.texture".to_string(),
             output_path,
             dependencies: Vec::new(),
         };
@@ -634,7 +634,7 @@ mod tests {
             let sprite = result
                 .outputs
                 .iter()
-                .find(|output| output.type_name == "Sprite")
+                .find(|output| output.type_name == "acacia.render2d.sprite")
                 .expect("atlas emits at least one sprite");
             read_stored_sprite(&sprite.output_path).pixels_per_unit
         });

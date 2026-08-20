@@ -219,7 +219,9 @@ mod tests {
 
     struct DummyAsset;
     impl Resource for DummyAsset {}
-    impl Asset for DummyAsset {}
+    impl Asset for DummyAsset {
+        const TYPE_NAME: &'static str = "DummyAsset";
+    }
 
     fn make_loaded_handle() -> (AssetId, UntypedHandle) {
         let id = AssetId::new();

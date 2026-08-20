@@ -17,7 +17,7 @@ use acacia_rhi::{
 };
 use acacia_rhi_wgpu::{encode_wgpu_backend_abi, WgpuBackendAbi};
 use acacia_shader::{
-    ComputeShaderMetadata, ShaderAsset, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey,
+    ComputeShaderMetadata, Shader, ShaderLibrary, ShaderPlugin, ShaderVariantCache, VariantKey,
 };
 
 const COMPUTE_WGSL: &str = r#"@group(0) @binding(0)
@@ -29,7 +29,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
 }
 "#;
 
-fn fixture() -> (ShaderAsset, Arc<ShaderLibrary>) {
+fn fixture() -> (Shader, Arc<ShaderLibrary>) {
     let key = VariantKey::new("project://fixture", BTreeSet::new());
     let entry_id = ShaderEntryPointId::new(41, 1).unwrap();
     let interface_digest = [3; 32];
@@ -86,7 +86,7 @@ fn fixture() -> (ShaderAsset, Arc<ShaderLibrary>) {
         0,
     )
     .unwrap();
-    (ShaderAsset::with_compute(key, metadata), library)
+    (Shader::with_compute(key, metadata), library)
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn baked_asset_round_trips_through_registered_loader() {
     let handle = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<ShaderAsset>(AssetId::new(), &encoded);
+        .load_from_bytes::<Shader>(AssetId::new(), &encoded);
 
     assert!(handle.error().is_none());
     assert_eq!(handle.get().unwrap().as_ref(), &asset);
@@ -140,7 +140,7 @@ fn raw_wgsl_cannot_enter_the_runtime_asset_loader() {
     let handle = app
         .world
         .resource_mut::<acacia_loader::AssetServer>()
-        .load_from_bytes::<ShaderAsset>(AssetId::new(), COMPUTE_WGSL.as_bytes());
+        .load_from_bytes::<Shader>(AssetId::new(), COMPUTE_WGSL.as_bytes());
 
     assert!(handle.get().is_none());
     assert!(handle.error().is_some());

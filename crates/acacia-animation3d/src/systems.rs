@@ -24,7 +24,7 @@ use crate::graph::eval::{
     evaluate_detailed_with_instance, ActiveMontageSample, EvalContext, PhysicsWorld3D,
     SampledClipRange,
 };
-use crate::graph::node::CompiledAnimationGraph;
+use crate::graph::node::AnimationGraph;
 use crate::montage::Montage;
 use crate::morph::{parse_scoped_morph_target_name, MorphTargetData, MorphTargetRef, MorphWeights};
 use crate::motion_matching::async_query::MotionMatchAsyncQueries;

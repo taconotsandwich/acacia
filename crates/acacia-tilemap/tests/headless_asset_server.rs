@@ -108,21 +108,21 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
     );
     catalog.push_str(&catalog_entry(
         texture_id,
-        "Texture",
+        "acacia.image.texture",
         "project://assets/generated/terrain.tex",
         &texture_bytes,
         &[],
     ));
     catalog.push_str(&catalog_entry(
         atlas_id,
-        "TextureAtlas",
+        "acacia.render2d.textureatlas",
         "project://assets/generated/terrain.atlas",
         &atlas_bytes,
         &[texture_id],
     ));
     catalog.push_str(&catalog_entry(
         tileset_id,
-        "Tileset",
+        "acacia.tilemap.tileset",
         "project://assets/generated/terrain.acaciadata",
         &tileset_bytes,
         &[atlas_id],

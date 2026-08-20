@@ -37,9 +37,7 @@ pub use group_handle::GroupHandle;
 pub use handle::{Handle, HandleState, UntypedHandle};
 #[cfg(feature = "hot-reload")]
 pub use hot_reload::{hot_reload_system, HotReloadRequest};
-pub use loader::{
-    AssetLoader, BinaryAsset, BinaryAssetLoader, LoadContext, TextAsset, TextAssetLoader,
-};
+pub use loader::{AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};
 pub use plugin::AssetLoaderPlugin;
 #[cfg(not(target_arch = "wasm32"))]
 pub use provider::AsyncAssetProvider;

@@ -140,7 +140,7 @@ mod tests {
     use acacia_core::AssetId;
     #[cfg(feature = "import-worker-fixtures")]
     use acacia_import_protocol::WorkerInitialization;
-    use acacia_loader::{AssetServer, HandleState, TextAsset, TextAssetLoader};
+    use acacia_loader::{AssetServer, HandleState, Text, TextLoader};
 
     use super::*;
     use crate::pipeline::ArtifactChange;
@@ -162,8 +162,8 @@ mod tests {
         let removed_id = AssetId::new();
         let unchanged_id = AssetId::new();
         let mut server = AssetServer::new();
-        server.register_loader(TextAssetLoader);
-        let removed_handle = server.load_from_bytes::<TextAsset>(removed_id, b"old");
+        server.register_loader(TextLoader);
+        let removed_handle = server.load_from_bytes::<Text>(removed_id, b"old");
 
         apply_import_outcome(
             &server,
@@ -244,7 +244,7 @@ mod tests {
             kind,
             asset_id,
             subasset: None,
-            type_name: "TextAsset".to_string(),
+            type_name: <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME.to_string(),
             output_path,
             object_sha256: hash_bytes(b"test artifact"),
             dependencies: Vec::new(),

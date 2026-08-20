@@ -4,11 +4,11 @@ use uuid::Uuid;
 
 use crate::{
     payload::{
-        RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
+        RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
         RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort,
         RawGraphViewVariable,
     },
-    GraphViewAsset, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId,
+    GraphView, GraphViewDecodeError, GraphViewDescriptor, GraphViewEdge, GraphViewEdgeId,
     GraphViewElementId, GraphViewEndpoint, GraphViewGraphId, GraphViewGroup, GraphViewGroupId,
     GraphViewNode, GraphViewNodeId, GraphViewNote, GraphViewNoteId, GraphViewPort,
     GraphViewPortDirection, GraphViewPortId, GraphViewVariable, GraphViewVariableId,
@@ -17,10 +17,10 @@ use crate::{
 const MAX_STRING_BYTES: usize = 1024 * 1024;
 const MAX_COLLECTION_ITEMS: usize = 1_000_000;
 
-impl TryFrom<RawGraphViewAsset> for GraphViewAsset {
+impl TryFrom<RawGraphView> for GraphView {
     type Error = GraphViewDecodeError;
 
-    fn try_from(raw: RawGraphViewAsset) -> Result<Self, Self::Error> {
+    fn try_from(raw: RawGraphView) -> Result<Self, Self::Error> {
         validate_payload(&raw)?;
 
         let graph_id = GraphViewGraphId::from_uuid(Uuid::from_bytes(raw.graph_id));
@@ -57,7 +57,7 @@ impl TryFrom<RawGraphViewAsset> for GraphViewAsset {
     }
 }
 
-fn validate_payload(payload: &RawGraphViewAsset) -> Result<(), GraphViewDecodeError> {
+fn validate_payload(payload: &RawGraphView) -> Result<(), GraphViewDecodeError> {
     validate_id(payload.graph_id, "graph")?;
     validate_descriptor(&payload.domain, "domain")?;
     validate_string(&payload.title, "title")?;

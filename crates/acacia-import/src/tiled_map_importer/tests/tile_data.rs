@@ -22,7 +22,7 @@ fn tile_layer_data_round_trips_through_tile_data_loader() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData")
+        .find(|o| o.type_name == "acacia.tilemap.tiledata")
         .expect("first TileData output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
@@ -117,7 +117,7 @@ fn tile_layer_rows_are_reversed_for_y_up_rendering() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData")
+        .find(|o| o.type_name == "acacia.tilemap.tiledata")
         .expect("TileData output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
@@ -188,7 +188,7 @@ fn every_tiled_flip_combination_is_retained() {
     let output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "TileData")
+        .find(|output| output.type_name == "acacia.tilemap.tiledata")
         .expect("tile data output");
     let bytes = fs::read(&output.output_path).expect("read tile data");
     let tile_data = TileDataLoader
@@ -348,7 +348,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     let tiledata_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TileData")
+        .find(|o| o.type_name == "acacia.tilemap.tiledata")
         .expect("TileData output");
 
     let bytes = fs::read(&tiledata_output.output_path).expect("read bin");
@@ -367,7 +367,7 @@ fn tileset_without_tilecount_derives_from_image_dimensions() {
     let sprite_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Sprite")
+        .filter(|o| o.type_name == "acacia.render2d.sprite")
         .count();
     assert_eq!(sprite_count, 4, "32x32 / 16x16 = 4 tiles -> 4 sprites");
 

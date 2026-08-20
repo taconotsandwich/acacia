@@ -156,7 +156,8 @@ impl GraphCompiler for ShaderGraphCompiler {
             context.push_diagnostic(diagnostic);
         }
 
-        let mut output = GraphCompileOutput::new("Shader", compiled.wgsl.into_bytes());
+        let mut output =
+            GraphCompileOutput::new("acacia.shader.shader", compiled.wgsl.into_bytes());
         output.debug_symbols = lowered.debug_symbols;
         Ok(output)
     }

@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{Asset, AssetId};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::Active;
 use acacia_loader::AssetServer;
@@ -92,12 +92,12 @@ pub fn sync_referenced_material_assets(
 
 fn canonical_image_handle(
     server: &AssetServer,
-    handle: &acacia_loader::Handle<acacia_image::Image>,
-) -> acacia_loader::Handle<acacia_image::Image> {
+    handle: &acacia_loader::Handle<acacia_image::Texture>,
+) -> acacia_loader::Handle<acacia_image::Texture> {
     let id = handle.id();
     server
-        .get_handle::<acacia_image::Image>(id)
-        .unwrap_or_else(|| server.load::<acacia_image::Image>(id))
+        .get_handle::<acacia_image::Texture>(id)
+        .unwrap_or_else(|| server.load::<acacia_image::Texture>(id))
 }
 
 fn bind_unlit_material_dependencies(server: &AssetServer, material: &mut UnlitMaterial) {
@@ -151,15 +151,15 @@ fn bind_pbr_material_dependencies(server: &AssetServer, material: &mut PbrMateri
 fn is_stylized_material_asset(server: &AssetServer, id: AssetId) -> bool {
     // Material variants are distinguished by their registered type name
     // (set by the importer from the `.acaciadata` `type = "..."` header).
-    server.type_name_for_id(id).as_deref() == Some("acacia.material.stylized")
+    server.type_name_for_id(id).as_deref() == Some(<StylizedMaterial as Asset>::TYPE_NAME)
 }
 
 fn is_pbr_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    server.type_name_for_id(id).as_deref() == Some("acacia.material.pbr")
+    server.type_name_for_id(id).as_deref() == Some(<PbrMaterial as Asset>::TYPE_NAME)
 }
 
 fn is_unlit_material_asset(server: &AssetServer, id: AssetId) -> bool {
-    server.type_name_for_id(id).as_deref() == Some("acacia.material.unlit")
+    server.type_name_for_id(id).as_deref() == Some(<UnlitMaterial as Asset>::TYPE_NAME)
 }
 
 #[cfg(test)]

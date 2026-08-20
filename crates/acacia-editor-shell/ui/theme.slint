@@ -160,7 +160,7 @@ export struct InspectorRow {
     // arrays, which keep the full structure-op affordances.
     fixed-size: bool,
     // For an "asset" reference row, the descriptor key of the asset type the
-    // field expects (e.g. "Texture"). The picker filters its list to assets of
+    // field expects (e.g. "acacia.image.texture"). The picker filters its list to assets of
     // this kind; empty means "any asset" (a bare AssetRef or a material slot).
     asset-type: string,
     // Heroicon token (`Icons.kind-icon`) for an "asset" reference row's accepted
@@ -192,7 +192,7 @@ export struct ReferenceOptionRow {
     // Containing folder path, shown dim as secondary text on an asset leaf;
     // empty for folder rows, node rows, and the "None" entry.
     path: string,
-    // Asset kind ("Texture", "Material", …) on an asset leaf, driving the kind
+    // Asset kind ("acacia.image.texture", "Material", …) on an asset leaf, driving the kind
     // icon; empty for folders / nodes / None.
     kind: string,
     // Tree nesting depth (0 = top level), driving indentation.

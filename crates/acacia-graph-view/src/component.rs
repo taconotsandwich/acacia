@@ -1,26 +1,26 @@
 use acacia_ecs::Component;
 use acacia_loader::Handle;
 
-use crate::{GraphViewAsset, GraphViewState};
+use crate::{GraphView, GraphViewState};
 
 /// Runtime presentation component consumed by a UI projection layer.
 ///
 /// It owns only an immutable asset handle and transient presentation state.
 /// There is deliberately no authoring document or topology edit surface.
-pub struct GraphView {
-    asset: Handle<GraphViewAsset>,
+pub struct GraphViewer {
+    asset: Handle<GraphView>,
     state: GraphViewState,
 }
 
-impl GraphView {
-    pub fn new(asset: Handle<GraphViewAsset>) -> Self {
+impl GraphViewer {
+    pub fn new(asset: Handle<GraphView>) -> Self {
         Self {
             asset,
             state: GraphViewState::default(),
         }
     }
 
-    pub fn asset(&self) -> &Handle<GraphViewAsset> {
+    pub fn asset(&self) -> &Handle<GraphView> {
         &self.asset
     }
 
@@ -35,8 +35,8 @@ impl GraphView {
     }
 }
 
-impl Component for GraphView {
+impl Component for GraphViewer {
     fn name() -> &'static str {
-        "GraphView"
+        "GraphViewer"
     }
 }

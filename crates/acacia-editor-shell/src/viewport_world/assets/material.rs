@@ -1,12 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, Entity, Resource};
+use acacia_core::{Asset, AssetId, Entity, Resource};
 use acacia_ecs::World;
-use acacia_image::{Image, ImageLoader};
+use acacia_image::{ImageLoader, Texture};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::material::PBR_TEXTURE_SLOT_COUNT;
 use acacia_material::{
-    Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader,
+    Material, MaterialLoader, MaterialStore, PbrMaterial, PbrMaterialLoader, StylizedMaterial,
+    StylizedMaterialLoader,
 };
 use acacia_render3d::components::{MaterialId, MeshRenderer3D};
 
@@ -92,7 +93,7 @@ fn record_direct_hydrated_material(world: &mut World, id: MaterialId) {
     }
 }
 
-/// Decode each of `dependencies` once and load the resulting [`Image`] onto the
+/// Decode each of `dependencies` once and load the resulting [`Texture`] onto the
 /// matching texture handles stored inside the material `material_id` holds in
 /// the `MaterialStore`.
 ///
@@ -121,7 +122,7 @@ fn hydrate_material_textures(
     };
 
     let mut loaded = 0;
-    let mut decoded: HashMap<AssetId, Option<Image>> = HashMap::new();
+    let mut decoded: HashMap<AssetId, Option<Texture>> = HashMap::new();
     for handle in material_texture_handles(material).into_iter().flatten() {
         let id = handle.id();
         if id == AssetId::NIL {
@@ -147,7 +148,7 @@ fn hydrate_material_textures(
 fn decode_texture(
     id: AssetId,
     resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> Option<Image> {
+) -> Option<Texture> {
     let bytes = resolve_texture(id)?;
     let mut ctx = LoadContext::new(id);
     ctx.extension = Some("acaciadata".to_string());
@@ -163,7 +164,7 @@ fn decode_texture(
 /// The optional texture handles a material can carry, in shader-slot order.
 fn material_texture_handles(
     material: &dyn Material,
-) -> [Option<&Handle<Image>>; PBR_TEXTURE_SLOT_COUNT] {
+) -> [Option<&Handle<Texture>>; PBR_TEXTURE_SLOT_COUNT] {
     [
         material.base_texture(),
         material.normal_texture(),
@@ -200,20 +201,24 @@ fn insert_material_from_bytes(
     let material_id = MaterialId(asset_id);
     let mut ctx = LoadContext::new(asset_id);
     let inserted = match material_type_header(bytes).as_deref() {
-        Some("acacia.material.pbr") => match PbrMaterialLoader.load(bytes, &mut ctx) {
-            Ok(material) => {
-                store.insert(material_id, material);
-                true
+        Some(type_name) if type_name == PbrMaterial::TYPE_NAME => {
+            match PbrMaterialLoader.load(bytes, &mut ctx) {
+                Ok(material) => {
+                    store.insert(material_id, material);
+                    true
+                }
+                Err(_) => false,
             }
-            Err(_) => false,
-        },
-        Some("acacia.material.stylized") => match StylizedMaterialLoader.load(bytes, &mut ctx) {
-            Ok(material) => {
-                store.insert(material_id, material);
-                true
+        }
+        Some(type_name) if type_name == StylizedMaterial::TYPE_NAME => {
+            match StylizedMaterialLoader.load(bytes, &mut ctx) {
+                Ok(material) => {
+                    store.insert(material_id, material);
+                    true
+                }
+                Err(_) => false,
             }
-            Err(_) => false,
-        },
+        }
         // Unlit is the default route, covering the `acacia.material.unlit`
         // header and any material without an explicit type.
         _ => match MaterialLoader.load(bytes, &mut ctx) {
@@ -264,7 +269,7 @@ mod tests {
 
     fn pbr_material_with_albedo(texture_id: AssetId) -> Vec<u8> {
         material_artifact(&format!(
-            "type = \"acacia.material.pbr\"\n\n\
+            "type = \"acacia.material.pbrmaterial\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              albedo_texture = \"{texture_id}\"\n"
         ))
@@ -272,7 +277,7 @@ mod tests {
 
     fn pbr_material_with_anisotropy(texture_id: AssetId) -> Vec<u8> {
         material_artifact(&format!(
-            "type = \"acacia.material.pbr\"\n\n\
+            "type = \"acacia.material.pbrmaterial\"\n\n\
              base_color = [1.0, 1.0, 1.0, 1.0]\n\
              anisotropy_texture = \"{texture_id}\"\n"
         ))
@@ -469,7 +474,7 @@ mod tests {
     fn untextured_material_hydrates_without_textures() {
         let material_id = AssetId::new();
         let material_bytes = material_artifact(
-            "type = \"acacia.material.unlit\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
+            "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n",
         );
         let mut world = world_with_material_renderer(material_id);
 

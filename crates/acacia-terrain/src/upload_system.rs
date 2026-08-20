@@ -86,7 +86,7 @@ struct UploadJob {
     /// the GPU allocation's `heightmap_mip_count`.
     target_mip: u32,
     splatmaps: Vec<Vec<u8>>,
-    /// Packed per-vertex hole bits from `TerrainTileData::hole_mask`.
+    /// Packed per-vertex hole bits from `TileData::hole_mask`.
     /// Cloned out during planning so the apply pass does not need to
     /// re-borrow the tile asset while holding mutable GPU storage.
     hole_bits: Vec<u32>,

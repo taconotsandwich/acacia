@@ -52,20 +52,22 @@ pub trait AssetLoader: Send + Sync + 'static {
 
 /// Raw asset bytes for files that do not have a more specific runtime loader.
 #[derive(Clone, Debug)]
-pub struct BinaryAsset {
+pub struct Bytes {
     pub bytes: Vec<u8>,
 }
 
-impl Resource for BinaryAsset {}
-impl Asset for BinaryAsset {}
+impl Resource for Bytes {}
+impl Asset for Bytes {
+    const TYPE_NAME: &'static str = "acacia.loader.bytes";
+}
 
-pub struct BinaryAssetLoader;
+pub struct BytesLoader;
 
-impl AssetLoader for BinaryAssetLoader {
-    type Asset = BinaryAsset;
+impl AssetLoader for BytesLoader {
+    type Asset = Bytes;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<BinaryAsset, AssetError> {
-        Ok(BinaryAsset {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Bytes, AssetError> {
+        Ok(Bytes {
             bytes: bytes.to_vec(),
         })
     }
@@ -77,22 +79,24 @@ impl AssetLoader for BinaryAssetLoader {
 
 /// UTF-8 text asset for plain text configuration and data files.
 #[derive(Clone, Debug)]
-pub struct TextAsset {
+pub struct Text {
     pub text: String,
 }
 
-impl Resource for TextAsset {}
-impl Asset for TextAsset {}
+impl Resource for Text {}
+impl Asset for Text {
+    const TYPE_NAME: &'static str = "acacia.loader.text";
+}
 
-pub struct TextAssetLoader;
+pub struct TextLoader;
 
-impl AssetLoader for TextAssetLoader {
-    type Asset = TextAsset;
+impl AssetLoader for TextLoader {
+    type Asset = Text;
 
-    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TextAsset, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<Text, AssetError> {
         let text = String::from_utf8(bytes.to_vec())
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
-        Ok(TextAsset { text })
+        Ok(Text { text })
     }
 
     fn extensions(&self) -> &[&str] {
@@ -113,7 +117,9 @@ mod tests {
         content: String,
     }
     impl Resource for TextAsset {}
-    impl Asset for TextAsset {}
+    impl Asset for TextAsset {
+        const TYPE_NAME: &'static str = "TextAsset";
+    }
 
     struct TextLoader;
 
@@ -150,7 +156,7 @@ mod tests {
 
     #[test]
     fn built_in_binary_loader_preserves_bytes() {
-        let loader = BinaryAssetLoader;
+        let loader = BytesLoader;
         let mut ctx = LoadContext::new(AssetId::new());
         let asset = loader.load(&[1, 2, 3], &mut ctx).unwrap();
         assert_eq!(asset.bytes, vec![1, 2, 3]);
@@ -158,7 +164,8 @@ mod tests {
 
     #[test]
     fn built_in_text_loader_loads_utf8() {
-        let loader = TextAssetLoader;
+        // `super::` because this module declares its own `TextLoader` double.
+        let loader = super::TextLoader;
         let mut ctx = LoadContext::new(AssetId::new());
         let asset = loader.load(b"hello", &mut ctx).unwrap();
         assert_eq!(asset.text, "hello");

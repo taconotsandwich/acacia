@@ -18,7 +18,7 @@ public sealed class AnimationBlendSpace1DBuilder
         _parameter = parameter;
     }
 
-    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3D> clip)
+    public AnimationBlendSpace1DBuilder Entry(float position, AssetRef<AnimationClip3DAsset> clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));
@@ -54,7 +54,7 @@ public sealed class AnimationBlendSpace2DBuilder
         _y = y;
     }
 
-    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3D> clip)
+    public AnimationBlendSpace2DBuilder Entry(Vector2 position, AssetRef<AnimationClip3DAsset> clip)
     {
         EnsureNotBuilt();
         AnimationGraph.RequireFinite(position, nameof(position));
@@ -150,14 +150,23 @@ public sealed class AnimationGraphAsset : AcaciaData
     }
 }
 
-[AssetCatalogType("Skeleton")]
+[AssetCatalogType("acacia.animation3d.skeleton")]
 public sealed class SkeletonAsset : Asset;
 
-[AssetCatalogType("BoneMask")]
+[AssetCatalogType("acacia.animation3d.bonemask")]
 public sealed class BoneMaskAsset : Asset;
 
-[AssetCatalogType("MirrorMapping")]
+[AssetCatalogType("acacia.animation3d.mirrormapping")]
 public sealed class MirrorMappingAsset : Asset;
 
-[AssetCatalogType("MotionDatabase")]
+[AssetCatalogType("acacia.animation3d.motiondatabase")]
 public sealed class MotionDatabaseAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.morphtargetdata")]
+public sealed class MorphTargetDataAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.parameterlayout")]
+public sealed class ParameterLayoutAsset : Asset;
+
+[AssetCatalogType("acacia.animation3d.skin")]
+public sealed class SkinAsset : Asset;

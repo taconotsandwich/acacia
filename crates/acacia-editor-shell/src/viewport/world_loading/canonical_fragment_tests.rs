@@ -33,7 +33,7 @@ fn write_fragment_manifest(
         source_id,
         asset_id,
         Some("node.acacia"),
-        "Node",
+        "acacia.node.nodeasset",
         bytes,
     );
 }
@@ -60,7 +60,7 @@ fn write_manifest_output(
             ManifestOutput {
                 asset_id: source_id,
                 subasset: None,
-                type_name: "Model".to_string(),
+                type_name: "acacia.asset.model".to_string(),
                 object_sha256: object_sha256.clone(),
                 dependencies: Vec::new(),
             },
@@ -114,7 +114,7 @@ fn write_manifest_output(
 
 fn compiled_unlit_material(base_color: [f32; 4]) -> Vec<u8> {
     let source = format!(
-        "type = \"acacia.material.unlit\"\n\nbase_color = [{}, {}, {}, {}]\nalpha_mode = \"opaque\"\n",
+        "type = \"acacia.material.unlitmaterial\"\n\nbase_color = [{}, {}, {}, {}]\nalpha_mode = \"opaque\"\n",
         base_color[0], base_color[1], base_color[2], base_color[3]
     );
     let value = toml::from_str::<acacia_binary::Value>(&source).unwrap();
@@ -251,8 +251,8 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         "fixture meshes must be distinguishable by vertex count"
     );
     for (id, bytes, type_name) in [
-        (crate_mesh_id, encode_mesh(&cube), "Mesh"),
-        (knob_mesh_id, encode_mesh(&sphere), "Mesh"),
+        (crate_mesh_id, encode_mesh(&cube), "acacia.mesh.mesh"),
+        (knob_mesh_id, encode_mesh(&sphere), "acacia.mesh.mesh"),
         (
             crate_material_id,
             compiled_unlit_material([1.0, 1.0, 1.0, 1.0]),
@@ -296,7 +296,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
     );
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/dropped/crate.glb\"\nkey = \"project://assets/dropped/crate.glb\"\ntype_name = \"Model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"Node\"\n"
+            "schema = 2\n\n[[assets]]\nid = \"{source_asset_id}\"\npath = \"assets/dropped/crate.glb\"\nkey = \"project://assets/dropped/crate.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"gltf\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{fragment_asset_id}\"\npath = \"{fragment}\"\nkey = \"project://{fragment}\"\ntype_name = \"acacia.node.nodeasset\"\n"
         ))
         .unwrap();
     write.commit().unwrap();

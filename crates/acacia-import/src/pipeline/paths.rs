@@ -148,7 +148,7 @@ schema = 2
 id = "{source_id}"
 path = "assets/sprites/agent.png"
 key = "project://assets/sprites/agent.png"
-type_name = "Texture"
+type_name = "acacia.image.texture"
 labels = []
 
 [assets.importer]
@@ -160,7 +160,7 @@ importer_id = "image"
 id = "{sprite_id}"
 path = "assets/sprites/agent.png#sprite/idle_down_0"
 key = "project://assets/sprites/agent.png#sprite/idle_down_0"
-type_name = "Sprite"
+type_name = "acacia.render2d.sprite"
 labels = []
 "#
         ))

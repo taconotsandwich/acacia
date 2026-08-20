@@ -244,7 +244,12 @@ mod tests {
     use super::*;
 
     fn asset(path: &str) -> AssetEntry {
-        AssetEntry::new(format!("id:{path}"), super_name(path), "Texture", path)
+        AssetEntry::new(
+            format!("id:{path}"),
+            super_name(path),
+            "acacia.image.texture",
+            path,
+        )
     }
 
     fn super_name(path: &str) -> String {

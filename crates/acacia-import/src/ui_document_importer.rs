@@ -58,7 +58,7 @@ impl Importer for UIDocumentImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "UIDocument",
+            "acacia.uicore.uidocument",
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -107,7 +107,7 @@ mod tests {
         };
         let output = &result.outputs[0];
 
-        assert_eq!(output.type_name, "UIDocument");
+        assert_eq!(output.type_name, "acacia.uicore.uidocument");
         let cached = fs::read(&output.output_path).expect("read cache");
         assert_eq!(cached.as_slice(), html);
 

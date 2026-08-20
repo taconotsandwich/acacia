@@ -141,14 +141,14 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     let entry = registry
         .lookup_by_path("assets/node-assets/card.acacia")
         .expect("Node asset is registered");
-    assert_eq!(entry.type_name(), "Node");
+    assert_eq!(entry.type_name(), "acacia.node.nodeasset");
     let asset = state
         .snapshot()
         .assets
         .into_iter()
         .find(|asset| asset.path == "assets/node-assets/card.acacia")
         .expect("Node asset appears in the browser");
-    assert_eq!(asset.kind, "Node");
+    assert_eq!(asset.kind, "acacia.node.nodeasset");
 }
 
 #[test]
@@ -349,7 +349,7 @@ fn project_assets_report_import_lifecycle_state() {
             outputs: vec![ManifestOutput {
                 asset_id,
                 subasset: None,
-                type_name: "TextAsset".to_string(),
+                type_name: "acacia.loader.text".to_string(),
                 object_sha256: acacia_asset::hash_bytes(b"unprepared-test-output"),
                 dependencies: Vec::new(),
             }],

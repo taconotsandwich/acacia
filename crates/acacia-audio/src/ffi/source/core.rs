@@ -19,7 +19,7 @@ use crate::ffi::{
     play_resolved_voice, resolve_audio_clip_asset, resolve_audio_clip_handle, resolve_play_options,
     FfiAudioPlayOptions,
 };
-use acacia_scripting_core::ffi::asset_registry::typed_asset_handle;
+use acacia_scripting_core::assets::typed_asset_handle;
 
 #[cfg(feature = "dimension-3d")]
 const AUDIO_SOURCE3D_KEY: &str = "acacia.audio_source3d.value";

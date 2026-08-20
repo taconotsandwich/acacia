@@ -1,0 +1,353 @@
+//! What the asset seam answers, and which image it asks.
+//!
+//! The routing tests here stand in for a plugin's view of the host: the sink
+//! seam answers out of a table of its own and records what it was asked, which
+//! is exactly what an installed seam looks like from the calling image. The
+//! mirror test pins [`AssetState`] against the `acacia_loader::HandleState` it
+//! stands for; `acacia-loader` reaches this crate as a dev-dependency, so that
+//! pin runs in every configuration rather than only under the `assets` feature.
+
+use std::cell::RefCell;
+
+use acacia_loader::HandleState;
+
+use super::*;
+
+/// The handle the sink treats as carrying no load error.
+const MESSAGELESS_HANDLE: u64 = 41;
+
+/// One call, as the far side saw it. Deliberately not an `AssetOpError` or a
+/// `HandleState`: those are the types that cannot cross, which is why the seam
+/// names operations at all.
+#[derive(Debug, PartialEq)]
+enum Asked {
+    LoadKey(String),
+    LoadId(AssetId),
+    State(u64),
+    Progress(u64),
+    ErrorMessage(u64),
+    AddRef(u64),
+    Release(u64),
+    BinaryBytes(u64),
+    Text(u64),
+    TypeName(AssetId),
+    Path(AssetId),
+}
+
+thread_local! {
+    /// What the stand-in "other image" was asked.
+    static ASKED: RefCell<Vec<Asked>> = const { RefCell::new(Vec::new()) };
+}
+
+fn record(entry: Asked) {
+    ASKED.with(|asked| asked.borrow_mut().push(entry));
+}
+
+fn drain_asked() -> Vec<Asked> {
+    ASKED.with(|asked| asked.borrow_mut().drain(..).collect())
+}
+
+/// A seam standing in for the image that owns the handle table: it records
+/// every call and answers from constants, touching no table at all.
+fn sink_seam() -> AssetSeam {
+    AssetSeam {
+        load_key: |_, key| {
+            record(Asked::LoadKey(key.to_string()));
+            Ok(7)
+        },
+        load_id: |_, id| {
+            record(Asked::LoadId(id));
+            Ok(9)
+        },
+        state: |handle| {
+            record(Asked::State(handle));
+            Ok(AssetState::Loading)
+        },
+        progress: |handle| {
+            record(Asked::Progress(handle));
+            Ok(0.25)
+        },
+        error_message: |handle, out| {
+            record(Asked::ErrorMessage(handle));
+            if handle == MESSAGELESS_HANDLE {
+                return Ok(false);
+            }
+            out.clear();
+            out.push_str("the loader refused it");
+            Ok(true)
+        },
+        add_ref: |handle| {
+            record(Asked::AddRef(handle));
+            Ok(())
+        },
+        release: |handle| {
+            record(Asked::Release(handle));
+            Ok(())
+        },
+        binary_bytes: |handle, out| {
+            record(Asked::BinaryBytes(handle));
+            out.clear();
+            out.extend_from_slice(&[1, 2, 3]);
+            Ok(())
+        },
+        text: |handle, out| {
+            record(Asked::Text(handle));
+            out.clear();
+            out.push_str("payload");
+            Ok(())
+        },
+        type_name: |_, id, out| {
+            record(Asked::TypeName(id));
+            out.clear();
+            out.push_str("acacia.loader.text");
+            Ok(())
+        },
+        path: |_, id, out| {
+            record(Asked::Path(id));
+            out.clear();
+            out.push_str("assets/note.txt");
+            Ok(())
+        },
+    }
+}
+
+/// The mirror is only worth carrying if it agrees with what it mirrors, and the
+/// agreement is the discriminants, not the names: `state` hands the raw
+/// `HandleState` across as an [`AssetState`], so a renumbered loader state would
+/// silently turn `Loaded` into `Failed`. The match is exhaustive, so a *new*
+/// loader state fails to compile here rather than reaching a script as a wrong
+/// one.
+#[test]
+fn asset_state_mirrors_handle_state() {
+    fn mirror(state: HandleState) -> AssetState {
+        match state {
+            HandleState::NotLoaded => AssetState::NotLoaded,
+            HandleState::Loading => AssetState::Loading,
+            HandleState::Loaded => AssetState::Loaded,
+            HandleState::Failed => AssetState::Failed,
+            HandleState::Missing => AssetState::Missing,
+        }
+    }
+
+    for state in [
+        HandleState::NotLoaded,
+        HandleState::Loading,
+        HandleState::Loaded,
+        HandleState::Failed,
+        HandleState::Missing,
+    ] {
+        assert_eq!(
+            mirror(state) as u8,
+            state as u8,
+            "{state:?} and its mirror must share a discriminant"
+        );
+    }
+}
+
+/// A build with no table of its own and no host seam installed still answers
+/// every operation. The failure is a value a script can branch on, and the
+/// caller's buffers come back untouched, because a seam that reached nothing
+/// has nothing to write.
+#[test]
+fn an_unavailable_seam_fails_every_entry() {
+    let seam = AssetSeam::unavailable();
+    let world = World::new();
+    let id = AssetId::new();
+    let mut text = String::from("caller's own");
+    let mut bytes = vec![9_u8, 9, 9];
+
+    assert_eq!(seam.load_key(&world, "note"), Err(AssetError::Unavailable));
+    assert_eq!(seam.load_id(&world, id), Err(AssetError::Unavailable));
+    assert_eq!(seam.state(1), Err(AssetError::Unavailable));
+    assert_eq!(seam.progress(1), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.error_message(1, &mut text),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(seam.add_ref(1), Err(AssetError::Unavailable));
+    assert_eq!(seam.release(1), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.binary_bytes(1, &mut bytes),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(seam.text(1, &mut text), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.type_name(&world, id, &mut text),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(
+        seam.path(&world, id, &mut text),
+        Err(AssetError::Unavailable)
+    );
+
+    assert_eq!(text, "caller's own");
+    assert_eq!(bytes, vec![9, 9, 9]);
+}
+
+/// The proof of routing: every one of the eleven reaches the installed seam
+/// with its arguments intact, and the five that answer with text or bytes fill
+/// the caller's own buffer rather than handing back one of their own.
+#[test]
+fn every_entry_reaches_the_installed_seam() {
+    let _ = drain_asked();
+    let seam = sink_seam();
+    let world = World::new();
+    let id = AssetId::new();
+    let mut text = String::new();
+    let mut bytes = Vec::new();
+
+    assert_eq!(seam.load_key(&world, "note"), Ok(7));
+    assert_eq!(seam.load_id(&world, id), Ok(9));
+    assert_eq!(seam.state(11), Ok(AssetState::Loading));
+    assert_eq!(seam.progress(12), Ok(0.25));
+    assert_eq!(seam.error_message(13, &mut text), Ok(true));
+    assert_eq!(text, "the loader refused it");
+    assert_eq!(seam.add_ref(14), Ok(()));
+    assert_eq!(seam.release(15), Ok(()));
+    assert_eq!(seam.binary_bytes(16, &mut bytes), Ok(()));
+    assert_eq!(bytes, vec![1, 2, 3]);
+    assert_eq!(seam.text(17, &mut text), Ok(()));
+    assert_eq!(text, "payload");
+    assert_eq!(seam.type_name(&world, id, &mut text), Ok(()));
+    assert_eq!(text, "acacia.loader.text");
+    assert_eq!(seam.path(&world, id, &mut text), Ok(()));
+    assert_eq!(text, "assets/note.txt");
+
+    assert_eq!(
+        drain_asked(),
+        vec![
+            Asked::LoadKey("note".to_string()),
+            Asked::LoadId(id),
+            Asked::State(11),
+            Asked::Progress(12),
+            Asked::ErrorMessage(13),
+            Asked::AddRef(14),
+            Asked::Release(15),
+            Asked::BinaryBytes(16),
+            Asked::Text(17),
+            Asked::TypeName(id),
+            Asked::Path(id),
+        ]
+    );
+}
+
+/// The one entry that leaves the buffer alone. A caller reading a run of
+/// handles through one buffer must be able to tell "no error" from "an error
+/// whose message happens to be empty", so absence is the `Ok(false)` answer and
+/// never an emptied buffer.
+#[test]
+fn no_error_message_leaves_the_buffer_alone() {
+    let _ = drain_asked();
+    let seam = sink_seam();
+    let mut text = String::from("the previous handle's message");
+
+    assert_eq!(seam.error_message(MESSAGELESS_HANDLE, &mut text), Ok(false));
+    assert_eq!(text, "the previous handle's message");
+}
+
+/// The seam an image with a table of its own builds: the entries reach the real
+/// `acacia_scripting_core::assets`, so these pin the flattening and the buffer
+/// protocol against the operations themselves rather than against a stand-in.
+#[cfg(feature = "assets")]
+mod local_seam {
+    use std::sync::Arc;
+
+    use acacia_loader::{AssetError as LoaderError, Handle, Text, UntypedHandle};
+    use acacia_scripting_core::assets::alloc_asset_handle;
+
+    use super::*;
+
+    /// A handle already in the table, in whatever state `prepare` leaves it.
+    fn tabled(prepare: impl FnOnce(&Handle<Text>)) -> u64 {
+        let handle = Handle::<Text>::new(AssetId::new());
+        prepare(&handle);
+        alloc_asset_handle(UntypedHandle::from_typed(&handle))
+    }
+
+    /// Every failure a script can reach through these entries arrives as its
+    /// own code: an empty world has no server, an unknown handle names nothing,
+    /// and a live handle of the wrong payload type is not loaded.
+    #[test]
+    fn failures_arrive_flattened() {
+        let seam = AssetSeam::local();
+        let world = World::new();
+        let id = AssetId::new();
+        let unknown = u64::MAX;
+        let mut text = String::new();
+        let mut bytes = Vec::new();
+
+        assert_eq!(
+            seam.load_key(&world, "note"),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(seam.load_id(&world, id), Err(AssetError::NoAssetServer));
+        assert_eq!(
+            seam.type_name(&world, id, &mut text),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(
+            seam.path(&world, id, &mut text),
+            Err(AssetError::NoAssetServer)
+        );
+
+        assert_eq!(seam.state(unknown), Err(AssetError::InvalidHandle));
+        assert_eq!(seam.add_ref(unknown), Err(AssetError::InvalidHandle));
+        assert_eq!(seam.release(unknown), Err(AssetError::InvalidHandle));
+        assert_eq!(
+            seam.error_message(unknown, &mut text),
+            Err(AssetError::InvalidHandle)
+        );
+
+        let loaded = tabled(|handle| {
+            assert!(handle.set_loading());
+            assert!(handle.set_loaded(Text {
+                text: "hello".to_string(),
+            }));
+        });
+        assert_eq!(
+            seam.binary_bytes(loaded, &mut bytes),
+            Err(AssetError::NotLoaded)
+        );
+    }
+
+    /// The state a script reads is the loader's own, carried across as the
+    /// mirror, and the text payload lands in the caller's buffer with whatever
+    /// the caller left in it gone.
+    #[test]
+    fn a_loaded_handle_reads_back_through_the_seam() {
+        let seam = AssetSeam::local();
+        let handle = tabled(|handle| {
+            assert!(handle.set_loading());
+            assert!(handle.set_loaded(Text {
+                text: "hello".to_string(),
+            }));
+        });
+        let mut text = String::from("a longer answer from the previous handle");
+
+        assert_eq!(seam.state(handle), Ok(AssetState::Loaded));
+        assert_eq!(seam.progress(handle), Ok(1.0));
+        assert_eq!(seam.error_message(handle, &mut text), Ok(false));
+        assert_eq!(seam.text(handle, &mut text), Ok(()));
+        assert_eq!(text, "hello");
+        assert_eq!(seam.add_ref(handle), Ok(()));
+        assert_eq!(seam.release(handle), Ok(()));
+        assert_eq!(seam.release(handle), Ok(()));
+    }
+
+    /// A failed load reports its message into the caller's buffer, and the
+    /// buffer holds that message and nothing else even when it arrived holding
+    /// a longer one.
+    #[test]
+    fn a_failed_handle_replaces_the_buffer_with_its_message() {
+        let seam = AssetSeam::local();
+        let handle = tabled(|handle| {
+            assert!(handle.set_loading());
+            assert!(handle.set_failed(Arc::new(LoaderError::NotFound("note.txt".to_string()))));
+        });
+        let mut text = String::from("a much longer message from the previous handle");
+
+        assert_eq!(seam.state(handle), Ok(AssetState::Failed));
+        assert_eq!(seam.error_message(handle, &mut text), Ok(true));
+        assert_eq!(text, "asset not found: note.txt");
+    }
+}

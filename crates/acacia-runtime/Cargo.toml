@@ -316,6 +316,7 @@ scripting-rs = [
     "acacia-core",
     "dep:acacia-script-rs",
     "dep:acacia-scripting-core",
+    "acacia-scripting-core/assets",
     "acacia-node/scripting",
 ]
 acacia-graph = [

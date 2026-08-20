@@ -64,7 +64,7 @@ impl Importer for TileDataImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "TileData",
+            <acacia_tilemap::TileData as acacia_core::Asset>::TYPE_NAME,
             output_path.to_string_lossy().to_string(),
             ctx.asset_dependencies()
                 .iter()
@@ -118,7 +118,7 @@ mod tests {
         };
         let output = &result.outputs[0];
 
-        assert_eq!(output.type_name, "TileData");
+        assert_eq!(output.type_name, "acacia.tilemap.tiledata");
         let cached = fs::read(&output.output_path).expect("read cache");
         assert_eq!(cached, bytes);
 

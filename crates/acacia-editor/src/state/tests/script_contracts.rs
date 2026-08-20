@@ -38,7 +38,7 @@ fn attach_script_rejects_invalid_names() {
     state.set_assets(vec![AssetEntry::new(
         "script-1",
         "PlayerController.cs",
-        "Script",
+        "acacia.asset.script",
         "assets/scripts/PlayerController.cs",
     )]);
     state.select_node(&node_id);

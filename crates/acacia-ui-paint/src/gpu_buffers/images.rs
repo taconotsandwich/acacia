@@ -15,7 +15,7 @@ impl UiGpuBuffers {
             return Ok(());
         }
 
-        let image = Image {
+        let image = Texture {
             width,
             height,
             format: ImageFormat::Rgba8,
@@ -30,7 +30,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
         key: &str,
-        image: &Image,
+        image: &Texture,
     ) -> Result<(), acacia_gpu::GpuError> {
         if !image.is_data_complete() {
             return Ok(());
@@ -102,7 +102,7 @@ impl UiGpuBuffers {
         gpu: &acacia_gpu::GpuDevice,
         pipeline_res: &UiPipelineRes,
         key: &str,
-        image: &Image,
+        image: &Texture,
     ) -> Result<bool, acacia_gpu::GpuError> {
         if self.image_textures.contains_key(key) {
             return Ok(true);

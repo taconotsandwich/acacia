@@ -95,7 +95,7 @@ fn emit_sprite_pages(
         outputs.push(ImportOutput {
             asset_id: texture_id,
             subasset: Some(texture_fragment),
-            type_name: "Texture".to_string(),
+            type_name: "acacia.image.texture".to_string(),
             output_path: texture_path,
             dependencies: Vec::new(),
         });
@@ -215,7 +215,8 @@ fn write_animation(
     Ok(ImportOutput {
         asset_id,
         subasset: Some(fragment),
-        type_name: "AnimationClip2D".to_string(),
+        type_name: <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME
+            .to_string(),
         output_path: path,
         dependencies: frames.to_vec(),
     })

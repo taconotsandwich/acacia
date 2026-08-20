@@ -53,7 +53,7 @@ fn create_primitive_mesh_asset_writes_mesh_and_imports() {
     assert!(state.snapshot().assets.iter().any(|asset| {
         asset.id == asset_id.to_string()
             && asset.path == relative_path
-            && asset.kind == "Mesh"
+            && asset.kind == "acacia.mesh.mesh"
             && asset.lifecycle_state == AssetLifecycleState::Imported
     }));
 }
@@ -258,7 +258,7 @@ fn video_clip_asset_exposes_read_only_preview_metadata() {
     std::fs::create_dir_all(&source_dir).unwrap();
     std::fs::write(source_dir.join("clip.gif"), tiny_gif_bytes()).unwrap();
 
-    let fields = video_inspector_fields(project_dir, "assets/videos/clip.gif", "VideoClip");
+    let fields = video_inspector_fields(project_dir, "assets/videos/clip.gif", "acacia.video.videoclip");
     let row = |name: &str| {
         fields
             .iter()

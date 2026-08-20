@@ -78,7 +78,7 @@ pub struct CollectedSprite {
     /// The frame-prep step resolves the handle's GPU texture into
     /// `normal_texture`. The resolver lives in `frame_prep` so the collect
     /// path stays pure-CPU without depending on the asset's GPU upload state.
-    pub normal_map: Option<acacia_loader::Handle<acacia_image::Image>>,
+    pub normal_map: Option<acacia_loader::Handle<acacia_image::Texture>>,
     /// Resolved GPU normal-map texture for this sprite. Filled during frame
     /// prep from `normal_map` + `SpriteNormalMapBindings`; `None` means the
     /// draw path should use the renderer's default neutral normal.
@@ -392,7 +392,7 @@ pub(crate) fn collect_sprites_into(
         // Prefer the atlas's own `gpu_texture` field (tests hand-populate it).
         // Fall back to the side-table cache populated by
         // `upload_sprite_atlas_textures_system` so runtime-loaded atlases
-        // resolve through the asset → Image → GPU bridge.
+        // resolve through the asset → Texture → GPU bridge.
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.and_then(|cache| cache.get(sprite.atlas.id())));

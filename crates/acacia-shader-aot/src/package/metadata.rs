@@ -6,7 +6,7 @@ use acacia_gpu::{
     ShaderOverride,
 };
 use acacia_rhi::{PipelineConstantType, ShaderEntryPointId, ShaderStage, ShaderStages};
-use acacia_shader::{ComputeShaderMetadata, ShaderAsset};
+use acacia_shader::{ComputeShaderMetadata, Shader};
 use sha2::{Digest, Sha256};
 
 use crate::emit::backends::parse_and_validate;
@@ -194,11 +194,11 @@ fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVa
     })
 }
 
-pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<ShaderAsset, String> {
+pub(super) fn shader_asset(variant: &PreparedVariant) -> Result<Shader, String> {
     let compute = reflect_compute_metadata(variant)?;
     Ok(match compute {
-        Some(metadata) => ShaderAsset::with_compute(variant.key.clone(), metadata),
-        None => ShaderAsset::new(variant.key.clone()),
+        Some(metadata) => Shader::with_compute(variant.key.clone(), metadata),
+        None => Shader::new(variant.key.clone()),
     })
 }
 

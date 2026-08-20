@@ -7,13 +7,13 @@
 //! unit tests alone.
 //!
 //! `terrain_tile_round_trips_through_disk` encodes a
-//!    `TerrainTileData` to the typed payload envelope, writes it to a tempdir,
-//!    reads it back, and calls `TerrainTileDataLoader.load()`.
+//!    `TileData` to the typed payload envelope, writes it to a tempdir,
+//!    reads it back, and calls `TileDataLoader.load()`.
 
 use acacia_core::AssetId;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_terrain::tile_loader::{encode_tile, rebuild_derived_tile_data};
-use acacia_terrain::{HeightmapFormat, HoleMask, TerrainTileData, TerrainTileDataLoader};
+use acacia_terrain::{HeightmapFormat, HoleMask, TileData, TileDataLoader};
 use glam::UVec2;
 use std::fs;
 use std::path::PathBuf;
@@ -46,7 +46,7 @@ fn terrain_tile_round_trips_through_disk() {
         let value = ((i as u32 * u16::MAX as u32) / pixels as u32) as u16;
         heightmap.extend_from_slice(&value.to_le_bytes());
     }
-    let mut tile = TerrainTileData {
+    let mut tile = TileData {
         coord: UVec2::new(3, 7),
         heightmap,
         heightmap_mips: Vec::new(),
@@ -63,7 +63,7 @@ fn terrain_tile_round_trips_through_disk() {
 
     let bytes = fs::read(&path).expect("read tile");
     let mut ctx = LoadContext::new(AssetId::new());
-    let decoded = TerrainTileDataLoader
+    let decoded = TileDataLoader
         .load(&bytes, &mut ctx)
         .expect("loader should parse typed terrain tile");
     assert_eq!(decoded.coord, UVec2::new(3, 7));

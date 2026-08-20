@@ -305,7 +305,7 @@ schema = 2
 id = "{source_id}"
 path = "assets/unowned.txt"
 key = "project://assets/unowned.txt"
-type_name = "Text"
+type_name = "acacia.loader.text"
 
 [assets.importer]
 importer_id = "unavailable"
@@ -363,7 +363,7 @@ fn acacia_material_imported() {
 
     // Material files use the unified `.acaciadata` envelope with a
     // canonical `type = "..."` header.
-    let mat_content = r#"type = "acacia.material.unlit"
+    let mat_content = r#"type = "acacia.material.unlitmaterial"
 
 [material]
 shader = "unlit"

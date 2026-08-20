@@ -2,7 +2,7 @@
 //!
 //! Spec the design notes section 3 ("Terrain Data Model"). [`TerrainData`]
 //! describes the whole terrain (grid size, tile size, layers, height
-//! range, formats). [`TerrainTileData`] is the per-tile binary payload
+//! range, formats). [`TileData`] is the per-tile binary payload
 //! streamed from disk: a raw heightmap blob, up to four splatmaps, a
 //! [`crate::HoleMask`], and the detail-density bytes consumed by the
 //! future foliage system.
@@ -225,7 +225,9 @@ impl TerrainData {
 }
 
 impl Resource for TerrainData {}
-impl Asset for TerrainData {}
+impl Asset for TerrainData {
+    const TYPE_NAME: &'static str = "acacia.terrain.terraindata";
+}
 
 /// Per-tile binary payload loaded by the streaming system.
 ///
@@ -239,12 +241,12 @@ impl Asset for TerrainData {}
 /// construct them empty only until `rebuild_derived_tile_data` runs.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-#[serde(try_from = "crate::tile_loader::RawTerrainTileData")]
+#[serde(try_from = "crate::tile_loader::RawTileData")]
 #[cfg_attr(
     any(feature = "authoring", test),
-    serde(into = "crate::tile_loader::RawTerrainTileData")
+    serde(into = "crate::tile_loader::RawTileData")
 )]
-pub struct TerrainTileData {
+pub struct TileData {
     /// Tile grid coordinate (column, row) into the parent terrain.
     pub coord: UVec2,
     /// Raw heightmap bytes (mip level 0). Interpretation depends on the
@@ -272,7 +274,7 @@ pub struct TerrainTileData {
     pub normal_map: Vec<u8>,
 }
 
-impl TerrainTileData {
+impl TileData {
     /// Look up the raw heightmap bytes for a specific mip level.
     /// `level == 0` returns the base [`Self::heightmap`]; levels
     /// `1..=heightmap_mips.len()` return slices of the precomputed
@@ -292,8 +294,10 @@ impl TerrainTileData {
     }
 }
 
-impl Resource for TerrainTileData {}
-impl Asset for TerrainTileData {}
+impl Resource for TileData {}
+impl Asset for TileData {
+    const TYPE_NAME: &'static str = "acacia.terrain.tiledata";
+}
 
 #[cfg(test)]
 mod tests {

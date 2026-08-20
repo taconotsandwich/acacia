@@ -180,7 +180,7 @@ export component AssetContent inherits Rectangle {
                     }
                     MenuItem {
                         title: "Instantiate";
-                        enabled: EditorBridge.selected-asset-kind == "Node";
+                        enabled: EditorBridge.selected-asset-kind == "acacia.node.nodeasset";
                         activated => {
                             AssetsContract.instantiate-node-asset();
                         }

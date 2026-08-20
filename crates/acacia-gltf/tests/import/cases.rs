@@ -41,7 +41,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
         .result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Skeleton")
+        .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
@@ -114,7 +114,7 @@ fn animated_non_joint_ancestor_precedes_and_parents_skin_joint() {
         .result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Skeleton")
+        .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .unwrap();
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
@@ -134,7 +134,7 @@ fn out_of_scene_child_first_skin_keeps_parent_ordering() {
         .result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Skeleton")
+        .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .unwrap();
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
@@ -151,7 +151,11 @@ fn skinned_import_omits_animation_assets() {
         import_path(&fixtures_dir().join("SimpleSkinEmbedded.gltf")).expect("SimpleSkin import");
     assert!(imported.result.outputs.iter().all(|output| !matches!(
         output.type_name.as_str(),
-        "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+        "acacia.animation3d.skeleton"
+            | "acacia.animation3d.skin"
+            | "acacia.animation3d.animationclip3d"
+            | "acacia.animation3d.animationgraph"
+            | "acacia.animation3d.morphtargetdata"
     )));
 }
 
@@ -295,7 +299,7 @@ mod mesh_feature {
             .outputs
             .iter()
             .filter(|output| {
-                output.type_name == "Mesh"
+                output.type_name == "acacia.mesh.mesh"
                     && output
                         .subasset
                         .as_deref()
@@ -310,7 +314,7 @@ mod mesh_feature {
         let imported = import_bytes("triangle.glb", &triangle_glb());
         let primary = &imported.result.outputs[0];
         assert_eq!(primary.subasset, None);
-        assert_eq!(primary.type_name, "Mesh");
+        assert_eq!(primary.type_name, "acacia.mesh.mesh");
 
         let mesh = decode_mesh(primary);
         assert_eq!(mesh.positions.len(), 3);
@@ -357,12 +361,12 @@ mod mesh_feature {
             .result
             .outputs
             .iter()
-            .any(|output| output.type_name == "Skin"));
+            .any(|output| output.type_name == "acacia.animation3d.skin"));
         assert!(imported
             .result
             .outputs
             .iter()
-            .any(|output| output.type_name == "AnimationClip3D"));
+            .any(|output| output.type_name == "acacia.animation3d.animationclip3d"));
     }
 
     #[test]
@@ -392,7 +396,7 @@ mod mesh_feature {
             .result
             .outputs
             .iter()
-            .any(|output| output.type_name == "MorphTargetData"));
+            .any(|output| output.type_name == "acacia.animation3d.morphtargetdata"));
 
         let file = node_file(by_subasset(&imported.result, "node.acacia"));
         assert!(!file.nodes[0].components.is_empty());

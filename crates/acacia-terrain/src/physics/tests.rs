@@ -1,10 +1,10 @@
 use super::*;
 use crate::hole_mask::HoleMask;
 
-fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
+fn build_tile(resolution: u32, format: HeightmapFormat) -> TileData {
     let bpt = format.bytes_per_texel();
     let bytes = vec![0u8; (resolution * resolution) as usize * bpt];
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -15,7 +15,7 @@ fn build_tile(resolution: u32, format: HeightmapFormat) -> TerrainTileData {
     }
 }
 
-fn ramp_tile_r16(resolution: u32) -> TerrainTileData {
+fn ramp_tile_r16(resolution: u32) -> TileData {
     let mut bytes = Vec::with_capacity((resolution * resolution) as usize * 2);
     for _ in 0..resolution {
         for x in 0..resolution {
@@ -23,7 +23,7 @@ fn ramp_tile_r16(resolution: u32) -> TerrainTileData {
             bytes.extend_from_slice(&v.to_le_bytes());
         }
     }
-    TerrainTileData {
+    TileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -126,7 +126,7 @@ fn r32_float_heightmap_decodes_raw_values() {
     for i in 0..(resolution * resolution) {
         bytes.extend_from_slice(&(i as f32 * 10.0).to_le_bytes());
     }
-    let tile = TerrainTileData {
+    let tile = TileData {
         coord: UVec2::ZERO,
         heightmap: bytes,
         heightmap_mips: Vec::new(),
@@ -157,7 +157,7 @@ fn minimum_one_by_one_tile_produces_single_height() {
     // Edge case: smallest legal tile (1x1) — verifies the inner
     // loops handle the single-vertex case without underflow on
     // any of the (resolution - 1) divisions Rapier does internally.
-    let tile = TerrainTileData {
+    let tile = TileData {
         coord: UVec2::ZERO,
         heightmap: vec![0xff, 0xff],
         heightmap_mips: Vec::new(),
@@ -525,7 +525,7 @@ fn stale_rebuild_latch_is_cleared_when_tile_data_unresolvable() {
     // Build a handle that resolves to `None` (mirrors the
     // eviction race: the tile data was loaded, then dropped
     // between systems). `set_missing` clears the inner data.
-    let handle = Handle::<TerrainTileData>::new(AssetId::new());
+    let handle = Handle::<TileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
     handle.set_missing();
@@ -574,7 +574,7 @@ fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
     let parent = spawn_terrain_with_loaded_data(&mut world);
     let tile_entity = world.spawn();
 
-    let handle = Handle::<TerrainTileData>::new(AssetId::new());
+    let handle = Handle::<TileData>::new(AssetId::new());
     handle.set_loading();
     handle.set_loaded(build_tile(4, HeightmapFormat::R16Unorm));
     handle.set_missing();

@@ -32,11 +32,13 @@
 //!   [`set_script_enabled`](ScriptCtx::set_script_enabled), which is *not* a
 //!   world mutation at all but a flip of this instance's own lifecycle bit (see
 //!   [`crate::lifecycle`]) - the mirror of the managed `Script.enabled`.
+//! - **Assets** ([`assets`]): load and read assets through [`AssetHandle`].
 //!
 //! The time types match the engine's authoritative
 //! [`acacia_scripting_core::time::TimeResource`] exactly: `delta_time` and
 //! `fixed_delta_time` are `f32` seconds, `elapsed` is `f64` seconds.
 
+mod assets;
 mod commands;
 mod components;
 mod events;
@@ -61,6 +63,7 @@ use crate::mask::Callback;
 
 use violation::{Violation, INSTANTIATE_GUIDANCE};
 
+pub use assets::{AssetError, AssetHandle, AssetSeam, AssetState};
 pub use commands::CommandSeam;
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 

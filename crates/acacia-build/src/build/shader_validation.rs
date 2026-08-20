@@ -19,16 +19,12 @@ use crate::platform::GraphicsBackend;
 use acacia_core::AssetId;
 
 /// Registry type name the shader importer stamps on build-input `.wgsl` assets.
-const SHADER_TYPE_NAME: &str = "Shader";
+const SHADER_TYPE_NAME: &str = "acacia.shader.shader";
 /// Catalog type name of authored particle-effect `.acaciadata` documents.
-const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.particles.ParticleEffect";
-/// Short runtime type name accepted by the asset loader.
-const PARTICLE_EFFECT_SHORT_TYPE_NAME: &str = "ParticleEffect";
+const PARTICLE_EFFECT_TYPE_NAME: &str = "acacia.vfx.particleeffect";
 
 pub(super) fn is_particle_effect_type_name(type_name: &str) -> bool {
     type_name == PARTICLE_EFFECT_TYPE_NAME
-        || type_name == PARTICLE_EFFECT_SHORT_TYPE_NAME
-        || type_name == std::any::type_name::<acacia_vfx::ParticleEffect>()
 }
 
 /// Validate the engine shader corpus once per build. Cheap (CPU-only
@@ -44,12 +40,12 @@ pub(super) fn step_validate_engine_shaders() -> Result<(), CliError> {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct ProjectShaderAssets {
+pub(super) struct ProjectShaders {
     runtime: HashMap<AssetId, Vec<u8>>,
     build_only: HashSet<AssetId>,
 }
 
-impl ProjectShaderAssets {
+impl ProjectShaders {
     pub(super) fn packed_data(
         &self,
         id: AssetId,
@@ -74,7 +70,7 @@ impl ProjectShaderAssets {
 #[derive(Debug)]
 pub(super) struct ShaderBuildOutput {
     pub(super) library_path: Option<PathBuf>,
-    pub(super) project_assets: ProjectShaderAssets,
+    pub(super) project_assets: ProjectShaders,
 }
 
 pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuildOutput, CliError> {
@@ -82,7 +78,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     if ctx.is_server() || !ctx.engine_packages.contains("acacia-rendering") {
         return Ok(ShaderBuildOutput {
             library_path: None,
-            project_assets: ProjectShaderAssets {
+            project_assets: ProjectShaders {
                 runtime: HashMap::new(),
                 build_only: inputs.source_ids.into_values().collect(),
             },
@@ -105,7 +101,7 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
         &backends,
     )
     .map_err(|error| CliError::Other(error.to_string()))?;
-    let mut project_assets = ProjectShaderAssets::default();
+    let mut project_assets = ProjectShaders::default();
     for built in built_project {
         let id = inputs
             .source_ids

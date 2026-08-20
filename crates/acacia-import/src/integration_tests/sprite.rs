@@ -252,7 +252,7 @@ fn texture_asset_kind_produces_single_texture_output() {
     );
     let result = registry.execute("image", &ctx).expect("import");
     assert_eq!(result.outputs.len(), 1);
-    assert_eq!(result.outputs[0].type_name, "Texture");
+    assert_eq!(result.outputs[0].type_name, "acacia.image.texture");
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -284,7 +284,14 @@ fn single_sprite_settings_emit_one_sprite_and_atlas() {
         .iter()
         .map(|o| o.type_name.as_str())
         .collect();
-    assert_eq!(types, vec!["Texture", "Sprite", "TextureAtlas"]);
+    assert_eq!(
+        types,
+        vec![
+            "acacia.image.texture",
+            "acacia.render2d.sprite",
+            "acacia.render2d.textureatlas"
+        ]
+    );
 
     fs::remove_dir_all(&asset_dir).ok();
     fs::remove_dir_all(&cache_dir).ok();
@@ -324,7 +331,7 @@ fn grid_mode_emits_one_sprite_per_cell() {
     let sprite_outs: Vec<_> = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Sprite")
+        .filter(|o| o.type_name == "acacia.render2d.sprite")
         .collect();
     assert_eq!(sprite_outs.len(), 2);
 
@@ -365,7 +372,7 @@ fn manual_mode_uses_per_frame_entries() {
     let atlas_path = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "TextureAtlas")
+        .find(|o| o.type_name == "acacia.render2d.textureatlas")
         .expect("atlas")
         .output_path
         .clone();
@@ -413,7 +420,7 @@ fn polygon_mode_writes_sprite_with_mesh() {
     let sprite = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Sprite")
+        .find(|o| o.type_name == "acacia.render2d.sprite")
         .expect("sprite output");
     let sprite_bytes = fs::read(&sprite.output_path).expect("sprite cache");
     let stored: StoredSprite = acacia_binary::from_value(

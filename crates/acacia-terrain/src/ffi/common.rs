@@ -1,4 +1,4 @@
-use crate::{HeightmapFormat, Terrain3D, TerrainData, TerrainTile, TerrainTileData, TileState};
+use crate::{HeightmapFormat, Terrain3D, TerrainData, TerrainTile, TileData, TileState};
 use acacia_ecs::hierarchy::Children;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -77,7 +77,7 @@ pub(super) fn find_resident_tile(
     entity: FfiEntity,
     x: u32,
     y: u32,
-) -> Option<(acacia_core::Entity, acacia_loader::Handle<TerrainTileData>)> {
+) -> Option<(acacia_core::Entity, acacia_loader::Handle<TileData>)> {
     let _ = terrain;
     let e = acacia_core::Entity::from(entity);
     let coord = UVec2::new(x, y);

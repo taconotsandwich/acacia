@@ -1,4 +1,4 @@
-use acacia_loader::{AssetEvent, HandleState, TextAsset};
+use acacia_loader::{AssetEvent, HandleState, Text};
 
 use super::reload_support::{asset_scope, reload_catalog, reload_id, PrefixLoader};
 
@@ -9,9 +9,9 @@ fn catalogued_reload_uses_the_exact_selected_loader() {
     let id = reload_id();
     server.register_loader(PrefixLoader::a());
     server.register_loader(PrefixLoader::b());
-    server.add_catalog(reload_catalog(id, "asset.b", "TextAsset"));
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text"));
 
-    let handle = server.load_from_bytes::<TextAsset>(id, b"old");
+    let handle = server.load_from_bytes::<Text>(id, b"old");
     assert_eq!(handle.state(), HandleState::Loaded);
     assert_eq!(handle.get().unwrap().text, "b:old");
     server.drain_events();

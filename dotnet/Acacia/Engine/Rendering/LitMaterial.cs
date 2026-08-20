@@ -5,6 +5,7 @@ namespace Acacia.Engine.Rendering;
 /// <summary>
 /// Lit material with a simple shininess control for the initial Acacia render pipeline.
 /// </summary>
+[AssetCatalogType("acacia.material.litmaterial")]
 public sealed class LitMaterial : Material
 {
     /// <summary>Wrap an existing lit material by its lo/hi UUID halves.</summary>

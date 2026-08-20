@@ -143,7 +143,9 @@ public class ComponentDiscoveryTests
         var texture = info.Fields.First(f => f.Name == nameof(InspectorTestComponent.Texture));
         var material = info.Fields.First(f => f.Name == nameof(InspectorTestComponent.Material));
 
-        Assert.Equal("{\"AssetRef\":\"Texture\"}", System.Text.Json.JsonSerializer.Serialize(texture.FieldType));
+        Assert.Equal(
+            "{\"AssetRef\":\"acacia.image.texture\"}",
+            System.Text.Json.JsonSerializer.Serialize(texture.FieldType));
         Assert.Equal("{\"AssetRef\":\"Material\"}", System.Text.Json.JsonSerializer.Serialize(material.FieldType));
     }
 

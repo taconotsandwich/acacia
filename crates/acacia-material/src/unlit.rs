@@ -8,7 +8,7 @@ use acacia_gpu::{
     BufferStore, GpuDevice, Handle as GpuHandle, RuntimeTexture, SamplerCache, SamplerHandle,
     TextureHandle, TextureStore,
 };
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_mesh::SurfaceVertex;
 use acacia_render::RenderTargetSettings;
@@ -26,7 +26,7 @@ pub use pipeline::UnlitPipelineRes;
 #[derive(Debug, Clone)]
 pub struct UnlitMaterial {
     pub base_color: [f32; 4],
-    pub albedo_texture: Option<Handle<Image>>,
+    pub albedo_texture: Option<Handle<Texture>>,
     pub albedo_runtime_texture: Option<GpuHandle<RuntimeTexture>>,
     pub alpha_mode: AlphaMode,
     pub tiling: [f32; 2],
@@ -41,7 +41,9 @@ pub struct UnlitMaterial {
 }
 
 impl acacia_core::Resource for UnlitMaterial {}
-impl Asset for UnlitMaterial {}
+impl Asset for UnlitMaterial {
+    const TYPE_NAME: &'static str = "acacia.material.unlitmaterial";
+}
 
 impl Material for UnlitMaterial {
     fn as_any(&self) -> &dyn Any {
@@ -59,7 +61,7 @@ impl Material for UnlitMaterial {
     fn double_sided(&self) -> bool {
         self.double_sided
     }
-    fn base_texture(&self) -> Option<&Handle<Image>> {
+    fn base_texture(&self) -> Option<&Handle<Texture>> {
         self.albedo_texture.as_ref()
     }
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {

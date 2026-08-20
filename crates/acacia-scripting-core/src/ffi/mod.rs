@@ -1,7 +1,5 @@
 pub mod access;
 pub mod active;
-pub mod asset_registry;
-pub mod async_ops;
 #[cfg(feature = "dimension-2d")]
 pub mod camera_2d;
 pub mod component;

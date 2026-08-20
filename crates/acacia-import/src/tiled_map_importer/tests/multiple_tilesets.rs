@@ -73,7 +73,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     let tiledata_outputs: Vec<&ImportOutput> = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "TileData")
+        .filter(|o| o.type_name == "acacia.tilemap.tiledata")
         .collect();
     assert_eq!(
         tiledata_outputs.len(),
@@ -86,14 +86,16 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
         .outputs
         .iter()
         .find(|o| {
-            o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/1.acaciadata")
+            o.type_name == "acacia.tilemap.tiledata"
+                && o.subasset.as_deref() == Some("tile_data/1/1.acaciadata")
         })
         .expect("tile_data/1/1.acaciadata (first tileset) output");
     let ts_b_output = result
         .outputs
         .iter()
         .find(|o| {
-            o.type_name == "TileData" && o.subasset.as_deref() == Some("tile_data/1/5.acaciadata")
+            o.type_name == "acacia.tilemap.tiledata"
+                && o.subasset.as_deref() == Some("tile_data/1/5.acaciadata")
         })
         .expect("tile_data/1/5.acaciadata (second tileset) output");
 
@@ -145,7 +147,7 @@ fn tile_layer_dispatches_across_multiple_tilesets() {
     let node_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Node")
+        .find(|o| o.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node_file = read_packed_node(Path::new(&node_output.output_path));
     acacia_node::load::resolve_typed_node_dimensions(&node_file)
@@ -318,7 +320,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Texture")
+            .filter(|output| output.type_name == "acacia.image.texture")
             .count(),
         2
     );
@@ -326,7 +328,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Tileset")
+            .filter(|output| output.type_name == "acacia.tilemap.tileset")
             .count(),
         2
     );
@@ -334,7 +336,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "TileData")
+            .filter(|output| output.type_name == "acacia.tilemap.tiledata")
             .count(),
         2
     );
@@ -353,7 +355,7 @@ fn tile_layer_dispatches_across_embedded_and_external_tilesets() {
     let node_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("Node output");
     let node = read_packed_node(Path::new(&node_output.output_path));
     let tilemap_key = DescriptorKey::new("acacia.render2d.Tilemap2D")

@@ -246,10 +246,10 @@ enabled = ["acacia-import-gltf"]
         .unwrap();
     let mut asset_registry = acacia_asset::AssetRegistry::new();
     let source_id = catalog
-        .register_imported_source(&mut asset_registry, "assets/hero.glb", "Model")
+        .register_imported_source(&mut asset_registry, "assets/hero.glb", "acacia.asset.model")
         .unwrap();
     let subasset_id = asset_registry
-        .register_generated_subasset(source_id, "node.acacia", "Node")
+        .register_generated_subasset(source_id, "node.acacia", "acacia.node.nodeasset")
         .unwrap();
     write_project_registry(project_dir, &asset_registry.to_toml().unwrap());
 

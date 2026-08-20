@@ -1,0 +1,118 @@
+use acacia_core::AssetId;
+use acacia_loader::handle::{Handle, HandleState, UntypedHandle};
+use acacia_loader::{Bytes, Text};
+
+use crate::assets::{
+    add_asset_ref, alloc_asset_handle, asset_handles, binary_asset, binary_asset_len,
+    handle_error_message, handle_progress, handle_state, release_asset_handle, text_asset,
+    AssetOpError,
+};
+
+fn loaded_text_handle(text: &str) -> u64 {
+    let handle = Handle::<Text>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(Text {
+        text: text.to_string()
+    }));
+    alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+fn loaded_bytes_handle(bytes: &[u8]) -> u64 {
+    let handle = Handle::<Bytes>::new(AssetId::new());
+    handle.set_loading();
+    assert!(handle.set_loaded(Bytes {
+        bytes: bytes.to_vec()
+    }));
+    alloc_asset_handle(UntypedHandle::from_typed(&handle))
+}
+
+#[test]
+fn a_handle_lives_until_its_last_script_reference_goes() {
+    let handle = loaded_text_handle("held");
+
+    // The second reference keeps the entry alive across the first release.
+    add_asset_ref(handle).unwrap();
+    release_asset_handle(handle).unwrap();
+    assert!(asset_handles().contains_key(&handle));
+    assert_eq!(handle_state(handle).unwrap(), HandleState::Loaded);
+
+    // The last release forgets it, and the handle stops resolving.
+    release_asset_handle(handle).unwrap();
+    assert!(!asset_handles().contains_key(&handle));
+    assert!(matches!(
+        release_asset_handle(handle),
+        Err(AssetOpError::InvalidHandle)
+    ));
+    assert!(matches!(
+        add_asset_ref(handle),
+        Err(AssetOpError::InvalidHandle)
+    ));
+}
+
+#[test]
+fn an_unknown_handle_answers_invalid_handle() {
+    let handle = u64::MAX;
+    assert!(matches!(
+        handle_state(handle),
+        Err(AssetOpError::InvalidHandle)
+    ));
+    assert!(matches!(
+        handle_error_message(handle),
+        Err(AssetOpError::InvalidHandle)
+    ));
+    assert!(matches!(
+        handle_progress(handle),
+        Err(AssetOpError::InvalidAssetOrGroupHandle)
+    ));
+}
+
+#[test]
+fn a_loaded_asset_reports_full_progress_and_no_error() {
+    let handle = loaded_text_handle("done");
+
+    assert_eq!(handle_state(handle).unwrap(), HandleState::Loaded);
+    assert_eq!(handle_progress(handle).unwrap(), 1.0);
+    assert_eq!(handle_error_message(handle).unwrap(), None);
+
+    release_asset_handle(handle).unwrap();
+}
+
+#[test]
+fn a_pending_asset_reports_no_progress() {
+    let pending = Handle::<Text>::new(AssetId::new());
+    pending.set_loading();
+    let handle = alloc_asset_handle(UntypedHandle::from_typed(&pending));
+
+    assert_eq!(handle_state(handle).unwrap(), HandleState::Loading);
+    assert_eq!(handle_progress(handle).unwrap(), 0.0);
+
+    release_asset_handle(handle).unwrap();
+}
+
+#[test]
+fn a_payload_read_answers_only_for_its_own_asset_type() {
+    let text = loaded_text_handle("story");
+    let binary = loaded_bytes_handle(&[1, 2, 3, 4]);
+
+    assert_eq!(text_asset(text).unwrap().text, "story");
+    assert_eq!(binary_asset(binary).unwrap().bytes, vec![1, 2, 3, 4]);
+    assert_eq!(binary_asset_len(binary).unwrap(), 4);
+
+    // Reading a text asset as binary, or the other way round, is a refusal that
+    // names the type the caller asked for.
+    assert!(matches!(
+        binary_asset(text),
+        Err(AssetOpError::NotLoaded("BinaryAsset"))
+    ));
+    assert!(matches!(
+        binary_asset_len(text),
+        Err(AssetOpError::NotLoaded("BinaryAsset"))
+    ));
+    assert!(matches!(
+        text_asset(binary),
+        Err(AssetOpError::NotLoaded("TextAsset"))
+    ));
+
+    release_asset_handle(text).unwrap();
+    release_asset_handle(binary).unwrap();
+}

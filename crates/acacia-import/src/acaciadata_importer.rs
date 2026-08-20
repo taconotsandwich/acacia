@@ -278,7 +278,11 @@ impl AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation2d_enabled {
-            return unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d");
+            return unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation2d.animationclip2d",
+                "acacia-animation2d",
+            );
         }
         #[cfg(feature = "acacia-animation2d")]
         {
@@ -286,7 +290,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(not(feature = "acacia-animation2d"))]
         {
-            unsupported_typed_acaciadata(ctx, "AnimationClip2D", "acacia-animation2d")
+            unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation2d.animationclip2d",
+                "acacia-animation2d",
+            )
         }
     }
 
@@ -295,7 +303,11 @@ impl AcaciaDataImporter {
         ctx: &ImportExecuteRequest,
     ) -> Result<ImportResult, AssetRegistryError> {
         if !self.animation3d_enabled {
-            return unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation3d");
+            return unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation3d.animationclip3d",
+                "acacia-animation3d",
+            );
         }
         #[cfg(feature = "acacia-animation3d")]
         {
@@ -303,7 +315,11 @@ impl AcaciaDataImporter {
         }
         #[cfg(not(feature = "acacia-animation3d"))]
         {
-            unsupported_typed_acaciadata(ctx, "AnimationClip3D", "acacia-animation3d")
+            unsupported_typed_acaciadata(
+                ctx,
+                "acacia.animation3d.animationclip3d",
+                "acacia-animation3d",
+            )
         }
     }
 }
@@ -342,8 +358,8 @@ impl Importer for AcaciaDataImporter {
     fn execute(&self, ctx: &ImportExecuteRequest) -> Result<ImportResult, AssetRegistryError> {
         let source = Path::new(ctx.source_path());
         match read_acaciadata_type_header(source)?.as_str() {
-            "AnimationClip2D" => self.import_animation_clip_2d(ctx),
-            "AnimationClip3D" => self.import_animation_clip_3d(ctx),
+            "acacia.animation2d.animationclip2d" => self.import_animation_clip_2d(ctx),
+            "acacia.animation3d.animationclip3d" => self.import_animation_clip_3d(ctx),
             "Graph" => self.import_graph(ctx),
             type_name => bake_typed_acaciadata(ctx, type_name.to_string()),
         }
@@ -396,7 +412,7 @@ fn import_animation_clip_2d(
     let file: AnimationClip2DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
-    if file.type_name != "AnimationClip2D" {
+    if file.type_name != <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip2D",
             ctx.source_path()
@@ -467,7 +483,12 @@ fn import_animation_clip_2d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip2D", &bytes, dependencies)
+    write_single_output(
+        ctx,
+        <acacia_animation2d::AnimationClip2D as acacia_core::Asset>::TYPE_NAME,
+        &bytes,
+        dependencies,
+    )
 }
 
 #[cfg(feature = "acacia-animation3d")]
@@ -478,7 +499,7 @@ fn import_animation_clip_3d(
     let file: AnimationClip3DDocument = toml::from_str(&text).map_err(|err| {
         AssetRegistryError::Import(format!("failed to parse '{}': {err}", ctx.source_path()))
     })?;
-    if file.type_name != "AnimationClip3D" {
+    if file.type_name != <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME {
         return Err(AssetRegistryError::Import(format!(
             "{} type must be AnimationClip3D",
             ctx.source_path()
@@ -569,7 +590,12 @@ fn import_animation_clip_3d(
         .iter()
         .map(acacia_asset::ImportAssetDependency::asset_id)
         .collect();
-    write_single_output(ctx, "AnimationClip3D", &bytes, dependencies)
+    write_single_output(
+        ctx,
+        <acacia_animation3d::AnimationClip3D as acacia_core::Asset>::TYPE_NAME,
+        &bytes,
+        dependencies,
+    )
 }
 
 #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]

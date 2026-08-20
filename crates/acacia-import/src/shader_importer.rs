@@ -60,7 +60,7 @@ impl Importer for ShaderImporter {
 
         Ok(ImportResult::single(
             ctx.asset_id(),
-            "Shader",
+            <acacia_shader::Shader as acacia_core::Asset>::TYPE_NAME,
             output_path,
             ctx.asset_dependencies()
                 .iter()

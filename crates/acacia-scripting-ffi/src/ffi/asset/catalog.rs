@@ -1,40 +1,81 @@
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_core::Asset;
 use acacia_loader::binary_catalog::BinaryCatalog;
-use acacia_loader::AssetServer;
+#[cfg(feature = "acacia-rendering3d")]
+use acacia_material::{PbrMaterial, StylizedMaterial, UnlitMaterial};
+use acacia_scripting_core::assets::{
+    add_catalog, asset_path, dependency_at, dependency_count, dependent_at, dependent_count,
+    resident_count, type_name_for_id, unload_label,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
 use acacia_scripting_core::StatusCode;
 
-use super::{asset_id_from_ptr, copy_utf8};
+use super::{
+    asset_id_from_ptr, asset_op, asset_op_mut, asset_sentinel, asset_status, copy_utf8,
+    required_str, FFI_ERROR_I32,
+};
 
-const FFI_CATALOG_NOT_FOUND: i32 = -1;
-const FFI_ERROR_I32: i32 = i32::MIN;
+/// The one request that is not a catalog id.
+///
+/// Every other managed asset class stands for exactly one engine asset type and
+/// asks for it by its catalog id. A `MaterialAsset` stands for the material
+/// concept, which several concrete engine types implement, so it has no id of
+/// its own and is matched against each of them instead.
+const MATERIAL_REQUEST: &str = "Material";
 
-fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
-    match type_name {
-        "BinaryAsset" => &["BinaryAsset"],
-        "TextAsset" => &["TextAsset"],
-        "Mesh" => &["Mesh"],
-        "Texture" => &["Texture"],
-        // Every material producer publishes the namespaced type string it also
-        // writes as the `.acaciadata` envelope's `type = "..."` header.
-        "Material" => &[
-            "acacia.material.unlit",
-            "acacia.material.pbr",
-            "acacia.material.stylized",
-        ],
-        "ComputeShader" => &["Shader"],
-        "AudioClip" => &["AudioClip"],
-        "AnimationClip3D" => &["AnimationClip3D"],
-        "Montage" => &["Montage"],
-        "TextureAtlas" => &["TextureAtlas"],
-        "Sprite" => &["Sprite"],
-        "AnimationClip2D" => &["AnimationClip2D"],
-        _ => &[],
-    }
+/// Every asset type the managed side may ask for, by catalog id.
+///
+/// Ungated on purpose: a request is recognised in every build, whether or not
+/// the package that could satisfy it is compiled in.
+const REQUESTED_TYPE_NAMES: &[&str] = &[
+    "acacia.loader.bytes",
+    "acacia.loader.text",
+    "acacia.mesh.mesh",
+    "acacia.image.texture",
+    MATERIAL_REQUEST,
+    "acacia.shader.shader",
+    "acacia.audio.audioclip",
+    "acacia.video.videoclip",
+    "acacia.animation3d.animationclip3d",
+    "acacia.animation3d.montage",
+    "acacia.render2d.textureatlas",
+    "acacia.render2d.sprite",
+    "acacia.animation2d.animationclip2d",
+];
+
+/// Whether the managed side is allowed to ask for this type name at all.
+pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
+    REQUESTED_TYPE_NAMES.contains(&requested_type)
 }
 
+/// Whether a catalog type name satisfies a requested type name.
+///
+/// Managed sends the engine's own catalog ids, so a request is answered by
+/// plain equality. `MATERIAL_REQUEST` is the single exception, for the reason
+/// given on that constant.
+///
+/// A request this build cannot satisfy - an unrecognised name, or a material
+/// request with the 3D rendering package compiled out - answers `false` rather
+/// than raising an error.
 pub(super) fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
-    requested_catalog_type_names(requested_type).contains(&catalog_type)
+    if requested_type == MATERIAL_REQUEST {
+        return material_request_matches(catalog_type);
+    }
+    is_known_requested_type(requested_type) && catalog_type == requested_type
+}
+
+#[cfg(feature = "acacia-rendering3d")]
+fn material_request_matches(catalog_type: &str) -> bool {
+    catalog_type == UnlitMaterial::TYPE_NAME
+        || catalog_type == PbrMaterial::TYPE_NAME
+        || catalog_type == StylizedMaterial::TYPE_NAME
+}
+
+/// Without the 3D rendering package no catalog entry in this build can be a
+/// material, so a material request is simply unsatisfied.
+#[cfg(not(feature = "acacia-rendering3d"))]
+fn material_request_matches(_catalog_type: &str) -> bool {
+    false
 }
 
 /// Get the catalog type name for an asset ID.
@@ -61,28 +102,9 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
         return FFI_ERROR_I32;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let Some(type_name) = server.type_name_for_id(id) else {
-            set_last_error(&format!("asset id not found: {id}"));
-            return FFI_CATALOG_NOT_FOUND;
-        };
-
-        let bytes = type_name.as_bytes();
-        if out_ptr.is_null() || out_len <= 0 {
-            return bytes.len() as i32;
-        }
-
-        unsafe { copy_utf8(&type_name, out_ptr, out_len) }
-    }) {
-        Some(Some(len)) => len,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            FFI_ERROR_I32
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR_I32
-        }
+    match asset_op(|world| type_name_for_id(world, id)) {
+        Ok(type_name) => unsafe { copy_utf8(&type_name, out_ptr, out_len) },
+        Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
 
@@ -106,19 +128,12 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         return -1;
     }
 
-    let type_bytes = unsafe { std::slice::from_raw_parts(type_name_ptr, type_name_len as usize) };
-    let requested_type = match std::str::from_utf8(type_bytes) {
-        Ok(value) => value,
-        Err(_) => {
-            set_last_error("requested asset type is not valid UTF-8");
-            return -1;
-        }
-    };
-    if requested_type.trim().is_empty() {
-        set_last_error("requested asset type cannot be empty");
+    let Some(requested_type) =
+        (unsafe { required_str(type_name_ptr, type_name_len, "requested asset type") })
+    else {
         return -1;
-    }
-    if requested_catalog_type_names(requested_type).is_empty() {
+    };
+    if !is_known_requested_type(requested_type) {
         set_last_error(&format!("unknown requested asset type: {requested_type}"));
         return -1;
     }
@@ -127,27 +142,9 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         return FFI_ERROR_I32;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let Some(type_name) = server.type_name_for_id(id) else {
-            set_last_error(&format!("asset id not found: {id}"));
-            return -1;
-        };
-
-        if catalog_type_matches_request(&type_name, requested_type) {
-            1
-        } else {
-            0
-        }
-    }) {
-        Some(Some(result)) => result,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            -1
-        }
-        None => {
-            set_last_error("no world pointer set");
-            -1
-        }
+    match asset_op(|world| type_name_for_id(world, id)) {
+        Ok(type_name) => i32::from(catalog_type_matches_request(&type_name, requested_type)),
+        Err(error) => asset_sentinel(error, -1),
     }
 }
 
@@ -175,31 +172,15 @@ pub unsafe extern "C" fn acacia_asset_resident_count(
         return -1;
     }
 
-    let type_bytes = unsafe { std::slice::from_raw_parts(type_name_ptr, type_name_len as usize) };
-    let requested_type = match std::str::from_utf8(type_bytes) {
-        Ok(value) => value,
-        Err(_) => {
-            set_last_error("requested asset type is not valid UTF-8");
-            return -1;
-        }
-    };
-    if requested_type.trim().is_empty() {
-        set_last_error("requested asset type cannot be empty");
+    let Some(requested_type) =
+        (unsafe { required_str(type_name_ptr, type_name_len, "requested asset type") })
+    else {
         return -1;
-    }
+    };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        server.resident_count_by_type_name(requested_type) as i32
-    }) {
-        Some(Some(result)) => result,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            -1
-        }
-        None => {
-            set_last_error("no world pointer set");
-            -1
-        }
+    match asset_op(|world| resident_count(world, requested_type)) {
+        Ok(count) => count as i32,
+        Err(error) => asset_sentinel(error, -1),
     }
 }
 
@@ -226,23 +207,9 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
         return FFI_ERROR_I32;
     }
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let Some(path) = server.id_to_path(id) else {
-            set_last_error(&format!("asset id not found: {id}"));
-            return FFI_CATALOG_NOT_FOUND;
-        };
-
-        unsafe { copy_utf8(&path, out_ptr, out_len) }
-    }) {
-        Some(Some(len)) => len,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            FFI_ERROR_I32
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR_I32
-        }
+    match asset_op(|world| asset_path(world, id)) {
+        Ok(path) => unsafe { copy_utf8(&path, out_ptr, out_len) },
+        Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
 
@@ -257,17 +224,9 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
         return FFI_ERROR_I32;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| server.dependencies_of(id).len() as i32)
-    {
-        Some(Some(count)) => count,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            FFI_ERROR_I32
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR_I32
-        }
+    match asset_op(|world| dependency_count(world, id)) {
+        Ok(count) => count as i32,
+        Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
 
@@ -291,31 +250,18 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
         return StatusCode::InvalidArgument;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let dependencies = server.dependencies_of(id);
-        let Some(dependency) = dependencies.get(index as usize) else {
-            set_last_error("invalid dependency index");
-            return StatusCode::InvalidArgument;
-        };
-
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                dependency.uuid().as_bytes().as_ptr(),
-                out_asset_id_ptr,
-                16,
-            );
+    match asset_op(|world| dependency_at(world, id, index as usize)) {
+        Ok(dependency) => {
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    dependency.uuid().as_bytes().as_ptr(),
+                    out_asset_id_ptr,
+                    16,
+                );
+            }
+            StatusCode::Ok
         }
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
@@ -330,16 +276,9 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
         return FFI_ERROR_I32;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| server.dependents_of(id).len() as i32) {
-        Some(Some(count)) => count,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            FFI_ERROR_I32
-        }
-        None => {
-            set_last_error("no world pointer set");
-            FFI_ERROR_I32
-        }
+    match asset_op(|world| dependent_count(world, id)) {
+        Ok(count) => count as i32,
+        Err(error) => asset_sentinel(error, FFI_ERROR_I32),
     }
 }
 
@@ -363,31 +302,18 @@ pub unsafe extern "C" fn acacia_asset_dependent_ref(
         return StatusCode::InvalidArgument;
     };
 
-    match read_resource_optional::<AssetServer, _>(|server| {
-        let dependents = server.dependents_of(id);
-        let Some(dependent) = dependents.get(index as usize) else {
-            set_last_error("invalid dependent index");
-            return StatusCode::InvalidArgument;
-        };
-
-        unsafe {
-            std::ptr::copy_nonoverlapping(
-                dependent.uuid().as_bytes().as_ptr(),
-                out_asset_id_ptr,
-                16,
-            );
+    match asset_op(|world| dependent_at(world, id, index as usize)) {
+        Ok(dependent) => {
+            unsafe {
+                std::ptr::copy_nonoverlapping(
+                    dependent.uuid().as_bytes().as_ptr(),
+                    out_asset_id_ptr,
+                    16,
+                );
+            }
+            StatusCode::Ok
         }
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+        Err(error) => asset_status(error),
     }
 }
 
@@ -417,19 +343,9 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
         }
     };
 
-    match write_resource_optional::<AssetServer, _>(|server| {
-        server.add_catalog(catalog);
-        StatusCode::Ok
-    }) {
-        Some(Some(status)) => status,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            StatusCode::InternalError
-        }
-        None => {
-            set_last_error("no world pointer set");
-            StatusCode::InternalError
-        }
+    match asset_op_mut(|world| add_catalog(world, catalog)) {
+        Ok(()) => StatusCode::Ok,
+        Err(error) => asset_status(error),
     }
 }
 
@@ -447,28 +363,12 @@ pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_l
         return -1;
     }
 
-    let label_slice = unsafe { std::slice::from_raw_parts(label_ptr, label_len as usize) };
-    let label_str = match std::str::from_utf8(label_slice) {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("label is not valid UTF-8");
-            return -1;
-        }
-    };
-    if label_str.trim().is_empty() {
-        set_last_error("label cannot be empty");
+    let Some(label) = (unsafe { required_str(label_ptr, label_len, "label") }) else {
         return -1;
-    }
+    };
 
-    match read_resource_optional::<AssetServer, _>(|server| server.unload_label(label_str) as i32) {
-        Some(Some(count)) => count,
-        Some(None) => {
-            set_last_error("AssetServer not found");
-            -1
-        }
-        None => {
-            set_last_error("no world pointer set");
-            -1
-        }
+    match asset_op(|world| unload_label(world, label)) {
+        Ok(count) => count as i32,
+        Err(error) => asset_sentinel(error, -1),
     }
 }

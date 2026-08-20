@@ -137,7 +137,7 @@ fn material_tables(result: &ImportResult) -> Vec<acacia_binary::Table> {
     result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "acacia.material.pbr")
+        .filter(|output| output.type_name == "acacia.material.pbrmaterial")
         .map(read_table)
         .collect()
 }
@@ -191,7 +191,7 @@ fn cube_material_values() {
     let material = &tables[0];
     assert_eq!(
         material.get("type").and_then(|v| v.as_str()),
-        Some("acacia.material.pbr")
+        Some("acacia.material.pbrmaterial")
     );
     assert_close(&floats(material, "base_color"), &[0.8, 0.1, 0.1, 1.0]);
     assert!((scalar(material, "metallic") - 0.0).abs() < EPS);
@@ -210,7 +210,7 @@ fn cube_node_hierarchy_and_transforms() {
     let Imported { result, _cache, .. } = import_fixture("cube.fbx");
 
     let node_output = by_subasset(&result, "node.acacia");
-    assert_eq!(node_output.type_name, "Node");
+    assert_eq!(node_output.type_name, "acacia.node.nodeasset");
     let file = node_file(node_output);
 
     // Synthesized root plus the pivot Null and the cube mesh node.
@@ -304,13 +304,13 @@ fn skinned_two_clips_and_graph_wiring() {
     let clip_count = result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "AnimationClip3D")
+        .filter(|output| output.type_name == "acacia.animation3d.animationclip3d")
         .count();
     assert_eq!(clip_count, 2);
 
     // The graph depends on exactly the skeleton and clip 0 (in that order).
     let graph = by_subasset(&result, "animation/graph.acaciadata");
-    assert_eq!(graph.type_name, "AnimationGraph");
+    assert_eq!(graph.type_name, "acacia.animation3d.animationgraph");
     assert_eq!(graph.dependencies.len(), 2);
     let clip0 = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies[1], clip0);
@@ -325,7 +325,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     let skeleton_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Skeleton")
+        .find(|output| output.type_name == "acacia.animation3d.skeleton")
         .expect("synthetic animation skeleton");
     let skeleton: Skeleton =
         acacia_animation3d::asset_codec::decode(&fs::read(&skeleton_output.output_path).unwrap())
@@ -337,7 +337,7 @@ fn unskinned_node_animation_emits_controller_clip_and_target() {
     let clip_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "AnimationClip3D")
+        .find(|output| output.type_name == "acacia.animation3d.animationclip3d")
         .expect("node animation clip");
     let clip: AnimationClip3D =
         acacia_animation3d::asset_codec::decode(&fs::read(&clip_output.output_path).unwrap())
@@ -362,7 +362,11 @@ fn skinned_import_omits_animation_assets() {
     let Imported { result, _cache, .. } = import_fixture("skinned.fbx");
     assert!(result.outputs.iter().all(|output| !matches!(
         output.type_name.as_str(),
-        "Skeleton" | "Skin" | "AnimationClip3D" | "AnimationGraph" | "MorphTargetData"
+        "acacia.animation3d.skeleton"
+            | "acacia.animation3d.skin"
+            | "acacia.animation3d.animationclip3d"
+            | "acacia.animation3d.animationgraph"
+            | "acacia.animation3d.morphtargetdata"
     )));
 }
 
@@ -517,7 +521,7 @@ mod no_mesh_feature {
         let Imported { result, _cache, .. } = import_fixture("cube.fbx");
         let primary = &result.outputs[0];
         assert_eq!(primary.subasset, None);
-        assert_eq!(primary.type_name, "acacia.material.pbr");
+        assert_eq!(primary.type_name, "acacia.material.pbrmaterial");
     }
 
     #[test]
@@ -527,7 +531,7 @@ mod no_mesh_feature {
         let Imported { result, _cache, .. } = import_fixture("skinned.fbx");
         let primary = &result.outputs[0];
         assert_eq!(primary.subasset, None);
-        assert_eq!(primary.type_name, "Skeleton");
+        assert_eq!(primary.type_name, "acacia.animation3d.skeleton");
     }
 }
 

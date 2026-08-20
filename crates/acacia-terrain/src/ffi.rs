@@ -23,7 +23,7 @@
 //! [`FlattenTool`](crate::authoring::FlattenTool),
 //! [`PaintTool`](crate::authoring::PaintTool), and
 //! [`HoleTool`](crate::authoring::HoleTool). They mutate
-//! the per-tile [`TerrainTileData`](crate::TerrainTileData) asset and mark
+//! the per-tile [`TileData`](crate::TileData) asset and mark
 //! the parent [`TerrainTile`](crate::TerrainTile) component's
 //! `dirty_region` so the upload system streams the affected
 //! sub-rectangle to the GPU on the next tick. C# editor code in
@@ -34,12 +34,12 @@
 //!
 //! ### Mutation model: clone-and-replace
 //!
-//! `Handle<TerrainTileData>` stores its asset behind an
-//! `arc_swap::ArcSwapOption<TerrainTileData>` so reads are
+//! `Handle<TileData>` stores its asset behind an
+//! `arc_swap::ArcSwapOption<TileData>` so reads are
 //! lock-free. There is no in-place mutation API — callers clone the
-//! current `Arc<TerrainTileData>`, mutate the clone, and atomically
+//! current `Arc<TileData>`, mutate the clone, and atomically
 //! swap it back in via `Handle::reload_with`. The authoring tools
-//! take `&mut TerrainTileData`, so each editor stroke step clones
+//! take `&mut TileData`, so each editor stroke step clones
 //! the tile's data, runs the tool, and reloads. The upload system
 //! reads the swapped-in value via the same handle on the next tick.
 //!

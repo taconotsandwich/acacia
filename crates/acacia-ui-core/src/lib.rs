@@ -6,7 +6,7 @@ pub mod html_parser;
 pub mod transition;
 
 pub use acacia_ui_style::PseudoState;
-pub use css_loader::{CssLoader, ExternalStylesheet};
+pub use css_loader::{CascadingStyleSheets, CssLoader};
 pub use document::UIDocument;
 pub use document_loader::{
     parse_ui_document, parse_ui_document_with_diagnostics, UIDocumentLoader,

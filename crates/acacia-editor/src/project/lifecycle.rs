@@ -54,7 +54,8 @@ pub fn open_project_into_state(
         state.set_nodes(Vec::new());
     }
     let project_has_scripts = assets.iter().any(|asset| {
-        asset.kind == "Script" && asset.lifecycle_state != AssetLifecycleState::SourceMissing
+        asset.kind == "acacia.asset.script"
+            && asset.lifecycle_state != AssetLifecycleState::SourceMissing
     });
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);

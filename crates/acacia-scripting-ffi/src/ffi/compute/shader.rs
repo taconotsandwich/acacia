@@ -7,9 +7,9 @@ use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, PipelineCache, ShaderMo
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
-use acacia_shader::{ShaderAsset, ShaderVariantCache};
+use acacia_shader::{Shader, ShaderVariantCache};
 
-use crate::ffi::asset::loaded_asset;
+use acacia_scripting_core::assets::loaded_asset;
 
 struct RemovedComputeGpuResources {
     world: *mut World,
@@ -87,7 +87,7 @@ pub unsafe extern "C" fn acacia_compute_shader_instantiate(
         set_last_error("invalid compute shader asset arguments");
         return StatusCode::InvalidArgument;
     }
-    let Some(asset) = loaded_asset::<ShaderAsset>(asset_handle) else {
+    let Some(asset) = loaded_asset::<Shader>(asset_handle) else {
         set_last_error("handle is not a loaded baked shader asset");
         return StatusCode::InvalidArgument;
     };

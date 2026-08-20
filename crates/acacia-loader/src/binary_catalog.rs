@@ -336,7 +336,7 @@ mod tests {
         let entries = vec![
             CatalogEntry {
                 asset_id: id1,
-                type_name: "Mesh".to_string(),
+                type_name: "acacia.mesh.mesh".to_string(),
                 content_group: GroupId(1),
                 offset: 0,
                 compressed_size: 1024,
@@ -347,7 +347,7 @@ mod tests {
             },
             CatalogEntry {
                 asset_id: id2,
-                type_name: "Texture".to_string(),
+                type_name: "acacia.image.texture".to_string(),
                 content_group: GroupId(1),
                 offset: 1024,
                 compressed_size: 512,
@@ -403,14 +403,14 @@ mod tests {
         let by_key = catalog
             .resolve_key("project://meshes/hero.mesh")
             .expect("key not found");
-        assert_eq!(by_key.type_name, "Mesh");
+        assert_eq!(by_key.type_name, "acacia.mesh.mesh");
 
         let by_label = catalog.resolve_label("level_1");
         assert_eq!(by_label.len(), 2);
 
         let by_label2 = catalog.resolve_label("level_2");
         assert_eq!(by_label2.len(), 1);
-        assert_eq!(by_label2[0].type_name, "Texture");
+        assert_eq!(by_label2[0].type_name, "acacia.image.texture");
 
         assert!(catalog.resolve_key("nonexistent").is_none());
         assert!(catalog.resolve_label("nonexistent").is_empty());

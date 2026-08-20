@@ -28,11 +28,14 @@ mod tests {
 
     #[test]
     fn parses_top_level_type() {
-        let body = r#"type = "acacia.material.pbr"
+        let body = r#"type = "acacia.material.pbrmaterial"
 
 base_color = [1.0, 1.0, 1.0, 1.0]
 "#;
-        assert_eq!(parse_type_header(body).unwrap(), "acacia.material.pbr");
+        assert_eq!(
+            parse_type_header(body).unwrap(),
+            "acacia.material.pbrmaterial"
+        );
     }
 
     #[test]

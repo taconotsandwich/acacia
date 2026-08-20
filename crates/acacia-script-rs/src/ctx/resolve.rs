@@ -58,7 +58,7 @@ use crate::access::{
     event_name, resource_name, EventAccessRegistry, EventAccessor, ResourceAccessRegistry,
     ResourceAccessor,
 };
-use crate::ctx::CommandSeam;
+use crate::ctx::{AssetSeam, CommandSeam};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -319,6 +319,7 @@ pub struct ScriptSeams {
     resources: ResourceIds,
     events: EventIds,
     commands: CommandSeam,
+    assets: AssetSeam,
 }
 
 impl ScriptSeams {
@@ -330,6 +331,7 @@ impl ScriptSeams {
             resources: ResourceIds::new(resources),
             events: EventIds::new(events),
             commands: CommandSeam::local(),
+            assets: AssetSeam::default(),
         }
     }
 
@@ -342,6 +344,19 @@ impl ScriptSeams {
     /// every in-process dispatch.
     pub fn with_commands(mut self, commands: CommandSeam) -> Self {
         self.commands = commands;
+        self
+    }
+
+    /// Point the asset operations at `assets` instead of this image's own asset
+    /// handle table.
+    ///
+    /// The host calls this on the seams it hands a plugin, so the plugin's
+    /// `ScriptCtx` allocates and resolves handles in the table the host will
+    /// actually read. Left alone, seams route to the building image's own table,
+    /// which is right for every in-process dispatch - and, in a build without
+    /// the `assets` feature, to no table at all.
+    pub fn with_assets(mut self, assets: AssetSeam) -> Self {
+        self.assets = assets;
         self
     }
 
@@ -365,6 +380,12 @@ impl ScriptSeams {
     pub fn commands(&self) -> &CommandSeam {
         &self.commands
     }
+
+    /// The asset seam: the image that owns the asset handle table these seams
+    /// load, resolve and read through.
+    pub fn assets(&self) -> &AssetSeam {
+        &self.assets
+    }
 }
 
 impl Default for ScriptSeams {
@@ -377,6 +398,7 @@ impl Default for ScriptSeams {
             resources: ResourceIds::default(),
             events: EventIds::default(),
             commands: CommandSeam::local(),
+            assets: AssetSeam::default(),
         }
     }
 }

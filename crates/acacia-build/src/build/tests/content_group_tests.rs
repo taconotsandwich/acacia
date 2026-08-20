@@ -205,12 +205,12 @@ compression = ""
     let catalog = BinaryCatalog::from_bytes(&catalog_bytes).expect("should parse catalog");
 
     let entry_a = catalog.resolve_id(id_a).expect("should find asset A");
-    assert_eq!(entry_a.type_name, "Texture");
+    assert_eq!(entry_a.type_name, "acacia.image.texture");
     assert_eq!(entry_a.keys, vec!["project://assets/textures/button.png"]);
     assert!(entry_a.labels.contains(&"ui".to_string()));
 
     let entry_b = catalog.resolve_id(id_b).expect("should find asset B");
-    assert_eq!(entry_b.type_name, "AudioClip");
+    assert_eq!(entry_b.type_name, "acacia.audio.audioclip");
     assert_eq!(entry_b.keys, vec!["project://assets/audio/click.wav"]);
 
     let toml_path = ctx.build_dir.join("data/catalog.toml");
@@ -373,7 +373,7 @@ fn import_output_index_reports_a_missing_recorded_output() {
     let target = test_target();
     let missing = dir.path().join("missing.texture");
     let id = AssetId::new();
-    record_import_output(dir.path(), &target, id, None, "BinaryAsset", &missing);
+    record_import_output(dir.path(), &target, id, None, "acacia.loader.bytes", &missing);
 
     let error = ImportOutputIndex::load(dir.path(), &target)
         .err()

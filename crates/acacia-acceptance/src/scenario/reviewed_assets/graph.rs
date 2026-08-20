@@ -6,7 +6,7 @@ use std::{
 use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
 use acacia_core::AssetId;
 use acacia_loader::{
-    AssetError, AssetLoader, AssetServer, Handle, HandleState, LoadContext, TextAsset, TomlCatalog,
+    AssetError, AssetLoader, AssetServer, Handle, HandleState, LoadContext, Text, TomlCatalog,
 };
 
 use crate::{fixture::ConstructedWorkspace, AssetServerAdapter, ScenarioAdapterResources};
@@ -118,7 +118,7 @@ impl DependencyGraph {
                 .collect::<Vec<_>>()
                 .join(", ");
             catalog.push_str(&format!(
-                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"TextAsset\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
+                "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.loader.text\"\ncontent_group = 1\noffset = {offset}\ncompressed_size = {compressed_size}\nuncompressed_size = {length}\nkeys = [\"project://assets/{name}.txt\"]\ndependencies = [{dependencies}]\n\n",
                 offset = record.offset,
                 compressed_size = record.compressed_size,
                 length = bytes.len(),
@@ -164,8 +164,7 @@ pub(super) fn execute(adapter: &AssetServerAdapter) -> Result<GraphResult, Strin
     let graph = DependencyGraph::reviewed()?;
     let synchronous = {
         let server = adapter.server()?;
-        let parent =
-            server.load_from_bytes::<TextAsset>(graph.parent, graph.parent_bytes.as_slice());
+        let parent = server.load_from_bytes::<Text>(graph.parent, graph.parent_bytes.as_slice());
         wait_for_graph(&server, &parent, &graph.nodes)?;
         observe_graph(&server, &graph.nodes)?
     };
@@ -173,7 +172,7 @@ pub(super) fn execute(adapter: &AssetServerAdapter) -> Result<GraphResult, Strin
     let (secondary_root, asynchronous) = with_independent_asset_server(|adapter| {
         graph.configure(adapter, adapter.installation().filesystem_root())?;
         let server = adapter.server()?;
-        let parent = server.load::<TextAsset>(graph.parent);
+        let parent = server.load::<Text>(graph.parent);
         wait_for_graph(&server, &parent, &graph.nodes)?;
         observe_graph(&server, &graph.nodes)
     })?;
@@ -215,7 +214,7 @@ fn with_independent_asset_server<T>(
 
 fn wait_for_graph(
     server: &AssetServer,
-    parent: &Handle<TextAsset>,
+    parent: &Handle<Text>,
     nodes: &[(&'static str, AssetId)],
 ) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -226,7 +225,7 @@ fn wait_for_graph(
             HandleState::NotLoaded | HandleState::Loading
         );
         let graph_terminal = nodes.iter().all(|(_, id)| {
-            server.get_handle::<TextAsset>(*id).is_some_and(|handle| {
+            server.get_handle::<Text>(*id).is_some_and(|handle| {
                 !matches!(
                     handle.state(),
                     HandleState::NotLoaded | HandleState::Loading
@@ -240,7 +239,7 @@ fn wait_for_graph(
             let states = nodes
                 .iter()
                 .map(|(name, id)| {
-                    server.get_handle::<TextAsset>(*id).map_or_else(
+                    server.get_handle::<Text>(*id).map_or_else(
                         || format!("{name}=missing"),
                         |handle| {
                             format!(
@@ -275,7 +274,7 @@ fn observe_graph(
         .iter()
         .map(|(name, id)| {
             let handle = server
-                .get_handle::<TextAsset>(*id)
+                .get_handle::<Text>(*id)
                 .ok_or_else(|| format!("asset node `{name}` was never started"))?;
             let mut declared_dependencies = server
                 .dependencies_of(*id)
@@ -333,9 +332,9 @@ fn parse_id(value: &str) -> Result<AssetId, String> {
 struct DependencyTextLoader;
 
 impl AssetLoader for DependencyTextLoader {
-    type Asset = TextAsset;
+    type Asset = Text;
 
-    fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<TextAsset, AssetError> {
+    fn load(&self, bytes: &[u8], context: &mut LoadContext) -> Result<Text, AssetError> {
         let decoded = std::str::from_utf8(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
         let (payload, dependencies) = decoded
@@ -350,7 +349,7 @@ impl AssetLoader for DependencyTextLoader {
                     .map_err(|error| AssetError::Deserialize(error.to_string()))?,
             );
         }
-        Ok(TextAsset {
+        Ok(Text {
             text: payload.to_owned(),
         })
     }

@@ -187,7 +187,7 @@ fn apply_transition(
     world.add_component(entity, next);
 }
 
-/// Produce a [`Handle<TerrainTileData>`] for a `Unloaded → Loading`
+/// Produce a [`Handle<TileData>`] for a `Unloaded → Loading`
 /// transition.
 ///
 /// Resolution order:
@@ -211,13 +211,13 @@ fn begin_tile_load(
     parent_handle: &Handle<TerrainData>,
     coord: UVec2,
     asset_server: Option<&AssetServer>,
-) -> Handle<TerrainTileData> {
+) -> Handle<TileData> {
     let server = asset_server;
     let parent = parent_handle.get();
     let asset_key = parent.as_ref().and_then(|p| p.tile_asset_key(coord));
 
     if let (Some(server), Some(key)) = (server, asset_key) {
-        match server.load_key::<TerrainTileData>(&key) {
+        match server.load_key::<TileData>(&key) {
             Ok(handle) => {
                 // `load_key` returned a coalesced handle. It may
                 // already be in `Failed` state (a previous tick
@@ -235,7 +235,7 @@ fn begin_tile_load(
                     key,
                     err,
                 );
-                let handle = Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
+                let handle = Handle::<TileData>::new(acacia_core::AssetId::new());
                 handle.set_loading();
                 handle.set_failed(std::sync::Arc::new(err));
                 return handle;
@@ -247,7 +247,7 @@ fn begin_tile_load(
     // call, so the same tile never accidentally shares state across
     // load cycles.
     let id = acacia_core::AssetId::new();
-    let handle = Handle::<TerrainTileData>::new(id);
+    let handle = Handle::<TileData>::new(id);
     handle.set_loading();
     handle
 }

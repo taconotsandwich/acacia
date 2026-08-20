@@ -6,8 +6,8 @@ use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId
 use acacia_loader::handle::HandleState;
 use acacia_loader::server::{AssetEvent, AssetServer};
 use acacia_loader::{
-    BinaryAsset, BinaryAssetLoader, BinaryCatalog, DevelopmentCatalog, DevelopmentProvider,
-    LocalProvider, TextAsset, TextAssetLoader,
+    BinaryCatalog, Bytes, BytesLoader, DevelopmentCatalog, DevelopmentProvider, LocalProvider,
+    Text, TextLoader,
 };
 
 // ---------------------------------------------------------------------------
@@ -97,7 +97,7 @@ fn full_round_trip_pack_catalog_load() {
     let entries = vec![
         CatalogEntry {
             asset_id: binary_id,
-            type_name: "BinaryAsset".to_string(),
+            type_name: "acacia.loader.bytes".to_string(),
             content_group: group_id,
             offset: binary_record.offset,
             compressed_size: binary_record.compressed_size,
@@ -108,7 +108,7 @@ fn full_round_trip_pack_catalog_load() {
         },
         CatalogEntry {
             asset_id: text_id,
-            type_name: "TextAsset".to_string(),
+            type_name: "acacia.loader.text".to_string(),
             content_group: group_id,
             offset: text_record.offset,
             compressed_size: text_record.compressed_size,
@@ -137,8 +137,8 @@ fn full_round_trip_pack_catalog_load() {
 
     // 7. Create an AssetServer with both loaders
     let mut server = AssetServer::new();
-    server.register_loader(BinaryAssetLoader);
-    server.register_loader(TextAssetLoader);
+    server.register_loader(BytesLoader);
+    server.register_loader(TextLoader);
 
     // 8. Create a LocalProvider pointing at the tempdir
     let provider = LocalProvider::new(&tmp);
@@ -148,8 +148,8 @@ fn full_round_trip_pack_catalog_load() {
     server.add_provider(provider);
 
     // 11. Load each asset by ID
-    let binary_handle = server.load::<BinaryAsset>(binary_id);
-    let text_handle = server.load::<TextAsset>(text_id);
+    let binary_handle = server.load::<Bytes>(binary_id);
+    let text_handle = server.load::<Text>(text_id);
 
     // 12. Wait for async completion
     wait_for_handle_loaded(&binary_handle);
@@ -178,7 +178,7 @@ fn full_round_trip_pack_catalog_load() {
 
     // Also test loading by key
     let binary_by_key = server
-        .load_key::<BinaryAsset>("project://assets/data/payload.bin")
+        .load_key::<Bytes>("project://assets/data/payload.bin")
         .expect("key lookup should succeed");
     assert_eq!(binary_by_key.id(), binary_id);
     assert_eq!(binary_by_key.state(), HandleState::Loaded);
@@ -207,13 +207,13 @@ fn development_catalog_provider_flow() {
     let mut development_catalog = DevelopmentCatalog::new();
     development_catalog.register(
         binary_id,
-        "BinaryAsset",
+        "acacia.loader.bytes",
         "payload.bin",
         Some("data/payload.bin"),
     );
     development_catalog.register(
         text_id,
-        "TextAsset",
+        "acacia.loader.text",
         "message.txt",
         Some("data/message.txt"),
     );
@@ -223,17 +223,17 @@ fn development_catalog_provider_flow() {
 
     // 4. Create an AssetServer with loaders, add the catalog and provider
     let mut server = AssetServer::new();
-    server.register_loader(BinaryAssetLoader);
-    server.register_loader(TextAssetLoader);
+    server.register_loader(BytesLoader);
+    server.register_loader(TextLoader);
     server.add_catalog(development_catalog);
     server.add_provider(development_provider);
 
     // 5. Load assets by key
     let binary_handle = server
-        .load_key::<BinaryAsset>("data/payload.bin")
+        .load_key::<Bytes>("data/payload.bin")
         .expect("binary key should resolve");
     let text_handle = server
-        .load_key::<TextAsset>("data/message.txt")
+        .load_key::<Text>("data/message.txt")
         .expect("text key should resolve");
     wait_for_handle_loaded(&binary_handle);
     wait_for_handle_loaded(&text_handle);
@@ -265,7 +265,7 @@ fn toml_and_binary_catalog_agree() {
     let entries = vec![
         CatalogEntry {
             asset_id: id1,
-            type_name: "Mesh".to_string(),
+            type_name: "acacia.mesh.mesh".to_string(),
             content_group: GroupId(1),
             offset: 0,
             compressed_size: 1024,
@@ -459,8 +459,8 @@ fn app_integration_with_all_plugins() {
     // 3. Register the runtime asset loaders on the AssetServer resource
     {
         let server = app.world.resource_mut::<AssetServer>();
-        server.register_loader(BinaryAssetLoader);
-        server.register_loader(TextAssetLoader);
+        server.register_loader(BytesLoader);
+        server.register_loader(TextLoader);
     }
 
     // 4. Load a binary asset from bytes via load_from_bytes
@@ -468,7 +468,7 @@ fn app_integration_with_all_plugins() {
 
     let handle = {
         let server = app.world.resource::<AssetServer>();
-        server.load_from_bytes::<BinaryAsset>(binary_id, BINARY_BYTES)
+        server.load_from_bytes::<Bytes>(binary_id, BINARY_BYTES)
     };
 
     // 5. Verify the handle is Loaded immediately (sync path)
@@ -491,7 +491,7 @@ fn app_integration_with_all_plugins() {
         "schema = 1\n\n\
          [[entries]]\n\
          asset_id = \"{text_id}\"\n\
-         type_name = \"TextAsset\"\n\
+         type_name = \"acacia.loader.text\"\n\
          content_group = 1\n\
          offset = 0\n\
          compressed_size = {}\n\
@@ -506,7 +506,7 @@ fn app_integration_with_all_plugins() {
         .add_catalog(text_catalog);
     let text_handle = {
         let server = app.world.resource::<AssetServer>();
-        server.load_from_bytes::<TextAsset>(text_id, TEXT_BYTES)
+        server.load_from_bytes::<Text>(text_id, TEXT_BYTES)
     };
     assert_eq!(text_handle.state(), HandleState::Loaded);
     assert_eq!(text_handle.get().unwrap().text.as_bytes(), TEXT_BYTES);

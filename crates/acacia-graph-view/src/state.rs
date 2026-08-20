@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::{GraphViewAsset, GraphViewElementId};
+use crate::{GraphView, GraphViewElementId};
 
 const MIN_ZOOM: f32 = 0.05;
 const MAX_ZOOM: f32 = 32.0;
@@ -199,7 +199,7 @@ impl GraphViewState {
 
     pub fn set_hovered(
         &mut self,
-        asset: &GraphViewAsset,
+        asset: &GraphView,
         hovered: Option<GraphViewElementId>,
     ) -> Result<(), GraphViewStateError> {
         if let Some(element) = hovered {
@@ -215,7 +215,7 @@ impl GraphViewState {
 
     pub fn select(
         &mut self,
-        asset: &GraphViewAsset,
+        asset: &GraphView,
         element: GraphViewElementId,
         mode: GraphViewSelectionMode,
     ) -> Result<bool, GraphViewStateError> {
@@ -241,7 +241,7 @@ impl GraphViewState {
 
     pub fn replace_selection(
         &mut self,
-        asset: &GraphViewAsset,
+        asset: &GraphView,
         selection: impl IntoIterator<Item = GraphViewElementId>,
     ) -> Result<(), GraphViewStateError> {
         let selection = selection.into_iter().collect::<BTreeSet<_>>();
@@ -270,7 +270,7 @@ impl GraphViewState {
 
     pub fn set_telemetry(
         &mut self,
-        asset: &GraphViewAsset,
+        asset: &GraphView,
         element: GraphViewElementId,
         telemetry: GraphViewTelemetry,
     ) -> Result<Option<GraphViewTelemetry>, GraphViewStateError> {
@@ -287,7 +287,7 @@ impl GraphViewState {
     }
 
     /// Drop transient IDs that no longer exist after an asset hot reload.
-    pub fn retain_for_asset(&mut self, asset: &GraphViewAsset) {
+    pub fn retain_for_asset(&mut self, asset: &GraphView) {
         self.selection.retain(|element| asset.contains(*element));
         self.telemetry.retain(|element, _| asset.contains(*element));
         if self.hovered.is_some_and(|element| !asset.contains(element)) {
@@ -321,7 +321,7 @@ pub enum GraphViewStateError {
 }
 
 fn require_element(
-    asset: &GraphViewAsset,
+    asset: &GraphView,
     element: GraphViewElementId,
 ) -> Result<(), GraphViewStateError> {
     if asset.contains(element) {

@@ -66,11 +66,11 @@
 use core::ffi::c_void;
 use core::mem::{align_of, size_of};
 
-use crate::ctx::{CommandSeam, ScriptCtx};
+use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0xB7C1_5E44;
+pub const SCRIPT_ABI_REVISION: u32 = 0x5D3E_A9B6;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -549,6 +549,13 @@ const _: () = {
     // wrong-slot call. `#[repr(C)]` pins the order; this pins the size.
     assert!(size_of::<CommandSeam>() == 6 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
+
+    // The asset seam, on the same terms: eleven function pointers, ordered by
+    // `#[repr(C)]`, sized here. A plugin loading an asset must land in the
+    // host's handle table, and a wrong-slot call there would hand a script a
+    // handle that stands for nothing.
+    assert!(size_of::<AssetSeam>() == 11 * PTR);
+    assert!(align_of::<AssetSeam>() == PTR);
 };
 
 #[cfg(test)]

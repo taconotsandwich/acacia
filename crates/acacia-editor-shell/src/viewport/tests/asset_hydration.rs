@@ -65,7 +65,12 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
     let expected = sphere.positions.len();
-    record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere), "Mesh");
+    record_import_output(
+        dir.path(),
+        mesh_id,
+        &encode_mesh(&sphere),
+        "acacia.mesh.mesh",
+    );
 
     // Author one node with a MeshFilter3D pointing at that asset.
     let mut mesh_fields = acacia_binary::Table::new();
@@ -124,7 +129,12 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     let mesh_id = AssetId::new();
     let first = cube_mesh();
     let second = sphere_mesh(32, 16);
-    record_import_output(dir.path(), mesh_id, &encode_mesh(&first), "Mesh");
+    record_import_output(
+        dir.path(),
+        mesh_id,
+        &encode_mesh(&first),
+        "acacia.mesh.mesh",
+    );
 
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert(
@@ -170,7 +180,12 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
     };
     assert_eq!(vertex_counts(&renderer), vec![first.vertex_count()]);
 
-    record_import_output(dir.path(), mesh_id, &encode_mesh(&second), "Mesh");
+    record_import_output(
+        dir.path(),
+        mesh_id,
+        &encode_mesh(&second),
+        "acacia.mesh.mesh",
+    );
     let refreshed = renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
 
     assert_eq!(refreshed.meshes, 1);
@@ -199,7 +214,12 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
         mesh: second_lod.clone(),
         screen_threshold: 0.5,
     }];
-    record_import_output(dir.path(), mesh_id, &encode_mesh(&first), "Mesh");
+    record_import_output(
+        dir.path(),
+        mesh_id,
+        &encode_mesh(&first),
+        "acacia.mesh.mesh",
+    );
 
     let mut mesh_fields = acacia_binary::Table::new();
     mesh_fields.insert(
@@ -246,7 +266,12 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
     };
     assert_eq!(lod_vertex_count(&renderer), first_lod.vertex_count());
 
-    record_import_output(dir.path(), mesh_id, &encode_mesh(&second), "Mesh");
+    record_import_output(
+        dir.path(),
+        mesh_id,
+        &encode_mesh(&second),
+        "acacia.mesh.mesh",
+    );
     renderer.refresh_imported_assets(&[mesh_id], &[]).unwrap();
     assert_eq!(lod_vertex_count(&renderer), second_lod.vertex_count());
 
@@ -259,7 +284,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
 
 /// A scaffold-style untextured unlit material, the shape `default.acaciadata`
 /// carries.
-const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlit\"\n\n\
+const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlitmaterial\"\n\n\
          base_color = [1.0, 1.0, 1.0, 1.0]\n\
          alpha_mode = \"opaque\"\n";
 
@@ -354,7 +379,9 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
+        &material_artifact(
+            "type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
+        ),
         "Material",
     );
 
@@ -384,7 +411,9 @@ fn action_digest_refresh_replaces_a_loaded_material_with_same_id() {
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
+        &material_artifact(
+            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
+        ),
         "Material",
     );
     let refreshed = renderer
@@ -407,14 +436,14 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     let material_id = AssetId::new();
     let texture_id = AssetId::new();
     let material = material_artifact(&format!(
-            "type = \"acacia.material.pbr\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalbedo_texture = \"{texture_id}\"\n"
+            "type = \"acacia.material.pbrmaterial\"\nbase_color = [1.0, 1.0, 1.0, 1.0]\nalbedo_texture = \"{texture_id}\"\n"
         ));
     record_import_output(dir.path(), material_id, &material, "Material");
     record_import_output(
         dir.path(),
         texture_id,
         &texture_artifact_1x1([20, 40, 60, 255]),
-        "Texture",
+        "acacia.image.texture",
     );
 
     let mut renderer = ViewportRenderer::new(64, 64);
@@ -437,7 +466,12 @@ fn corrupt_changed_texture_drops_the_previously_loaded_image() {
     };
     assert!(texture_loaded(&renderer));
 
-    record_import_output(dir.path(), texture_id, b"not an image", "Texture");
+    record_import_output(
+        dir.path(),
+        texture_id,
+        b"not an image",
+        "acacia.image.texture",
+    );
     renderer
         .refresh_imported_assets(&[texture_id], &[])
         .unwrap();
@@ -455,7 +489,9 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n"),
+        &material_artifact(
+            "type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
+        ),
         "Material",
     );
     let material_world = world_with_material_renderer(material_id);
@@ -479,7 +515,9 @@ fn action_digest_refresh_evicts_an_unreferenced_material_before_a_future_reload(
     record_import_output(
         dir.path(),
         material_id,
-        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
+        &material_artifact(
+            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
+        ),
         "Material",
     );
     renderer
@@ -512,7 +550,7 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     std::fs::create_dir_all(material_abs.parent().unwrap()).unwrap();
     std::fs::write(
         &material_abs,
-        "type = \"acacia.material.unlit\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
+        "type = \"acacia.material.unlitmaterial\"\nbase_color = [0.0, 0.0, 1.0, 1.0]\n",
     )
     .unwrap();
 
@@ -525,7 +563,9 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     record_import_output(
         project.path(),
         material_id,
-        &material_artifact("type = \"acacia.material.unlit\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n"),
+        &material_artifact(
+            "type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0, 0.0, 0.0, 1.0]\n",
+        ),
         "Material",
     );
 

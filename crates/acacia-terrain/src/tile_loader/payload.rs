@@ -2,11 +2,12 @@ use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
 use serde::Serialize;
 
-use crate::data::{HeightmapFormat, TerrainTileData};
+use acacia_core::Asset;
+
+use crate::data::{HeightmapFormat, TileData};
 use crate::hole_mask::HoleMask;
 use crate::MAX_RESOLUTION;
 
-const TERRAIN_TILE_TYPE: &str = "TerrainTileData";
 const MAX_SPLATMAPS: usize = 4;
 
 /// Maximum total heightmap mip levels accepted for one tile, including
@@ -64,7 +65,7 @@ pub enum TileBlobError {
 
 #[derive(Debug, Clone, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
-pub(crate) struct RawTerrainTileData {
+pub(crate) struct RawTileData {
     coord: glam::UVec2,
     heightmap_resolution: u32,
     heightmap: Vec<u8>,
@@ -86,10 +87,10 @@ struct RawSplatmap {
     payload: Vec<u8>,
 }
 
-impl TryFrom<RawTerrainTileData> for TerrainTileData {
+impl TryFrom<RawTileData> for TileData {
     type Error = TileBlobError;
 
-    fn try_from(raw: RawTerrainTileData) -> Result<Self, Self::Error> {
+    fn try_from(raw: RawTileData) -> Result<Self, Self::Error> {
         validate_resolution(raw.heightmap_resolution)?;
         let heightmap_format = infer_heightmap_format(
             raw.heightmap_resolution,
@@ -124,7 +125,7 @@ impl TryFrom<RawTerrainTileData> for TerrainTileData {
         validate_resolution(raw.normal_map_resolution)?;
         validate_matching_resolution(raw.heightmap_resolution, raw.normal_map_resolution)?;
 
-        let tile = TerrainTileData {
+        let tile = TileData {
             coord: raw.coord,
             heightmap: raw.heightmap,
             heightmap_mips: raw.heightmap_mips,
@@ -139,8 +140,8 @@ impl TryFrom<RawTerrainTileData> for TerrainTileData {
 }
 
 #[cfg(any(feature = "authoring", test))]
-impl From<TerrainTileData> for RawTerrainTileData {
-    fn from(tile: TerrainTileData) -> Self {
+impl From<TileData> for RawTileData {
+    fn from(tile: TileData) -> Self {
         let resolution = tile.hole_mask.resolution();
         let splatmaps = tile
             .splatmaps
@@ -170,7 +171,7 @@ impl From<TerrainTileData> for RawTerrainTileData {
 
 #[cfg(any(feature = "authoring", test))]
 pub fn encode_tile(
-    tile: &TerrainTileData,
+    tile: &TileData,
     heightmap_format: HeightmapFormat,
 ) -> Result<Vec<u8>, TileBlobError> {
     validate_base_heightmap(
@@ -178,20 +179,20 @@ pub fn encode_tile(
         tile.hole_mask.resolution(),
         heightmap_format,
     )?;
-    let validated = TerrainTileData::try_from(RawTerrainTileData::from(tile.clone()))?;
+    let validated = TileData::try_from(RawTileData::from(tile.clone()))?;
     Ok(acacia_binary::typed_payload::encode(
-        TERRAIN_TILE_TYPE,
+        TileData::TYPE_NAME,
         &validated,
     ))
 }
 
-pub fn decode_tile(bytes: &[u8]) -> Result<TerrainTileData, TileBlobError> {
-    acacia_binary::typed_payload::decode(TERRAIN_TILE_TYPE, bytes)
+pub fn decode_tile(bytes: &[u8]) -> Result<TileData, TileBlobError> {
+    acacia_binary::typed_payload::decode(TileData::TYPE_NAME, bytes)
         .map_err(|error| TileBlobError::Deserialize(error.to_string()))
 }
 
 fn validate_tile_data(
-    tile: &TerrainTileData,
+    tile: &TileData,
     heightmap_format: HeightmapFormat,
 ) -> Result<(), TileBlobError> {
     let resolution = tile.hole_mask.resolution();

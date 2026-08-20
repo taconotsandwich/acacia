@@ -290,7 +290,9 @@ struct ProbeAsset;
 
 impl acacia_core::Resource for ProbeAsset {}
 
-impl acacia_core::Asset for ProbeAsset {}
+impl acacia_core::Asset for ProbeAsset {
+    const TYPE_NAME: &'static str = "ProbeAsset";
+}
 
 #[test]
 fn asset_handle_fields_are_asset_references_on_the_wire() {

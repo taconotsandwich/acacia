@@ -11,17 +11,17 @@
 //! Spec deviation: the spec writes `normal: Handle<Texture>` as a required
 //! field but goes on to say "layers without a normal map [use] a flat
 //! (0, 0, 1) normal". Since [`acacia_loader::Handle`] has no `Default`
-//! impl, the field is modelled as `Option<Handle<Image>>` here, matching
+//! impl, the field is modelled as `Option<Handle<Texture>>` here, matching
 //! the `acacia-render2d` `normal_map` convention. The shader-side fallback
 //! still produces the spec's flat (0, 0, 1) normal.
 
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use glam::Vec2;
 
 /// Description of a single splatmap material layer.
 ///
-/// Texture handles target the [`acacia_image::Image`] asset type so this
+/// Texture handles target the [`acacia_image::Texture`] asset type so this
 /// crate stays on the asset side of the dependency graph (no GPU/runtime
 /// dep in the foundation slice). The GBuffer pass dereferences the handles
 /// in a later slice once the texture upload path lands.
@@ -38,10 +38,10 @@ pub struct TerrainLayer {
     /// Base colour texture sampled with the layer's [`tiling`] scale.
     ///
     /// [`tiling`]: TerrainLayer::tiling
-    pub albedo: Handle<Image>,
+    pub albedo: Handle<Texture>,
     /// Tangent-space normal map. `None` means the shader uses a flat
     /// (0, 0, 1) normal.
-    pub normal: Option<Handle<Image>>,
+    pub normal: Option<Handle<Texture>>,
     /// Default roughness applied when [`roughness_map`] is absent.
     ///
     /// [`roughness_map`]: TerrainLayer::roughness_map
@@ -50,7 +50,7 @@ pub struct TerrainLayer {
     /// [`roughness`] in the GBuffer write.
     ///
     /// [`roughness`]: TerrainLayer::roughness
-    pub roughness_map: Option<Handle<Image>>,
+    pub roughness_map: Option<Handle<Texture>>,
     /// UV tiling scale in world units per texture repeat. For example
     /// `(2.0, 2.0)` means one full texture cycle every 2 metres.
     pub tiling: Vec2,
@@ -60,14 +60,14 @@ pub struct TerrainLayer {
     pub height_scale: f32,
     /// Optional per-texel height map (e.g. cracks in a rock). Sampled
     /// alongside the splatmap to drive the height-weighted blend.
-    pub height_map: Option<Handle<Image>>,
+    pub height_map: Option<Handle<Texture>>,
 }
 
 impl TerrainLayer {
     /// Construct a layer with just an albedo and tiling. All other fields
     /// take their spec defaults: no normal map, `roughness = 0.5`, no
     /// roughness or height map, `height_scale = 0.5`.
-    pub fn new(name: impl Into<String>, albedo: Handle<Image>, tiling: Vec2) -> Self {
+    pub fn new(name: impl Into<String>, albedo: Handle<Texture>, tiling: Vec2) -> Self {
         Self {
             name: name.into(),
             albedo,
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn new_applies_spec_defaults() {
-        let albedo = Handle::<Image>::new(AssetId::new());
+        let albedo = Handle::<Texture>::new(AssetId::new());
         let layer = TerrainLayer::new("Grass", albedo.clone(), Vec2::new(8.0, 8.0));
         assert_eq!(layer.name, "Grass");
         assert_eq!(layer.albedo.id(), albedo.id());

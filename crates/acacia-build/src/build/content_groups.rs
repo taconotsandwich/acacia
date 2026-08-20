@@ -8,7 +8,7 @@ use acacia_project::manifest::{BuildReleaseSection, PackCompression};
 use super::authoring_registry::{authoring_components, AuthoringComponents};
 use super::content_group_assets::{editor_only_graph_view_asset_ids, ImportOutputIndex};
 use super::content_group_format::{write_group_file, GroupAsset};
-use super::shader_validation::ProjectShaderAssets;
+use super::shader_validation::ProjectShaders;
 use crate::build::BuildContext;
 use crate::error::BuildError as CliError;
 use crate::platform::BuildProfile;
@@ -18,7 +18,7 @@ const CATALOG_STAGING_SCHEMA: u32 = 1;
 /// Catalog type name the node importer stamps on imported `.acacia` outputs.
 /// Their staged bytes are canonicalized before grouping; every other type
 /// passes through untouched (mirrors `shader_validation::SHADER_TYPE_NAME`).
-const NODE_TYPE_NAME: &str = "Node";
+const NODE_TYPE_NAME: &str = "acacia.node.nodeasset";
 
 pub(super) fn parse_compression(
     group_name: &str,
@@ -65,7 +65,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
 
 pub(super) fn step_pack_content_groups(
     ctx: &BuildContext,
-    project_shaders: &ProjectShaderAssets,
+    project_shaders: &ProjectShaders,
 ) -> Result<(), CliError> {
     eprintln!("step 11/14: packing content groups...");
 

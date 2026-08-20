@@ -73,7 +73,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Texture")
+            .filter(|output| output.type_name == "acacia.image.texture")
             .count(),
         1
     );
@@ -81,7 +81,7 @@ fn tsj_metadata_resolves_nested_paths_spacing_and_missing_dimensions() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Sprite")
+            .filter(|output| output.type_name == "acacia.render2d.sprite")
             .count(),
         4,
         "decoded 20x20 image should fill omitted dimensions and derive a 2x2 grid"
@@ -172,7 +172,11 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
     );
     let result = TilesetImporter.execute(&ctx).expect("import TSX tileset");
 
-    for type_name in ["Texture", "TextureAtlas", "Tileset"] {
+    for type_name in [
+        "acacia.image.texture",
+        "acacia.render2d.textureatlas",
+        "acacia.tilemap.tileset",
+    ] {
         assert!(
             result
                 .outputs
@@ -185,7 +189,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
         result
             .outputs
             .iter()
-            .filter(|output| output.type_name == "Sprite")
+            .filter(|output| output.type_name == "acacia.render2d.sprite")
             .count(),
         2
     );
@@ -193,7 +197,7 @@ fn tsx_metadata_resolves_its_image_and_emits_real_assets() {
     let tileset_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Tileset")
+        .find(|output| output.type_name == "acacia.tilemap.tileset")
         .expect("tileset output");
     let bytes = fs::read(&tileset_output.output_path).expect("read tileset");
     let mut load_ctx = LoadContext::new(asset_id);
@@ -346,7 +350,7 @@ fn tiled_metadata_tileset_honors_descriptor_pixels_per_unit() {
         let sprite = result
             .outputs
             .iter()
-            .find(|output| output.type_name == "Sprite")
+            .find(|output| output.type_name == "acacia.render2d.sprite")
             .expect("TSJ slicing emits at least one sprite");
         assert_eq!(
             read_stored_sprite(&sprite.output_path).pixels_per_unit,

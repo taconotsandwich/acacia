@@ -289,8 +289,8 @@ fn canonical_source_asset_type(
     match extension.as_deref() {
         Some("acaciadata") => acacia_asset::read_acaciadata_type_header(absolute_path)
             .map_err(|_| EditorProjectError::InvalidDataAssetTypeHeader(registry_path.to_owned())),
-        Some("acacia") => Ok("Node".to_string()),
-        Some("css") => Ok("CSS".to_string()),
+        Some("acacia") => Ok("acacia.node.nodeasset".to_string()),
+        Some("css") => Ok("acacia.uicore.cascadingstylesheets".to_string()),
         Some(extension) => Ok(acacia_asset::asset_type_for_path(extension).to_string()),
         None => Ok(acacia_asset::asset_type_for_path(registry_path).to_string()),
     }
@@ -552,7 +552,7 @@ fn asset_entry_from_registry_entry_with_context(
         .unwrap_or_default();
     // A data asset's concrete type (its `.acaciadata` `type` header) is the
     // ScriptableObject-style identity; surface it in the read-only Kind row so the
-    // meta reads "WeaponStatsData (Data)" rather than the bare registry "Data".
+    // meta names that type ahead of the bare registry kind.
     // Material `.acaciadata` files return `None` here (their type is the shader,
     // shown by the material section), so this never relabels a material.
     let data_type_name = data_type_name_for_entry(project_dir, &path);

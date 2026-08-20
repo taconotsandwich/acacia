@@ -7,7 +7,7 @@ fn dlc_catalog_override_semantics() {
 
     let base_entry = make_entry(
         shared_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/hero.png"],
         vec![],
@@ -16,7 +16,7 @@ fn dlc_catalog_override_semantics() {
     let dlc_entry = {
         let mut e = make_entry(
             shared_id,
-            "Texture",
+            "acacia.image.texture",
             GroupId(1),
             vec!["project://textures/hero.png"],
             vec![],
@@ -68,7 +68,7 @@ fn dlc_new_assets_loadable() {
 
     let base_entry = make_entry(
         base_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/base.png"],
         vec!["core"],
@@ -76,7 +76,7 @@ fn dlc_new_assets_loadable() {
     );
     let dlc_entry = make_entry(
         dlc_id,
-        "Mesh",
+        "acacia.mesh.mesh",
         GroupId(1),
         vec!["project://meshes/dlc_sword.mesh"],
         vec!["dlc_weapons"],
@@ -96,11 +96,11 @@ fn dlc_new_assets_loadable() {
 
     let base_resolved = composable.resolve_id(base_id);
     assert!(base_resolved.is_some(), "base asset should still resolve");
-    assert_eq!(base_resolved.unwrap().type_name, "Texture");
+    assert_eq!(base_resolved.unwrap().type_name, "acacia.image.texture");
 
     let dlc_resolved = composable.resolve_id(dlc_id);
     assert!(dlc_resolved.is_some(), "DLC-only asset should resolve");
-    assert_eq!(dlc_resolved.unwrap().type_name, "Mesh");
+    assert_eq!(dlc_resolved.unwrap().type_name, "acacia.mesh.mesh");
 
     let by_key = composable.resolve_key("project://meshes/dlc_sword.mesh");
     assert!(by_key.is_some(), "DLC asset should resolve by key");
@@ -126,7 +126,7 @@ fn dlc_type_mismatch_detected() {
 
     let base_entry = make_entry(
         shared_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/hero.png"],
         vec![],
@@ -134,7 +134,7 @@ fn dlc_type_mismatch_detected() {
     );
     let dlc_entry_mismatch = make_entry(
         shared_id,
-        "Mesh",
+        "acacia.mesh.mesh",
         GroupId(1),
         vec!["project://textures/hero.png"],
         vec![],
@@ -142,7 +142,7 @@ fn dlc_type_mismatch_detected() {
     );
     let dlc_entry_ok = make_entry(
         shared_id,
-        "Texture",
+        "acacia.image.texture",
         GroupId(1),
         vec!["project://textures/hero.png"],
         vec![],
@@ -161,8 +161,8 @@ fn dlc_type_mismatch_detected() {
     let mismatches = validate_type_consistency(&base_catalog, &dlc_mismatch);
     assert_eq!(mismatches.len(), 1, "should detect one type mismatch");
     assert_eq!(mismatches[0].0, shared_id);
-    assert_eq!(mismatches[0].1, "Texture");
-    assert_eq!(mismatches[0].2, "Mesh");
+    assert_eq!(mismatches[0].1, "acacia.image.texture");
+    assert_eq!(mismatches[0].2, "acacia.mesh.mesh");
 
     let no_mismatches = validate_type_consistency(&base_catalog, &dlc_ok);
     assert!(
@@ -185,7 +185,7 @@ fn dlc_label_merge() {
     let base_entries = vec![
         make_entry(
             id_a,
-            "Mesh",
+            "acacia.mesh.mesh",
             GroupId(1),
             vec!["project://meshes/a.mesh"],
             vec!["level_1"],
@@ -193,7 +193,7 @@ fn dlc_label_merge() {
         ),
         make_entry(
             id_b,
-            "Texture",
+            "acacia.image.texture",
             GroupId(1),
             vec!["project://textures/b.png"],
             vec!["level_1"],
@@ -256,7 +256,7 @@ fn dlc_binary_catalog_round_trip() {
     let entries = vec![
         make_entry(
             id1,
-            "Mesh",
+            "acacia.mesh.mesh",
             GroupId(1),
             vec!["project://meshes/hero.mesh"],
             vec!["level_1"],
@@ -264,7 +264,7 @@ fn dlc_binary_catalog_round_trip() {
         ),
         make_entry(
             id2,
-            "Texture",
+            "acacia.image.texture",
             GroupId(1),
             vec!["project://textures/hero.png"],
             vec!["level_1", "level_2"],

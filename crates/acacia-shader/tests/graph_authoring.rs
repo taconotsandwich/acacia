@@ -192,7 +192,7 @@ fn compiles_small_parameter_arithmetic_graph_to_runtime_shader_bytes() {
     let (output, diagnostics) = compile(&sample.graph).expect("sample graph compiles");
     let wgsl = std::str::from_utf8(&output.bytes).unwrap();
 
-    assert_eq!(output.type_name, "Shader");
+    assert_eq!(output.type_name, "acacia.shader.shader");
     assert!(wgsl.contains("struct MaterialUniforms"));
     assert!(wgsl.contains("Tint: vec4<f32>"));
     assert!(wgsl.contains("fn fs_main"));

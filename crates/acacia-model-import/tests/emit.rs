@@ -233,7 +233,7 @@ fn orthographic_camera_emits_size_and_aspect_without_fov() {
     let node_output = result
         .outputs
         .iter()
-        .find(|output| output.type_name == "Node")
+        .find(|output| output.type_name == "acacia.node.nodeasset")
         .expect("node output");
     let bytes = std::fs::read(&node_output.output_path).unwrap();
     let file = read_binary(&bytes).unwrap();
@@ -282,7 +282,7 @@ fn fragment_strings_and_ids_and_primary_rule() {
     let primary = &result.outputs[0];
     assert_eq!(primary.asset_id, asset_id);
     assert_eq!(primary.subasset, None);
-    assert_eq!(primary.type_name, "Mesh");
+    assert_eq!(primary.type_name, "acacia.mesh.mesh");
     assert!(!primary.output_path.is_empty());
 
     let outputs = by_subasset(&result);
@@ -299,34 +299,34 @@ fn fragment_strings_and_ids_and_primary_rule() {
     };
 
     let mesh1 = expect("mesh/1.acaciadata");
-    assert_eq!(mesh1.type_name, "Mesh");
+    assert_eq!(mesh1.type_name, "acacia.mesh.mesh");
     let skeleton = expect("skeleton.acaciadata");
-    assert_eq!(skeleton.type_name, "Skeleton");
+    assert_eq!(skeleton.type_name, "acacia.animation3d.skeleton");
     expect("animation/0.acaciadata");
     expect("animation/1.acaciadata");
     let material0 = expect("material/0.acaciadata");
-    assert_eq!(material0.type_name, "acacia.material.pbr");
+    assert_eq!(material0.type_name, "acacia.material.pbrmaterial");
     expect("material/1.acaciadata");
     let texture = expect("texture/0.png");
-    assert_eq!(texture.type_name, "Texture");
+    assert_eq!(texture.type_name, "acacia.image.texture");
     expect("skin/0.acaciadata");
     expect("morph/0.acaciadata");
     let diagnostics = expect("diagnostics/fbx-import.txt");
-    assert_eq!(diagnostics.type_name, "TextAsset");
+    assert_eq!(diagnostics.type_name, "acacia.loader.text");
     let node = expect("node.acacia");
-    assert_eq!(node.type_name, "Node");
+    assert_eq!(node.type_name, "acacia.node.nodeasset");
 
     // Exactly two animation clips.
     let clip_count = result
         .outputs
         .iter()
-        .filter(|output| output.type_name == "AnimationClip3D")
+        .filter(|output| output.type_name == "acacia.animation3d.animationclip3d")
         .count();
     assert_eq!(clip_count, 2);
 
     // The graph is wired to clip 0 (and the skeleton) only.
     let graph = expect("animation/graph.acaciadata");
-    assert_eq!(graph.type_name, "AnimationGraph");
+    assert_eq!(graph.type_name, "acacia.animation3d.animationgraph");
     let skeleton_id = AssetId::subasset(asset_id, "skeleton.acaciadata");
     let clip0_id = AssetId::subasset(asset_id, "animation/0.acaciadata");
     assert_eq!(graph.dependencies, vec![skeleton_id, clip0_id]);

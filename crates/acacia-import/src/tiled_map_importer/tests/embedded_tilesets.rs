@@ -23,27 +23,27 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     let node_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Node")
+        .filter(|o| o.type_name == "acacia.node.nodeasset")
         .count();
     let texture_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Texture")
+        .filter(|o| o.type_name == "acacia.image.texture")
         .count();
     let tileset_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Tileset")
+        .filter(|o| o.type_name == "acacia.tilemap.tileset")
         .count();
     let sprite_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "Sprite")
+        .filter(|o| o.type_name == "acacia.render2d.sprite")
         .count();
     let tiledata_count = result
         .outputs
         .iter()
-        .filter(|o| o.type_name == "TileData")
+        .filter(|o| o.type_name == "acacia.tilemap.tiledata")
         .count();
 
     assert_eq!(node_count, 1, "expected 1 Node output");
@@ -62,7 +62,7 @@ fn tmj_embedded_tileset_emits_node_with_tilemap_per_layer() {
     let node_output = result
         .outputs
         .iter()
-        .find(|o| o.type_name == "Node")
+        .find(|o| o.type_name == "acacia.node.nodeasset")
         .unwrap();
     let node_bytes = fs::read(&node_output.output_path).expect("read node file");
     let node_file = acacia_node::binary::read_binary(&node_bytes).expect("decode packed Node");

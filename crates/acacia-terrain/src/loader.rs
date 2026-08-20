@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use acacia_core::AssetId;
-use acacia_image::Image;
+use acacia_image::Texture;
 use acacia_loader::error::AssetError;
 use acacia_loader::Handle;
 use glam::{UVec2, Vec2};
@@ -296,11 +296,11 @@ fn validate_layer(layer: &StoredTerrainLayer, idx: usize) -> Result<(), AssetErr
 /// produce the same handle — important for the eviction pool,
 /// hot-reload identity, and the C# wrapper that caches handles by id.
 fn resolve_directory_layer(stored: StoredTerrainLayer, dir: &Path) -> TerrainLayer {
-    fn handle_for(dir: &Path, relative: &str) -> Handle<Image> {
+    fn handle_for(dir: &Path, relative: &str) -> Handle<Texture> {
         let absolute = dir.join(relative);
         let name = format!("acacia-terrain://{}", absolute.to_string_lossy());
         let uuid = Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes());
-        Handle::<Image>::new(AssetId::from_uuid(uuid))
+        Handle::<Texture>::new(AssetId::from_uuid(uuid))
     }
 
     TerrainLayer {

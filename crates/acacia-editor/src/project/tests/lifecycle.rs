@@ -392,7 +392,7 @@ fn create_ui_document_writes_stable_element_ids() {
         .into_iter()
         .find(|asset| asset.path == path)
         .expect("created UI document should be registered");
-    assert_eq!(asset.kind, "UIDocument");
+    assert_eq!(asset.kind, "acacia.uicore.uidocument");
 }
 
 #[test]

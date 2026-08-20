@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::graph::node::{CompiledAnimationGraph, GraphNode};
+use crate::graph::node::{AnimationGraph, GraphNode};
 
 /// Remove nodes that don't contribute to the Output node.
-pub fn eliminate_dead_nodes(graph: &mut CompiledAnimationGraph) {
+pub fn eliminate_dead_nodes(graph: &mut AnimationGraph) {
     if graph.nodes.is_empty() {
         return;
     }
@@ -105,20 +105,20 @@ fn input_slots(node: &GraphNode) -> Vec<u8> {
 }
 
 /// Constant folding: evaluate nodes with constant inputs at compile time.
-pub fn constant_fold(graph: &mut CompiledAnimationGraph) {
+pub fn constant_fold(graph: &mut AnimationGraph) {
     let _ = graph;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::node::CompiledAnimationGraph;
+    use crate::graph::node::AnimationGraph;
     use crate::graph::parameter::ParameterLayout;
     use acacia_core::AssetId;
 
     #[test]
     fn test_dead_node_elimination_basic() {
-        let mut graph = CompiledAnimationGraph {
+        let mut graph = AnimationGraph {
             nodes: vec![
                 // Node 0: SampleClip (reachable via Output)
                 GraphNode::SampleClip {

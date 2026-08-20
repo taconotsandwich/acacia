@@ -2,7 +2,7 @@ use acacia_animation2d::PlaybackDirection;
 use acacia_asset::{ImportExecuteRequest, ImportOutput};
 use acacia_core::AssetId;
 use acacia_import_support::sprite_emit::encode_stored;
-use acacia_tilemap::{StoredTilemapAnimationClip, StoredTilemapAnimationFrame};
+use acacia_tilemap::{StoredAnimationClip, StoredTilemapAnimationFrame};
 
 use super::super::{map_direction, write_file};
 use super::EmittedTilemapFrame;
@@ -93,7 +93,7 @@ fn write_tilemap_animation(
             duration: *duration,
         })
         .collect::<Vec<_>>();
-    let stored = StoredTilemapAnimationClip {
+    let stored = StoredAnimationClip {
         frames: stored_frames,
         repeat_count,
         direction,
@@ -109,7 +109,7 @@ fn write_tilemap_animation(
     Ok(ImportOutput {
         asset_id,
         subasset: Some(fragment.to_string()),
-        type_name: "TilemapAnimationClip".to_string(),
+        type_name: <acacia_tilemap::AnimationClip as acacia_core::Asset>::TYPE_NAME.to_string(),
         output_path: path,
         dependencies: frames.iter().map(|frame| frame.asset_id).collect(),
     })

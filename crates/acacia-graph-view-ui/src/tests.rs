@@ -1,12 +1,11 @@
-use acacia_core::{AssetId, ComponentTypeId};
+use acacia_core::{Asset, AssetId, ComponentTypeId};
 use acacia_ecs::World;
 use acacia_graph_view::{
     decode_graph_view_asset, GraphView, GraphViewDiagnosticSeverity, GraphViewElementId,
     GraphViewExecutionStatus, GraphViewNodeId, GraphViewPortCapacity, GraphViewPortDirection,
     GraphViewRuntimeDiagnostic, GraphViewSelectionMode, GraphViewTelemetry, GraphViewVariableScope,
-    RawGraphViewAsset, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
+    GraphViewer, RawGraphView, RawGraphViewDescriptor, RawGraphViewEdge, RawGraphViewEndpoint,
     RawGraphViewGroup, RawGraphViewNode, RawGraphViewNote, RawGraphViewPort, RawGraphViewVariable,
-    GRAPH_VIEW_PAYLOAD_TYPE,
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
@@ -144,7 +143,7 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
 
     graph_view_ui_system(&mut world);
 
-    let graph = world.get_component::<GraphView>(entity).unwrap();
+    let graph = world.get_component::<GraphViewer>(entity).unwrap();
     let selected = graph.state().selection().collect::<Vec<_>>();
     assert_eq!(
         selected,
@@ -160,12 +159,12 @@ fn bundle_mounts_visible_dom_and_click_changes_only_transient_selection() {
 #[test]
 fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
     let mut world = World::new();
-    world.register_component::<GraphView>("GraphView");
+    world.register_component::<GraphViewer>("GraphViewer");
     world.register_component::<GraphViewUi>("GraphViewUi");
     let mut registry = NodeComponentRegistry::new();
     register_graph_view_descriptor(&mut registry);
-    let descriptor = registry.get_by_name("GraphView").unwrap();
-    assert_eq!(descriptor.type_id, ComponentTypeId::of::<GraphView>());
+    let descriptor = registry.get_by_name("GraphViewer").unwrap();
+    assert_eq!(descriptor.type_id, ComponentTypeId::of::<GraphViewer>());
     assert_eq!(descriptor.requires, vec!["UICanvas"]);
 
     let entity = world.spawn();
@@ -184,7 +183,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
 
     assert_eq!(
         world
-            .get_component::<GraphView>(entity)
+            .get_component::<GraphViewer>(entity)
             .unwrap()
             .asset()
             .id(),
@@ -206,7 +205,7 @@ fn authored_scene_descriptor_restores_asset_and_surface_without_view_state() {
 
 fn graph_ui_world() -> World {
     let mut world = World::new();
-    world.register_component::<GraphView>("GraphView");
+    world.register_component::<GraphViewer>("GraphViewer");
     world.register_component::<GraphViewUi>("GraphViewUi");
     world.register_component::<UICanvas>("UICanvas");
     world.insert_resource(UiDocumentStore::new());
@@ -215,8 +214,8 @@ fn graph_ui_world() -> World {
 }
 
 fn loaded_asset_handle(
-    asset: acacia_graph_view::GraphViewAsset,
-) -> Handle<acacia_graph_view::GraphViewAsset> {
+    asset: acacia_graph_view::GraphView,
+) -> Handle<acacia_graph_view::GraphView> {
     let handle = Handle::new(AssetId::new());
     assert!(handle.set_loading());
     assert!(handle.set_loaded(asset));
@@ -242,8 +241,8 @@ fn overlay_canvas() -> UICanvas {
     }
 }
 
-fn fixture_asset() -> acacia_graph_view::GraphViewAsset {
-    let payload = RawGraphViewAsset {
+fn fixture_asset() -> acacia_graph_view::GraphView {
+    let payload = RawGraphView {
         graph_id: Uuid::from_u128(1).into_bytes(),
         domain: RawGraphViewDescriptor {
             key: "test.runtime".to_owned(),
@@ -362,6 +361,6 @@ fn fixture_asset() -> acacia_graph_view::GraphViewAsset {
             size: [190.0, 80.0],
         }],
     };
-    let bytes = acacia_binary::typed_payload::encode(GRAPH_VIEW_PAYLOAD_TYPE, &payload);
+    let bytes = acacia_binary::typed_payload::encode(GraphView::TYPE_NAME, &payload);
     decode_graph_view_asset(&bytes).expect("fixture GraphView payload is valid")
 }

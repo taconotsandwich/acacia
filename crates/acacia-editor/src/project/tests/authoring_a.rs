@@ -44,10 +44,10 @@ fn delete_project_asset_removes_same_source_subassets() {
     let mut registry = AssetRegistry::new();
     let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
     let primary_id = catalog
-        .register_imported_source(&mut registry, "assets/custom/multi.txt", "TextAsset")
+        .register_imported_source(&mut registry, "assets/custom/multi.txt", "acacia.loader.text")
         .unwrap();
     registry
-        .register_generated_subasset(primary_id, "child", "GeneratedTextAsset")
+        .register_generated_subasset(primary_id, "child", "GeneratedText")
         .unwrap();
     write_test_registry(&project_dir, &registry);
     refresh_project_assets(&service, &mut state).unwrap();
@@ -224,7 +224,7 @@ fn material_asset_exposes_editable_material_section() {
         .find(|field| field.field_key == "albedo_texture")
         .unwrap();
     assert_eq!(albedo_texture.editor_kind, "asset");
-    assert_eq!(albedo_texture.asset_type.as_deref(), Some("Texture"));
+    assert_eq!(albedo_texture.asset_type.as_deref(), Some("acacia.image.texture"));
 }
 
 #[cfg(feature = "editor-package-acacia-timeline")]
@@ -270,7 +270,7 @@ fn animation_clip2d_asset_exposes_engine_clip_section_not_data_hint() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        "type = \"AnimationClip2D\"\n\
+        "type = \"acacia.animation2d.animationclip2d\"\n\
          schema = \"acacia.animation_clip_2d\"\n\
          name = \"idle\"\n\
          repeat_count = 0\n\
@@ -340,7 +340,7 @@ fn animation_clip3d_asset_exposes_engine_clip_section() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        "type = \"AnimationClip3D\"\n\
+        "type = \"acacia.animation3d.animationclip3d\"\n\
          schema = \"acacia.animation_clip_3d.v1\"\n\
          duration = 2.5\n\
          sample_rate = 24.0\n\
@@ -514,7 +514,7 @@ fn selected_animation_view_opens_empty_animation_clip3d() {
     assert_eq!(view.duration, 2.5);
     assert!(view.status_label.contains("0 bone tracks"));
     assert_eq!(view.sample_rate, 24.0);
-    assert_eq!(view.clip_kind, "AnimationClip3D");
+    assert_eq!(view.clip_kind, "acacia.animation3d.animationclip3d");
     assert_eq!(view.lanes.len(), 2);
     assert_eq!(view.lanes[0].group, "Skeleton");
     assert_eq!(view.lanes[0].name, "Bone Tracks");
@@ -537,7 +537,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(
         &source,
-        "type = \"AnimationClip3D\"\n\
+        "type = \"acacia.animation3d.animationclip3d\"\n\
          schema = \"acacia.animation_clip_3d.v1\"\n\
          duration = 1.0\n\
          sample_rate = 30.0\n\

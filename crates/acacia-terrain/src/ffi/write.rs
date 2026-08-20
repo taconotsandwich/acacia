@@ -1,7 +1,7 @@
 use super::common::{
     find_resident_tile, find_tile_child, resolve_resident_tile_terrain, ResidentTileTerrain,
 };
-use crate::{write_heights_region, HoleMask, TerrainTile, TerrainTileData, TexelRect, TileState};
+use crate::{write_heights_region, HoleMask, TerrainTile, TexelRect, TileData, TileState};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -181,7 +181,7 @@ unsafe fn write_tile_content(
             heights,
         );
 
-        let tile_data = TerrainTileData {
+        let tile_data = TileData {
             coord,
             heightmap,
             heightmap_mips: Vec::new(),
@@ -212,7 +212,7 @@ unsafe fn write_tile_content(
                     }
                 };
                 let handle =
-                    acacia_loader::Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
+                    acacia_loader::Handle::<TileData>::new(acacia_core::AssetId::new());
                 handle.set_loading();
                 handle.set_loaded(tile_data);
                 let Some(mut tile) = world.get_component::<TerrainTile>(child).cloned() else {

@@ -1,6 +1,6 @@
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::{
-    AssetError, AssetEvent, AssetLoader, HandleState, LoadContext, TextAsset, TomlCatalog,
+    AssetError, AssetEvent, AssetLoader, HandleState, LoadContext, Text, TomlCatalog,
 };
 
 use crate::AssetServerAdapter;
@@ -88,7 +88,7 @@ impl ReloadFailureResult {
                     requested,
                     actual,
                 } if *actual_id == id
-                    && requested == "TextAsset"
+                    && requested == "acacia.loader.text"
                     && actual == INCOMPATIBLE_ASSET_TYPE
             )
         };
@@ -129,14 +129,18 @@ pub(super) fn prepare_selection_loaders(adapter: &AssetServerAdapter) -> Result<
     let mut server = adapter.server_mut()?;
     server.register_loader(PrefixLoader::a());
     server.register_loader(PrefixLoader::b());
-    server.add_catalog(reload_catalog(reload_id()?, "sound.b", "TextAsset")?);
+    server.add_catalog(reload_catalog(
+        reload_id()?,
+        "sound.b",
+        "acacia.loader.text",
+    )?);
     Ok(())
 }
 
 pub(super) fn load_selection_baseline(adapter: &AssetServerAdapter) -> Result<(), String> {
     let server = adapter.server_mut()?;
     let id = reload_id()?;
-    let handle = server.load_from_bytes::<TextAsset>(id, b"old");
+    let handle = server.load_from_bytes::<Text>(id, b"old");
     if handle.state() != HandleState::Loaded
         || handle.get().is_none_or(|asset| asset.text != "b:old")
     {
@@ -156,7 +160,7 @@ pub(super) fn execute_selection(
         .err()
         .map(|error| error.to_string());
     let handle = server
-        .get_handle::<TextAsset>(id)
+        .get_handle::<Text>(id)
         .ok_or_else(|| "catalogued sound.b handle disappeared during reload".to_owned())?;
     let state = handle.state();
     let payload = handle.get().map(|asset| asset.text.clone());
@@ -175,12 +179,12 @@ pub(super) fn prepare_failure_baseline(adapter: &AssetServerAdapter) -> Result<(
     let id = reload_id()?;
     server.register_loader(PrefixLoader::b());
     server.register_loader(IncompatibleLoader);
-    server.add_catalog(reload_catalog(id, "asset.b", "TextAsset")?);
-    let handle = server.load_from_bytes::<TextAsset>(id, b"old");
+    server.add_catalog(reload_catalog(id, "asset.b", "acacia.loader.text")?);
+    let handle = server.load_from_bytes::<Text>(id, b"old");
     if handle.state() != HandleState::Loaded
         || handle.get().is_none_or(|asset| asset.text != "b:old")
     {
-        return Err("TextAsset failure-control baseline did not load as b:old".to_owned());
+        return Err("Text failure-control baseline did not load as b:old".to_owned());
     }
     server.drain_events();
     Ok(())
@@ -199,8 +203,8 @@ pub(super) fn execute_failure(adapter: &AssetServerAdapter) -> Result<ReloadFail
         Err(error) => project_error(&error),
     };
     let handle = server
-        .get_handle::<TextAsset>(id)
-        .ok_or_else(|| "TextAsset handle disappeared during incompatible reload".to_owned())?;
+        .get_handle::<Text>(id)
+        .ok_or_else(|| "Text handle disappeared during incompatible reload".to_owned())?;
     let state = handle.state();
     let payload = handle.get().map(|asset| {
         asset
@@ -303,12 +307,12 @@ impl PrefixLoader {
 }
 
 impl AssetLoader for PrefixLoader {
-    type Asset = TextAsset;
+    type Asset = Text;
 
-    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<TextAsset, AssetError> {
+    fn load(&self, bytes: &[u8], _: &mut LoadContext) -> Result<Text, AssetError> {
         let content = std::str::from_utf8(bytes)
             .map_err(|error| AssetError::Deserialize(error.to_string()))?;
-        Ok(TextAsset {
+        Ok(Text {
             text: format!("{}:{content}", self.prefix),
         })
     }
@@ -321,7 +325,9 @@ impl AssetLoader for PrefixLoader {
 struct IncompatibleAsset;
 
 impl Resource for IncompatibleAsset {}
-impl Asset for IncompatibleAsset {}
+impl Asset for IncompatibleAsset {
+    const TYPE_NAME: &'static str = "IncompatibleAsset";
+}
 
 struct IncompatibleLoader;
 

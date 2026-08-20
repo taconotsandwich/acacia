@@ -242,6 +242,7 @@ fn finalize_sample_project(
     std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
     rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
+    apply_native_plugin_package_features(project_dir)?;
 
     if project_has_csharp(project_dir)? {
         write_dotnet_global_json(project_dir)?;
@@ -285,6 +286,22 @@ fn finalize_sample_project(
     }
 
     Ok(())
+}
+
+/// Apply the dimension features of whatever `acacia.toml` currently enables to
+/// the project's native-plugin crates.
+///
+/// The package-driven path rewrites the enabled list after the sample copy, so
+/// it calls `rust_project::apply_engine_package_features` again with the user's
+/// resolved set; this call carries the sample's own list, which is all a
+/// template scaffold has.
+fn apply_native_plugin_package_features(project_dir: &Path) -> Result<(), ProjectError> {
+    let manifest = crate::manifest::ProjectManifest::load(project_dir)
+        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    let resolved_packages = manifest
+        .resolve_engine_packages()
+        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    rust_project::apply_engine_package_features(project_dir, &resolved_packages)
 }
 
 fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(), ProjectError> {
@@ -418,6 +435,9 @@ fn create_project_package_driven(
         &engine_packages,
         scaffold_csharp,
     )?;
+    // After the rewrite, never before it: until now the enabled list is still
+    // the sample's, not the set the user asked for.
+    rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;
 
     let namespace = csharp_project_namespace(name);
     if scaffold_csharp {

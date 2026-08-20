@@ -42,7 +42,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
     let skeleton = make_test_skeleton(2);
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 6.0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -113,7 +113,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
     let server = server_with_clips(&[clip_a, clip_b]);
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("blend".to_string(), 0);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: clip_a_id,
@@ -211,7 +211,7 @@ fn test_evaluate_single_entity_updates_animation_tags_from_sampled_clips() {
         payload: TagPayload::None,
     });
     let server = server_with_clips(&[clip]);
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -328,17 +328,17 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
             (
                 "project://assets/clips/source.acaciadata",
                 source_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/clips/montage.acaciadata",
                 montage_clip_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/montages/attack.acaciadata",
                 montage_id,
-                "Montage",
+                "acacia.animation3d.montage",
             ),
         ],
     );
@@ -352,7 +352,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     server.process_dependencies();
     assert_eq!(montage_handle.state(), HandleState::Loaded);
 
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: source_id,
@@ -433,12 +433,12 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
             (
                 "project://assets/clips/motion.acaciadata",
                 clip_id,
-                "AnimationClip3D",
+                "acacia.animation3d.animationclip3d",
             ),
             (
                 "project://assets/motion/database.acaciadata",
                 db_id,
-                "MotionDatabase",
+                "acacia.animation3d.motiondatabase",
             ),
         ],
     );
@@ -450,7 +450,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     server.process_dependencies();
     assert_eq!(database_handle.state(), HandleState::Loaded);
 
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::MotionMatch {
                 db_id,
@@ -523,7 +523,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     let clip_id = AssetId::new();
     let mut clip = make_translation_clip(clip_id, 10.0);
     clip.loop_mode = LoopMode::PingPong;
-    let graph = CompiledAnimationGraph {
+    let graph = AnimationGraph {
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,

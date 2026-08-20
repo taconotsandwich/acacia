@@ -42,13 +42,9 @@ fn write_asset_id(bytes: &mut Vec<u8>, asset: AssetId) {
 pub struct AnimationGraphLoader;
 
 impl AssetLoader for AnimationGraphLoader {
-    type Asset = CompiledAnimationGraph;
+    type Asset = AnimationGraph;
 
-    fn load(
-        &self,
-        bytes: &[u8],
-        ctx: &mut LoadContext,
-    ) -> Result<CompiledAnimationGraph, AssetError> {
+    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<AnimationGraph, AssetError> {
         let descriptor = decode_animation_graph_descriptor(bytes)
             .map_err(|err| AssetError::Deserialize(err.to_string()))?;
         for dependency in referenced_assets(&descriptor) {

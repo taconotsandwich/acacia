@@ -8,15 +8,21 @@ struct TextAsset {
     content: String,
 }
 impl acacia_core::Resource for TextAsset {}
-impl Asset for TextAsset {}
+impl Asset for TextAsset {
+    const TYPE_NAME: &'static str = "TextAsset";
+}
 
 struct OtherAsset;
 impl acacia_core::Resource for OtherAsset {}
-impl Asset for OtherAsset {}
+impl Asset for OtherAsset {
+    const TYPE_NAME: &'static str = "OtherAsset";
+}
 
 struct Image;
 impl acacia_core::Resource for Image {}
-impl Asset for Image {}
+impl Asset for Image {
+    const TYPE_NAME: &'static str = "Image";
+}
 
 struct TextLoader;
 impl AssetLoader for TextLoader {
@@ -71,4 +77,3 @@ impl AssetLoader for ExtBLoader {
         &["b"]
     }
 }
-
