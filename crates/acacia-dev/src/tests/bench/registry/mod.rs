@@ -1,0 +1,86 @@
+
+use super::*;
+
+#[test]
+fn committed_registry_has_the_required_public_inventory() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let registry = BenchmarkRegistry::load(&root).unwrap();
+    for set in REQUIRED_SETS {
+        assert!(registry.sets.contains_key(set), "{set}");
+    }
+}
+
+#[test]
+fn registry_accepts_manifest_defined_set_extensions() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
+    let extended = text
+        .replacen("expected_count = 110", "expected_count = 111", 1)
+        .replacen(
+            "\"tilemap\", \"terrain\", \"build\"]",
+            "\"tilemap\", \"terrain\", \"build\", \"smoke\"]",
+            1,
+        );
+    let extended = format!(
+            "{extended}\n\n[[targets]]\nid = \"smoke-case\"\nowner = \"smoke\"\nrunner = \"cargo-criterion\"\npackage = \"acacia-ecs\"\nbench = \"ecs_benchmarks\"\nsamples = [\"core\"]\ncases = [\"smoke.case\"]\n\n[[sets]]\nid = \"smoke\"\nexpected_count = 1\ntargets = [\"smoke-case\"]\n"
+        );
+    let registry = BenchmarkRegistry::parse(&extended).unwrap();
+    assert_eq!(registry.select("smoke").unwrap().case_count(), 1);
+    assert_eq!(registry.select("all").unwrap().case_count(), 111);
+}
+
+#[test]
+fn duplicate_case_and_unknown_sample_are_rejected() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
+    let duplicate = text.replacen("ecs.change-readers.32", "ecs.change-readers.0", 1);
+    assert!(BenchmarkRegistry::parse(&duplicate).is_err());
+    let unknown = text.replacen("samples = [\"core\"]", "samples = [\"unknown\"]", 1);
+    assert!(BenchmarkRegistry::parse(&unknown).is_err());
+}
+
+#[test]
+fn registry_requires_manifest_schema_v1() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
+    let unsupported = text.replacen(
+        "schema_version = 1",
+        &format!("schema_version = {}", u32::MAX),
+        1,
+    );
+    let error = BenchmarkRegistry::parse(&unsupported).unwrap_err();
+    assert!(error.contains("expected v1"), "{error}");
+}
+
+#[test]
+fn committed_targets_use_the_canonical_sample_contract() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let registry = BenchmarkRegistry::load(&root).unwrap();
+    let expected = BTreeMap::from([
+        ("bundle-size", Vec::new()),
+        ("ecs-core", vec!["core"]),
+        ("ecs-schedule", vec!["core"]),
+        ("gpu-hot-paths", vec!["3d-minimal"]),
+        ("navigation-hot-paths", vec!["3d-minimal"]),
+        ("network-authority-validation", vec!["core"]),
+        ("network-replay-cache", vec!["core"]),
+        ("network-replication", vec!["core"]),
+        ("network-replication-delta", vec!["core"]),
+        ("package-resolver", vec!["core"]),
+        ("scripting-cs-managed", vec!["core"]),
+        ("scripting-rs-command-queue", vec!["core"]),
+        ("scripting-rs-dispatch", vec!["core"]),
+        ("terrain-hot-paths", vec!["3d-minimal"]),
+        ("tilemap-collision", vec!["2d-minimal"]),
+        ("transform-scale", vec!["2d-minimal", "3d-minimal"]),
+    ]);
+    for (id, samples) in expected {
+        assert_eq!(registry.targets[id].samples, samples, "{id}");
+    }
+    assert_eq!(registry.targets["gpu-hot-paths"].capabilities, ["gpu"]);
+    assert!(registry
+        .targets
+        .iter()
+        .filter(|(id, _)| id.as_str() != "gpu-hot-paths")
+        .all(|(_, target)| target.capabilities.is_empty()));
+}

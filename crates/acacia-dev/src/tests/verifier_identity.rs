@@ -433,38 +433,7 @@ fn collect_runtime_rust_sources(
             collect_runtime_rust_sources(root, &path, output);
         } else if path.extension().and_then(std::ffi::OsStr::to_str) == Some("rs") {
             let relative = path.strip_prefix(root).unwrap().to_path_buf();
-            let excluded = relative
-                == Path::new("crates/acacia-dev/src/verify/evidence/dotnet/tests.rs")
-                || relative
-                    == Path::new(
-                        "crates/acacia-dev/src/verify/evidence/configuration/selection/command/tests.rs",
-                    )
-                || relative
-                    == Path::new(
-                        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests.rs",
-                    )
-                || relative.starts_with(Path::new(
-                    "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/tests",
-                ))
-                || relative
-                    == Path::new(
-                        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/tests.rs",
-                    )
-                || relative
-                    == Path::new(
-                        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/partition_tests.rs",
-                    )
-                || relative
-                    == Path::new(
-                        "crates/acacia-dev/src/verify/evidence/configuration/selection/target_inventory/coverage_batches/progress_tests.rs",
-                    )
-                || relative
-                    == Path::new("crates/acacia-dev/src/verify/runner/record/tests.rs")
-                || relative
-                    == Path::new("crates/acacia-dev/src/verify_steps/breadth/tests.rs");
-            if !excluded {
-                output.insert(relative);
-            }
+            output.insert(relative);
         }
     }
 }

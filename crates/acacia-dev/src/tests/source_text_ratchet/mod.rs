@@ -12,11 +12,11 @@ use syn::{
 
 mod child_stdio;
 mod file_walk;
-#[path = "source_text_ratchet/ledger.rs"]
+#[path = "ledger.rs"]
 mod ledger;
-#[path = "source_text_ratchet/required_tests.rs"]
+#[path = "required_tests.rs"]
 mod required_tests;
-#[path = "source_text_ratchet/test_inventory.rs"]
+#[path = "test_inventory.rs"]
 mod test_inventory;
 
 use {file_walk::rust_files, ledger::LEGACY_SOURCE_TEXT_TESTS};

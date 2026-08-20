@@ -441,5 +441,5 @@ fn valid_feature_byte(byte: u8) -> bool {
 }
 
 #[cfg(test)]
-#[path = "coverage_batches/tests.rs"]
+#[path = "../../../../../tests/verify/evidence/configuration/selection/target_inventory/coverage_batches/mod.rs"]
 mod tests;

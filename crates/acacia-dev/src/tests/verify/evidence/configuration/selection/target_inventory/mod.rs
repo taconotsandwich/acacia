@@ -1,7 +1,7 @@
 use super::*;
 use crate::verify::evidence::{LibtestSelection, LibtestSuite};
 
-#[path = "tests/explicit_selection.rs"]
+#[path = "explicit_selection.rs"]
 mod explicit_selection;
 
 fn fixture_inventory(targets: Vec<InventoryTarget>) -> CargoInventory {

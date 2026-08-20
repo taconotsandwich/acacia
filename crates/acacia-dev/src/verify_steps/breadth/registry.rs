@@ -502,5 +502,5 @@ fn valid_target_name(value: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "../../tests/verify_steps/breadth/registry/mod.rs"]
 mod tests;

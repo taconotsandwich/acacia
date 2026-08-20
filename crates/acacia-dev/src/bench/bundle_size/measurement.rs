@@ -456,5 +456,5 @@ fn tree_mentions(tree: &str, needle: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "measurement_tests.rs"]
+#[path = "../../tests/bench/bundle_size/measurement/mod.rs"]
 mod tests;
