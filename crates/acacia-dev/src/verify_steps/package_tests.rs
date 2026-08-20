@@ -274,8 +274,8 @@ fn editor_runtime_package_test_step() -> Step {
     )
     .requiring_host(HostPlatform::UnixDesktop)
     // Play-mode tests build their graphics from the adapter env, so the step
-    // names the class this host can satisfy instead of inheriting the
-    // hardware-only default that a software-only host cannot meet.
+    // names the class the fleet provides; these tests measure real hardware on
+    // every host rather than llvmpipe on some of them.
     .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
     // Concurrent steps share one target directory; the budget covers
     // queueing on cargo's artifact-directory lock, not the tests.

@@ -255,8 +255,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the
-        // step names the class this host can satisfy instead of inheriting
-        // the hardware-only default a software-only host cannot meet.
+        // step names the class the fleet provides; these tests measure real
+        // hardware on every host rather than llvmpipe on some of them.
         .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
         // Serial tests plus queueing on cargo's artifact-directory lock while
         // concurrent steps hold it; the largest budget in the tier because

@@ -409,6 +409,28 @@ fn mac_and_all_tiers_run_the_gpu_catalog_on_a_hardware_adapter() {
 }
 
 #[test]
+fn no_step_outside_the_gpu_catalog_requests_a_software_adapter() {
+    for (tier, steps) in [
+        ("mac", mac_steps()),
+        ("linux", linux_steps()),
+        ("all", all_steps()),
+    ] {
+        for step in steps
+            .iter()
+            .filter(|step| !step.id.as_str().starts_with("gpu."))
+        {
+            assert!(
+                !step
+                    .env
+                    .contains(&("ACACIA_GPU_TEST_ADAPTER", "software")),
+                "{tier} step {} requests a software adapter outside the GPU catalog",
+                step.id.as_str()
+            );
+        }
+    }
+}
+
+#[test]
 fn new_gpu_gates_pin_exact_targets_and_test_identities() {
     let steps = new_gpu_gate_steps();
     assert_eq!(steps.len(), NEW_GPU_GATE_EXPECTATIONS.len());
