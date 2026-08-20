@@ -54,8 +54,6 @@ acacia-input = { path = "../acacia-input", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
-acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
-acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
@@ -238,7 +236,6 @@ editor-package-acacia-cameras = [
 ]
 editor-package-acacia-navigation2d = [
     "dep:acacia-navigation-core",
-    "dep:acacia-navigation2d",
     "acacia-editor?/editor-package-acacia-navigation2d",
     "acacia-editor-host/editor-package-acacia-navigation2d",
     "acacia-editor-manifest/editor-package-acacia-navigation2d",
@@ -246,7 +243,6 @@ editor-package-acacia-navigation2d = [
 ]
 editor-package-acacia-navigation3d = [
     "dep:acacia-navigation-core",
-    "dep:acacia-navigation3d",
     "acacia-editor?/editor-package-acacia-navigation3d",
     "acacia-editor-host/editor-package-acacia-navigation3d",
     "acacia-editor-manifest/editor-package-acacia-navigation3d",
