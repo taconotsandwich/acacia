@@ -7,7 +7,7 @@ use super::registry::loaded_asset;
 
 /// The loaded binary asset a handle stands for.
 pub fn binary_asset(handle: u64) -> Result<Arc<Bytes>, AssetOpError> {
-    loaded_asset::<Bytes>(handle).ok_or(AssetOpError::NotLoaded("BinaryAsset"))
+    loaded_asset::<Bytes>(handle).ok_or(AssetOpError::NotLoaded("Bytes"))
 }
 
 /// The byte length of the loaded binary asset a handle stands for.
@@ -17,5 +17,5 @@ pub fn binary_asset_len(handle: u64) -> Result<usize, AssetOpError> {
 
 /// The loaded text asset a handle stands for.
 pub fn text_asset(handle: u64) -> Result<Arc<Text>, AssetOpError> {
-    loaded_asset::<Text>(handle).ok_or(AssetOpError::NotLoaded("TextAsset"))
+    loaded_asset::<Text>(handle).ok_or(AssetOpError::NotLoaded("Text"))
 }

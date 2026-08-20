@@ -102,15 +102,15 @@ fn a_payload_read_answers_only_for_its_own_asset_type() {
     // names the type the caller asked for.
     assert!(matches!(
         binary_asset(text),
-        Err(AssetOpError::NotLoaded("BinaryAsset"))
+        Err(AssetOpError::NotLoaded("Bytes"))
     ));
     assert!(matches!(
         binary_asset_len(text),
-        Err(AssetOpError::NotLoaded("BinaryAsset"))
+        Err(AssetOpError::NotLoaded("Bytes"))
     ));
     assert!(matches!(
         text_asset(binary),
-        Err(AssetOpError::NotLoaded("TextAsset"))
+        Err(AssetOpError::NotLoaded("Text"))
     ));
 
     release_asset_handle(text).unwrap();
