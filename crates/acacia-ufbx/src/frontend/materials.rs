@@ -1,3 +1,21 @@
+fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool {
+    match shader_type {
+        ufbx::ShaderType::OslStandardSurface
+        | ufbx::ShaderType::ArnoldStandardSurface
+        | ufbx::ShaderType::E3DsMaxPhysicalMaterial
+        | ufbx::ShaderType::OpenpbrMaterial => true,
+        ufbx::ShaderType::Unknown
+        | ufbx::ShaderType::FbxLambert
+        | ufbx::ShaderType::FbxPhong
+        | ufbx::ShaderType::E3DsMaxPbrMetalRough
+        | ufbx::ShaderType::E3DsMaxPbrSpecGloss
+        | ufbx::ShaderType::GltfMaterial
+        | ufbx::ShaderType::ShaderfxGraph
+        | ufbx::ShaderType::BlenderPhong
+        | ufbx::ShaderType::WavefrontMtl => false,
+    }
+}
+
 impl<'a> Builder<'a> {
     fn build_materials(&mut self) {
         if !self.settings.import_materials {
@@ -305,7 +323,12 @@ impl<'a> Builder<'a> {
                     ));
                 }
             }
-            if features.transmission.enabled && pbr.transmission_factor.has_value {
+            let has_transmission_semantics =
+                shader_type_has_transmission_semantics(material.shader_type);
+            if has_transmission_semantics
+                && features.transmission.enabled
+                && pbr.transmission_factor.has_value
+            {
                 ext.transmission = Some(pbr.transmission_factor.value_vec4.x as f32);
                 let (texture, sampler) =
                     self.resolve_index(&pbr.transmission_factor, ColorSpace::Linear);
@@ -318,6 +341,14 @@ impl<'a> Builder<'a> {
                 if pbr.transmission_depth.has_value {
                     ext.attenuation_distance = Some(pbr.transmission_depth.value_vec4.x as f32);
                 }
+            } else if !has_transmission_semantics
+                && pbr.transmission_factor.has_value
+                && pbr.transmission_factor.value_vec4.x != 0.0
+            {
+                self.doc.diagnostics.push(format!(
+                    "material '{name}': legacy FBX transparency value was not imported as a \
+                     transmission lobe"
+                ));
             }
             if features.coat.enabled && pbr.coat_factor.has_value {
                 ext.clearcoat = Some(pbr.coat_factor.value_vec4.x as f32);

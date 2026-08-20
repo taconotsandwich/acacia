@@ -82,6 +82,28 @@ mod tests {
     }
 
     #[test]
+    fn transmission_semantics_are_limited_to_physical_shader_types() {
+        use ufbx::ShaderType;
+
+        for shader_type in [
+            ShaderType::OslStandardSurface,
+            ShaderType::ArnoldStandardSurface,
+            ShaderType::E3DsMaxPhysicalMaterial,
+            ShaderType::OpenpbrMaterial,
+        ] {
+            assert!(shader_type_has_transmission_semantics(shader_type));
+        }
+
+        for shader_type in [
+            ShaderType::Unknown,
+            ShaderType::FbxLambert,
+            ShaderType::FbxPhong,
+        ] {
+            assert!(!shader_type_has_transmission_semantics(shader_type));
+        }
+    }
+
+    #[test]
     fn uv_to_texture_matrix_decomposes_to_shared_material_transform() {
         let rotation = 0.3_f64;
         let (sine, cosine) = rotation.sin_cos();
