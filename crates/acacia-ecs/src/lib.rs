@@ -133,8 +133,8 @@ pub use event::{Event, EventQueue, Events};
 pub use hierarchy::{Children, Parent};
 pub use multi_instance::MultiInstanceMap;
 pub use query::{
-    Access, Added, Changed, LogicalAccessKey, QueryIter, QueryState, ReadOnlyWorldQuery, With,
-    Without, WorldQuery,
+    Access, Added, Changed, LogicalAccessKey, QueryIter, QueryIterMut, QueryState,
+    ReadOnlyWorldQuery, With, Without, WorldQuery,
 };
 pub use resource::{Resource, Resources};
 #[cfg(any(feature = "profiler", test))]

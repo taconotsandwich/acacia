@@ -1,5 +1,4 @@
 use std::cell::UnsafeCell;
-use std::mem;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -165,25 +164,6 @@ impl<'a, T: ?Sized> Borrow<'a, T> {
     }
 }
 
-impl<'a, T> Borrow<'a, [T]> {
-    pub(crate) fn as_slice(&self) -> &'a [T] {
-        self.value
-    }
-
-    pub(crate) fn split_at(self, mid: usize) -> (Self, Self) {
-        let Self { value, token } = self;
-        let (left, right) = value.split_at(mid);
-        let right_token = Arc::clone(&token);
-        (
-            Self { value: left, token },
-            Self {
-                value: right,
-                token: right_token,
-            },
-        )
-    }
-}
-
 impl<T: ?Sized> Deref for Borrow<'_, T> {
     type Target = T;
 
@@ -211,34 +191,6 @@ impl<'a, T: ?Sized> BorrowMut<'a, T> {
             value: project(value)?,
             token,
         })
-    }
-}
-
-impl<'a, T> BorrowMut<'a, [T]> {
-    pub(crate) fn split_at_mut(self, mid: usize) -> (Self, Self) {
-        let Self { value, token } = self;
-        let (left, right) = value.split_at_mut(mid);
-        let right_token = Arc::clone(&token);
-        (
-            Self { value: left, token },
-            Self {
-                value: right,
-                token: right_token,
-            },
-        )
-    }
-
-    pub(crate) fn take(&mut self, index: usize) -> Option<&'a mut T> {
-        if index >= self.value.len() {
-            return None;
-        }
-        let values = mem::take(&mut self.value);
-        let (_, remaining) = values.split_at_mut(index);
-        let (value, tail) = remaining
-            .split_first_mut()
-            .expect("index was checked above");
-        self.value = tail;
-        Some(value)
     }
 }
 
