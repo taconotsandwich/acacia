@@ -471,4 +471,5 @@ fn entity_bits(entity: Entity) -> u64 {
 }
 
 #[cfg(test)]
+#[path = "../../tests/replication/ecs_ir_client/mod.rs"]
 mod tests;

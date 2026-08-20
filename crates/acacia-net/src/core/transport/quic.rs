@@ -168,8 +168,11 @@ pub(crate) use driver::truncate_reason;
 pub(crate) const MAX_REJECT_REASON_BYTES: usize = 256;
 
 #[cfg(test)]
+#[path = "../../tests/core/transport/quic/byte_budget_tests/mod.rs"]
 mod byte_budget_tests;
 #[cfg(test)]
+#[path = "../../tests/core/transport/quic/cert_verifier_tests/mod.rs"]
 mod cert_verifier_tests;
 #[cfg(test)]
+#[path = "../../tests/core/transport/quic/reason_truncate_tests/mod.rs"]
 mod reason_truncate_tests;

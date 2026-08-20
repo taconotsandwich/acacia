@@ -538,4 +538,5 @@ fn digest_schema(
 }
 
 #[cfg(test)]
+#[path = "../tests/replication/schema/mod.rs"]
 mod tests;

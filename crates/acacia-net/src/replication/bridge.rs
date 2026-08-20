@@ -519,4 +519,5 @@ impl ReplicationBridgeSession {
 }
 
 #[cfg(test)]
+#[path = "../tests/replication/bridge/mod.rs"]
 mod tests;

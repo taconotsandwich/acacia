@@ -76,6 +76,7 @@ pub mod plugins;
 #[cfg(feature = "ffi")]
 pub mod ffi;
 #[cfg(test)]
+#[path = "tests/test_dispatch/mod.rs"]
 mod test_dispatch;
 
 // Game-layer modules.

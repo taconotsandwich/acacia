@@ -595,4 +595,5 @@ impl Default for ReplicationAcks {
 impl Resource for ReplicationAcks {}
 
 #[cfg(test)]
+#[path = "../../tests/replication/acks/mod.rs"]
 mod tests;

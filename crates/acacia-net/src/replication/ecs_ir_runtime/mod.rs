@@ -18,4 +18,5 @@ pub const MAX_PENDING_ECS_IR_REPLIES_PER_PEER: usize =
     super::bridge::MAX_REPLICATION_BRIDGE_BATCHES_PER_PEER;
 
 #[cfg(test)]
+#[path = "../../tests/replication/ecs_ir_runtime/mod.rs"]
 mod tests;

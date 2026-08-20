@@ -37,4 +37,5 @@ pub(crate) fn register_net_sync_marker(app: &mut acacia_app::App) {
 fn net_sync_marker(_: ResMut<NetworkSession>) {}
 
 #[cfg(test)]
+#[path = "../../tests/replication/systems/mod.rs"]
 mod tests;

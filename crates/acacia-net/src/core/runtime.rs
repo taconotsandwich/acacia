@@ -295,4 +295,5 @@ impl std::fmt::Debug for NetCommand {
 }
 
 #[cfg(test)]
+#[path = "../tests/core/runtime/mod.rs"]
 mod tests;

@@ -425,4 +425,5 @@ where
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "../tests/prediction/systems/mod.rs"]
 mod tests;

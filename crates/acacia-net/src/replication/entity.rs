@@ -17,4 +17,5 @@ pub const MAX_NETWORK_ENTITY_MAPPINGS: usize = 262_144;
 pub const MAX_NETWORK_ENTITY_PEERS: usize = 1_024;
 
 #[cfg(test)]
+#[path = "../tests/replication/entity/mod.rs"]
 mod tests;

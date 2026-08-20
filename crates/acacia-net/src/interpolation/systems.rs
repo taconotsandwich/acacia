@@ -66,4 +66,5 @@ pub(crate) fn register_net_interp_marker(app: &mut acacia_app::App) {
 }
 
 #[cfg(test)]
+#[path = "../tests/interpolation/systems/mod.rs"]
 mod tests;
