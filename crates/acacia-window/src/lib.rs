@@ -477,4 +477,5 @@ impl WindowCommands {
 }
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

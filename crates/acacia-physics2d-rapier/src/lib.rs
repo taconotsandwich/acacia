@@ -12,6 +12,7 @@ pub mod conversions;
 pub mod plugin;
 
 #[cfg(test)]
+#[path = "tests/system_tests/mod.rs"]
 mod system_tests;
 
 pub use backend::RapierBackend2D;

@@ -513,4 +513,5 @@ fn main() {
 }
 
 #[cfg(test)]
+#[path = "tests/main/mod.rs"]
 mod tests;

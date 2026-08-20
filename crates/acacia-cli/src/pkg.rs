@@ -594,4 +594,5 @@ mod util;
 use util::*;
 
 #[cfg(test)]
+#[path = "tests/pkg/mod.rs"]
 mod tests;

@@ -4,6 +4,7 @@ mod snapshot;
 mod types;
 
 #[cfg(test)]
+#[path = "../tests/vm/mod.rs"]
 mod tests;
 
 pub use runtime::BehaviorVm;
