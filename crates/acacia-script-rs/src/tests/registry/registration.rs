@@ -310,6 +310,8 @@ fn abi_revision_mismatch_is_rejected() {
         abi_revision: u32::MAX,
         record_count: 0,
         records: std::ptr::null(),
+        data_record_count: 0,
+        data_records: std::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: empty manifest; not dereferenced.
@@ -351,6 +353,8 @@ fn null_records_with_positive_count_is_malformed() {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: 1,
         records: std::ptr::null(),
+        data_record_count: 0,
+        data_records: std::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: the null records pointer is checked before any deref.

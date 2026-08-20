@@ -113,11 +113,12 @@ pub mod __private;
 pub use acacia_script_rs_derive::{export_scripts, script};
 
 pub use abi::{
-    AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
-    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN,
-    FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
+    AccessList, AccessName, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus,
+    DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptManifest, ScriptRecord, ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ,
+    CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL,
+    SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
 pub use access::{
     event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,

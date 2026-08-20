@@ -58,8 +58,11 @@
 //! (a field-TLV blob rendered from the type's `Default`), its
 //! [`execution_order`](ScriptRecord::execution_order), and its declared-access
 //! [`LayoutClaim`]s (the sizes/alignments the plugin compiled its declared
-//! resource/event types with, verified host-side at access resolution). The
-//! host accepts only manifests whose
+//! resource/event types with, verified host-side at access resolution).
+//! [`DataRecord`] is that same contract narrowed to a plugin's *data-asset*
+//! types: layout, lifecycle thunks and authored fields, with nothing for
+//! dispatch, because a data type is deserialized from a file rather than
+//! attached to a node. The host accepts only manifests whose
 //! [`ScriptManifest::abi_revision`] is [`SCRIPT_ABI_REVISION`]. A plugin built
 //! against any other layout is rejected.
 
@@ -68,9 +71,13 @@ use core::mem::{align_of, size_of};
 
 use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
+mod data_record;
+
+pub use data_record::DataRecord;
+
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5D3E_A9B6;
+pub const SCRIPT_ABI_REVISION: u32 = 0xB1F0_47C3;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -484,6 +491,11 @@ pub struct ScriptManifest {
     pub record_count: usize,
     /// Pointer to the first [`ScriptRecord`], or null when `record_count == 0`.
     pub records: *const ScriptRecord,
+    /// Number of records in `data_records`.
+    pub data_record_count: usize,
+    /// Pointer to the first [`DataRecord`], or null when
+    /// `data_record_count == 0`.
+    pub data_records: *const DataRecord,
 }
 
 impl ScriptManifest {
@@ -492,6 +504,8 @@ impl ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: 0,
         records: core::ptr::null(),
+        data_record_count: 0,
+        data_records: core::ptr::null(),
     };
 }
 
@@ -501,8 +515,8 @@ impl ScriptManifest {
 unsafe impl Send for ScriptManifest {}
 unsafe impl Sync for ScriptManifest {}
 
-/// Pointer width on the target. All ABI struct sizes below are pinned as
-/// multiples of this so the assertions hold on 64- and 32-bit targets alike.
+/// Pointer width on the target. Every ABI struct size is pinned as a multiple
+/// of this so the assertions hold on 64- and 32-bit targets alike.
 const PTR: usize = size_of::<usize>();
 
 // Compile-time ABI drift guard. Any accidental field add/remove/reorder that
@@ -523,7 +537,7 @@ const _: () = {
     // unit on 64-bit and two 4-byte units on 32-bit, so the `+ 8` term is
     // target-independent.
     assert!(size_of::<ScriptRecord>() == 32 * PTR + 8);
-    assert!(size_of::<ScriptManifest>() == 3 * PTR);
+    assert!(size_of::<ScriptManifest>() == 5 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
     assert!(align_of::<AccessList>() == PTR);
