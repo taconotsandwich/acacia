@@ -52,6 +52,11 @@ use acacia_scripting_core::assets::{
     load_by_id, load_by_key, release_asset_handle, text_asset, type_name_for_id, AssetOpError,
 };
 
+mod ctx_api;
+mod handle;
+
+pub use handle::AssetHandle;
+
 #[cfg(test)]
 mod tests;
 
@@ -83,6 +88,16 @@ pub enum AssetError {
     NotLoaded,
     /// The loader refused the load.
     LoadFailed,
+    /// The catalog knows the id, but files it under another asset type than the
+    /// one asked for.
+    ///
+    /// Raised by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
+    /// alone, and before any reference is taken: it is the one entry with both
+    /// halves of the comparison in hand, the catalog's type name for the id and
+    /// the [`Asset::TYPE_NAME`](acacia_core::Asset::TYPE_NAME) the caller
+    /// claimed. It sits last so the codes the seam's own operations produce keep
+    /// the discriminants they had.
+    WrongType,
 }
 
 /// How far along the asset a handle stands for is.

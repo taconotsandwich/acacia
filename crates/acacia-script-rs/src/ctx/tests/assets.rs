@@ -1,0 +1,400 @@
+//! Loading an asset from a script and reading it back.
+//!
+//! Driven against a real [`World`](acacia_ecs::World) holding a real
+//! `AssetServer`, with the seam a host installs
+//! ([`AssetSeam::local`](crate::AssetSeam::local)), so what these pin is the
+//! whole path a script actually takes: the context reaches the world, the seam
+//! reaches the handle table, and the handle owns what it took from it.
+//!
+//! Every asset is made resident up front through `load_from_bytes`, so the load
+//! under test resolves against the residency map instead of racing a provider -
+//! the point here is the surface, not the loader's own asynchrony.
+//!
+//! Without the `assets` feature there is no table to reach and no
+//! [`AssetSeam::local`](crate::AssetSeam::local) to install, so the surface
+//! answers [`AssetError::Unavailable`](crate::AssetError::Unavailable)
+//! throughout; that build has its own module at the bottom.
+
+#[cfg(feature = "assets")]
+mod with_the_asset_stack {
+    use acacia_core::{Asset, AssetId};
+    use acacia_ecs::{Access, World, WorldAccess};
+    use acacia_loader::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
+    use acacia_loader::{AssetServer, Bytes, BytesLoader, HandleState, Text, TextLoader};
+    use acacia_scripting_core::assets::asset_handles;
+
+    use crate::ctx::{AssetError, AssetSeam, AssetState, ScriptCtx, ScriptSeams};
+    use crate::mask::Callback;
+
+    const TEXT_KEY: &str = "project://assets/texts/story.txt";
+    const BINARY_KEY: &str = "project://assets/blobs/save.dat";
+    const BROKEN_KEY: &str = "project://assets/texts/broken.txt";
+
+    /// A catalog assembled entry by entry, so a test can state the one thing it
+    /// needs stated - which asset type an id is filed under - without going
+    /// through an authored file.
+    struct TestCatalog {
+        entries: Vec<CatalogEntry>,
+        groups: Vec<GroupDescriptor>,
+    }
+
+    impl TestCatalog {
+        fn new() -> Self {
+            Self {
+                entries: Vec::new(),
+                groups: vec![GroupDescriptor {
+                    id: GroupId(1),
+                    file: "group.bin".to_string(),
+                    compression: Compression::None,
+                    always_loaded: false,
+                }],
+            }
+        }
+
+        fn with_entry(mut self, id: AssetId, key: &str, type_name: &str) -> Self {
+            self.entries.push(CatalogEntry {
+                asset_id: id,
+                type_name: type_name.to_string(),
+                content_group: GroupId(1),
+                offset: 0,
+                compressed_size: 0,
+                uncompressed_size: 0,
+                dependencies: Vec::new(),
+                keys: vec![key.to_string()],
+                labels: Vec::new(),
+            });
+            self
+        }
+    }
+
+    impl Catalog for TestCatalog {
+        fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
+            self.entries.iter().find(|entry| entry.asset_id == id)
+        }
+
+        fn resolve_key(&self, key: &str) -> Option<&CatalogEntry> {
+            self.entries
+                .iter()
+                .find(|entry| entry.keys.iter().any(|entry_key| entry_key == key))
+        }
+
+        fn resolve_label(&self, label: &str) -> Vec<&CatalogEntry> {
+            self.entries
+                .iter()
+                .filter(|entry| entry.labels.iter().any(|entry_label| entry_label == label))
+                .collect()
+        }
+
+        fn group_descriptor(&self, id: GroupId) -> Option<&GroupDescriptor> {
+            self.groups.iter().find(|group| group.id == id)
+        }
+
+        fn all_entries(&self) -> &[CatalogEntry] {
+            &self.entries
+        }
+    }
+
+    /// The three assets every test here reads: a resident text, a resident
+    /// binary, and a text whose loader refused the bytes. Only the two ids a
+    /// test names directly are carried out; the refused one is reached by key.
+    struct Fixture {
+        world: World,
+        text: AssetId,
+        binary: AssetId,
+    }
+
+    fn fixture() -> Fixture {
+        let text = AssetId::new();
+        let binary = AssetId::new();
+        let broken = AssetId::new();
+
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        server.register_loader(BytesLoader);
+        server.add_catalog(
+            TestCatalog::new()
+                .with_entry(text, TEXT_KEY, Text::TYPE_NAME)
+                .with_entry(binary, BINARY_KEY, Bytes::TYPE_NAME)
+                .with_entry(broken, BROKEN_KEY, Text::TYPE_NAME),
+        );
+
+        assert_eq!(
+            server.load_from_bytes::<Text>(text, b"hello").state(),
+            HandleState::Loaded
+        );
+        assert_eq!(
+            server.load_from_bytes::<Bytes>(binary, &[1, 2, 3]).state(),
+            HandleState::Loaded
+        );
+        // Not UTF-8, so `TextLoader` refuses it and the handle carries why.
+        assert_eq!(
+            server
+                .load_from_bytes::<Text>(broken, &[0xff, 0xfe])
+                .state(),
+            HandleState::Failed
+        );
+
+        let mut world = World::new();
+        world.insert_resource(server);
+        Fixture {
+            world,
+            text,
+            binary,
+        }
+    }
+
+    /// The seams a host hands a script: the asset entries point at this image's
+    /// own table, which is the table these tests then observe.
+    fn seams() -> ScriptSeams {
+        ScriptSeams::default().with_assets(AssetSeam::local())
+    }
+
+    fn exclusive_ctx(world: &mut World, seams: &ScriptSeams) -> ScriptCtx {
+        let entity = world.spawn();
+        ScriptCtx::new(entity, 0.0, 0.0, 0.0, world, seams)
+    }
+
+    /// How many entries the host's table holds for `id`.
+    ///
+    /// The table is process-global and shared with every other test in this
+    /// binary, so this counts by asset id rather than reading its length: each
+    /// fixture mints fresh ids, and no other test can add an entry for them.
+    fn tabled(id: AssetId) -> usize {
+        asset_handles()
+            .iter()
+            .filter(|entry| entry.value().handle().id() == id)
+            .count()
+    }
+
+    /// The load answers with a handle, and what the handle says about itself is
+    /// what the seam says about the entry behind it - not a guess made on this
+    /// side from the fact that the load returned.
+    #[test]
+    fn a_load_by_key_answers_with_a_handle_the_seam_reports_on() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        let handle = ctx
+            .load_asset::<Text>(TEXT_KEY)
+            .expect("the catalog files the key");
+
+        assert_eq!(handle.state(), AssetState::Loaded);
+        assert!(handle.is_loaded());
+        assert_eq!(handle.progress(), 1.0);
+        assert_eq!(handle.text().unwrap(), "hello");
+    }
+
+    /// An unknown key is a refusal a script can branch on, not a handle that
+    /// stands for nothing.
+    #[test]
+    fn an_unknown_key_refuses_the_load() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert!(matches!(
+            ctx.load_asset::<Text>("project://assets/texts/nowhere.txt"),
+            Err(AssetError::LoadFailed)
+        ));
+    }
+
+    /// The claim `T` makes is checked wherever it *can* be checked. An id has a
+    /// catalog type name behind it, so a wrong `T` is refused up front - and
+    /// refused without taking a reference, which the empty table proves.
+    #[test]
+    fn a_load_by_id_checks_the_claim_against_the_catalog() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert!(matches!(
+            ctx.load_asset_by_id::<Bytes>(fixture.text),
+            Err(AssetError::WrongType)
+        ));
+        assert_eq!(
+            tabled(fixture.text),
+            0,
+            "a refused claim must not take a reference"
+        );
+
+        let handle = ctx
+            .load_asset_by_id::<Text>(fixture.text)
+            .expect("the claim matches what the catalog recorded");
+        assert_eq!(handle.text().unwrap(), "hello");
+    }
+
+    /// What the catalog knows about an id, asked without loading it.
+    #[test]
+    fn the_catalog_answers_for_an_id() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert_eq!(
+            ctx.asset_type_name(fixture.binary).unwrap(),
+            Bytes::TYPE_NAME
+        );
+        assert_eq!(ctx.asset_path(fixture.binary).unwrap(), BINARY_KEY);
+
+        let unknown = AssetId::new();
+        assert!(matches!(
+            ctx.asset_type_name(unknown),
+            Err(AssetError::AssetIdNotFound)
+        ));
+        assert!(matches!(
+            ctx.asset_path(unknown),
+            Err(AssetError::AssetIdNotFound)
+        ));
+    }
+
+    /// The reference is per handle, not per asset: a clone takes one of its own,
+    /// so the clone dying leaves the original holding exactly what it held.
+    #[test]
+    fn a_clone_holds_its_own_reference() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        assert_eq!(tabled(fixture.text), 1);
+
+        let clone = handle.clone();
+        assert_eq!(clone.text().unwrap(), "hello");
+        drop(clone);
+
+        assert_eq!(tabled(fixture.text), 1, "the original still holds its own");
+        assert_eq!(handle.state(), AssetState::Loaded);
+        assert_eq!(handle.text().unwrap(), "hello");
+    }
+
+    /// Dropping the last handle gives the last reference back, and the host
+    /// forgets the entry - read out of the table itself, not assumed.
+    #[test]
+    fn dropping_the_last_handle_releases_it() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        assert_eq!(tabled(fixture.text), 1);
+
+        drop(handle);
+
+        assert_eq!(tabled(fixture.text), 0, "the last reference went back");
+    }
+
+    /// `T` is only a claim on a load by key, and this is where a wrong one
+    /// surfaces: the payload accessors answer for the asset the host really
+    /// holds, so asking a text asset for bytes fails instead of reinterpreting
+    /// it.
+    #[test]
+    fn a_payload_of_the_wrong_kind_fails_rather_than_answering() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        let text = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        let binary = ctx
+            .load_asset::<Bytes>(BINARY_KEY)
+            .expect("the key resolves");
+
+        assert_eq!(text.text().unwrap(), "hello");
+        assert!(matches!(text.bytes(), Err(AssetError::NotLoaded)));
+
+        assert_eq!(binary.bytes().unwrap(), vec![1, 2, 3]);
+        assert!(matches!(binary.text(), Err(AssetError::NotLoaded)));
+    }
+
+    /// A handle carries its load error and nothing else: a healthy one has no
+    /// message to give, and a failed one gives the loader's own.
+    #[test]
+    fn only_a_failed_handle_carries_a_message() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        let healthy = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        assert_eq!(healthy.state(), AssetState::Loaded);
+        assert_eq!(healthy.error(), None);
+
+        let broken = ctx
+            .load_asset::<Text>(BROKEN_KEY)
+            .expect("the key resolves");
+        assert_eq!(broken.state(), AssetState::Failed);
+        let message = broken.error().expect("a failed load carries its message");
+        assert!(
+            !message.is_empty(),
+            "the failure message must say something: {message:?}"
+        );
+        assert!(matches!(broken.text(), Err(AssetError::NotLoaded)));
+    }
+
+    /// The asset axis has no access declaration to make, so a declared script
+    /// reaches it over an *empty* `Access` - no widening, no designed violation.
+    /// This is the executed form of that decision.
+    #[test]
+    fn a_declared_script_loads_without_declaring_anything() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let entity = fixture.world.spawn();
+        let access = Access::new();
+
+        let cell = WorldAccess::from_world(&mut fixture.world);
+        // SAFETY: `cell` wraps the live world; `access`, `seams` and the name
+        // outlive `ctx`, and nothing else touches the world while it is held.
+        let ctx = unsafe {
+            ScriptCtx::new_declared(
+                entity,
+                0.0,
+                0.0,
+                0.0,
+                cell,
+                &access,
+                &seams,
+                "test_game::Reader",
+                Callback::Update,
+            )
+        };
+
+        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        assert_eq!(handle.text().unwrap(), "hello");
+        assert_eq!(ctx.asset_path(fixture.text).unwrap(), TEXT_KEY);
+    }
+}
+
+/// A build with no asset stack of its own and no host seam installed still
+/// answers every world-side entry, with a failure a script can branch on rather
+/// than a panic or a handle standing for nothing. There is no handle to test the
+/// other half on, because no load can hand one out.
+#[cfg(not(feature = "assets"))]
+mod without_the_asset_stack {
+    use acacia_core::AssetId;
+    use acacia_ecs::World;
+    use acacia_loader::Text;
+
+    use crate::ctx::{AssetError, ScriptCtx, ScriptSeams};
+
+    #[test]
+    fn every_entry_is_unavailable() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        let seams = ScriptSeams::default();
+        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, &mut world, &seams);
+        let id = AssetId::new();
+
+        assert!(matches!(
+            ctx.load_asset::<Text>("project://assets/texts/story.txt"),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            ctx.load_asset_by_id::<Text>(id),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            ctx.asset_type_name(id),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(ctx.asset_path(id), Err(AssetError::Unavailable)));
+    }
+}
