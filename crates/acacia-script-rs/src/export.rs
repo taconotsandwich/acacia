@@ -88,6 +88,12 @@ pub use crate::reference::NodeRef;
 // running `ComponentTypeId::of` plugin-side. See [`crate::ctx`].
 pub use acacia_ecs::Component;
 
+// The engine asset traits, re-exported so the `#[data]` expansion can emit
+// `Resource` and `Asset` impls naming only `acacia-script-rs`. A data type is a
+// loadable asset, and its `Asset::TYPE_NAME` is the catalog id the host derives
+// from the same registered data identity.
+pub use acacia_core::{Asset, Resource};
+
 /// The distributed slice of per-script record builders. `#[script]` appends one
 /// builder; [`scripts_manifest`] walks the whole slice at manifest time.
 ///

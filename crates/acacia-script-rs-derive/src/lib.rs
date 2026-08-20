@@ -31,9 +31,10 @@
 //! An argument-free attribute on a `Default`-constructible data-asset struct.
 //! Like `#[script]`, it derives the type name, strips and publishes `#[field]`
 //! members in declaration order, emits authored-field deserialization and
-//! baked defaults, and auto-registers the type. A data type is not an ECS
-//! component and never runs callbacks, so its record carries none of a
-//! script's component, access, scheduling, or dispatch machinery.
+//! baked defaults, and auto-registers the type. The expansion implements
+//! `Resource` and `Asset`; `Asset::TYPE_NAME` is the catalog id
+//! `<crate>.<ascii-lowercased TypeIdent>`. It does not implement `Component` or
+//! emit script access, scheduling, callback, or dispatch machinery.
 //!
 //! # `export_scripts!()`
 //!

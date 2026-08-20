@@ -128,6 +128,7 @@ pub fn data(input: &DataInput) -> TokenStream {
     let ident = &input.ident;
     let item = &input.item;
     let name = derived_name(ident);
+    let catalog_id = data_catalog_id(ident);
     let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
     let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
@@ -137,6 +138,12 @@ pub fn data(input: &DataInput) -> TokenStream {
 
     quote! {
         #item
+
+        impl ::acacia_script_rs::__private::Resource for #ident {}
+
+        impl ::acacia_script_rs::__private::Asset for #ident {
+            const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
+        }
 
         #deserialize_impl
 
@@ -186,6 +193,13 @@ pub fn export_scripts() -> TokenStream {
 fn derived_name(ident: &syn::Ident) -> TokenStream {
     let ident_str = ident.to_string();
     quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
+}
+
+/// A data type's catalog id: the crate name verbatim and the struct identifier
+/// lowercased with the same ASCII rule as the host registry.
+fn data_catalog_id(ident: &syn::Ident) -> TokenStream {
+    let ident_lower = ident.to_string().to_ascii_lowercase();
+    quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), ".", #ident_lower))
 }
 
 /// Split authored fields into the parallel lists consumed by all shared field

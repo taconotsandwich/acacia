@@ -4,6 +4,8 @@
 use std::alloc::{alloc, dealloc, Layout};
 use std::mem::{align_of, size_of};
 
+use acacia_core::{Asset, AssetRef};
+use acacia_script_rs::__private::{AuthoredScriptFields, DeserializeFields};
 use acacia_script_rs::{
     data, DataRecord, FieldKind, NativeDataRegistry, ScriptTypeId, FIELD_FLAG_LIST,
 };
@@ -39,6 +41,13 @@ impl Default for WeaponStats {
 
 #[data]
 #[derive(Default)]
+struct WeaponLoadout {
+    #[field]
+    stats: AssetRef<WeaponStats>,
+}
+
+#[data]
+#[derive(Default)]
 struct EmptyData;
 
 // These author-owned support names deliberately match the macro runtime's
@@ -61,7 +70,7 @@ fn data_records() -> &'static [DataRecord] {
     // manifest. A positive data count carries a valid pointer to that many
     // records.
     let manifest = unsafe { &*_acacia_scripts() };
-    assert_eq!(manifest.data_record_count, 3);
+    assert_eq!(manifest.data_record_count, 4);
     assert!(!manifest.data_records.is_null());
     unsafe { core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count) }
 }
@@ -138,7 +147,7 @@ fn data_manifest_carries_derived_name_layout_and_fields() {
 #[test]
 fn data_macro_manifest_round_trips_through_the_native_registry() {
     let registry = native_data_registry();
-    assert_eq!(registry.len(), 3);
+    assert_eq!(registry.len(), 4);
     let id = ScriptTypeId::from_name(&derived("WeaponStats"));
     let entry = registry.get(id).expect("WeaponStats must be registered");
     let raw = data_record("WeaponStats");
@@ -194,6 +203,61 @@ fn data_macro_manifest_round_trips_through_the_native_registry() {
             ),
         ]
     );
+}
+
+#[test]
+fn every_registered_data_type_uses_its_catalog_id_as_asset_type_name() {
+    let registry = native_data_registry();
+
+    for entry in registry.iter() {
+        let asset_type_name = if entry.type_id() == ScriptTypeId::from_name(&derived("WeaponStats"))
+        {
+            <WeaponStats as Asset>::TYPE_NAME
+        } else if entry.type_id() == ScriptTypeId::from_name(&derived("WeaponLoadout")) {
+            <WeaponLoadout as Asset>::TYPE_NAME
+        } else if entry.type_id() == ScriptTypeId::from_name(&derived("EmptyData")) {
+            <EmptyData as Asset>::TYPE_NAME
+        } else if entry.type_id() == ScriptTypeId::from_name(&derived("ShadowedData")) {
+            <ShadowedData as Asset>::TYPE_NAME
+        } else {
+            panic!(
+                "registered data type `{}` has no Asset::TYPE_NAME pin",
+                entry.name().as_str()
+            );
+        };
+        let catalog_id = entry.catalog_id();
+        assert_eq!(asset_type_name, catalog_id);
+    }
+
+    assert_eq!(<WeaponStats as Asset>::TYPE_NAME, "plugin.weaponstats");
+}
+
+#[test]
+fn data_asset_ref_field_reports_kind_and_reads_authored_uuid() {
+    const AUTHORED_UUID: &str = "2f3f590b-74c7-468a-8c65-e230bf4772a6";
+
+    let record = data_record("WeaponLoadout");
+    let fields = record_fields(record);
+    assert_eq!(fields.len(), 1);
+    assert_eq!(authored_name(&fields[0]), "stats");
+    assert_eq!(
+        FieldKind::from_u32(fields[0].kind),
+        Some(FieldKind::AssetRef)
+    );
+    assert_eq!(fields[0].flags & FIELD_FLAG_LIST, 0);
+
+    let payload = encode_fields(&[(
+        "stats".to_owned(),
+        AuthoredValue::Str(AUTHORED_UUID.to_owned()),
+    )]);
+    let authored =
+        AuthoredScriptFields::parse(&payload).expect("authored asset reference must parse");
+    let mut value = WeaponLoadout::default();
+    value
+        .acacia_deserialize_fields(&authored)
+        .expect("authored asset reference must deserialize");
+
+    assert_eq!(value.stats.uuid().to_string(), AUTHORED_UUID);
 }
 
 #[test]
