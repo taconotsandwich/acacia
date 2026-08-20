@@ -167,6 +167,7 @@ fn configure_project_assets_for_renderer(
 /// authored renderer and merge it into the game-view renderer once per project
 /// load. Compile or merge failures land in the game-view console rather than
 /// failing the editor, and an unauthored project changes nothing.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 fn apply_project_renderer_to_game_view(
     window: &MainWindow,
     session: &Rc<RefCell<EditorSession>>,
@@ -192,6 +193,17 @@ fn apply_project_renderer_to_game_view(
             "game view",
         );
     }
+}
+
+/// Without the 3D rendering package there is no authored renderer to compile,
+/// so the game view keeps the renderer it was created with.
+#[cfg(not(feature = "editor-package-acacia-rendering3d"))]
+fn apply_project_renderer_to_game_view(
+    _window: &MainWindow,
+    _session: &Rc<RefCell<EditorSession>>,
+    _floating_windows: &FloatingWindows,
+    _play_renderer: &mut ViewportRenderer,
+) {
 }
 
 fn load_startup_world(
