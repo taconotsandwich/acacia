@@ -76,7 +76,7 @@ mod surfaces;
 #[path = "viewport/transforms.rs"]
 mod transforms;
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
-#[path = "viewport/ui_debug.rs"]
+#[path = "tests/viewport/ui_debug/mod.rs"]
 mod ui_debug;
 #[cfg(feature = "editor-package-acacia-ui")]
 #[path = "viewport/ui_hit_test.rs"]
@@ -251,11 +251,11 @@ struct ViewportImportStore {
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-navigation3d"))]
-#[path = "viewport/navigation_overlay_tests.rs"]
+#[path = "tests/viewport/navigation_overlay_tests/mod.rs"]
 mod navigation_overlay_tests;
 #[cfg(test)]
-#[path = "viewport/presentation_tests.rs"]
+#[path = "tests/viewport/presentation_tests/mod.rs"]
 mod presentation_tests;
 #[cfg(test)]
-#[path = "viewport/tests/mod.rs"]
+#[path = "tests/viewport/mod.rs"]
 mod tests;

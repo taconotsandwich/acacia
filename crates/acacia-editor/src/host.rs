@@ -35,5 +35,5 @@ impl EditorHost {
 }
 
 #[cfg(test)]
-#[path = "host/tests.rs"]
+#[path = "tests/host/mod.rs"]
 mod tests;

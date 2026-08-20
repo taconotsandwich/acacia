@@ -44,5 +44,5 @@ pub(super) struct GraphDomain {
 }
 
 #[cfg(test)]
-#[path = "graphs/tests.rs"]
+#[path = "../tests/session/graphs/mod.rs"]
 mod tests;

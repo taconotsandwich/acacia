@@ -565,4 +565,5 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-ui"))]
+#[path = "../tests/app/viewport_preview/mod.rs"]
 mod tests;

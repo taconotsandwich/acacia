@@ -467,9 +467,9 @@ fn aabb_corners(min: Vec3, max: Vec3) -> [Vec3; 8] {
 /// friendly component names, so this is the only shell test exercising the
 /// canonical encoding end to end.
 #[cfg(all(test, feature = "editor-package-acacia-rendering"))]
-#[path = "world_loading/canonical_fragment_tests.rs"]
+#[path = "../tests/viewport/world_loading/canonical_fragment_tests/mod.rs"]
 mod canonical_fragment_tests;
 
 #[cfg(test)]
-#[path = "world_loading/tests.rs"]
+#[path = "../tests/viewport/world_loading/mod.rs"]
 mod tests;

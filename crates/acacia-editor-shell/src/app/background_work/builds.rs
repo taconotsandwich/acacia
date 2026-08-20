@@ -573,4 +573,5 @@ fn sync_hints(
 }
 
 #[cfg(test)]
+#[path = "../../tests/app/background_work/builds/mod.rs"]
 mod tests;

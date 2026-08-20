@@ -108,7 +108,7 @@ mod settings_inspector_state;
 #[path = "state/snapshot.rs"]
 mod snapshot;
 #[cfg(test)]
-#[path = "state/test_project_import.rs"]
+#[path = "tests/state/test_project_import/mod.rs"]
 mod test_project_import;
 #[path = "state/tool.rs"]
 mod tool;
@@ -290,5 +290,5 @@ impl EditorState {
 }
 
 #[cfg(test)]
-#[path = "state/tests.rs"]
+#[path = "tests/state/mod.rs"]
 mod tests;

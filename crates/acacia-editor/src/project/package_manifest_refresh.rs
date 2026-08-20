@@ -569,14 +569,14 @@ enum MarkFault {
 }
 
 #[cfg(test)]
-#[path = "package_manifest_refresh/fence_recovery_tests.rs"]
+#[path = "../tests/project/package_manifest_refresh/fence_recovery_tests/mod.rs"]
 mod fence_recovery_tests;
 #[cfg(test)]
-#[path = "package_manifest_refresh/pre_wal_tests.rs"]
+#[path = "../tests/project/package_manifest_refresh/pre_wal_tests/mod.rs"]
 mod pre_wal_tests;
 #[cfg(test)]
-#[path = "package_manifest_refresh/process_tests.rs"]
+#[path = "../tests/project/package_manifest_refresh/process_tests/mod.rs"]
 mod process_tests;
 #[cfg(test)]
-#[path = "package_manifest_refresh/tests.rs"]
+#[path = "../tests/project/package_manifest_refresh/mod.rs"]
 mod tests;

@@ -603,5 +603,5 @@ fn asset_entry_from_registry_entry_with_context(
 }
 
 #[cfg(test)]
-#[path = "asset_lifecycle/tests.rs"]
+#[path = "../tests/project/asset_lifecycle/dependency_index_tests/mod.rs"]
 mod dependency_index_tests;

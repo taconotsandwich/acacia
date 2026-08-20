@@ -599,5 +599,5 @@ fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
 
 /// One-frame budget at 60 fps; frames above this color their bar red.
 #[cfg(test)]
-#[path = "sinks/tests/mod.rs"]
+#[path = "../tests/dock/sinks/mod.rs"]
 mod tests;
