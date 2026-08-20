@@ -474,6 +474,7 @@ mod tests {
         let layout = make_layout();
         let graph_id = AssetId::new();
         let graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: layout.clone(),
             clip_references: Vec::new(),
@@ -508,6 +509,7 @@ mod tests {
         assert!(animator.graph_instance.graph.get().is_none());
 
         let graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: make_layout(),
             clip_references: Vec::new(),
@@ -542,6 +544,7 @@ mod tests {
         new_layout.trigger_names.insert("jump".into(), 0);
 
         let graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: new_layout.clone(),
             clip_references: Vec::new(),

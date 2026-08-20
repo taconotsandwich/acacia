@@ -135,6 +135,8 @@ pub enum GraphNode {
 /// [`ParameterLayout`], and bookkeeping metadata.
 #[derive(Debug, Clone)]
 pub struct AnimationGraph {
+    /// The skeleton this graph was authored against, or [`AssetId::NIL`] if none is declared.
+    pub skeleton_id: AssetId,
     pub nodes: Vec<GraphNode>,
     pub parameter_layout: ParameterLayout,
     pub clip_references: Vec<AssetId>,
@@ -455,6 +457,7 @@ mod tests {
     #[test]
     fn test_compiled_graph_default() {
         let graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),

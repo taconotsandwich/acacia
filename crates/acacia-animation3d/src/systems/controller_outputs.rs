@@ -9,6 +9,7 @@
 /// `PoseOutput` and `SkinningData`.
 ///
 /// Scheduled in `Phase::PreRender` as `"AnimEvaluate"`.
+#[allow(clippy::too_many_arguments)]
 pub fn animation_evaluate(
     mut query: Query<AnimationEvaluateItem<'_>>,
     time: Res<Time>,
@@ -17,6 +18,7 @@ pub fn animation_evaluate(
     motion_lod: Res<MotionMatchLodConfig>,
     motion_async_queries: Res<MotionMatchAsyncQueries>,
     mut tag_events: EventWriter<AnimationTagEvent>,
+    mut mismatch_reports: ResMut<AnimationGraphSkeletonMismatchReports>,
 ) {
     let dt = time.delta_secs();
     let physics_world = physics_world.as_deref();
@@ -73,6 +75,22 @@ pub fn animation_evaluate(
             clear_root_motion(&mut root_motion);
             continue;
         };
+
+        if graph.skeleton_id != AssetId::NIL
+            && skeleton_id != AssetId::NIL
+            && graph.skeleton_id != skeleton_id
+        {
+            write_rest_pose(skeleton, pose_output, skinning);
+            clear_root_motion(&mut root_motion);
+            let graph_id = animator.graph_instance.graph_id();
+            if mismatch_reports.should_report(graph_id, skeleton_id) {
+                tracing::error!(
+                    "animation graph asset {graph_id} was authored for skeleton {} but the entity uses skeleton {skeleton_id}; the graph will not be evaluated",
+                    graph.skeleton_id
+                );
+            }
+            continue;
+        }
 
         let lod_level = animator.lod_level;
         evaluate_single_entity_with_runtime(

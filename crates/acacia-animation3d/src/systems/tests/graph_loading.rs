@@ -8,6 +8,7 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 4.0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -62,6 +63,74 @@ fn test_animation_evaluate_samples_loaded_clip_asset() {
     let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
     assert!(pose_output.local_transforms[0].translation.x > 0.0);
     assert_eq!(pose_output.local_transforms[1], skeleton.rest_pose[1]);
+}
+
+#[test]
+fn test_animation_evaluate_rejects_graph_authored_for_different_skeleton() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    app.add_plugin(AnimationPlugin3D);
+
+    let graph_id = AssetId::new();
+    let clip_id = AssetId::new();
+    let authored_skeleton_id = AssetId::new();
+    let entity_skeleton_id = AssetId::new();
+    let clip = make_translation_clip(clip_id, 4.0);
+    let graph = AnimationGraph {
+        skeleton_id: authored_skeleton_id,
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Output { input: 0 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 1,
+        state_size: 4,
+        state_metadata: Vec::new(),
+    };
+    {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(TestGraphLoader {
+            graph: graph.clone(),
+        });
+        add_test_graph_catalog(server, graph_id);
+        let graph_handle = server.load_from_bytes::<AnimationGraph>(graph_id, b"graph");
+        assert_eq!(graph_handle.state(), HandleState::Loaded);
+        let clip_bytes = crate::asset_codec::encode(&clip).expect("serialize clip");
+        let clip_handle = server.load_from_bytes::<AnimationClip3D>(clip_id, &clip_bytes);
+        assert_eq!(clip_handle.state(), HandleState::Loaded);
+    }
+
+    let skeleton = make_test_skeleton(2);
+    let skeleton_handle = loaded_handle(entity_skeleton_id, skeleton.clone());
+    let entity = app.world.spawn();
+    app.world.insert(
+        entity,
+        SkeletonRef {
+            skeleton: skeleton_handle,
+        },
+    );
+    app.world.insert(
+        entity,
+        Animator3D::new(graph_id, graph.state_size, &graph.parameter_layout),
+    );
+    app.world.insert(entity, PoseOutput::new(2));
+    app.world.insert(
+        entity,
+        SkinningData {
+            matrices: Vec::new(),
+        },
+    );
+
+    app.run_once();
+
+    let pose_output = app.world.get::<PoseOutput>(entity).unwrap();
+    assert_eq!(pose_output.local_transforms, skeleton.rest_pose);
 }
 
 #[test]

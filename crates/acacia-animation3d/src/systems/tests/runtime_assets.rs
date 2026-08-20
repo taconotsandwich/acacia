@@ -11,6 +11,7 @@ fn test_evaluate_single_entity_blend_space_2d_sync_samples_and_advances_cursors(
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -83,6 +84,7 @@ fn test_evaluate_single_entity_autoloads_catalog_clip() {
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 8.0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -229,6 +231,7 @@ fn test_evaluate_single_entity_resets_triggers() {
     layout.trigger_names.insert("jump".into(), 0);
 
     let graph_with_trigger = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         parameter_layout: layout.clone(),
         ..graph
     };
@@ -309,6 +312,7 @@ fn test_evaluate_single_entity_no_output_node() {
 
     // Graph with no Output node.
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![GraphNode::SampleClip {
             clip_id: AssetId::NIL,
             cursor_offset: 0,

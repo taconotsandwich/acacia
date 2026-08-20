@@ -43,6 +43,7 @@ fn test_evaluate_single_entity_samples_loaded_clip() {
     let clip_id = AssetId::new();
     let clip = make_translation_clip(clip_id, 6.0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -114,6 +115,7 @@ fn test_evaluate_single_entity_blends_morph_weights_from_output_graph() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("blend".to_string(), 0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: clip_a_id,
@@ -212,6 +214,7 @@ fn test_evaluate_single_entity_updates_animation_tags_from_sampled_clips() {
     });
     let server = server_with_clips(&[clip]);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -353,6 +356,7 @@ fn test_runtime_montage_tags_root_motion_and_pose_integrate() {
     assert_eq!(montage_handle.state(), HandleState::Loaded);
 
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: source_id,
@@ -451,6 +455,7 @@ fn test_runtime_motion_match_uses_lod_query_rate() {
     assert_eq!(database_handle.state(), HandleState::Loaded);
 
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::MotionMatch {
                 db_id,
@@ -524,6 +529,7 @@ fn test_evaluate_single_entity_keeps_raw_cursor_for_pingpong_clip() {
     let mut clip = make_translation_clip(clip_id, 10.0);
     clip.loop_mode = LoopMode::PingPong;
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,

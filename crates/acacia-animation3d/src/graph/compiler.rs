@@ -121,6 +121,7 @@ pub fn compile(ast: &GraphAst) -> Result<AnimationGraph, CompileError> {
     }
 
     Ok(AnimationGraph {
+        skeleton_id: ast.skeleton_id,
         nodes,
         parameter_layout: layout,
         clip_references: clip_refs,

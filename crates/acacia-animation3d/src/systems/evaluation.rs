@@ -65,6 +65,19 @@ pub struct AnimationControllerOutputCache {
 
 impl acacia_core::Resource for AnimationControllerOutputCache {}
 
+#[derive(Default)]
+pub struct AnimationGraphSkeletonMismatchReports {
+    reported: HashSet<(AssetId, AssetId)>,
+}
+
+impl AnimationGraphSkeletonMismatchReports {
+    pub fn should_report(&mut self, graph_id: AssetId, skeleton_id: AssetId) -> bool {
+        self.reported.insert((graph_id, skeleton_id))
+    }
+}
+
+impl acacia_core::Resource for AnimationGraphSkeletonMismatchReports {}
+
 type RootMotionApplyItem<'a> = (
     Entity,
     &'a Animator3D,

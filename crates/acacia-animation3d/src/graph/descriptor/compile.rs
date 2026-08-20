@@ -63,6 +63,7 @@ pub fn compile_descriptor(
     });
 
     Ok(AnimationGraph {
+        skeleton_id: descriptor.skeleton_id,
         nodes,
         parameter_layout,
         clip_references,

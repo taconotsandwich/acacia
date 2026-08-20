@@ -81,6 +81,7 @@ fn assert_mat4_approx_eq(actual: Mat4, expected: Mat4) {
 fn make_simple_graph() -> AnimationGraph {
     // A minimal graph: one SampleClip node feeding an Output node.
     AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: AssetId::NIL,

@@ -5,6 +5,7 @@ fn test_evaluate_single_entity_writes_root_motion_delta() {
     let clip = make_root_motion_clip(clip_id, 4.0);
     let server = server_with_clips(&[clip]);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -58,6 +59,7 @@ fn test_evaluate_single_entity_writes_full_loop_root_motion_delta() {
     clip.loop_mode = LoopMode::Loop;
     let server = server_with_clips(&[clip]);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id,
@@ -113,6 +115,7 @@ fn test_evaluate_single_entity_blend_space_1d_blends_root_motion_delta() {
     let mut layout = ParameterLayout::default();
     layout.float_names.insert("speed".into(), 0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace1D {
                 entries: vec![
@@ -181,6 +184,7 @@ fn test_evaluate_single_entity_blend_space_2d_blends_root_motion_delta() {
     layout.float_names.insert("x".into(), 0);
     layout.float_names.insert("y".into(), 1);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::BlendSpace2D {
                 entries: vec![
@@ -250,6 +254,7 @@ fn test_evaluate_single_entity_select_outputs_selected_root_motion_delta() {
     let mut layout = ParameterLayout::default();
     layout.int_names.insert("choice".into(), 0);
     let graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
         nodes: vec![
             GraphNode::SampleClip {
                 clip_id: a_id,
@@ -430,4 +435,3 @@ fn test_root_motion_propagates_descendant_globals_for_same_frame_rendering() {
     assert!((child_global.position.x - 4.0).abs() < 1e-5);
     assert!((child_global.position.z - 2.0).abs() < 1e-5);
 }
-

@@ -292,6 +292,7 @@ mod tests {
     #[test]
     fn test_transfer_state_fresh() {
         let old_graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),
@@ -300,6 +301,7 @@ mod tests {
             state_metadata: Vec::new(),
         };
         let new_graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: Vec::new(),
             parameter_layout: ParameterLayout::default(),
             clip_references: Vec::new(),
@@ -323,6 +325,7 @@ mod tests {
     fn test_transfer_state_matches_node_identity_not_offsets() {
         let clip_id = AssetId::new();
         let mut old_graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: vec![
                 GraphNode::SampleClip {
                     clip_id,

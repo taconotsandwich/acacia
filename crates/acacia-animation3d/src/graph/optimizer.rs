@@ -119,6 +119,7 @@ mod tests {
     #[test]
     fn test_dead_node_elimination_basic() {
         let mut graph = AnimationGraph {
+            skeleton_id: AssetId::NIL,
             nodes: vec![
                 // Node 0: SampleClip (reachable via Output)
                 GraphNode::SampleClip {
