@@ -41,7 +41,7 @@ impl PoseBuffer {
 
 /// Per-bone weight mask controlling blend influence.
 /// 0.0 = no influence, 1.0 = full influence.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoneMask {
     pub weights: Vec<f32>,
 }

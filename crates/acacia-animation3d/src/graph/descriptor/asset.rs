@@ -8,35 +8,17 @@ pub(crate) const ANIMATION_GRAPH_BINARY_V1: u16 = 1;
 /// FBX and other model importers use this as the automatic graph for imported
 /// animated meshes. Author-authored graphs still use the full descriptor path.
 pub fn encode_clip_graph_descriptor(skeleton_id: AssetId, clip_id: AssetId) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(54);
-    bytes.extend_from_slice(ANIMATION_GRAPH_MAGIC);
-    write_u16(&mut bytes, ANIMATION_GRAPH_BINARY_V1);
-    write_u16(&mut bytes, 0);
-    write_asset_id(&mut bytes, skeleton_id);
-
-    write_u32(&mut bytes, 0);
-    write_u32(&mut bytes, 0);
-
-    write_u32(&mut bytes, 1);
-    bytes.push(0);
-    write_u32(&mut bytes, 1);
-    write_asset_id(&mut bytes, clip_id);
-    bytes.push(0);
-
-    write_u32(&mut bytes, 1);
-    bytes
-}
-
-fn write_u16(bytes: &mut Vec<u8>, value: u16) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_u32(bytes: &mut Vec<u8>, value: u32) {
-    bytes.extend_from_slice(&value.to_le_bytes());
-}
-
-fn write_asset_id(bytes: &mut Vec<u8>, asset: AssetId) {
-    bytes.extend_from_slice(asset.uuid().as_bytes());
+    encode_animation_graph_descriptor(&AnimationGraphDescriptor {
+        skeleton_id,
+        parameters: Vec::new(),
+        slots: Vec::new(),
+        nodes: vec![AnimationNodeDescriptor::Clip {
+            id: AnimationNodeId(1),
+            clip_id,
+            speed_parameter: None,
+        }],
+        output: AnimationNodeId(1),
+    })
 }
 
 pub struct AnimationGraphLoader;
