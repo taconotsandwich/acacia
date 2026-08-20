@@ -93,6 +93,15 @@ public static class Assets
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
 
+    /// <summary>
+    /// The catalog type name <see cref="RegisterAssetServerAsset{T}"/> bound to
+    /// <typeparamref name="T"/>, or <c>null</c> when the type has no AssetServer
+    /// binding. Lets a caller read what was registered instead of restating the
+    /// registration table.
+    /// </summary>
+    internal static string? AssetServerCatalogTypeName<T>() where T : Asset =>
+        AssetSlot<T>.AssetServer?.CatalogTypeName;
+
     public static AssetHandle<T> Load<T>(AssetRef<T> asset) where T : Asset
     {
         if (asset.IsEmpty)

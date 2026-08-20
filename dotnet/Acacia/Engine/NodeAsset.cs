@@ -4,7 +4,7 @@ using Acacia.Engine.Serialization;
 namespace Acacia.Engine;
 
 /// <summary>A loaded node asset. Loading does not create live nodes.</summary>
-[AssetCatalogType("Node")]
+[AssetCatalogType("acacia.node.nodeasset")]
 public sealed class NodeAsset : Asset, IDisposable
 {
     private readonly bool _ownsHandle;

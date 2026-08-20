@@ -150,14 +150,14 @@ public sealed class AnimationGraphAsset : AcaciaData
     }
 }
 
-[AssetCatalogType("Skeleton")]
+[AssetCatalogType("acacia.animation3d.skeleton")]
 public sealed class SkeletonAsset : Asset;
 
-[AssetCatalogType("BoneMask")]
+[AssetCatalogType("acacia.animation3d.bonemask")]
 public sealed class BoneMaskAsset : Asset;
 
-[AssetCatalogType("MirrorMapping")]
+[AssetCatalogType("acacia.animation3d.mirrormapping")]
 public sealed class MirrorMappingAsset : Asset;
 
-[AssetCatalogType("MotionDatabase")]
+[AssetCatalogType("acacia.animation3d.motiondatabase")]
 public sealed class MotionDatabaseAsset : Asset;

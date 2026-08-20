@@ -7,7 +7,7 @@ namespace Acacia.Engine.Rendering;
 /// <summary>
 /// A mutable dispatch instance created from a build-time baked compute shader asset.
 /// </summary>
-[AssetCatalogType("ComputeShader")]
+[AssetCatalogType("acacia.shader.shader")]
 public sealed class ComputeShader : Asset, IDisposable
 {
     private readonly AssetServerAssetState? _asset;

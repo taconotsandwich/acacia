@@ -9,7 +9,7 @@ namespace Acacia.Engine.Animation2D;
 /// <see cref="AssetRef{AnimationClip2D}"/> and bind it to an entity via
 /// <c>Animator2D.Play</c>.
 /// </remarks>
-[AssetCatalogType("AnimationClip2D")]
+[AssetCatalogType("acacia.animation2d.animationclip2d")]
 public sealed class AnimationClip2D : Asset
 {
     private readonly AssetServerAssetState _state;

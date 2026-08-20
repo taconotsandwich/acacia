@@ -96,7 +96,7 @@ internal static class AssetServerAssetInterop
 }
 
 /// <summary>Raw bytes for files loaded through the AssetServer without a more specific runtime type.</summary>
-[AssetCatalogType("BinaryAsset")]
+[AssetCatalogType("acacia.loader.bytes")]
 public sealed class BytesAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -133,7 +133,7 @@ public sealed class BytesAsset : Asset
 }
 
 /// <summary>UTF-8 text loaded through the AssetServer.</summary>
-[AssetCatalogType("TextAsset")]
+[AssetCatalogType("acacia.loader.text")]
 public sealed class TextAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -155,7 +155,7 @@ public sealed class TextAsset : Asset
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
 /// <summary>Texture image data loaded through the AssetServer.</summary>
-[AssetCatalogType("Texture")]
+[AssetCatalogType("acacia.image.texture")]
 public sealed class TextureAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -221,7 +221,7 @@ public abstract class AudioAsset : Asset
 }
 
 /// <summary>Audio clip metadata loaded through the AssetServer.</summary>
-[AssetCatalogType("AudioClip")]
+[AssetCatalogType("acacia.audio.audioclip")]
 public sealed class AudioClipAsset : AudioAsset
 {
     private readonly AssetServerAssetState _state;
@@ -261,7 +261,7 @@ public sealed class AudioClipAsset : AudioAsset
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 /// <summary>Decoded video clip loaded through the AssetServer for UI video playback.</summary>
-[AssetCatalogType("VideoClip")]
+[AssetCatalogType("acacia.video.videoclip")]
 public sealed class VideoClipAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -278,7 +278,7 @@ public sealed class VideoClipAsset : Asset
 
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
-[AssetCatalogType("AnimationClip3D")]
+[AssetCatalogType("acacia.animation3d.animationclip3d")]
 public sealed class AnimationClip3DAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -308,7 +308,7 @@ public sealed class AnimationClip3DAsset : Asset
 }
 
 /// <summary>Animation montage asset loaded through the AssetServer.</summary>
-[AssetCatalogType("Montage")]
+[AssetCatalogType("acacia.animation3d.montage")]
 public sealed class MontageAsset : Asset
 {
     private readonly AssetServerAssetState _state;
