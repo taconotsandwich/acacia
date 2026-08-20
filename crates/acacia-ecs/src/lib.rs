@@ -8,6 +8,7 @@ static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
     acacia_benchmark_support::ThreadCountingAllocator;
 
 #[cfg(test)]
+#[path = "tests/formal_safety_tests/mod.rs"]
 mod formal_safety_tests;
 
 pub mod archetype;

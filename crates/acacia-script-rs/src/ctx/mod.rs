@@ -49,6 +49,7 @@ mod resources;
 mod violation;
 
 #[cfg(test)]
+#[path = "../tests/ctx/mod.rs"]
 mod tests;
 
 use core::ffi::c_void;

@@ -449,5 +449,5 @@ fn get_field_descriptor<'a>(
 }
 
 #[cfg(test)]
-#[path = "registry/tests.rs"]
+#[path = "tests/registry/mod.rs"]
 mod tests;

@@ -497,5 +497,5 @@ impl World {
 }
 
 #[cfg(test)]
-#[path = "hierarchy/tests.rs"]
+#[path = "tests/hierarchy/mod.rs"]
 mod tests;

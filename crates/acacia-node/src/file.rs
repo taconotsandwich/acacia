@@ -583,4 +583,4 @@ pub fn set_component_field_value(
 
 include!("file/fields.rs");
 include!("file/scripts.rs");
-include!("file/tests.rs");
+include!("tests/file/mod.rs");

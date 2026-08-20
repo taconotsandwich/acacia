@@ -111,5 +111,5 @@ impl World {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "state/tests.rs"]
+#[path = "../tests/query/state/mod.rs"]
 mod tests;

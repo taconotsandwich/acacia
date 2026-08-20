@@ -6,14 +6,14 @@ pub use output::*;
 pub use writer::*;
 
 #[cfg(test)]
-#[path = "save/tests/basic.rs"]
+#[path = "tests/save/basic_tests/mod.rs"]
 mod basic_tests;
 #[cfg(test)]
-#[path = "save/tests/output.rs"]
+#[path = "tests/save/output_tests/mod.rs"]
 mod output_tests;
 #[cfg(all(test, feature = "scripting", feature = "dimension-3d"))]
-#[path = "save/tests/scripts.rs"]
+#[path = "tests/save/script_tests/mod.rs"]
 mod script_tests;
 #[cfg(test)]
-#[path = "save/tests/support.rs"]
+#[path = "tests/save/test_support/mod.rs"]
 mod test_support;

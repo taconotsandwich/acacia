@@ -398,5 +398,5 @@ const _: fn() = || {
 };
 
 #[cfg(test)]
-#[path = "world_access/tests.rs"]
+#[path = "tests/world_access/mod.rs"]
 mod tests;

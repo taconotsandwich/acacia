@@ -37,4 +37,5 @@ pub(super) fn run(world: &mut World) {
 }
 
 #[cfg(test)]
+#[path = "../tests/schedule/panic_cleanup/mod.rs"]
 mod tests;

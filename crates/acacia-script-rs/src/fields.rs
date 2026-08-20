@@ -401,4 +401,5 @@ pub unsafe extern "C" fn field_deserialize_thunk<T: DeserializeFields>(
 }
 
 #[cfg(test)]
+#[path = "tests/fields/mod.rs"]
 mod tests;

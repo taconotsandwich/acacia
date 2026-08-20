@@ -1,0 +1,97 @@
+use super::*;
+
+#[test]
+fn readers_commit_independently() {
+    let clock = ChangeClock::new();
+    let first = clock.next();
+    let read = ChangeRead::new(ChangeCursor::START, first);
+    let mut a = ChangeReader::from_start();
+    let mut b = ChangeReader::from_start();
+
+    assert!(read.contains(first));
+    a.commit(read);
+
+    assert_eq!(a.cursor(), first);
+    assert_eq!(b.cursor(), ChangeCursor::START);
+    b.commit(read);
+    assert_eq!(b.cursor(), first);
+}
+
+#[test]
+fn trackers_shrink_with_rows() {
+    let mut trackers = ComponentChangeTrackers::new();
+    trackers.push(RowChange {
+        added: ChangeCursor(1),
+        changed: ChangeCursor::START,
+    });
+    trackers.push(RowChange {
+        added: ChangeCursor(2),
+        changed: ChangeCursor(3),
+    });
+
+    trackers.swap_remove(0);
+
+    assert_eq!(trackers.len(), 1);
+    assert_eq!(
+        trackers.get(0),
+        RowChange {
+            added: ChangeCursor(2),
+            changed: ChangeCursor(3),
+        }
+    );
+}
+
+#[test]
+fn candidate_chunks_skip_rows_older_than_reader() {
+    let mut trackers = ComponentChangeTrackers::new();
+    for row in 0..(CHANGE_CHUNK_ROWS * 3) {
+        trackers.push(RowChange {
+            added: ChangeCursor((row < CHANGE_CHUNK_ROWS) as u64),
+            changed: ChangeCursor::START,
+        });
+    }
+    trackers.mark_changed(CHANGE_CHUNK_ROWS * 2 + 3, ChangeCursor(9));
+
+    let chunks: Vec<_> = trackers
+        .candidate_chunks(ChangeRead::new(ChangeCursor(1), ChangeCursor(9)))
+        .collect();
+    assert_eq!(
+        chunks,
+        vec![(CHANGE_CHUNK_ROWS * 2)..(CHANGE_CHUNK_ROWS * 3)]
+    );
+}
+
+#[test]
+fn added_and_changed_chunk_summaries_are_independent() {
+    let mut trackers = ComponentChangeTrackers::new();
+    trackers.push(RowChange {
+        added: ChangeCursor(5),
+        changed: ChangeCursor::START,
+    });
+
+    let addition = ChangeRead::new(ChangeCursor(4), ChangeCursor(5));
+    assert!(trackers.added_chunk_may_match(0, addition));
+    assert!(!trackers.changed_chunk_may_match(0, addition));
+
+    trackers.mark_changed(0, ChangeCursor(6));
+    let mutation = ChangeRead::new(ChangeCursor(5), ChangeCursor(6));
+    assert!(!trackers.added_chunk_may_match(0, mutation));
+    assert!(trackers.changed_chunk_may_match(0, mutation));
+}
+
+#[test]
+fn chunk_summary_is_conservative_past_read_through() {
+    let mut trackers = ComponentChangeTrackers::new();
+    trackers.push(RowChange {
+        added: ChangeCursor(5),
+        changed: ChangeCursor(5),
+    });
+    trackers.push(RowChange {
+        added: ChangeCursor(20),
+        changed: ChangeCursor(20),
+    });
+
+    let read = ChangeRead::new(ChangeCursor(4), ChangeCursor(10));
+    assert!(trackers.added_chunk_may_match(0, read));
+    assert!(trackers.changed_chunk_may_match(0, read));
+}

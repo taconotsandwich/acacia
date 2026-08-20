@@ -454,5 +454,5 @@ fn merge_node(
 }
 
 #[cfg(test)]
-#[path = "merge/tests.rs"]
+#[path = "tests/merge/mod.rs"]
 mod tests;

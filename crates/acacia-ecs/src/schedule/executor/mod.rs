@@ -211,4 +211,5 @@ impl Default for PhaseExecutor {
 }
 
 #[cfg(test)]
+#[path = "../../tests/schedule/executor/mod.rs"]
 mod tests;

@@ -457,5 +457,5 @@ fn needs_update_pass(entry: &ScriptTypeEntry) -> bool {
 }
 
 #[cfg(test)]
-#[path = "runners/tests.rs"]
+#[path = "tests/runners/mod.rs"]
 mod tests;

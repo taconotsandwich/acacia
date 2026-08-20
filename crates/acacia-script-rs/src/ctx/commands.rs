@@ -38,6 +38,7 @@ use acacia_scripting_core::StatusCode;
 use super::{ScriptCtx, INSTANTIATE_GUIDANCE};
 
 #[cfg(test)]
+#[path = "../tests/ctx/commands/mod.rs"]
 mod tests;
 
 /// The structural verbs a [`ScriptCtx`] issues, as pointers into the image that

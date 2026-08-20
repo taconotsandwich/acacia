@@ -306,21 +306,21 @@ impl Default for World {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "world/tests.rs"]
+#[path = "tests/world/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "world/structural_tests.rs"]
+#[path = "tests/world/structural_tests/mod.rs"]
 mod structural_tests;
 
 #[cfg(test)]
-#[path = "world/ownership_tests.rs"]
+#[path = "tests/world/ownership_tests/mod.rs"]
 mod ownership_tests;
 
 #[cfg(test)]
-#[path = "world/despawn_safety_tests.rs"]
+#[path = "tests/world/despawn_safety_tests/mod.rs"]
 mod despawn_safety_tests;
 
 #[cfg(test)]
-#[path = "world/occupancy_tests.rs"]
+#[path = "tests/world/occupancy_tests/mod.rs"]
 mod occupancy_tests;

@@ -29,16 +29,16 @@ include!("load/instantiate.rs");
 include!("load/remap.rs");
 
 #[cfg(test)]
-#[path = "load/tests.rs"]
+#[path = "tests/load/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "load/proptest_tests.rs"]
+#[path = "tests/load/proptest_tests/mod.rs"]
 mod proptest_tests;
 
 #[cfg(test)]
-#[path = "load/error_variant_tests.rs"]
+#[path = "tests/load/error_variant_tests/mod.rs"]
 mod error_variant_tests;
 #[cfg(test)]
-#[path = "load/strict_instance_tests.rs"]
+#[path = "tests/load/strict_instance_tests/mod.rs"]
 mod strict_instance_tests;

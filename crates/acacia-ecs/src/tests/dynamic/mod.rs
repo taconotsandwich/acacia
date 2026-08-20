@@ -1,0 +1,157 @@
+use super::*;
+
+fn make_table(pairs: &[(&str, Value)]) -> Table {
+    let mut map = Table::new();
+    for (k, v) in pairs {
+        map.insert((*k).to_string(), v.clone());
+    }
+    map
+}
+
+#[test]
+fn default_is_empty() {
+    let dc = DynamicComponents::default();
+    assert!(!dc.has("anything"));
+    assert_eq!(dc.names().count(), 0);
+}
+
+#[test]
+fn set_and_get() {
+    let mut dc = DynamicComponents::default();
+    let table = make_table(&[("hp", Value::Integer(100))]);
+    dc.set("Health".into(), table.clone());
+
+    assert!(dc.has("Health"));
+    let got = dc.get("Health").expect("should exist");
+    assert_eq!(got.get("hp").unwrap().as_integer(), Some(100));
+}
+
+#[test]
+fn get_returns_none_for_missing() {
+    let dc = DynamicComponents::default();
+    assert!(dc.get("Missing").is_none());
+}
+
+#[test]
+fn get_mut_modifies_in_place() {
+    let mut dc = DynamicComponents::default();
+    let table = make_table(&[("speed", Value::Float(1.0))]);
+    dc.set("Movement".into(), table);
+
+    let entry = dc.get_mut("Movement").expect("should exist");
+    entry.insert("speed".into(), Value::Float(5.0));
+
+    let got = dc.get("Movement").unwrap();
+    assert_eq!(got.get("speed").unwrap().as_float(), Some(5.0));
+}
+
+#[test]
+fn get_mut_returns_none_for_missing() {
+    let mut dc = DynamicComponents::default();
+    assert!(dc.get_mut("Missing").is_none());
+}
+
+#[test]
+fn remove_returns_data_and_clears() {
+    let mut dc = DynamicComponents::default();
+    let table = make_table(&[("val", Value::Boolean(true))]);
+    dc.set("Flag".into(), table);
+
+    let removed = dc.remove("Flag");
+    assert!(removed.is_some());
+    assert_eq!(removed.unwrap().get("val").unwrap().as_bool(), Some(true));
+    assert!(!dc.has("Flag"));
+}
+
+#[test]
+fn remove_returns_none_for_missing() {
+    let mut dc = DynamicComponents::default();
+    assert!(dc.remove("Missing").is_none());
+}
+
+#[test]
+fn names_returns_all_stored_components() {
+    let mut dc = DynamicComponents::default();
+    dc.set("Alpha".into(), Table::new());
+    dc.set("Beta".into(), Table::new());
+    dc.set("Gamma".into(), Table::new());
+
+    let mut names: Vec<&str> = dc.names().collect();
+    names.sort();
+    assert_eq!(names, vec!["Alpha", "Beta", "Gamma"]);
+}
+
+#[test]
+fn set_replaces_existing() {
+    let mut dc = DynamicComponents::default();
+    let table1 = make_table(&[("x", Value::Integer(1))]);
+    let table2 = make_table(&[("x", Value::Integer(2))]);
+
+    dc.set("Comp".into(), table1);
+    dc.set("Comp".into(), table2);
+
+    let got = dc.get("Comp").unwrap();
+    assert_eq!(got.get("x").unwrap().as_integer(), Some(2));
+    assert_eq!(dc.names().count(), 1);
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn json_roundtrip() {
+    let mut dc = DynamicComponents::default();
+    dc.set(
+        "Health".into(),
+        make_table(&[
+            ("hp", Value::Integer(100)),
+            ("name", Value::String("hero".into())),
+        ]),
+    );
+    dc.set("Speed".into(), make_table(&[("value", Value::Float(3.5))]));
+
+    let json = serde_json::to_string(&dc).expect("serialize to JSON");
+    let restored: DynamicComponents = serde_json::from_str(&json).expect("deserialize from JSON");
+
+    assert!(restored.has("Health"));
+    assert!(restored.has("Speed"));
+    assert_eq!(
+        restored
+            .get("Health")
+            .unwrap()
+            .get("hp")
+            .unwrap()
+            .as_integer(),
+        Some(100)
+    );
+    assert_eq!(
+        restored
+            .get("Speed")
+            .unwrap()
+            .get("value")
+            .unwrap()
+            .as_float(),
+        Some(3.5)
+    );
+}
+
+#[test]
+#[cfg(feature = "authoring")]
+fn toml_roundtrip() {
+    let mut dc = DynamicComponents::default();
+    dc.set(
+        "Transform3D".into(),
+        make_table(&[
+            ("x", Value::Float(1.0)),
+            ("y", Value::Float(2.0)),
+            ("z", Value::Float(3.0)),
+        ]),
+    );
+
+    let toml_str = toml::to_string(&dc).expect("serialize to TOML");
+    let restored: DynamicComponents = toml::from_str(&toml_str).expect("deserialize from TOML");
+
+    assert!(restored.has("Transform3D"));
+    let table = restored.get("Transform3D").unwrap();
+    assert_eq!(table.get("x").unwrap().as_float(), Some(1.0));
+    assert_eq!(table.get("y").unwrap().as_float(), Some(2.0));
+    assert_eq!(table.get("z").unwrap().as_float(), Some(3.0));
+}

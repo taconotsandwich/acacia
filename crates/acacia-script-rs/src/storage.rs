@@ -178,4 +178,5 @@ struct Pending {
 }
 
 #[cfg(test)]
+#[path = "tests/storage/mod.rs"]
 mod tests;

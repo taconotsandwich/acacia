@@ -396,4 +396,5 @@ fn run_attach_callbacks(
 }
 
 #[cfg(test)]
+#[path = "tests/attach/mod.rs"]
 mod tests;
