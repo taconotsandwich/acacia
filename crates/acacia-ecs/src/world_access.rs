@@ -391,7 +391,7 @@ impl<'w> WorldAccess<'w> {
     }
 }
 
-/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+/// Guards field-based auto-trait inference that a hand-written `Send`/`Sync` impl would suppress.
 const _: fn() = || {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<WorldAccess<'static>>();

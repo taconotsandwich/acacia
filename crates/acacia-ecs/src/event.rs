@@ -149,7 +149,7 @@ impl Default for Events {
     }
 }
 
-/// Guards field-based auto-trait inference that a manual unsafe impl would suppress.
+/// Guards field-based auto-trait inference that a hand-written `Send`/`Sync` impl would suppress.
 #[allow(dead_code)]
 const _: () = {
     fn assert_send_sync<T: Send + Sync>() {}

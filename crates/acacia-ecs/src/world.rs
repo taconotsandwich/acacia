@@ -285,17 +285,13 @@ pub struct World {
     structural_epoch: u64,
 }
 
-#[forbid(unsafe_code)]
 mod clone;
 mod component;
 mod dynamic;
-#[forbid(unsafe_code)]
 mod entity;
 mod instances;
 pub use instances::InstanceBytes;
-#[forbid(unsafe_code)]
 mod removal;
-#[forbid(unsafe_code)]
 mod resources;
 mod structural;
 

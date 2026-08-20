@@ -1,111 +1,36 @@
+#![forbid(unsafe_code)]
+
 extern crate self as acacia_ecs;
 
 #[cfg(test)]
-mod test_alloc {
-    use std::alloc::{GlobalAlloc, Layout, System};
-    use std::cell::Cell;
-
-    pub struct ThreadCountingAllocator;
-
-    thread_local! {
-        static TRACKING: Cell<bool> = const { Cell::new(false) };
-        static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
-    }
-
-    fn record_allocation() {
-        let _ = TRACKING.try_with(|tracking| {
-            if tracking.get() {
-                let _ = ALLOCATIONS.try_with(|allocations| {
-                    allocations.set(allocations.get() + 1);
-                });
-            }
-        });
-    }
-
-    unsafe impl GlobalAlloc for ThreadCountingAllocator {
-        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-            record_allocation();
-            unsafe { System.alloc(layout) }
-        }
-
-        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-            unsafe { System.dealloc(ptr, layout) };
-        }
-
-        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-            record_allocation();
-            unsafe { System.alloc_zeroed(layout) }
-        }
-
-        unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-            record_allocation();
-            unsafe { System.realloc(ptr, layout, new_size) }
-        }
-    }
-
-    #[global_allocator]
-    static TEST_ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
-
-    pub fn allocations_during<T>(run: impl FnOnce() -> T) -> (T, usize) {
-        struct TrackingGuard;
-
-        impl Drop for TrackingGuard {
-            fn drop(&mut self) {
-                TRACKING.with(|tracking| tracking.set(false));
-            }
-        }
-
-        TRACKING.with(|tracking| {
-            assert!(!tracking.replace(true), "allocation tracking cannot nest");
-        });
-        ALLOCATIONS.with(|allocations| allocations.set(0));
-        let guard = TrackingGuard;
-        let result = run();
-        let count = ALLOCATIONS.with(Cell::get);
-        drop(guard);
-        (result, count)
-    }
-}
+#[global_allocator]
+static TEST_ALLOCATOR: acacia_benchmark_support::ThreadCountingAllocator =
+    acacia_benchmark_support::ThreadCountingAllocator;
 
 #[cfg(test)]
 mod formal_safety_tests;
 
 pub mod archetype;
 mod borrow;
-#[forbid(unsafe_code)]
 pub mod change_detection;
 pub mod column;
 pub mod command;
-#[forbid(unsafe_code)]
 pub mod component;
-#[forbid(unsafe_code)]
 pub mod disable;
-#[forbid(unsafe_code)]
 pub mod dynamic;
-#[forbid(unsafe_code)]
 pub mod event;
-// Sealed outside test builds only: the hierarchy tests call the by-id
-// requirement API, whose caller contract the compiler cannot check.
-#[cfg_attr(not(test), forbid(unsafe_code))]
 pub mod hierarchy;
 pub mod multi_instance;
 mod owned_value;
 pub mod query;
-#[forbid(unsafe_code)]
 pub mod resource;
-#[forbid(unsafe_code)]
 pub mod schedule;
-#[forbid(unsafe_code)]
 pub mod system;
-#[forbid(unsafe_code)]
 pub mod tags;
-#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-2d")]
 pub mod transform2d;
-#[forbid(unsafe_code)]
 #[cfg(feature = "dimension-3d")]
 pub mod transform3d;
-#[forbid(unsafe_code)]
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 mod transform_depth;
 pub mod world;

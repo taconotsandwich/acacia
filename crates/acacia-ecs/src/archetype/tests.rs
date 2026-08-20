@@ -207,7 +207,7 @@ fn direct_transfer_allocates_no_retained_staging_buffers() {
     );
 
     let mut removed = smallvec::SmallVec::new();
-    let ((new_row, swapped), allocations) = crate::test_alloc::allocations_during(|| {
+    let ((new_row, swapped), allocations) = acacia_benchmark_support::allocations_during(|| {
         archetypes.transfer_row((source, 0), target, entity, &mut [], None, &mut removed)
     });
 
@@ -230,7 +230,7 @@ fn repeated_typed_registration_allocates_nothing() {
     let mut archetypes = Archetypes::new();
     archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
 
-    let (_, allocations) = crate::test_alloc::allocations_during(|| {
+    let (_, allocations) = acacia_benchmark_support::allocations_during(|| {
         for _ in 0..10_000 {
             archetypes.register_column(type_id, ColumnRegistration::typed::<u32>());
         }
