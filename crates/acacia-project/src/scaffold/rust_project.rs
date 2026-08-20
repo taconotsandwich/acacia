@@ -2,7 +2,22 @@
 
 use std::path::Path;
 
+use acacia_engine_packages::{
+    cargo_feature_entries_for_package, CargoFeatureContext, ResolvedEnginePackages,
+};
+
 use super::ProjectError;
+
+/// The dependency whose features a script crate has to agree with the host on.
+const SCRIPT_DEPENDENCY: &str = "acacia-script-rs";
+
+/// The features a plugin must resolve exactly as the host does. A plugin is a
+/// separate image with its own feature resolution, so a dimension the host
+/// enabled and the plugin did not is not a link error: the transform types the
+/// dimension re-exports are simply absent, and
+/// `acacia_ecs::tags::CollisionMatrices` — a `Resource` a script reaches
+/// through the world — has a different layout on each side.
+const DIMENSION_FEATURES: [&str; 2] = ["dimension-2d", "dimension-3d"];
 
 /// Re-anchor the `path` dependencies of every native-plugin crate the scaffold
 /// just copied out of a sample.
@@ -88,4 +103,76 @@ fn rewrite_crate_manifest(
         std::fs::write(&manifest_path, document.to_string())?;
     }
     Ok(unresolved)
+}
+
+/// Give every native-plugin crate the dimension features the project's enabled
+/// engine packages imply.
+///
+/// A scaffolded plugin depends on `acacia-script-rs` with no features, and that
+/// crate's defaults carry neither dimension, so without this step the plugin
+/// builds against a different `acacia-ecs` configuration than the host it loads
+/// into whatever the project enabled.
+///
+/// The mapping is read off the package catalog rather than hand-listed: a
+/// package that implies a dimension names the bare token in its
+/// `runtime_feature_entries`, and `acacia-runtime` is the host the plugin has to
+/// agree with. Only the dimensions are taken — never `assets`, whose local arm
+/// would give the plugin a second copy of the process-global handle table.
+pub(super) fn apply_engine_package_features(
+    project_dir: &Path,
+    packages: &ResolvedEnginePackages,
+) -> Result<(), ProjectError> {
+    let features = dimension_features(packages);
+    if features.is_empty() {
+        return Ok(());
+    }
+    let manifest = crate::manifest::ProjectManifest::load(project_dir)
+        .map_err(|err| ProjectError::Other(err.to_string()))?;
+    for plugin in manifest.native_plugins.values() {
+        apply_crate_features(&project_dir.join(&plugin.path), &features)?;
+    }
+    Ok(())
+}
+
+/// The dimensions the resolved packages imply, in catalog order so the written
+/// array does not depend on which package contributed a token.
+fn dimension_features(packages: &ResolvedEnginePackages) -> Vec<&'static str> {
+    DIMENSION_FEATURES
+        .into_iter()
+        .filter(|dimension| {
+            packages.enabled().iter().any(|id| {
+                cargo_feature_entries_for_package(CargoFeatureContext::Runtime, id)
+                    .contains(dimension)
+            })
+        })
+        .collect()
+}
+
+/// Replace the `features` array on one plugin crate's scripting dependency.
+///
+/// A plugin crate that does not depend on the scripting crate is skipped: not
+/// every native plugin hosts scripts. The array is replaced rather than
+/// extended, so scaffolding twice writes the same manifest.
+fn apply_crate_features(crate_dir: &Path, features: &[&str]) -> Result<(), ProjectError> {
+    let manifest_path = crate_dir.join("Cargo.toml");
+    let text = std::fs::read_to_string(&manifest_path)?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| ProjectError::Other(format!("parse {}: {err}", manifest_path.display())))?;
+    let Some(dependency) = document
+        .get_mut("dependencies")
+        .and_then(toml_edit::Item::as_table_like_mut)
+        .and_then(|dependencies| dependencies.get_mut(SCRIPT_DEPENDENCY))
+        .and_then(toml_edit::Item::as_table_like_mut)
+    else {
+        return Ok(());
+    };
+
+    let mut array = toml_edit::Array::new();
+    for feature in features {
+        array.push(*feature);
+    }
+    dependency.insert("features", toml_edit::value(array));
+    std::fs::write(&manifest_path, document.to_string())?;
+    Ok(())
 }
