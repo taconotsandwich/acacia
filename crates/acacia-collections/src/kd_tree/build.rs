@@ -79,36 +79,5 @@ pub(super) fn component(v: Vec3, axis: u8) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn build_two_points_does_not_panic() {
-        let tree = KdTree::build([
-            (Vec3::new(0.0, 0.0, 0.0), 1u32),
-            (Vec3::new(1.0, 0.0, 0.0), 2),
-        ]);
-        assert_eq!(tree.len(), 2);
-    }
-
-    #[test]
-    fn build_collinear_points_does_not_panic() {
-        let pts: Vec<(Vec3, u32)> = (0..10)
-            .map(|i| (Vec3::new(i as f32, 0.0, 0.0), i as u32))
-            .collect();
-        let tree = KdTree::build(pts);
-        assert_eq!(tree.len(), 10);
-        let r = tree.nearest(Vec3::new(4.2, 0.0, 0.0)).unwrap();
-        assert_eq!(*r.value, 4);
-    }
-
-    #[test]
-    fn build_all_duplicate_points_does_not_panic() {
-        let p = Vec3::new(2.0, 3.0, 4.0);
-        let pts: Vec<(Vec3, u32)> = (0..16).map(|i| (p, i)).collect();
-        let tree = KdTree::build(pts);
-        assert_eq!(tree.len(), 16);
-        let r = tree.nearest(Vec3::ZERO).unwrap();
-        assert_eq!(r.position, p);
-    }
-}
+#[path = "../tests/kd_tree/build/mod.rs"]
+mod tests;

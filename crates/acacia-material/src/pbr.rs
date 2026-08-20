@@ -483,4 +483,5 @@ impl Default for PbrMaterial {
 }
 
 #[cfg(test)]
+#[path = "tests/pbr/mod.rs"]
 mod tests;

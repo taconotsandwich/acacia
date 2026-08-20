@@ -366,4 +366,5 @@ pub fn create_white_fallback_texture(
 }
 
 #[cfg(test)]
+#[path = "tests/unlit/mod.rs"]
 mod tests;

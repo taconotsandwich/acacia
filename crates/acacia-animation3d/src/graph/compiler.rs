@@ -132,4 +132,5 @@ pub fn compile(ast: &GraphAst) -> Result<AnimationGraph, CompileError> {
 }
 
 #[cfg(test)]
+#[path = "../tests/graph/compiler/mod.rs"]
 mod tests;

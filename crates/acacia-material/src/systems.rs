@@ -69,6 +69,8 @@ pub fn render3d_pipeline_system(world: &mut acacia_ecs::World) {
 }
 
 #[cfg(test)]
+#[path = "tests/systems/camera_job_tests/mod.rs"]
 mod camera_job_tests;
 #[cfg(test)]
+#[path = "tests/systems/mod.rs"]
 mod tests;

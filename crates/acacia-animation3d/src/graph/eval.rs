@@ -252,4 +252,5 @@ fn evaluate_detailed_inner<'graph, 'run, 'context, 'assets>(
 }
 
 #[cfg(test)]
+#[path = "../tests/graph/eval/mod.rs"]
 mod tests;

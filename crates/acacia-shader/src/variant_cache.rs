@@ -150,5 +150,5 @@ fn display_defines(defines: &BTreeSet<String>) -> String {
 }
 
 #[cfg(test)]
-#[path = "variant_cache/tests.rs"]
+#[path = "tests/variant_cache/mod.rs"]
 mod tests;

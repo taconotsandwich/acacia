@@ -1,6 +1,7 @@
 use super::*;
 
 #[cfg(test)]
+#[path = "../tests/draw/lists/mod.rs"]
 mod tests;
 
 /// Multi-batch GPU-driven draw parameters (spec task #5).

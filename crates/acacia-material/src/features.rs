@@ -21,4 +21,5 @@ pub use opaque::OpaqueUnlitFeature;
 pub use transparent::TransparentFeature;
 
 #[cfg(test)]
+#[path = "tests/features/mod.rs"]
 mod tests;

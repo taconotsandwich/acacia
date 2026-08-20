@@ -545,4 +545,5 @@ fn propagate_up_chain(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/fbik/mod.rs"]
 mod tests;

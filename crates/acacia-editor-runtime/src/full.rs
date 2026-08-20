@@ -308,4 +308,5 @@ impl RuntimePlayBackend {
 }
 
 #[cfg(test)]
+#[path = "tests/full/mod.rs"]
 mod tests;

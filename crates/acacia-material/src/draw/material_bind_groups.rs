@@ -630,4 +630,5 @@ pub(crate) fn image_wgpu_format(format: ImageFormat) -> acacia_gpu::api::Texture
 }
 
 #[cfg(test)]
+#[path = "../tests/draw/material_bind_groups/mod.rs"]
 mod tests;

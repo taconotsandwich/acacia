@@ -1,0 +1,45 @@
+use super::*;
+use acacia_binary::Table;
+use acacia_render::config::{authored_feature_catalog, RendererContext};
+
+#[test]
+fn registers_exactly_the_render3d_catalog_features() {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+
+    // Every catalog feature implemented by `acacia-rendering3d` has a
+    // constructor, and no feature implemented by another package does.
+    for descriptor in authored_feature_catalog() {
+        let expected = descriptor.required_package == "acacia-rendering3d";
+        assert_eq!(
+            registry.contains(descriptor.feature_id),
+            expected,
+            "feature {} presence must match its acacia-rendering3d ownership",
+            descriptor.feature_id
+        );
+    }
+
+    // Ids the scripting FFI factory can build but the catalog omits (they are
+    // engine-internal, not authorable) must NOT be registered here.
+    for id in ["acacia::hiz_build", "acacia::ssr", "acacia::gpu_cull"] {
+        assert!(
+            !registry.contains(id),
+            "{id} is not an authored catalog feature and must not be registered"
+        );
+    }
+}
+
+#[test]
+fn constructs_a_feature_from_empty_settings() {
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+
+    let feature = registry
+        .construct(
+            "acacia::opaque_unlit",
+            &Table::new(),
+            RendererContext::Renderer3D,
+        )
+        .expect("opaque_unlit constructs from empty settings");
+    assert_eq!(feature.id(), "acacia::opaque_unlit");
+}

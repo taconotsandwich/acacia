@@ -547,4 +547,5 @@ pub trait Material: Send + Sync + 'static {
 }
 
 #[cfg(test)]
+#[path = "tests/material/mod.rs"]
 mod tests;

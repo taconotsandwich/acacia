@@ -509,4 +509,5 @@ const _: () = assert!(std::mem::size_of::<DecalUniforms>() == 176);
 const _: () = assert!(std::mem::size_of::<DecalUniforms>().is_multiple_of(16));
 
 #[cfg(test)]
+#[path = "tests/decal_feature/mod.rs"]
 mod tests;

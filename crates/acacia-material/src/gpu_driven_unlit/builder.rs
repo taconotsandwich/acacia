@@ -1,6 +1,7 @@
 use super::*;
 
 #[cfg(test)]
+#[path = "../tests/gpu_driven_unlit/builder/mod.rs"]
 mod tests;
 
 /// Production toggle for routing the live unlit forward pass through the
@@ -134,11 +135,6 @@ where
         self.keys.push(key);
         self.indices.insert(key, index);
         (index, true)
-    }
-
-    #[cfg(test)]
-    fn keys(&self) -> &[T] {
-        &self.keys
     }
 }
 

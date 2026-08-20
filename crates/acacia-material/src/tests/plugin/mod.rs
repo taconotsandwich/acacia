@@ -1,0 +1,82 @@
+use super::*;
+use crate::LitPlugin;
+
+#[test]
+fn plugin_registers_resources_and_features() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_plugin(UnlitPlugin);
+
+    // Resources exist
+    let _ = app.world.resource::<MaterialStore>();
+    let _ = app.world.resource::<MeshGpuStore>();
+    let _ = app.world.resource::<VisibilityBitset3D>();
+    let _ = app.world.resource::<InstanceBuffer>();
+    let _ = app.world.resource::<IndirectDrawBuffer>();
+    let _ = app.world.resource::<DrawLists>();
+
+    // Pipeline has 14 features (shadow_csm, gbuffer, deferred_lighting,
+    // unlit_gpu_cull, opaque_unlit, forward_opaque_pbr, skybox,
+    // scene_color_copy, forward_transmissive, transparent,
+    // immediate_depth, tonemap, composite, immediate_overlay).
+    let pipeline = app.world.resource::<RenderPipeline>();
+    assert_eq!(pipeline.feature_count(), 14);
+    assert!(pipeline.validate().is_ok());
+
+    // The transparent forward pass must be registered (alpha-blend draws are
+    // collected into `DrawLists::transparent` and would render nothing
+    // without it) and must sit after the opaque/skybox passes but before
+    // tonemap so blend geometry composites over the opaque scene in linear
+    // HDR.
+    let ids: Vec<&str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+    let pos = |id: &str| ids.iter().position(|candidate| *candidate == id);
+    let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
+    let skybox = pos("acacia::skybox").expect("skybox pass registered");
+    let transparent = pos("acacia::transparent").expect("transparent pass registered");
+    let immediate_depth = pos("acacia::immediate_depth").expect("immediate depth pass registered");
+    let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
+    let composite = pos("acacia::composite").expect("composite pass registered");
+    let immediate_overlay =
+        pos("acacia::immediate_overlay").expect("immediate overlay pass registered");
+    assert!(
+        opaque < transparent
+            && skybox < transparent
+            && transparent < immediate_depth
+            && immediate_depth < tonemap
+            && tonemap < composite
+            && composite < immediate_overlay,
+        "immediate passes must bracket tonemap/composite in the expected order; got {ids:?}"
+    );
+
+    // The scene-color snapshot must read hdr after the skybox (so glass
+    // shows the sky) and the transmissive pass must sit between the
+    // snapshot and the transparent pass.
+    let snapshot = pos("acacia::scene_color_copy").expect("scene_color_copy registered");
+    let transmissive =
+        pos("acacia::forward_transmissive").expect("forward_transmissive registered");
+    assert!(
+        skybox < snapshot && snapshot < transmissive && transmissive < transparent,
+        "snapshot/transmissive must register between skybox and transparent; got {ids:?}"
+    );
+}
+
+#[test]
+fn render_plugins_update_without_gpu_resources() {
+    let mut app = App::new();
+    app.add_plugin(UnlitPlugin);
+    app.add_plugin(LitPlugin);
+
+    app.update();
+}
+
+#[test]
+fn unlit_plugin_tolerates_partial_gpu_resources() {
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_resource(BufferStore::new());
+
+    app.add_plugin(UnlitPlugin);
+    app.update();
+
+    let _ = app.world.resource::<DrawLists>();
+}

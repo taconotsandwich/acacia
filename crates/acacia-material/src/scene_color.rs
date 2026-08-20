@@ -514,4 +514,5 @@ impl RenderFeature for SceneColorCopyFeature {
 }
 
 #[cfg(test)]
+#[path = "tests/scene_color/mod.rs"]
 mod tests;
