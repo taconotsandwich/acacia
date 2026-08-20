@@ -59,11 +59,5 @@ fn submit_tilemap_draw(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn contributor_has_tilemap_identity() {
-        assert_eq!(TILEMAP_DRAW_CONTRIBUTOR.id(), "acacia::tilemap");
-    }
-}
+#[path = "tests/render_contributor/mod.rs"]
+mod tests;

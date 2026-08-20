@@ -298,5 +298,5 @@ where
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "brush_gizmo/tests.rs"]
+#[path = "../tests/authoring/brush_gizmo/mod.rs"]
 mod tests;

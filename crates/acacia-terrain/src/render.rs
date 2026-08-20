@@ -581,5 +581,5 @@ use uniforms::{align_dynamic_offset, build_frame_uniform, camera_xz};
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "render/tests.rs"]
+#[path = "tests/render/mod.rs"]
 mod tests;

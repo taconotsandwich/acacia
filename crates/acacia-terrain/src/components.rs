@@ -518,5 +518,5 @@ impl TexelRect {
 }
 
 #[cfg(test)]
-#[path = "components/tests.rs"]
+#[path = "tests/components/mod.rs"]
 mod tests;

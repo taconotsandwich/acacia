@@ -313,5 +313,5 @@ fn apply_weight_gain(pixel: &mut [u8], target_channel: usize, gain: i32) {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "paint/tests.rs"]
+#[path = "../tests/authoring/paint/mod.rs"]
 mod tests;

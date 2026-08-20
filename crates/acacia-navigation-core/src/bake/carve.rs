@@ -552,5 +552,5 @@ fn y_ranges_overlap(a_min: f32, a_max: f32, b_min: f32, b_max: f32) -> bool {
 }
 
 #[cfg(test)]
-#[path = "carve/tests.rs"]
+#[path = "../tests/bake/carve/mod.rs"]
 mod tests;

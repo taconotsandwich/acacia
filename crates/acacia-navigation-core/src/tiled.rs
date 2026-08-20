@@ -67,4 +67,4 @@ include!("tiled/format.rs");
 include!("tiled/mesh.rs");
 include!("tiled/query.rs");
 include!("tiled/path.rs");
-include!("tiled/tests.rs");
+include!("tests/tiled/mod.rs");

@@ -624,4 +624,5 @@ fn build_compact(hf: &Heightfield, agent: &AgentType) -> CompactHeightfield {
 }
 
 #[cfg(test)]
+#[path = "../tests/bake/voxelize/mod.rs"]
 mod tests;

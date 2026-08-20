@@ -24,6 +24,7 @@ use crate::tileset::Tileset;
 mod collision_dirty;
 
 #[cfg(all(test, feature = "physics-2d"))]
+#[path = "tests/tilemap/collision_tracking_tests/mod.rs"]
 mod collision_tracking_tests;
 
 #[cfg(feature = "physics-2d")]
@@ -416,4 +417,5 @@ fn cell_count(size: UVec2) -> usize {
 }
 
 #[cfg(test)]
+#[path = "tests/tilemap/mod.rs"]
 mod tests;

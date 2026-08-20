@@ -523,5 +523,5 @@ fn collect_terrains_with_storage(world: &World) -> Vec<acacia_core::Entity> {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "upload_system/tests.rs"]
+#[path = "tests/upload_system/mod.rs"]
 mod tests;

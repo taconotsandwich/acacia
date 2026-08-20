@@ -602,5 +602,5 @@ fn tile_centre_xz(coord: UVec2, tile_world_size: f32, world_origin_xz: glam::Vec
 }
 
 #[cfg(test)]
-#[path = "streaming/tests.rs"]
+#[path = "tests/streaming/mod.rs"]
 mod tests;
