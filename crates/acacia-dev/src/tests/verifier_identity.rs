@@ -479,7 +479,9 @@ fn collect_validation_production_rust_sources(
         let path = entry.path();
         let relative = path.strip_prefix(root).unwrap();
         if path.is_dir() {
-            collect_validation_production_rust_sources(root, &path, output);
+            if path.file_name().and_then(std::ffi::OsStr::to_str) != Some("tests") {
+                collect_validation_production_rust_sources(root, &path, output);
+            }
             continue;
         }
         if path.extension().and_then(std::ffi::OsStr::to_str) != Some("rs") {
@@ -515,14 +517,7 @@ fn collect_acceptance_production_rust_sources(
         let file_name = path.file_name().and_then(std::ffi::OsStr::to_str);
         let file_stem = path.file_stem().and_then(std::ffi::OsStr::to_str);
         let test_only = file_name == Some("tests.rs")
-            || file_stem.is_some_and(|stem| stem.ends_with("_tests"))
-            || relative
-                == Path::new(
-                    "crates/acacia-acceptance/src/contract/execution/probes/toolchain_test_support.rs",
-                )
-            || relative == Path::new("crates/acacia-acceptance/src/qualification/test_support.rs")
-            || relative
-                == Path::new("crates/acacia-acceptance/src/contract/catalog/test_authority.rs");
+            || file_stem.is_some_and(|stem| stem.ends_with("_tests"));
         if !test_only {
             output.insert(relative.to_path_buf());
         }

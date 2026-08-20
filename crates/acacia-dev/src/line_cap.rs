@@ -20,10 +20,6 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
         697,
     ),
     (
-        "crates/acacia-editor-shell/src/app/tests/ui_resource_contracts.rs",
-        659,
-    ),
-    (
         "crates/acacia-editor-shell/ui/dock/floating_window.slint",
         654,
     ),
@@ -33,11 +29,7 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     ("crates/acacia-graph/src/source.rs", 1124),
     ("crates/acacia-graph/tests/transactions.rs", 718),
     ("crates/acacia-material/tests/authored_merge.rs", 659),
-    (
-        "crates/acacia-node/src/load/error_variant_tests/validation.rs",
-        642,
-    ),
-    ("crates/acacia-shader/src/graph_authoring.rs", 1082),
+    ("crates/acacia-shader/src/graph_authoring.rs", 1068),
     ("crates/acacia-shader/src/graph_compiler/emit.rs", 867),
     (
         "dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs",

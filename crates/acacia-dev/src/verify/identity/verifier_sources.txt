@@ -110,7 +110,6 @@ crates/acacia-acceptance/src/evidence/outcome.rs
 crates/acacia-acceptance/src/evidence/outcome/error.rs
 crates/acacia-acceptance/src/evidence/outcome/record.rs
 crates/acacia-acceptance/src/evidence/outcome/validation.rs
-crates/acacia-acceptance/src/evidence/outcome_terminal_tests/not_started.rs
 crates/acacia-acceptance/src/evidence/output.rs
 crates/acacia-acceptance/src/evidence/record.rs
 crates/acacia-acceptance/src/evidence/runtime_metadata.rs
@@ -121,6 +120,7 @@ crates/acacia-acceptance/src/executable_artifact/error.rs
 crates/acacia-acceptance/src/feature_identity.rs
 crates/acacia-acceptance/src/fixture.rs
 crates/acacia-acceptance/src/fixture/authority.rs
+crates/acacia-acceptance/src/fixture/error.rs
 crates/acacia-acceptance/src/fixture/identity.rs
 crates/acacia-acceptance/src/lib.rs
 crates/acacia-acceptance/src/qualification.rs
@@ -140,7 +140,6 @@ crates/acacia-acceptance/src/scenario/adapters/cargo_process/outer_owner.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_cache.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_toolchain.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/scope.rs
-crates/acacia-acceptance/src/scenario/adapters/cargo_process/test_support.rs
 crates/acacia-acceptance/src/scenario/adapters/cli_process.rs
 crates/acacia-acceptance/src/scenario/adapters/editor_ndjson_process.rs
 crates/acacia-acceptance/src/scenario/adapters/editor_session.rs
@@ -200,7 +199,6 @@ crates/acacia-acceptance/src/scenario/reviewed_editor/protocol.rs
 crates/acacia-acceptance/src/scenario/reviewed_editor/save.rs
 crates/acacia-acceptance/src/scenario/reviewed_gpu.rs
 crates/acacia-acceptance/src/scenario/reviewed_gpu/artifact.rs
-crates/acacia-acceptance/src/scenario/reviewed_gpu/device.rs
 crates/acacia-acceptance/src/scenario/reviewed_gpu/observations.rs
 crates/acacia-acceptance/src/scenario/reviewed_gpu/process.rs
 crates/acacia-acceptance/src/scenario/reviewed_gpu/protocol.rs
@@ -235,7 +233,6 @@ crates/acacia-acceptance/src/scenario/reviewed_native_scripts.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/artifact.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/fixture.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/lifecycle.rs
-crates/acacia-acceptance/src/scenario/reviewed_native_scripts/lifecycle_worker.rs
 crates/acacia-acceptance/src/scenario/reviewed_native_scripts/retry.rs
 crates/acacia-acceptance/src/scenario/reviewed_navigation.rs
 crates/acacia-acceptance/src/scenario/reviewed_navigation/oracle.rs
