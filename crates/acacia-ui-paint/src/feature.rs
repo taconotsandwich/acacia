@@ -424,4 +424,5 @@ impl RenderFeature for UiWorldSpaceFeature {
 }
 
 #[cfg(test)]
+#[path = "tests/feature/mod.rs"]
 mod tests;

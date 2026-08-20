@@ -529,4 +529,5 @@ pub fn trail_renderer_rebuild_meshes(
 }
 
 #[cfg(test)]
+#[path = "tests/trail_renderer/mod.rs"]
 mod tests;

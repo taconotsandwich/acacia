@@ -491,4 +491,5 @@ fn parse_property<'i, 't>(
 }
 
 #[cfg(test)]
+#[path = "tests/parser/mod.rs"]
 mod tests;

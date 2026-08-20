@@ -1,0 +1,51 @@
+use super::*;
+
+#[test]
+fn parse_trims_whitespace() {
+    assert_eq!(parse_value("  1.5  "), Some(1.5));
+    assert_eq!(parse_value(" 0 "), Some(0.0));
+    assert_eq!(parse_value("\t-3.5\n"), Some(-3.5));
+}
+
+#[test]
+fn parse_accepts_plain_numbers() {
+    assert_eq!(parse_value("42"), Some(42.0));
+    assert_eq!(parse_value("1e3"), Some(1000.0));
+}
+
+#[test]
+fn parse_rejects_empty_and_garbage() {
+    assert_eq!(parse_value(""), None);
+    assert_eq!(parse_value("   "), None);
+    assert_eq!(parse_value("abc"), None);
+    assert_eq!(parse_value("1.2.3"), None);
+}
+
+#[test]
+fn parse_rejects_non_finite() {
+    assert_eq!(parse_value("nan"), None);
+    assert_eq!(parse_value("NaN"), None);
+    assert_eq!(parse_value("inf"), None);
+    assert_eq!(parse_value("-inf"), None);
+    assert_eq!(parse_value("infinity"), None);
+}
+
+#[test]
+fn canonical_matches_display_formatting() {
+    assert_eq!(format_canonical(1.0), "1");
+    assert_eq!(format_canonical(100.0), "100");
+    assert_eq!(format_canonical(42.0), "42");
+    assert_eq!(format_canonical(0.5), "0.5");
+    assert_eq!(format_canonical(0.1), "0.1");
+    assert_eq!(format_canonical(-2.5), "-2.5");
+    assert_eq!(format_canonical(-0.0), "-0");
+}
+
+#[test]
+fn display_respects_precision() {
+    assert_eq!(format_display(1.5, 1), "1.5");
+    assert_eq!(format_display(2.0, 3), "2.000");
+    assert_eq!(format_display(4.56789, 2), "4.57");
+    assert_eq!(format_display(1.23456, 3), "1.235");
+    assert_eq!(format_display(42.0, 0), "42");
+}

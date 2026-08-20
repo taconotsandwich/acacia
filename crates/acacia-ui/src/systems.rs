@@ -210,8 +210,9 @@ pub(super) fn push_ui_event(
 }
 
 #[cfg(test)]
+#[path = "tests/systems/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "systems/tests/stacking.rs"]
+#[path = "tests/systems/stacking_tests/mod.rs"]
 mod stacking_tests;
