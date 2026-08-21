@@ -1,22 +1,24 @@
-#[cfg(any(feature = "authoring", test))]
+use alloc::vec::Vec;
+
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use acacia_core::Entity;
 use acacia_ecs::World;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::NodeFile;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::load::load_node;
 use crate::load::{load_node_file, NodeInstantiationResult, NodeLoadResult};
 use crate::plugin::runtime::{mark_node_entities, with_removed_node_component_registry};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::registry::NodeComponentRegistry;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::save::{save_node_with_root_policy, RootCountPolicy};
 
 /// Convenience: save entities to a NodeFile, pulling registry from world resources.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn save_world_node(
     world: &World,
     node_id: Uuid,
@@ -38,7 +40,7 @@ pub fn save_world_node(
 ///
 /// Does NOT attach `LoadedNodeOwner` -- caller is responsible for tagging
 /// entities if they should belong to a specific loaded node.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_node_into_world(
     world: &mut World,
     toml_str: &str,

@@ -1,5 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+use alloc::collections::VecDeque;
 use std::path::{Path, PathBuf};
+
+use acacia_core::__private::collections::HashMap;
 
 use uuid::Uuid;
 
@@ -45,13 +47,13 @@ pub struct LazyNodeFile {
 }
 
 /// A simple fixed-capacity LRU cache.
-struct LruCache<K: Eq + std::hash::Hash + Clone, V> {
+struct LruCache<K: Eq + core::hash::Hash + Clone, V> {
     capacity: usize,
     entries: HashMap<K, V>,
     order: VecDeque<K>,
 }
 
-impl<K: Eq + std::hash::Hash + Clone, V> LruCache<K, V> {
+impl<K: Eq + core::hash::Hash + Clone, V> LruCache<K, V> {
     fn new(capacity: usize) -> Self {
         Self {
             capacity,

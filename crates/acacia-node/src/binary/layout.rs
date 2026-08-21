@@ -42,7 +42,7 @@ struct BinaryHeader {
     reference_data_offset: u64,
 }
 
-const HEADER_SIZE: usize = std::mem::size_of::<BinaryHeader>();
+const HEADER_SIZE: usize = core::mem::size_of::<BinaryHeader>();
 
 /// Fixed-stride node record.
 #[repr(C)]
@@ -96,7 +96,7 @@ struct BinaryNodeRecord {
     _pad: [u8; 3],
 }
 
-const NODE_RECORD_SIZE: usize = std::mem::size_of::<BinaryNodeRecord>();
+const NODE_RECORD_SIZE: usize = core::mem::size_of::<BinaryNodeRecord>();
 
 /// Component blob descriptor (variable-size payload follows the table).
 #[repr(C)]
@@ -112,4 +112,4 @@ struct BinaryComponentBlob {
     data_len: u32,
 }
 
-const COMPONENT_BLOB_SIZE: usize = std::mem::size_of::<BinaryComponentBlob>();
+const COMPONENT_BLOB_SIZE: usize = core::mem::size_of::<BinaryComponentBlob>();

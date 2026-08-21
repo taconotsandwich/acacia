@@ -29,7 +29,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render" }

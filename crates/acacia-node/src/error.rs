@@ -1,12 +1,14 @@
+use alloc::string::String;
+
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum NodeError {
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML parse error: {0}")]
     TomlParse(#[from] toml::de::Error),
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     #[error("TOML serialization error: {0}")]
     TomlSerialize(#[from] toml::ser::Error),
 
@@ -64,8 +66,12 @@ pub enum NodeError {
     #[error("node {node} serialized reference table is invalid: {message}")]
     ReferenceTable { node: uuid::Uuid, message: String },
 
+    #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+
+    #[error("NodeComponentRegistry missing")]
+    ComponentRegistryMissing,
 
     #[error("duplicate UUID: {0}")]
     DuplicateUuid(uuid::Uuid),

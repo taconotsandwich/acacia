@@ -19,9 +19,11 @@ mod world_io;
 
 #[cfg(feature = "console")]
 pub use console::register_node_console_commands;
+#[cfg(feature = "std")]
+pub use lifecycle::load_node_async;
 pub use lifecycle::{
-    collect_node_asset_references, collect_resolvable_node_asset_references, load_node_async,
-    unload_node, NodeAssetReference,
+    collect_node_asset_references, collect_resolvable_node_asset_references, unload_node,
+    NodeAssetReference,
 };
 pub use registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker};
 pub use runtime::{
@@ -30,7 +32,7 @@ pub use runtime::{
     remove_loaded_node_owner_subtree, validate_dimension_edge_kinds, InvalidDimensionEdgeKinds,
 };
 pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sources};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use world_io::{load_node_into_world, save_world_node};
 
 pub use descriptors::register_layers_node_descriptor;
@@ -39,12 +41,12 @@ pub use descriptors::register_layers_node_descriptor;
 // through the direct `descriptors` path; this crate-internal re-export exists only
 // so the loader's error-variant tests can reach it as
 // `crate::plugin::register_disabled_node_descriptor`.
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 pub(crate) use descriptors::register_disabled_node_descriptor;
 
 use lifecycle::{loaded_node_system, node_load_operation_tick_system};
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 use lifecycle::collect_node_asset_refs;
 
 /// Plugin that registers the node component registry and built-in serializable components.
@@ -72,6 +74,6 @@ impl Plugin for NodePlugin {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/plugin/mod.rs"]
 mod tests;

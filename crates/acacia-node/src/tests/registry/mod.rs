@@ -1,8 +1,8 @@
 use super::*;
 use acacia_ecs::World;
+use alloc::collections::BTreeMap;
+use alloc::sync::Arc;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::sync::Arc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 struct TestHealth {

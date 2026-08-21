@@ -192,7 +192,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-import = { path = "../acacia-import", default-features = false }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }

@@ -1,6 +1,12 @@
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use alloc::string::String;
+#[cfg(test)]
+use alloc::string::ToString;
+use alloc::sync::Arc;
+#[cfg(test)]
+use alloc::vec;
+use core::sync::atomic::{AtomicU8, Ordering};
 
+use acacia_core::__private::sync::Mutex;
 use acacia_loader::GroupHandle;
 use uuid::Uuid;
 
@@ -156,15 +162,17 @@ impl NodeLoadOperation {
 
     /// The node ID assigned after the node file header is parsed.
     pub fn node_id(&self) -> Option<Uuid> {
-        *self.inner.node_id.lock().unwrap()
+        *self.inner.node_id.lock()
     }
 
     /// Set the node ID after parsing the node file header.
+    #[cfg_attr(not(feature = "std"), allow(dead_code))]
     pub(crate) fn set_node_id(&self, id: Uuid) {
-        *self.inner.node_id.lock().unwrap() = Some(id);
+        *self.inner.node_id.lock() = Some(id);
     }
 
     /// Mark the operation as failed.
+    #[cfg_attr(not(feature = "std"), allow(dead_code))]
     pub(crate) fn mark_failed(&self) {
         self.inner
             .state

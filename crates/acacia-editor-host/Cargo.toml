@@ -153,7 +153,7 @@ acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
 acacia-post = { path = "../acacia-post", optional = true }
 acacia-profiler = { path = "../acacia-profiler" }

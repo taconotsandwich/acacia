@@ -1,6 +1,6 @@
 /// Parse an authored node document and apply the same validation used by the
 /// binary packer and runtime reader.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn parse_node_file(toml_str: &str) -> Result<NodeFile, NodeError> {
     detect_transform_conflicts(toml_str)?;
     let raw: acacia_binary::Value = toml::from_str(toml_str)?;

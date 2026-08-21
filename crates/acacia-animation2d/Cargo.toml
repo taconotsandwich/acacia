@@ -29,12 +29,12 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-render2d = { path = "../acacia-render2d", default-features = false }
 serde.workspace = true
 
 [dev-dependencies]
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 glam.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }
 

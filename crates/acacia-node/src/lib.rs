@@ -1,3 +1,15 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
 // `#[derive(NodeComponent)]` expands to `::acacia_node::` paths so component
 // crates resolve them uniformly; this makes those paths resolve inside the
 // crate that owns the trait as well.
@@ -6,19 +18,19 @@ extern crate self as acacia_node;
 // Derive macros emit paths into this module.
 #[doc(hidden)]
 pub mod __private {
-    pub use ::std::string::String;
+    pub use alloc::string::String;
 }
 
 pub mod binary;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod canonicalize;
 pub mod error;
 pub mod file;
 mod instance;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod lazy;
 pub mod load;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod merge;
 pub mod node_component;
 pub mod node_instance;
@@ -28,14 +40,14 @@ mod policy;
 #[cfg(feature = "managed-scripting")]
 mod reference_persistence;
 pub mod registry;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod save;
 
 pub use acacia_derive::NodeComponent;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use canonicalize::canonicalize_node_components;
 pub use error::NodeError;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use file::set_script_table_enabled;
 #[cfg(feature = "dimension-2d")]
 pub use file::TransformData2D;
@@ -47,11 +59,11 @@ pub use file::{
     NODE_FILE_FORMAT, SCRIPT_ENABLED_FIELD, SCRIPT_METADATA_TABLE,
 };
 pub use instance::{NodeAsset, NodeAssetLoader};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 #[cfg(feature = "managed-scripting")]
 pub use load::materialize_node_reference_table;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use load::{
     instantiate_node_asset, instantiate_node_asset_with_sources, load_node, parse_node_file,
     peek_node_id, read_node_file,
@@ -61,12 +73,15 @@ pub use load::{
     require_node_format, validate_node_file, NodeInstantiationResult, NodeLoadResult,
     NodeRootPlacement,
 };
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use merge::{three_way_merge, MergeResult};
 pub use node_component::{DescriptorField, DescriptorFieldGroup, NodeComponent};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use node_instance::expand_project_node_instances;
-#[cfg(all(feature = "managed-scripting", any(feature = "authoring", test)))]
+#[cfg(all(
+    feature = "managed-scripting",
+    any(feature = "authoring", all(test, feature = "std"))
+))]
 pub use node_instance::expand_project_node_instances_with_field_map;
 #[cfg(feature = "scripting")]
 pub use node_instance::remap_expanded_script_references;
@@ -80,25 +95,27 @@ pub use node_instance::{
     normalize_node_file_script_fields,
 };
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
+#[cfg(feature = "std")]
+pub use plugin::load_node_async;
 #[cfg(feature = "console")]
 pub use plugin::register_node_console_commands;
 pub use plugin::{
     collect_node_asset_references, collect_resolvable_node_asset_references, create_node,
-    ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
+    ensure_node_runtime, is_node_entity, load_node_file_into_world,
     load_node_file_into_world_with_sources, loaded_node_id_for_root, mark_node_entities,
     mark_node_entity, mark_node_subtree, node_dimension, register_layers_node_descriptor,
     register_node_runtime_components, remove_loaded_node_owner_subtree, unload_node,
     validate_dimension_edge_kinds, InvalidDimensionEdgeKinds, LoadedNode, LoadedNodeOwner,
     LoadedNodeRegistry, NodeAssetReference, NodeDimension, NodeMarker, NodePlugin,
 };
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use plugin::{load_node_into_world, save_world_node};
 pub use policy::NodeLoadPolicy;
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,
     DeserializeFn, NodeComponentDescriptor, NodeComponentRegistry,
 };
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use registry::{DefaultFn, SerializeFn};
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use save::{save_node, to_toml_string, write_node_file};

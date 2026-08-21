@@ -21,7 +21,7 @@ use acacia_ecs::World;
 use acacia_loader::{AssetLoaderPlugin, AssetServer};
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
+use alloc::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

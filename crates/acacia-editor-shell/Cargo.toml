@@ -54,7 +54,7 @@ acacia-input = { path = "../acacia-input", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "console", "scripting"] }
 acacia-paths = { path = "../acacia-paths" }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

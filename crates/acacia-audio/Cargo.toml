@@ -48,7 +48,7 @@ acacia-core   = { path = "../acacia-core" }
 acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
-acacia-node   = { path = "../acacia-node", default-features = false, optional = true }
+acacia-node   = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace              = true
 thiserror.workspace         = true
@@ -67,7 +67,7 @@ web-sys = { workspace = true, features = ["console", "Event", "EventTarget", "Wi
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 serde_json.workspace = true
 proptest.workspace = true
 insta.workspace    = true

@@ -46,7 +46,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-reflect = { path = "../acacia-reflect", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -60,6 +60,6 @@ uuid = { workspace = true }
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 proptest = { workspace = true }
 toml = { workspace = true }

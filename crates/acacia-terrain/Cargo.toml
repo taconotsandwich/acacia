@@ -82,7 +82,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-node = { path = "../acacia-node", default-features = false, optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
@@ -103,7 +103,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 criterion.workspace = true
 half.workspace = true
 image.workspace = true

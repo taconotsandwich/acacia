@@ -30,7 +30,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-navigation-core = { path = "../acacia-navigation-core" }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }

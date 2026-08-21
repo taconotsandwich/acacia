@@ -76,3 +76,5 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
     };
     DescriptorKey::new(key).expect("component descriptor keys must be canonical")
 }
+use alloc::format;
+use alloc::string::ToString;

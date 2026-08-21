@@ -23,7 +23,7 @@ fn deserialize_node_components(
     node: &NodeData,
 ) -> Result<(), NodeError> {
     for (component_name, value) in &node.components {
-        #[cfg(any(feature = "authoring", test))]
+        #[cfg(any(feature = "authoring", all(test, feature = "std")))]
         if let Some(descriptor) = registry.get_by_name(component_name) {
             (descriptor.deserialize_fn)(world, entity, value)?;
             continue;
@@ -33,7 +33,7 @@ fn deserialize_node_components(
             .parse::<acacia_api_desc::DescriptorId>()
             .is_err()
         {
-            #[cfg(any(feature = "authoring", test))]
+            #[cfg(any(feature = "authoring", all(test, feature = "std")))]
             if component_name.contains('.') {
                 if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
                     if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
@@ -68,7 +68,7 @@ fn deserialize_node_components(
 }
 
 /// Load a node file from a TOML string into a World.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_node(
     world: &mut World,
     registry: &NodeComponentRegistry,
@@ -83,7 +83,7 @@ pub fn load_node(
 /// `resolver` (delta-merging their `overrides`) so instances materialize into
 /// the world. Instance roots receive [`crate::NodeInstance`]; every expanded
 /// member receives [`crate::NodeInstanceSource`].
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_node_with_resolver(
     world: &mut World,
     registry: &NodeComponentRegistry,

@@ -8,17 +8,18 @@
 //! restates the field list, so the three drift apart independently. The derive
 //! reads the field list once and emits all three from it.
 
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
 
 use acacia_api_desc::ComponentDescriptor;
 use acacia_core::ComponentTypeId;
 
 use crate::error::NodeError;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use crate::registry::{DefaultFn, SerializeFn};
 use crate::registry::{DeserializeFn, NodeComponentDescriptor};
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod equivalence;
 mod field;
 mod group;
@@ -70,7 +71,7 @@ pub fn registration<T: NodeComponent>() -> NodeComponentDescriptor {
 }
 
 /// Attach the saving half of a derived registration.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn with_authoring_codecs<T: NodeComponent>(
     registration: NodeComponentDescriptor,
 ) -> NodeComponentDescriptor {
@@ -92,10 +93,10 @@ pub mod __derive {
     pub use acacia_binary as binary;
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/node_component/group_tests/mod.rs"]
 mod group_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/node_component/mod.rs"]
 mod tests;

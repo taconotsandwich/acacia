@@ -5,8 +5,25 @@ edition = "2021"
 publish = false
 
 [features]
-default = ["console", "managed-scripting", "dimension-2d", "dimension-3d"]
+default = ["std", "console", "managed-scripting", "dimension-2d", "dimension-3d"]
+std = [
+    "acacia-api-desc/std",
+    "acacia-app/std",
+    "acacia-binary/std",
+    "acacia-core/std",
+    "acacia-ecs/std",
+    "acacia-loader/std",
+    "acacia-scripting-core?/std",
+    "glam/std",
+    "serde/std",
+    "thiserror/std",
+    "tracing/std",
+    "uuid/std",
+    "uuid/v4",
+    "uuid/js",
+]
 authoring = [
+    "std",
     "acacia-api-desc/authoring",
     "acacia-binary/authoring",
     "acacia-ecs/authoring",
@@ -27,29 +44,30 @@ dimension-3d = [
 ]
 # Registers the `node.load` console command. Off: the console crate stays out
 # of the dependency graph and no console commands are exported.
-console = ["dep:acacia-console"]
+console = ["std", "dep:acacia-console"]
 # Script-table decoding and PendingScriptFields staging shared by Rust and
 # managed scripts. Off: node files carrying script tables are rejected; the
 # runtime has no save/authoring surface.
 scripting = ["dep:acacia-scripting-core"]
-managed-scripting = ["scripting", "acacia-scripting-core/managed"]
+managed-scripting = ["std", "scripting", "acacia-scripting-core/managed"]
 
 [dependencies]
-acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-binary = { path = "../acacia-binary" }
-acacia-core = { path = "../acacia-core" }
+acacia-api-desc = { path = "../acacia-api-desc", default-features = false }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
 acacia-derive = { path = "../acacia-derive" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
-serde.workspace = true
+acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-uuid.workspace = true
-glam.workspace = true
-thiserror.workspace = true
+uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
+glam = { version = "=0.33.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
+thiserror = { version = "=2.0.19", default-features = false }
+tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info"] }
 xxhash-rust.workspace = true
 
 [dev-dependencies]

@@ -154,3 +154,7 @@ pub(super) fn validate_root_transform_2d_override(
     }
     Ok(transform)
 }
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use alloc::format;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use alloc::string::{String, ToString};

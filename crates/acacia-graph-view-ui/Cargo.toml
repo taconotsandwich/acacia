@@ -21,11 +21,11 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-ui = { path = "../acacia-ui" }
 
 [dev-dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-window = { path = "../acacia-window" }
 uuid.workspace = true

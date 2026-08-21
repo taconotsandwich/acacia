@@ -8,7 +8,7 @@ publish = false
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-physics2d = { path = "../acacia-physics2d" }
 glam.workspace = true
 smallvec.workspace = true

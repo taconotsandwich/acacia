@@ -432,7 +432,7 @@ acacia-http = { path = "../acacia-http", default-features = false, optional = tr
 # dropping them and does not ship the reference-table machinery. `console` (the
 # node.load console command) is only registered by the editor shell, which
 # reaches acacia-node through its own default edge.
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-physics3d-rapier = { path = "../acacia-physics3d-rapier", optional = true }
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }

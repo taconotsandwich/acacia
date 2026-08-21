@@ -20,7 +20,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-render = { path = "../acacia-render" }
 acacia-shader = { path = "../acacia-shader" }
 bytemuck.workspace = true
@@ -33,7 +33,7 @@ acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 
 [[test]]
 name = "shader_compile"

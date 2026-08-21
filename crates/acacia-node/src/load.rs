@@ -1,3 +1,7 @@
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
 pub use crate::file::NODE_FILE_FORMAT;
 
 #[cfg(feature = "dimension-2d")]
@@ -28,17 +32,17 @@ include!("load/tree.rs");
 include!("load/instantiate.rs");
 include!("load/remap.rs");
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/load/mod.rs"]
 mod tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/load/proptest_tests/mod.rs"]
 mod proptest_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/load/error_variant_tests/mod.rs"]
 mod error_variant_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "std"))]
 #[path = "tests/load/strict_instance_tests/mod.rs"]
 mod strict_instance_tests;

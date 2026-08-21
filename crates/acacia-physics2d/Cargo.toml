@@ -24,7 +24,7 @@ acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-app = { path = "../acacia-app", features = ["dimension-2d"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["dimension-2d"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }
 glam.workspace = true
 serde = { workspace = true, features = ["derive"] }
@@ -35,7 +35,7 @@ bitflags.workspace = true
 
 [dev-dependencies]
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 uuid = { workspace = true, features = ["v4"] }
 serde_json.workspace = true
 toml = { workspace = true, features = ["parse"] }

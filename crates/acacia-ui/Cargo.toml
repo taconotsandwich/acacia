@@ -50,7 +50,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint" }
 # boundary (acacia-runtime's `gamepad` forward); acacia-ui itself only needs
 # the core input types.
 acacia-input = { path = "../acacia-input", default-features = false }
-acacia-node = { path = "../acacia-node", default-features = false }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 taffy = { workspace = true }
@@ -59,4 +59,4 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 acacia-loader = { path = "../acacia-loader", features = ["development"] }
-acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }

@@ -1,4 +1,8 @@
-use std::collections::BTreeSet;
+use alloc::collections::BTreeSet;
+use alloc::string::{String, ToString};
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 
 use acacia_core::Resource;
 use acacia_ecs::World;
