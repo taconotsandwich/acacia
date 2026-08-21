@@ -9,7 +9,7 @@ use super::*;
 
 #[test]
 fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0x5D3E_A9B6);
+    assert_eq!(SCRIPT_ABI_REVISION, 0x6A42_D9E1);
 }
 
 #[test]
@@ -28,10 +28,18 @@ fn record_size_and_align_pinned() {
 }
 
 #[test]
+fn data_record_size_and_align_pinned() {
+    // The data-relevant subset of ScriptRecord, on the same 64-bit terms:
+    // eleven pointer-sized words and no packed sub-word remainder, because a
+    // data type carries no mask and no execution order.
+    assert_eq!(size_of::<DataRecord>(), 88);
+    assert_eq!(align_of::<DataRecord>(), 8);
+}
+
+#[test]
 fn field_meta_size_and_align_pinned() {
-    // (ptr, len, u32, u32): the flags word fills what used to be tail
-    // padding, so the 64-bit host size is unchanged at three pointer slots.
-    assert_eq!(size_of::<FieldMeta>(), 24);
+    // Two (ptr, len) spans followed by the kind and flags u32 words.
+    assert_eq!(size_of::<FieldMeta>(), 40);
     assert_eq!(align_of::<FieldMeta>(), 8);
 }
 
@@ -79,7 +87,9 @@ fn field_kind_round_trips_through_u32() {
 
 #[test]
 fn manifest_size_and_align_pinned() {
-    assert_eq!(size_of::<ScriptManifest>(), 24);
+    // The revision word plus two (count, pointer) sections - scripts and data
+    // - which the 64-bit host packs into five pointer slots.
+    assert_eq!(size_of::<ScriptManifest>(), 40);
     assert_eq!(align_of::<ScriptManifest>(), 8);
 }
 
@@ -136,6 +146,74 @@ fn empty_manifest_const_is_versioned_and_empty() {
     assert_eq!(ScriptManifest::EMPTY.abi_revision, SCRIPT_ABI_REVISION);
     assert_eq!(ScriptManifest::EMPTY.record_count, 0);
     assert!(ScriptManifest::EMPTY.records.is_null());
+    assert_eq!(ScriptManifest::EMPTY.data_record_count, 0);
+    assert!(ScriptManifest::EMPTY.data_records.is_null());
+}
+
+#[test]
+fn manifest_carries_its_data_records() {
+    unsafe extern "C" fn noop_construct(_: *mut c_void) {}
+    unsafe extern "C" fn noop_drop(_: *mut c_void) {}
+    unsafe extern "C" fn noop_deserialize(
+        _: *mut c_void,
+        _: *const u8,
+        _: usize,
+    ) -> DeserializeStatus {
+        DeserializeStatus::OK
+    }
+
+    const NAMES: [&str; 2] = ["demo::WeaponStats", "demo::LootTable"];
+    // A plugin's data section is a `'static` array of records - which is what
+    // the Send/Sync impls exist for. The layout numbers are arbitrary here;
+    // what crosses and is read back is the name span and the count.
+    static RECORDS: [DataRecord; 2] = [
+        DataRecord {
+            name_ptr: NAMES[0].as_ptr(),
+            name_len: NAMES[0].len(),
+            size: 8,
+            align: 8,
+            construct: noop_construct,
+            drop_in_place: noop_drop,
+            deserialize: noop_deserialize,
+            fields: core::ptr::null(),
+            field_count: 0,
+            field_defaults: core::ptr::null(),
+            field_defaults_len: 0,
+        },
+        DataRecord {
+            name_ptr: NAMES[1].as_ptr(),
+            name_len: NAMES[1].len(),
+            size: 24,
+            align: 8,
+            construct: noop_construct,
+            drop_in_place: noop_drop,
+            deserialize: noop_deserialize,
+            fields: core::ptr::null(),
+            field_count: 0,
+            field_defaults: core::ptr::null(),
+            field_defaults_len: 0,
+        },
+    ];
+
+    let manifest = ScriptManifest {
+        abi_revision: SCRIPT_ABI_REVISION,
+        record_count: 0,
+        records: core::ptr::null(),
+        data_record_count: RECORDS.len(),
+        data_records: RECORDS.as_ptr(),
+    };
+
+    assert_eq!(manifest.data_record_count, NAMES.len());
+    for (index, expected) in NAMES.iter().enumerate() {
+        // SAFETY: `data_records` points at RECORDS, a `'static` array of
+        // exactly `data_record_count` elements, and each record's name span
+        // points into a `'static` string of that length.
+        let name = unsafe {
+            let record = &*manifest.data_records.add(index);
+            core::slice::from_raw_parts(record.name_ptr, record.name_len)
+        };
+        assert_eq!(name, expected.as_bytes());
+    }
 }
 
 #[test]

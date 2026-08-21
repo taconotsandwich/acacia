@@ -1,4 +1,9 @@
+use std::path::Path;
+
+use acacia_api_desc::FieldType;
+
 use super::*;
+use crate::project::{NATIVE_DATA_MANIFEST_FILE, NATIVE_DATA_MANIFEST_SCHEMA_V1};
 
 const WEAPON_MANIFEST: &str = r#"{
     "schemaVersion": 1,
@@ -28,6 +33,155 @@ const WEAPON_MANIFEST: &str = r#"{
         }
     ]
 }"#;
+
+fn native_manifest(full_name: &str, name: &str, catalog_id: &str) -> String {
+    serde_json::json!({
+        "schemaVersion": NATIVE_DATA_MANIFEST_SCHEMA_V1,
+        "types": [{
+            "fullName": full_name,
+            "name": name,
+            "typeId": 90210,
+            "catalogId": catalog_id,
+            "fields": [{
+                "name": "damage",
+                "displayName": "damage",
+                "ty": { "kind": "f32" },
+                "defaultValue": 12.5,
+                "visibility": {
+                    "serializable": true,
+                    "editorVisible": true,
+                    "scriptVisible": true
+                }
+            }]
+        }]
+    })
+    .to_string()
+}
+
+fn write_manifest(directory: &Path, file_name: &str, text: &str) {
+    std::fs::write(directory.join(file_name), text).unwrap();
+}
+
+#[test]
+fn loads_managed_and_native_manifests_into_one_lookup_space() {
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(directory.path(), DATA_MANIFEST_FILE, WEAPON_MANIFEST);
+    write_manifest(
+        directory.path(),
+        NATIVE_DATA_MANIFEST_FILE,
+        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+    );
+
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    let managed = manifest.lookup("WeaponStatsData").unwrap();
+    assert_eq!(managed.full_name, "Game.Scripts.WeaponStatsData");
+    assert_eq!(managed.catalog_id, None);
+    let native = manifest.lookup("mygame.weaponstats").unwrap();
+    assert_eq!(native.full_name, "mygame::WeaponStats");
+    assert_eq!(native.catalog_id.as_deref(), Some("mygame.weaponstats"));
+    assert_eq!(native.fields[0].key, "damage");
+    assert_eq!(native.fields[0].ty, FieldType::F32);
+}
+
+#[test]
+fn loads_native_manifest_when_managed_manifest_is_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(
+        directory.path(),
+        NATIVE_DATA_MANIFEST_FILE,
+        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+    );
+
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    assert!(manifest.lookup("mygame.weaponstats").is_some());
+    assert!(manifest.lookup("WeaponStatsData").is_none());
+}
+
+#[test]
+fn loads_managed_manifest_when_native_manifest_is_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(directory.path(), DATA_MANIFEST_FILE, WEAPON_MANIFEST);
+
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    assert!(manifest.lookup("WeaponStatsData").is_some());
+    assert!(manifest.lookup("mygame.weaponstats").is_none());
+}
+
+#[test]
+fn loads_empty_manifest_when_both_files_are_missing() {
+    let directory = tempfile::tempdir().unwrap();
+
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    assert!(manifest.is_empty());
+    assert!(manifest.type_names().is_empty());
+}
+
+#[test]
+fn native_type_name_round_trips_through_lookup() {
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(
+        directory.path(),
+        NATIVE_DATA_MANIFEST_FILE,
+        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+    );
+    let manifest = DataAssetManifest::load(directory.path()).unwrap();
+
+    let type_names = manifest.type_names();
+
+    assert_eq!(type_names, ["mygame.weaponstats"]);
+    assert_eq!(
+        manifest.lookup(&type_names[0]).unwrap().full_name,
+        "mygame::WeaponStats"
+    );
+}
+
+#[test]
+fn managed_native_lookup_collision_is_a_hard_error() {
+    let managed = r#"{
+        "schemaVersion": 1,
+        "types": [{
+            "fullName": "Game.Scripts.WeaponStats",
+            "name": "WeaponStats",
+            "typeId": 17,
+            "fields": []
+        }]
+    }"#;
+    let directory = tempfile::tempdir().unwrap();
+    write_manifest(directory.path(), DATA_MANIFEST_FILE, managed);
+    write_manifest(
+        directory.path(),
+        NATIVE_DATA_MANIFEST_FILE,
+        &native_manifest("mygame::WeaponStats", "WeaponStats", "mygame.weaponstats"),
+    );
+
+    let error = DataAssetManifest::load(directory.path()).unwrap_err();
+
+    assert!(matches!(
+        &error,
+        DataManifestError::CrossLanguageCollision {
+            key,
+            managed_type,
+            managed_manifest: DATA_MANIFEST_FILE,
+            native_type,
+            native_manifest: NATIVE_DATA_MANIFEST_FILE,
+        } if key == "WeaponStats"
+            && managed_type == "Game.Scripts.WeaponStats"
+            && native_type == "mygame::WeaponStats"
+    ));
+    let message = error.to_string();
+    for expected in [
+        "Game.Scripts.WeaponStats",
+        "mygame::WeaponStats",
+        DATA_MANIFEST_FILE,
+        NATIVE_DATA_MANIFEST_FILE,
+    ] {
+        assert!(message.contains(expected), "{message}");
+    }
+}
 
 #[test]
 fn builtin_engine_schema_resolves_deep_header_with_bare_fields() {
@@ -60,12 +214,16 @@ fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
     let weapon = manifest.lookup("WeaponStatsData").unwrap();
     assert_eq!(weapon.full_name, "Game.Scripts.WeaponStatsData");
     assert_eq!(weapon.type_id, 12237972924346918120);
-    let keys: Vec<&str> = weapon.fields.iter().map(|f| f.key.as_str()).collect();
-    assert_eq!(keys, vec!["kind", "level", "power"]);
+    assert_eq!(weapon.catalog_id, None);
+    let keys: Vec<&str> = weapon
+        .fields
+        .iter()
+        .map(|field| field.key.as_str())
+        .collect();
+    assert_eq!(keys, ["kind", "level", "power"]);
     assert_eq!(weapon.fields[0].ty, FieldType::String);
     assert_eq!(weapon.fields[1].ty, FieldType::I32);
 
-    // Looking up by the fully qualified name resolves the same schema.
     assert_eq!(
         manifest
             .lookup("Game.Scripts.WeaponStatsData")
@@ -79,7 +237,11 @@ fn parses_scalar_schema_and_looks_up_by_short_and_full_name() {
 fn parses_array_field_type() {
     let manifest = DataAssetManifest::from_json(WEAPON_MANIFEST).unwrap();
     let dialog = manifest.lookup("DialogData").unwrap();
-    let lines = dialog.fields.iter().find(|f| f.key == "lines").unwrap();
+    let lines = dialog
+        .fields
+        .iter()
+        .find(|field| field.key == "lines")
+        .unwrap();
     assert_eq!(
         lines.ty,
         FieldType::Array {
@@ -95,11 +257,11 @@ fn unknown_type_header_is_absent() {
 }
 
 #[test]
-fn type_names_lists_short_names_in_manifest_order() {
+fn type_names_lists_managed_headers_in_manifest_order() {
     let manifest = DataAssetManifest::from_json(WEAPON_MANIFEST).unwrap();
     assert_eq!(
         manifest.type_names(),
-        vec!["WeaponStatsData".to_string(), "DialogData".to_string()]
+        ["WeaponStatsData".to_string(), "DialogData".to_string()]
     );
     assert!(DataAssetManifest::default().type_names().is_empty());
 }
@@ -112,14 +274,27 @@ fn empty_manifest_default_is_empty() {
 
 #[test]
 fn unsupported_version_is_rejected() {
-    let err = DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
-    assert!(matches!(err, DataManifestError::UnsupportedVersion(99)));
+    let error = DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
+    assert!(matches!(
+        error,
+        DataManifestError::UnsupportedVersion {
+            manifest: DATA_MANIFEST_FILE,
+            found: 99,
+            expected: 1,
+        }
+    ));
 }
 
 #[test]
 fn malformed_json_is_rejected() {
-    let err = DataAssetManifest::from_json("not json").unwrap_err();
-    assert!(matches!(err, DataManifestError::Parse(_)));
+    let error = DataAssetManifest::from_json("not json").unwrap_err();
+    assert!(matches!(
+        error,
+        DataManifestError::Parse {
+            manifest: DATA_MANIFEST_FILE,
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -131,17 +306,16 @@ fn fixed_v1_manifest_records_reject_unknown_fields() {
     ] {
         assert!(matches!(
             DataAssetManifest::from_json(json),
-            Err(DataManifestError::Parse(_))
+            Err(DataManifestError::Parse {
+                manifest: DATA_MANIFEST_FILE,
+                ..
+            })
         ));
     }
 }
 
 #[test]
 fn parses_typed_and_bare_asset_ref_fields() {
-    // An `AssetRef<T>` field is `{"kind":"assetRef", "asset_type": ...}`
-    // (the serde key the Rust `FieldType` derive expects). A typed ref carries
-    // `asset_type: {id, key}` where `key` is the target asset's catalog key;
-    // a bare `AssetRef` carries `asset_type: null`.
     let json = r#"{
         "schemaVersion": 1,
         "types": [{
@@ -171,14 +345,12 @@ fn parses_typed_and_bare_asset_ref_fields() {
     let manifest = DataAssetManifest::from_json(json).unwrap();
     let fields = &manifest.lookup("EnemyData").unwrap().fields;
 
-    // The typed ref keeps the catalog key for the picker's kind filter.
     match &fields[0].ty {
         FieldType::AssetRef {
             asset_type: Some(descriptor),
         } => assert_eq!(descriptor.key.as_str(), "Texture"),
         other => panic!("expected typed assetRef, got {other:?}"),
     }
-    // The bare ref has no declared type, so the picker is unfiltered.
     assert_eq!(fields[1].ty, FieldType::AssetRef { asset_type: None });
 }
 

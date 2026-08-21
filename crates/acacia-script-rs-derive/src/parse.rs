@@ -1,4 +1,4 @@
-//! Parsing and validation for `#[script]`: the `#[script(...)]` access grammar,
+//! Parsing and validation for `#[script]` and `#[data]`: attribute arguments,
 //! the struct itself, and its `#[field]` markers.
 
 use proc_macro2::TokenStream;
@@ -69,34 +69,106 @@ impl ScriptInput {
     /// Parse the `#[script(<attr>)] <item>` application.
     pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
         let (access, execution_order) = parse_args(attr)?;
-
-        let mut input: DeriveInput = syn::parse2(item)?;
-        if !input.generics.params.is_empty() {
-            return Err(syn::Error::new_spanned(
-                &input.generics,
-                "#[script] does not support generic types: a script needs a single \
-                 concrete type to derive a stable name and a blob column",
-            ));
-        }
-        reject_stray_field_attr(&input.attrs, &input.ident)?;
-
-        let fields = match &mut input.data {
-            Data::Struct(data) => strip_field_markers(data.fields.iter_mut())?,
-            Data::Enum(_) | Data::Union(_) => {
-                return Err(syn::Error::new_spanned(
-                    &input.ident,
-                    "#[script] can only be applied to a struct",
-                ));
-            }
-        };
+        let parsed = parse_struct(
+            item,
+            "#[script]",
+            "a script needs a single concrete type to derive a stable name and a blob column",
+        )?;
 
         Ok(Self {
-            ident: input.ident.clone(),
-            item: input.to_token_stream(),
+            ident: parsed.ident,
+            item: parsed.item,
             access,
             execution_order,
-            fields,
+            fields: parsed.fields,
         })
+    }
+}
+
+/// A fully parsed, validated `#[data]` application.
+pub struct DataInput {
+    /// The struct identifier (source of the derived name).
+    pub ident: syn::Ident,
+    /// The struct re-emitted with `#[field]` markers stripped.
+    pub item: TokenStream,
+    /// Members marked `#[field]`: the authored fields deserialized from the
+    /// data asset's payload.
+    pub fields: Vec<FieldSpec>,
+}
+
+impl DataInput {
+    /// Parse the argument-free `#[data] <item>` application.
+    pub fn parse(attr: TokenStream, item: TokenStream) -> syn::Result<Self> {
+        if !attr.is_empty() {
+            return Err(syn::Error::new_spanned(
+                attr,
+                "#[data] takes no arguments: a data type declares no access and runs in no stage",
+            ));
+        }
+
+        let parsed = parse_struct(
+            item,
+            "#[data]",
+            "a data type needs one concrete layout and a stable derived name",
+        )?;
+        Ok(Self {
+            ident: parsed.ident,
+            item: parsed.item,
+            fields: parsed.fields,
+        })
+    }
+}
+
+/// The common struct surface shared by both author-facing attributes after
+/// macro-specific argument parsing.
+struct ParsedStruct {
+    ident: syn::Ident,
+    item: TokenStream,
+    fields: Vec<FieldSpec>,
+}
+
+/// Parse and validate the struct shape both attributes share, while keeping
+/// each diagnostic tied to the attribute the author actually wrote.
+fn parse_struct(
+    item: TokenStream,
+    attribute: &str,
+    generic_reason: &str,
+) -> syn::Result<ParsedStruct> {
+    let mut input: DeriveInput = syn::parse2(item)?;
+    reject_generics(&input, attribute, generic_reason)?;
+    reject_stray_field_attr(&input.attrs, &input.ident)?;
+    let fields = require_struct_and_strip_fields(&mut input, attribute)?;
+
+    Ok(ParsedStruct {
+        ident: input.ident.clone(),
+        item: input.to_token_stream(),
+        fields,
+    })
+}
+
+/// Reject generic inputs: registration needs one concrete type identity and
+/// layout, though the author-facing reason differs for scripts and data types.
+fn reject_generics(input: &DeriveInput, attribute: &str, reason: &str) -> syn::Result<()> {
+    if input.generics.params.is_empty() {
+        return Ok(());
+    }
+    Err(syn::Error::new_spanned(
+        &input.generics,
+        format!("{attribute} does not support generic types: {reason}"),
+    ))
+}
+
+/// Require a struct and strip its member-level `#[field]` markers.
+fn require_struct_and_strip_fields(
+    input: &mut DeriveInput,
+    attribute: &str,
+) -> syn::Result<Vec<FieldSpec>> {
+    match &mut input.data {
+        Data::Struct(data) => strip_field_markers(data.fields.iter_mut()),
+        Data::Enum(_) | Data::Union(_) => Err(syn::Error::new_spanned(
+            &input.ident,
+            format!("{attribute} can only be applied to a struct"),
+        )),
     }
 }
 
@@ -303,7 +375,7 @@ fn strip_field_markers<'a>(
             if ident == "__acacia" {
                 return Err(syn::Error::new_spanned(
                     &ident,
-                    "#[field] cannot use the reserved `__acacia` script metadata name",
+                    "#[field] cannot use the reserved `__acacia` metadata name",
                 ));
             }
             marked.push(FieldSpec {

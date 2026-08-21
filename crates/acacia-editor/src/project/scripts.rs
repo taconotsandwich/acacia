@@ -19,6 +19,11 @@ use super::{register_project_asset, write_directory_build_props_if_available, Ed
 
 pub(super) const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
 pub(super) const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
+/// The managed C# data-asset manifest, written by `Acacia.Weaver --metadata`
+/// from the source generator's baked data schema.
+pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
+/// The managed data manifest schema the editor understands.
+pub(crate) const DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 /// The native (Rust) script behaviour manifest, written by the runtime's
 /// `native_play_plugins` load path beside the C# manifests.
 /// Unlike the C# split of behaviour + descriptor manifests, this one file carries
@@ -29,6 +34,12 @@ pub(super) const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest
 /// The native manifest schema the editor understands. Mirrors the runtime's
 /// `NATIVE_BEHAVIOR_SCHEMA_V1`; a new shape must define a new contract.
 const NATIVE_BEHAVIOR_SCHEMA_V1: u32 = 1;
+/// The native (Rust) data-asset manifest, written by the editor runtime from
+/// the data registries exposed by loaded project plugins.
+pub(crate) const NATIVE_DATA_MANIFEST_FILE: &str = "native_data_manifest.json";
+/// The native data manifest schema the editor understands. Mirrors the editor
+/// runtime writer's schema pin; a new shape must define a new contract.
+pub(crate) const NATIVE_DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 const MANAGED_BEHAVIOR_SCHEMA_V1: u32 = 1;
 /// Sibling of `behavior_manifest.json` in the scripts-native output, written by
 /// `Acacia.Weaver --metadata` from the generator's baked `GeneratedDescriptorManifest`. Holds

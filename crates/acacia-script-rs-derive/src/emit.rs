@@ -1,4 +1,4 @@
-//! Code generation for `#[script]` and `export_scripts!()`.
+//! Code generation for `#[script]`, `#[data]`, and `export_scripts!()`.
 //!
 //! All generated paths go through `::acacia_script_rs::__private::*`. The record
 //! is assembled by a runtime *builder* function (not a `const`) because the
@@ -9,7 +9,7 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use crate::parse::ScriptInput;
+use crate::parse::{DataInput, FieldSpec, ScriptInput};
 
 /// Expand a `#[script]` application: the struct (unchanged, `#[field]` stripped)
 /// plus a hidden `const _` block that records the type into the plugin's script
@@ -18,15 +18,16 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     let ident = &input.ident;
     let item = &input.item;
 
-    let name = script_name(input);
+    let name = derived_name(ident);
 
     // The `#[field]` members, split into the three parallel lists the generated
     // deserialize impl zips: the target idents, the authored keys (the field
     // names), and the field types (whose `FieldValue` impl reads each value).
-    let field_idents: Vec<&syn::Ident> = input.fields.iter().map(|f| &f.ident).collect();
-    let field_keys: Vec<String> = input.fields.iter().map(|f| f.ident.to_string()).collect();
-    let field_types: Vec<&syn::Type> = input.fields.iter().map(|f| &f.ty).collect();
+    let (field_idents, field_keys, field_types) = field_parts(&input.fields);
     let field_count = field_idents.len();
+    let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let bound_assertions = bound_assertions(ident, &field_types, true);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count);
 
     let rr_names: Vec<String> = input
         .access
@@ -73,55 +74,12 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             }
         }
 
-        // The authored-`#[field]` deserialize impl the attach router runs on a
-        // freshly default-constructed instance: read each `#[field]` from the
-        // authored table and assign it. Members without `#[field]` keep their
-        // `Default`; a script with no `#[field]`s gets a no-op body.
-        impl ::acacia_script_rs::__private::DeserializeFields for #ident {
-            fn acacia_deserialize_fields(
-                &mut self,
-                __acacia_fields: &::acacia_script_rs::__private::AuthoredScriptFields,
-            ) -> ::core::result::Result<(), ::acacia_script_rs::__private::AuthoredFieldError> {
-                #(
-                    if let ::core::option::Option::Some(__acacia_value) =
-                        <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored(
-                            __acacia_fields,
-                            #field_keys,
-                        )?
-                    {
-                        self.#field_idents = __acacia_value;
-                    }
-                )*
-                ::core::result::Result::Ok(())
-            }
-        }
+        #deserialize_impl
 
         // All registration lives in an anonymous const so nothing leaks into the
         // enclosing module namespace.
         const _: () = {
-            // `#[script]` requires `Default` (the construct thunk writes
-            // `T::default()`), `Clone` (the clone thunk deep-copies the blob
-            // column on prototype instantiation), and `Send + Sync + 'static`
-            // (instances live in lifetime-erased, thread-safe ECS columns);
-            // surface a clear error naming a missing bound rather than a cryptic
-            // one from `make_record`.
-            const _: fn() = || {
-                fn __assert_default<T: ::core::default::Default>() {}
-                fn __assert_clone<T: ::core::clone::Clone>() {}
-                fn __assert_send<T: ::core::marker::Send>() {}
-                fn __assert_sync<T: ::core::marker::Sync>() {}
-                fn __assert_static<T: 'static>() {}
-                // Each `#[field]`'s type must be a supported authored-field type.
-                // This bound is the compile probe: an unsupported type fails here
-                // with the message from `FieldValue`'s `on_unimplemented`.
-                fn __assert_field<T: ::acacia_script_rs::__private::FieldValue>() {}
-                __assert_default::<#ident>();
-                __assert_clone::<#ident>();
-                __assert_send::<#ident>();
-                __assert_sync::<#ident>();
-                __assert_static::<#ident>();
-                #( __assert_field::<#field_types>(); )*
-            };
+            #bound_assertions
 
             const __ACACIA_SCRIPT_NAME: &::core::primitive::str = #name;
 
@@ -131,23 +89,7 @@ pub fn script(input: &ScriptInput) -> TokenStream {
             #rw_static
             #er_static
 
-            // The authored-field metadata table: one
-            // `FieldMeta` per `#[field]`, in declaration order, pairing the
-            // authored key with the type's `FieldValue::KIND` and `IS_LIST` (for
-            // a `Vec<T>` field the kind is `T`'s and the list flag is set).
-            // Const-evaluable (`field_meta` and both consts are const), so it is
-            // a plain static the record points at. Empty (`[_; 0]`) for a
-            // field-less script.
-            static __ACACIA_FIELDS:
-                [::acacia_script_rs::__private::FieldMeta; #field_count] = [
-                #(
-                    ::acacia_script_rs::__private::field_meta(
-                        #field_keys,
-                        <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
-                        <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
-                    )
-                ),*
-            ];
+            #fields_static
 
             #claims_static
 
@@ -179,6 +121,60 @@ pub fn script(input: &ScriptInput) -> TokenStream {
     }
 }
 
+/// Expand a `#[data]` application: the struct (`#[field]` stripped), its
+/// authored-field deserializer, and registration into the plugin's data-record
+/// slice. Data types carry no component identity or script dispatch machinery.
+pub fn data(input: &DataInput) -> TokenStream {
+    let ident = &input.ident;
+    let item = &input.item;
+    let name = derived_name(ident);
+    let catalog_id = data_catalog_id(ident);
+    let (field_idents, field_keys, field_types) = field_parts(&input.fields);
+    let field_count = field_idents.len();
+    let deserialize_impl = deserialize_fields(ident, &field_idents, &field_keys, &field_types);
+    let bound_assertions = bound_assertions(ident, &field_types, false);
+    let fields_static = field_metadata(&field_keys, &field_types, field_count);
+    let defaults_build = field_defaults(&field_keys, &field_idents, &field_types, ident);
+
+    quote! {
+        #item
+
+        impl ::acacia_script_rs::__private::Resource for #ident {}
+
+        impl ::acacia_script_rs::__private::Asset for #ident {
+            const TYPE_NAME: &'static ::core::primitive::str = #catalog_id;
+        }
+
+        #deserialize_impl
+
+        const _: () = {
+            #bound_assertions
+
+            const __ACACIA_DATA_NAME: &::core::primitive::str = #name;
+
+            #fields_static
+
+            fn __acacia_build() -> ::acacia_script_rs::__private::DataRecord {
+                let mut __acacia_record =
+                    ::acacia_script_rs::__private::make_data_record::<#ident>(
+                        __ACACIA_DATA_NAME,
+                        ::acacia_script_rs::__private::field_deserialize_thunk::<#ident>,
+                        &__ACACIA_FIELDS,
+                    );
+                #defaults_build
+                __acacia_record
+            }
+
+            #[::acacia_script_rs::__private::linkme::distributed_slice(
+                ::acacia_script_rs::__private::DATA_RECORD_BUILDERS
+            )]
+            #[linkme(crate = ::acacia_script_rs::__private::linkme)]
+            static __ACACIA_REGISTER: fn() -> ::acacia_script_rs::__private::DataRecord =
+                __acacia_build;
+        };
+    }
+}
+
 /// Expand `export_scripts!()`: the plugin's `_acacia_scripts` ABI symbol.
 pub fn export_scripts() -> TokenStream {
     quote! {
@@ -192,10 +188,111 @@ pub fn export_scripts() -> TokenStream {
     }
 }
 
-/// The script's identity name derived from `CARGO_CRATE_NAME` and the struct ident.
-fn script_name(input: &ScriptInput) -> TokenStream {
-    let ident_str = input.ident.to_string();
+/// A declared type's identity name derived from `CARGO_CRATE_NAME` and its
+/// struct identifier.
+fn derived_name(ident: &syn::Ident) -> TokenStream {
+    let ident_str = ident.to_string();
     quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), "::", #ident_str))
+}
+
+/// A data type's catalog id: the crate name verbatim and the struct identifier
+/// lowercased with the same ASCII rule as the host registry.
+fn data_catalog_id(ident: &syn::Ident) -> TokenStream {
+    let ident_lower = ident.to_string().to_ascii_lowercase();
+    quote!(::core::concat!(::core::env!("CARGO_CRATE_NAME"), ".", #ident_lower))
+}
+
+/// Split authored fields into the parallel lists consumed by all shared field
+/// emitters.
+fn field_parts(fields: &[FieldSpec]) -> (Vec<&syn::Ident>, Vec<String>, Vec<&syn::Type>) {
+    let idents = fields.iter().map(|field| &field.ident).collect();
+    let keys = fields.iter().map(|field| field.ident.to_string()).collect();
+    let types = fields.iter().map(|field| &field.ty).collect();
+    (idents, keys, types)
+}
+
+/// Emit the authored-`#[field]` deserializer shared by script and data types.
+/// Members without `#[field]` keep their `Default`; an empty field list emits a
+/// no-op body.
+fn deserialize_fields(
+    ident: &syn::Ident,
+    field_idents: &[&syn::Ident],
+    field_keys: &[String],
+    field_types: &[&syn::Type],
+) -> TokenStream {
+    quote! {
+        impl ::acacia_script_rs::__private::DeserializeFields for #ident {
+            fn acacia_deserialize_fields(
+                &mut self,
+                __acacia_fields: &::acacia_script_rs::__private::AuthoredScriptFields,
+            ) -> ::core::result::Result<(), ::acacia_script_rs::__private::AuthoredFieldError> {
+                #(
+                    if let ::core::option::Option::Some(__acacia_value) =
+                        <#field_types as ::acacia_script_rs::__private::FieldValue>::read_authored(
+                            __acacia_fields,
+                            #field_keys,
+                        )?
+                    {
+                        self.#field_idents = __acacia_value;
+                    }
+                )*
+                ::core::result::Result::Ok(())
+            }
+        }
+    }
+}
+
+/// Emit the concrete type and authored-field bound probes. Scripts additionally
+/// require `Clone` for their ECS blob-column clone thunk; data types omit that
+/// probe because their records carry no clone thunk.
+fn bound_assertions(
+    ident: &syn::Ident,
+    field_types: &[&syn::Type],
+    require_clone: bool,
+) -> TokenStream {
+    let clone_declaration = require_clone.then(|| {
+        quote! { fn __assert_clone<T: ::core::clone::Clone>() {} }
+    });
+    let clone_call = require_clone.then(|| quote! { __assert_clone::<#ident>(); });
+
+    quote! {
+        const _: fn() = || {
+            fn __assert_default<T: ::core::default::Default>() {}
+            #clone_declaration
+            fn __assert_send<T: ::core::marker::Send>() {}
+            fn __assert_sync<T: ::core::marker::Sync>() {}
+            fn __assert_static<T: 'static>() {}
+            fn __assert_field<T: ::acacia_script_rs::__private::FieldValue>() {}
+            __assert_default::<#ident>();
+            #clone_call
+            __assert_send::<#ident>();
+            __assert_sync::<#ident>();
+            __assert_static::<#ident>();
+            #( __assert_field::<#field_types>(); )*
+        };
+    }
+}
+
+/// Emit one `FieldMeta` per authored field, in declaration order. The metadata
+/// uses the field type's element kind and independent list flag.
+fn field_metadata(
+    field_keys: &[String],
+    field_types: &[&syn::Type],
+    field_count: usize,
+) -> TokenStream {
+    quote! {
+        static __ACACIA_FIELDS:
+            [::acacia_script_rs::__private::FieldMeta; #field_count] = [
+            #(
+                ::acacia_script_rs::__private::field_meta(
+                    #field_keys,
+                    <#field_types as ::acacia_script_rs::__private::FieldValue>::KIND,
+                    <#field_types as ::acacia_script_rs::__private::FieldValue>::IS_LIST,
+                    <#field_types as ::acacia_script_rs::__private::FieldValue>::ASSET_TYPE,
+                )
+            ),*
+        ];
+    }
 }
 
 /// The eight probe callsites, in `Callback::ALL` order, one per lifecycle trait.

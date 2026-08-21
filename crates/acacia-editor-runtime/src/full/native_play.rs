@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_app::{app::DylibRegistry, App};
 use acacia_project::native_plugins::ResolvedNativePlugin;
 use acacia_runtime::NativeScriptHost;
+use acacia_script_rs::{NativeDataRegistry, NativeScriptRegistry};
 
 pub(super) fn setup(
     app: &mut App,
@@ -55,14 +56,27 @@ pub(super) fn load_and_wire(app: &mut App, plugins: &[ResolvedNativePlugin]) -> 
     Ok(())
 }
 
-/// Emit the native behaviour manifest for whatever `app` has wired. A world with
-/// no native script registry at all writes nothing rather than an empty manifest,
-/// so a project that carries only non-script plugins keeps its manifest state.
+/// Emit the native behavior and data manifests for whatever `app` has wired.
+/// The registries are independent because a plugin may declare data types
+/// without declaring any scripts.
 pub(super) fn write_manifest(app: &App, scripts_dir: &Path) -> Result<(), String> {
-    let Some(registry) = NativeScriptHost::registry(app) else {
-        return Ok(());
-    };
-    super::native_manifest::write(&registry, scripts_dir)
+    let scripts = NativeScriptHost::registry(app);
+    let data = NativeScriptHost::data_registry(app);
+    write_registries(scripts.as_deref(), data.as_deref(), scripts_dir)
+}
+
+pub(super) fn write_registries(
+    scripts: Option<&NativeScriptRegistry>,
+    data: Option<&NativeDataRegistry>,
+    scripts_dir: &Path,
+) -> Result<(), String> {
+    if let Some(registry) = scripts {
+        super::native_manifest::write_behavior(registry, scripts_dir)?;
+    }
+    if let Some(registry) = data {
+        super::native_manifest::write_data(registry, scripts_dir)?;
+    }
+    Ok(())
 }
 
 fn retain_script_libraries(app: &mut App, loaded: &[String]) {

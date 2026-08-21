@@ -111,10 +111,16 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
+        data_record_count: 0,
+        data_records: std::ptr::null(),
     }
 }
 
 // ---- Round-trip ------------------------------------------------------------
 
 include!("registration.rs");
-include!("thunks_and_fields.rs");
+include!("thunks.rs");
+include!("fields.rs");
+
+mod asset_types;
+mod data_registration;

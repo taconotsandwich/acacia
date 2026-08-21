@@ -10,14 +10,31 @@ fn native_manifest_path(project: &Path) -> std::path::PathBuf {
     project.join("build/editor/debug/scripts-native/native_behavior_manifest.json")
 }
 
+fn native_data_manifest_path(project: &Path) -> std::path::PathBuf {
+    project.join("build/editor/debug/scripts-native/native_data_manifest.json")
+}
+
 fn read_native_manifest(project: &Path) -> serde_json::Value {
     let text = std::fs::read_to_string(native_manifest_path(project))
         .expect("the native behavior manifest should exist");
     serde_json::from_str(&text).expect("the native behavior manifest should be JSON")
 }
 
+fn read_native_data_manifest(project: &Path) -> serde_json::Value {
+    let text = std::fs::read_to_string(native_data_manifest_path(project))
+        .expect("the native data manifest should exist");
+    serde_json::from_str(&text).expect("the native data manifest should be JSON")
+}
+
 fn write_stale_manifest(project: &Path, contents: &str) -> std::path::PathBuf {
     let path = native_manifest_path(project);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, contents).unwrap();
+    path
+}
+
+fn write_stale_data_manifest(project: &Path, contents: &str) -> std::path::PathBuf {
+    let path = native_data_manifest_path(project);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(&path, contents).unwrap();
     path
@@ -61,6 +78,7 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
     assert_eq!(fields[1]["ty"]["kind"], "string");
     assert_eq!(fields[2]["ty"]["kind"], "entityRef");
     assert_eq!(fields[3]["ty"]["kind"], "assetRef");
+    assert_eq!(fields[3]["ty"]["asset_type"]["key"], "acacia.image.texture");
     // The plugin's own `Default` reaches the editor: a reference field's unset
     // spelling is the empty string, not a nil UUID or a missing key.
     assert_eq!(fields[0]["defaultValue"], serde_json::json!(0));
@@ -92,6 +110,39 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
         serde_json::json!(["unauthored"])
     );
     assert_eq!(list_fields[2]["defaultValue"], serde_json::json!([]));
+}
+
+fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
+    assert_eq!(manifest["schemaVersion"], 1);
+    let types = manifest["types"].as_array().unwrap();
+    assert_eq!(types.len(), 1);
+
+    let data_type = &types[0];
+    assert_eq!(data_type["fullName"], "script_plugin::WeaponStatsV2");
+    assert_eq!(data_type["name"], "WeaponStatsV2");
+    assert_eq!(data_type["catalogId"], "script_plugin.weaponstatsv2");
+    assert_eq!(
+        data_type["typeId"],
+        acacia_script_rs::ScriptTypeId::from_name("script_plugin::WeaponStatsV2").0
+    );
+
+    let fields = data_type["fields"].as_array().unwrap();
+    assert_eq!(
+        fields
+            .iter()
+            .map(|field| field["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["damage", "title", "critical", "levels"]
+    );
+    assert_eq!(fields[0]["ty"]["kind"], "f32");
+    assert_eq!(fields[1]["ty"]["kind"], "string");
+    assert_eq!(fields[2]["ty"]["kind"], "bool");
+    assert_eq!(fields[3]["ty"]["kind"], "array");
+    assert_eq!(fields[3]["ty"]["element"]["kind"], "u32");
+    assert_eq!(fields[0]["defaultValue"], serde_json::json!(12.5));
+    assert_eq!(fields[1]["defaultValue"], serde_json::json!("starter"));
+    assert_eq!(fields[2]["defaultValue"], serde_json::json!(true));
+    assert_eq!(fields[3]["defaultValue"], serde_json::json!([2, 5]));
 }
 
 /// Copy a built fixture plugin into `project` as a crate-shaped directory of its
@@ -303,27 +354,35 @@ fn rust_script_plugin_attaches_and_ticks_in_editor_play() {
     backend.step(1).unwrap();
     assert_eq!(fixture_counter(&probe, b"script_plugin_update_count\0"), 1);
     assert_script_plugin_manifest(&read_native_manifest(project.path()));
+    assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
     backend.exit().unwrap();
 }
 
-/// A project with no native plugins must end up with no native manifest: a
-/// leftover from plugins that have since been dropped would keep offering scripts
-/// nothing can attach.
+/// A project with no native plugins must end up with no native manifests:
+/// leftovers would keep offering scripts and data schemas nothing can load.
 #[test]
-fn refreshing_without_native_plugins_removes_a_stale_manifest() {
+fn refreshing_without_native_plugins_removes_stale_manifests() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &[], "");
-    let manifest_path = write_stale_manifest(
+    let behavior_manifest_path = write_stale_manifest(
         project.path(),
         r#"{"schemaVersion":1,"behaviors":[{"fullName":"gone::Ghost","name":"Ghost","typeId":1,"callbackMask":0,"dimension":"general"}]}"#,
+    );
+    let data_manifest_path = write_stale_data_manifest(
+        project.path(),
+        r#"{"schemaVersion":1,"types":[{"fullName":"gone::GhostData","name":"GhostData","typeId":2,"catalogId":"gone.ghostdata","fields":[]}]}"#,
     );
 
     let outcome = refresh_native_script_manifest(project.path()).unwrap();
 
     assert_eq!(outcome, NativeScriptManifestRefresh::NoPlugins);
     assert!(
-        !manifest_path.exists(),
-        "a project without native plugins must not keep a native manifest"
+        !behavior_manifest_path.exists(),
+        "a project without native plugins must not keep a native behavior manifest"
+    );
+    assert!(
+        !data_manifest_path.exists(),
+        "a project without native plugins must not keep a native data manifest"
     );
 }
 
@@ -406,4 +465,110 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
     let manifest = read_native_manifest(project.path());
     assert_eq!(manifest["schemaVersion"], 1);
     assert_script_plugin_manifest(&manifest);
+    assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
+}
+
+#[test]
+fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
+    const DATA_NAME: &str = "data_only::WeaponStatsV2";
+    const DAMAGE_FIELD: &str = "damage";
+    const ICON_FIELD: &str = "icon";
+    const TEXTURES_FIELD: &str = "textures";
+    const ASSET_TYPE: &str = "acacia.image.texture";
+
+    unsafe extern "C" fn construct(dst: *mut core::ffi::c_void) {
+        dst.cast::<u32>().write(7);
+    }
+
+    unsafe extern "C" fn drop_in_place(_: *mut core::ffi::c_void) {}
+
+    unsafe extern "C" fn deserialize(
+        _: *mut core::ffi::c_void,
+        _: *const u8,
+        _: usize,
+    ) -> acacia_script_rs::DeserializeStatus {
+        acacia_script_rs::DeserializeStatus::OK
+    }
+
+    let fields = [
+        acacia_script_rs::FieldMeta {
+            name_ptr: DAMAGE_FIELD.as_ptr(),
+            name_len: DAMAGE_FIELD.len(),
+            asset_type_ptr: std::ptr::null(),
+            asset_type_len: 0,
+            kind: acacia_script_rs::FieldKind::U32 as u32,
+            flags: 0,
+        },
+        acacia_script_rs::FieldMeta {
+            name_ptr: ICON_FIELD.as_ptr(),
+            name_len: ICON_FIELD.len(),
+            asset_type_ptr: ASSET_TYPE.as_ptr(),
+            asset_type_len: ASSET_TYPE.len(),
+            kind: acacia_script_rs::FieldKind::AssetRef as u32,
+            flags: 0,
+        },
+        acacia_script_rs::FieldMeta {
+            name_ptr: TEXTURES_FIELD.as_ptr(),
+            name_len: TEXTURES_FIELD.len(),
+            asset_type_ptr: ASSET_TYPE.as_ptr(),
+            asset_type_len: ASSET_TYPE.len(),
+            kind: acacia_script_rs::FieldKind::AssetRef as u32,
+            flags: acacia_script_rs::FIELD_FLAG_LIST,
+        },
+    ];
+    let defaults = acacia_scripting_core::encode_fields(&[(
+        DAMAGE_FIELD.to_owned(),
+        acacia_scripting_core::AuthoredValue::Integer(7),
+    )]);
+    let records = [acacia_script_rs::DataRecord {
+        name_ptr: DATA_NAME.as_ptr(),
+        name_len: DATA_NAME.len(),
+        size: std::mem::size_of::<u32>(),
+        align: std::mem::align_of::<u32>(),
+        construct,
+        drop_in_place,
+        deserialize,
+        fields: fields.as_ptr(),
+        field_count: fields.len(),
+        field_defaults: defaults.as_ptr(),
+        field_defaults_len: defaults.len(),
+    }];
+    let manifest = acacia_script_rs::ScriptManifest {
+        abi_revision: acacia_script_rs::SCRIPT_ABI_REVISION,
+        record_count: 0,
+        records: std::ptr::null(),
+        data_record_count: records.len(),
+        data_records: records.as_ptr(),
+    };
+    let mut data = acacia_script_rs::NativeDataRegistry::new();
+    // SAFETY: every record span remains live for registration and the thunks
+    // describe u32 storage exactly.
+    unsafe { data.register_manifest(&manifest) }.unwrap();
+
+    let project = tempfile::tempdir().unwrap();
+    let scripts_dir = project.path().join("build/editor/debug/scripts-native");
+    native_play::write_registries(None, Some(&data), &scripts_dir).unwrap();
+
+    let written = read_native_data_manifest(project.path());
+    assert_eq!(written["schemaVersion"], 1);
+    assert_eq!(written["types"][0]["fullName"], DATA_NAME);
+    assert_eq!(written["types"][0]["name"], "WeaponStatsV2");
+    assert_eq!(
+        written["types"][0]["typeId"],
+        acacia_script_rs::ScriptTypeId::from_name(DATA_NAME).0
+    );
+    assert_eq!(written["types"][0]["catalogId"], "data_only.weaponstatsv2");
+    assert_eq!(written["types"][0]["fields"][0]["ty"]["kind"], "u32");
+    assert_eq!(written["types"][0]["fields"][0]["defaultValue"], 7);
+    let icon_type = &written["types"][0]["fields"][1]["ty"];
+    assert_eq!(icon_type["kind"], "assetRef");
+    assert_eq!(icon_type["asset_type"]["key"], ASSET_TYPE);
+    let textures_type = &written["types"][0]["fields"][2]["ty"];
+    assert_eq!(textures_type["kind"], "array");
+    assert_eq!(textures_type["element"]["kind"], "assetRef");
+    assert_eq!(textures_type["element"]["asset_type"]["key"], ASSET_TYPE);
+    assert!(
+        !native_manifest_path(project.path()).exists(),
+        "a data-only registry must not publish a behavior manifest"
+    );
 }

@@ -27,11 +27,11 @@
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use acacia_core::{AssetRef, Resource};
+use acacia_core::{Asset, AssetRef, Resource};
 use acacia_dylib::export_lib;
 use acacia_input::{ControlId, InputResource};
 use acacia_script_rs::{
-    export_scripts, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update,
+    data, export_scripts, script, NodeRef, OnDestroy, ScriptCtx, TimeResource, Update,
 };
 
 // The dylib's statics are process-global and shared across every load of this
@@ -60,9 +60,35 @@ const MISSING_DELTA_BITS: u32 = u32::MAX;
 static TRAIL_SUMMARY: Mutex<String> = Mutex::new(String::new());
 
 /// A marker asset type, so the `#[field] texture: AssetRef<Texture>` below has a
-/// concrete `Resource` to reference. A `Resource` needs no methods.
+/// concrete asset type to reference.
 struct Texture;
 impl Resource for Texture {}
+impl Asset for Texture {
+    const TYPE_NAME: &'static str = "acacia.image.texture";
+}
+
+#[data]
+struct WeaponStatsV2 {
+    #[field]
+    damage: f32,
+    #[field]
+    title: String,
+    #[field]
+    critical: bool,
+    #[field]
+    levels: Vec<u32>,
+}
+
+impl Default for WeaponStatsV2 {
+    fn default() -> Self {
+        Self {
+            damage: 12.5,
+            title: "starter".to_owned(),
+            critical: true,
+            levels: vec![2, 5],
+        }
+    }
+}
 
 /// A native script carrying one `#[field]` of every editor-relevant flavour: a
 /// scalar, a heap-owning `String` (which exercises the derived clone/drop thunks

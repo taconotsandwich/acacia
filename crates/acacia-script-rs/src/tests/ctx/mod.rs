@@ -87,6 +87,8 @@ fn register_script<T: Default + Clone + Send + Sync + 'static>(
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
+        data_record_count: 0,
+        data_records: std::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: `records` outlives the call; every thunk and name pointer is valid.

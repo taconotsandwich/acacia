@@ -106,18 +106,19 @@ mod equivalence;
 #[path = "export.rs"]
 pub mod __private;
 
-// The author-facing macros. `#[script]` marks a struct as a Rust script and
-// auto-registers it; `export_scripts!()` emits the plugin's `_acacia_scripts`
-// symbol. Both funnel their generated paths through `__private`.
+// The author-facing macros. `#[script]` marks and registers a Rust script;
+// `#[data]` does the same for a data-asset type; `export_scripts!()` emits the
+// plugin's `_acacia_scripts` symbol. All generated paths go through `__private`.
 #[cfg(feature = "plugin")]
-pub use acacia_script_rs_derive::{export_scripts, script};
+pub use acacia_script_rs_derive::{data, export_scripts, script};
 
 pub use abi::{
-    AccessList, AccessName, CallbackThunk, ConstructThunk, DeserializeStatus, DeserializeThunk,
-    DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk, ScriptManifest, ScriptRecord,
-    ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT,
-    CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN,
-    FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL, SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
+    AccessList, AccessName, CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus,
+    DeserializeThunk, DropThunk, FieldKind, FieldMeta, LayoutClaim, OptCallbackThunk,
+    ScriptManifest, ScriptRecord, ScriptsManifestFn, CLAIM_AXIS_COMPONENT_READ,
+    CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_COUNT, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ,
+    CLAIM_AXIS_RESOURCE_WRITE, FIELD_FLAGS_KNOWN, FIELD_FLAG_LIST, SCRIPTS_MANIFEST_SYMBOL,
+    SCRIPTS_MANIFEST_SYMBOL_STR, SCRIPT_ABI_REVISION,
 };
 pub use access::{
     event_name, resolve_script_access, resource_name, AccessAxis, AccessResolveError,
@@ -140,8 +141,9 @@ pub use mask::{combine, Callback};
 pub use parallel::{install_declared_script_nodes, DeclaredScriptNode};
 pub use reference::NodeRef;
 pub use registry::{
-    DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable, ForeignClaims, NativeScriptRegistry,
-    RegistryError, ScriptFieldInfo, ScriptTypeEntry,
+    register_native_manifest, DataTypeEntry, DeclaredLayoutClaim, ForeignClaim, ForeignClaimTable,
+    ForeignClaims, NativeDataRegistry, NativeScriptRegistry, RegistryError, ScriptFieldInfo,
+    ScriptTypeEntry,
 };
 pub use runners::{
     run_native_fixed_update, run_native_late_update, run_native_update, NativeStageReport,

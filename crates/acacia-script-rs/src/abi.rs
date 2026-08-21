@@ -58,8 +58,11 @@
 //! (a field-TLV blob rendered from the type's `Default`), its
 //! [`execution_order`](ScriptRecord::execution_order), and its declared-access
 //! [`LayoutClaim`]s (the sizes/alignments the plugin compiled its declared
-//! resource/event types with, verified host-side at access resolution). The
-//! host accepts only manifests whose
+//! resource/event types with, verified host-side at access resolution).
+//! [`DataRecord`] is that same contract narrowed to a plugin's *data-asset*
+//! types: layout, lifecycle thunks and authored fields, with nothing for
+//! dispatch, because a data type is deserialized from a file rather than
+//! attached to a node. The host accepts only manifests whose
 //! [`ScriptManifest::abi_revision`] is [`SCRIPT_ABI_REVISION`]. A plugin built
 //! against any other layout is rejected.
 
@@ -68,9 +71,13 @@ use core::mem::{align_of, size_of};
 
 use crate::ctx::{AssetSeam, CommandSeam, ScriptCtx};
 
+mod data_record;
+
+pub use data_record::DataRecord;
+
 /// Fingerprint of the one supported script ABI layout. Change this value when a
 /// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x5D3E_A9B6;
+pub const SCRIPT_ABI_REVISION: u32 = 0x6A42_D9E1;
 
 /// The one symbol a script plugin exports, NUL-terminated for `dlsym`. Distinct
 /// from acacia-dylib's `_acacia_manifest`.
@@ -293,9 +300,10 @@ pub const FIELD_FLAG_LIST: u32 = 1 << 0;
 pub const FIELD_FLAGS_KNOWN: u32 = FIELD_FLAG_LIST;
 
 /// One authored `#[field]`'s metadata: its authored key (a UTF-8 byte span, like
-/// [`AccessName`]), its element [`FieldKind`], and its flags. The derive emits a
-/// `static [FieldMeta; N]` per script in `#[field]` declaration order;
-/// [`ScriptRecord::fields`] points at it.
+/// [`AccessName`]), its referenced asset catalog type when applicable, its
+/// element [`FieldKind`], and its flags. The derive emits a
+/// `static [FieldMeta; N]` per declared type in `#[field]` declaration order;
+/// [`ScriptRecord::fields`] or [`DataRecord::fields`] points at it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FieldMeta {
@@ -303,6 +311,12 @@ pub struct FieldMeta {
     pub name_ptr: *const u8,
     /// Number of bytes in the key.
     pub name_len: usize,
+    /// Pointer to the referenced asset type's catalog name, or null when this
+    /// field is not a [`FieldKind::AssetRef`].
+    pub asset_type_ptr: *const u8,
+    /// Number of bytes in the referenced asset type's catalog name, or zero
+    /// when this field is not a [`FieldKind::AssetRef`].
+    pub asset_type_len: usize,
     /// The field's [`FieldKind`] as its raw `u32` discriminant - the *element*
     /// kind when [`FIELD_FLAG_LIST`] is set. The host validates it with
     /// [`FieldKind::from_u32`].
@@ -317,6 +331,14 @@ pub struct FieldMeta {
 // `static [FieldMeta; N]` in the plugin.
 unsafe impl Send for FieldMeta {}
 unsafe impl Sync for FieldMeta {}
+
+// Compile-time ABI drift guard, on the same target-relative terms as
+// DataRecord: four pointer-sized words for the two spans, plus the two u32
+// words for kind and flags.
+const _: () = {
+    assert!(size_of::<FieldMeta>() == 4 * PTR + 8);
+    assert!(align_of::<FieldMeta>() == PTR);
+};
 
 /// [`LayoutClaim::axis`] value: the claim names an entry of the component
 /// `read(..)` list.
@@ -484,6 +506,11 @@ pub struct ScriptManifest {
     pub record_count: usize,
     /// Pointer to the first [`ScriptRecord`], or null when `record_count == 0`.
     pub records: *const ScriptRecord,
+    /// Number of records in `data_records`.
+    pub data_record_count: usize,
+    /// Pointer to the first [`DataRecord`], or null when
+    /// `data_record_count == 0`.
+    pub data_records: *const DataRecord,
 }
 
 impl ScriptManifest {
@@ -492,6 +519,8 @@ impl ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: 0,
         records: core::ptr::null(),
+        data_record_count: 0,
+        data_records: core::ptr::null(),
     };
 }
 
@@ -501,8 +530,8 @@ impl ScriptManifest {
 unsafe impl Send for ScriptManifest {}
 unsafe impl Sync for ScriptManifest {}
 
-/// Pointer width on the target. All ABI struct sizes below are pinned as
-/// multiples of this so the assertions hold on 64- and 32-bit targets alike.
+/// Pointer width on the target. Every ABI struct size is pinned as a multiple
+/// of this so the assertions hold on 64- and 32-bit targets alike.
 const PTR: usize = size_of::<usize>();
 
 // Compile-time ABI drift guard. Any accidental field add/remove/reorder that
@@ -512,10 +541,6 @@ const PTR: usize = size_of::<usize>();
 const _: () = {
     assert!(size_of::<AccessName>() == 2 * PTR);
     assert!(size_of::<AccessList>() == 2 * PTR);
-    // FieldMeta is (ptr, len, u32, u32) = 2 pointers plus two `u32`s. The flags
-    // word occupies the tail padding the kind used to leave, so this is 3 * PTR
-    // on a 64-bit host and 4 * PTR on 32-bit wasm - `2 * PTR + 8` on both.
-    assert!(size_of::<FieldMeta>() == 2 * PTR + 8);
     // LayoutClaim is an AccessName (2 pointers) plus three pointer-sized words.
     assert!(size_of::<LayoutClaim>() == 5 * PTR);
     // ScriptRecord occupies 32 pointer-sized slots plus 8 bytes: the
@@ -523,11 +548,10 @@ const _: () = {
     // unit on 64-bit and two 4-byte units on 32-bit, so the `+ 8` term is
     // target-independent.
     assert!(size_of::<ScriptRecord>() == 32 * PTR + 8);
-    assert!(size_of::<ScriptManifest>() == 3 * PTR);
+    assert!(size_of::<ScriptManifest>() == 5 * PTR);
 
     assert!(align_of::<AccessName>() == PTR);
     assert!(align_of::<AccessList>() == PTR);
-    assert!(align_of::<FieldMeta>() == PTR);
     assert!(align_of::<LayoutClaim>() == PTR);
     assert!(align_of::<ScriptRecord>() == PTR);
     assert!(align_of::<ScriptManifest>() == PTR);

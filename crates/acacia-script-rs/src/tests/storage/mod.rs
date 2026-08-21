@@ -29,6 +29,8 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: records.len(),
         records: records.as_ptr(),
+        data_record_count: 0,
+        data_records: std::ptr::null(),
     }
 }
 
