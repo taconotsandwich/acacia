@@ -255,4 +255,4 @@ fn image_loader_decodes_atex_under_source_file_extensions() {
     }
 }
 
-include!("tests/integration.rs");
+include!("integration.rs");
