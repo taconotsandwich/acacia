@@ -1420,6 +1420,8 @@ fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.Animati
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.AnimationGraph_RejectsInvalidNumericAndConditionData
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.AnimationGraph_SerializationRejectsMalformedDescriptors
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.Animator2D_RejectsInvalidInputsBeforeNativeCalls
+fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.Animator3D_Graph_IsPublicAnimationGraphAssetReferenceProperty
+fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.Animator3D_Graph_RejectsEmptyReferenceBeforeNativeCall
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AnimationGraphApiTests.Animator3D_RejectsInvalidInputsBeforeNativeCalls
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AppRuntimeApiValidationTests.TimeScale_RejectsInvalidValuesBeforeNativeCall
 fast.dotnet-engine-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.AppRuntimeApiValidationTests.WindowDescriptor_RejectsInvalidManagedInputsBeforeNativeCall

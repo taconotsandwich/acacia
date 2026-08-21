@@ -13,6 +13,7 @@ authoring = [
     "acacia-loader/authoring",
     "acacia-node/authoring",
 ]
+graph-authoring = ["authoring", "dep:acacia-graph"]
 editor = []
 runtime = [
     "dep:acacia-api-desc",
@@ -42,6 +43,7 @@ acacia-derive = { path = "../acacia-derive", optional = true }
 acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }

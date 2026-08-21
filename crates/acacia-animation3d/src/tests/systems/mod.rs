@@ -6,3 +6,4 @@ include!("skinning_and_sockets.rs");
 include!("blend_spaces.rs");
 include!("runtime_assets.rs");
 include!("graph_loading.rs");
+include!("graph_rebinding.rs");

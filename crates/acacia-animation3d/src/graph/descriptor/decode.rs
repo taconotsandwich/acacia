@@ -17,7 +17,7 @@ use super::{
 };
 
 #[derive(Debug, Error)]
-pub(super) enum AnimationGraphDecodeError {
+pub(crate) enum AnimationGraphDecodeError {
     #[error("animation graph binary is truncated")]
     UnexpectedEof,
     #[error("animation graph binary has invalid magic")]
@@ -133,7 +133,7 @@ impl<'a> GraphReader<'a> {
     }
 }
 
-pub(super) fn decode_animation_graph_descriptor(
+pub(crate) fn decode_animation_graph_descriptor(
     bytes: &[u8],
 ) -> Result<AnimationGraphDescriptor, AnimationGraphDecodeError> {
     let mut reader = GraphReader::new(bytes);

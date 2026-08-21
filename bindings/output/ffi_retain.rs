@@ -42,6 +42,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_get_vec3();
         #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_graph();
+        #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_is_montage_active();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_is_tag_active();
@@ -55,6 +57,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_animator3d_set_enabled();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_float();
+        #[cfg(feature = "acacia-animation3d")]
+        fn acacia_animator3d_set_graph();
         #[cfg(feature = "acacia-animation3d")]
         fn acacia_animator3d_set_int();
         #[cfg(feature = "acacia-animation3d")]
@@ -1694,6 +1698,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_get_vec3 as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_graph as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_is_montage_active as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_is_tag_active as *const () as usize);
@@ -1707,6 +1713,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_animator3d_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_float as *const () as usize);
+    #[cfg(feature = "acacia-animation3d")]
+    black_box(acacia_animator3d_set_graph as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]
     black_box(acacia_animator3d_set_int as *const () as usize);
     #[cfg(feature = "acacia-animation3d")]

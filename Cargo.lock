@@ -154,6 +154,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-gpu",
  "acacia-gpu-test-support",
+ "acacia-graph",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",

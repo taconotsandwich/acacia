@@ -135,6 +135,24 @@ doc = "Read a Vec3 animation parameter by name."
 # ---------------------------------------------------------------------------
 
 [[functions]]
+name = "acacia_animator3d_set_graph"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "asset_id_ptr", type = "*const u8" },
+]
+doc = "Bind an AnimationGraph by asset id to the entity's Animator3D and reset its runtime graph state."
+
+[[functions]]
+name = "acacia_animator3d_graph"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_asset_id_ptr", type = "*mut u8" },
+]
+doc = "Write the asset id of the AnimationGraph bound to the entity's Animator3D."
+
+[[functions]]
 name = "acacia_animator3d_get_speed"
 returns = "StatusCode"
 params = [

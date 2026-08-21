@@ -14,7 +14,7 @@ use sha2::{Digest as _, Sha512};
 
 use crate::scenario::{set_controlled_command_path, ScenarioScope};
 
-pub(super) const SDK_VERSION: &str = "10.0.302";
+pub(super) const SDK_VERSION: &str = "10.0.400";
 const DISTRIBUTION_PATH: &str = "/dotnet-sdk.tar.gz";
 const COMPLETE_MARKER: &str = ".acacia-dotnet-sdk-complete";
 const ESCAPE_FILE: &str = "managed-sdk-escape";
@@ -446,7 +446,7 @@ fn archive_bytes(root: &Path, mutation: ArchiveMutation) -> Result<Vec<u8>, Stri
         ArchiveMutation::ReportedVersionMismatch => root.join("dotnet-10.0.301.sh"),
         ArchiveMutation::Valid
         | ArchiveMutation::Sha512Mismatch
-        | ArchiveMutation::ParentTraversal => root.join("dotnet-10.0.302.sh"),
+        | ArchiveMutation::ParentTraversal => root.join("dotnet-10.0.400.sh"),
     };
     let contents = fs::read(&script).map_err(|error| {
         format!(

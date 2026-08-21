@@ -147,6 +147,27 @@ public class AnimationGraphApiTests
     }
 
     [Fact]
+    public void Animator3D_Graph_RejectsEmptyReferenceBeforeNativeCall()
+    {
+        var animator = new Animator3D(TestEntity);
+
+        Assert.Throws<ArgumentException>(() => animator.Graph = AssetRef<AnimationGraphAsset>.Empty);
+    }
+
+    [Fact]
+    public void Animator3D_Graph_IsPublicAnimationGraphAssetReferenceProperty()
+    {
+        var property = typeof(Animator3D).GetProperty("Graph");
+
+        Assert.NotNull(property);
+        Assert.NotNull(property!.GetMethod);
+        Assert.NotNull(property.SetMethod);
+        Assert.True(property.GetMethod!.IsPublic);
+        Assert.True(property.SetMethod!.IsPublic);
+        Assert.Equal(typeof(AssetRef<AnimationGraphAsset>), property.PropertyType);
+    }
+
+    [Fact]
     public void Animator2D_RejectsInvalidInputsBeforeNativeCalls()
     {
         var animator = new Animator2D(TestEntity);

@@ -1,6 +1,13 @@
 #[cfg(feature = "acacia-graph")]
 use acacia_graph::GraphCompilerRegistry;
-#[cfg(all(feature = "acacia-graph", feature = "acacia-rendering"))]
+#[cfg(all(
+    feature = "acacia-graph",
+    any(
+        feature = "acacia-animation3d",
+        feature = "acacia-rendering",
+        feature = "import-worker-fixtures"
+    )
+))]
 use std::sync::Arc;
 
 use super::BuiltinImporterRegistry;
@@ -184,22 +191,33 @@ fn register_acaciadata_importer(
     );
 
     #[cfg(feature = "acacia-graph")]
-    let importer = {
-        let mut graph_compilers = GraphCompilerRegistry::new();
-        #[cfg(feature = "import-worker-fixtures")]
-        graph_compilers
-            .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
-            .expect("the editor fixture Graph compiler domain is unique and valid");
-        #[cfg(feature = "acacia-rendering")]
-        if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
-            graph_compilers
-                .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
-                .expect("the built-in Shader Graph compiler domain is unique and valid");
-        }
-        importer.with_graph_compilers(graph_compilers)
-    };
+    let importer = importer.with_graph_compilers(built_in_graph_compilers(package_enabled));
 
     registry.register_builtin(importer);
+}
+
+#[cfg(feature = "acacia-graph")]
+fn built_in_graph_compilers(package_enabled: impl Fn(&str) -> bool) -> GraphCompilerRegistry {
+    let mut graph_compilers = GraphCompilerRegistry::new();
+    #[cfg(feature = "import-worker-fixtures")]
+    graph_compilers
+        .register(Arc::new(crate::worker::test_importers::EditorGraphCompiler))
+        .expect("the editor fixture Graph compiler domain is unique and valid");
+    #[cfg(feature = "acacia-rendering")]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_RENDER) {
+        graph_compilers
+            .register(Arc::new(acacia_shader::ShaderGraphCompiler::new()))
+            .expect("the built-in Shader Graph compiler domain is unique and valid");
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    if package_enabled(PACKAGE_GRAPH) && package_enabled(PACKAGE_ANIMATION) {
+        graph_compilers
+            .register(Arc::new(
+                acacia_animation3d::graph::authoring::AnimationGraphCompiler::new(),
+            ))
+            .expect("the built-in Animation Graph compiler domain is unique and valid");
+    }
+    graph_compilers
 }
 
 #[cfg(feature = "acacia-rendering2d")]
@@ -246,3 +264,7 @@ fn register_ui_importers(
         registry.register_builtin(crate::ui_document_importer::UIDocumentImporter);
     }
 }
+
+#[cfg(all(test, feature = "acacia-graph", feature = "acacia-animation3d"))]
+#[path = "../../tests/worker/builtins/packages/mod.rs"]
+mod tests;

@@ -39,6 +39,10 @@ pub enum AnimationCommand {
         entity: Entity,
         mode: RootMotionMode,
     },
+    SetAnimator3DGraph {
+        entity: Entity,
+        graph_id: AssetId,
+    },
     PlayMontage {
         entity: Entity,
         montage_id: AssetId,

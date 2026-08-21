@@ -334,7 +334,7 @@ pub struct LookAtConfig {
 }
 
 /// Configuration for automatic foot placement via raycasts and IK.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FootPlacementConfig {
     pub left_foot_bone: u16,
     pub right_foot_bone: u16,
@@ -373,7 +373,7 @@ pub struct FBIKEffector {
 }
 
 /// Per-bone constraints and stiffness for the FBIK solver.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FBIKBoneSetting {
     pub bone_index: u16,
     pub rotation_stiffness: f32,
@@ -386,7 +386,7 @@ pub struct FBIKBoneSetting {
 }
 
 /// Describes angular freedom on a single axis.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum AxisLimit {
     Free,
     Limited { min: f32, max: f32 },
@@ -394,7 +394,7 @@ pub enum AxisLimit {
 }
 
 /// Global settings for the FBIK iterative solver.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FBIKSolverSettings {
     pub iterations: u8,
     pub mass_multiplier: f32,
@@ -417,7 +417,7 @@ pub enum FBIKRootBehavior {
 // ---------------------------------------------------------------------------
 
 /// Runtime parameters for the motion-matching node.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MotionMatchConfig {
     pub pose_weight: f32,
     pub trajectory_weight: f32,

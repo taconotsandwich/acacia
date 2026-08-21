@@ -14,11 +14,15 @@ mod asset;
 mod compile;
 mod decode;
 mod emit;
+mod encode;
 
+#[cfg(feature = "graph-authoring")]
+pub(crate) use asset::referenced_assets;
 pub use asset::{encode_clip_graph_descriptor, AnimationGraphLoader};
 pub(super) use asset::{ANIMATION_GRAPH_BINARY_V1, ANIMATION_GRAPH_MAGIC};
 pub use compile::compile_descriptor;
-use decode::decode_animation_graph_descriptor;
+pub(crate) use decode::decode_animation_graph_descriptor;
+pub use encode::encode_animation_graph_descriptor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AnimationParameterId(pub u32);
@@ -51,7 +55,7 @@ pub struct AnimationSlotDescriptor {
     pub name: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AnimationGraphDescriptor {
     pub skeleton_id: AssetId,
     pub parameters: Vec<AnimationParameterDescriptor>,
@@ -60,7 +64,7 @@ pub struct AnimationGraphDescriptor {
     pub output: AnimationNodeId,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum AnimationNodeDescriptor {
     Clip {
         id: AnimationNodeId,

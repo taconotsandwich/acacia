@@ -138,7 +138,8 @@ public sealed class AnimationStateMachineBuilder
     }
 }
 
-public sealed class AnimationGraphAsset : AcaciaData
+[AssetCatalogType("acacia.animation3d.animationgraph")]
+public sealed class AnimationGraphAsset : Asset
 {
     public AnimationGraphDescriptor? Descriptor { get; set; }
 

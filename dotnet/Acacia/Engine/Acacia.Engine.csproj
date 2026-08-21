@@ -93,7 +93,7 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D'))">
     <Compile Remove="Animation/AnimationCurve.cs" />
     <Compile Remove="Animation3D/AnimationGraph*.cs" />
-    <Compile Remove="Animation3D/Animator3D.cs" />
+    <Compile Remove="Animation3D/Animator3D*.cs" />
     <Compile Remove="Animation3D/MontageHandle.cs" />
     <Compile Remove="Animation3D/RootMotionMode.cs" />
   </ItemGroup>
