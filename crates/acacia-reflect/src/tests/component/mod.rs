@@ -1,4 +1,5 @@
-use std::alloc::Layout;
+use alloc::string::String;
+use core::alloc::Layout;
 
 use super::*;
 

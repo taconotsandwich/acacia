@@ -1,5 +1,5 @@
-use std::alloc::Layout;
-use std::sync::Arc;
+use alloc::sync::Arc;
+use core::alloc::Layout;
 
 // ---------------------------------------------------------------------------
 // Component glue
