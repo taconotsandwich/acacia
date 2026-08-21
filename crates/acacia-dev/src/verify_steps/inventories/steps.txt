@@ -3430,6 +3430,7 @@ fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::configuration:
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::configuration::project_2d_engine_packages_register_sprite_runtime
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::configuration::project_tilemap_package_registers_tilemap_runtime
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::configuration::scripting_play_app_registers_tween_runtime
+fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::enter_hydration::enter_expands_an_imported_node_subasset_instance
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::enter_hydration::enter_hydrates_authored_layer_settings_at_play_start
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::enter_hydration::enter_hydrates_ui_documents_for_live_play_snapshots
 fast.editor-runtime-tests	acacia-editor-runtime	lib		full::tests::enter_hydration::enter_loads_multi_root_world
@@ -4220,6 +4221,9 @@ fast.editor-tests	acacia-editor	lib		asset_tree::tests::join_collapses_empties
 fast.editor-tests	acacia-editor	lib		asset_tree::tests::normalize_strips_slashes_and_assets_prefix
 fast.editor-tests	acacia-editor	lib		asset_tree::tests::parent_and_immediate_child
 fast.editor-tests	acacia-editor	lib		asset_tree::tests::subasset_entries_are_excluded_from_tree_and_listing
+fast.editor-tests	acacia-editor	lib		data_fields::tests::builtin_engine_schema_rejects_non_engine_qualified_header_collision
+fast.editor-tests	acacia-editor	lib		data_fields::tests::builtin_engine_schema_resolves_bare_header_with_original_full_name
+fast.editor-tests	acacia-editor	lib		data_fields::tests::builtin_engine_schema_resolves_deep_header_with_bare_fields
 fast.editor-tests	acacia-editor	lib		data_fields::tests::empty_manifest_default_is_empty
 fast.editor-tests	acacia-editor	lib		data_fields::tests::enum_field_carries_variants
 fast.editor-tests	acacia-editor	lib		data_fields::tests::fixed_v1_manifest_records_reject_unknown_fields
@@ -4454,7 +4458,9 @@ fast.editor-tests	acacia-editor	lib		project::tests::create_project_script_asset
 fast.editor-tests	acacia-editor	lib		project::tests::create_project_script_asset_rejects_csharp_keywords
 fast.editor-tests	acacia-editor	lib		project::tests::create_project_script_asset_rejects_invalid_name
 fast.editor-tests	acacia-editor	lib		project::tests::create_project_script_asset_rejects_repeated_extension
+fast.editor-tests	acacia-editor	lib		project::tests::create_project_script_asset_rejects_rust_only_project_before_scaffolding
 fast.editor-tests	acacia-editor	lib		project::tests::create_rejects_manifest_path
+fast.editor-tests	acacia-editor	lib		project::tests::create_through_relative_path_resolves_an_absolute_project_dir
 fast.editor-tests	acacia-editor	lib		project::tests::create_timeline_asset_exposes_timeline_inspector_section
 fast.editor-tests	acacia-editor	lib		project::tests::create_ui_document_writes_stable_element_ids
 fast.editor-tests	acacia-editor	lib		project::tests::data_asset_array_field_is_read_only
@@ -4525,9 +4531,11 @@ fast.editor-tests	acacia-editor	lib		project::tests::open_accepts_manifest_path
 fast.editor-tests	acacia-editor	lib		project::tests::open_created_project_populates_world_and_assets
 fast.editor-tests	acacia-editor	lib		project::tests::open_fresh_project_without_scripts_reports_manifest_as_info
 fast.editor-tests	acacia-editor	lib		project::tests::open_project_with_authored_scripts_reports_manifest_as_warning
+fast.editor-tests	acacia-editor	lib		project::tests::open_rejects_a_project_path_that_does_not_resolve
 fast.editor-tests	acacia-editor	lib		project::tests::open_rejects_startup_world_outside_project
 fast.editor-tests	acacia-editor	lib		project::tests::open_rejects_startup_world_symlink_outside_project
 fast.editor-tests	acacia-editor	lib		project::tests::open_rust_only_project_lists_native_behaviors_and_keeps_picker_available
+fast.editor-tests	acacia-editor	lib		project::tests::open_through_relative_path_resolves_an_absolute_project_dir
 fast.editor-tests	acacia-editor	lib		project::tests::parse_script_field_descriptors_rejects_undecodable_field
 fast.editor-tests	acacia-editor	lib		project::tests::parse_script_field_descriptors_tolerates_malformed_manifest
 fast.editor-tests	acacia-editor	lib		project::tests::parse_timeline_tracks_clip_count_matches_surfaced_clips
@@ -4564,6 +4572,7 @@ fast.editor-tests	acacia-editor	lib		project::tests::renderer_asset_uses_builtin
 fast.editor-tests	acacia-editor	lib		project::tests::renderer_feature_asset_uses_builtin_engine_schema_without_script_manifest
 fast.editor-tests	acacia-editor	lib		project::tests::renderer_feature_builtin_schema_field_is_editable
 fast.editor-tests	acacia-editor	lib		project::tests::run_build_scripts_aborts_before_work_when_already_cancelled
+fast.editor-tests	acacia-editor	lib		project::tests::run_build_scripts_rejects_rust_only_project_before_scaffolding
 fast.editor-tests	acacia-editor	lib		project::tests::run_cancellable_command_captures_output_when_not_cancelled
 fast.editor-tests	acacia-editor	lib		project::tests::run_cancellable_command_kills_live_child_on_cancel
 fast.editor-tests	acacia-editor	lib		project::tests::run_platform_build_blocking_short_circuits_when_cancelled

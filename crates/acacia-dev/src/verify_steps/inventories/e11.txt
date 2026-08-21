@@ -1582,6 +1582,7 @@ breadth.e11.acacia-runtime	acacia-runtime	lib		coreclr_host::tests::managed_play
 breadth.e11.acacia-runtime	acacia-runtime	lib		coreclr_host::tests::managed_play_lease_rejects_wrong_schedule_thread
 breadth.e11.acacia-runtime	acacia-runtime	lib		coreclr_host::tests::managed_play_lease_rolls_back_when_setup_panics
 breadth.e11.acacia-runtime	acacia-runtime	lib		coreclr_host::tests::managed_play_setup_cleanup_guard_delays_rollback_until_cleanup_finishes
+breadth.e11.acacia-runtime	acacia-runtime	lib		logging::tests::init_logging_is_idempotent
 breadth.e11.acacia-runtime	acacia-runtime	lib		managed_scripts::coreclr::tests::bootstrap_detail_reports_managed_exception_text_once
 breadth.e11.acacia-runtime	acacia-runtime	lib		managed_scripts::play::tests::cleanup::failed_reload_does_not_restore_storage_for_despawned_entity
 breadth.e11.acacia-runtime	acacia-runtime	lib		managed_scripts::play::tests::cleanup::failed_reload_neutralizes_initial_handles_and_removes_new_attachments
@@ -1790,19 +1791,35 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		access::tests::resource_regis
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		access::tests::self_write_is_auto_added_even_with_only_reads_declared
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		access::tests::unknown_component_names_script_list_and_name
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		access::tests::unknown_resource_names_script_list_and_name
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::an_awake_that_disables_itself_suppresses_the_attach_on_enable
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::deserialize_failure_consumes_name_and_reports_error
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::missing_column_is_reported_and_leaves_name_pending
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::multiple_scripts_across_multiple_entities_all_attach
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::native_attach_initializes_fields_consumes_name_and_fires_awake_then_on_enable
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::no_pending_column_yields_empty_report
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::on_enable_is_gated_by_enabled_and_active_but_awake_is_not
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::unknown_and_csharp_names_are_left_untouched
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::zero_field_zero_callback_script_attaches_cleanly
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::command_scopes::attach_defers_self_destruction_through_callbacks_and_teardown
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::command_scopes::attach_inside_ambient_scope_retains_commands_for_outer_owner
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::command_scopes::attach_unwind_discards_commands_and_closes_root_scope
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::command_scopes::attach_unwind_preserves_ambient_command_prefix
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::an_awake_that_disables_itself_suppresses_the_attach_on_enable
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::deserialize_failure_consumes_name_and_reports_error
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::missing_column_is_reported_and_leaves_name_pending
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::multiple_scripts_across_multiple_entities_all_attach
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::native_attach_initializes_fields_consumes_name_and_fires_awake_then_on_enable
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::no_pending_column_yields_empty_report
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::on_enable_is_gated_by_enabled_and_active_but_awake_is_not
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::unknown_and_csharp_names_are_left_untouched
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		attach::tests::lifecycle::zero_field_zero_callback_script_attaches_cleanly
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		callbacks::tests::callback_traits_are_object_safe
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		callbacks::tests::full_lifecycle_surface_is_implementable_and_callable
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::destroy_defers_in_deferred_mode_and_is_immediate_otherwise
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::destroy_delayed_fires_after_delay_and_non_positive_is_immediate
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::assets::tests::an_unavailable_seam_fails_every_entry
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::assets::tests::asset_state_mirrors_handle_state
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::assets::tests::every_entry_reaches_the_installed_seam
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::assets::tests::no_error_message_leaves_the_buffer_alone
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::commands::tests::installing_a_seam_replaces_every_verb
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::commands::tests::seams_default_to_this_images_own_queue
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::commands::tests::the_deferred_check_asks_the_installed_seam_not_the_local_queue
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::commands::tests::verbs_enqueue_through_the_installed_seam_not_the_local_queue
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::assets::without_the_asset_stack::every_entry_is_unavailable
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::callback_context::declared_callback_context_rejects_its_own_script_row
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::callback_context::exclusive_callback_context_rejects_its_own_script_row
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::callback_context::seam_is_scanned_at_most_once_per_type
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::component_access::get_get_mut_has_over_script_struct_and_engine_component
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::component_access::identity_and_time_accessors_round_trip
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::drift::a_component_layout_drift_panics_at_first_resolution - should panic
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::drift::a_resource_layout_drift_panics_at_first_resolution - should panic
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::drift::an_event_layout_drift_panics_at_first_resolution - should panic
@@ -1817,10 +1834,16 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::events::events_re
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::events::reading_a_stream_does_not_consume_it
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::events::the_event_violation_names_the_clause_that_would_permit_it - should panic
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::events::unexposed_event_is_unreachable_even_when_published
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::get_get_mut_has_over_script_struct_and_engine_component
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::hierarchy_parent_children_find_and_is_alive
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::identity_and_time_accessors_round_trip
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::instantiate_reserves_now_and_clones_at_flush
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::hierarchy::hierarchy_parent_children_find_and_is_alive
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::hierarchy::set_parent_defers_until_flush
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::instantiate::instantiate_rejects_dead_prototype_before_reserving_entity
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::instantiate::instantiate_rejects_unclonable_prototype_before_reserving_entity
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::instantiate::instantiate_reserves_now_and_clones_at_flush
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::lifecycle::destroy_delayed_fires_after_delay_and_non_positive_is_immediate
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::lifecycle::destroy_requires_and_uses_callback_deferral
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::lifecycle::set_enabled_toggles_disabled_marker
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::lifecycle::set_script_enabled_outside_a_dispatch_panics - should panic
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::lifecycle::set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::a_declared_resource_read_is_allowed_and_reaches_the_value
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::a_read_declaration_does_not_license_a_resource_write - should panic
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::an_undeclared_resource_read_still_raises_the_designed_violation - should panic
@@ -1828,11 +1851,6 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::canoni
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::resource_seam_is_looked_up_at_most_once_per_type
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::resources_read_and_mutate_through_generics
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::resources::unexposed_resource_is_unreachable_even_when_present
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::seam_is_scanned_at_most_once_per_type
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::set_enabled_toggles_disabled_marker
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::set_parent_defers_until_flush
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::set_script_enabled_outside_a_dispatch_panics - should panic
-breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::set_script_enabled_writes_the_lifecycle_table_at_once_on_the_exclusive_arm
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::violation_diagnostics::declared_instantiate_raises_the_structural_violation_with_guidance
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::violation_diagnostics::undeclared_component_read_names_the_component_and_fix_verbatim
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		ctx::tests::violation_diagnostics::undeclared_component_write_names_the_write_clause_verbatim
@@ -1849,6 +1867,7 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		equivalence::stress::panickin
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		equivalence::stress::stress_many_entities_is_deterministic_and_matches_exclusive
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::a_bad_vec_element_is_reported_against_its_index
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::a_malformed_reference_uuid_is_a_type_mismatch
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::a_reference_tolerates_ascii_padding_only
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::a_u64_beyond_i64_reads_from_its_canonical_decimal_string
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::a_vec_field_carries_its_element_kind_and_the_list_arity
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::an_absent_reference_is_none_not_unset
@@ -1901,6 +1920,7 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_claim_with
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_default_of_the_wrong_kind_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_defaults_key_without_a_declared_field_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_field_missing_from_the_defaults_blob_stays_default_free
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_reference_default_tolerates_ascii_padding_only
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_repeated_claim_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::a_repeated_defaults_key_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::abi_revision_mismatch_is_rejected
@@ -1958,6 +1978,7 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		storage::tests::two_types_get
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::a_panicking_teardown_callback_does_not_poison_the_others_and_state_is_pruned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::delayed_destroy_expiry_fires_teardown
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::destroy_via_script_ctx_flushes_teardown_exactly_once
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::node_destroy_reports_teardown_instantiate_preflight_failure
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::on_disable_fires_only_for_lifecycle_active_instances
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		teardown::tests::on_disable_then_on_destroy_then_column_drop_on_a_live_instance
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		tests::subset_script_receives_only_its_callbacks
@@ -1976,6 +1997,8 @@ breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		manifest_registers_ev
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		masks_match_implemented_callbacks
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		names_are_derived_from_crate_and_ident
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		resource_and_event_access_bakes_layout_claims
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		shadowing::a_script_named_after_a_probe_trait_dispatches
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		shadowing::a_script_named_after_the_probe_carrier_dispatches
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		update_thunk_has_the_expected_side_effect
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		zero_callback_script_is_legal
 breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	doc-tests:acacia_script_rs_derive		
