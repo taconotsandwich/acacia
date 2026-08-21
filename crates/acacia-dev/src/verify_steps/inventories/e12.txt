@@ -167,6 +167,7 @@ build::authoring_registry::tests::validate_enabled_packages_gates_on_owner_avail
 build::cargo_graph::tests::build_only_script_dependency_is_not_a_script_host
 build::cargo_graph::tests::cargo_metadata_detects_a_renamed_target_specific_script_dependency
 build::cargo_graph::tests::direct_dependency_uses_resolved_package_identity_not_dependency_key
+build::cargo_graph::tests::parse_release_graph_handles_cargo_tree_output_and_merges_features
 build::cargo_graph::tests::release_graph_rejects_normal_widening_but_ignores_build_tools
 build::cargo_graph::tests::release_graph_requires_the_platform_backend_for_gpu
 build::cargo_jobs::tests::appends_detected_parallelism_when_jobs_are_not_configured

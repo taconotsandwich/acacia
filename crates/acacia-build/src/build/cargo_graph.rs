@@ -1,13 +1,11 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     ffi::OsString,
     path::Path,
     process::Command,
 };
 
-use cargo_metadata::{
-    DepKindInfo, DependencyKind, Metadata, Node, NodeDep, Package, PackageId, Resolve,
-};
+use cargo_metadata::{DepKindInfo, DependencyKind, Metadata, Node, NodeDep, PackageId, Resolve};
 
 use crate::platform::{GraphicsBackend, TargetPlatform};
 
@@ -42,14 +40,14 @@ pub(super) fn validate_release_host_graph(
 ) -> Result<(), CliError> {
     let mut command = cargo_metadata_command(host_manifest_path, ctx.target);
     let metadata = run_cargo_metadata(&mut command, "generated release host graph")?;
-    let host_id = package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
-    validate_release_graph(&metadata, &host_id, ctx.target)?;
+    package_id(&metadata, host_manifest_path, "acacia-runtime-host")?;
+    let graph = release_graph_from_cargo_tree(host_manifest_path, ctx.target)?;
+    validate_release_graph(&graph, ctx.target)?;
     Ok(())
 }
 
 fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Command {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
-    let mut command = Command::new(cargo);
+    let mut command = cargo_command();
     command
         .arg("metadata")
         .arg("--format-version")
@@ -59,6 +57,45 @@ fn cargo_metadata_command(manifest_path: &Path, target: TargetPlatform) -> Comma
         .arg("--filter-platform")
         .arg(target.rust_target());
     command
+}
+
+fn cargo_command() -> Command {
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
+    Command::new(cargo)
+}
+
+fn release_graph_from_cargo_tree(
+    manifest_path: &Path,
+    target: TargetPlatform,
+) -> Result<ReleaseGraph, CliError> {
+    let description = "generated release host graph";
+    let mut command = cargo_command();
+    command
+        .arg("tree")
+        .arg("--manifest-path")
+        .arg(manifest_path)
+        .arg("--target")
+        .arg(target.rust_target())
+        .arg("--edges")
+        .arg("normal")
+        .arg("--prefix")
+        .arg("none")
+        .arg("--locked")
+        .arg("--format")
+        .arg("{p}\t{f}");
+    let output = command.output().map_err(|error| {
+        CliError::Other(format!(
+            "failed to resolve {description} with cargo tree: {error}"
+        ))
+    })?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "failed to resolve {description} with cargo tree:\n{}",
+            stderr.trim()
+        )));
+    }
+    parse_release_graph(&String::from_utf8_lossy(&output.stdout))
 }
 
 fn run_cargo_metadata(command: &mut Command, description: &str) -> Result<Metadata, CliError> {
@@ -137,25 +174,6 @@ fn has_direct_normal_dependency(
     }))
 }
 
-fn normal_closure(
-    metadata: &Metadata,
-    root_id: &PackageId,
-) -> Result<HashSet<PackageId>, CliError> {
-    let mut closure = HashSet::new();
-    let mut pending = vec![root_id.clone()];
-    while let Some(id) = pending.pop() {
-        if !closure.insert(id.clone()) {
-            continue;
-        }
-        for dependency in &node(metadata, &id)?.deps {
-            if dependency_is_normal(dependency) {
-                pending.push(dependency.pkg.clone());
-            }
-        }
-    }
-    Ok(closure)
-}
-
 fn dependency_is_normal(dependency: &NodeDep) -> bool {
     dependency.dep_kinds.is_empty()
         || dependency
@@ -164,53 +182,79 @@ fn dependency_is_normal(dependency: &NodeDep) -> bool {
             .any(|kind: &DepKindInfo| kind.kind == DependencyKind::Normal)
 }
 
-fn validate_release_graph(
-    metadata: &Metadata,
-    root_id: &PackageId,
-    target: TargetPlatform,
-) -> Result<(), CliError> {
-    let closure = normal_closure(metadata, root_id)?;
-    let packages = metadata
-        .packages
-        .iter()
-        .map(|package| (package.id.clone(), package))
-        .collect::<HashMap<PackageId, &Package>>();
-    let nodes = resolve(metadata)?
-        .nodes
-        .iter()
-        .map(|node| (node.id.clone(), node))
-        .collect::<HashMap<_, _>>();
+#[derive(Debug, Default, Eq, PartialEq)]
+struct ReleaseGraph {
+    packages: BTreeMap<String, BTreeSet<String>>,
+}
 
-    let mut names = HashSet::new();
-    for id in &closure {
-        let package = packages.get(id).ok_or_else(|| {
-            CliError::Other(format!("cargo metadata has no package record for '{id}'"))
-        })?;
-        let node = nodes.get(id).ok_or_else(|| {
-            CliError::Other(format!("cargo metadata has no resolve node for '{id}'"))
-        })?;
-        names.insert(package.name.as_ref());
-
-        if let Some(reason) = forbidden_release_package(package.name.as_ref()) {
-            return release_graph_error(&format!("{reason} package '{}'", package.name));
+fn parse_release_graph(output: &str) -> Result<ReleaseGraph, CliError> {
+    let mut graph = ReleaseGraph::default();
+    for (index, raw_line) in output.lines().enumerate() {
+        if raw_line.trim().is_empty() {
+            continue;
         }
-        for feature in &node.features {
-            let feature = feature.as_ref();
+        let line = raw_line.strip_suffix(" (*)").unwrap_or(raw_line);
+        let (package_spec, feature_list) = line.split_once('\t').ok_or_else(|| {
+            CliError::Other(format!(
+                "cargo tree returned malformed generated release host graph line {}",
+                index + 1
+            ))
+        })?;
+        let mut spec_parts = package_spec.split_whitespace();
+        let package_name = spec_parts.next().ok_or_else(|| {
+            CliError::Other(format!(
+                "cargo tree returned malformed generated release host graph line {}",
+                index + 1
+            ))
+        })?;
+        let version = spec_parts.next().ok_or_else(|| {
+            CliError::Other(format!(
+                "cargo tree returned malformed generated release host graph line {}",
+                index + 1
+            ))
+        })?;
+        if version.strip_prefix('v').is_none_or(str::is_empty) {
+            return Err(CliError::Other(format!(
+                "cargo tree returned malformed generated release host graph line {}",
+                index + 1
+            )));
+        }
+
+        graph
+            .packages
+            .entry(package_name.to_string())
+            .or_default()
+            .extend(
+                feature_list
+                    .split(',')
+                    .filter(|feature| !feature.is_empty())
+                    .map(str::to_string),
+            );
+    }
+    Ok(graph)
+}
+
+fn validate_release_graph(graph: &ReleaseGraph, target: TargetPlatform) -> Result<(), CliError> {
+    for (package_name, features) in &graph.packages {
+        if let Some(reason) = forbidden_release_package(package_name) {
+            return release_graph_error(&format!("{reason} package '{package_name}'"));
+        }
+        for feature in features {
             let forbidden = feature == "authoring"
                 || feature == "hot-reload"
                 || feature.starts_with("editor-")
-                || (package.name == "acacia-dylib" && feature == "loader")
-                || (matches!(package.name.as_ref(), "acacia-app" | "acacia-runtime")
+                || (package_name == "acacia-dylib" && feature == "loader")
+                || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib");
             if forbidden {
-                return release_graph_error(&format!("feature '{}::{}'", package.name, feature));
+                return release_graph_error(&format!("feature '{package_name}::{feature}'"));
             }
         }
     }
 
-    let has_gpu = names.contains("acacia-gpu");
-    let has_metal = names.contains("acacia-rhi-metal");
-    let has_wgpu = names.contains("acacia-rhi-wgpu");
+    let has_gpu = graph.packages.contains_key("acacia-gpu");
+    let has_metal = graph.packages.contains_key("acacia-rhi-metal");
+    let has_wgpu = graph.packages.contains_key("acacia-rhi-wgpu");
     let metal_target = target.graphics_backend() == GraphicsBackend::Metal;
     if metal_target && has_wgpu {
         return release_graph_error("non-Metal GPU backend 'acacia-rhi-wgpu'");
@@ -382,56 +426,70 @@ script-api = { package = \"acacia-script-rs\", path = \"../scripts\" }
     }
 
     #[test]
-    fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
-        let valid = metadata(
-            &[
-                ("host", "acacia-runtime-host"),
-                ("gpu", "acacia-gpu"),
-                ("metal", "acacia-rhi-metal"),
-                ("tool", "acacia-editor-cli"),
-            ],
-            &[
-                ("host", &[("gpu", ""), ("tool", "build")], &[]),
-                ("gpu", &[("metal", "")], &[]),
-                ("metal", &[], &[]),
-                ("tool", &[], &["authoring"]),
-            ],
-        );
-        let host_id = id("host");
-        validate_release_graph(&valid, &host_id, TargetPlatform::MacOS).unwrap();
+    fn parse_release_graph_handles_cargo_tree_output_and_merges_features() {
+        let graph = parse_release_graph(
+            "\
+acacia-runtime-host v0.0.0 (/tmp/runtime-host)\t
+acacia-app v0.1.0 (/tmp/acacia-app)\tnative-plugin-dylib,window
+serde_derive v1.0.219 (proc-macro)\tdefault (*)
+libloading v0.8.8\t
+acacia-app v0.1.0 (/tmp/acacia-app)\tauthoring (*)
+",
+        )
+        .unwrap();
 
-        let widened = metadata(
-            &[
-                ("host", "acacia-runtime-host"),
-                ("app", "acacia-app"),
-                ("loader", "libloading"),
-            ],
-            &[
-                ("host", &[("app", "")], &[]),
-                ("app", &[("loader", "")], &["native-plugin-dylib"]),
-                ("loader", &[], &[]),
-            ],
+        assert_eq!(
+            graph.packages["acacia-app"],
+            BTreeSet::from([
+                "authoring".to_string(),
+                "native-plugin-dylib".to_string(),
+                "window".to_string(),
+            ])
         );
-        assert!(validate_release_graph(&widened, &host_id, TargetPlatform::MacOS).is_err());
+        assert!(graph.packages["acacia-runtime-host"].is_empty());
+        assert_eq!(
+            graph.packages["serde_derive"],
+            BTreeSet::from(["default".to_string()])
+        );
+        assert!(graph.packages["libloading"].is_empty());
+    }
+
+    #[test]
+    fn release_graph_rejects_normal_widening_but_ignores_build_tools() {
+        // Build dependencies are absent by construction because cargo tree uses --edges normal.
+        let valid = ReleaseGraph {
+            packages: BTreeMap::from([
+                ("acacia-gpu".to_string(), BTreeSet::new()),
+                ("acacia-rhi-metal".to_string(), BTreeSet::new()),
+                ("acacia-runtime-host".to_string(), BTreeSet::new()),
+            ]),
+        };
+        validate_release_graph(&valid, TargetPlatform::MacOS).unwrap();
+
+        let widened = ReleaseGraph {
+            packages: BTreeMap::from([
+                (
+                    "acacia-app".to_string(),
+                    BTreeSet::from(["native-plugin-dylib".to_string()]),
+                ),
+                ("acacia-runtime-host".to_string(), BTreeSet::new()),
+                ("libloading".to_string(), BTreeSet::new()),
+            ]),
+        };
+        assert!(validate_release_graph(&widened, TargetPlatform::MacOS).is_err());
     }
 
     #[test]
     fn release_graph_requires_the_platform_backend_for_gpu() {
-        let graph = metadata(
-            &[
-                ("host", "acacia-runtime-host"),
-                ("gpu", "acacia-gpu"),
-                ("wgpu", "acacia-rhi-wgpu"),
-            ],
-            &[
-                ("host", &[("gpu", "")], &[]),
-                ("gpu", &[("wgpu", "")], &[]),
-                ("wgpu", &[], &[]),
-            ],
-        );
-        let host_id = id("host");
-        assert!(validate_release_graph(&graph, &host_id, TargetPlatform::MacOS).is_err());
-        validate_release_graph(&graph, &host_id, TargetPlatform::Linux).unwrap();
-        validate_release_graph(&graph, &host_id, TargetPlatform::Ios).unwrap();
+        let graph = ReleaseGraph {
+            packages: BTreeMap::from([
+                ("acacia-gpu".to_string(), BTreeSet::new()),
+                ("acacia-rhi-wgpu".to_string(), BTreeSet::new()),
+                ("acacia-runtime-host".to_string(), BTreeSet::new()),
+            ]),
+        };
+        assert!(validate_release_graph(&graph, TargetPlatform::MacOS).is_err());
+        validate_release_graph(&graph, TargetPlatform::Linux).unwrap();
+        validate_release_graph(&graph, TargetPlatform::Ios).unwrap();
     }
 }
