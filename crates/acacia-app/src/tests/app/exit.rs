@@ -1,4 +1,7 @@
-use std::sync::{Arc, Barrier};
+#[cfg(feature = "std")]
+use alloc::{sync::Arc, vec::Vec};
+#[cfg(feature = "std")]
+use std::sync::Barrier;
 
 use super::super::AppExit;
 
@@ -18,6 +21,7 @@ fn app_exit_preserves_the_first_requested_code() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn concurrent_exit_requests_are_published_before_return() {
     const REQUESTS: i32 = 16;
 

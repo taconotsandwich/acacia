@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(feature = "std")]
 use crate::{load_all_settings, App};
+#[cfg(feature = "std")]
 use tempfile::tempdir;
 
 #[test]
@@ -60,6 +62,7 @@ fn collision_matrices_reject_invalid_lengths_types_and_ranges() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn loading_layer_settings_applies_runtime_layer_names() {
     let dir = tempdir().unwrap();
     let settings_dir = crate::SettingsScope::Project.directory(dir.path());
@@ -90,8 +93,8 @@ fn storage_and_serialized_fields_match_selected_dimensions() {
         usize::from(cfg!(feature = "dimension-2d")) + usize::from(cfg!(feature = "dimension-3d"));
 
     assert_eq!(
-        std::mem::size_of::<LayerSettings>(),
-        std::mem::size_of::<String>() + selected_matrix_count * std::mem::size_of::<[u32; 32]>()
+        core::mem::size_of::<LayerSettings>(),
+        core::mem::size_of::<String>() + selected_matrix_count * core::mem::size_of::<[u32; 32]>()
     );
     assert_eq!(
         table.contains_key("collision_matrix_2d"),
@@ -104,8 +107,8 @@ fn storage_and_serialized_fields_match_selected_dimensions() {
 
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     assert_eq!(
-        std::mem::size_of::<CollisionMatrices>(),
-        selected_matrix_count * std::mem::size_of::<[u32; 32]>()
+        core::mem::size_of::<CollisionMatrices>(),
+        selected_matrix_count * core::mem::size_of::<[u32; 32]>()
     );
 }
 
@@ -177,7 +180,7 @@ fn prepared_apply_publishes_collision_matrices_bridge() {
     assert_eq!(bridge.matrix_2d[0], u32::MAX);
 }
 
-#[cfg(feature = "dimension-3d")]
+#[cfg(all(feature = "std", feature = "dimension-3d"))]
 #[test]
 fn loading_layer_settings_publishes_authored_matrices() {
     let dir = tempdir().unwrap();

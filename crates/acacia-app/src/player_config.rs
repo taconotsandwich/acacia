@@ -1,3 +1,7 @@
+use alloc::string::ToString;
+#[cfg(any(feature = "authoring", test))]
+use alloc::vec;
+
 #[cfg(any(feature = "authoring", test))]
 use acacia_binary::to_value;
 use acacia_binary::{from_value, Table, Value};

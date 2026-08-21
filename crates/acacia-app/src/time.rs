@@ -1,27 +1,30 @@
+use core::time::Duration;
+
 use acacia_ecs::Resource;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
 #[derive(Clone, Copy)]
 struct ClockInstant(f64);
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 type ClockInstant = std::time::Instant;
 
+#[cfg(feature = "std")]
 fn clock_now() -> ClockInstant {
     ClockInstant::now()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
     now.duration_since(earlier).as_secs_f64()
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
 fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
     (now.0 - earlier.0).max(0.0)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(feature = "std", target_arch = "wasm32"))]
 impl ClockInstant {
     fn now() -> Self {
         let window = web_sys::window().expect("browser window is unavailable for Acacia time");
@@ -32,43 +35,71 @@ impl ClockInstant {
     }
 }
 
+#[cfg(feature = "std")]
+struct Clock {
+    first: ClockInstant,
+    last: ClockInstant,
+}
+
+#[cfg(feature = "std")]
+impl Clock {
+    fn start() -> Self {
+        let now = clock_now();
+        Self {
+            first: now,
+            last: now,
+        }
+    }
+
+    fn touch(&mut self) {
+        self.last = clock_now();
+    }
+
+    fn update_now(&mut self) -> (f32, f64) {
+        let now = clock_now();
+        let delta_secs = seconds_since(now, self.last) as f32;
+        let total_secs = seconds_since(now, self.first);
+        self.last = now;
+        (delta_secs, total_secs)
+    }
+}
+
+#[cfg(not(feature = "std"))]
+struct Clock;
+
+#[cfg(not(feature = "std"))]
+impl Clock {
+    fn start() -> Self {
+        Self
+    }
+
+    fn touch(&mut self) {}
+}
+
 pub struct Time {
     delta_secs: f32,
     total_secs: f64,
     frame_count: u64,
-    first_instant: ClockInstant,
-    last_instant: ClockInstant,
+    clock: Clock,
     updated_before_schedule: bool,
 }
 
 impl Time {
     pub fn new() -> Self {
-        let now = clock_now();
         Self {
             delta_secs: 0.0,
             total_secs: 0.0,
             frame_count: 0,
-            first_instant: now,
-            last_instant: now,
+            clock: Clock::start(),
             updated_before_schedule: false,
         }
     }
 
-    pub fn update(&mut self) {
-        self.update_now();
-        self.updated_before_schedule = false;
-    }
-
-    pub fn update_before_schedule(&mut self) {
-        self.update_now();
-        self.updated_before_schedule = true;
-    }
-
-    pub fn advance_before_schedule(&mut self, delta: std::time::Duration) {
+    pub fn advance_before_schedule(&mut self, delta: Duration) {
         self.delta_secs = delta.as_secs_f32();
         self.total_secs += delta.as_secs_f64();
         self.frame_count += 1;
-        self.last_instant = clock_now();
+        self.clock.touch();
         self.updated_before_schedule = true;
     }
 
@@ -76,25 +107,8 @@ impl Time {
         self.delta_secs = delta_secs;
         self.total_secs += f64::from(delta_secs);
         self.frame_count += 1;
-        self.last_instant = clock_now();
+        self.clock.touch();
         self.updated_before_schedule = true;
-    }
-
-    pub fn update_for_schedule(&mut self) {
-        if self.updated_before_schedule {
-            self.updated_before_schedule = false;
-            return;
-        }
-
-        self.update_now();
-    }
-
-    fn update_now(&mut self) {
-        let now = clock_now();
-        self.delta_secs = seconds_since(now, self.last_instant) as f32;
-        self.total_secs = seconds_since(now, self.first_instant);
-        self.frame_count += 1;
-        self.last_instant = now;
     }
 
     pub fn delta_secs(&self) -> f32 {
@@ -107,6 +121,53 @@ impl Time {
 
     pub fn frame_count(&self) -> u64 {
         self.frame_count
+    }
+}
+
+#[cfg(feature = "std")]
+impl Time {
+    pub fn update(&mut self) {
+        self.update_now();
+        self.updated_before_schedule = false;
+    }
+
+    pub fn update_before_schedule(&mut self) {
+        self.update_now();
+        self.updated_before_schedule = true;
+    }
+
+    /// Update time before a schedule runs.
+    ///
+    /// Without the `std` feature time only advances through
+    /// `advance_before_schedule`/`advance_seconds_before_schedule`.
+    pub fn update_for_schedule(&mut self) {
+        if self.updated_before_schedule {
+            self.updated_before_schedule = false;
+            return;
+        }
+
+        self.update_now();
+    }
+
+    fn update_now(&mut self) {
+        (self.delta_secs, self.total_secs) = self.clock.update_now();
+        self.frame_count += 1;
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl Time {
+    /// Update time before a schedule runs.
+    ///
+    /// Without the `std` feature time only advances through
+    /// `advance_before_schedule`/`advance_seconds_before_schedule`.
+    pub fn update_for_schedule(&mut self) {
+        if self.updated_before_schedule {
+            self.updated_before_schedule = false;
+            return;
+        }
+
+        self.delta_secs = 0.0;
     }
 }
 

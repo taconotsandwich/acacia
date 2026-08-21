@@ -108,7 +108,7 @@ impl App {
     /// This is useful for building a play-mode schedule from gameplay plugins
     /// without constructing a new world.
     pub fn build_schedule(world: &mut World, setup: impl FnOnce(&mut App)) -> Schedule {
-        let taken = std::mem::replace(world, World::new());
+        let taken = core::mem::replace(world, World::new());
         let mut app = App {
             world: taken,
             schedule: Schedule::new(),

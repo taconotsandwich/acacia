@@ -5,26 +5,36 @@ edition = "2021"
 publish = false
 
 [features]
-authoring = ["dep:toml", "acacia-binary/authoring"]
-console = ["dep:acacia-console"]
+default = ["std"]
+std = [
+    "acacia-binary/std",
+    "acacia-core/std",
+    "acacia-ecs/std",
+    "serde/std",
+    "thiserror/std",
+    "tracing/std",
+]
+authoring = ["std", "dep:toml", "acacia-binary/authoring"]
+console = ["std", "dep:acacia-console"]
 dimension-2d = ["acacia-ecs/dimension-2d"]
 dimension-3d = ["acacia-ecs/dimension-3d"]
-native-plugin-dylib = ["dep:acacia-dylib", "acacia-dylib/loader"]
+native-plugin-dylib = ["std", "dep:acacia-dylib", "acacia-dylib/loader"]
 native-plugin-embedded = []
 hot-reload = ["native-plugin-dylib", "acacia-dylib/hot-reload"]
-profiler = ["dep:acacia-profiler", "acacia-ecs/profiler"]
+profiler = ["std", "dep:acacia-profiler", "acacia-ecs/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler?/profiler-gpu"]
 profiler-detailed = ["profiler", "acacia-profiler?/profiler-detailed"]
 
 [dependencies]
-acacia-binary = { path = "../acacia-binary" }
-acacia-ecs = { path = "../acacia-ecs" }
+acacia-binary = { path = "../acacia-binary", default-features = false }
+acacia-core = { path = "../acacia-core", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
-serde.workspace = true
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
-thiserror.workspace = true
-tracing.workspace = true
+thiserror = { version = "=2.0.19", default-features = false }
+tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"], optional = true }

@@ -1,3 +1,11 @@
+use alloc::{
+    boxed::Box,
+    string::{String, ToString},
+    vec::Vec,
+};
+use core::{any::Any, fmt};
+
+use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
 use acacia_ecs::{Resource, World};
 
 use super::App;
@@ -51,9 +59,7 @@ impl App {
             .remove_resource::<ShutdownHooks>()
             .map_or_else(Vec::new, |hooks| hooks.0);
         for record in hooks.into_iter().rev() {
-            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                (record.hook)(&mut self.world)
-            })) {
+            match catch_unwind(AssertUnwindSafe(|| (record.hook)(&mut self.world))) {
                 Ok(Ok(())) => {}
                 Ok(Err(message)) => failures.push(ShutdownHookFailure {
                     name: record.name,
@@ -97,8 +103,8 @@ impl ShutdownFailure {
     }
 }
 
-impl std::fmt::Display for ShutdownFailure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ShutdownFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} shutdown hook(s) failed", self.failures.len())?;
         for failure in &self.failures {
             write!(f, "; {failure}")?;
@@ -107,7 +113,7 @@ impl std::fmt::Display for ShutdownFailure {
     }
 }
 
-impl std::error::Error for ShutdownFailure {}
+impl core::error::Error for ShutdownFailure {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShutdownHookFailure {
@@ -130,8 +136,8 @@ impl ShutdownHookFailure {
     }
 }
 
-impl std::fmt::Display for ShutdownHookFailure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for ShutdownHookFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             ShutdownHookFailureKind::Error => {
                 write!(f, "`{}` returned an error: {}", self.name, self.message)
@@ -143,7 +149,7 @@ impl std::fmt::Display for ShutdownHookFailure {
     }
 }
 
-impl std::error::Error for ShutdownHookFailure {}
+impl core::error::Error for ShutdownHookFailure {}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShutdownHookFailureKind {
@@ -151,7 +157,7 @@ pub enum ShutdownHookFailureKind {
     Panic,
 }
 
-fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+fn panic_message(payload: Box<dyn Any + Send>) -> String {
     if let Some(message) = payload.downcast_ref::<&'static str>() {
         (*message).to_string()
     } else if let Some(message) = payload.downcast_ref::<String>() {

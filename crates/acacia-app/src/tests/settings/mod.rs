@@ -1,3 +1,5 @@
+use alloc::string::ToString;
+
 use super::*;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -222,12 +224,14 @@ fn settings_asset_id_format() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_missing_dir() {
     let dir = tempfile::tempdir().unwrap();
     assert!(scan_settings_dir(dir.path()).unwrap().is_empty());
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_does_not_read_legacy_directory() {
     let dir = tempfile::tempdir().unwrap();
     let legacy = dir.path().join("ProjectSettings");
@@ -242,6 +246,7 @@ fn scan_settings_dir_does_not_read_legacy_directory() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_finds_files() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -266,6 +271,7 @@ fn scan_settings_dir_finds_files() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -289,6 +295,7 @@ fn scan_settings_dir_rejects_invalid_binary_without_partial_results() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_rejects_empty_setting_stems() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -305,6 +312,7 @@ fn scan_settings_dir_rejects_empty_setting_stems() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_keeps_a_stem_of_non_ascii_whitespace() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -322,7 +330,7 @@ fn scan_settings_dir_keeps_a_stem_of_non_ascii_whitespace() {
     assert_eq!(result[0].key, "\u{a0}");
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(feature = "std", unix, not(target_os = "macos")))]
 #[test]
 fn scan_settings_dir_rejects_non_utf8_setting_stems() {
     use std::ffi::OsString;
@@ -342,6 +350,7 @@ fn scan_settings_dir_rejects_non_utf8_setting_stems() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn load_all_settings_reports_invalid_binary() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -370,6 +379,7 @@ fn load_all_settings_rejects_data_without_a_registry() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn load_all_settings_reports_provider_errors() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -456,6 +466,7 @@ fn settings_batch_treats_a_non_ascii_space_key_as_unregistered() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn scan_settings_dir_excludes_user_scope() {
     let dir = tempfile::tempdir().unwrap();
     let user_dir = SettingsScope::User.directory(dir.path());
@@ -480,6 +491,7 @@ fn scan_settings_dir_excludes_user_scope() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn load_all_settings_applies_matching_files() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -524,6 +536,7 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn load_all_settings_keeps_defaults_when_no_file() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());
@@ -543,6 +556,7 @@ fn load_all_settings_keeps_defaults_when_no_file() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn load_all_settings_rejects_unknown_files() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());

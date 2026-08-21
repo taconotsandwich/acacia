@@ -42,6 +42,7 @@ fn add_system_and_update() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn update_guarded_catches_panic_without_aborting() {
     fn boom(_c: ResMut<Counter>) {
         panic!("kaboom in a system");
@@ -63,6 +64,7 @@ fn update_guarded_catches_panic_without_aborting() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn update_guarded_returns_ok_for_clean_tick() {
     fn increment(mut c: ResMut<Counter>) {
         c.value += 1;
@@ -209,10 +211,10 @@ mod plugin_notifier {
         path_ptr: *const u8,
         path_len: i32,
     ) {
-        let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+        let name = core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
             .unwrap()
             .to_string();
-        let path = std::str::from_utf8(std::slice::from_raw_parts(path_ptr, path_len as usize))
+        let path = core::str::from_utf8(core::slice::from_raw_parts(path_ptr, path_len as usize))
             .unwrap()
             .to_string();
         REGISTER_LOG.lock().unwrap().push((name, path));
@@ -220,7 +222,7 @@ mod plugin_notifier {
 
     // SAFETY: see `mock_register`.
     unsafe extern "C" fn mock_unregister(name_ptr: *const u8, name_len: i32) {
-        let name = std::str::from_utf8(std::slice::from_raw_parts(name_ptr, name_len as usize))
+        let name = core::str::from_utf8(core::slice::from_raw_parts(name_ptr, name_len as usize))
             .unwrap()
             .to_string();
         UNREGISTER_LOG.lock().unwrap().push(name);

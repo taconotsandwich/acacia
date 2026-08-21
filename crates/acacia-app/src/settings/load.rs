@@ -1,8 +1,16 @@
+use alloc::{
+    format,
+    string::{String, ToString},
+    vec::Vec,
+};
+#[cfg(feature = "std")]
 use std::path::Path;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use super::files::scan_authored_settings_dir_report;
-use super::files::{scan_settings_dir_report, SettingsScope};
+#[cfg(feature = "std")]
+use super::files::scan_settings_dir_report;
+use super::files::SettingsScope;
 use super::SettingsRegistry;
 use acacia_binary::Table;
 
@@ -24,6 +32,7 @@ impl SettingsLoadReport {
         self.errors.join("; ")
     }
 
+    #[cfg(feature = "std")]
     fn extend(&mut self, other: Self) {
         self.errors.extend(other.errors);
     }
@@ -37,13 +46,14 @@ impl SettingsLoadReport {
 
 /// Load all settings files from a project directory and apply them to the world
 /// using the registered settings providers.
+#[cfg(feature = "std")]
 pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
     let scan = scan_settings_dir_report(project_path);
     load_scanned_settings(world, scan)
 }
 
 /// Load authored project settings for editor play and inspection.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_all_authored_settings(
     world: &mut acacia_ecs::World,
     project_path: &Path,
@@ -52,6 +62,7 @@ pub fn load_all_authored_settings(
     load_scanned_settings(world, scan)
 }
 
+#[cfg(feature = "std")]
 fn load_scanned_settings(
     world: &mut acacia_ecs::World,
     scan: super::files::SettingsScan,

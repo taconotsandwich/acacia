@@ -1,5 +1,15 @@
 use super::App;
 
+#[cfg(feature = "std")]
+use alloc::{
+    boxed::Box,
+    string::{String, ToString},
+};
+#[cfg(feature = "std")]
+use core::any::Any;
+#[cfg(feature = "std")]
+use core::panic::AssertUnwindSafe;
+
 impl App {
     /// Run one frame: initialize (if needed) + execute schedule.
     pub fn update(&mut self) {
@@ -15,12 +25,11 @@ impl App {
     /// session; viewport: skip the frame) rather than assume a clean state.
     /// The scripting layer's `DeferredDispatchGuard` already drains its command
     /// queues during the unwind, so the deferred-command state stays consistent.
+    #[cfg(feature = "std")]
     pub fn update_guarded(&mut self) -> Result<(), TickPanic> {
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.update())).map_err(
-            |payload| TickPanic {
-                message: panic_message(payload),
-            },
-        )
+        std::panic::catch_unwind(AssertUnwindSafe(|| self.update())).map_err(|payload| TickPanic {
+            message: panic_message(payload),
+        })
     }
 
     /// Initialize the schedule and run exactly one frame.
@@ -35,6 +44,7 @@ impl App {
 
 /// Error returned by [`App::update_guarded`] when a system panicked during the
 /// tick. Carries the panic payload's message for logging.
+#[cfg(feature = "std")]
 #[derive(Debug, Clone, thiserror::Error)]
 #[error("engine tick panicked: {message}")]
 pub struct TickPanic {
@@ -44,7 +54,8 @@ pub struct TickPanic {
 /// Best-effort extraction of a human-readable message from a panic payload.
 /// Rust's `panic!`/`unwrap`/`expect` produce `&'static str` or `String`
 /// payloads; anything else falls back to a fixed label.
-fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+#[cfg(feature = "std")]
+fn panic_message(payload: Box<dyn Any + Send>) -> String {
     if let Some(s) = payload.downcast_ref::<&'static str>() {
         (*s).to_string()
     } else if let Some(s) = payload.downcast_ref::<String>() {

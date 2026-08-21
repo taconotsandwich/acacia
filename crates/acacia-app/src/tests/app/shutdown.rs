@@ -1,8 +1,11 @@
-use std::sync::{Arc, Mutex};
+use alloc::{string::ToString, sync::Arc, vec, vec::Vec};
+use std::sync::Mutex;
 
 use acacia_ecs::World;
 
-use super::super::{App, ShutdownHookFailureKind};
+use super::super::App;
+#[cfg(feature = "std")]
+use super::super::ShutdownHookFailureKind;
 
 #[test]
 fn shutdown_runs_hooks_once_in_reverse_registration_order() {
@@ -26,6 +29,7 @@ fn shutdown_runs_hooks_once_in_reverse_registration_order() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn shutdown_aggregates_errors_and_panics_while_running_every_hook() {
     let calls = Arc::new(Mutex::new(Vec::new()));
     let success_calls = Arc::clone(&calls);

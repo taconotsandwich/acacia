@@ -18,12 +18,13 @@ fn default_plugins_share_the_canonical_fixed_simulation_clock() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn default_plugins_feed_host_time_into_the_fixed_accumulator() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.world
         .resource_mut::<Time>()
-        .advance_before_schedule(std::time::Duration::from_millis(25));
+        .advance_before_schedule(core::time::Duration::from_millis(25));
 
     app.update_guarded().unwrap();
 
@@ -50,6 +51,7 @@ fn server_plugins_share_the_canonical_fixed_simulation_clock() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn minimal_plugins_load_player_settings_from_disk() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Player.directory(dir.path());
@@ -76,6 +78,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn player_settings_are_not_loaded_from_project_scope() {
     let dir = tempfile::tempdir().unwrap();
     let settings_dir = SettingsScope::Project.directory(dir.path());

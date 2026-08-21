@@ -401,7 +401,7 @@ acacia-animation2d = [
 
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
-acacia-app = { path = "../acacia-app", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }

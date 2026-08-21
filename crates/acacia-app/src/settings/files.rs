@@ -1,24 +1,32 @@
+use alloc::string::{String, ToString};
+#[cfg(feature = "std")]
+use alloc::{format, vec::Vec};
+#[cfg(feature = "std")]
 use std::path::{Path, PathBuf};
 
 use acacia_binary::{Table, Value};
 
+#[cfg(feature = "std")]
 pub(super) struct SettingsScan {
     pub files: Vec<SettingsFile>,
     pub errors: Vec<String>,
 }
 
+#[cfg(feature = "std")]
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 #[error("{}", .errors.join("; "))]
 pub struct SettingsScanError {
     errors: Vec<String>,
 }
 
+#[cfg(feature = "std")]
 impl SettingsScanError {
     pub fn errors(&self) -> &[String] {
         &self.errors
     }
 }
 
+#[cfg(feature = "std")]
 impl SettingsScan {
     fn into_result(self) -> Result<Vec<SettingsFile>, SettingsScanError> {
         if self.errors.is_empty() {
@@ -49,7 +57,10 @@ impl SettingsScope {
             Self::Player => "player",
         }
     }
+}
 
+#[cfg(feature = "std")]
+impl SettingsScope {
     pub fn directory(self, project_path: &Path) -> PathBuf {
         project_path.join("settings").join(self.directory_name())
     }
@@ -62,6 +73,7 @@ impl SettingsScope {
 
 /// A loaded `.acaciadata` file from a project-owned settings scope.
 #[derive(Debug)]
+#[cfg(feature = "std")]
 pub struct SettingsFile {
     pub scope: SettingsScope,
     pub key: String,
@@ -81,33 +93,36 @@ pub fn decode_settings_table(bytes: &[u8]) -> Result<Table, String> {
 /// Decode a project source settings file for editor authoring.
 #[cfg(any(feature = "authoring", test))]
 pub fn decode_authored_settings_table(bytes: &[u8]) -> Result<Table, String> {
-    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    let text = core::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     toml::from_str(text).map_err(|error| error.to_string())
 }
 
 /// Scan runtime-authoritative project and player settings directories.
 /// Missing directories are not errors. User scope is editor-only.
+#[cfg(feature = "std")]
 pub fn scan_settings_dir(project_path: &Path) -> Result<Vec<SettingsFile>, SettingsScanError> {
     scan_settings_dir_report(project_path).into_result()
 }
 
+#[cfg(feature = "std")]
 pub(super) fn scan_settings_dir_report(project_path: &Path) -> SettingsScan {
     scan_settings_dir_with(project_path, decode_settings_table)
 }
 
 /// Scan authored project settings for editor play and inspection.
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn scan_authored_settings_dir(
     project_path: &Path,
 ) -> Result<Vec<SettingsFile>, SettingsScanError> {
     scan_authored_settings_dir_report(project_path).into_result()
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub(super) fn scan_authored_settings_dir_report(project_path: &Path) -> SettingsScan {
     scan_settings_dir_with(project_path, decode_authored_settings_table)
 }
 
+#[cfg(feature = "std")]
 fn scan_settings_dir_with(
     project_path: &Path,
     decode: fn(&[u8]) -> Result<Table, String>,

@@ -16,7 +16,7 @@ harness = false
 test = false
 
 [dependencies]
-acacia-app = { path = "../acacia-app", default-features = false }
+acacia-app = { path = "../acacia-app", default-features = false, features = ["std"] }
 acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }

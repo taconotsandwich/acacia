@@ -1,3 +1,15 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
 pub mod app;
 #[cfg(feature = "console")]
 pub mod console_plugin;
@@ -5,15 +17,16 @@ pub mod layer_settings;
 pub mod player_config;
 pub mod plugin;
 #[cfg(feature = "profiler")]
+#[allow(clippy::std_instead_of_core)]
 pub mod profiler_plugin;
 pub mod settings;
 pub mod time;
 
 use acacia_ecs::{FixedTimestep, Phase, Res, ResMut};
 
-pub use app::{
-    App, AppExit, ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind, TickPanic,
-};
+#[cfg(feature = "std")]
+pub use app::TickPanic;
+pub use app::{App, AppExit, ShutdownFailure, ShutdownHookFailure, ShutdownHookFailureKind};
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;
@@ -28,15 +41,17 @@ pub use profiler_plugin::PendingGpuPassTimings;
 pub use profiler_plugin::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 #[cfg(any(feature = "authoring", test))]
 pub use settings::{
-    decode_authored_settings_table, load_all_authored_settings, scan_authored_settings_dir,
-    AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema,
-    SettingsSection,
+    decode_authored_settings_table, AuthoringSettingsProvider, SettingsFieldDef, SettingsFieldType,
+    SettingsRange, SettingsSchema, SettingsSection,
 };
 pub use settings::{
-    decode_settings_table, load_all_settings, load_scoped_settings_tables, scan_settings_dir,
-    settings_asset_id, PreparedSettingsApply, SettingsError, SettingsLoadReport, SettingsProvider,
-    SettingsRegistry, SettingsScanError, SettingsScope,
+    decode_settings_table, load_scoped_settings_tables, settings_asset_id, PreparedSettingsApply,
+    SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry, SettingsScope,
 };
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use settings::{load_all_authored_settings, scan_authored_settings_dir};
+#[cfg(feature = "std")]
+pub use settings::{load_all_settings, scan_settings_dir, SettingsScanError};
 pub use time::Time;
 
 fn update_time_system(mut time: ResMut<Time>) {
