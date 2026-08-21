@@ -313,6 +313,11 @@ fn every_gpu_step_is_required_parallel_uncached_and_target_bound() {
             step.id.as_str()
         );
         assert!(
+            step.scheduling_resources().contains(&StepResource::Gpu),
+            "{} can run beside another step on the same adapter",
+            step.id.as_str()
+        );
+        assert!(
             step.no_cache,
             "{} must not cache GPU evidence",
             step.id.as_str()

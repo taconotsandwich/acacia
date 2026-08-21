@@ -113,7 +113,11 @@ fn scheduling_resources_include_implicit_and_explicit_exclusions() {
         .using_exclusive_resource(StepResource::CoreClr);
     assert_eq!(
         gpu_device.scheduling_resources(),
-        vec![StepResource::CoreClr, StepResource::TargetDevice,]
+        vec![
+            StepResource::CoreClr,
+            StepResource::Gpu,
+            StepResource::TargetDevice,
+        ]
     );
 
     let ui = Step {

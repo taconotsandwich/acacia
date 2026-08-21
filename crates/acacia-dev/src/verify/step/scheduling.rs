@@ -6,6 +6,7 @@ use super::{Step, StepKind};
 pub(crate) enum StepResource {
     CoreClr,
     DotnetOutput,
+    Gpu,
     RuntimeWasm,
     TargetDevice,
     UiSession,
@@ -16,6 +17,7 @@ impl StepResource {
         match self {
             Self::CoreClr => "coreclr",
             Self::DotnetOutput => "dotnet-output",
+            Self::Gpu => "gpu",
             Self::RuntimeWasm => "runtime-wasm",
             Self::TargetDevice => "target-device",
             Self::UiSession => "ui-session",
@@ -45,6 +47,20 @@ impl Step {
         }
         if matches!(self.kind, StepKind::UiSessionRequired(_)) {
             resources.insert(StepResource::UiSession);
+        }
+        // A host has one adapter, so two GPU steps running at once contend for
+        // it: they oversubscribe the rasterizer on a software adapter and can
+        // wedge each other on a hardware one. Step configuration already
+        // requires every gpu-adapter step to set this, so deriving the
+        // exclusion here covers the whole catalog and cannot be forgotten by a
+        // step added later. Steps still run their own tests in parallel; only
+        // the overlap between steps is removed.
+        if self
+            .env
+            .iter()
+            .any(|(key, value)| *key == "ACACIA_REQUIRE_GPU" && *value == "1")
+        {
+            resources.insert(StepResource::Gpu);
         }
         if self
             .env
