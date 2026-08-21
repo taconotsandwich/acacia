@@ -182,6 +182,7 @@ mod fence_tests;
 #[path = "../tests/project_import_store/garbage_collection_tests/mod.rs"]
 mod garbage_collection_tests;
 #[cfg(test)]
+#[path = "../tests/project_import_store/integrity_tests/mod.rs"]
 mod integrity_tests;
 #[cfg(test)]
 #[path = "../tests/project_import_store/object_tests/mod.rs"]
