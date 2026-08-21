@@ -1307,16 +1307,6 @@ fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	warnings::test
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	warnings::tests::runtime_run_selects_every_runtime_package
 fast.dev-tests	acacia-dev	bin:acacia-dev	x86_64-unknown-linux-gnu	warnings::tests::warning_inventories_partition_the_workspace
 fast.dev-tests	acacia-dev	test:backend_conformance		
-fast.dev-tests	acacia-dev	test:dependency_contract		api_desc_has_no_first_party_dependencies
-fast.dev-tests	acacia-dev	test:dependency_contract		dimension_gates_forward_only_their_own_dimension
-fast.dev-tests	acacia-dev	test:dependency_contract		dimension_owned_crates_exclude_the_other_dimension
-fast.dev-tests	acacia-dev	test:dependency_contract		editor_mcp_tests_request_only_the_fixture_editor_feature
-fast.dev-tests	acacia-dev	test:dependency_contract		navigation_core_crate_does_not_select_a_world_dimension
-fast.dev-tests	acacia-dev	test:dependency_contract		nothing_depends_on_the_editor_shell
-fast.dev-tests	acacia-dev	test:dependency_contract		only_designated_hubs_enable_both_dimensions
-fast.dev-tests	acacia-dev	test:dependency_contract		physics_api_crates_exclude_rapier_backends
-fast.dev-tests	acacia-dev	test:dependency_contract		runtime_facing_crates_exclude_the_editor
-fast.dev-tests	acacia-dev	test:dependency_contract		ui_controls_has_no_dependencies
 fast.dotnet-browser-network-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.HttpFoundationTests.Browser_AcaciaHttpLateCompletionIsDisposedAndCannotReachNextGeneration
 fast.dotnet-browser-network-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.HttpFoundationTests.Browser_AcaciaHttpPlayExitAbandonsCanceledPublicCompletion
 fast.dotnet-browser-network-tests	Acacia.Engine.Tests	dotnet		Acacia.Engine.Tests.HttpFoundationTests.Browser_AcaciaHttpPlayExitAbandonsInFlightPublication
@@ -5595,8 +5585,6 @@ gpu.stress	acacia-gpu	test:gpu_stress		ordered_packet_burst_keeps_explicit_submi
 gpu.stress	acacia-gpu	test:gpu_stress		texture_pool_thrash_reuses_one_allocation_set
 gpu.texture-readback	acacia-gpu	test:texture_readback		read_texture_rgba8_strips_row_padding
 gpu.texture-readback	acacia-gpu	test:texture_readback		runtime_srgb_texture_allocates_srgb_and_roundtrips
-gpu.tilemap-frame-upload	acacia-tilemap	lib		gpu_frame::tests::buffer_capacity_is_power_of_two_with_a_small_allocation_floor
-gpu.tilemap-frame-upload	acacia-tilemap	lib		gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads
 gpu.vfx-buffer-pool	acacia-vfx	lib		gpu::buffers::tests::buffer_set_byte_size_matches_components
 gpu.vfx-buffer-pool	acacia-vfx	lib		gpu::buffers::tests::buffer_sizes_match_capacity
 gpu.vfx-buffer-pool	acacia-vfx	lib		gpu::buffers::tests::free_list_seed_is_full_and_matches_stack_protocol
@@ -6328,16 +6316,6 @@ physics.3d-rapier	acacia-physics3d-rapier	test:physics_phase_gate		events::conta
 physics.3d-rapier	acacia-physics3d-rapier	test:physics_phase_gate		events::destroy_entity_no_dangling_handle
 physics.3d-rapier	acacia-physics3d-rapier	test:physics_phase_gate		events::gravity_trace_snapshot
 physics.3d-rapier	acacia-physics3d-rapier	test:physics_phase_gate		events::trigger_stay_fires_while_overlapping
-quality.dependency-contract	acacia-dev	test:dependency_contract		api_desc_has_no_first_party_dependencies
-quality.dependency-contract	acacia-dev	test:dependency_contract		dimension_gates_forward_only_their_own_dimension
-quality.dependency-contract	acacia-dev	test:dependency_contract		dimension_owned_crates_exclude_the_other_dimension
-quality.dependency-contract	acacia-dev	test:dependency_contract		editor_mcp_tests_request_only_the_fixture_editor_feature
-quality.dependency-contract	acacia-dev	test:dependency_contract		nothing_depends_on_the_editor_shell
-quality.dependency-contract	acacia-dev	test:dependency_contract		only_designated_hubs_enable_both_dimensions
-quality.dependency-contract	acacia-dev	test:dependency_contract		physics_api_crates_exclude_rapier_backends
-quality.dependency-contract	acacia-dev	test:dependency_contract		runtime_facing_crates_exclude_the_editor
-quality.dependency-contract	acacia-dev	test:dependency_contract		shared_navigation_crate_does_not_select_a_world_dimension
-quality.dependency-contract	acacia-dev	test:dependency_contract		ui_controls_has_no_dependencies
 quality.managed-abi-contract	acacia-bindgen	test:managed_abi_contract		checked_in_managed_abi_matches_descriptors_and_retained_exports
 quality.managed-abi-contract	acacia-bindgen	test:managed_abi_contract		export_inventory::tests::generated_retention_validator_rejects_empty_and_asymmetric_parses
 quality.managed-abi-contract	acacia-bindgen	test:managed_abi_contract		export_inventory::tests::managed_parser_cannot_succeed_without_parsing_every_attribute
