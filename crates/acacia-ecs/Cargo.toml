@@ -36,7 +36,6 @@ smallvec.workspace = true
 glam = { version = "=0.33.2", default-features = false, features = ["all-types", "serde", "nostd-libm"] }
 rayon = { workspace = true, optional = true }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }
-parking_lot = { workspace = true, features = ["send_guard"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }

@@ -1,6 +1,6 @@
 use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::sync::{Mutex, MutexGuard};
 use alloc::{boxed::Box, string::String, string::ToString, vec, vec::Vec};
-use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
@@ -61,13 +61,9 @@ enum NodeRunner {
 /// The executor never runs the same node twice at once, so an unavailable
 /// lock is a scheduling bug, not something to wait for.
 fn lock_runner(node: &ExecutionNode) -> MutexGuard<'_, NodeRunner> {
-    match node.runner.try_lock() {
-        Ok(runner) => runner,
-        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
-        Err(TryLockError::WouldBlock) => {
-            panic!("schedule node `{}` is already running", node.set_label)
-        }
-    }
+    node.runner
+        .try_lock()
+        .unwrap_or_else(|| panic!("schedule node `{}` is already running", node.set_label))
 }
 
 struct ExecutionNode {
@@ -177,10 +173,7 @@ impl PhaseExecutor {
         self.apply_ordering();
 
         for node in &mut self.nodes {
-            let runner = node
-                .runner
-                .get_mut()
-                .unwrap_or_else(PoisonError::into_inner);
+            let runner = node.runner.get_mut();
             if let NodeRunner::Native(entry) = runner {
                 if !entry.initialized {
                     entry.system.initialize(world);

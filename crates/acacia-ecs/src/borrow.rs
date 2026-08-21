@@ -1,4 +1,4 @@
-use parking_lot::{
+use acacia_core::__private::sync::{
     MappedRwLockReadGuard, MappedRwLockWriteGuard, RwLock, RwLockReadGuard, RwLockWriteGuard,
 };
 
