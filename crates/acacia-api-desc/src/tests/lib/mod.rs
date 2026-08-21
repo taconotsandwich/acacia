@@ -1,3 +1,7 @@
+use alloc::string::ToString;
+use alloc::vec;
+use alloc::vec::Vec;
+
 use super::*;
 
 fn transform_descriptor() -> ComponentDescriptor {
@@ -211,11 +215,11 @@ fn reference_contract_order_matches_dotnet_utf16_ordinal_order() {
     let bmp = "Game.\u{fb00}Target";
     assert_eq!(
         crate::field::dotnet_ordinal_compare(supplementary, bmp),
-        std::cmp::Ordering::Less
+        core::cmp::Ordering::Less
     );
     assert_eq!(
         supplementary.as_bytes().cmp(bmp.as_bytes()),
-        std::cmp::Ordering::Greater
+        core::cmp::Ordering::Greater
     );
 
     let make_implementer = |full_name: &str| ReferenceImplementer {

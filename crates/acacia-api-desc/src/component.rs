@@ -1,3 +1,7 @@
+use alloc::collections::BTreeSet;
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use crate::{DescriptorError, DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor};
 
 #[cfg(feature = "authoring")]
@@ -172,7 +176,7 @@ impl ComponentDescriptor {
             });
         }
 
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = BTreeSet::new();
         for field in &self.fields {
             if !seen.insert(field.name.as_str()) {
                 return Err(DescriptorError::DuplicateField {

@@ -5,12 +5,13 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
-authoring = ["dep:serde", "dep:serde_json"]
+default = ["std"]
+std = ["thiserror/std", "uuid/std", "uuid/v4", "uuid/js", "uuid/serde"]
+authoring = ["std", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-thiserror.workspace = true
-uuid.workspace = true
+thiserror = { version = "=2.0.19", default-features = false }
+uuid = { version = "=1.24.0", default-features = false, features = ["v5"] }
 xxhash-rust.workspace = true
