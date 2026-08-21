@@ -61,7 +61,7 @@ fn editor_session_cutover_has_no_service_paths_or_compatibility_api() {
     assert!(!source_root.join("service").exists());
 
     for (path, source) in rust_sources(&source_root) {
-        if path.starts_with(source_root.join("session/tests")) {
+        if path.starts_with(source_root.join("tests/session")) {
             continue;
         }
         for forbidden in [
@@ -106,11 +106,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         manifest_dir.join("src/session.rs"),
         include_str!("../../session.rs").to_string(),
     )];
-    sources.extend(
-        rust_sources(&manifest_dir.join("src/session"))
-            .into_iter()
-            .filter(|(path, _)| !path.starts_with(manifest_dir.join("src/session/tests"))),
-    );
+    sources.extend(rust_sources(&manifest_dir.join("src/session")));
 
     for (path, source) in &sources {
         for forbidden in [
@@ -262,7 +258,7 @@ fn session_tree_is_wire_free_and_uniquely_owns_play_state() {
         }
     }
 
-    for (path, source) in rust_sources(&manifest_dir.join("src/session/tests")) {
+    for (path, source) in rust_sources(&manifest_dir.join("src/tests/session")) {
         if path.ends_with("architecture.rs") {
             continue;
         }
