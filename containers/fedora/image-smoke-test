@@ -95,6 +95,9 @@ check flock "" flock --version
 check xvfb-run "" command -v xvfb-run
 check Xvfb "" command -v Xvfb
 check ffmpeg-dev "" pkg-config --exists libavcodec
+# The loader opens every ICD manifest it finds, so one for hardware this image
+# can never run costs a failed driver load every time: see the Containerfile.
+check vulkan-icds "" bash -c '! ls /usr/share/vulkan/icd.d 2>/dev/null | grep -E "^(asahi|broadcom|freedreno|panfrost|powervr_mesa)_icd"'
 soft vulkan bash -c 'vulkaninfo --summary 2>/dev/null | grep -E "deviceName" | head -n 1'
 
 if [[ "$failures" -eq 0 ]]; then

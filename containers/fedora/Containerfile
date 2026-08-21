@@ -35,12 +35,21 @@ ENV LANG=C.UTF-8 \
 # what a container needs that a desktop already has: process and file tools,
 # jq for reading global.json, ICU and Kerberos for dotnet, an English
 # langpack, and just from the Fedora repos.
+#
+# mesa-vulkan-drivers also installs ICD manifests for SoC hardware no x86_64 box
+# can have. Those are not inert: the Vulkan loader opens every manifest it finds,
+# so each one costs a failed driver load on every instance creation. The Adreno
+# manifest alone reports VK_ERROR_INCOMPATIBLE_DRIVER ten times in one run of a
+# single crate's tests. Drop the manifests the loader can never use.
 COPY containers/fedora/packages.txt /tmp/acacia/packages.txt
 RUN set -eu \
     && dnf -y install --setopt=install_weak_deps=False \
         $(grep -vE '^[[:space:]]*(#|$)' /tmp/acacia/packages.txt) \
         procps-ng findutils which ca-certificates tar gzip zstd curl jq \
         libicu krb5-libs glibc-langpack-en just \
+    && for icd in asahi broadcom freedreno panfrost powervr_mesa; do \
+           rm -f "/usr/share/vulkan/icd.d/${icd}_icd."*.json; \
+       done \
     && dnf clean all \
     && rm -rf /var/cache/dnf /var/cache/libdnf5
 
