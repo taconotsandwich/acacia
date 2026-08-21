@@ -329,4 +329,5 @@ fn observe_dotnet(
 }
 
 #[cfg(test)]
+#[path = "../../tests/verify/evidence/dotnet/mod.rs"]
 mod tests;

@@ -387,5 +387,5 @@ pub(super) fn build_expansion(
 }
 
 #[cfg(test)]
-#[path = "node_instances/tests.rs"]
+#[path = "../tests/state/node_instances/mod.rs"]
 mod tests;

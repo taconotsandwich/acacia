@@ -1,0 +1,138 @@
+use super::*;
+use acacia_core::AssetId;
+
+fn frame(id: AssetId, width: u32) -> TilemapAnimationFrame {
+    TilemapAnimationFrame::new(Handle::new(id), UVec2::new(width, 1))
+}
+
+fn clip(repeat_count: u32, direction: PlaybackDirection) -> (AnimationClip, [AssetId; 3]) {
+    let ids = [AssetId::new(), AssetId::new(), AssetId::new()];
+    let clip = AnimationClip::new(
+        vec![frame(ids[0], 1), frame(ids[1], 2), frame(ids[2], 3)],
+        vec![0.1, 0.2, 0.3],
+        repeat_count,
+        direction,
+    )
+    .unwrap();
+    (clip, ids)
+}
+
+#[test]
+fn rejects_empty_and_invalid_frames() {
+    assert_eq!(
+        AnimationClip::new(Vec::new(), Vec::new(), 0, PlaybackDirection::Forward,).unwrap_err(),
+        AnimationClipError::Empty
+    );
+    let error = AnimationClip::new(
+        vec![frame(AssetId::new(), 1)],
+        vec![0.0],
+        0,
+        PlaybackDirection::Forward,
+    )
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        AnimationClipError::InvalidDuration { frame: 0, .. }
+    ));
+    assert_eq!(
+        AnimationClip::new(
+            vec![frame(AssetId::new(), 1)],
+            Vec::new(),
+            0,
+            PlaybackDirection::Forward,
+        )
+        .unwrap_err(),
+        AnimationClipError::DurationCountMismatch {
+            frames: 1,
+            durations: 0,
+        }
+    );
+}
+
+#[test]
+fn frame_selection_uses_canonical_variable_duration_semantics() {
+    let (clip, _) = clip(0, PlaybackDirection::Forward);
+    assert_eq!(clip.frame_at(0.05), 0);
+    assert_eq!(clip.frame_at(0.15), 1);
+    assert_eq!(clip.frame_at(0.35), 2);
+    assert_eq!(clip.frame_at(0.65), 0);
+}
+
+#[test]
+fn reverse_and_ping_pong_reverse_start_at_last_frame() {
+    let (reverse, _) = clip(0, PlaybackDirection::Reverse);
+    let (ping_pong_reverse, _) = clip(0, PlaybackDirection::PingPongReverse);
+    assert_eq!(reverse.frame_at(0.0), 2);
+    assert_eq!(ping_pong_reverse.frame_at(0.0), 2);
+}
+
+#[test]
+fn ping_pong_repeat_counts_are_directional_traversals() {
+    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let ping_pong =
+        AnimationClip::new(frames, vec![1.0; 4], 1, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..4)
+        .map(|time| ping_pong.frame_at(time as f32))
+        .collect::<Vec<_>>();
+    assert_eq!(sequence, [0, 1, 2, 3]);
+    assert_eq!(ping_pong.playback_duration(), Some(4.0));
+    assert_eq!(ping_pong.frame_at(4.0), 3);
+
+    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let ping_pong =
+        AnimationClip::new(frames, vec![1.0; 4], 2, PlaybackDirection::PingPong).unwrap();
+    let sequence = (0..7)
+        .map(|time| ping_pong.frame_at(time as f32))
+        .collect::<Vec<_>>();
+    assert_eq!(sequence, [0, 1, 2, 3, 2, 1, 0]);
+    assert_eq!(ping_pong.playback_duration(), Some(7.0));
+
+    let frames = (0..4).map(|_| frame(AssetId::new(), 1)).collect();
+    let reverse =
+        AnimationClip::new(frames, vec![1.0; 4], 3, PlaybackDirection::PingPongReverse).unwrap();
+    let sequence = (0..10)
+        .map(|time| reverse.frame_at(time as f32))
+        .collect::<Vec<_>>();
+    assert_eq!(sequence, [3, 2, 1, 0, 1, 2, 3, 2, 1, 0]);
+    assert_eq!(reverse.playback_duration(), Some(10.0));
+    assert_eq!(reverse.frame_at(10.0), 0);
+}
+
+#[test]
+fn finite_playback_stops_on_exact_final_frame() {
+    let (clip, _) = clip(2, PlaybackDirection::PingPong);
+    assert!((clip.playback_duration().unwrap() - 0.9).abs() < 1e-6);
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(clip);
+    let mut animator = TilemapAnimator::new(handle);
+    animator.resume();
+    let loaded = animator.clip.get().unwrap();
+    animator.advance(&loaded, 1.0);
+    assert!(!animator.is_playing());
+    assert!(animator.just_finished());
+    assert_eq!(animator.current_frame(), Some(0));
+}
+
+#[test]
+fn selection_updates_tile_data_and_dimensions_atomically() {
+    let (clip, ids) = clip(0, PlaybackDirection::Forward);
+    let clip_handle = Handle::new(AssetId::new());
+    clip_handle.set_loading();
+    clip_handle.set_loaded(clip.clone());
+    let mut animator = TilemapAnimator::new(clip_handle);
+    animator.seek(0.15);
+    let mut tilemap = Tilemap2D::empty(
+        Handle::new(AssetId::new()),
+        Handle::new(ids[0]),
+        UVec2::ONE,
+        0,
+        0,
+    );
+
+    apply_selected_frame(&animator, &clip, &mut tilemap);
+
+    assert_eq!(tilemap.tile_data().id(), ids[1]);
+    assert_eq!(tilemap.size(), UVec2::new(2, 1));
+    assert_eq!(tilemap.tiles(), vec![crate::TileCell::EMPTY; 2]);
+}

@@ -1,0 +1,7 @@
+# Recorded test inventories are append-mostly lists in which every row carries
+# its own key -- step, package, target, host, then the test name -- so a row
+# means the same thing wherever it lands in the file. Git can therefore merge
+# two recordings by taking the union of their rows, with no merge driver and
+# nothing to configure per clone. The recorder rewrites the file sorted; the
+# parser accepts whatever order a merge leaves behind.
+crates/acacia-dev/src/verify_steps/inventories/*.txt merge=union

@@ -474,5 +474,5 @@ pub fn resolve_r32_height_range(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "tests/lib/mod.rs"]
 mod tests;

@@ -14,6 +14,7 @@ use super::{
 };
 
 #[cfg(test)]
+#[path = "../../tests/ffi/standalone/teardown/mod.rs"]
 mod tests;
 
 const ACTIVE_BORROW_RETRY: &str =

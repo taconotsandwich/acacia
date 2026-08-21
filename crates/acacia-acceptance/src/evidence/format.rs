@@ -1,5 +1,6 @@
 mod codec;
 #[cfg(test)]
+#[path = "../tests/evidence/format/codec_tests/mod.rs"]
 mod codec_tests;
 mod wire;
 

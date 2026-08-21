@@ -17,11 +17,11 @@ pub use prepare::*;
 pub use protocol::*;
 
 #[cfg(test)]
-#[path = "wire/tests/records.rs"]
+#[path = "../tests/script_packet/wire/record_tests/mod.rs"]
 mod record_tests;
 #[cfg(test)]
-#[path = "wire/tests/support.rs"]
+#[path = "../tests/script_packet/wire/test_support/mod.rs"]
 mod test_support;
 #[cfg(test)]
-#[path = "wire/tests/validation.rs"]
+#[path = "../tests/script_packet/wire/validation_tests/mod.rs"]
 mod validation_tests;

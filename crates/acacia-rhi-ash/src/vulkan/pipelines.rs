@@ -198,9 +198,9 @@ impl VulkanDevice {
 }
 
 #[cfg(test)]
-#[path = "pipelines_tests.rs"]
+#[path = "../tests/vulkan/pipelines/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "render_pipelines_tests.rs"]
+#[path = "../tests/vulkan/pipelines/render_tests/mod.rs"]
 mod render_tests;

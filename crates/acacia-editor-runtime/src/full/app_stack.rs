@@ -1,7 +1,7 @@
 use std::path::Path;
 
 #[cfg(test)]
-#[path = "../../../acacia-engine-packages/src/managed/test_fixture.rs"]
+#[path = "../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
 mod managed_engine_test_fixture;
 
 use acacia_app::console_plugin::LogReceiverResource;
@@ -167,45 +167,5 @@ fn check_editor_managed_engine(scripts_dir: &Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_a_staged_non_editor_managed_engine() {
-        let temp = tempfile::tempdir().expect("create scripts fixture");
-        std::fs::write(
-            temp.path().join("Acacia.Engine.dll"),
-            managed_engine_test_fixture::managed_pe_fixture(
-                "Acacia.Engine",
-                Some(("Acacia.Engine", "RuntimeBridge")),
-            ),
-        )
-        .expect("write non-editor engine fixture");
-
-        let error = check_editor_managed_engine(temp.path())
-            .expect_err("a non-editor engine assembly must not reach CoreCLR hosting");
-
-        assert!(error.contains("Acacia.Engine.ReloadBridge"), "{error}");
-        assert!(error.contains("-p:AcaciaEditor=true"), "{error}");
-        assert!(!error.contains("not found"), "{error}");
-    }
-
-    #[test]
-    fn accepts_a_staged_editor_managed_engine() {
-        let temp = tempfile::tempdir().expect("create scripts fixture");
-        std::fs::write(
-            temp.path().join("Acacia.Engine.dll"),
-            managed_engine_test_fixture::editor_managed_engine_fixture(),
-        )
-        .expect("write editor engine fixture");
-
-        assert!(check_editor_managed_engine(temp.path()).is_ok());
-    }
-
-    #[test]
-    fn leaves_an_absent_managed_engine_to_the_play_loader() {
-        let temp = tempfile::tempdir().expect("create scripts fixture");
-
-        assert!(check_editor_managed_engine(temp.path()).is_ok());
-    }
-}
+#[path = "../tests/full/app_stack/mod.rs"]
+mod tests;

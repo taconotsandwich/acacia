@@ -219,5 +219,5 @@ fn parse_records(source: &str) -> BTreeMap<&str, &str> {
 }
 
 #[cfg(test)]
-#[path = "progress_tests.rs"]
+#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/coverage_batches/progress/mod.rs"]
 mod tests;

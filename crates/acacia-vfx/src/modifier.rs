@@ -338,4 +338,5 @@ impl<V: ParticleVec + Lerp> Modifier<V> {
 }
 
 #[cfg(test)]
+#[path = "tests/modifier/mod.rs"]
 mod tests;

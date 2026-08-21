@@ -46,6 +46,8 @@ use selection::push_selection_highlight;
 pub use system::ui_paint_system;
 
 #[cfg(test)]
+#[path = "../tests/systems/paint/border_geometry_tests/mod.rs"]
 mod border_geometry_tests;
 #[cfg(test)]
+#[path = "../tests/systems/paint/selection_highlight_tests/mod.rs"]
 mod selection_highlight_tests;

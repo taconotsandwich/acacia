@@ -1,5 +1,6 @@
 mod aggregate;
 #[cfg(test)]
+#[path = "tests/qualification/binding_tests/mod.rs"]
 mod binding_tests;
 mod manual;
 mod published;
@@ -7,6 +8,7 @@ mod report_mapping;
 mod repository;
 mod run_authority;
 #[cfg(test)]
+#[path = "tests/qualification/test_support/mod.rs"]
 mod test_support;
 
 use std::{collections::BTreeMap, fmt};
@@ -491,8 +493,11 @@ struct RequirementSeed<'a> {
 }
 
 #[cfg(test)]
+#[path = "tests/qualification/aggregate_tests/mod.rs"]
 mod aggregate_tests;
 #[cfg(test)]
+#[path = "tests/qualification/report_mapping_tests/mod.rs"]
 mod report_mapping_tests;
 #[cfg(test)]
+#[path = "tests/qualification/mod.rs"]
 mod tests;

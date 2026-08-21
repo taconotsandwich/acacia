@@ -200,4 +200,5 @@ impl ImportPipeline {
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
+#[path = "tests/pipeline/mod.rs"]
 mod tests;

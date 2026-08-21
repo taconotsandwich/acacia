@@ -395,6 +395,7 @@ fn rust_lld_path_with_limit(rustc_path: &Path, max_host_entries: usize) -> Resul
 }
 
 #[cfg(test)]
+#[path = "../../../../tests/contract/execution/preflight/lease/toolchain/mod.rs"]
 mod tests;
 
 #[cfg(test)]

@@ -135,11 +135,5 @@ impl IblBrdfLut {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn brdf_lut_size_constant() {
-        assert_eq!(BRDF_LUT_SIZE, 256);
-    }
-}
+#[path = "tests/ibl_brdf_lut/mod.rs"]
+mod tests;

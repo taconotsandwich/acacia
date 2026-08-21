@@ -468,4 +468,5 @@ fn compute_resource_lifetimes(
 }
 
 #[cfg(test)]
+#[path = "tests/compile/mod.rs"]
 mod tests;

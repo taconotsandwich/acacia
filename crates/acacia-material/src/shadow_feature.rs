@@ -35,6 +35,7 @@ pub use render::ShadowFeature;
 use prepare::{frustum_corners_world, linear_depth_to_ndc};
 
 #[cfg(test)]
+#[path = "tests/shadow_feature/mod.rs"]
 mod tests;
 
 /// Per-layer resolution (square) of the directional cascade depth array used by

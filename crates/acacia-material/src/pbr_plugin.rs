@@ -41,12 +41,5 @@ impl Plugin for PbrPlugin {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn pbr_plugin_builds() {
-        let mut app = App::new();
-        app.add_plugin(PbrPlugin);
-    }
-}
+#[path = "tests/pbr_plugin/mod.rs"]
+mod tests;

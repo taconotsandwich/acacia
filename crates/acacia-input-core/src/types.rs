@@ -478,4 +478,5 @@ impl ControlBindingKind {
 }
 
 #[cfg(test)]
+#[path = "tests/types/mod.rs"]
 mod tests;

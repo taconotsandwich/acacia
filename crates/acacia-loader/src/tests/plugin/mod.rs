@@ -1,0 +1,153 @@
+use super::*;
+use acacia_app::App;
+use acacia_asset::{encode_asset_group_v1, AssetGroupCompressionV1};
+use acacia_core::{Asset, AssetId, Resource};
+
+use crate::binary_catalog::{generate_catalog, BinaryCatalog};
+use crate::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
+use crate::error::AssetError;
+use crate::handle::HandleState;
+use crate::loader::{AssetLoader, LoadContext, Text as RuntimeTextAsset};
+use crate::provider::PackedMemoryProvider;
+
+struct TextAsset {
+    content: String,
+}
+impl Resource for TextAsset {}
+impl Asset for TextAsset {
+    const TYPE_NAME: &'static str = "TextAsset";
+}
+
+struct TextLoader;
+impl AssetLoader for TextLoader {
+    type Asset = TextAsset;
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TextAsset, AssetError> {
+        let content = String::from_utf8(bytes.to_vec())
+            .map_err(|e| AssetError::Deserialize(e.to_string()))?;
+        Ok(TextAsset { content })
+    }
+    fn extensions(&self) -> &[&str] {
+        &["txt"]
+    }
+}
+
+#[test]
+fn plugin_inserts_asset_server() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    assert!(app.world.get_resource::<AssetServer>().is_some());
+}
+
+#[test]
+fn plugin_inserts_memory_config() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    assert!(app.world.get_resource::<AssetMemoryConfig>().is_some());
+}
+
+#[test]
+fn plugin_registers_asset_event() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    let events = app.world.read_events::<AssetEvent>();
+    assert!(events.is_some());
+}
+
+#[test]
+fn plugin_registers_memory_pressure_event() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    let events = app.world.read_events::<MemoryPressureEvent>();
+    assert!(events.is_some());
+}
+
+#[test]
+fn player_plugin_registers_binary_loader() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+
+    let handle = app
+        .world
+        .resource::<AssetServer>()
+        .load_from_bytes::<crate::loader::Bytes>(AssetId::new(), b"packed bytes");
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().bytes, b"packed bytes");
+}
+
+#[test]
+fn player_plugin_decodes_text_from_a_packed_group() {
+    let asset_id = AssetId::new();
+    let payload = b"packed text";
+    let encoded = encode_asset_group_v1(
+        AssetGroupCompressionV1::None,
+        &[(asset_id, payload.as_slice())],
+    )
+    .expect("encode packed group");
+    let record = &encoded.records()[0];
+    let group = GroupDescriptor {
+        id: GroupId(0),
+        file: "content.bin".to_string(),
+        compression: Compression::None,
+        always_loaded: false,
+    };
+    let entry = CatalogEntry {
+        asset_id,
+        type_name: "acacia.loader.text".to_string(),
+        content_group: group.id,
+        offset: record.offset,
+        compressed_size: record.compressed_size,
+        uncompressed_size: payload.len() as u32,
+        dependencies: Vec::new(),
+        keys: vec!["project://assets/story.txt".to_string()],
+        labels: Vec::new(),
+    };
+    let catalog = BinaryCatalog::from_bytes(&generate_catalog(
+        std::slice::from_ref(&entry),
+        std::slice::from_ref(&group),
+    ))
+    .expect("decode binary catalog");
+    let mut provider = PackedMemoryProvider::new();
+    provider.insert_group(&group.file, encoded.into_bytes());
+
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    let server = app.world.resource_mut::<AssetServer>();
+    server.add_catalog(catalog);
+    server.add_provider(provider);
+
+    let bytes = server.fetch_raw_bytes(asset_id).expect("fetch packed text");
+    let handle = server.load_from_bytes::<RuntimeTextAsset>(asset_id, &bytes);
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().text, "packed text");
+}
+
+#[test]
+fn integration_plugin_load_and_tick() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+
+    {
+        let server = app.world.resource_mut::<AssetServer>();
+        server.register_loader(TextLoader);
+    }
+
+    let id = AssetId::new();
+    let handle = {
+        let server = app.world.resource::<AssetServer>();
+        server.load_from_bytes::<TextAsset>(id, b"integrated")
+    };
+
+    assert_eq!(handle.state(), HandleState::Loaded);
+    assert_eq!(handle.get().unwrap().content, "integrated");
+
+    // First update: tick system drains events via command, commands are flushed
+    app.update();
+    // Second update: swaps event buffers so we can read from front
+    app.update();
+
+    let events = app.world.read_events::<AssetEvent>().unwrap();
+    assert_eq!(events.len(), 1);
+    assert!(matches!(&events[0], AssetEvent::Loaded { id: eid, .. } if *eid == id));
+}

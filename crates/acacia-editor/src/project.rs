@@ -252,5 +252,5 @@ pub use asset_registry::{
 };
 
 #[cfg(test)]
-#[path = "project/tests.rs"]
+#[path = "tests/project/mod.rs"]
 mod tests;

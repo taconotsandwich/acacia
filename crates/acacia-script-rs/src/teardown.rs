@@ -193,5 +193,5 @@ fn collect_entity_teardown<'a>(
 }
 
 #[cfg(test)]
-#[path = "teardown/tests.rs"]
+#[path = "tests/teardown/mod.rs"]
 mod tests;

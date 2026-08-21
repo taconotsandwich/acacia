@@ -18,4 +18,5 @@ pub use features::{
 };
 
 #[cfg(all(test, feature = "acacia-rendering3d"))]
+#[path = "../tests/ffi/render_pipeline/mod.rs"]
 mod tests;

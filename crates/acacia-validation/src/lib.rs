@@ -78,20 +78,29 @@ pub use specification::{
 };
 
 #[cfg(test)]
+#[path = "tests/catalog_policy_tests/mod.rs"]
 mod catalog_policy_tests;
 #[cfg(test)]
+#[path = "tests/evidence_bundle_tests/mod.rs"]
 mod evidence_bundle_tests;
 #[cfg(test)]
+#[path = "tests/evidence_tests/mod.rs"]
 mod evidence_tests;
 #[cfg(test)]
+#[path = "tests/model_tests/mod.rs"]
 mod model_tests;
 #[cfg(test)]
+#[path = "tests/negative_control_tests/mod.rs"]
 mod negative_control_tests;
 #[cfg(test)]
+#[path = "tests/projection_tests/mod.rs"]
 mod projection_tests;
 #[cfg(test)]
+#[path = "tests/seed_tests/mod.rs"]
 mod seed_tests;
 #[cfg(test)]
+#[path = "tests/specification_tests/mod.rs"]
 mod specification_tests;
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

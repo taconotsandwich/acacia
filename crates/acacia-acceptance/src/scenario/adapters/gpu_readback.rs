@@ -396,5 +396,5 @@ impl ScenarioScope {
 }
 
 #[cfg(test)]
-#[path = "gpu_readback/tests.rs"]
+#[path = "../../tests/scenario/adapters/gpu_readback/mod.rs"]
 mod tests;

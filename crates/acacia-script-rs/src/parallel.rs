@@ -506,4 +506,5 @@ impl DeclaredScriptNode {
 }
 
 #[cfg(test)]
+#[path = "tests/parallel/mod.rs"]
 mod tests;

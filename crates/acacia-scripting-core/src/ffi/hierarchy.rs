@@ -478,5 +478,5 @@ pub unsafe extern "C" fn acacia_entity_get_children_batch(
 }
 
 #[cfg(test)]
-#[path = "hierarchy/tests.rs"]
+#[path = "../tests/ffi/hierarchy/mod.rs"]
 mod tests;

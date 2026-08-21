@@ -559,4 +559,5 @@ const _: () = {
 };
 
 #[cfg(test)]
+#[path = "tests/abi/mod.rs"]
 mod tests;

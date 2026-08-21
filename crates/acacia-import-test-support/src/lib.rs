@@ -91,4 +91,5 @@ pub fn test_execute_request(
 }
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

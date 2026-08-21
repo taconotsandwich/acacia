@@ -604,5 +604,5 @@ pub fn create_debug_pipeline(
 }
 
 #[cfg(test)]
-#[path = "pipeline/tests.rs"]
+#[path = "tests/pipeline/mod.rs"]
 mod tests;

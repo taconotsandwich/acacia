@@ -4,4 +4,4 @@ include!("binary/scripts.rs");
 #[cfg(any(feature = "authoring", test))]
 include!("binary/write.rs");
 include!("binary/read.rs");
-include!("binary/tests.rs");
+include!("tests/binary/mod.rs");

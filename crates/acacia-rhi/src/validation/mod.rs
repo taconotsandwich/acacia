@@ -85,35 +85,35 @@ pub(crate) use pipeline::{
 };
 
 #[cfg(test)]
-#[path = "tests/binding.rs"]
+#[path = "../tests/validation/binding/mod.rs"]
 mod binding_tests;
 #[cfg(test)]
-#[path = "tests/command_support.rs"]
+#[path = "../tests/validation/command_support/mod.rs"]
 mod command_test_support;
 #[cfg(test)]
-#[path = "tests/pass_bindings.rs"]
+#[path = "../tests/validation/pass_bindings/mod.rs"]
 mod pass_binding_tests;
 #[cfg(test)]
-#[path = "tests/pass_buffers.rs"]
+#[path = "../tests/validation/pass_buffers/mod.rs"]
 mod pass_buffer_tests;
 #[cfg(test)]
-#[path = "tests/pass.rs"]
+#[path = "../tests/validation/pass/mod.rs"]
 mod pass_tests;
 #[cfg(test)]
-#[path = "tests/pipeline.rs"]
+#[path = "../tests/validation/pipeline/mod.rs"]
 mod pipeline_tests;
 #[cfg(test)]
-#[path = "tests/render_commands.rs"]
+#[path = "../tests/validation/render_commands/mod.rs"]
 mod render_command_tests;
 #[cfg(test)]
-#[path = "tests/resolver.rs"]
+#[path = "../tests/validation/resolver/mod.rs"]
 mod resolver_tests;
 #[cfg(test)]
-#[path = "tests/resource.rs"]
+#[path = "../tests/validation/resource/mod.rs"]
 mod resource_tests;
 #[cfg(test)]
-#[path = "tests/support.rs"]
+#[path = "../tests/validation/support/mod.rs"]
 mod test_support;
 #[cfg(test)]
-#[path = "tests/transfer.rs"]
+#[path = "../tests/validation/transfer/mod.rs"]
 mod transfer_tests;

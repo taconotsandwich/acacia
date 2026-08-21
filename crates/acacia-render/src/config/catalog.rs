@@ -521,5 +521,5 @@ fn normalize_skybox(out: &mut Table, source: &Table) -> Result<(), String> {
 }
 
 #[cfg(test)]
-#[path = "catalog_tests.rs"]
+#[path = "../tests/config/catalog/mod.rs"]
 mod tests;

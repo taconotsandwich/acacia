@@ -4,6 +4,7 @@ mod ordering;
 mod response;
 
 #[cfg(test)]
+#[path = "tests/pending_scripts/mod.rs"]
 mod tests;
 
 use attach::attach_pending_managed_scripts_in_scope;

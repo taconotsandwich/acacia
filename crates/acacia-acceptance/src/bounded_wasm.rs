@@ -1,6 +1,7 @@
 mod preflight;
 
 #[cfg(test)]
+#[path = "tests/bounded_wasm/mod.rs"]
 mod tests;
 
 #[cfg(test)]

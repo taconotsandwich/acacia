@@ -72,4 +72,5 @@ fn report_packet_epoch_exhaustion(
 }
 
 #[cfg(test)]
+#[path = "../tests/ffi/script/mod.rs"]
 mod tests;

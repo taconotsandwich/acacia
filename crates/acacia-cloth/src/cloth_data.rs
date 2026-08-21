@@ -271,11 +271,5 @@ impl Default for ClothData {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn component_name_matches_3d_public_api() {
-        assert_eq!(ClothData::name(), "Cloth");
-    }
-}
+#[path = "tests/cloth_data/mod.rs"]
+mod tests;

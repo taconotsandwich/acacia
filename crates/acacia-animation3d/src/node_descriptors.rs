@@ -245,4 +245,5 @@ fn field_descriptor(name: &str, _display_name: &str, ty: desc::FieldType) -> des
 }
 
 #[cfg(test)]
+#[path = "tests/node_descriptors/mod.rs"]
 mod tests;

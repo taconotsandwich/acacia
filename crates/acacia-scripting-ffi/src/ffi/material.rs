@@ -56,5 +56,5 @@ mod emissive;
 pub use emissive::{acacia_material_get_emissive, acacia_material_set_emissive};
 
 #[cfg(test)]
-#[path = "material/tests.rs"]
+#[path = "../tests/ffi/material/mod.rs"]
 mod tests;

@@ -99,5 +99,5 @@ use callbacks::bind_callbacks;
 use view::refresh_window;
 
 #[cfg(test)]
-#[path = "main/tests.rs"]
+#[path = "tests/main/mod.rs"]
 mod tests;

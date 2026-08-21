@@ -513,5 +513,5 @@ pub fn tile_collider_origin(
 }
 
 #[cfg(test)]
-#[path = "physics/tests.rs"]
+#[path = "tests/physics/mod.rs"]
 mod tests;

@@ -559,4 +559,5 @@ fn resolve_component(world: &World, name: &str) -> Option<(ComponentTypeId, std:
 // `access/`, so `tests`'s `events` submodule would resolve to `access/events.rs`
 // - the module beside it - instead of `access/tests/events.rs`.
 #[cfg(test)]
+#[path = "tests/access/mod.rs"]
 mod tests;

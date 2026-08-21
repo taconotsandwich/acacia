@@ -1,7 +1,9 @@
 mod capability_plan;
 #[cfg(test)]
+#[path = "../tests/contract/execution/capability_plan_tests/mod.rs"]
 mod capability_plan_tests;
 #[cfg(test)]
+#[path = "../tests/contract/execution/partition_tests/mod.rs"]
 mod partition_tests;
 mod preflight;
 mod probes;

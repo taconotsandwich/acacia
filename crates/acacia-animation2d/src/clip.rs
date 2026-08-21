@@ -285,5 +285,5 @@ pub struct StoredAnimationClip2D {
 }
 
 #[cfg(test)]
-#[path = "clip/tests.rs"]
+#[path = "tests/clip/mod.rs"]
 mod tests;

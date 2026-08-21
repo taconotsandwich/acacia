@@ -142,4 +142,4 @@ include!("frontend/nodes.rs");
 include!("frontend/animation_build.rs");
 include!("frontend/animation_sampling.rs");
 include!("frontend/helpers.rs");
-include!("frontend/tests.rs");
+include!("tests/frontend/mod.rs");

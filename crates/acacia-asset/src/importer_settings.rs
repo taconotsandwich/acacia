@@ -480,4 +480,5 @@ fn index_path(parent: &str, index: usize) -> String {
 
 mod serde_impl;
 #[cfg(test)]
+#[path = "tests/importer_settings/mod.rs"]
 mod tests;

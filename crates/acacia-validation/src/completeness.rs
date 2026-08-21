@@ -507,4 +507,5 @@ fn validated_label(field: &'static str, value: String) -> Result<String, Complet
 }
 
 #[cfg(test)]
+#[path = "tests/completeness/mod.rs"]
 mod tests;

@@ -94,13 +94,5 @@ impl RhiBackendFactory for AshBackendFactory {
 }
 
 #[cfg(test)]
-mod tests {
-    use acacia_rhi::{BackendId, RhiBackendFactory};
-
-    use super::AshBackendFactory;
-
-    #[test]
-    fn factory_identity_does_not_require_a_vulkan_loader() {
-        assert_eq!(AshBackendFactory::new().backend_id(), BackendId::VULKAN);
-    }
-}
+#[path = "../tests/vulkan/factory/mod.rs"]
+mod tests;

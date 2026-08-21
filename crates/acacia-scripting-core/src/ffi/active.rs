@@ -222,5 +222,5 @@ pub unsafe extern "C" fn acacia_entity_get_active_in_hierarchy_batch(
 }
 
 #[cfg(test)]
-#[path = "active/tests.rs"]
+#[path = "../tests/ffi/active/mod.rs"]
 mod tests;

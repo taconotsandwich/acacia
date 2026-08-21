@@ -203,4 +203,5 @@ pub use properties::{
 };
 
 #[cfg(test)]
+#[path = "../tests/ffi/window/mod.rs"]
 mod tests;

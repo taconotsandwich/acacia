@@ -443,5 +443,5 @@ fn random_session_token() -> SessionToken {
 }
 
 #[cfg(all(test, feature = "import-worker-fixtures"))]
-#[path = "process/tests.rs"]
+#[path = "../tests/worker/process/mod.rs"]
 mod tests;

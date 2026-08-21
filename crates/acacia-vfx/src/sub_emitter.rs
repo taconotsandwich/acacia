@@ -328,4 +328,5 @@ pub fn rotate_from_dir_2d(dir: Vec2) -> impl Fn(Vec2) -> Vec2 {
 }
 
 #[cfg(test)]
+#[path = "tests/sub_emitter/mod.rs"]
 mod tests;

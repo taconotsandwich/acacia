@@ -161,5 +161,5 @@ mod bake;
 pub use bake::*;
 
 #[cfg(test)]
-#[path = "navigation/tests.rs"]
+#[path = "../tests/ffi/navigation/mod.rs"]
 mod tests;

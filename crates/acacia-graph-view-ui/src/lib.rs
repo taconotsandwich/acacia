@@ -16,4 +16,5 @@ pub use projection::{project_graph_view, GraphViewUiProjection};
 pub use system::{graph_view_ui_system, GraphViewUiPlugin};
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

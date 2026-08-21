@@ -10,6 +10,10 @@
 **/.nuget/
 !**/src/bin/
 !**/src/bin/**
+# a crate's tests mirror its module tree, so src/tests/ grows a directory for
+# every module name -- including ones the build-output rules above claim.
+!**/src/tests/
+!**/src/tests/**
 
 # Acacia
 .acacia-cache/

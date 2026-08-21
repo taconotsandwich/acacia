@@ -265,4 +265,5 @@ impl Plugin for MeshPlugin {
 }
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

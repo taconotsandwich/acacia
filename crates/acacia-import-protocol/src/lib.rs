@@ -612,4 +612,5 @@ fn is_canonical_token(value: &str) -> bool {
 }
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

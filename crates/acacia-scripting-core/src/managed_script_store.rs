@@ -593,4 +593,5 @@ mod revisions;
 pub use revisions::ManagedScriptStoreRevisions;
 
 #[cfg(test)]
+#[path = "tests/managed_script_store/mod.rs"]
 mod tests;

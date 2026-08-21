@@ -410,4 +410,4 @@ fn temp_path_for(path: &Path) -> PathBuf {
 // Tests
 // ---------------------------------------------------------------------------
 
-include!("persistence/tests.rs");
+include!("../tests/authoring/persistence/mod.rs");

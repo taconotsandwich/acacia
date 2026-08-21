@@ -602,4 +602,5 @@ impl PartialOrd for OpenPoly {
 }
 
 #[cfg(test)]
+#[path = "../tests/pathfind/hierarchical/mod.rs"]
 mod tests;

@@ -23,4 +23,5 @@ const MAX_SERVER_SNAPSHOT_CACHE_ENTRIES: usize = 4_096;
 const SNAPSHOT_FINGERPRINT_DOMAIN: &[u8] = b"acacia.ecs-ir-script-snapshot\0v1";
 
 #[cfg(test)]
+#[path = "../../tests/replication/ecs_ir_server/mod.rs"]
 mod tests;

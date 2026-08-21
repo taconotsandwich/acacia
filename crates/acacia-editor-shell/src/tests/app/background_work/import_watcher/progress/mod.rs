@@ -1,0 +1,39 @@
+use super::*;
+
+#[test]
+fn publishing_progress_stays_below_terminal_progress() {
+    let job_id = EditorJobId::from_u64(1);
+    let publishing = import_progress_update(
+        job_id,
+        ImportBatchProgress::Publishing {
+            completed: 4,
+            total: 4,
+        },
+        75,
+    );
+    assert_eq!(publishing.progress_percent, 99);
+
+    let published = import_progress_update(
+        job_id,
+        ImportBatchProgress::Published {
+            completed: 4,
+            total: 4,
+            generation_sha256: acacia_asset::hash_bytes(b"generation"),
+        },
+        publishing.progress_percent,
+    );
+    assert_eq!(published.progress_percent, 100);
+}
+
+#[test]
+fn empty_batch_progress_does_not_divide_or_finish_before_publication() {
+    let progress = import_progress_update(
+        EditorJobId::from_u64(2),
+        ImportBatchProgress::Publishing {
+            completed: 0,
+            total: 0,
+        },
+        0,
+    );
+    assert_eq!(progress.progress_percent, 0);
+}

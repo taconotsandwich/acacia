@@ -567,5 +567,5 @@ const fn decode_slot(value: u16) -> Option<u16> {
 }
 
 #[cfg(test)]
-#[path = "codec_tests.rs"]
+#[path = "../tests/abi/codec/mod.rs"]
 mod tests;

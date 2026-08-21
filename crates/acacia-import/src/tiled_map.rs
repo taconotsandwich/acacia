@@ -161,4 +161,5 @@ mod tmj;
 mod tmx;
 
 #[cfg(test)]
+#[path = "tests/tiled_map/mod.rs"]
 mod tests;

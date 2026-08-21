@@ -19,6 +19,7 @@ mod shader_reflection;
 mod surface;
 
 #[cfg(test)]
+#[path = "tests/headless_tests/mod.rs"]
 mod headless_tests;
 
 #[cfg(any(feature = "authoring", test))]

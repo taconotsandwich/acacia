@@ -205,5 +205,5 @@ impl DockState {
 }
 
 #[cfg(test)]
-#[path = "bind/tests/mod.rs"]
+#[path = "../tests/dock/bind/mod.rs"]
 mod tests;

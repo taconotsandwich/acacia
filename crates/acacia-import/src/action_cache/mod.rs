@@ -102,4 +102,5 @@ pub(crate) enum ActionCacheError {
 }
 
 #[cfg(test)]
+#[path = "../tests/action_cache/mod.rs"]
 mod tests;

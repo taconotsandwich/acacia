@@ -73,5 +73,5 @@ impl Plugin for NodePlugin {
 }
 
 #[cfg(test)]
-#[path = "plugin/tests.rs"]
+#[path = "tests/plugin/mod.rs"]
 mod tests;

@@ -265,51 +265,5 @@ fn forwarded_build_args(args: &[String]) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn install_requires_id_and_selector_and_forwards_only_build_options() {
-        let options = BundleInstallOptions::parse(vec![
-            "nightly".into(),
-            "acacia-ui".into(),
-            "--prefix=/opt/acacia-dev".into(),
-            "--release".into(),
-            "--target-platform=ubuntu".into(),
-        ])
-        .unwrap();
-
-        assert_eq!(options.id.as_str(), "nightly");
-        assert_eq!(options.prefix, Some(PathBuf::from("/opt/acacia-dev")));
-        assert_eq!(options.target_platform, Some(TargetPlatform::Ubuntu));
-        assert_eq!(
-            options.build_args,
-            ["acacia-ui", "--release", "--target-platform=ubuntu"]
-        );
-        assert!(BundleInstallOptions::parse(vec!["nightly".into()]).is_err());
-        assert!(BundleInstallOptions::parse(vec!["Nightly".into(), "core".into()]).is_err());
-    }
-
-    #[test]
-    fn use_and_list_have_strict_arity() {
-        assert_eq!(
-            BundleUseOptions::parse(vec!["nightly".into()])
-                .unwrap()
-                .id
-                .as_str(),
-            "nightly"
-        );
-        assert!(BundleUseOptions::parse(Vec::new()).is_err());
-        assert!(BundleUseOptions::parse(vec!["one".into(), "two".into()]).is_err());
-        assert!(BundleListOptions::parse(Vec::new()).is_ok());
-        assert!(BundleListOptions::parse(vec!["all".into()]).is_err());
-        assert_eq!(
-            BundleUninstallOptions::parse(vec!["nightly".into()])
-                .unwrap()
-                .id
-                .as_str(),
-            "nightly"
-        );
-        assert!(BundleUninstallOptions::parse(Vec::new()).is_err());
-    }
-}
+#[path = "../tests/dev_install/named_options/mod.rs"]
+mod tests;

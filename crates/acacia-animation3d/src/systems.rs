@@ -51,4 +51,5 @@ include!("systems/root_motion.rs");
 include!("systems/socket_attachments.rs");
 
 #[cfg(test)]
+#[path = "tests/systems/mod.rs"]
 mod tests;

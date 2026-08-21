@@ -1,0 +1,69 @@
+use super::*;
+use acacia_node::{
+    set_script_table_enabled, NodeData, NodeHeader, NodeSettings, SerializedReferenceTable,
+};
+use uuid::Uuid;
+
+#[test]
+fn reload_stages_disabled_scripts_and_preserves_their_enabled_state() {
+    let mut world = World::new();
+    let entity = world.spawn();
+    let node_id = world.assign_id(entity);
+    PendingScriptFields::register(&mut world);
+    let mut existing = PendingScriptFields::default();
+    existing.insert_authored_fields(
+        "Game.Existing".to_string(),
+        acacia_scripting_core::field_tlv::encode_value_table(&acacia_binary::Table::from_iter([(
+            "Value".to_string(),
+            acacia_binary::Value::Integer(1),
+        )])),
+    );
+    world.add_component(entity, existing);
+
+    let mut fields =
+        acacia_binary::Table::from_iter([("Value".to_string(), acacia_binary::Value::Integer(7))]);
+    set_script_table_enabled(&mut fields, false);
+    let snapshot = NodeFile {
+        header: NodeHeader {
+            id: Uuid::new_v4(),
+            name: "Reload".to_string(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: NodeSettings::default(),
+        },
+        nodes: vec![NodeData {
+            id: node_id,
+            name: "Entity".to_string(),
+            order: 0,
+            parent: None,
+            dimension: None,
+            transform_3d: None,
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::from_iter([(
+                "Game.Disabled".to_string(),
+                acacia_binary::Value::Table(fields),
+            )]),
+            refs: SerializedReferenceTable::new(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+
+    assert_eq!(
+        stage_reload_pending_script_fields(&mut world, &snapshot).unwrap(),
+        1
+    );
+    let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+    assert_eq!(pending.is_enabled("Game.Disabled"), Some(false));
+    assert!(pending.scripts.contains_key("Game.Existing"));
+    let staged_fields =
+        acacia_scripting_core::field_tlv::decode_value_table(&pending.scripts["Game.Disabled"])
+            .unwrap();
+    assert_eq!(
+        staged_fields
+            .get("Value")
+            .and_then(acacia_binary::Value::as_integer),
+        Some(7)
+    );
+    assert!(!staged_fields.contains_key(acacia_node::SCRIPT_METADATA_TABLE));
+}

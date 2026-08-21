@@ -189,5 +189,5 @@ const fn align8(value: usize) -> usize {
 }
 
 #[cfg(test)]
-#[path = "managed_control_dispatch/tests.rs"]
+#[path = "tests/managed_control_dispatch/mod.rs"]
 mod tests;

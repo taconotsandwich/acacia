@@ -517,4 +517,5 @@ impl NativeScriptHost {
 }
 
 #[cfg(test)]
+#[path = "tests/rust_scripts/mod.rs"]
 mod tests;

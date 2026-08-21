@@ -239,5 +239,5 @@ fn json_lines_equivalent(left: &str, right: &str) -> bool {
 }
 
 #[cfg(test)]
-#[path = "replay/tests.rs"]
+#[path = "../tests/protocol/replay/mod.rs"]
 mod tests;

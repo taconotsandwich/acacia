@@ -1,6 +1,7 @@
 use super::*;
 
 #[cfg(test)]
+#[path = "../tests/gpu_driven_unlit/live/mod.rs"]
 mod tests;
 
 /// Per-frame state published by [`build_gpu_driven_unlit_batches`] when the

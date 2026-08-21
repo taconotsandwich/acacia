@@ -374,4 +374,5 @@ impl ResolvedInterestUpdate {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "../tests/interest/tracker/mod.rs"]
 mod tests;

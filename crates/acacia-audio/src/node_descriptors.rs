@@ -258,4 +258,5 @@ fn component_error(component: &str, message: impl Into<String>) -> NodeError {
 }
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "tests/node_descriptors/mod.rs"]
 mod tests;

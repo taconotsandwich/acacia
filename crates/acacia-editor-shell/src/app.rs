@@ -162,6 +162,7 @@ pub fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[cfg(test)]
+#[path = "tests/app/mod.rs"]
 mod tests;
 
 /// Headless visual-review harness: renders the full editor chrome through Slint's
@@ -170,4 +171,5 @@ mod tests;
 /// process-global Slint platform; run it explicitly:
 ///   cargo test -p acacia-editor-shell -- --ignored --test-threads=1 render_editor_screenshot
 #[cfg(test)]
+#[path = "tests/app/screenshot_harness/mod.rs"]
 mod screenshot_harness;

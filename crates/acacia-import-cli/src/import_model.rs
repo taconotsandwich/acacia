@@ -568,4 +568,4 @@ fn model_import_settings(
         .map_err(CliError::from)
 }
 
-include!("import_model/tests.rs");
+include!("tests/import_model/mod.rs");

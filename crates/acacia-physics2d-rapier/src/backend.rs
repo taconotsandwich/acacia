@@ -399,12 +399,5 @@ impl PhysicsBackend2D for RapierBackend2D {
 ::std::include!("backend/builders.rs");
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use acacia_core::Entity;
-    use acacia_physics2d::events::JointBreakEvent2D;
-    use acacia_physics2d::{PhysicsWorld2D, PhysicsWorlds2D, WorldId2D};
-    use std::sync::Arc;
-
-    include!("backend/tests.rs");
-}
+#[path = "tests/backend/mod.rs"]
+mod tests;

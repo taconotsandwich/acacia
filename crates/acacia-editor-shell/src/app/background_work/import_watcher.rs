@@ -599,12 +599,17 @@ fn sync_hints(
 }
 
 #[cfg(test)]
+#[path = "../../tests/app/background_work/import_watcher/atomic_batch_tests/mod.rs"]
 mod atomic_batch_tests;
 #[cfg(test)]
+#[path = "../../tests/app/background_work/import_watcher/package_reload_tests/mod.rs"]
 mod package_reload_tests;
 #[cfg(test)]
+#[path = "../../tests/app/background_work/import_watcher/queue_tests/mod.rs"]
 mod queue_tests;
 #[cfg(test)]
+#[path = "../../tests/app/background_work/import_watcher/test_support/mod.rs"]
 mod test_support;
 #[cfg(test)]
+#[path = "../../tests/app/background_work/import_watcher/mod.rs"]
 mod tests;

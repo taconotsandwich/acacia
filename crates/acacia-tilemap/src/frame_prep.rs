@@ -585,5 +585,5 @@ fn pack_visible_tiles_iso(tilemap: &Tilemap2D, range: TileRange) -> (Vec<[u32; 2
 }
 
 #[cfg(test)]
-#[path = "frame_prep/tests.rs"]
+#[path = "tests/frame_prep/mod.rs"]
 mod tests;

@@ -26,4 +26,5 @@ pub use gbuffer::GBufferFeature;
 pub use transmissive::ForwardTransmissiveFeature;
 
 #[cfg(test)]
+#[path = "tests/pbr_features/mod.rs"]
 mod tests;

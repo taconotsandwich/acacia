@@ -560,4 +560,5 @@ pub(crate) fn sign_test_ticket(
 }
 
 #[cfg(test)]
+#[path = "../tests/core/join_ticket/mod.rs"]
 mod tests;

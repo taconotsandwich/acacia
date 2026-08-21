@@ -479,5 +479,5 @@ impl World {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "command/tests.rs"]
+#[path = "tests/command/mod.rs"]
 mod tests;

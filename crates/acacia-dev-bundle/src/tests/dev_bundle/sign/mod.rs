@@ -1,0 +1,84 @@
+use super::*;
+
+const APPLE_DEV: &str =
+    "  1) B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE \"Apple Development: SU HSIN YU (2SFXVAAG2Q)\"";
+
+#[test]
+fn parses_a_single_apple_development_identity() {
+    let output = format!("{APPLE_DEV}\n     1 valid identities found\n");
+    assert_eq!(
+        parse_codesigning_identities(&output),
+        vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()]
+    );
+}
+
+#[test]
+fn parses_multiple_apple_development_identities() {
+    let output = format!(
+        "{APPLE_DEV}\n  2) 1111111111111111111111111111111111111111 \"Apple Development: Someone Else (ABCDE12345)\"\n     2 valid identities found\n"
+    );
+    assert_eq!(
+        parse_codesigning_identities(&output),
+        vec![
+            "B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string(),
+            "1111111111111111111111111111111111111111".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn ignores_non_apple_development_identities() {
+    let output = "  1) ABCDEF0123456789ABCDEF0123456789ABCDEF01 \"Developer ID Application: Acacia (TEAMID1234)\"\n     1 valid identities found\n";
+    assert!(parse_codesigning_identities(output).is_empty());
+}
+
+#[test]
+fn ignores_malformed_lines_and_the_summary_line() {
+    let output = format!(
+        "this is not an identity line\n  ) missing hash \"Apple Development: X\"\n  1) tooshort \"Apple Development: Y\"\n  1) ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ \"Apple Development: Non Hex\"\n{APPLE_DEV}\n     1 valid identities found\n"
+    );
+    assert_eq!(
+        parse_codesigning_identities(&output),
+        vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()]
+    );
+}
+
+#[test]
+fn resolves_no_identities_to_none() {
+    assert_eq!(parse_codesigning_identities(""), Vec::<String>::new());
+}
+
+#[test]
+fn env_override_wins_over_detected() {
+    let detected = vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()];
+    assert_eq!(
+        resolve_signing_identity(Some("Developer ID Application: Acacia"), &detected),
+        Some("Developer ID Application: Acacia".to_string())
+    );
+}
+
+#[test]
+fn dash_and_empty_env_override_opt_out() {
+    let detected = vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()];
+    assert_eq!(resolve_signing_identity(Some("-"), &detected), None);
+    assert_eq!(resolve_signing_identity(Some(""), &detected), None);
+}
+
+#[test]
+fn a_lone_detected_identity_is_used() {
+    let detected = vec!["B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string()];
+    assert_eq!(
+        resolve_signing_identity(None, &detected),
+        Some("B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string())
+    );
+}
+
+#[test]
+fn zero_or_multiple_detected_identities_resolve_to_none() {
+    assert_eq!(resolve_signing_identity(None, &[]), None);
+    let two = vec![
+        "B5A10BD3093B1807B8D8713C8BD8B1C37CBDD5DE".to_string(),
+        "1111111111111111111111111111111111111111".to_string(),
+    ];
+    assert_eq!(resolve_signing_identity(None, &two), None);
+}

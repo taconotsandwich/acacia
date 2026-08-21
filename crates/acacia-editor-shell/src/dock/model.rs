@@ -625,4 +625,5 @@ fn renormalize(children: &mut [DockChild]) {
 }
 
 #[cfg(test)]
+#[path = "../tests/dock/model/mod.rs"]
 mod tests;

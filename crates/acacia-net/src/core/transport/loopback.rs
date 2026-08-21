@@ -478,4 +478,5 @@ impl Transport for FaultyLoopbackTransport {
 }
 
 #[cfg(test)]
+#[path = "../../tests/core/transport/loopback/mod.rs"]
 mod tests;

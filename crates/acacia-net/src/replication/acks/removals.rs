@@ -74,4 +74,5 @@ impl ReplicationAcks {
 }
 
 #[cfg(test)]
+#[path = "../../tests/replication/acks/removals/mod.rs"]
 mod tests;

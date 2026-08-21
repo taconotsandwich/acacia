@@ -58,6 +58,7 @@ mod handle;
 pub use handle::AssetHandle;
 
 #[cfg(test)]
+#[path = "../tests/ctx/assets/tests.rs"]
 mod tests;
 
 /// Why an asset operation could not be carried out, as a code with no payload.

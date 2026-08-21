@@ -278,30 +278,5 @@ fn data_layout(value: BufferDataLayout) -> wgpu::TexelCopyBufferLayout {
 }
 
 #[cfg(all(test, not(feature = "submit-validation")))]
-mod tests {
-    use acacia_rhi::{
-        CommandPacket, ComputeCommand, ComputePassPacket, FrameOperation, OrderedSubmission,
-    };
-
-    use super::validate_submission;
-
-    #[test]
-    fn invalid_submission_reaches_wgpu_when_submit_validation_is_disabled() {
-        let submission = OrderedSubmission {
-            label: None,
-            packets: vec![CommandPacket {
-                label: None,
-                operations: vec![FrameOperation::Compute(ComputePassPacket {
-                    label: None,
-                    timestamp_writes: None,
-                    commands: vec![ComputeCommand::DispatchWorkgroups([1, 1, 1])],
-                })],
-            }],
-        };
-
-        validate_submission(&submission, || {
-            panic!("disabled submit validation requested wgpu resources")
-        })
-        .expect("a dispatch without a pipeline passes the disabled submit validator");
-    }
-}
+#[path = "tests/commands/mod.rs"]
+mod tests;

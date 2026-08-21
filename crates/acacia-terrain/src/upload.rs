@@ -619,5 +619,5 @@ impl From<acacia_gpu::GpuError> for UploadError {
 pub const ARRAY_TEXTURE_VIEW_DIM: TextureViewDimension = TextureViewDimension::D2Array;
 
 #[cfg(test)]
-#[path = "upload/tests.rs"]
+#[path = "tests/upload/mod.rs"]
 mod tests;

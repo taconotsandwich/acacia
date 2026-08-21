@@ -621,4 +621,5 @@ pub fn interpolate_colors(
 }
 
 #[cfg(test)]
+#[path = "tests/mesh_gen/mod.rs"]
 mod tests;

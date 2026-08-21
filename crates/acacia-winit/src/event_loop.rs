@@ -210,4 +210,5 @@ include!("event_loop/handler.rs");
 include!("event_loop/runner.rs");
 
 #[cfg(test)]
+#[path = "tests/event_loop/mod.rs"]
 mod tests;

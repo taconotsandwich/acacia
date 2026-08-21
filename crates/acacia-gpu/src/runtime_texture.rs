@@ -489,4 +489,5 @@ fn f16_from_bytes(bytes: &[u8]) -> f32 {
 }
 
 #[cfg(test)]
+#[path = "tests/runtime_texture/mod.rs"]
 mod tests;

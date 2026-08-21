@@ -414,5 +414,5 @@ fn decode_stage(value: u8) -> Result<ShaderStage, AshAbiError> {
 }
 
 #[cfg(test)]
-#[path = "codec_tests.rs"]
+#[path = "../tests/abi/codec/mod.rs"]
 mod tests;

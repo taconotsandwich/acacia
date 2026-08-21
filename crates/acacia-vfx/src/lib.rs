@@ -1,6 +1,7 @@
 //! CPU-side particle storage and effects for the acacia engine.
 
 #[cfg(test)]
+#[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;
 pub mod budget;
 pub mod buffer;

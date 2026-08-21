@@ -343,4 +343,5 @@ impl AnimationClip3D {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/clip/mod.rs"]
 mod tests;

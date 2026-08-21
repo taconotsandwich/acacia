@@ -15,6 +15,7 @@ use acacia_shader::{ShaderVariantCache, VariantKey};
 
 mod runtime;
 #[cfg(test)]
+#[path = "tests/gpu_cull/shader/mod.rs"]
 mod shader;
 
 use runtime::{active_camera_frustum, hiz_mip_count_from_buffer};
@@ -592,4 +593,5 @@ impl RenderFeature for GpuCullFeature {
 }
 
 #[cfg(test)]
+#[path = "tests/gpu_cull/mod.rs"]
 mod tests;

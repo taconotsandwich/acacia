@@ -27,6 +27,7 @@ mod authority;
 mod correlation;
 mod platform;
 #[cfg(test)]
+#[path = "../../../../tests/evidence/format/wire/scenario/validation/mod.rs"]
 mod tests;
 
 #[cfg(test)]

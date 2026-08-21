@@ -367,4 +367,5 @@ pub enum DescriptorCompileError {
 }
 
 #[cfg(test)]
+#[path = "../tests/graph/descriptor/mod.rs"]
 mod tests;

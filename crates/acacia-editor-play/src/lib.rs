@@ -9,6 +9,7 @@ use std::path::Path;
 use acacia_node::{NodeData, NodeFile};
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;
 
 /// Lifecycle state owned exclusively by `EditorSession`.

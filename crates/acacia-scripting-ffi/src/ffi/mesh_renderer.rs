@@ -22,5 +22,5 @@ mod filter;
 pub use filter::{acacia_mesh_filter_get, acacia_mesh_filter_set};
 
 #[cfg(test)]
-#[path = "mesh_renderer/tests.rs"]
+#[path = "../tests/ffi/mesh_renderer/mod.rs"]
 mod tests;

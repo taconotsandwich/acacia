@@ -618,5 +618,5 @@ impl Default for AssetRegistry {
 }
 
 #[cfg(test)]
-#[path = "registry/tests.rs"]
+#[path = "tests/registry/mod.rs"]
 mod tests;

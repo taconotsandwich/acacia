@@ -360,4 +360,5 @@ fn value_to_json(value: &acacia_binary::Value) -> serde_json::Value {
 }
 
 #[cfg(test)]
+#[path = "tests/mod.rs"]
 mod tests;

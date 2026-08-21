@@ -28,10 +28,10 @@ use super::ProjectImportStore;
 #[path = "transaction/commit.rs"]
 mod commit;
 #[cfg(test)]
-#[path = "transaction/durability_tests.rs"]
+#[path = "../tests/project_import_store/transaction/durability_tests/mod.rs"]
 mod durability_tests;
 #[cfg(test)]
-#[path = "transaction/recovery_tests.rs"]
+#[path = "../tests/project_import_store/transaction/recovery_tests/mod.rs"]
 mod recovery_tests;
 
 pub struct ProjectImportWrite {

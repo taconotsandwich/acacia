@@ -421,5 +421,5 @@ fn rhi_limits(value: &wgpu::Limits) -> GraphicsLimits {
 }
 
 #[cfg(test)]
-#[path = "capabilities_tests.rs"]
+#[path = "tests/capabilities/mod.rs"]
 mod tests;

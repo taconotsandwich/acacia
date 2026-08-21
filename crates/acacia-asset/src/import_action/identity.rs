@@ -556,5 +556,5 @@ fn reject_duplicate_strings(
 }
 
 #[cfg(test)]
-#[path = "identity/tests.rs"]
+#[path = "../tests/import_action/identity/mod.rs"]
 mod tests;

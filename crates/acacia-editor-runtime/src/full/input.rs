@@ -181,14 +181,5 @@ fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
 }
 
 #[cfg(all(test, feature = "editor-package-acacia-input"))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mouse_button_validation_requires_canonical_names() {
-        assert!(canonical_mouse_button_name("LeftButton").is_ok());
-        assert!(canonical_mouse_button_name("RightButton").is_ok());
-        assert!(canonical_mouse_button_name("leftButton").is_err());
-        assert!(canonical_mouse_button_name("Left").is_err());
-    }
-}
+#[path = "../tests/full/input/mod.rs"]
+mod tests;

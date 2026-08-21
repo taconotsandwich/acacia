@@ -583,4 +583,5 @@ fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool
 }
 
 #[cfg(test)]
+#[path = "tests/gpu_driven_lit/mod.rs"]
 mod tests;

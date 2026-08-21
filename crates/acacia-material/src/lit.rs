@@ -34,6 +34,7 @@ pub struct LitMaterial {
 }
 
 #[cfg(test)]
+#[path = "tests/lit/mod.rs"]
 mod tests;
 impl acacia_core::Resource for LitMaterial {}
 impl Asset for LitMaterial {

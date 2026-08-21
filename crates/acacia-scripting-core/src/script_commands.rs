@@ -593,5 +593,5 @@ pub fn flush_world_commands(world: &mut acacia_ecs::World) {
 }
 
 #[cfg(all(test, feature = "managed"))]
-#[path = "script_commands/tests.rs"]
+#[path = "tests/script_commands/mod.rs"]
 mod tests;

@@ -559,4 +559,5 @@ pub trait Importer: Send + Sync + 'static {
 }
 
 #[cfg(test)]
+#[path = "tests/importer/mod.rs"]
 mod tests;

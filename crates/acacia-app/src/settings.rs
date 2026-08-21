@@ -193,5 +193,5 @@ pub(crate) fn bake_settings_fixture(source: &str) -> Vec<u8> {
 }
 
 #[cfg(test)]
-#[path = "settings/tests.rs"]
+#[path = "tests/settings/mod.rs"]
 mod tests;

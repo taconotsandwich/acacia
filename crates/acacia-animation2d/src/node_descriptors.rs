@@ -22,4 +22,5 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 #[cfg(test)]
+#[path = "tests/node_descriptors/mod.rs"]
 mod tests;

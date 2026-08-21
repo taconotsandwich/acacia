@@ -468,4 +468,5 @@ fn blank_canvas(document: &AsepriteDocument) -> Result<Vec<u8>, AsepriteError> {
 }
 
 #[cfg(test)]
+#[path = "../tests/composite/mod.rs"]
 mod tests;

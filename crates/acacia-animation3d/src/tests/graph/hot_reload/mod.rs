@@ -1,0 +1,124 @@
+use super::*;
+use crate::graph::eval::InertializeRuntimeState;
+use crate::graph::node::{AnimationGraph, GraphNode, StateDebugInfo};
+use crate::graph::parameter::ParameterLayout;
+use crate::inertialization::InertializationState;
+use acacia_core::AssetId;
+
+#[test]
+fn test_transfer_state_fresh() {
+    let old_graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: Vec::new(),
+        parameter_layout: ParameterLayout::default(),
+        clip_references: Vec::new(),
+        max_concurrent_poses: 4,
+        state_size: 16,
+        state_metadata: Vec::new(),
+    };
+    let new_graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: Vec::new(),
+        parameter_layout: ParameterLayout::default(),
+        clip_references: Vec::new(),
+        max_concurrent_poses: 4,
+        state_size: 32,
+        state_metadata: Vec::new(),
+    };
+
+    let old_instance = GraphInstance::new(AssetId::default(), 16);
+    let new_instance = transfer_state(&old_instance, &old_graph, &new_graph);
+
+    assert_eq!(
+        new_instance.graph_id(),
+        old_instance.graph_id(),
+        "hot-reload should keep the graph asset handle, not use clip references"
+    );
+    assert_eq!(new_instance.state.len(), 32);
+}
+
+#[test]
+fn test_transfer_state_matches_node_identity_not_offsets() {
+    let clip_id = AssetId::new();
+    let mut old_graph = AnimationGraph {
+        skeleton_id: AssetId::NIL,
+        nodes: vec![
+            GraphNode::SampleClip {
+                clip_id,
+                cursor_offset: 0,
+                speed_param: None,
+                out: 0,
+            },
+            GraphNode::Inertialize {
+                input: 0,
+                duration: 0.2,
+                state_offset: 4,
+                out: 1,
+            },
+            GraphNode::Output { input: 1 },
+        ],
+        parameter_layout: ParameterLayout::default(),
+        clip_references: vec![clip_id],
+        max_concurrent_poses: 2,
+        state_size: 68,
+        state_metadata: Vec::new(),
+    };
+    old_graph.state_metadata = vec![
+        StateDebugInfo {
+            node_name: "clip".to_string(),
+            editor_position: [0.0, 0.0],
+            node_type: "PlayClip".to_string(),
+        },
+        StateDebugInfo {
+            node_name: "inertialize".to_string(),
+            editor_position: [0.0, 0.0],
+            node_type: "Inertialize".to_string(),
+        },
+        StateDebugInfo {
+            node_name: "output".to_string(),
+            editor_position: [0.0, 0.0],
+            node_type: "Output".to_string(),
+        },
+    ];
+
+    let mut new_graph = old_graph.clone();
+    new_graph.nodes = vec![
+        GraphNode::SampleClip {
+            clip_id,
+            cursor_offset: 64,
+            speed_param: None,
+            out: 0,
+        },
+        GraphNode::Inertialize {
+            input: 0,
+            duration: 0.2,
+            state_offset: 0,
+            out: 1,
+        },
+        GraphNode::Output { input: 1 },
+    ];
+    new_graph.state_size = 128;
+
+    let mut old_instance = GraphInstance::new(AssetId::new(), old_graph.state_size);
+    old_instance.state[0..4].copy_from_slice(&3.25_f32.to_le_bytes());
+    for byte in &mut old_instance.state[4..68] {
+        *byte = 7;
+    }
+    old_instance.runtime.inertializers.insert(
+        4,
+        InertializeRuntimeState {
+            inertialization: InertializationState::new(1),
+            previous_target: None,
+        },
+    );
+
+    let new_instance = transfer_state(&old_instance, &old_graph, &new_graph);
+
+    assert_eq!(
+        f32::from_le_bytes(new_instance.state[64..68].try_into().unwrap()),
+        3.25
+    );
+    assert!(new_instance.state[0..64].iter().all(|byte| *byte == 7));
+    assert!(new_instance.runtime.inertializers.contains_key(&0));
+    assert!(!new_instance.runtime.inertializers.contains_key(&4));
+}

@@ -1,0 +1,24 @@
+#[path = "../../../../acacia-engine-packages/src/tests/managed/test_fixture.rs"]
+mod managed_engine_test_fixture;
+
+include!("store_fixtures.rs");
+include!("setup.rs");
+include!("facade_structure.rs");
+include!("assets_a.rs");
+include!("assets_descriptors.rs");
+include!("assets_b.rs");
+include!("assets_c.rs");
+include!("imports.rs");
+include!("import_diagnostics.rs");
+include!("imports_script_rename.rs");
+include!("authoring_a.rs");
+include!("authoring_b.rs");
+include!("timeline.rs");
+include!("rendering.rs");
+include!("components.rs");
+include!("import_settings.rs");
+include!("aseprite_import.rs");
+include!("lifecycle.rs");
+include!("project_root.rs");
+include!("managed_sdk.rs");
+include!("final.rs");

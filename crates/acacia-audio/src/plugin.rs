@@ -316,4 +316,5 @@ fn stop_voice_once(
 fn audio_command_drain() {}
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
+#[path = "tests/plugin/mod.rs"]
 mod tests;

@@ -624,5 +624,5 @@ fn target_identity(target: &InventoryTarget) -> Option<ExecutingTarget> {
 mod omissions;
 
 #[cfg(test)]
-#[path = "target_inventory/tests.rs"]
+#[path = "../../../../tests/verify/evidence/configuration/selection/target_inventory/mod.rs"]
 mod tests;

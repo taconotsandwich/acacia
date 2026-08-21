@@ -481,4 +481,5 @@ fn validate_user_data(
 }
 
 #[cfg(test)]
+#[path = "../tests/reader/mod.rs"]
 mod tests;

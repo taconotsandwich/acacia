@@ -1,0 +1,42 @@
+use super::*;
+use acacia_render::feature::RenderFeature;
+
+#[test]
+fn feature_id_is_stable() {
+    let f = ShadowRenderFeature2D;
+    assert_eq!(f.id(), "acacia::light2d::shadow");
+}
+
+#[test]
+fn feature_produces_shadow_map_2d() {
+    let f = ShadowRenderFeature2D;
+    let produces = f.produces();
+    assert_eq!(
+        produces,
+        vec![PipelineSlot::Color(SHADOW_MAP_2D_NAME.into())]
+    );
+}
+
+#[test]
+fn build_adds_shadow2d_compute_pass() {
+    use acacia_ecs::world::World;
+    use acacia_render::graph::RenderGraph;
+
+    let mut graph = RenderGraph::new(1920, 1080);
+    let world = World::new();
+
+    ShadowRenderFeature2D.build(&mut graph, &world);
+
+    assert!(graph.has_resource(SHADOW_MAP_2D_NAME));
+    assert_eq!(graph.pass_count(), 1);
+}
+
+#[test]
+fn shadow_angle_samples_is_256() {
+    assert_eq!(SHADOW_ANGLE_SAMPLES, 256);
+}
+
+#[test]
+fn shadow_light_slots_matches_soft_cap() {
+    assert_eq!(SHADOW_LIGHT_SLOTS as usize, SHADOW_LIGHT_SOFT_CAP);
+}

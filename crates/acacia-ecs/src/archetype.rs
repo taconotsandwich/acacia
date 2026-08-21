@@ -267,5 +267,5 @@ mod transfer;
 pub use table::ArchetypeTable;
 
 #[cfg(test)]
-#[path = "archetype/tests.rs"]
+#[path = "tests/archetype/mod.rs"]
 mod tests;

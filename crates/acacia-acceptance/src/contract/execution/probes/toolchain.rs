@@ -527,9 +527,9 @@ fn platform_binary_candidates(name: &str) -> [String; 2] {
 }
 
 #[cfg(test)]
-#[path = "toolchain_test_support.rs"]
+#[path = "../../../tests/contract/execution/probes/toolchain/test_support/mod.rs"]
 pub(super) mod test_support;
 
 #[cfg(test)]
-#[path = "toolchain_tests.rs"]
+#[path = "../../../tests/contract/execution/probes/toolchain/mod.rs"]
 mod tests;

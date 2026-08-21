@@ -293,11 +293,5 @@ impl Default for RapierBackend3D {
 ::std::include!("backend/builders.rs");
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    include!("backend/tests/core.rs");
-    include!("backend/tests/events.rs");
-    include!("backend/tests/queries.rs");
-    include!("backend/tests/bodies.rs");
-}
+#[path = "tests/backend/mod.rs"]
+mod tests;

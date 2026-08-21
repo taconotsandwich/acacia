@@ -330,4 +330,5 @@ impl Default for Schedule {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "../tests/schedule/mod.rs"]
 mod tests;

@@ -293,4 +293,5 @@ fn accumulate_texture_usage(
 }
 
 #[cfg(test)]
+#[path = "tests/allocator/mod.rs"]
 mod tests;

@@ -13,8 +13,5 @@ include!("emit_web_bridge/lowering.rs");
 include!("emit_web_bridge/types.rs");
 include!("emit_web_bridge/runtime.rs");
 #[cfg(test)]
-mod tests {
-    include!("emit_web_bridge/tests/emission.rs");
-    include!("emit_web_bridge/tests/runtime.rs");
-    include!("emit_web_bridge/tests/web_manifest.rs");
-}
+#[path = "tests/emit_web_bridge/mod.rs"]
+mod tests;

@@ -85,6 +85,8 @@ pub(crate) use runtime::{
 };
 
 #[cfg(test)]
+#[path = "../tests/systems/index/revision_tests/mod.rs"]
 mod revision_tests;
 #[cfg(test)]
+#[path = "../tests/systems/index/mod.rs"]
 mod tests;

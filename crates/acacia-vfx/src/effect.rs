@@ -602,4 +602,5 @@ impl Asset for ParticleEffect {
 }
 
 #[cfg(test)]
+#[path = "tests/effect/mod.rs"]
 mod tests;

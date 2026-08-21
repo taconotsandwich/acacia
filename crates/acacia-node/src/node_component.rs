@@ -93,9 +93,9 @@ pub mod __derive {
 }
 
 #[cfg(test)]
-#[path = "node_component/group_tests.rs"]
+#[path = "tests/node_component/group_tests/mod.rs"]
 mod group_tests;
 
 #[cfg(test)]
-#[path = "node_component/tests.rs"]
+#[path = "tests/node_component/mod.rs"]
 mod tests;

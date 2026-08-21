@@ -481,4 +481,5 @@ where
 }
 
 #[cfg(test)]
+#[path = "../tests/config/merge/mod.rs"]
 mod tests;

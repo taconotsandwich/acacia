@@ -521,8 +521,11 @@ const fn hostfxr_library_name() -> &'static str {
 }
 
 #[cfg(test)]
+#[path = "../../tests/contract/execution/probes/collection_tests/mod.rs"]
 mod collection_tests;
 #[cfg(test)]
+#[path = "../../tests/contract/execution/probes/target_device_tests/mod.rs"]
 mod target_device_tests;
 #[cfg(test)]
+#[path = "../../tests/contract/execution/probes/mod.rs"]
 mod tests;

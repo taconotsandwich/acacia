@@ -198,4 +198,5 @@ mod tsj;
 mod tsx;
 
 #[cfg(test)]
+#[path = "tests/tiled_tileset/mod.rs"]
 mod tests;

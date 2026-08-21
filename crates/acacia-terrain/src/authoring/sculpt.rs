@@ -466,5 +466,5 @@ fn for_each_texel_in_region(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "sculpt/tests.rs"]
+#[path = "../tests/authoring/sculpt/mod.rs"]
 mod tests;

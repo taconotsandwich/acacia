@@ -202,4 +202,5 @@ impl Default for UiGpuBuffers {
 }
 
 #[cfg(test)]
+#[path = "tests/gpu_buffers/mod.rs"]
 mod tests;

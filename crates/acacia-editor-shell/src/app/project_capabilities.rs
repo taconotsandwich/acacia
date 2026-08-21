@@ -209,20 +209,5 @@ pub(super) fn host_target_index(project_root: &Path) -> Option<i32> {
 }
 
 #[cfg(test)]
-mod navigation_overlay_tests {
-    use super::*;
-
-    #[test]
-    fn navigation_overlay_requires_navigation_and_3d_rendering() {
-        let navigation_only =
-            acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
-        assert!(!packages_support_navigation_overlay(&navigation_only));
-
-        let supported = acacia_engine_packages::resolve_engine_packages([
-            "acacia-navigation3d",
-            "acacia-rendering3d",
-        ])
-        .unwrap();
-        assert!(packages_support_navigation_overlay(&supported));
-    }
-}
+#[path = "../tests/app/project_capabilities/navigation_overlay_tests/mod.rs"]
+mod navigation_overlay_tests;

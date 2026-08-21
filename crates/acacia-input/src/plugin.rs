@@ -350,8 +350,6 @@ impl Default for InputResource {
 mod event_processing;
 mod resource;
 
-#[cfg(test)]
-use event_processing::detect_and_update_scheme;
 pub use event_processing::process_raw_event;
 use event_processing::{apply_detected_scheme, detect_scheme};
 
@@ -415,4 +413,5 @@ impl Plugin for InputPlugin {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/plugin/mod.rs"]
 mod tests;

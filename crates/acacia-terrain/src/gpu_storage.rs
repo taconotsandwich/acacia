@@ -522,5 +522,5 @@ pub use systems::{allocate_terrain_gpu_storage_system, drain_terrain_gpu_release
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "gpu_storage/tests.rs"]
+#[path = "tests/gpu_storage/mod.rs"]
 mod tests;

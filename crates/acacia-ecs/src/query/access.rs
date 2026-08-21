@@ -310,9 +310,9 @@ impl Access {
 }
 
 #[cfg(test)]
-#[path = "access/tests.rs"]
+#[path = "../tests/query/access/mod.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "access/property_tests.rs"]
+#[path = "../tests/query/access/proptest_tests/mod.rs"]
 mod proptest_tests;

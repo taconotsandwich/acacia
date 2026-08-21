@@ -489,5 +489,5 @@ fn merge_refresh_hints(target: &mut Vec<EditorRefreshHint>, source: Vec<EditorRe
 }
 
 #[cfg(test)]
-#[path = "session/tests.rs"]
+#[path = "tests/session/mod.rs"]
 mod tests;

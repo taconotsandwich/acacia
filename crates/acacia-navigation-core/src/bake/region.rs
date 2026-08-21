@@ -627,5 +627,5 @@ fn filter_regions(
 }
 
 #[cfg(test)]
-#[path = "region/tests.rs"]
+#[path = "../tests/bake/region/mod.rs"]
 mod tests;

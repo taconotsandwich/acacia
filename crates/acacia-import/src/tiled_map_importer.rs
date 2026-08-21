@@ -445,4 +445,5 @@ fn stable_component_payload(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/tiled_map_importer/mod.rs"]
 mod tests;

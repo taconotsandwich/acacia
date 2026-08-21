@@ -296,5 +296,5 @@ fn closest_point_on_axis(
 }
 
 #[cfg(test)]
-#[path = "math/tests.rs"]
+#[path = "tests/math/mod.rs"]
 mod tests;

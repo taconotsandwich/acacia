@@ -580,4 +580,5 @@ fn rust_ffi_name(name: &str) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/emit_rust/mod.rs"]
 mod tests;

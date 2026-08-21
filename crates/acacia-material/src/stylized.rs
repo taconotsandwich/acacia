@@ -468,4 +468,5 @@ fn sampler_entry(binding: u32) -> acacia_gpu::api::BindGroupLayoutEntry {
 }
 
 #[cfg(test)]
+#[path = "tests/stylized/mod.rs"]
 mod tests;

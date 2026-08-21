@@ -23,4 +23,5 @@ pub struct App {
 }
 
 #[cfg(test)]
+#[path = "tests/app/mod.rs"]
 mod tests;

@@ -56,4 +56,5 @@ pub use query::{
 use groups::NodeGroups;
 
 #[cfg(test)]
+#[path = "../tests/ffi/node/mod.rs"]
 mod tests;

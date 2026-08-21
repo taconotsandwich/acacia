@@ -35,4 +35,5 @@ pub const MAX_SCRIPT_SNAPSHOT_BYTES: usize =
 pub const MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES: usize = MAX_OWNER_PAYLOAD_BYTES;
 
 #[cfg(test)]
+#[path = "../tests/replication/script/mod.rs"]
 mod tests;

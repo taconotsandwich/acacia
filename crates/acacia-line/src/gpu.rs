@@ -569,4 +569,5 @@ fn create_buffer(
 }
 
 #[cfg(test)]
+#[path = "tests/gpu/mod.rs"]
 mod tests;

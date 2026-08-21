@@ -413,5 +413,5 @@ impl AsyncAssetProvider for LocalProvider {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "provider/tests.rs"]
+#[path = "tests/provider/mod.rs"]
 mod tests;

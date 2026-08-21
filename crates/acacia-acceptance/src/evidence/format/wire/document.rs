@@ -18,6 +18,7 @@ pub(super) use record::WireBinding;
 use record::{WireParts, WireRecord};
 
 #[cfg(test)]
+#[path = "../../../tests/evidence/format/wire/document/mod.rs"]
 mod tests;
 
 const SCHEMA_ID: &str = "acacia-acceptance-evidence/canonical-ndjson";

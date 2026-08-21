@@ -270,4 +270,5 @@ pub fn lod_select_system(
 }
 
 #[cfg(test)]
+#[path = "tests/lod/mod.rs"]
 mod tests;

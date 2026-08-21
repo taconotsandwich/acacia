@@ -412,5 +412,5 @@ fn workspace_root() -> Result<PathBuf, String> {
 }
 
 #[cfg(test)]
-#[path = "dev_bundle/tests.rs"]
+#[path = "tests/dev_bundle/mod.rs"]
 mod tests;

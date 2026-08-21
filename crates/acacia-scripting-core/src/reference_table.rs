@@ -40,4 +40,5 @@ pub use network::*;
 ::std::include!("reference_table/table_tail.rs");
 
 #[cfg(test)]
+#[path = "tests/reference_table/mod.rs"]
 mod tests;

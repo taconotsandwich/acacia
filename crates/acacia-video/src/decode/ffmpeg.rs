@@ -507,4 +507,5 @@ fn positive_frame_duration(duration: f64, frame_rate: f32) -> f64 {
 }
 
 #[cfg(test)]
+#[path = "../tests/decode/ffmpeg/mod.rs"]
 mod tests;

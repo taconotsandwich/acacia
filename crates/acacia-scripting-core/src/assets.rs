@@ -42,6 +42,7 @@ pub use registry::{
 };
 
 #[cfg(test)]
+#[path = "tests/assets/mod.rs"]
 mod tests;
 
 use acacia_ecs::World;

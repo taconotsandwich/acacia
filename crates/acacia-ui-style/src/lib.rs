@@ -22,4 +22,5 @@ pub use pseudo::PseudoState;
 pub use selector::DomAccess;
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

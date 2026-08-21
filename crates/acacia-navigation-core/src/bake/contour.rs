@@ -566,4 +566,5 @@ fn enforce_max_edge_length(
 }
 
 #[cfg(test)]
+#[path = "../tests/bake/contour/mod.rs"]
 mod tests;

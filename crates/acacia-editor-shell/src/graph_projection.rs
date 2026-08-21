@@ -624,4 +624,5 @@ fn css_number(value: f32) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/graph_projection/mod.rs"]
 mod tests;

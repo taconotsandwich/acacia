@@ -623,6 +623,7 @@ fn write_single_output(
 }
 
 #[cfg(test)]
+#[path = "tests/acaciadata_importer/mod.rs"]
 mod tests;
 
 mod analysis;

@@ -13,14 +13,14 @@ pub use script_references::*;
 pub use types::*;
 
 #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
-#[path = "node_instance/tests/dimensions.rs"]
+#[path = "tests/node_instance/dimension_tests/mod.rs"]
 mod dimension_tests;
 #[cfg(test)]
-#[path = "node_instance/tests/expansion.rs"]
+#[path = "tests/node_instance/expansion_tests/mod.rs"]
 mod expansion_tests;
 #[cfg(test)]
-#[path = "node_instance/tests/scripting.rs"]
+#[path = "tests/node_instance/scripting_tests/mod.rs"]
 mod scripting_tests;
 #[cfg(test)]
-#[path = "node_instance/tests/support.rs"]
+#[path = "tests/node_instance/test_support/mod.rs"]
 mod test_support;

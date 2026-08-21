@@ -461,4 +461,5 @@ fn parse_field<'a>(line: &'a str, name: &'static str) -> Result<&'a str, Mutatio
 }
 
 #[cfg(test)]
+#[path = "tests/mutation/mod.rs"]
 mod tests;

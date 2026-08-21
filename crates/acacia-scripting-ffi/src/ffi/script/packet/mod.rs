@@ -10,6 +10,7 @@ mod prepare;
 mod transaction;
 
 #[cfg(test)]
+#[path = "../../../tests/ffi/script/packet/mod.rs"]
 mod tests;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};

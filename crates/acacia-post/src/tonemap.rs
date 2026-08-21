@@ -185,39 +185,5 @@ impl RenderFeature for TonemapFeature {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tonemap_feature_requires_hdr_produces_ldr() {
-        let feature = TonemapFeature::new();
-        assert!(feature
-            .requires()
-            .contains(&PipelineSlot::Color("hdr".into())));
-        assert!(feature
-            .produces()
-            .contains(&PipelineSlot::Color("ldr".into())));
-    }
-
-    #[test]
-    fn tonemap_params_gpu_layout() {
-        assert_eq!(std::mem::size_of::<TonemapParamsGpu>(), 16);
-    }
-
-    #[test]
-    fn tonemap_params_use_current_camera_output_exposure() {
-        let mut world = World::new();
-        world.insert_resource(CurrentRenderCameraOutput {
-            clear_mode: acacia_render::camera::CameraClearMode::SolidColor,
-            clears_color: true,
-            clears_depth: true,
-            draws_skybox: false,
-            exposure_multiplier: 0.25,
-        });
-
-        let params = tonemap_params(&world, 2.0, 0.75);
-
-        assert_eq!(params.exposure, 0.5);
-        assert_eq!(params.contrast, 0.75);
-    }
-}
+#[path = "tests/tonemap/mod.rs"]
+mod tests;

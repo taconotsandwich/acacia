@@ -88,4 +88,5 @@ impl RenderFeature for VolumetricFeature {
 }
 
 #[cfg(test)]
+#[path = "tests/volumetric/mod.rs"]
 mod tests;

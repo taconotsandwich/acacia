@@ -518,4 +518,5 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "tests/mod.rs"]
 mod tests;

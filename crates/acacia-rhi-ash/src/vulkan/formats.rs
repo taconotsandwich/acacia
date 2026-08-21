@@ -549,5 +549,5 @@ const NAMED_TEXTURE_FORMATS: [TextureFormat; 72] = [
 ];
 
 #[cfg(test)]
-#[path = "formats_tests.rs"]
+#[path = "../tests/vulkan/formats/mod.rs"]
 mod tests;

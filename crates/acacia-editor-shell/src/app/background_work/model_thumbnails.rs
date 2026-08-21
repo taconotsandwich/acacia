@@ -373,4 +373,5 @@ fn refresh_asset_browser(
 }
 
 #[cfg(test)]
+#[path = "../../tests/app/background_work/model_thumbnails/mod.rs"]
 mod tests;

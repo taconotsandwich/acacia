@@ -415,4 +415,5 @@ impl<'a> Resolver<'a> {
 }
 
 #[cfg(test)]
+#[path = "tests/resolver/mod.rs"]
 mod tests;

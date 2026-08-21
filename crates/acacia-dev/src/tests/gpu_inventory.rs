@@ -1,251 +1,107 @@
 const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
-    "crates/acacia-animation3d/src/systems/tests/render_targets.rs",
-    "crates/acacia-cloth/src/mesh_output.rs",
+    "crates/acacia-animation3d/src/tests/systems/render_targets.rs",
+    "crates/acacia-cloth/src/tests/mesh_output/mod.rs",
     "crates/acacia-editor-runtime/tests/render_frame.rs",
-    "crates/acacia-editor-shell/src/app/background_work/model_thumbnails/tests.rs",
-    "crates/acacia-editor-shell/src/viewport/navigation_overlay_tests.rs",
-    "crates/acacia-editor-shell/src/viewport/presentation_tests.rs",
-    "crates/acacia-editor-shell/src/viewport/world_loading/canonical_fragment_tests.rs",
-    "crates/acacia-editor-shell/src/viewport_world/app.rs",
+    "crates/acacia-editor-shell/src/tests/app/background_work/model_thumbnails/mod.rs",
+    "crates/acacia-editor-shell/src/tests/viewport/navigation_overlay_tests/mod.rs",
+    "crates/acacia-editor-shell/src/tests/viewport/presentation_tests/mod.rs",
+    "crates/acacia-editor-shell/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs",
+    "crates/acacia-editor-shell/src/tests/viewport_world/app/mod.rs",
     "crates/acacia-editor-shell/tests/viewport_render.rs",
     "crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs",
     "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
     "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
-    "crates/acacia-gpu/src/bind_group_store.rs",
-    "crates/acacia-gpu/src/buffer_pool.rs",
-    "crates/acacia-gpu/src/buffer_store.rs",
-    "crates/acacia-gpu/src/compute_buffer.rs",
-    "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
-    "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
-    "crates/acacia-gpu/src/plugin.rs",
-    "crates/acacia-gpu/src/render_texture.rs",
-    "crates/acacia-gpu/src/runtime_texture/tests.rs",
-    "crates/acacia-gpu/src/sampler_cache.rs",
-    "crates/acacia-gpu/src/texture_pool.rs",
-    "crates/acacia-gpu/src/texture_store.rs",
+    "crates/acacia-gpu/src/tests/bind_group_store/mod.rs",
+    "crates/acacia-gpu/src/tests/buffer_pool/mod.rs",
+    "crates/acacia-gpu/src/tests/buffer_store/mod.rs",
+    "crates/acacia-gpu/src/tests/compute_buffer/mod.rs",
+    "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
+    "crates/acacia-gpu/src/tests/compute_shader/registry.rs",
+    "crates/acacia-gpu/src/tests/plugin/mod.rs",
+    "crates/acacia-gpu/src/tests/render_texture/mod.rs",
+    "crates/acacia-gpu/src/tests/runtime_texture/mod.rs",
+    "crates/acacia-gpu/src/tests/sampler_cache/mod.rs",
+    "crates/acacia-gpu/src/tests/texture_pool/mod.rs",
+    "crates/acacia-gpu/src/tests/texture_store/mod.rs",
     "crates/acacia-gpu/tests/gpu_phase_gate.rs",
     "crates/acacia-gpu/tests/gpu_stress.rs",
     "crates/acacia-gpu/tests/ordered_backend_recording.rs",
     "crates/acacia-gpu/tests/texture_readback.rs",
     "crates/acacia-light2d/tests/plugin.rs",
-    "crates/acacia-material/src/gpu_driven_unlit/live/tests.rs",
-    "crates/acacia-material/src/lit_plugin.rs",
-    "crates/acacia-material/src/systems/tests.rs",
-    "crates/acacia-render/src/allocator/tests.rs",
-    "crates/acacia-render/src/execute/tests.rs",
+    "crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs",
+    "crates/acacia-material/src/tests/lit_plugin/mod.rs",
+    "crates/acacia-material/src/tests/systems/mod.rs",
+    "crates/acacia-render/src/tests/allocator/mod.rs",
+    "crates/acacia-render/src/tests/execute/mod.rs",
     "crates/acacia-render/tests/render_graph_phase_gate.rs",
     "crates/acacia-render/tests/render_graph_phase_gate/part_2.rs",
-    "crates/acacia-rhi-wgpu/src/headless_tests.rs",
-    "crates/acacia-scripting-ffi/src/ffi/compute.rs",
-    "crates/acacia-shader/src/variant_cache/tests.rs",
-    "crates/acacia-tilemap/src/gpu_frame.rs",
-    "crates/acacia-vfx/src/gpu/buffers.rs",
+    "crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs",
+    "crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs",
+    "crates/acacia-shader/src/tests/variant_cache/mod.rs",
+    "crates/acacia-tilemap/src/tests/gpu_frame/mod.rs",
+    "crates/acacia-vfx/src/tests/gpu/buffers/mod.rs",
 ];
 
 const MAC_GPU_SOURCE_BINDINGS: &[(&str, &str)] = &[
-    (
-        "crates/acacia-animation3d/src/systems/tests/render_targets.rs",
-        "gpu.animation-morph-target",
-    ),
-    (
-        "crates/acacia-cloth/src/mesh_output.rs",
-        "gpu.cloth-mesh-output",
-    ),
-    (
-        "crates/acacia-editor-runtime/tests/render_frame.rs",
-        "gpu.runtime-offscreen-render",
-    ),
-    (
-        "crates/acacia-editor-shell/src/app/background_work/model_thumbnails/tests.rs",
-        "gpu.shell-model-thumbnails",
-    ),
-    (
-        "crates/acacia-editor-shell/src/viewport/navigation_overlay_tests.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/src/viewport/presentation_tests.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/src/viewport/world_loading/canonical_fragment_tests.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/src/viewport_world/app.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/tests/viewport_render.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs",
-        "gpu.shell-viewport-model",
-    ),
-    (
-        "crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs",
-        "gpu.downlevel-storage-buffer-contract",
-    ),
-    (
-        "crates/acacia-gpu/src/bind_group_store.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/buffer_pool.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/buffer_store.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/compute_buffer.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    ("crates/acacia-gpu/src/plugin.rs", "gpu.acacia-gpu-library"),
-    (
-        "crates/acacia-gpu/src/render_texture.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/runtime_texture/tests.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/sampler_cache.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/texture_pool.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/src/texture_store.rs",
-        "gpu.acacia-gpu-library",
-    ),
-    (
-        "crates/acacia-gpu/tests/gpu_phase_gate.rs",
-        "gpu.phase-gate",
-    ),
+    ("crates/acacia-animation3d/src/tests/systems/render_targets.rs", "gpu.animation-morph-target"),
+    ("crates/acacia-cloth/src/tests/mesh_output/mod.rs", "gpu.cloth-mesh-output"),
+    ("crates/acacia-editor-runtime/tests/render_frame.rs", "gpu.runtime-offscreen-render"),
+    ("crates/acacia-editor-shell/src/tests/app/background_work/model_thumbnails/mod.rs", "gpu.shell-model-thumbnails"),
+    ("crates/acacia-editor-shell/src/tests/viewport/navigation_overlay_tests/mod.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/src/tests/viewport/presentation_tests/mod.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/src/tests/viewport/world_loading/canonical_fragment_tests/mod.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/src/tests/viewport_world/app/mod.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/tests/viewport_render.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/tests/viewport_render/photometric_exposure.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-editor-shell/tests/viewport_render/play_overlay.rs", "gpu.shell-viewport-model"),
+    ("crates/acacia-gpu-test-support/tests/downlevel_storage_buffers.rs", "gpu.downlevel-storage-buffer-contract"),
+    ("crates/acacia-gpu/src/tests/bind_group_store/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/compute_buffer/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/compute_shader/registry.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/plugin/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/render_texture/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/runtime_texture/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/texture_pool/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/src/tests/texture_store/mod.rs", "gpu.acacia-gpu-library"),
+    ("crates/acacia-gpu/tests/gpu_phase_gate.rs", "gpu.phase-gate"),
     ("crates/acacia-gpu/tests/gpu_stress.rs", "gpu.stress"),
-    (
-        "crates/acacia-gpu/tests/ordered_backend_recording.rs",
-        "gpu.ordered-backend-recording",
-    ),
-    (
-        "crates/acacia-gpu/tests/texture_readback.rs",
-        "gpu.texture-readback",
-    ),
-    (
-        "crates/acacia-light2d/tests/plugin.rs",
-        "gpu.light2d-plugin",
-    ),
-    (
-        "crates/acacia-material/src/gpu_driven_unlit/live/tests.rs",
-        "gpu.material-unlit-vertex-override",
-    ),
-    (
-        "crates/acacia-material/src/lit_plugin.rs",
-        "gpu.material-light-upload",
-    ),
-    (
-        "crates/acacia-material/src/systems/tests.rs",
-        "gpu.material-lod-mesh",
-    ),
-    (
-        "crates/acacia-render/src/allocator/tests.rs",
-        "gpu.render-allocator",
-    ),
-    (
-        "crates/acacia-render/src/execute/tests.rs",
-        "gpu.render-execute",
-    ),
-    (
-        "crates/acacia-render/tests/render_graph_phase_gate.rs",
-        "gpu.render-phase-gate",
-    ),
-    (
-        "crates/acacia-render/tests/render_graph_phase_gate/part_2.rs",
-        "gpu.render-phase-gate",
-    ),
-    (
-        "crates/acacia-rhi-wgpu/src/headless_tests.rs",
-        "gpu.ordered-compute-readback",
-    ),
-    (
-        "crates/acacia-scripting-ffi/src/ffi/compute.rs",
-        "gpu.scripting-ffi-readback",
-    ),
-    (
-        "crates/acacia-shader/src/variant_cache/tests.rs",
-        "gpu.shader-variant-cache",
-    ),
-    (
-        "crates/acacia-tilemap/src/gpu_frame.rs",
-        "gpu.tilemap-frame-upload",
-    ),
-    (
-        "crates/acacia-vfx/src/gpu/buffers.rs",
-        "gpu.vfx-buffer-pool",
-    ),
+    ("crates/acacia-gpu/tests/ordered_backend_recording.rs", "gpu.ordered-backend-recording"),
+    ("crates/acacia-gpu/tests/texture_readback.rs", "gpu.texture-readback"),
+    ("crates/acacia-light2d/tests/plugin.rs", "gpu.light2d-plugin"),
+    ("crates/acacia-material/src/tests/gpu_driven_unlit/live/mod.rs", "gpu.material-unlit-vertex-override"),
+    ("crates/acacia-material/src/tests/lit_plugin/mod.rs", "gpu.material-light-upload"),
+    ("crates/acacia-material/src/tests/systems/mod.rs", "gpu.material-lod-mesh"),
+    ("crates/acacia-render/src/tests/allocator/mod.rs", "gpu.render-allocator"),
+    ("crates/acacia-render/src/tests/execute/mod.rs", "gpu.render-execute"),
+    ("crates/acacia-render/tests/render_graph_phase_gate.rs", "gpu.render-phase-gate"),
+    ("crates/acacia-render/tests/render_graph_phase_gate/part_2.rs", "gpu.render-phase-gate"),
+    ("crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs", "gpu.ordered-compute-readback"),
+    ("crates/acacia-scripting-ffi/src/tests/ffi/compute/mod.rs", "gpu.scripting-ffi-readback"),
+    ("crates/acacia-shader/src/tests/variant_cache/mod.rs", "gpu.shader-variant-cache"),
+    ("crates/acacia-tilemap/src/tests/gpu_frame/mod.rs", "gpu.tilemap-frame-upload"),
+    ("crates/acacia-vfx/src/tests/gpu/buffers/mod.rs", "gpu.vfx-buffer-pool"),
 ];
 
 const MAC_GPU_SOURCE_EXCLUSIONS: &[(&str, &str)] = &[(
-    "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
+    "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
     "wgpu compute dispatch is not selected on the macOS backend",
 )];
 
 const ACACIA_GPU_LIBRARY_SOURCE_MODULES: &[(&str, &str)] = &[
-    (
-        "crates/acacia-gpu/src/bind_group_store.rs",
-        "bind_group_store::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/buffer_pool.rs",
-        "buffer_pool::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/buffer_store.rs",
-        "buffer_store::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/compute_buffer.rs",
-        "compute_buffer::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/compute_shader/tests/registry.rs",
-        "compute_shader::tests::",
-    ),
-    ("crates/acacia-gpu/src/plugin.rs", "plugin::tests::"),
-    (
-        "crates/acacia-gpu/src/render_texture.rs",
-        "render_texture::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/runtime_texture/tests.rs",
-        "runtime_texture::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/sampler_cache.rs",
-        "sampler_cache::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/texture_pool.rs",
-        "texture_pool::tests::",
-    ),
-    (
-        "crates/acacia-gpu/src/texture_store.rs",
-        "texture_store::tests::",
-    ),
+    ("crates/acacia-gpu/src/tests/bind_group_store/mod.rs", "bind_group_store::tests::"),
+    ("crates/acacia-gpu/src/tests/buffer_pool/mod.rs", "buffer_pool::tests::"),
+    ("crates/acacia-gpu/src/tests/buffer_store/mod.rs", "buffer_store::tests::"),
+    ("crates/acacia-gpu/src/tests/compute_buffer/mod.rs", "compute_buffer::tests::"),
+    ("crates/acacia-gpu/src/tests/compute_shader/registry.rs", "compute_shader::tests::"),
+    ("crates/acacia-gpu/src/tests/plugin/mod.rs", "plugin::tests::"),
+    ("crates/acacia-gpu/src/tests/render_texture/mod.rs", "render_texture::tests::"),
+    ("crates/acacia-gpu/src/tests/runtime_texture/mod.rs", "runtime_texture::tests::"),
+    ("crates/acacia-gpu/src/tests/sampler_cache/mod.rs", "sampler_cache::tests::"),
+    ("crates/acacia-gpu/src/tests/texture_pool/mod.rs", "texture_pool::tests::"),
+    ("crates/acacia-gpu/src/tests/texture_store/mod.rs", "texture_store::tests::"),
 ];
 
 #[test]
@@ -253,9 +109,10 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
     let root = gpu_workspace_root();
     let mut rust_sources = Vec::new();
     collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let companions = redirect_companions(&rust_sources);
     let discovered = rust_sources
-        .into_iter()
-        .filter(|path| source_contains_gpu_probe_test(path))
+        .iter()
+        .filter(|path| source_contains_gpu_probe_test(path, &companions))
         .map(|path| {
             path.strip_prefix(&root)
                 .expect("crate source is beneath workspace root")
@@ -334,7 +191,7 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
     assert_eq!(
         MAC_GPU_SOURCE_EXCLUSIONS,
         &[(
-            "crates/acacia-gpu/src/compute_shader/tests/dispatch.rs",
+            "crates/acacia-gpu/src/tests/compute_shader/dispatch.rs",
             "wgpu compute dispatch is not selected on the macOS backend",
         )]
     );
@@ -344,10 +201,13 @@ fn every_discovered_gpu_source_has_one_required_step_or_precise_mac_exclusion() 
 #[test]
 fn acacia_gpu_library_step_names_every_mac_runnable_hardware_probe() {
     let root = gpu_workspace_root();
+    let mut rust_sources = Vec::new();
+    collect_rust_sources(&root.join("crates"), &mut rust_sources);
+    let companions = redirect_companions(&rust_sources);
     let expected = ACACIA_GPU_LIBRARY_SOURCE_MODULES
         .iter()
         .flat_map(|(source, prefix)| {
-            mac_gpu_probe_test_names(&root.join(source))
+            mac_gpu_probe_test_names(&root.join(source), &companions)
                 .into_iter()
                 .map(move |name| format!("{prefix}{name}"))
         })
@@ -404,9 +264,12 @@ fn assert_compute_dispatch_probes_are_all_excluded_on_mac(relative_path: &str) {
     );
 }
 
-fn mac_gpu_probe_test_names(path: &std::path::Path) -> Vec<String> {
+fn mac_gpu_probe_test_names(
+    path: &std::path::Path,
+    companions: &RedirectCompanions,
+) -> Vec<String> {
     let functions = gpu_probe_functions(path);
-    let probes = propagated_probe_functions(&functions);
+    let probes = probe_names_across_redirect(path, &functions, companions);
     functions
         .into_iter()
         .filter(|function| {
@@ -438,14 +301,120 @@ fn collect_rust_sources(directory: &std::path::Path, output: &mut Vec<std::path:
     }
 }
 
-fn source_contains_gpu_probe_test(path: &std::path::Path) -> bool {
+fn source_contains_gpu_probe_test(
+    path: &std::path::Path,
+    companions: &RedirectCompanions,
+) -> bool {
     let functions = gpu_probe_functions(path);
-    let probes = propagated_probe_functions(&functions);
+    let probes = probe_names_across_redirect(path, &functions, companions);
     functions.iter().any(|function| {
         function.is_test
             && (function.direct_probe
                 || function.calls.iter().any(|called| probes.contains(called)))
     })
+}
+
+type RedirectCompanions = std::collections::BTreeMap<
+    std::path::PathBuf,
+    std::collections::BTreeSet<std::path::PathBuf>,
+>;
+
+// A `#[cfg(test)] #[path = "..."] mod tests;` redirect splits what used to be one file in two:
+// the `#[cfg(test)]` probe helpers stay beside the engine code while the tests move under
+// `src/tests/`. Probe propagation is per file, so pair the halves back up before propagating.
+fn redirect_companions(sources: &[std::path::PathBuf]) -> RedirectCompanions {
+    let mut companions = RedirectCompanions::new();
+    for source in sources {
+        for target in redirected_module_files(source) {
+            companions
+                .entry(source.clone())
+                .or_default()
+                .insert(target.clone());
+            companions.entry(target).or_default().insert(source.clone());
+        }
+    }
+    companions
+}
+
+fn probe_names_across_redirect(
+    path: &std::path::Path,
+    functions: &[GpuProbeFunction],
+    companions: &RedirectCompanions,
+) -> std::collections::BTreeSet<String> {
+    let mut unit = functions.to_vec();
+    for companion in companions.get(path).into_iter().flatten() {
+        unit.extend(gpu_probe_functions(companion));
+    }
+    propagated_probe_functions(&unit)
+}
+
+fn redirected_module_files(path: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let Ok(source) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    if !source.contains("#[path") {
+        return Vec::new();
+    }
+    let Ok(syntax) = syn::parse_file(&source) else {
+        return Vec::new();
+    };
+    let parent = path.parent().unwrap_or_else(|| std::path::Path::new(""));
+    let mut targets = Vec::new();
+    collect_redirected_module_files(parent, &syntax.items, &mut targets);
+    targets
+}
+
+fn collect_redirected_module_files(
+    parent: &std::path::Path,
+    items: &[syn::Item],
+    targets: &mut Vec<std::path::PathBuf>,
+) {
+    for item in items {
+        let syn::Item::Mod(item_mod) = item else {
+            continue;
+        };
+        if let Some((_, nested)) = item_mod.content.as_ref() {
+            collect_redirected_module_files(parent, nested, targets);
+            continue;
+        }
+        let Some(relative) = item_mod.attrs.iter().find_map(module_path_attribute) else {
+            continue;
+        };
+        let target = normalize_module_path(parent.join(relative));
+        if target.is_file() {
+            targets.push(target);
+        }
+    }
+}
+
+fn module_path_attribute(attribute: &syn::Attribute) -> Option<String> {
+    if !attribute.path().is_ident("path") {
+        return None;
+    }
+    let syn::Meta::NameValue(value) = &attribute.meta else {
+        return None;
+    };
+    let syn::Expr::Lit(expression) = &value.value else {
+        return None;
+    };
+    let syn::Lit::Str(literal) = &expression.lit else {
+        return None;
+    };
+    Some(literal.value())
+}
+
+fn normalize_module_path(path: std::path::PathBuf) -> std::path::PathBuf {
+    let mut normalized = std::path::PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                normalized.pop();
+            }
+            _ => normalized.push(component.as_os_str()),
+        }
+    }
+    normalized
 }
 
 fn gpu_probe_functions(path: &std::path::Path) -> Vec<GpuProbeFunction> {
@@ -482,6 +451,7 @@ fn propagated_probe_functions(
     }
 }
 
+#[derive(Clone)]
 struct GpuProbeFunction {
     name: String,
     is_test: bool,

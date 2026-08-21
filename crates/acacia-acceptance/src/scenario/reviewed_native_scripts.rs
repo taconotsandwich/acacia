@@ -2,6 +2,7 @@ mod artifact;
 pub(in crate::scenario) mod fixture;
 mod lifecycle;
 #[cfg(test)]
+#[path = "../tests/scenario/reviewed_native_scripts/lifecycle_worker/mod.rs"]
 pub(in crate::scenario) mod lifecycle_worker;
 mod retry;
 

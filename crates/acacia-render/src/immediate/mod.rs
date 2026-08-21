@@ -13,4 +13,5 @@ pub use systems::{clear_immediate_draw_queue, prepare_immediate_draw_gpu};
 pub use vertex::ImmediateVertex;
 
 #[cfg(test)]
+#[path = "../tests/immediate/mod.rs"]
 mod tests;

@@ -404,8 +404,9 @@ pub fn resolve_requested_runtime(
 }
 
 #[cfg(test)]
-#[path = "platform_managed_host_tests.rs"]
+#[path = "tests/platform/managed_host_tests/mod.rs"]
 mod managed_host_tests;
 
 #[cfg(test)]
+#[path = "tests/platform/mod.rs"]
 mod tests;

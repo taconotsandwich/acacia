@@ -1,0 +1,33 @@
+use super::*;
+use acacia_loader::AssetLoaderPlugin;
+
+#[test]
+fn plugin_installs_state_and_loader() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(VideoPlugin);
+
+    assert!(app.world.get_resource::<VideoState>().is_some());
+    assert!(app.world.get_resource::<VideoLoaderRegistered>().is_some());
+}
+
+#[test]
+#[cfg(feature = "ui")]
+fn reinstall_is_idempotent() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(VideoPlugin);
+    app.add_plugin(VideoPlugin);
+
+    // Marker stays set after the first install.
+    assert!(!app.schedule.insert_marker::<VideoSystemsRegistered>());
+}
+
+#[test]
+#[cfg(feature = "ui")]
+fn plugin_installs_video_ui_scratch() {
+    let mut app = App::new();
+    app.add_plugin(VideoPlugin);
+
+    assert!(app.world.get_resource::<VideoUiScratch>().is_some());
+}

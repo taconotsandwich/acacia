@@ -185,5 +185,5 @@ fn validate_workspace_partition(
 }
 
 #[cfg(test)]
-#[path = "partition_tests.rs"]
+#[path = "../../../../../../tests/verify/evidence/configuration/selection/target_inventory/coverage_batches/partition/mod.rs"]
 mod tests;

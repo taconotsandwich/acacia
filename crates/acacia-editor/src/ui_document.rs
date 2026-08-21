@@ -474,4 +474,5 @@ fn is_editable_attr_name(name: &str) -> bool {
 }
 
 #[cfg(test)]
+#[path = "tests/ui_document/mod.rs"]
 mod tests;

@@ -175,12 +175,17 @@ impl ProjectImportStore {
 }
 
 #[cfg(test)]
+#[path = "../tests/project_import_store/fence_tests/mod.rs"]
 mod fence_tests;
 #[cfg(test)]
+#[path = "../tests/project_import_store/garbage_collection_tests/mod.rs"]
 mod garbage_collection_tests;
 #[cfg(test)]
+#[path = "../tests/project_import_store/object_tests/mod.rs"]
 mod object_tests;
 #[cfg(test)]
+#[path = "../tests/project_import_store/os_metadata_tests/mod.rs"]
 mod os_metadata_tests;
 #[cfg(test)]
+#[path = "../tests/project_import_store/mod.rs"]
 mod tests;

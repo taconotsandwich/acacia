@@ -636,5 +636,5 @@ fn escape_csharp_keyword(name: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "emit_csharp/tests.rs"]
+#[path = "tests/emit_csharp/mod.rs"]
 mod tests;

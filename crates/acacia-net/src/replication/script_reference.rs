@@ -370,4 +370,5 @@ pub enum ScriptReferenceCompositionError {
 }
 
 #[cfg(test)]
+#[path = "../tests/replication/script_reference/mod.rs"]
 mod tests;

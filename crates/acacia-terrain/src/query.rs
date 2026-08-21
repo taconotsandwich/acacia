@@ -597,5 +597,5 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 #[cfg(test)]
-#[path = "query/tests.rs"]
+#[path = "tests/query/mod.rs"]
 mod tests;

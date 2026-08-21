@@ -489,5 +489,5 @@ fn cleanup_graph_side_files(artifacts: &[PendingGraphArtifact]) {
 }
 
 #[cfg(test)]
-#[path = "acaciadata_graph/tests.rs"]
+#[path = "tests/acaciadata_graph/mod.rs"]
 mod tests;

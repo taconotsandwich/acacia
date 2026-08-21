@@ -266,12 +266,17 @@ fn feature_location(feature: &Feature) -> String {
 }
 
 #[cfg(test)]
+#[path = "tests/contract/binding_tests/mod.rs"]
 mod binding_tests;
 #[cfg(test)]
+#[path = "tests/contract/execution_identity_tests/mod.rs"]
 mod execution_identity_tests;
 #[cfg(test)]
+#[path = "tests/contract/outline_tests/mod.rs"]
 mod outline_tests;
 #[cfg(test)]
+#[path = "tests/contract/schema_tests/mod.rs"]
 mod schema_tests;
 #[cfg(test)]
+#[path = "tests/contract/mod.rs"]
 mod tests;

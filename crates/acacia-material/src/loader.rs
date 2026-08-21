@@ -616,4 +616,5 @@ impl AssetLoader for StylizedMaterialLoader {
 }
 
 #[cfg(test)]
+#[path = "tests/loader/mod.rs"]
 mod tests;

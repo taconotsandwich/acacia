@@ -469,5 +469,5 @@ pub fn tile_sample_data<'a>(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "undo/tests.rs"]
+#[path = "../tests/authoring/undo/mod.rs"]
 mod tests;

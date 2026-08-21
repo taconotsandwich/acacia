@@ -1,0 +1,217 @@
+use super::*;
+use acacia_app::SettingsProvider;
+use acacia_core::AssetId;
+use acacia_ecs::transform3d::LocalTransform3D;
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use acacia_loader::Handle;
+use acacia_mesh::Mesh;
+use acacia_node::{
+    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+};
+use acacia_render::graph::RenderGraph;
+use acacia_render::settings::RenderPipelineSettings;
+use glam::{Vec2, Vec3};
+use uuid::Uuid;
+
+use crate::components::MaterialId;
+
+#[test]
+fn plugin_registers_render_graph() {
+    let mut app = App::new();
+    app.add_plugin(RenderPlugin3D);
+    let graph = app.world.resource::<RenderGraph>();
+    assert_eq!(graph.pass_count(), 0);
+    assert_eq!(graph.resource_count(), 0);
+    let _ = app.world.resource::<BillboardQuadGpuMesh>();
+}
+
+#[test]
+fn render_core_plugin_registers_render_pipeline_settings() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+
+    let _ = app.world.resource::<RenderPipelineSettings>();
+    let _ = app.world.resource::<CameraSourceProviders>();
+    assert!(app.world.get_resource::<VisibilityBitset3D>().is_none());
+    assert!(app.world.get_resource::<SkinnedMeshGpuStore>().is_none());
+    assert!(app
+        .world
+        .component_registry()
+        .get(acacia_core::ComponentTypeId::of::<Camera3D>())
+        .is_none());
+    let registry = app.world.resource::<acacia_app::SettingsRegistry>();
+    assert!(registry.get(RenderPipelineSettings::KEY).is_some());
+}
+
+#[test]
+fn mesh_gpu_eviction_reuses_live_id_scratch() {
+    let mut app = App::new();
+    app.add_resource(MeshGpuEvictionTick {
+        frame: 0,
+        cadence: 1,
+        live_ids_scratch: HashSet::new(),
+    });
+    app.add_resource(MeshGpuStore::new());
+    app.add_resource(BufferStore::new());
+    app.add_system(Phase::PreRender, evict_unreferenced_meshes);
+
+    for _ in 0..16 {
+        let entity = app.world.spawn();
+        app.world.insert(
+            entity,
+            MeshFilter3D {
+                mesh: Handle::<Mesh>::new(AssetId::new()),
+                lod_meshes: vec![
+                    Handle::<Mesh>::new(AssetId::new()),
+                    Handle::<Mesh>::new(AssetId::new()),
+                ],
+            },
+        );
+    }
+
+    app.update();
+    let capacity = app
+        .world
+        .resource::<MeshGpuEvictionTick>()
+        .live_ids_scratch
+        .capacity();
+    assert!(capacity >= 48);
+    assert!(app
+        .world
+        .resource::<MeshGpuEvictionTick>()
+        .live_ids_scratch
+        .is_empty());
+
+    app.update();
+    let tick = app.world.resource::<MeshGpuEvictionTick>();
+    assert_eq!(tick.live_ids_scratch.capacity(), capacity);
+    assert!(tick.live_ids_scratch.is_empty());
+}
+
+#[test]
+fn plugin_node_components_save_and_load_with_stable_fields() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(RenderPlugin3D);
+
+    let mesh = AssetId::new();
+    let material = AssetId::new();
+    let entity = app.world.spawn();
+    app.world.assign_id(entity);
+    app.world.add_component(entity, NodeDimension::D3);
+    app.world
+        .add_component(entity, LocalTransform3D::identity());
+    app.world.add_component(entity, Camera3D::default());
+    app.world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh: Handle::<Mesh>::new(mesh),
+            lod_meshes: Vec::new(),
+        },
+    );
+    app.world.add_component(
+        entity,
+        MeshRenderer3D {
+            material: MaterialId(material),
+            enabled: false,
+            sort_layer: 2,
+            sort_order: 7,
+            casts_shadows: false,
+        },
+    );
+    app.world.add_component(
+        entity,
+        BillboardRenderer {
+            material: MaterialId(material),
+            enabled: true,
+            size: Vec2::new(2.0, 3.0),
+            sort_layer: 1,
+            sort_order: 5,
+        },
+    );
+    app.world.add_component(
+        entity,
+        DirectionalLight3D {
+            color: Vec3::new(1.0, 0.95, 0.9),
+            intensity: 2.0,
+            enabled: true,
+        },
+    );
+    app.world.add_component(
+        entity,
+        PointLight3D {
+            color: Vec3::new(0.2, 0.4, 1.0),
+            intensity: 500.0,
+            range: 12.0,
+            enabled: false,
+        },
+    );
+    app.world.add_component(
+        entity,
+        SpotLight3D {
+            color: Vec3::new(0.8, 0.9, 1.0),
+            intensity: 700.0,
+            range: 20.0,
+            inner_angle: 0.2,
+            outer_angle: 0.6,
+            enabled: true,
+        },
+    );
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let node_file = save_node(
+        &app.world,
+        &registry,
+        Uuid::new_v4(),
+        "RenderNode",
+        &[entity],
+    )
+    .expect("render components should save");
+    let toml = to_toml_string(&node_file).expect("node file should serialize");
+
+    let mut loaded_app = App::new();
+    loaded_app.add_plugin(NodePlugin);
+    loaded_app.add_plugin(RenderPlugin3D);
+    let loaded_registry = loaded_app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
+        .expect("render components should load");
+    let loaded = load.root_entities[0];
+
+    assert!(loaded_app.world.get_component::<Camera3D>(loaded).is_some());
+    let loaded_filter = loaded_app
+        .world
+        .get_component::<MeshFilter3D>(loaded)
+        .expect("mesh filter should load");
+    assert_eq!(loaded_filter.mesh.id(), mesh);
+    let loaded_renderer = loaded_app
+        .world
+        .get_component::<MeshRenderer3D>(loaded)
+        .expect("mesh renderer should load");
+    assert_eq!(loaded_renderer.material.0, material);
+    assert!(!loaded_renderer.enabled);
+    assert_eq!(loaded_renderer.sort_layer, 2);
+    assert_eq!(loaded_renderer.sort_order, 7);
+    assert!(!loaded_renderer.casts_shadows);
+    assert!(loaded_app
+        .world
+        .get_component::<BillboardRenderer>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<DirectionalLight3D>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<PointLight3D>(loaded)
+        .is_some());
+    assert!(loaded_app
+        .world
+        .get_component::<SpotLight3D>(loaded)
+        .is_some());
+}

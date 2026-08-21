@@ -338,4 +338,5 @@ pub use project::{
 };
 
 #[cfg(test)]
+#[path = "tests/lib/mod.rs"]
 mod tests;

@@ -367,5 +367,5 @@ fn align_to_four(value: usize) -> Option<usize> {
 }
 
 #[cfg(test)]
-#[path = "managed/tests.rs"]
+#[path = "tests/managed/mod.rs"]
 mod tests;

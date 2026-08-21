@@ -138,4 +138,5 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 #[cfg(test)]
+#[path = "tests/camera_serde/mod.rs"]
 mod tests;

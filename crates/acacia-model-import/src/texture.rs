@@ -82,32 +82,5 @@ fn passthrough_extension(reference: &str, bytes: &[u8]) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn extension_prefers_source_name() {
-        let encoded = PassthroughEncoder
-            .encode(TextureEncodeRequest {
-                bytes: b"not really an image",
-                color_space: ColorSpace::Srgb,
-                suggested_name: Some("textures/hair.TGA"),
-            })
-            .unwrap();
-        assert_eq!(encoded.extension, "tga");
-        assert_eq!(encoded.bytes, b"not really an image");
-    }
-
-    #[test]
-    fn extension_falls_back_to_magic_bytes() {
-        let png = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', 0, 1, 2];
-        let encoded = PassthroughEncoder
-            .encode(TextureEncodeRequest {
-                bytes: &png,
-                color_space: ColorSpace::Linear,
-                suggested_name: None,
-            })
-            .unwrap();
-        assert_eq!(encoded.extension, "png");
-    }
-}
+#[path = "tests/texture/mod.rs"]
+mod tests;

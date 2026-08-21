@@ -1,0 +1,221 @@
+use super::*;
+use crate::{
+    decode_model_import_settings, CubicSplineMode, MaterialPipeline, ModelImportCapabilities,
+    ModelImportSettings,
+};
+use acacia_asset::ImporterSettings;
+
+#[test]
+fn model_defaults_are_complete_and_share_one_schema() {
+    let capabilities = ModelImportCapabilities::full();
+    let schema = model_import_settings_schema(capabilities);
+    let defaults = schema.defaults();
+
+    schema.validate(&defaults).unwrap();
+    assert_eq!(
+        decode_model_import_settings(&defaults, capabilities).unwrap(),
+        ModelImportSettings::default()
+    );
+    assert_eq!(
+        defaults.get("material_pipeline"),
+        Some(&ImporterSettingValue::String("pbr".to_string()))
+    );
+    assert_eq!(
+        defaults.get("animation_loop"),
+        Some(&ImporterSettingValue::Boolean(false))
+    );
+    assert!(matches!(
+        defaults.get("materials"),
+        Some(ImporterSettingValue::Table(materials)) if materials.is_empty()
+    ));
+    assert!(matches!(
+        defaults.get("lod"),
+        Some(ImporterSettingValue::Table(lod))
+            if lod.get("target_ratios") == Some(&floats(&[0.5, 0.25]))
+    ));
+}
+
+#[test]
+fn decoder_consumes_selected_catalog_settings() {
+    let capabilities = ModelImportCapabilities::full();
+    let mut values = model_import_settings_schema(capabilities)
+        .defaults()
+        .values()
+        .clone();
+    values.insert("scale".to_string(), ImporterSettingValue::Float(2.5));
+    values.insert(
+        "material_pipeline".to_string(),
+        ImporterSettingValue::String("unlit".to_string()),
+    );
+    values.insert(
+        "cubic_spline".to_string(),
+        ImporterSettingValue::String("keyframes".to_string()),
+    );
+    values.insert(
+        "textures".to_string(),
+        table([(
+            "albedo.png",
+            ImporterSettingValue::String("project://textures/albedo.png".to_string()),
+        )]),
+    );
+    let settings = ImporterSettings::new(values).unwrap();
+
+    let decoded = decode_model_import_settings(&settings, capabilities).unwrap();
+
+    assert_eq!(decoded.scale, 2.5);
+    assert_eq!(decoded.material_pipeline, MaterialPipeline::Unlit);
+    assert_eq!(decoded.cubic_spline, CubicSplineMode::Keyframes);
+    assert_eq!(
+        decoded.textures.get("albedo.png").map(String::as_str),
+        Some("project://textures/albedo.png")
+    );
+}
+
+#[test]
+fn decoder_requires_and_consumes_complete_material_objects() {
+    let capabilities = ModelImportCapabilities::full();
+    let mut values = model_import_settings_schema(capabilities)
+        .defaults()
+        .values()
+        .clone();
+    values.insert(
+        "materials".to_string(),
+        table([(
+            "Body",
+            table([
+                ("base_color", floats(&[1.0, 0.5, 0.25, 1.0])),
+                (
+                    "alpha_mode",
+                    ImporterSettingValue::String("opaque".to_string()),
+                ),
+                ("metallic", ImporterSettingValue::Float(0.25)),
+                ("roughness", ImporterSettingValue::Float(0.5)),
+                ("emissive_color", floats(&[0.0, 0.0, 0.0])),
+                ("emissive_strength", ImporterSettingValue::Float(0.0)),
+                ("tiling", floats(&[1.0, 1.0])),
+                ("offset", floats(&[0.0, 0.0])),
+                (
+                    "albedo_texture",
+                    ImporterSettingValue::String("   ".to_string()),
+                ),
+                (
+                    "normal_texture",
+                    ImporterSettingValue::String(
+                        "  project://textures/body-normal.png  ".to_string(),
+                    ),
+                ),
+                ("shade_texture", ImporterSettingValue::String(String::new())),
+                (
+                    "shade_mask_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "matcap_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "matcap_mask_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "metallic_roughness_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "occlusion_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                (
+                    "emissive_texture",
+                    ImporterSettingValue::String(String::new()),
+                ),
+                ("alpha_texture", ImporterSettingValue::String(String::new())),
+                ("shade_color", floats(&[0.0, 0.0, 0.0, 1.0])),
+                ("rim_color", floats(&[1.0, 1.0, 1.0, 1.0])),
+                ("outline_color", floats(&[0.0, 0.0, 0.0, 1.0])),
+                ("shadow_strength", ImporterSettingValue::Float(0.0)),
+                ("shadow_threshold", ImporterSettingValue::Float(0.5)),
+                ("shadow_softness", ImporterSettingValue::Float(0.1)),
+                ("matcap_strength", ImporterSettingValue::Float(0.0)),
+                ("rim_strength", ImporterSettingValue::Float(0.0)),
+                ("rim_width", ImporterSettingValue::Float(1.0)),
+                ("outline_width", ImporterSettingValue::Float(0.0)),
+                ("double_sided", ImporterSettingValue::Boolean(false)),
+            ]),
+        )]),
+    );
+    let decoded =
+        decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+            .unwrap();
+    let material = decoded.materials.get("Body").unwrap();
+
+    assert_eq!(material.albedo_texture, None);
+    assert_eq!(
+        material.normal_texture.as_deref(),
+        Some("project://textures/body-normal.png")
+    );
+}
+
+#[test]
+fn decoder_rejects_texture_keys_with_the_same_canonical_form() {
+    let capabilities = ModelImportCapabilities::full();
+    let mut values = model_import_settings_schema(capabilities)
+        .defaults()
+        .values()
+        .clone();
+    values.insert(
+        "textures".to_string(),
+        table([
+            (
+                "textures\\body.png",
+                ImporterSettingValue::String("project://textures/a.png".to_string()),
+            ),
+            (
+                "textures/body.png",
+                ImporterSettingValue::String("project://textures/b.png".to_string()),
+            ),
+        ]),
+    );
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
+
+    assert!(error.to_string().contains("normalize to the same key"));
+}
+
+#[test]
+fn unsupported_animation_settings_are_rejected_without_force_disabling() {
+    let capabilities = ModelImportCapabilities::obj(true);
+    let schema = model_import_settings_schema(capabilities);
+    let decoded = decode_model_import_settings(&schema.defaults(), capabilities).unwrap();
+    assert!(!decoded.import_animations);
+    assert!(!decoded.import_skinning);
+    assert!(!decoded.import_morphs);
+
+    let mut values = schema.defaults().values().clone();
+    values.insert(
+        "import_animations".to_string(),
+        ImporterSettingValue::Boolean(true),
+    );
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
+    assert!(error.to_string().contains("does not support animation"));
+}
+
+#[test]
+fn lod_cardinality_is_a_semantic_error() {
+    let capabilities = ModelImportCapabilities::full();
+    let schema = model_import_settings_schema(capabilities);
+    let mut values = schema.defaults().values().clone();
+    values.insert(
+        "lod".to_string(),
+        table([
+            ("enabled", ImporterSettingValue::Boolean(true)),
+            ("target_ratios", floats(&[0.25, 0.5])),
+            ("target_error", ImporterSettingValue::Float(0.02)),
+            ("screen_thresholds", floats(&[0.4])),
+        ]),
+    );
+    let error = decode_model_import_settings(&ImporterSettings::new(values).unwrap(), capabilities)
+        .unwrap_err();
+    assert!(error.to_string().contains("identical lengths"));
+}

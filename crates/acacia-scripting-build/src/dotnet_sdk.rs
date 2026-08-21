@@ -19,7 +19,7 @@ mod manifest;
 mod workload;
 
 #[cfg(test)]
-#[path = "dotnet_sdk/tests.rs"]
+#[path = "tests/dotnet_sdk/mod.rs"]
 mod tests;
 
 const TOOLCHAIN_CACHE_COMPONENTS: [&str; 2] = ["toolchains", "dotnet"];

@@ -284,4 +284,5 @@ fn select_present_mode(
 }
 
 #[cfg(test)]
+#[path = "tests/surface/mod.rs"]
 mod tests;

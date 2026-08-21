@@ -488,4 +488,4 @@ impl PreparedReferenceTransaction {
 
 include!("transaction/digests.rs");
 include!("transaction/error.rs");
-include!("transaction/tests.rs");
+include!("../tests/script_packet/transaction/mod.rs");

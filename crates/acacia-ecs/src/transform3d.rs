@@ -221,8 +221,8 @@ impl World {
 }
 
 #[cfg(test)]
-#[path = "transform3d/dirty_flag_tests.rs"]
+#[path = "tests/transform3d/dirty_flag_tests/mod.rs"]
 mod dirty_flag_tests;
 #[cfg(test)]
-#[path = "transform3d/tests.rs"]
+#[path = "tests/transform3d/mod.rs"]
 mod tests;

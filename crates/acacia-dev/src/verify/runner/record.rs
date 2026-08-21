@@ -383,5 +383,5 @@ fn write_changes(
 }
 
 #[cfg(test)]
-#[path = "record/tests.rs"]
+#[path = "../../tests/verify/runner/record/mod.rs"]
 mod tests;

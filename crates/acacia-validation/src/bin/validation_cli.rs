@@ -129,5 +129,5 @@ fn emit_json(writer: &mut impl Write, value: &impl Serialize) -> std::io::Result
 }
 
 #[cfg(test)]
-#[path = "validation_cli/tests.rs"]
+#[path = "../tests/validation_cli/mod.rs"]
 mod tests;

@@ -606,5 +606,5 @@ impl InputConfig {
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-#[path = "config/tests.rs"]
+#[path = "tests/config/mod.rs"]
 mod tests;

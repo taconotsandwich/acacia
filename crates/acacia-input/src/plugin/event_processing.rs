@@ -1,11 +1,5 @@
 use super::*;
 
-#[cfg(test)]
-pub(super) fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
-    let detected_scheme = detect_scheme(events, &input.action_maps);
-    apply_detected_scheme(detected_scheme, input);
-}
-
 pub(super) fn detect_scheme(
     events: &[RawInputEvent],
     action_maps: &ActionMapSet,

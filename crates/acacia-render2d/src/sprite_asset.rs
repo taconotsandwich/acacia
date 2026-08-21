@@ -295,5 +295,5 @@ pub struct StoredSpriteMesh {
 }
 
 #[cfg(test)]
-#[path = "sprite_asset_tests.rs"]
+#[path = "tests/sprite_asset/mod.rs"]
 mod tests;

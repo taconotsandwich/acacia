@@ -486,4 +486,5 @@ pub type FfiJoinTicketValidator =
     unsafe extern "C" fn(context: usize, ticket_ptr: *const u8, ticket_len: i32) -> u8;
 
 #[cfg(test)]
+#[path = "tests/ffi/mod.rs"]
 mod tests;

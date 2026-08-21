@@ -159,5 +159,5 @@ pub(crate) fn compare_function(value: CompareFunction) -> MTLCompareFunction {
 }
 
 #[cfg(test)]
-#[path = "resource_validation_tests.rs"]
+#[path = "../tests/macos/resource_validation/mod.rs"]
 mod tests;

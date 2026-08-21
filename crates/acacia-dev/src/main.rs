@@ -26,6 +26,7 @@ mod managed_artifacts;
 mod nativeaot_link;
 mod process_helpers;
 #[cfg(test)]
+#[path = "tests/source_text_ratchet/mod.rs"]
 mod source_text_ratchet;
 mod test_artifacts;
 mod toolchain;
@@ -418,5 +419,5 @@ impl ActionOptions {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
+#[path = "tests/mod.rs"]
 mod tests;

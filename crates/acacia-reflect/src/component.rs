@@ -13,4 +13,5 @@ pub use type_id::{ComponentTypeId, TypedComponentTypeId};
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
+#[path = "tests/component/mod.rs"]
 mod tests;

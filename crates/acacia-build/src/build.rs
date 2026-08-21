@@ -243,5 +243,5 @@ pub fn cmd_build_with_options(
 }
 
 #[cfg(test)]
-#[path = "build/tests.rs"]
+#[path = "tests/build/mod.rs"]
 mod tests;

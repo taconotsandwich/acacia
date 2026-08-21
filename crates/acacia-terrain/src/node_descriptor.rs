@@ -248,4 +248,5 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
 }
 
 #[cfg(test)]
+#[path = "tests/node_descriptor/mod.rs"]
 mod tests;

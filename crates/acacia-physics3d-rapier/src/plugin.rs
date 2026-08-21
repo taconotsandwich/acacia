@@ -159,4 +159,5 @@ impl Plugin for PhysicsPlugin3D {
 }
 
 #[cfg(test)]
+#[path = "tests/plugin/mod.rs"]
 mod tests;

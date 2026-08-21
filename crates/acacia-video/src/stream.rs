@@ -295,4 +295,5 @@ fn set_current(current: &mut Option<VideoFrame>, revision: &mut u64, frame: Opti
 }
 
 #[cfg(test)]
+#[path = "tests/stream/mod.rs"]
 mod tests;

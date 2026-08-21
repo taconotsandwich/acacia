@@ -7,4 +7,5 @@ pub(crate) use types::{
 };
 
 #[cfg(test)]
+#[path = "../tests/fsm/mod.rs"]
 mod tests;

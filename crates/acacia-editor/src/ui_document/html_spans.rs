@@ -348,4 +348,5 @@ fn escape_text(text: &str) -> String {
 }
 
 #[cfg(test)]
+#[path = "../tests/ui_document/html_spans/mod.rs"]
 mod tests;

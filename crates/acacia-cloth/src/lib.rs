@@ -1,4 +1,5 @@
 #[cfg(all(test, feature = "runtime"))]
+#[path = "tests/authored_ledger/mod.rs"]
 mod authored_ledger;
 #[cfg(feature = "runtime")]
 pub mod cloth_data;
