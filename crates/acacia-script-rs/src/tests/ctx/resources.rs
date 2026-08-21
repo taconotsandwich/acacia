@@ -6,8 +6,8 @@
 //! dylib-crossing test in `acacia-runtime`, because a unit test here shares one
 //! compilation graph with the host and would pass either way.
 
-use std::any::TypeId;
-use std::sync::Arc;
+use alloc::sync::Arc;
+use core::any::TypeId;
 
 use acacia_ecs::{Access, Resource, World, WorldAccess};
 

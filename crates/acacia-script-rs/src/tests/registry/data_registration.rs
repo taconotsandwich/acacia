@@ -1,4 +1,4 @@
-use std::mem::{align_of, size_of, MaybeUninit};
+use core::mem::{align_of, size_of, MaybeUninit};
 
 use acacia_scripting_core::authored_fields::AuthoredScriptFields;
 
@@ -25,7 +25,7 @@ unsafe extern "C" fn data_construct(dst: *mut c_void) {
 }
 
 unsafe extern "C" fn data_drop(inst: *mut c_void) {
-    std::ptr::drop_in_place(inst.cast::<WeaponData>());
+    core::ptr::drop_in_place(inst.cast::<WeaponData>());
 }
 
 unsafe extern "C" fn data_deserialize(
@@ -39,7 +39,7 @@ unsafe extern "C" fn data_deserialize(
     if payload.is_null() {
         return DeserializeStatus::INVALID_PAYLOAD;
     }
-    let bytes = std::slice::from_raw_parts(payload, payload_len);
+    let bytes = core::slice::from_raw_parts(payload, payload_len);
     let Ok(fields) = AuthoredScriptFields::parse(bytes) else {
         return DeserializeStatus::INVALID_PAYLOAD;
     };
@@ -96,7 +96,7 @@ fn field_metadata() -> [FieldMeta; 2] {
         FieldMeta {
             name_ptr: DAMAGE.as_ptr(),
             name_len: DAMAGE.len(),
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::U32 as u32,
             flags: 0,
@@ -104,7 +104,7 @@ fn field_metadata() -> [FieldMeta; 2] {
         FieldMeta {
             name_ptr: TITLE.as_ptr(),
             name_len: TITLE.len(),
-            asset_type_ptr: std::ptr::null(),
+            asset_type_ptr: core::ptr::null(),
             asset_type_len: 0,
             kind: FieldKind::String as u32,
             flags: 0,
@@ -144,9 +144,9 @@ fn data_manifest_round_trips_layout_thunks_fields_and_defaults() {
     let construct: ConstructThunk = data_construct;
     let drop_in_place: DropThunk = data_drop;
     let deserialize: DeserializeThunk = data_deserialize;
-    assert!(std::ptr::fn_addr_eq(entry.construct(), construct));
-    assert!(std::ptr::fn_addr_eq(entry.drop_in_place(), drop_in_place));
-    assert!(std::ptr::fn_addr_eq(entry.deserialize(), deserialize));
+    assert!(core::ptr::fn_addr_eq(entry.construct(), construct));
+    assert!(core::ptr::fn_addr_eq(entry.drop_in_place(), drop_in_place));
+    assert!(core::ptr::fn_addr_eq(entry.deserialize(), deserialize));
     assert_eq!(
         entry.fields(),
         [
@@ -263,9 +263,9 @@ fn null_data_records_pointer_is_specific_and_preserves_registry() {
     let invalid = ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: 0,
-        records: std::ptr::null(),
+        records: core::ptr::null(),
         data_record_count: 1,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
 
     // SAFETY: the null data pointer is rejected before dereference.

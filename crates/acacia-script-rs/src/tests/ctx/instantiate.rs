@@ -1,5 +1,8 @@
 use acacia_scripting_core::StatusCode;
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+
 use super::*;
 
 struct UnclonablePrototypeComponent;

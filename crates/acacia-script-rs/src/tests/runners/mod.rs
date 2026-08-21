@@ -10,8 +10,12 @@
 //! The per-script enabled flag and its `OnEnable`/`OnDisable` transitions live in
 //! the included `tests/lifecycle.rs`, which shares the harness below.
 
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::sync::Arc;
+use alloc::vec;
+use core::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
 
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::time::TimeResource;
@@ -360,9 +364,9 @@ fn update_order_is_deterministic_type_major_and_ascending_by_entity() {
     );
 
     run_native_update(&mut world, &registry);
-    let pass1 = std::mem::take(&mut *ORDER_LOG.lock().unwrap());
+    let pass1 = core::mem::take(&mut *ORDER_LOG.lock().unwrap());
     run_native_update(&mut world, &registry);
-    let pass2 = std::mem::take(&mut *ORDER_LOG.lock().unwrap());
+    let pass2 = core::mem::take(&mut *ORDER_LOG.lock().unwrap());
 
     assert_eq!(
         pass1, pass2,
@@ -453,7 +457,7 @@ fn execution_order_beats_the_type_id_tiebreak() {
     );
 
     run_native_update(&mut world, &registry);
-    let log = std::mem::take(&mut *EXEC_LOG.lock().unwrap());
+    let log = core::mem::take(&mut *EXEC_LOG.lock().unwrap());
     assert_eq!(log.len(), 2);
     assert_eq!(
         log[0], expect_first,
@@ -525,26 +529,33 @@ fn structural_commands_are_deferred_during_the_pass_and_flushed_after() {
 
 // ---- Fixtures: a panicking script does not poison the pass ------------------
 
+#[cfg(feature = "std")]
 #[derive(Default, Clone)]
 struct Panicker;
+#[cfg(feature = "std")]
 nofields!(Panicker);
+#[cfg(feature = "std")]
 impl Update for Panicker {
     fn update(&mut self, _cx: &mut ScriptCtx) {
         panic!("boom from a script Update");
     }
 }
 
+#[cfg(feature = "std")]
 #[derive(Default, Clone)]
 struct Survivor {
     updates: u32,
 }
+#[cfg(feature = "std")]
 nofields!(Survivor);
+#[cfg(feature = "std")]
 impl Update for Survivor {
     fn update(&mut self, _cx: &mut ScriptCtx) {
         self.updates += 1;
     }
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn a_panicking_script_is_caught_and_does_not_poison_the_pass() {
     let records = [

@@ -8,8 +8,13 @@
 //! asserting the `OnDisable`-then-`OnDestroy`-then-column-drop ordering, the
 //! `lifecycle_active` gate on `OnDisable`, panic isolation, and state pruning.
 
-use std::cell::Cell;
-use std::sync::{Arc, Mutex};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::sync::Arc;
+use alloc::vec;
+use core::cell::Cell;
+use std::sync::Mutex;
+use std::thread_local;
 
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::{FfiEntity, StatusCode};
@@ -381,26 +386,34 @@ fn delayed_destroy_expiry_fires_teardown() {
 
 // ---- Fixtures: a panicking teardown callback does not poison the pass -------
 
+#[cfg(feature = "std")]
 static RECORDER_DESTROYS: Mutex<u32> = Mutex::new(0);
 
+#[cfg(feature = "std")]
 #[derive(Default, Clone)]
 struct Exploder;
+#[cfg(feature = "std")]
 nofields!(Exploder);
+#[cfg(feature = "std")]
 impl OnDestroy for Exploder {
     fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
         panic!("boom from a teardown OnDestroy");
     }
 }
 
+#[cfg(feature = "std")]
 #[derive(Default, Clone)]
 struct Recorder;
+#[cfg(feature = "std")]
 nofields!(Recorder);
+#[cfg(feature = "std")]
 impl OnDestroy for Recorder {
     fn on_destroy(&mut self, _cx: &mut ScriptCtx) {
         *RECORDER_DESTROYS.lock().unwrap() += 1;
     }
 }
 
+#[cfg(feature = "std")]
 #[test]
 fn a_panicking_teardown_callback_does_not_poison_the_others_and_state_is_pruned() {
     *RECORDER_DESTROYS.lock().unwrap() = 0;

@@ -1,3 +1,6 @@
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+
 use super::*;
 use crate::ScriptSeams;
 use acacia_ecs::{Entity, World};

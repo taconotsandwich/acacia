@@ -8,8 +8,12 @@
 //! sink here stands in for the host's queue seen from a plugin: it answers
 //! `is_deferred` independently of the local one and records what it is given.
 
-use std::cell::{Cell, RefCell};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use core::cell::{Cell, RefCell};
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
+use std::thread_local;
 
 use acacia_ecs::{Children, DisabledByParent, Entity, Parent, World};
 

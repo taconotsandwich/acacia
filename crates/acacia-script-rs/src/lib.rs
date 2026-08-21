@@ -1,15 +1,8 @@
+#![cfg_attr(not(feature = "std"), no_std)]
 #![warn(
     clippy::std_instead_of_core,
     clippy::std_instead_of_alloc,
     clippy::alloc_instead_of_core
-)]
-#![cfg_attr(
-    test,
-    allow(
-        clippy::std_instead_of_core,
-        clippy::std_instead_of_alloc,
-        clippy::alloc_instead_of_core
-    )
 )]
 
 //! Rust scripts as first-class equivalents of C# `AcaciaScript`s.
@@ -70,6 +63,17 @@
 //! ```
 
 extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+#[cfg(all(test, not(feature = "std")))]
+mod test_prelude {
+    pub(crate) use alloc::borrow::ToOwned;
+    pub(crate) use alloc::boxed::Box;
+    pub(crate) use alloc::string::{String, ToString};
+    pub(crate) use alloc::vec::Vec;
+}
 
 pub mod abi;
 pub mod access;

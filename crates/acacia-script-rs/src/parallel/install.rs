@@ -11,9 +11,9 @@ use alloc::format;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::any::TypeId;
-use std::sync::Mutex;
 
 use acacia_core::__private::collections::HashSet;
+use acacia_core::__private::sync::Mutex;
 
 use acacia_ecs::{
     Access, ComponentTypeId, Disabled, DisabledByParent, ExecutionPlacement, Schedule,

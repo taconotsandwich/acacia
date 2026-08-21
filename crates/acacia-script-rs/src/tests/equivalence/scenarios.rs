@@ -6,6 +6,8 @@
 //! `find_node` / `resolve_node` lookups, and the full Start / enabled / mask
 //! lifecycle.
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
 use std::sync::Mutex;
 
 use acacia_ecs::{Entity, Name, Parent, World};

@@ -37,7 +37,7 @@ fn round_trip_registers_and_thunks_work() {
         (entry.callback(Callback::Update).unwrap())(p, &mut cx);
         let ticks = (*slot.as_ptr()).ticks;
         assert_eq!(ticks, 2, "update thunk must mutate the instance");
-        (entry.deserialize())(p, std::ptr::null(), 0);
+        (entry.deserialize())(p, core::ptr::null(), 0);
         (entry.drop_in_place())(p);
     }
 }
@@ -53,7 +53,7 @@ fn size_and_align_recorded_correctly() {
         dst.cast::<Bulky>().write(Bulky::default());
     }
     unsafe extern "C" fn dtor(inst: *mut c_void) {
-        std::ptr::drop_in_place(inst.cast::<Bulky>());
+        core::ptr::drop_in_place(inst.cast::<Bulky>());
     }
     unsafe extern "C" fn cln(src: *const c_void, dst: *mut c_void) {
         dst.cast::<Bulky>().write((*src.cast::<Bulky>()).clone());
@@ -309,9 +309,9 @@ fn abi_revision_mismatch_is_rejected() {
     let m = ScriptManifest {
         abi_revision: u32::MAX,
         record_count: 0,
-        records: std::ptr::null(),
+        records: core::ptr::null(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: empty manifest; not dereferenced.
@@ -352,9 +352,9 @@ fn null_records_with_positive_count_is_malformed() {
     let m = ScriptManifest {
         abi_revision: SCRIPT_ABI_REVISION,
         record_count: 1,
-        records: std::ptr::null(),
+        records: core::ptr::null(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: the null records pointer is checked before any deref.

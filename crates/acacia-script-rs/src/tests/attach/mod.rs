@@ -10,8 +10,13 @@
 //! [`attach_pending_native_scripts`] - so the whole path (scan -> construct ->
 //! deserialize -> insert -> consume -> callbacks) is exercised for real.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::{Arc, Mutex};
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::sync::Arc;
+use alloc::vec;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
+use std::sync::Mutex;
 
 use super::*;
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields, FieldValue};
@@ -70,7 +75,7 @@ fn registry_of(records: &[ScriptRecord]) -> NativeScriptRegistry {
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     };
     let mut registry = NativeScriptRegistry::new();
     // SAFETY: `records` outlives the call; every thunk and name pointer is valid.

@@ -10,9 +10,11 @@
 //! section plus a lost-update check) *and* via `Access::conflicts_with`, the
 //! predicate the executor's dependency graph is built from.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use core::time::Duration;
+use std::sync::Mutex;
+use std::time::Instant;
 
 use acacia_ecs::{Component, Entity, Parent, Schedule, World};
 use acacia_scripting_core::schedule_sets::NATIVE_SCRIPTS_UPDATE_SET;
@@ -141,7 +143,7 @@ fn attach_all(world: &mut World, registry: &NativeScriptRegistry, expected: usiz
 fn busy_wait(duration: Duration) {
     let end = Instant::now() + duration;
     while Instant::now() < end {
-        std::hint::spin_loop();
+        core::hint::spin_loop();
     }
 }
 

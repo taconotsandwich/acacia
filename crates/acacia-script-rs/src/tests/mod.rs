@@ -1,6 +1,9 @@
 //! Cross-module contract tests: a realistic script that opts into a subset
 //! of callbacks, and a zero-callback authored-data holder.
 
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+
 use super::*;
 
 /// A script that opts into a subset of the lifecycle (Start + Update +

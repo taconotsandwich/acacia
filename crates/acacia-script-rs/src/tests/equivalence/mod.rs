@@ -26,7 +26,9 @@
 //! equivalent iff both match exactly. Floats are compared by [`f32::to_bits`], so
 //! "equivalent" is bitwise, never approximate.
 
-use std::sync::Arc;
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::sync::Arc;
 
 use acacia_ecs::{
     Children, Component, ComponentTypeId, Disabled, Entity, FixedTimestep, Name, Parent, Schedule,
@@ -48,6 +50,7 @@ use crate::schedule::{
 use crate::test_support::{registry_of, world_with_columns};
 
 mod scenarios;
+#[cfg(feature = "std")]
 mod stress;
 
 // ---- Standard engine components the scenarios read and write ----------------

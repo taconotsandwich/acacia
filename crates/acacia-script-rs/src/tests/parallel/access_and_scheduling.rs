@@ -55,7 +55,7 @@ fn rendezvous() {
             RV_TIMED_OUT.store(true, Ordering::SeqCst);
             return;
         }
-        std::hint::spin_loop();
+        core::hint::spin_loop();
     }
 }
 

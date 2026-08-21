@@ -6,7 +6,7 @@
 //! duplicates) lives in the registry tests; this file covers the compare
 //! against real host layouts.
 
-use std::mem::{align_of, size_of};
+use core::mem::{align_of, size_of};
 
 use acacia_scripting_core::ScriptTypeId;
 

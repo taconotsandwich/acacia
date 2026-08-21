@@ -1,3 +1,6 @@
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+
 use super::*;
 
 #[test]

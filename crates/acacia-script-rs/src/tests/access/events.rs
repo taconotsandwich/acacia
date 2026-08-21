@@ -7,7 +7,7 @@
 //! reader hands back over a live world). The declared *gate* those ids feed, and
 //! the reads a `ScriptCtx` performs through them, live in the ctx tests.
 
-use std::any::TypeId;
+use core::any::TypeId;
 
 use acacia_ecs::{Access, World};
 use acacia_scripting_core::ScriptTypeId;
@@ -130,7 +130,7 @@ fn event_registry_maps_derived_names_to_real_type_ids() {
     );
     assert!(e.resolve("Absent").is_none());
     // Not the fully-qualified path: a plugin's module path differs from ours.
-    assert!(e.resolve(std::any::type_name::<Bumped>()).is_none());
+    assert!(e.resolve(core::any::type_name::<Bumped>()).is_none());
 }
 
 /// The reader is instantiated where `register` is called - host side - so it

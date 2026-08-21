@@ -6,8 +6,8 @@
 //! construct/drop/clone thunks and the extern-"C"->ECS glue bridge are all
 //! exercised end to end (insert, read, mutate, despawn, prototype clone).
 
-use std::alloc::alloc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use alloc::alloc::alloc;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::abi::{ScriptManifest, ScriptRecord, SCRIPT_ABI_REVISION};
@@ -30,7 +30,7 @@ fn manifest(records: &[ScriptRecord]) -> ScriptManifest {
         record_count: records.len(),
         records: records.as_ptr(),
         data_record_count: 0,
-        data_records: std::ptr::null(),
+        data_records: core::ptr::null(),
     }
 }
 
@@ -68,11 +68,11 @@ fn attach<T>(
         assert!(!buf.is_null());
         construct(buf.cast());
         seed(&mut *buf.cast::<T>());
-        let bytes = std::slice::from_raw_parts(buf, size);
+        let bytes = core::slice::from_raw_parts(buf, size);
         world
             .add_component_by_id(entity, cid, bytes)
             .expect("insert must succeed");
-        std::alloc::dealloc(buf, layout);
+        alloc::alloc::dealloc(buf, layout);
     }
 }
 
@@ -120,13 +120,13 @@ fn two_types_get_distinct_ids_and_filled_slots() {
         .component_registry()
         .get(a)
         .expect("Alpha column registered");
-    assert_eq!(a_info.layout.size(), std::mem::size_of::<Alpha>());
+    assert_eq!(a_info.layout.size(), core::mem::size_of::<Alpha>());
     assert!(a_info.drop_fn.is_some() && a_info.clone_fn.is_some());
     let b_info = world
         .component_registry()
         .get(b)
         .expect("Beta column registered");
-    assert_eq!(b_info.layout.size(), std::mem::size_of::<Beta>());
+    assert_eq!(b_info.layout.size(), core::mem::size_of::<Beta>());
 }
 
 #[test]

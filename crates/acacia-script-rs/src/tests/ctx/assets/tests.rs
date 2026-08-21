@@ -7,7 +7,11 @@
 //! stands for; `acacia-loader` reaches this crate as a dev-dependency, so that
 //! pin runs in every configuration rather than only under the `assets` feature.
 
-use std::cell::RefCell;
+#[cfg(not(feature = "std"))]
+use crate::test_prelude::*;
+use alloc::vec;
+use core::cell::RefCell;
+use std::thread_local;
 
 use acacia_loader::HandleState;
 
@@ -250,7 +254,7 @@ fn no_error_message_leaves_the_buffer_alone() {
 /// protocol against the operations themselves rather than against a stand-in.
 #[cfg(feature = "assets")]
 mod local_seam {
-    use std::sync::Arc;
+    use alloc::sync::Arc;
 
     use acacia_loader::{AssetError as LoaderError, Handle, Text, UntypedHandle};
     use acacia_scripting_core::assets::alloc_asset_handle;

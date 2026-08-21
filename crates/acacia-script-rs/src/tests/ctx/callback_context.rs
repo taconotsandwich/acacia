@@ -1,6 +1,6 @@
 use super::*;
 
-fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+fn panic_message(payload: Box<dyn core::any::Any + Send>) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
