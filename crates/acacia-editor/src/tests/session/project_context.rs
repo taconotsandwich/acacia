@@ -174,8 +174,14 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     assert!(session.console_collapse_enabled());
     assert!(session.console_clear_on_play());
     let replacement_import_service = session.project_import_service().unwrap();
-    assert_eq!(first_import_service.project_root(), first_root);
-    assert_eq!(replacement_import_service.project_root(), second_root);
+    assert_eq!(
+        first_import_service.project_root(),
+        first_root.canonicalize().unwrap()
+    );
+    assert_eq!(
+        replacement_import_service.project_root(),
+        second_root.canonicalize().unwrap()
+    );
     assert_eq!(session.recent_projects().len(), 1);
     assert_eq!(session.inspector_editors()[0].id, "marker-editor");
 

@@ -35,12 +35,12 @@ fn quality_dependency_contract_step() -> Step {
         vec![LibtestSuite::new(
             "acacia-dev",
             CargoTestTarget::IntegrationTest("dependency_contract"),
-        vec![
-            "editor_mcp_tests_request_only_the_fixture_editor_feature",
-            "runtime_facing_crates_exclude_the_editor",
-        ]
-    )
-    ],
+            vec![
+                "editor_host_is_frontend_neutral",
+                "editor_mcp_tests_request_only_the_fixture_editor_feature",
+                "runtime_facing_crates_exclude_the_editor",
+            ],
+        )],
     )
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(300))

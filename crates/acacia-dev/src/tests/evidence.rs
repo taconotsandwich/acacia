@@ -473,11 +473,13 @@ fn cache_identity_includes_the_evidence_policy() {
 
 #[test]
 fn gpu_qualification_steps_enable_required_hardware_mode_exactly_once() {
-    const STRICT_GPU_STEPS: [&str; 9] = [
+    const STRICT_GPU_STEPS: [&str; 11] = [
         "gpu.runtime-offscreen-render",
         "gpu.texture-readback",
         "gpu.ordered-compute-readback",
         "gpu.shell-viewport-model",
+        "gpu.host-viewport-model",
+        "gpu.shell-viewport-presentation",
         "ui-linux.viewport-render",
         "ui-linux.viewport-resize",
         "ui-mac.native-editor-smoke",

@@ -4,18 +4,11 @@ use acacia_editor_protocol::routes::route_ids;
 
 const RUST_PRODUCTION_ROOTS: &[&str] = &[
     "crates/acacia-editor/src",
+    "crates/acacia-editor-host/src",
     "crates/acacia-editor-shell/src",
     "crates/acacia-editor-mcp/src",
     "crates/acacia-editor-cli/src",
     "crates/acacia-editor-protocol/src",
-];
-
-// These files keep raw JSON codec/transport fixtures in a conventional final
-// `#[cfg(test)] mod tests`. They are intentionally not production route users.
-const INLINE_TEST_FIXTURES: &[&str] = &[
-    "crates/acacia-editor/src/protocol.rs",
-    "crates/acacia-editor-shell/src/control.rs",
-    "crates/acacia-editor-cli/src/editor.rs",
 ];
 
 const MANAGED_ASSEMBLY_IDENTITIES: &[&str] = &[
@@ -36,15 +29,7 @@ fn production_rust_route_literals_live_only_in_the_protocol_registry() {
             }
 
             let source = fs::read_to_string(path).unwrap();
-            let relative_text = relative.to_string_lossy();
-            let production = if INLINE_TEST_FIXTURES.contains(&relative_text.as_ref()) {
-                source
-                    .split_once("#[cfg(test)]\nmod tests")
-                    .map_or(source.as_str(), |(production, _)| production)
-            } else {
-                source.as_str()
-            };
-            for (line_index, line) in production.lines().enumerate() {
+            for (line_index, line) in source.lines().enumerate() {
                 let is_managed_identity = MANAGED_ASSEMBLY_IDENTITIES
                     .iter()
                     .any(|identity| line.contains(identity));

@@ -8,10 +8,7 @@
 //! - [`bind`]: the live tree state + the mutate -> solve -> push loop.
 
 pub mod bind;
-pub(super) mod min_size;
-pub mod model;
-pub mod persist;
+pub(super) use acacia_editor::dock::min_size;
+pub use acacia_editor::dock::{model, persist, registry, solve};
 pub(crate) mod projection;
-pub mod registry;
 pub mod sinks;
-pub mod solve;

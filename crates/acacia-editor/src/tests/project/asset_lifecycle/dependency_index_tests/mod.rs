@@ -1,10 +1,28 @@
 use super::*;
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::AssetId;
+use std::fs::File;
 
 const EDITOR_DEPENDENCY_PACKAGE: &str = "acacia-test-import-editor-dependency";
 const EDITOR_LIFECYCLE_PACKAGE: &str = "acacia-test-import-editor-lifecycle";
 const MULTI_OUTPUT_PACKAGE: &str = "acacia-test-import-multi-output";
+
+fn assert_writer_lease_is_held(project: &Path) -> File {
+    let lock_path = project.join(".acacia/imports/.writer.lock");
+    let probe = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .expect("open writer lock probe");
+    match probe.try_lock() {
+        Err(std::fs::TryLockError::WouldBlock) => {}
+        Err(std::fs::TryLockError::Error(error)) => {
+            panic!("writer lock probe failed: {error}")
+        }
+        Ok(()) => panic!("writer lock probe unexpectedly acquired the retained lease"),
+    }
+    probe
+}
 
 fn fixture_worker_service(project_root: &Path, packages: &[&str]) -> ProjectImportService {
     let executable = fixture_worker_executable();
@@ -77,10 +95,7 @@ fn prepared_registry_refresh_materializes_candidate_assets_without_publishing_he
         .registry()
         .lookup_by_path("assets/candidate.lifecycletest")
         .is_some());
-    assert!(matches!(
-        ProjectImportStore::open(&project_root),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(&project_root));
     drop(prepared);
     assert!(
         ProjectImportStore::open(&project_root)

@@ -11,6 +11,12 @@ pub(crate) fn host_gpu_adapter_class() -> &'static str {
     "hardware"
 }
 
+// A GPU gate is a step whose evidence demands an adapter. The gpu catalogs also
+// list the build prerequisites their gates consume, and those are not gates.
+pub(crate) fn is_gpu_gate(step: &Step) -> bool {
+    step.evidence_policy.required_capability() == Some(RequiredCapabilityKind::GpuAdapter)
+}
+
 pub(crate) fn gpu_steps() -> Vec<Step> {
     let mut steps = gpu_runtime_steps();
     steps.extend(gpu_readback_steps());
@@ -23,6 +29,11 @@ pub(crate) fn gpu_steps() -> Vec<Step> {
 pub(crate) fn gpu_software_steps() -> Vec<Step> {
     let mut steps = gpu_steps();
     for step in &mut steps {
+        // The catalog also carries the build prerequisites its gates require;
+        // those run no test and pin no adapter.
+        if !is_gpu_gate(step) {
+            continue;
+        }
         let adapter = step
             .env
             .iter_mut()
@@ -132,7 +143,11 @@ pub(crate) fn gpu_readback_steps() -> Vec<Step> {
 }
 
 pub(crate) fn gpu_shell_steps() -> Vec<Step> {
-    vec![required_libtest_step(
+    vec![
+        // `gpu.host-viewport-model` runs the whole acacia-editor-host lib, which
+        // includes tests that drive an import worker, so this tier builds one.
+        import_fixture_worker_step(),
+        required_libtest_step(
         "gpu.shell-viewport-model",
         "shell viewport model tests",
         vec![
@@ -168,32 +183,84 @@ pub(crate) fn gpu_shell_steps() -> Vec<Step> {
                 "photometric_exposure::an_interior_exposure_makes_the_same_bulb_dominant",
                 "photometric_exposure::unlit_colour_is_identical_across_twelve_stops_of_exposure",
                 "photometric_exposure::daylight_exposes_the_lit_surface_rather_than_crushing_it",
-                "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
-                "viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay",
-                "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
-                "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
-                "viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive",
-                "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
-                "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
-                "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
-                "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
-                "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
-                "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
-                "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
-                "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
-                "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
-                "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
-                "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
-                "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
             ]
+        )],
         )
-        ],
-    )
-    .requiring_host(HostPlatform::UnixDesktop)
-    // 966s observed on the software adapter while sharing the host with the
-    // rest of the tier; leave headroom for scheduling jitter.
-    .with_timeout(Duration::from_secs(1_800))
-    .no_cache()]
+        .requiring_host(HostPlatform::UnixDesktop)
+        // 966s observed on the software adapter while sharing the host with the
+        // rest of the tier; leave headroom for scheduling jitter.
+        .with_timeout(Duration::from_secs(1_800))
+        .no_cache(),
+        required_libtest_step(
+            "gpu.host-viewport-model",
+            "host viewport model tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-host",
+                "--features",
+                "import-worker-fixtures",
+                "--lib",
+                "--",
+            ],
+            RequiredCapabilityKind::GpuAdapter,
+            LibtestSelection::new(None, false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-host",
+                CargoTestTarget::Lib,
+                vec![
+                    "viewport_world::app::tests::editor_viewport_registers_imported_animation_components",
+                    "viewport_world::app::tests::editor_viewport_app_registers_ui_preview_path",
+                    "viewport_world::app::tests::editor_viewport_renders_ui_after_2d_world_before_composite",
+                    "viewport_world::app::tests::editor_viewport_installs_video_ui_and_orders_overlays",
+                    "viewport_world::app::tests::hydrates_ui_document_assets_from_html_bytes",
+                    "viewport_world::app::tests::source_ui_document_replaces_loaded_catalog_handle",
+                    "viewport_world::app::tests::styled_ui_canvas_produces_overlay_draw_entries",
+                    "viewport_world::app::tests::styled_screen_camera_ui_canvas_produces_camera_draw_entries",
+                    "viewport_world::app::tests::editor_viewport_registers_render2d_authored_constructor",
+                    "viewport_world::app::tests::game_view_applies_authored_bloom_before_tonemap_preserving_editor_routing",
+                    "viewport::navigation_overlay_tests::navigation_overlay_rasterizes_loaded_debug_mesh",
+                    "viewport::world_loading::canonical_fragment_tests::animation::canonical_fragment_hydrates_and_refreshes_animation_subassets",
+                    "viewport::world_loading::canonical_fragment_tests::canonical_fragment_instance_hydrates_every_member_mesh_and_material",
+                ],
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_workspace_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", IMPORT_FIXTURE_WORKER)
+        .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
+        required_libtest_step(
+            "gpu.shell-viewport-presentation",
+            "shell viewport presentation tests",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--bin",
+                "acacia-editor-shell",
+                "--features",
+                "editor-package-acacia-editor,editor-package-acacia-rendering2d,editor-package-acacia-rendering3d,editor-package-acacia-ui",
+                "viewport::presentation_tests::",
+                "--",
+            ],
+            RequiredCapabilityKind::GpuAdapter,
+            LibtestSelection::new(Some("viewport::presentation_tests::"), false, false),
+            vec![LibtestSuite::new(
+                "acacia-editor-shell",
+                CargoTestTarget::Bin("acacia-editor-shell"),
+                vec![
+                    "viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay",
+                    "viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black",
+                    "viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture",
+                    "viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive",
+                ]
+            )],
+        )
+        .requiring_host(HostPlatform::UnixDesktop)
+        .with_timeout(Duration::from_secs(600))
+        .no_cache(),
+    ]
 }
 
 pub(crate) fn ui_linux_steps() -> Vec<Step> {

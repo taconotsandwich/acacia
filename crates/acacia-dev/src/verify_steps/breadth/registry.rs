@@ -16,6 +16,7 @@ const E12: &[u8] = include_bytes!("e12.tsv");
 const IMPORT_WORKER_OWNERS: &[&str] = &[
     "acacia-build",
     "acacia-editor-cli",
+    "acacia-editor-host",
     "acacia-editor-shell",
     "acacia-import",
 ];

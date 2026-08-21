@@ -21,9 +21,9 @@ pub fn create_material_asset(
     #[cfg(not(feature = "editor-package-acacia-rendering"))]
     {
         let _ = (service, state, name, base_color);
-        return Err(EditorProjectError::EnginePackageDisabled(
+        Err(EditorProjectError::EnginePackageDisabled(
             "acacia-rendering",
-        ));
+        ))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering")]
@@ -114,9 +114,9 @@ pub fn create_primitive_mesh_asset(
     #[cfg(not(feature = "editor-package-acacia-rendering3d"))]
     {
         let _ = (service, state, shape, name);
-        return Err(EditorProjectError::EnginePackageDisabled(
+        Err(EditorProjectError::EnginePackageDisabled(
             "acacia-rendering3d",
-        ));
+        ))
     }
 
     #[cfg(feature = "editor-package-acacia-rendering3d")]

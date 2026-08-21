@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use quick_xml::events::{BytesStart, Event};
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 use super::serialize::escape_attr;
 use super::{is_authored_ui_tag, parse_ui_document, UiDocumentError, UI_ELEMENT_ID_ATTR};
@@ -67,7 +67,7 @@ fn queue_missing_authoring_id(
         let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
         let value = attr
-            .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+            .normalized_value(XmlVersion::Implicit1_0)
             .map_err(|err| UiDocumentError::Parse(err.to_string()))?
             .into_owned();
         match key.as_str() {

@@ -249,6 +249,7 @@ pub(crate) fn gpu_suite_steps() -> Vec<Step> {
                 "acacia-tilemap",
                 CargoTestTarget::Lib,
                 vec![
+                    "gpu_frame::tests::shared_view_layout_clone_preserves_pipeline_identity",
                     "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
                 ]
             )

@@ -7,6 +7,7 @@ use acacia_gpu::TextureStore;
 use acacia_light3d::PointLight3D;
 use glam::{Quat, Vec3};
 
+use super::rendering::render_presented;
 use super::*;
 
 fn at_origin() -> GlobalTransform3D {
@@ -25,8 +26,7 @@ fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
     }
 
     let before = renderer.debug_stats();
-    let frame = renderer
-        .render_presented()
+    let frame = render_presented(&mut renderer)
         .expect("a GPU-backed viewport should produce a presentation image");
     let pixels = frame
         .image
@@ -39,11 +39,11 @@ fn live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture() {
     assert!(after.readback_pending);
     assert_eq!(frame.image.size().width, 32);
     assert_eq!(frame.image.size().height, 16);
-    assert_eq!(pixels.as_bytes(), renderer.last_frame);
+    assert_eq!(pixels.as_bytes(), renderer.last_frame());
     assert_eq!(frame.surface.kind, ViewportSurfaceKind::EditorWorld);
     assert_eq!(
         frame.surface.source_texture_id,
-        ViewportTextureId::new(renderer.target.texture.to_bits())
+        ViewportTextureId::new(renderer.target_texture().to_bits())
     );
     assert_eq!((frame.surface.width, frame.surface.height), (32, 16));
     assert_eq!(frame.surface.scale_factor, 1.0);
@@ -81,16 +81,15 @@ fn device_loss_freezes_the_last_completed_frame_instead_of_black() {
         accepted_frame, blackout,
         "negative control must distinguish the accepted frame from the old blackout fallback"
     );
-    renderer.last_frame.clone_from(&accepted_frame);
-    let state_before_control = renderer.gpu_state;
+    renderer.last_frame_mut().clone_from(&accepted_frame);
+    let state_before_control = renderer.gpu_state();
 
     assert!(!renderer.apply_device_loss(false));
-    assert_eq!(renderer.gpu_state, state_before_control);
-    assert_eq!(renderer.last_frame, accepted_frame);
+    assert_eq!(renderer.gpu_state(), state_before_control);
+    assert_eq!(renderer.last_frame(), accepted_frame.as_slice());
 
     assert!(renderer.apply_device_loss(true));
-    let fallback = renderer
-        .render_presented()
+    let fallback = render_presented(&mut renderer)
         .expect("device loss should publish the last completed CPU frame");
     let pixels = fallback
         .image
@@ -118,9 +117,9 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     if !gpu_ready_or_skip(renderer.gpu_ready()) {
         return;
     }
-    let old_handle = renderer.target.texture;
+    let old_handle = renderer.target_texture();
     let old_texture = renderer
-        .app
+        .app_mut()
         .world
         .get_resource::<TextureStore>()
         .expect("the viewport owns a texture store")
@@ -131,7 +130,7 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     renderer.resize(80, 30);
 
     let textures = renderer
-        .app
+        .app_mut()
         .world
         .get_resource::<TextureStore>()
         .expect("the viewport owns a texture store");
@@ -141,8 +140,7 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
     let _old_view = old_texture.create_view(&acacia_gpu::api::TextureViewDescriptor::default());
     drop(textures);
 
-    let resized = renderer
-        .render_presented()
+    let resized = render_presented(&mut renderer)
         .expect("the resized viewport should render a presentation image");
     assert_eq!(resized.image.size().width, 80);
     assert_eq!(resized.image.size().height, 30);
@@ -151,10 +149,10 @@ fn resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive() {
 #[test]
 fn authoring_guides_are_emitted_as_a_transparent_overlay() {
     let mut renderer = ViewportRenderer::new(64, 64);
-    let light = renderer.app.world.spawn();
-    renderer.app.world.add_component(light, at_origin());
+    let light = renderer.app_mut().world.spawn();
+    renderer.app_mut().world.add_component(light, at_origin());
     renderer
-        .app
+        .app_mut()
         .world
         .add_component(light, PointLight3D::default());
 

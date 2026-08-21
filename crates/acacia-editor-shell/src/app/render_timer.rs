@@ -11,7 +11,7 @@ use crate::{GameViewContract, MainWindow};
 use super::action_context::ActionContext;
 use super::background_work::BackgroundWorkTick;
 use super::console::push_console_error;
-use super::game_view::{
+use super::game_view_metrics::{
     game_view_render_metrics, game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
 };
 use acacia_editor::session::PlayFrame;

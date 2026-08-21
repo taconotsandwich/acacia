@@ -1,0 +1,279 @@
+use std::path::PathBuf;
+
+use acacia_core::AssetId;
+
+use super::schema::{GenerationFile, HeadFile};
+use super::tests::{action, add_output, target};
+use super::transaction::ProjectImportCommitFault;
+use super::*;
+use crate::{hash_bytes, AssetKey, ImportRecord, ManifestOutput, Sha256Digest};
+
+fn first_output_path(store: &ProjectImportStore, target: &ImportTarget) -> PathBuf {
+    let output = store
+        .manifest(target)
+        .expect("target manifest")
+        .all_records()
+        .next()
+        .expect("manifest record")
+        .outputs
+        .first()
+        .expect("manifest output");
+    store.object_path(&output.object_sha256)
+}
+
+fn store_tree(project: &std::path::Path) -> Vec<(String, Option<Vec<u8>>)> {
+    fn visit(
+        root: &std::path::Path,
+        directory: &std::path::Path,
+        entries: &mut Vec<(String, Option<Vec<u8>>)>,
+    ) {
+        let mut children = std::fs::read_dir(directory)
+            .expect("read store directory")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read store entries");
+        children.sort_by_key(std::fs::DirEntry::file_name);
+        for child in children {
+            let path = child.path();
+            let relative = path
+                .strip_prefix(root)
+                .expect("store-relative path")
+                .to_string_lossy()
+                .replace('\\', "/");
+            if child.file_type().expect("entry type").is_dir() {
+                entries.push((relative, None));
+                visit(root, &path, entries);
+            } else {
+                entries.push((
+                    relative,
+                    Some(std::fs::read(path).expect("read store file")),
+                ));
+            }
+        }
+    }
+
+    let root = ProjectImportStore::open(project)
+        .expect("open store")
+        .root()
+        .to_path_buf();
+    let mut entries = Vec::new();
+    visit(&root, &root, &mut entries);
+    entries
+}
+#[test]
+fn unreachable_generation_without_head_is_never_adopted() {
+    let project = tempfile::tempdir().expect("project");
+    let root = project.path().join(".acacia/imports");
+    std::fs::create_dir_all(root.join("generations/unreachable")).expect("orphan generation");
+    let store = ProjectImportStore::open(project.path()).expect("open fresh");
+    assert!(store.generation_sha256().is_none());
+}
+
+#[test]
+fn missing_or_tampered_regular_object_is_stale_but_store_opens() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    let id = write
+        .registry_mut()
+        .register_authored_source("assets/item.bin", "TestAsset")
+        .expect("register");
+    add_output(&mut write, &active, "assets/item.bin", id, b"original");
+    let store = write.commit().expect("commit");
+    let path = first_output_path(&store, &active);
+    std::fs::write(&path, b"tampered").expect("tamper");
+
+    let tampered = ProjectImportStore::open(project.path()).expect("open tampered store");
+    let record = tampered
+        .manifest(&active)
+        .expect("manifest")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
+        .expect("record");
+    assert!(!tampered
+        .record_outputs_are_valid(record)
+        .expect("stale validation"));
+    assert!(tampered.read_output(&active, id).is_err());
+
+    std::fs::remove_file(path).expect("remove object");
+    let missing = ProjectImportStore::open(project.path()).expect("open missing store");
+    let record = missing
+        .manifest(&active)
+        .expect("manifest")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
+        .expect("record");
+    assert!(!missing
+        .record_outputs_are_valid(record)
+        .expect("missing validation"));
+}
+
+#[test]
+fn corrupt_generation_member_and_dangling_head_fail_closed() {
+    let project = tempfile::tempdir().expect("project");
+    let store = ProjectImportStore::begin_write(project.path())
+        .expect("begin")
+        .commit()
+        .expect("commit");
+    let generation = store.generation_sha256().expect("generation");
+    let registry = store
+        .root()
+        .join("generations")
+        .join(generation.as_str())
+        .join("registry.toml");
+    std::fs::write(&registry, b"schema = 2\nassets = []\n\n").expect("corrupt registry bytes");
+    assert!(ProjectImportStore::open(project.path()).is_err());
+
+    let dangling = tempfile::tempdir().expect("dangling project");
+    let root = dangling.path().join(".acacia/imports");
+    std::fs::create_dir_all(root.join("generations")).expect("generations");
+    let digest = Sha256Digest::parse(&"a".repeat(64)).expect("digest");
+    std::fs::write(
+        root.join("assets.registry"),
+        HeadFile::new(digest).canonical_bytes().expect("HEAD"),
+    )
+    .expect("write HEAD");
+    assert!(ProjectImportStore::open(dangling.path()).is_err());
+}
+
+#[test]
+fn commit_rejects_missing_object_reference() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let output_id = AssetId::new();
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    write
+        .manifest_mut(&active)
+        .upsert(ImportRecord {
+            action: action(
+                "assets/invalid.bin",
+                output_id,
+                &active,
+                b"invalid-reference",
+            ),
+            outputs: vec![ManifestOutput {
+                asset_id: output_id,
+                subasset: None,
+                type_name: "TestAsset".to_owned(),
+                object_sha256: hash_bytes(b"missing"),
+                dependencies: Vec::new(),
+            }],
+        })
+        .expect("manifest accepts object reference");
+    assert!(write.commit().is_err());
+    assert!(ProjectImportStore::open(project.path())
+        .expect("failed commit leaves fresh store")
+        .generation_sha256()
+        .is_none());
+}
+
+#[test]
+fn failure_after_generation_publication_restores_the_exact_store_tree() {
+    let project = tempfile::tempdir().expect("project");
+    let mut initial = ProjectImportStore::begin_write(project.path()).expect("initial write");
+    initial
+        .registry_mut()
+        .register_authored_source("assets/first.bin", "TestAsset")
+        .expect("register initial source");
+    let base = initial.commit().expect("commit initial generation");
+    let base_generation = base.generation_sha256().cloned();
+    let base_tree = store_tree(project.path());
+
+    let mut candidate = ProjectImportStore::begin_write(project.path()).expect("candidate write");
+    candidate
+        .registry_mut()
+        .register_authored_source("assets/second.bin", "TestAsset")
+        .expect("register candidate source");
+    let error =
+        match candidate.commit_with_fault(ProjectImportCommitFault::AfterGenerationPublication) {
+            Ok(_) => panic!("pre-HEAD fault must leave the candidate uncommitted"),
+            Err(error) => error,
+        };
+
+    assert!(error
+        .to_string()
+        .contains("injected failure after generation publication"));
+    let reopened = ProjectImportStore::open(project.path()).expect("reopen base generation");
+    assert_eq!(reopened.generation_sha256(), base_generation.as_ref());
+    assert!(reopened
+        .registry()
+        .lookup_by_path("assets/second.bin")
+        .is_none());
+    assert_eq!(store_tree(project.path()), base_tree);
+}
+
+#[test]
+fn embedded_target_must_match_descriptor_key_and_manifest_filename() {
+    let project = tempfile::tempdir().expect("project");
+    let linux = target("linux");
+    let android = target("android");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    write.manifest_mut(&linux);
+    let store = write.commit().expect("commit");
+    let old_sha = store.generation_sha256().expect("generation");
+    let old_dir = store.root().join("generations").join(old_sha.as_str());
+    let descriptor_source =
+        std::fs::read_to_string(old_dir.join("generation.toml")).expect("descriptor");
+    let mut descriptor = GenerationFile::parse(&descriptor_source).expect("parse descriptor");
+    descriptor.manifests[0].target_key = android.cache_key();
+    descriptor.manifests[0].target = android.clone();
+    let descriptor_bytes = descriptor.canonical_bytes().expect("descriptor bytes");
+    let new_sha = hash_bytes(&descriptor_bytes);
+    let new_dir = store.root().join("generations").join(new_sha.as_str());
+    std::fs::create_dir_all(new_dir.join("manifests")).expect("new generation");
+    std::fs::write(new_dir.join("generation.toml"), descriptor_bytes).expect("descriptor");
+    std::fs::copy(old_dir.join("registry.toml"), new_dir.join("registry.toml"))
+        .expect("copy registry");
+    std::fs::copy(
+        old_dir
+            .join("manifests")
+            .join(format!("{}.toml", linux.cache_key())),
+        new_dir
+            .join("manifests")
+            .join(format!("{}.toml", android.cache_key())),
+    )
+    .expect("copy manifest under mismatched key");
+    std::fs::write(
+        store.root().join("assets.registry"),
+        HeadFile::new(new_sha).canonical_bytes().expect("HEAD"),
+    )
+    .expect("activate mismatch");
+    assert!(ProjectImportStore::open(project.path()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn object_symlink_is_rejected_by_store_open() {
+    let project = tempfile::tempdir().expect("project");
+    let active = target("linux");
+    let mut write = ProjectImportStore::begin_write(project.path()).expect("begin");
+    let id = write
+        .registry_mut()
+        .register_authored_source("assets/item.bin", "TestAsset")
+        .expect("register");
+    add_output(&mut write, &active, "assets/item.bin", id, b"inside");
+    let store = write.commit().expect("commit");
+    let object = first_output_path(&store, &active);
+    let outside = tempfile::NamedTempFile::new().expect("outside");
+    std::fs::remove_file(&object).expect("remove object");
+    std::os::unix::fs::symlink(outside.path(), object).expect("symlink object");
+    let record = store
+        .manifest(&active)
+        .expect("manifest")
+        .get(&AssetKey::project("assets/item.bin").unwrap())
+        .expect("record");
+    assert!(store.output_path(&active, id).is_err());
+    assert!(store.read_output(&active, id).is_err());
+    assert!(store.record_outputs_are_valid(record).is_err());
+    assert!(ProjectImportStore::open(project.path()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn controlled_dangling_symlink_is_not_treated_as_absent() {
+    let project = tempfile::tempdir().expect("project");
+    std::fs::create_dir_all(project.path().join(".acacia")).expect("metadata root");
+    std::os::unix::fs::symlink(
+        project.path().join("missing"),
+        project.path().join(".acacia/imports"),
+    )
+    .expect("dangling store symlink");
+    assert!(ProjectImportStore::open(project.path()).is_err());
+}

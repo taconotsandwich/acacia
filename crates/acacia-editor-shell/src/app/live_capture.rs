@@ -5,7 +5,7 @@ use slint::ComponentHandle;
 use crate::{GameViewContract, MainWindow};
 
 use super::action_context::ActionContext;
-use super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
+use super::game_view_metrics::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
 use super::live_response::{encode_png, live_error_response, live_success_response};
 use super::render_coordinator::GameViewCapture;
 use super::summarize;

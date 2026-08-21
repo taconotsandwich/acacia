@@ -9,6 +9,7 @@ fn asset_preview_context_has_real_preview_paths() {
     let render_timer_src = include_str!("../../app/render_timer.rs");
     let preview_src = [
         include_str!("../../app/viewport_preview.rs"),
+        include_str!("../../../../acacia-editor-host/src/viewport_preview_key.rs"),
         include_str!("../../app/viewport_preview/worlds.rs"),
     ]
     .concat();
@@ -157,6 +158,7 @@ fn floating_panel_window_is_resizable() {
 fn ui_document_asset_preview_is_ui_package_gated() {
     let preview_src = [
         include_str!("../../app/viewport_preview.rs"),
+        include_str!("../../../../acacia-editor-host/src/viewport_preview_key.rs"),
         include_str!("../../app/viewport_preview/worlds.rs"),
     ]
     .concat();

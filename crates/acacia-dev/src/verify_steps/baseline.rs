@@ -152,6 +152,7 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .with_timeout(Duration::from_secs(900)),
         editor_package_test_step(),
         editor_runtime_package_test_step(),
+        editor_host_package_test_step(),
         libtest_step(
             "fast.managed-engine-sniff",
             "editor managed engine assembly sniff",

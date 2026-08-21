@@ -1,4 +1,4 @@
-import { Theme, AssetRow, FolderRow } from "../theme.slint";
+import { Theme, AssetText, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
@@ -86,7 +86,7 @@ export component AssetListView inherits ScrollView {
                                         overflow: elide;
                                     }
                                     AlignedText {
-                                        text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "";
+                                        text: folder.asset-count > 0 ? AssetText.asset-count-label(folder.asset-count) : "";
                                         color: Theme.dim-text;
                                         label-font-size: Theme.font-body;
                                         width: 74px;

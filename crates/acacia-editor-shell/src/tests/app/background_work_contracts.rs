@@ -228,7 +228,7 @@ fn editor_application_teardown_stops_background_drivers_before_render_resources(
 
 #[test]
 fn project_window_teardown_reaps_without_killing_live_siblings() {
-    let source = include_str!("../../app/project_window.rs");
+    let source = include_str!("../../../../acacia-editor-host/src/project_window.rs");
     let production = source.split("\n#[cfg(test)]").next().unwrap_or(source);
 
     assert!(production.contains("children: RefCell<Vec<Child>>,"));

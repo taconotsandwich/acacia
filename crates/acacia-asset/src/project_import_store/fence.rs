@@ -1,28 +1,12 @@
-use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions, TryLockError};
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Condvar, LazyLock, Mutex};
-use std::thread::{self, ThreadId};
+use std::path::Path;
+use std::sync::Arc;
 
 use crate::AssetRegistryError;
 
 use super::layout::{optional_metadata, sync_directory, StoreLayout};
+use super::process_gate::{gate_for_root, GateReadGuard, GateWriteGuard};
 use super::{ProjectImportStore, ProjectImportWrite};
-
-// The non-blocking file lock must reject other processes, but cannot distinguish
-// them from threads here, so ordinary in-process writers queue at this gate first.
-static WRITE_GATES: LazyLock<Mutex<BTreeMap<PathBuf, Arc<WriteGate>>>> =
-    LazyLock::new(|| Mutex::new(BTreeMap::new()));
-
-#[derive(Default)]
-struct WriteGate {
-    state: Mutex<Option<ThreadId>>,
-    released: Condvar,
-}
-
-pub(super) struct WriteGateGuard {
-    gate: Arc<WriteGate>,
-}
 
 pub struct ProjectImportWriteFence {
     inner: Arc<ExclusiveFenceInner>,
@@ -33,12 +17,38 @@ pub struct ProjectImportWriteFence {
 pub(super) struct ExclusiveFenceInner {
     pub(super) layout: StoreLayout,
     _lease: File,
+    _process_gate: GateWriteGuard,
 }
 
 pub(super) enum ProjectImportFenceGuard {
-    Shared { _lease: File },
-    Writer { _lease: File, _gate: WriteGateGuard },
-    Fenced { _lease: Arc<ExclusiveFenceInner> },
+    Shared {
+        _lease: File,
+        _process_gate: GateReadGuard,
+    },
+    Writer {
+        _lease: File,
+        _process_gate: GateWriteGuard,
+    },
+    Fenced {
+        _lease: Arc<ExclusiveFenceInner>,
+    },
+}
+
+impl Drop for ExclusiveFenceInner {
+    fn drop(&mut self) {
+        let _ = self._lease.unlock();
+    }
+}
+
+impl Drop for ProjectImportFenceGuard {
+    fn drop(&mut self) {
+        match self {
+            Self::Shared { _lease, .. } | Self::Writer { _lease, .. } => {
+                let _ = _lease.unlock();
+            }
+            Self::Fenced { .. } => {}
+        }
+    }
 }
 
 impl ProjectImportWriteFence {
@@ -46,6 +56,7 @@ impl ProjectImportWriteFence {
         let layout = StoreLayout::resolve(project_root)?;
         layout.create_root()?;
         let lock_path = layout.lock();
+        let process_gate = gate_for_root(&layout.root).write(&lock_path)?;
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {
             Ok(()) => {}
@@ -65,6 +76,7 @@ impl ProjectImportWriteFence {
             inner: Arc::new(ExclusiveFenceInner {
                 layout,
                 _lease: lease,
+                _process_gate: process_gate,
             }),
             pending,
             recovery_write_blocked: pending,
@@ -152,58 +164,9 @@ impl ProjectImportWriteFence {
     }
 }
 
-impl WriteGateGuard {
-    fn acquire(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
-        let gate = {
-            let mut gates = WRITE_GATES
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            Arc::clone(
-                gates
-                    .entry(layout.root.clone())
-                    .or_insert_with(|| Arc::new(WriteGate::default())),
-            )
-        };
-        let current = thread::current().id();
-        let mut owner = gate
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-
-        loop {
-            if owner.is_none() {
-                *owner = Some(current);
-                drop(owner);
-                return Ok(Self { gate });
-            }
-            if owner.as_ref() == Some(&current) {
-                return Err(AssetRegistryError::ImportWriteFenceBusy {
-                    path: layout.lock(),
-                });
-            }
-            owner = gate
-                .released
-                .wait(owner)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-        }
-    }
-}
-
-impl Drop for WriteGateGuard {
-    fn drop(&mut self) {
-        let mut owner = self
-            .gate
-            .state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        *owner = None;
-        drop(owner);
-        self.gate.released.notify_one();
-    }
-}
-
 impl ProjectImportFenceGuard {
     pub(super) fn acquire_shared(layout: &StoreLayout) -> Result<Option<Self>, AssetRegistryError> {
+        let process_gate = gate_for_root(&layout.root).read(&layout.lock())?;
         if optional_metadata(&layout.root)?.is_none() {
             return Ok(None);
         }
@@ -236,11 +199,14 @@ impl ProjectImportFenceGuard {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(error.into()),
         }
-        Ok(Some(Self::Shared { _lease: lease }))
+        Ok(Some(Self::Shared {
+            _lease: lease,
+            _process_gate: process_gate,
+        }))
     }
 
     pub(super) fn acquire_writer(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
-        let gate = WriteGateGuard::acquire(layout)?;
+        let process_gate = gate_for_root(&layout.root).write(&layout.lock())?;
         let lock_path = layout.lock();
         let lease = open_lock_file(&lock_path)?;
         match lease.try_lock() {
@@ -259,7 +225,7 @@ impl ProjectImportFenceGuard {
         reject_pending_marker(layout)?;
         Ok(Self::Writer {
             _lease: lease,
-            _gate: gate,
+            _process_gate: process_gate,
         })
     }
 

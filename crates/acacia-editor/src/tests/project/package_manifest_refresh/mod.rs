@@ -91,7 +91,7 @@ fn begin_refresh(project: &Path, candidate_manifest: &[u8]) -> PackageManifestRe
     PackageManifestRefresh::begin(project, |_| Ok(candidate_manifest.to_vec())).expect("begin")
 }
 
-fn assert_writer_lease_is_held(project: &Path) -> File {
+pub(super) fn assert_writer_lease_is_held(project: &Path) -> File {
     let lock_path = project.join(".acacia/imports/.writer.lock");
     let probe = std::fs::OpenOptions::new()
         .read(true)
@@ -246,10 +246,7 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
     assert!(pending
         .message()
         .contains("project import writes remain blocked"));
-    assert!(matches!(
-        ProjectImportStore::open(project.path()),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    let writer_probe = assert_writer_lease_is_held(project.path());
     assert_eq!(
         pending
             .refresh
@@ -263,8 +260,6 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
         std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
         candidate_manifest
     );
-
-    let writer_probe = assert_writer_lease_is_held(project.path());
 
     if let Err(pending) = pending.retry() {
         let message = pending.message();
@@ -437,6 +432,13 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
+    drop(refresh);
+    let writer_lease = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(project.path().join(".acacia/imports/.writer.lock"))
+        .expect("open writer lock directly");
+    writer_lease.try_lock().expect("hold writer lock directly");
 
     let recovery_error = recover_interrupted_package_refresh(project.path())
         .expect_err("live refresh must not be recovered");
@@ -449,7 +451,8 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     assert!(second_error.contains("active project fence"));
     assert!(project.path().join(JOURNAL_DIRECTORY).is_dir());
 
-    drop(refresh);
+    File::unlock(&writer_lease).expect("release writer lock directly");
+    drop(writer_lease);
     recover_interrupted_package_refresh(project.path()).expect("recover after lease release");
     assert_eq!(
         std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),

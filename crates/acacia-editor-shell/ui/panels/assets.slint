@@ -1,5 +1,5 @@
 import { EditorActions } from "../editor_actions.slint";
-import { Theme, AssetRow, FolderRow } from "../theme.slint";
+import { Theme, AssetText, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatSlider } from "../widgets.slint";
 import { TooltipBubble } from "../tooltip.slint";
@@ -78,7 +78,7 @@ export component AssetsPanel inherits Rectangle {
                             horizontal-stretch: 1;
                         }
                         AlignedText {
-                            text: row.asset-count > 0 ? Theme.asset-count-label(row.asset-count) : "";
+                            text: row.asset-count > 0 ? AssetText.asset-count-label(row.asset-count) : "";
                             color: Theme.dim-text;
                             label-font-size: Theme.font-body;
                         }

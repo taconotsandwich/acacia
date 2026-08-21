@@ -1,16 +1,17 @@
 #[test]
 fn shell_viewport_model_link_has_the_editor_shell_timeout() {
     let steps = gpu_shell_steps();
-    assert_eq!(steps.len(), 1);
+    assert_eq!(steps.len(), 4);
+    let step = steps
+        .iter()
+        .find(|step| step.id.as_str() == "gpu.shell-viewport-model")
+        .expect("the gpu shell tier gates the editor-shell viewport model");
     // Matches the fast-tier editor-shell budget: both link the same test
     // binary, and both absorb scheduling jitter when the tier runs steps
     // concurrently on a software adapter.
-    assert_eq!(steps[0].timeout, Duration::from_secs(1_800));
-    assert_eq!(
-        steps[0].kind,
-        StepKind::HostRequired(HostPlatform::UnixDesktop)
-    );
-    let EvidencePolicy::RequiredCapability(required) = &steps[0].evidence_policy else {
+    assert_eq!(step.timeout, Duration::from_secs(1_800));
+    assert_eq!(step.kind, StepKind::HostRequired(HostPlatform::UnixDesktop));
+    let EvidencePolicy::RequiredCapability(required) = &step.evidence_policy else {
         panic!("shell viewport model must require a GPU adapter");
     };
     let EvidencePolicy::LibtestTarget(target) = required.oracle.as_ref() else {

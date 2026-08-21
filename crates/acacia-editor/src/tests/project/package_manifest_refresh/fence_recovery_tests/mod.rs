@@ -1,3 +1,4 @@
+use super::tests::assert_writer_lease_is_held;
 use super::*;
 
 #[cfg(unix)]
@@ -105,14 +106,7 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
         .message()
         .contains("durable write-fence clearing remains pending"));
     assert!(!project.path().join(JOURNAL_DIRECTORY).exists());
-    assert!(matches!(
-        ProjectImportStore::open(project.path()),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(acacia_asset::AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    drop(assert_writer_lease_is_held(project.path()));
 
     std::fs::remove_dir(&marker).expect("repair marker fixture");
     if let Err(pending) = pending.retry() {

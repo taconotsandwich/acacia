@@ -18,6 +18,8 @@ breadth.e12.acacia-dev-bundle	E12 acacia-dev-bundle breadth tests	acacia-dev-bun
 breadth.e12.acacia-dev-bundle	E12 acacia-dev-bundle breadth tests	acacia-dev-bundle	wide	test|-p|acacia-dev-bundle	lib	dev_bundle::cargo::tests::import_worker_build_is_exact_and_feature_scoped	-	600	none	none
 breadth.e12.acacia-editor-cli	E12 acacia-editor-cli breadth tests	acacia-editor-cli	wide	test|-p|acacia-editor-cli|--features|import-worker-fixtures	doc:acacia_editor_cli	-	-	600	import-worker	none
 breadth.e12.acacia-editor-cli	E12 acacia-editor-cli breadth tests	acacia-editor-cli	wide	test|-p|acacia-editor-cli|--features|import-worker-fixtures	lib	editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample	-	600	import-worker	none
+breadth.e12.acacia-editor-host	E12 acacia-editor-host breadth tests	acacia-editor-host	wide	test|-p|acacia-editor-host|--features|import-worker-fixtures	doc:acacia_editor_host	-	-	1800	import-worker	gpu-adapter
+breadth.e12.acacia-editor-host	E12 acacia-editor-host breadth tests	acacia-editor-host	wide	test|-p|acacia-editor-host|--features|import-worker-fixtures	lib	graph_projection::tests::projection::projection_is_stable_when_source_node_and_edge_order_changes	-	1800	import-worker	gpu-adapter
 breadth.e12.acacia-editor-manifest	E12 acacia-editor-manifest breadth tests	acacia-editor-manifest	wide	test|-p|acacia-editor-manifest	doc:acacia_editor_manifest	-	-	600	none	none
 breadth.e12.acacia-editor-manifest	E12 acacia-editor-manifest breadth tests	acacia-editor-manifest	wide	test|-p|acacia-editor-manifest	lib	tests::builtin_manifest_carries_component_dimensions	-	600	none	none
 breadth.e12.acacia-editor-play	E12 acacia-editor-play breadth tests	acacia-editor-play	wide	test|-p|acacia-editor-play	doc:acacia_editor_play	-	-	600	none	none
@@ -33,6 +35,8 @@ breadth.e12.acacia-editor-shell.viewport	Editor viewport render tests	acacia-edi
 breadth.e12.acacia-editor-test-support	E12 acacia-editor-test-support breadth tests	acacia-editor-test-support	wide	test|-p|acacia-editor-test-support	doc:acacia_editor_test_support	-	-	600	none	none
 breadth.e12.acacia-editor-test-support	E12 acacia-editor-test-support breadth tests	acacia-editor-test-support	wide	test|-p|acacia-editor-test-support	lib	-	-	600	none	none
 breadth.e12.acacia-editor-test-support	E12 acacia-editor-test-support breadth tests	acacia-editor-test-support	wide	test|-p|acacia-editor-test-support	test:world_authoring	run_world_authoring_derives_flags_from_observed_driver_data	-	600	none	none
+breadth.e12.acacia-editor-theme	E12 acacia-editor-theme breadth tests	acacia-editor-theme	wide	test|-p|acacia-editor-theme	doc:acacia_editor_theme	-	-	600	none	none
+breadth.e12.acacia-editor-theme	E12 acacia-editor-theme breadth tests	acacia-editor-theme	wide	test|-p|acacia-editor-theme	lib	tests::token_names_are_unique	-	600	none	none
 breadth.e12.acacia-engine-packages	E12 acacia-engine-packages breadth tests	acacia-engine-packages	wide	test|-p|acacia-engine-packages	doc:acacia_engine_packages	-	-	600	none	none
 breadth.e12.acacia-engine-packages	E12 acacia-engine-packages breadth tests	acacia-engine-packages	wide	test|-p|acacia-engine-packages	lib	catalog::tests::catalog_hash_includes_server_runtime_features	-	600	none	none
 breadth.e12.acacia-graph-view	E12 acacia-graph-view breadth tests	acacia-graph-view	wide	test|-p|acacia-graph-view	doc:acacia_graph_view	-	-	600	none	none

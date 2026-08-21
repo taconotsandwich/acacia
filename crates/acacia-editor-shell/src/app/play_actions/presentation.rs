@@ -9,7 +9,9 @@ use crate::dock::bind::DockState;
 use crate::{GameViewContract, MainWindow};
 
 use super::super::floating_windows::FloatingWindows;
-use super::super::game_view::{game_view_render_metrics_with_fallback, ViewportSurfaceMetrics};
+use super::super::game_view_metrics::{
+    game_view_render_metrics_with_fallback, ViewportSurfaceMetrics,
+};
 use super::super::play_runtime::{enter_play, exit_play};
 use super::super::play_session::sync_play_session_state;
 use super::super::viewport_surfaces::{game_view_size_from_surfaces, viewport_size_from_surfaces};

@@ -678,6 +678,8 @@ breadth.e11.acacia-loader	acacia-loader	lib		server::tests::async_load_completes
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::async_load_failure
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_dependencies_delay_parent_until_loaded
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_dependency_queries_use_entry_metadata
+breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_entry_extension_of_a_fragmentless_key_is_the_source_extension
+breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_entry_extension_prefers_a_fragment_extension
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_type_names_include_particle_effect_catalog_key
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::catalog_type_selects_the_only_registered_loader_for_a_primary_asset
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::dep_auto_load_simple
@@ -690,13 +692,14 @@ breadth.e11.acacia-loader	acacia-loader	lib		server::tests::drain_events_clears_
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::drain_events_includes_async
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::drain_events_preserves_pending_queue_capacity
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::entry_ids_matching_filters_catalog_entries_without_entry_clones
+breadth.e11.acacia-loader	acacia-loader	lib		server::tests::extensionless_imported_fragment_rejects_ambiguous_loaders
+breadth.e11.acacia-loader	acacia-loader	lib		server::tests::extensionless_imported_fragment_uses_the_only_registered_loader
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::failed_load_emits_failed_event
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::get_handle_returns_existing
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::get_handle_returns_none_for_unknown
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::has_catalog_entry_reports_catalog_membership_without_loading
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::id_to_path_resolves_through_catalog
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::id_to_path_returns_none_for_unknown
-breadth.e11.acacia-loader	acacia-loader	lib		server::tests::imported_fragment_requires_an_exact_registered_loader_suffix
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::imported_fragment_uses_its_exact_registered_loader_suffix
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::load_by_id_untyped_loads_from_catalog
 breadth.e11.acacia-loader	acacia-loader	lib		server::tests::load_by_key_untyped_accepts_exact_project_asset_key

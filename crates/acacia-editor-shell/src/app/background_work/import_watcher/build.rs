@@ -20,6 +20,7 @@ pub(crate) fn build_import_watcher(
     };
     let import_service = match session.borrow().project_import_service() {
         Ok(service) => service,
+        Err(project::EditorProjectError::NoOpenProject) => return None,
         Err(error) => {
             eprintln!("acacia-editor-shell: auto-import watcher disabled: {error}");
             return None;

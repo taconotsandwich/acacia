@@ -1,4 +1,4 @@
-import { Theme, AssetRow, FolderRow } from "../theme.slint";
+import { Theme, AssetText, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, IconTextRow } from "../widgets.slint";
 import { Tooltips, TooltipBubble } from "../tooltip.slint";
@@ -101,7 +101,7 @@ export component AssetGridView inherits ScrollView {
                             TooltipBubble {
                                 x: (parent.width - self.width) / 2;
                                 y: parent.height + 3px;
-                                text: folder.asset-count > 0 ? Theme.asset-count-label(folder.asset-count) : "Folder";
+                                text: folder.asset-count > 0 ? AssetText.asset-count-label(folder.asset-count) : "Folder";
                                 shown: folder-grid-touch.has-hover;
                             }
                         }

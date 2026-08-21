@@ -19,7 +19,6 @@ fn lazy_init_no_op_when_settings_present_but_gpu_missing() {
     prepare_tilemap_render_resources_system(&mut world);
     assert!(world.get_resource::<TilemapRenderResources>().is_none());
 }
-
 #[test]
 fn lazy_init_waits_for_the_sprite_group_zero_layout() {
     // The tilemap pipeline binds `SpriteViewBuffer` at group 0, so it has

@@ -101,6 +101,7 @@ const NEW_GPU_GATE_EXPECTATIONS: &[GpuGateExpectation] = &[
         id: "gpu.tilemap-frame-upload",
         target: CargoTestTarget::Lib,
         required_tests: &[
+            "gpu_frame::tests::shared_view_layout_clone_preserves_pipeline_identity",
             "gpu_frame::tests::upload_buffer_reuses_capacity_and_skips_unchanged_payloads",
         ],
     },
@@ -289,7 +290,7 @@ fn gpu_gate_groups_have_stable_machine_identities() {
 
 #[test]
 fn every_gpu_step_is_required_parallel_uncached_and_target_bound() {
-    for step in gpu_steps() {
+    for step in gpu_steps().into_iter().filter(is_gpu_gate) {
         let target = required_gpu_target(&step);
         assert!(
             step.env.contains(&("ACACIA_REQUIRE_GPU", "1")),
@@ -353,6 +354,10 @@ fn software_tier_reuses_the_gpu_catalog_with_a_strict_adapter_policy() {
 
     for (hardware, software) in hardware.iter().zip(&software) {
         let mut expected = hardware.clone();
+        if !is_gpu_gate(hardware) {
+            assert_eq!(&expected, software, "{}", hardware.id.as_str());
+            continue;
+        }
         expected
             .env
             .iter_mut()

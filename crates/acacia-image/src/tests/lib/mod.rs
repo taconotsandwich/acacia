@@ -160,11 +160,11 @@ fn image_loader_rejects_payload_for_a_different_source_extension() {
 }
 
 #[test]
-fn image_loader_decodes_atex_rgba_mips() {
+fn image_loader_decodes_extensionless_packed_atex() {
     let bytes = atex_rgba8_2x2_mips();
 
     let loader = ImageLoader;
-    let mut ctx = load_context("acaciadata");
+    let mut ctx = LoadContext::new(AssetId::new());
     let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
     assert_eq!(img.width, 2);
     assert_eq!(img.height, 2);
@@ -175,7 +175,7 @@ fn image_loader_decodes_atex_rgba_mips() {
 }
 
 #[test]
-fn image_loader_decodes_atex_compressed_format() {
+fn image_loader_decodes_packed_atex_with_source_extension() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
     bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
@@ -187,7 +187,7 @@ fn image_loader_decodes_atex_compressed_format() {
     bytes.extend_from_slice(&[0u8; 16]);
 
     let loader = ImageLoader;
-    let mut ctx = load_context("acaciadata");
+    let mut ctx = load_context("png");
     let img = loader.load(&bytes, &mut ctx).expect("should decode ATEX");
     assert_eq!(img.format, ImageFormat::Bc7);
     assert_eq!(img.expected_data_len(), 16);

@@ -10,6 +10,7 @@ use crate::{
 mod fence;
 mod garbage_collection;
 mod layout;
+mod process_gate;
 mod read;
 mod schema;
 mod secure_fs;
@@ -180,6 +181,9 @@ mod fence_tests;
 #[cfg(test)]
 #[path = "../tests/project_import_store/garbage_collection_tests/mod.rs"]
 mod garbage_collection_tests;
+#[cfg(test)]
+#[path = "../tests/project_import_store/integrity_tests/mod.rs"]
+mod integrity_tests;
 #[cfg(test)]
 #[path = "../tests/project_import_store/object_tests/mod.rs"]
 mod object_tests;

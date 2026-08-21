@@ -1,6 +1,13 @@
+use std::fs::OpenOptions;
 use std::process::{Command, Output};
+use std::sync::mpsc::{self, TryRecvError};
 use std::sync::{Arc, Barrier};
+use std::thread;
+use std::time::Duration;
 
+use super::fence::ProjectImportFenceGuard;
+use super::layout::StoreLayout;
+use super::process_gate::{wait_for_waiter, WaiterKind};
 use super::*;
 use crate::AssetRegistryError;
 
@@ -9,6 +16,7 @@ const HELPER_PROJECT: &str = "ACACIA_ASSET_FENCE_HELPER_PROJECT";
 const HELPER_ASSET: &str = "ACACIA_ASSET_FENCE_HELPER_ASSET";
 const HELPER_TEST: &str =
     "project_import_store::fence_tests::project_import_write_fence_subprocess_helper";
+const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
 fn opening_an_absent_store_does_not_create_import_directories_or_locks() {
@@ -90,6 +98,39 @@ fn ordinary_writer_is_not_reentrant_on_the_same_thread() {
 }
 
 #[test]
+fn reader_is_not_reentrant_with_writer_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    let writer = ProjectImportStore::begin_write(project.path()).expect("writer");
+
+    assert!(matches!(
+        ProjectImportStore::open(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(writer);
+}
+
+#[test]
+fn writer_is_not_reentrant_with_reader_on_the_same_thread() {
+    let project = tempfile::tempdir().expect("project");
+    ProjectImportStore::begin_write(project.path())
+        .expect("seed writer")
+        .commit()
+        .expect("seed generation");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let reader = ProjectImportFenceGuard::acquire_shared(&layout)
+        .expect("reader lease")
+        .expect("populated store");
+
+    assert!(matches!(
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+    ));
+
+    drop(reader);
+}
+
+#[test]
 fn writer_owned_generation_reads_do_not_self_conflict() {
     let project = tempfile::tempdir().expect("project");
     let generation = ProjectImportStore::begin_write(project.path())
@@ -108,9 +149,104 @@ fn writer_owned_generation_reads_do_not_self_conflict() {
             .generation_sha256(),
         Some(&generation)
     );
+}
+
+#[test]
+fn same_process_writer_waits_for_active_writer() {
+    let project = tempfile::tempdir().expect("project");
+    let first = ProjectImportStore::begin_write(project.path()).expect("first writer");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (result_tx, result_rx) = mpsc::channel();
+    let contender = thread::spawn(move || {
+        let result = ProjectImportStore::begin_write(project_root)
+            .map(drop)
+            .map_err(|error| error.to_string());
+        result_tx.send(result).expect("send writer result");
+    });
+
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
+    assert!(matches!(result_rx.try_recv(), Err(TryRecvError::Empty)));
+    drop(first);
+    result_rx
+        .recv_timeout(WAIT_TIMEOUT)
+        .expect("writer result")
+        .expect("waiting writer succeeds");
+    contender.join().expect("writer thread");
+}
+
+#[test]
+fn same_process_reader_waits_for_active_writer() {
+    let project = tempfile::tempdir().expect("project");
+    let write = ProjectImportStore::begin_write(project.path()).expect("active writer");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let project_root = project.path().to_owned();
+    let (result_tx, result_rx) = mpsc::channel();
+    let reader = thread::spawn(move || {
+        let result = ProjectImportStore::open(project_root)
+            .map(drop)
+            .map_err(|error| error.to_string());
+        result_tx.send(result).expect("send reader result");
+    });
+
+    wait_for_waiter(&layout.root, WaiterKind::Reader);
+    assert!(matches!(result_rx.try_recv(), Err(TryRecvError::Empty)));
+    drop(write);
+    result_rx
+        .recv_timeout(WAIT_TIMEOUT)
+        .expect("reader result")
+        .expect("waiting reader succeeds");
+    reader.join().expect("reader thread");
+}
+
+#[test]
+fn same_process_writer_waits_for_active_reader() {
+    let project = tempfile::tempdir().expect("project");
+    ProjectImportStore::begin_write(project.path())
+        .expect("seed writer")
+        .commit()
+        .expect("seed generation");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    let reader = ProjectImportFenceGuard::acquire_shared(&layout)
+        .expect("reader lease")
+        .expect("populated store reader lease");
+    let project_root = project.path().to_owned();
+    let (result_tx, result_rx) = mpsc::channel();
+    let writer = thread::spawn(move || {
+        let result = ProjectImportStore::begin_write(project_root)
+            .map(drop)
+            .map_err(|error| error.to_string());
+        result_tx.send(result).expect("send writer result");
+    });
+
+    wait_for_waiter(&layout.root, WaiterKind::Writer);
+    assert!(matches!(result_rx.try_recv(), Err(TryRecvError::Empty)));
+    drop(reader);
+    result_rx
+        .recv_timeout(WAIT_TIMEOUT)
+        .expect("writer result")
+        .expect("waiting writer succeeds");
+    writer.join().expect("writer thread");
+}
+
+#[test]
+fn file_lock_held_outside_process_gate_still_fails_fast() {
+    let project = tempfile::tempdir().expect("project");
+    let layout = StoreLayout::resolve(project.path()).expect("resolved store layout");
+    layout.create_root().expect("create import store root");
+    let lock_path = layout.lock();
+    let lease = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .expect("open writer lock directly");
+    lease.try_lock().expect("hold writer lock directly");
+
     assert!(matches!(
-        ProjectImportStore::open_generation(project.path(), &generation),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
+        ProjectImportStore::begin_write(project.path()),
+        Err(AssetRegistryError::ImportWriteFenceBusy { path }) if path == lock_path
     ));
 }
 
@@ -163,31 +299,50 @@ fn recovery_marker_symlink_fails_closed_without_touching_its_target() {
 fn exclusive_fence_and_ordinary_writers_exclude_each_other() {
     let project = tempfile::tempdir().expect("project");
     let ordinary = ProjectImportStore::begin_write(project.path()).expect("ordinary writer");
-    assert!(matches!(
-        ProjectImportStore::acquire_write_fence(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    assert_eq!(
+        run_helper(project.path(), "write", "assets/ordinary-blocked.bin")
+            .status
+            .code(),
+        Some(41)
+    );
+    assert_eq!(
+        run_helper(project.path(), "read", "assets/unused.bin")
+            .status
+            .code(),
+        Some(42)
+    );
     drop(ordinary);
 
     let mut fence =
         ProjectImportStore::acquire_write_fence(project.path()).expect("exclusive fence");
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
-    assert!(matches!(
-        ProjectImportStore::open(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    assert_eq!(
+        run_helper(project.path(), "write", "assets/fence-blocked.bin")
+            .status
+            .code(),
+        Some(41)
+    );
+    assert_eq!(
+        run_helper(project.path(), "read", "assets/unused.bin")
+            .status
+            .code(),
+        Some(42)
+    );
     let fenced = fence.begin_write().expect("fence-owned writer");
     fence.clear().expect("clear durable fence marker");
     drop(fence);
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    assert_eq!(
+        run_helper(project.path(), "write", "assets/fenced-write-blocked.bin")
+            .status
+            .code(),
+        Some(41)
+    );
     drop(fenced);
-    ProjectImportStore::begin_write(project.path()).expect("writer after fence release");
+    let allowed = run_helper(project.path(), "write", "assets/allowed-after-fence.bin");
+    assert!(
+        allowed.status.success(),
+        "writer after fence release failed: {}",
+        String::from_utf8_lossy(&allowed.stderr)
+    );
 }
 
 #[test]
@@ -205,10 +360,12 @@ fn marker_clear_sync_failure_is_retriable_under_the_exclusive_fence() {
         .to_string()
         .contains("injected failure after project import fence marker removal"));
     assert!(fence.recovery_pending());
-    assert!(matches!(
-        ProjectImportStore::begin_write(project.path()),
-        Err(AssetRegistryError::ImportWriteFenceBusy { .. })
-    ));
+    assert_eq!(
+        run_helper(project.path(), "write", "assets/retry-blocked.bin")
+            .status
+            .code(),
+        Some(41)
+    );
     fence.clear().expect("retry marker parent sync");
     assert!(!fence.recovery_pending());
     drop(fence);

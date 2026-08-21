@@ -111,7 +111,7 @@ fn build_completion_raises_a_warn_toast_for_a_descriptor_warning_on_success() {
 /// INVARIANT (findings E4, N18): every place the Assets panel renders a
 /// direct-child asset count -- the folder-pane tree, the list-view child-folder
 /// row, and the grid-view folder-tile hover tooltip -- must go through the
-/// shared `Theme.asset-count-label` pure function so "1 asset" / "N assets"
+/// shared `AssetText.asset-count-label` pure function so "1 asset" / "N assets"
 /// reads identically everywhere, instead of three independently hand-rolled
 /// ternaries (one of which, the grid tile, used to render the ungrammatical
 /// "1 assets"). The grid tile's count moved off its (now single-line) caption
@@ -123,15 +123,15 @@ fn asset_counts_share_the_singular_plural_theme_helper() {
 
     assert!(
         theme_src.contains("public pure function asset-count-label(count: int) -> string"),
-        "Theme must expose a shared asset-count-label(count) formatter"
+        "AssetText must expose a shared asset-count-label(count) formatter"
     );
 
     // All three call sites route through the shared helper.
     assert_eq!(
-        assets_src.matches("Theme.asset-count-label(").count(),
+        assets_src.matches("AssetText.asset-count-label(").count(),
         3,
         "the folder-pane row, list-view child-folder row, and grid-view \
-         folder-tile tooltip must all call Theme.asset-count-label"
+         folder-tile tooltip must all call AssetText.asset-count-label"
     );
 
     // Tombstones: none of the old hand-rolled formats survive.
@@ -151,7 +151,7 @@ fn asset_counts_share_the_singular_plural_theme_helper() {
     // The grid tile's hover tooltip keeps its separate zero-state "Folder" text
     // (not part of the E4 bug); the other two rows keep their empty zero-state.
     assert!(
-        assets_src.contains("Theme.asset-count-label(folder.asset-count) : \"Folder\""),
+        assets_src.contains("AssetText.asset-count-label(folder.asset-count) : \"Folder\""),
         "the grid-view folder-tile tooltip must keep its zero-state \"Folder\" text"
     );
 }

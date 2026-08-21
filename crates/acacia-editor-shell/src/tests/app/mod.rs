@@ -183,6 +183,8 @@ mod authoring_surfaces;
 mod background_work_contracts;
 mod cfg_token_contract;
 mod context_menus;
+#[cfg(feature = "editor-package-acacia-editor")]
+mod control_socket_parity;
 mod controls_logic;
 mod dock_tooltips;
 mod floating_drag;

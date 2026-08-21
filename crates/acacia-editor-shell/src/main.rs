@@ -1,32 +1,22 @@
 #[cfg(feature = "editor-package-acacia-editor")]
-mod control;
-#[cfg(feature = "editor-package-acacia-editor")]
 mod dock;
 #[cfg(feature = "editor-package-acacia-graph")]
-mod graph_projection;
+pub(crate) use acacia_editor_host::graph_projection;
 #[cfg(feature = "editor-package-acacia-editor")]
-mod managed_editor;
+pub(crate) use acacia_editor_host::managed_editor;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod new_project;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod thumbnails;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    feature = "editor-package-acacia-rendering3d"
-))]
+#[cfg(feature = "editor-package-acacia-editor")]
 mod viewport;
-#[cfg(all(
-    feature = "editor-package-acacia-editor",
-    not(feature = "editor-package-acacia-rendering3d")
-))]
-mod viewport_base;
 #[cfg(feature = "editor-package-acacia-editor")]
 mod viewport_contract;
 #[cfg(all(
     feature = "editor-package-acacia-editor",
     feature = "editor-package-acacia-rendering3d"
 ))]
-mod viewport_world;
+pub(crate) use acacia_editor_host::viewport_world;
 
 #[cfg(feature = "editor-package-acacia-editor")]
 slint::include_modules!();

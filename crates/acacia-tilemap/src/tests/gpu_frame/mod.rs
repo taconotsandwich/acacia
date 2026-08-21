@@ -35,3 +35,16 @@ fn upload_buffer_reuses_capacity_and_skips_unchanged_payloads() {
     assert_eq!(buffer.buffer_revision, 2);
     assert_eq!(buffer.write_revision, 3);
 }
+
+#[test]
+fn shared_view_layout_clone_preserves_pipeline_identity() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let sprite_layout = acacia_render2d::view_bind_group_layout(&gpu).unwrap();
+    let shared_layout = sprite_layout.clone();
+    let duplicate_layout = acacia_render2d::view_bind_group_layout(&gpu).unwrap();
+
+    assert_eq!(sprite_layout, shared_layout);
+    assert_ne!(sprite_layout, duplicate_layout);
+}

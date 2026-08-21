@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
+use acacia_editor_host::project_window::ProjectWindowCoordinator;
 
 use crate::dock::bind::DockState;
 use crate::managed_editor::ManagedEditorDeclarations;
@@ -10,7 +11,6 @@ use crate::managed_editor::ManagedEditorDeclarations;
 use super::app_state::ProfilerUiState;
 use super::background_work::BackgroundWorkCoordinator;
 use super::play_actions::presentation::PlayPresentation;
-use super::project_window::ProjectWindowCoordinator;
 use super::ui_resources::UiResources;
 use super::viewport_input::ViewportInput;
 use super::RenderCoordinator;

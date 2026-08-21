@@ -1,0 +1,192 @@
+[package]
+name = "acacia-editor-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = [
+    "editor-package-acacia-editor",
+    "editor-package-acacia-input",
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-compute",
+    "editor-package-acacia-window",
+    "editor-package-acacia-rendering2d",
+    "editor-package-acacia-animation2d",
+    "editor-package-acacia-tilemap",
+    "editor-package-acacia-import-aseprite",
+    "editor-package-acacia-lighting2d",
+    "editor-package-acacia-post",
+    "editor-package-acacia-rendering3d",
+    "editor-package-acacia-import-gltf",
+    "editor-package-acacia-import-fbx",
+    "editor-package-acacia-import-obj",
+    "editor-package-acacia-terrain3d",
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
+    "editor-package-acacia-graph",
+    "editor-package-acacia-video",
+    "editor-package-acacia-physics2d",
+    "editor-package-acacia-physics3d",
+    "editor-package-acacia-cloth",
+    "editor-package-acacia-animation3d",
+    "editor-package-acacia-timeline",
+    "editor-package-acacia-tweening",
+    "editor-package-acacia-cameras",
+    "editor-package-acacia-navigation2d",
+    "editor-package-acacia-navigation3d",
+    "editor-package-acacia-networking",
+    "editor-package-acacia-http",
+    "editor-package-acacia-persistence",
+    "editor-package-acacia-behavior",
+    "editor-package-acacia-collections",
+    "editor-package-acacia-particles2d",
+    "editor-package-acacia-particles3d",
+]
+editor-package-acacia-animation2d = ["dep:acacia-animation2d"]
+editor-package-acacia-animation3d = [
+    "dep:acacia-animation3d",
+    "acacia-animation3d/runtime",
+]
+editor-package-acacia-audio = []
+editor-package-acacia-behavior = []
+editor-package-acacia-cameras = []
+editor-package-acacia-cloth = []
+editor-package-acacia-collections = []
+editor-package-acacia-compute = ["acacia-shader/compute"]
+editor-package-acacia-editor = ["dep:acacia-editor", "dep:acacia-editor-protocol"]
+editor-package-acacia-graph = ["dep:acacia-graph"]
+editor-package-acacia-http = []
+editor-package-acacia-import-aseprite = []
+editor-package-acacia-import-fbx = []
+editor-package-acacia-import-gltf = []
+editor-package-acacia-import-obj = []
+editor-package-acacia-input = []
+editor-package-acacia-lighting2d = []
+editor-package-acacia-navigation2d = [
+    "dep:acacia-navigation-core",
+    "dep:acacia-navigation2d",
+]
+editor-package-acacia-navigation3d = [
+    "dep:acacia-navigation-core",
+    "dep:acacia-navigation3d",
+]
+editor-package-acacia-networking = []
+editor-package-acacia-particles2d = []
+editor-package-acacia-particles3d = []
+editor-package-acacia-physics2d = [
+    "dep:acacia-physics2d-rapier",
+    "acacia-tilemap?/physics-2d",
+]
+editor-package-acacia-physics3d = []
+editor-package-acacia-post = []
+editor-package-acacia-rendering = [
+    "dep:acacia-gizmos",
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-render",
+    "dep:acacia-rhi-wgpu",
+    "dep:acacia-shader",
+    "dep:acacia-shader-aot",
+]
+editor-package-acacia-rendering2d = [
+    "editor-package-acacia-rendering",
+    "dep:acacia-render2d",
+]
+editor-package-acacia-rendering3d = [
+    "editor-package-acacia-rendering",
+    "editor-package-acacia-post",
+    "dep:acacia-light3d",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-render3d",
+    "acacia-post/post3d",
+    "acacia-animation3d?/runtime-render",
+]
+editor-package-acacia-persistence = []
+editor-package-acacia-terrain3d = []
+editor-package-acacia-tilemap = [
+    "editor-package-acacia-rendering2d",
+    "dep:acacia-tilemap",
+]
+editor-package-acacia-timeline = []
+editor-package-acacia-tweening = []
+editor-package-acacia-ui = [
+    "editor-package-acacia-window",
+    "dep:acacia-ui",
+    "dep:acacia-ui-paint",
+    "acacia-render2d?/ui-integration",
+]
+editor-package-acacia-video = [
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
+    "dep:acacia-video",
+]
+editor-package-acacia-window = ["dep:acacia-window"]
+import-worker-fixtures = ["acacia-editor?/import-worker-fixtures"]
+test-support = ["dep:acacia-gpu-test-support"]
+
+[dependencies]
+acacia-animation2d = { path = "../acacia-animation2d", optional = true }
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, optional = true }
+acacia-api-desc = { path = "../acacia-api-desc", features = ["authoring"] }
+acacia-app = { path = "../acacia-app", features = ["authoring", "profiler-gpu"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol", optional = true }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-ecs = { path = "../acacia-ecs" }
+acacia-gizmos = { path = "../acacia-gizmos", optional = true }
+acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"], optional = true }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support", optional = true }
+acacia-graph = { path = "../acacia-graph", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-light3d = { path = "../acacia-light3d", optional = true }
+acacia-line = { path = "../acacia-line", optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
+acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }
+acacia-navigation2d = { path = "../acacia-navigation2d", features = ["authoring"], optional = true }
+acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "console", "scripting"] }
+acacia-physics2d-rapier = { path = "../acacia-physics2d-rapier", optional = true }
+acacia-post = { path = "../acacia-post", optional = true }
+acacia-profiler = { path = "../acacia-profiler" }
+acacia-project = { path = "../acacia-project" }
+acacia-render = { path = "../acacia-render", features = ["profiler-gpu"], optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
+acacia-render3d = { path = "../acacia-render3d", optional = true }
+acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", optional = true }
+acacia-runtime = { path = "../acacia-runtime", features = ["scripting-rs"] }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["ui", "audio"], optional = true }
+acacia-window = { path = "../acacia-window", optional = true }
+glam = { workspace = true }
+pollster.workspace = true
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["authoring"] }
+acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
+acacia-window = { path = "../acacia-window" }
+image = { workspace = true }
+tempfile = { workspace = true }
+uuid = { workspace = true }
+
+[build-dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }

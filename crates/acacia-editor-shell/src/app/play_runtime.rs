@@ -7,7 +7,7 @@ use slint::ComponentHandle;
 use crate::{GameViewContract, MainWindow};
 
 use super::floating_windows::FloatingWindows;
-use super::game_view::{
+use super::game_view_metrics::{
     game_view_render_metrics_with_fallback, RenderBufferMetrics, ViewportSurfaceMetrics,
 };
 use super::play_session::sync_play_session_state;

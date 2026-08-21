@@ -1,5 +1,12 @@
 pub mod asset_tree;
 pub mod data_fields;
+pub mod dock {
+    pub mod min_size;
+    pub mod model;
+    pub mod persist;
+    pub mod registry;
+    pub mod solve;
+}
 #[cfg(feature = "editor-package-acacia-graph")]
 pub mod graph_authoring;
 mod history;
@@ -13,6 +20,7 @@ pub mod recent;
 pub mod session;
 pub mod settings_fields;
 pub mod state;
+pub use acacia_editor_theme as theme;
 pub mod ui_document;
 pub mod viewport;
 

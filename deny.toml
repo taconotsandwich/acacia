@@ -45,8 +45,8 @@ allow = [
     "Zlib",
 ]
 exceptions = [
-    { allow = ["WTFPL"], crate = "ffmpeg-next@8.1.0" },
-    { allow = ["WTFPL"], crate = "ffmpeg-sys-next@8.1.0" },
+    { allow = ["WTFPL"], crate = "ffmpeg-next@9.0.0" },
+    { allow = ["WTFPL"], crate = "ffmpeg-sys-next@9.0.0" },
 ]
 
 [bans]

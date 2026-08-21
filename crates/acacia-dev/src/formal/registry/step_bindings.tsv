@@ -3,6 +3,7 @@ fast.import-format-contracts	formal.fast.import-format-contracts
 fast.sprite-atlas-option-rejection	formal.fast.sprite-atlas-option-rejection
 fast.editor-tests	formal.fast.editor-tests
 fast.editor-runtime-tests	formal.fast.editor-runtime-tests
+fast.editor-host-tests	formal.fast.editor-host-tests
 fast.runtime-pending-script-diagnostics	formal.fast.runtime-pending-script-diagnostics
 fast.editor-shell-tests	formal.fast.editor-shell-tests
 editor.cli-session	formal.editor.cli-session
@@ -76,6 +77,8 @@ gpu.light2d-plugin	formal.gpu.light2d-plugin
 gpu.shell-model-thumbnails	formal.gpu.shell-model-thumbnails
 gpu.scripting-ffi-readback	formal.gpu.scripting-ffi-readback
 gpu.shell-viewport-model	formal.gpu.shell-viewport-model
+gpu.host-viewport-model	formal.gpu.host-viewport-model
+gpu.shell-viewport-presentation	formal.gpu.shell-viewport-presentation
 dogfood.backend-conformance	formal.dogfood.backend-conformance
 coreclr.runtime-api-probe	formal.coreclr.runtime-api-probe
 isolation.node-featureless-tests	formal.isolation.node-featureless-tests
@@ -218,12 +221,14 @@ breadth.e12.acacia-build.nativeaot	formal.breadth.e12.acacia-build.nativeaot
 breadth.e12.acacia-cli	formal.breadth.e12.acacia-cli
 breadth.e12.acacia-dev-bundle	formal.breadth.e12.acacia-dev-bundle
 breadth.e12.acacia-editor-cli	formal.breadth.e12.acacia-editor-cli
+breadth.e12.acacia-editor-host	formal.breadth.e12.acacia-editor-host
 breadth.e12.acacia-editor-manifest	formal.breadth.e12.acacia-editor-manifest
 breadth.e12.acacia-editor-play	formal.breadth.e12.acacia-editor-play
 breadth.e12.acacia-editor-protocol	formal.breadth.e12.acacia-editor-protocol
 breadth.e12.acacia-editor-shell.bin	formal.breadth.e12.acacia-editor-shell.bin
 breadth.e12.acacia-editor-shell.viewport	formal.breadth.e12.acacia-editor-shell.viewport
 breadth.e12.acacia-editor-test-support	formal.breadth.e12.acacia-editor-test-support
+breadth.e12.acacia-editor-theme	formal.breadth.e12.acacia-editor-theme
 breadth.e12.acacia-engine-packages	formal.breadth.e12.acacia-engine-packages
 breadth.e12.acacia-graph-view	formal.breadth.e12.acacia-graph-view
 breadth.e12.acacia-graph-view-build	formal.breadth.e12.acacia-graph-view-build

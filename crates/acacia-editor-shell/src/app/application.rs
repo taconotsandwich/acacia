@@ -5,6 +5,7 @@ use std::rc::Rc;
 use acacia_console::{ConsoleTracingLayer, LogCollector};
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::EditorPanelSnapshot;
+use acacia_editor_host::project_window::ProjectWindowCoordinator;
 use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 use slint::ComponentHandle;
@@ -38,7 +39,6 @@ use super::project_capabilities::{
     panel_availability_for_project, sync_package_capabilities_for_project,
 };
 use super::project_paths::loaded_project_root;
-use super::project_window::ProjectWindowCoordinator;
 use super::recent_projects::refresh_recent_project_rows;
 use super::render_coordinator::RenderCoordinator;
 use super::render_timer::start_viewport_timer;

@@ -3,6 +3,7 @@ formal.fast.import-format-contracts	fast	headless
 formal.fast.sprite-atlas-option-rejection	fast	headless
 formal.fast.editor-tests	fast	unix-desktop
 formal.fast.editor-runtime-tests	fast	unix-desktop
+formal.fast.editor-host-tests	fast	unix-desktop
 formal.fast.runtime-pending-script-diagnostics	fast	headless
 formal.fast.editor-shell-tests	fast	unix-desktop
 formal.editor.cli-session	editor	unix-desktop
@@ -76,6 +77,8 @@ formal.gpu.light2d-plugin	gpu	headless
 formal.gpu.shell-model-thumbnails	gpu	unix-desktop
 formal.gpu.scripting-ffi-readback	gpu	headless
 formal.gpu.shell-viewport-model	gpu	unix-desktop
+formal.gpu.host-viewport-model	gpu	unix-desktop
+formal.gpu.shell-viewport-presentation	gpu	unix-desktop
 formal.dogfood.backend-conformance	dogfood	linux-x86_64
 formal.coreclr.runtime-api-probe	coreclr	unix-desktop
 formal.isolation.node-featureless-tests	isolation	headless
@@ -218,12 +221,14 @@ formal.breadth.e12.acacia-build.nativeaot	breadth	macos-aarch64
 formal.breadth.e12.acacia-cli	breadth	macos-aarch64
 formal.breadth.e12.acacia-dev-bundle	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-cli	breadth	macos-aarch64
+formal.breadth.e12.acacia-editor-host	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-manifest	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-play	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-protocol	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-shell.bin	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-shell.viewport	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-test-support	breadth	macos-aarch64
+formal.breadth.e12.acacia-editor-theme	breadth	macos-aarch64
 formal.breadth.e12.acacia-engine-packages	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view-build	breadth	macos-aarch64

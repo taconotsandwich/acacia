@@ -206,11 +206,7 @@ fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
 }
 
 fn catalog_entry_extension(entry: &crate::catalog::CatalogEntry) -> Option<String> {
-    if let Some(fragment) = entry
-        .keys
-        .iter()
-        .find_map(|key| key.split_once('#').map(|(_, fragment)| fragment))
-    {
+    if let Some(fragment) = catalog_entry_fragment(entry) {
         return fragment
             .rsplit_once('.')
             .map(|(_, extension)| extension)
@@ -225,8 +221,19 @@ fn catalog_entry_extension(entry: &crate::catalog::CatalogEntry) -> Option<Strin
     })
 }
 
-fn catalog_entry_has_fragment(entry: &crate::catalog::CatalogEntry) -> bool {
-    entry.keys.iter().any(|key| key.contains('#'))
+fn catalog_entry_fragment(entry: &crate::catalog::CatalogEntry) -> Option<&str> {
+    entry
+        .keys
+        .iter()
+        .find_map(|key| key.split_once('#').map(|(_, fragment)| fragment))
+}
+
+fn catalog_entry_requires_exact_extension(entry: &crate::catalog::CatalogEntry) -> bool {
+    catalog_entry_fragment(entry).is_some_and(|fragment| {
+        fragment
+            .rsplit_once('.')
+            .is_some_and(|(_, extension)| !extension.is_empty())
+    })
 }
 
 impl Default for AssetServer {

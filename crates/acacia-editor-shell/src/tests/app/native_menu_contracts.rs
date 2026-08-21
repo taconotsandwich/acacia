@@ -287,6 +287,162 @@ fn hierarchy_row_actions_use_native_context_menu() {
     );
 }
 
+#[test]
+fn hierarchy_blank_space_clears_selection_for_root_creation() {
+    use acacia_editor::session::EditorSession;
+    use acacia_editor::state::{NewNodeParent, NodeDimension};
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{Platform, PointerEventButton, WindowAdapter, WindowEvent};
+    use slint::{ComponentHandle, Model};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct SoftwarePlatform {
+        window: Rc<MinimalSoftwareWindow>,
+    }
+
+    impl Platform for SoftwarePlatform {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.window.clone())
+        }
+    }
+
+    const WIDTH: u32 = 1_100;
+    const HEIGHT: u32 = 720;
+
+    let software_window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(SoftwarePlatform {
+        window: software_window.clone(),
+    }))
+    .expect("install the headless Slint software platform");
+    let ui = crate::MainWindow::new().expect("construct MainWindow on the headless platform");
+    software_window.set_size(slint::PhysicalSize::new(WIDTH, HEIGHT));
+
+    let temp = tempfile::tempdir().expect("create hierarchy blank-click project root");
+    let project_dir = temp.path().join("hierarchy-blank-click-project");
+    let (mut session, _) = EditorSession::create_project(&project_dir, None)
+        .expect("create hierarchy blank-click editor project");
+    let root_id = session
+        .snapshot()
+        .nodes
+        .iter()
+        .find(|node| node.parent_id.is_none())
+        .expect("project template must expose a root node")
+        .id
+        .clone();
+    assert!(session.select_node(&root_id).is_success());
+    let session = Rc::new(RefCell::new(session));
+    let thumbnails = Rc::new(crate::thumbnails::ThumbnailCache::new());
+
+    let weak = ui.as_weak();
+    let callback_session = Rc::clone(&session);
+    let callback_thumbnails = Rc::clone(&thumbnails);
+    ui.global::<crate::EditorActions>()
+        .on_clear_selection(move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let result = callback_session.borrow_mut().clear_selection();
+            assert!(
+                result.is_success(),
+                "blank click must clear session selection"
+            );
+            let snapshot = callback_session.borrow().snapshot();
+            crate::dock::sinks::sync_all(&window, &snapshot, &callback_thumbnails);
+        });
+    ui.global::<crate::EditorBridge>().on_set_viewport_context({
+        let weak = ui.as_weak();
+        move |context| {
+            if let Some(window) = weak.upgrade() {
+                window
+                    .global::<crate::EditorBridge>()
+                    .set_viewport_context_kind(context);
+            }
+        }
+    });
+
+    let initial_snapshot = session.borrow().snapshot();
+    crate::dock::sinks::sync_all(&ui, &initial_snapshot, &thumbnails);
+    let mut dock = crate::dock::bind::DockState::new();
+    dock.set_area(WIDTH as f32, HEIGHT as f32 - 20.0);
+    dock.push_models(&ui);
+    let bridge = ui.global::<crate::EditorBridge>();
+    bridge.set_viewport_context_kind("asset".into());
+    assert!(bridge.get_has_selection());
+    assert!(
+        ui.global::<crate::WorldHierarchyContract>()
+            .get_world_hierarchy_rows()
+            .iter()
+            .any(|row| row.id.as_str() == root_id && row.selected),
+        "the rendered hierarchy must begin with the root selected"
+    );
+
+    ui.show().expect("show MainWindow on the headless platform");
+    software_window.window().request_redraw();
+    let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(WIDTH, HEIGHT);
+    let stride = buffer.width() as usize;
+    assert!(software_window.draw_if_needed(|renderer| {
+        renderer.render(buffer.make_mut_slice(), stride);
+    }));
+
+    let hierarchy_leaf = bridge
+        .get_dock_leaves()
+        .iter()
+        .find(|leaf| leaf.selected_panel.as_str() == acacia_editor::panels::WORLD_HIERARCHY)
+        .expect("default dock must mount the World Hierarchy panel");
+    let position = slint::LogicalPosition::new(
+        hierarchy_leaf.x + hierarchy_leaf.w / 2.0,
+        hierarchy_leaf.y + hierarchy_leaf.h - 24.0,
+    );
+    for event in [
+        WindowEvent::PointerMoved { position },
+        WindowEvent::PointerPressed {
+            position,
+            button: PointerEventButton::Left,
+        },
+        WindowEvent::PointerReleased {
+            position,
+            button: PointerEventButton::Left,
+        },
+    ] {
+        ui.window().dispatch_event(event);
+    }
+
+    let cleared = session.borrow().snapshot();
+    assert!(cleared.selected_node_id.is_empty());
+    assert!(cleared.selected_node_ids.is_empty());
+    assert!(!bridge.get_has_selection());
+    assert_eq!(bridge.get_create_target_dimension().as_str(), "");
+    assert_eq!(bridge.get_viewport_context_kind().as_str(), "world");
+    assert!(
+        ui.global::<crate::WorldHierarchyContract>()
+            .get_world_hierarchy_rows()
+            .iter()
+            .all(|row| !row.selected),
+        "blank-space click must remove every rendered hierarchy selection"
+    );
+
+    let (result, created_id) = session.borrow_mut().create_node_with_options(
+        Some("Root After Blank Click"),
+        NewNodeParent::SelectionOrTopLevel,
+        None,
+        NodeDimension::D3,
+    );
+    assert!(result.is_success());
+    let created_id = created_id.expect("ordinary creation must return the created node id");
+    let created = session
+        .borrow()
+        .snapshot()
+        .nodes
+        .into_iter()
+        .find(|node| node.id == created_id)
+        .expect("created node must appear in the session snapshot");
+    assert_eq!(
+        created.parent_id, None,
+        "after the blank-space click, ordinary selection-aware creation must use the world root"
+    );
+}
+
 /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
 /// (so a floating picker is not clobbered by the view-state mirror). Like every
 /// panel action it must be installed on every window, or opening a reference
@@ -341,9 +497,9 @@ fn floating_window_has_root_focus_recovery() {
 #[test]
 fn all_panel_insets_use_content_inset() {
     // The shared constant exists and is the 8px the tab strip already used.
-    let theme_src = include_str!("../../../ui/theme.slint");
-    assert!(
-        theme_src.contains("out property <length> content-inset: 8px;"),
+    assert_eq!(
+        acacia_editor::theme::CONTENT_INSET,
+        8.0,
         "Theme.content-inset must be defined as the shared 8px leading inset"
     );
 

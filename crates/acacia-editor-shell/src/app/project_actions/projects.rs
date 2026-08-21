@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use acacia_editor::recent::RecentProjectStatus;
+use acacia_editor_host::project_window::ProjectWindowError;
 use slint::{ComponentHandle, SharedString};
 
 use crate::{new_project, EditorBridge};
@@ -8,7 +9,6 @@ use crate::{new_project, EditorBridge};
 use super::super::action_surface::ActionSurface;
 use super::super::console::{push_console_error, push_console_info};
 use super::super::project_paths::{default_new_project_location, project_path_matches_current};
-use super::super::project_window::ProjectWindowError;
 use super::super::recent_projects::refresh_recent_project_rows;
 use super::super::template_presets::default_new_project_template_id;
 use super::super::ActionContext;
