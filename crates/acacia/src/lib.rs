@@ -1,7 +1,19 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
 //! Acacia engine facade: the Rust-library distribution surface for games. The
 //! feature lattice below is generated from the engine-package catalog; every
 //! feature name is an engine package id — the same vocabulary a C# game names
 //! in `acacia.toml`.
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
 
 pub use acacia_app as app;
 pub use acacia_asset as asset;

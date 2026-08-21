@@ -289,6 +289,30 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
+        Step::command(
+            "isolation.engine-no-std-aarch64-check",
+            "engine no_std aarch64 check",
+            "cargo",
+            vec![
+                "check",
+                "-p",
+                "acacia",
+                "-p",
+                "acacia-script-rs",
+                "-p",
+                "acacia-scripting-core",
+                "-p",
+                "acacia-dylib",
+                "--no-default-features",
+                "--features",
+                "acacia-script-rs/plugin",
+                "--target",
+                "aarch64-unknown-none",
+                "-j4",
+            ],
+        )
+        .with_evidence(EvidencePolicy::CompileOnly)
+        .with_timeout(Duration::from_secs(600)),
         // These full builds select the cdylib wrapper that produces the artifact
         // the tripwire greps and the runtime package whose wasm32 `[[bin]]` stub
         // guards the `--export-dynamic` keying in acacia-runtime/build.rs's
