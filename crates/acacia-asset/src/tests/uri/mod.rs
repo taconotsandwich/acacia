@@ -60,6 +60,7 @@ fn rejects_path_traversal() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn resolves_new_project_uri() {
     let root = Path::new("/home/user/my_project");
     let result = resolve_assets_uri(root, "project://assets/textures/grass.png").unwrap();
@@ -70,6 +71,7 @@ fn resolves_new_project_uri() {
 }
 
 #[test]
+#[cfg(feature = "std")]
 fn rejects_legacy_assets_uri() {
     let root = Path::new("/home/user/my_project");
     assert!(resolve_assets_uri(root, "assets://textures/grass.png").is_err());

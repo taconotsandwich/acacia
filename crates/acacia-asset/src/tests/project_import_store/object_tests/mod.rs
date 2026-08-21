@@ -205,7 +205,8 @@ fn distinct_bytes_publish_two_objects() {
 
 #[test]
 fn concurrent_same_digest_savepoints_dedupe_without_sharing_coordinator_copies() {
-    use std::sync::{Arc, Barrier};
+    use alloc::sync::Arc;
+    use std::sync::Barrier;
 
     let project = tempfile::tempdir().expect("project");
     let write = ProjectImportStore::begin_write(project.path()).expect("write");
@@ -371,7 +372,7 @@ fn staged_source_change_after_prepare_is_rejected() {
     let staged = savepoint.output_dir().join("output.bin");
     std::fs::write(&staged, b"before").expect("staged output");
     let prepared = savepoint
-        .prepare(std::slice::from_ref(&staged))
+        .prepare(core::slice::from_ref(&staged))
         .expect("prepare");
     let digest = prepared
         .outputs()

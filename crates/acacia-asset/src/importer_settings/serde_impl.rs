@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
-use std::fmt;
-use std::marker::PhantomData;
+use alloc::collections::BTreeMap;
+use core::fmt;
+use core::marker::PhantomData;
 
 use acacia_binary::{Table, Value};
 use serde::de::{Error as _, MapAccess, Visitor};

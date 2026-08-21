@@ -29,13 +29,13 @@ pub struct ImportRecord {
     pub outputs: Vec<ManifestOutput>,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Debug, Deserialize)]
 struct ManifestSchema {
     schema: u32,
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ManifestFile {
@@ -62,7 +62,7 @@ impl ImportManifest {
         &self.target
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn from_toml(source: &str) -> Result<Self, AssetRegistryError> {
         let schema: ManifestSchema = toml::from_str(source)?;
         if schema.schema != IMPORT_MANIFEST_SCHEMA {
@@ -81,7 +81,7 @@ impl ImportManifest {
         Ok(manifest)
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
         let mut records = self
             .records
@@ -191,7 +191,7 @@ impl ImportManifest {
         self.records.is_empty()
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     fn insert_new(&mut self, record: ImportRecord) -> Result<(), AssetRegistryError> {
         let record = canonicalize_record(record)?;
         self.validate_record(&record)?;

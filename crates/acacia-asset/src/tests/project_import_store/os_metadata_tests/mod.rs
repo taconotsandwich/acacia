@@ -54,7 +54,7 @@ fn add_output(
     let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
     std::fs::write(&staged, bytes).expect("write staged output");
     let prepared = savepoint
-        .prepare(std::slice::from_ref(&staged))
+        .prepare(core::slice::from_ref(&staged))
         .expect("prepare savepoint");
     let digest = prepared
         .outputs()

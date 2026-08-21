@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use alloc::collections::BTreeSet;
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};

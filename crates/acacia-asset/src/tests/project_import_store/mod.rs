@@ -1,6 +1,6 @@
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use core::time::Duration;
 
 use acacia_core::AssetId;
 
@@ -57,7 +57,7 @@ pub(super) fn add_output(
     let staged = savepoint.output_dir().join(format!("{asset_id}.bin"));
     std::fs::write(&staged, bytes).expect("write staged output");
     let prepared = savepoint
-        .prepare(std::slice::from_ref(&staged))
+        .prepare(core::slice::from_ref(&staged))
         .expect("prepare savepoint");
     let prepared_output = prepared.outputs().next().expect("prepared output");
     let object_sha256 = prepared_output.object_sha256().to_owned();

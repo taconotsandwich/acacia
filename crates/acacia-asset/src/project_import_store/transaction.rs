@@ -1,9 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fs::OpenOptions;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
 
 use acacia_core::AssetId;
 use sha2::{Digest, Sha256};
@@ -44,7 +44,7 @@ pub struct ProjectImportWrite {
     manifests: BTreeMap<String, ImportManifest>,
     object_publication_started: AtomicBool,
     #[cfg(test)]
-    commit_fault: std::sync::atomic::AtomicU8,
+    commit_fault: core::sync::atomic::AtomicU8,
     _write_fence: ProjectImportFenceGuard,
 }
 
@@ -216,7 +216,7 @@ impl ProjectImportWrite {
             manifests: snapshot.manifests,
             object_publication_started: AtomicBool::new(false),
             #[cfg(test)]
-            commit_fault: std::sync::atomic::AtomicU8::new(0),
+            commit_fault: core::sync::atomic::AtomicU8::new(0),
             _write_fence: write_fence,
         })
     }

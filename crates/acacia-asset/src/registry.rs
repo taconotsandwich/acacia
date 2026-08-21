@@ -84,7 +84,7 @@ impl RegistryEntry {
     }
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
@@ -112,7 +112,7 @@ impl AssetRegistry {
         }
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn from_toml(s: &str) -> Result<Self, AssetRegistryError> {
         let file: RegistryFile = toml::from_str(s)?;
         if file.schema != REGISTRY_SCHEMA {
@@ -146,7 +146,7 @@ impl AssetRegistry {
         Ok(registry)
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     pub fn to_toml(&self) -> Result<String, AssetRegistryError> {
         for entry in &self.entries {
             validate_type_name(entry)?;
@@ -413,7 +413,7 @@ impl AssetRegistry {
         }
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     fn validate_generated_subassets(&self) -> Result<(), AssetRegistryError> {
         for entry in &self.entries {
             let key = &entry.key;
@@ -451,7 +451,7 @@ impl AssetRegistry {
         Ok(())
     }
 
-    #[cfg(any(feature = "authoring", test))]
+    #[cfg(any(feature = "authoring", all(test, feature = "std")))]
     fn validate_package_identities(&self) -> Result<(), AssetRegistryError> {
         for entry in &self.entries {
             if entry.key.scheme() != "pkg" {
@@ -557,7 +557,7 @@ fn validate_importer_binding(binding: &ImporterBinding) -> Result<(), AssetRegis
     Ok(())
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn validate_type_name(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
     let type_name = entry.type_name.as_str();
     if type_name.is_empty() || type_name.trim() != type_name {
@@ -592,12 +592,12 @@ fn validate_path_for_key(path: &str, key: &AssetKey) -> Result<(), AssetRegistry
     Ok(())
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn validate_entry_path(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
     validate_path_for_key(&entry.path, &entry.key)
 }
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
 fn validate_entry_importer(entry: &RegistryEntry) -> Result<(), AssetRegistryError> {
     if let Some(binding) = &entry.importer {
         validate_importer_binding(binding)?;

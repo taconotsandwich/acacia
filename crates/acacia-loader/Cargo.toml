@@ -23,7 +23,7 @@ zstd = ["dep:zstd"]
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-asset = { path = "../acacia-asset", default-features = false }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std"] }
 acacia-binary = { path = "../acacia-binary" }
 arc-swap.workspace = true
 dashmap.workspace = true
@@ -42,7 +42,7 @@ webpki-root-certs = { workspace = true, optional = true }
 zstd = { workspace = true, optional = true }
 
 [dev-dependencies]
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary", default-features = false, features = ["authoring"] }
 wiremock.workspace = true
 toml = { workspace = true, features = ["parse", "display"] }

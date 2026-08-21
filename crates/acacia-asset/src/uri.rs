@@ -1,6 +1,10 @@
-use std::fmt;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt;
+use core::str::FromStr;
+#[cfg(feature = "std")]
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 
 use acacia_core::AssetId;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -322,6 +326,7 @@ fn validate_package_name(package: &str, original: &str) -> Result<(), AssetUriEr
 /// Resolve a project asset URI to an absolute filesystem path.
 ///
 /// Only canonical `project://` URIs are accepted.
+#[cfg(feature = "std")]
 pub fn resolve_assets_uri(project_root: &Path, uri: &str) -> Result<PathBuf, AssetUriError> {
     let key = AssetKey::parse(uri)?;
     if key.scheme() != "project" {

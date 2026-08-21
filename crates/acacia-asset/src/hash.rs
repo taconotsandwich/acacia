@@ -1,7 +1,7 @@
-use std::fmt;
+use core::fmt;
+use core::str::FromStr;
 use std::io::Read;
 use std::path::Path;
-use std::str::FromStr;
 
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};

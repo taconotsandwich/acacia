@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use alloc::collections::{BTreeMap, BTreeSet};
 
 pub use acacia_binary::Value as ImporterSettingValue;
 use acacia_binary::{Table, Value};

@@ -17,7 +17,7 @@ test = false
 
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false }
-acacia-asset = { path = "../acacia-asset", default-features = false, features = ["authoring"] }
+acacia-asset = { path = "../acacia-asset", default-features = false, features = ["std", "authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib", features = ["host-symbol", "loader"] }
