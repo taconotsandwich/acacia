@@ -9,6 +9,7 @@ use alloc::{boxed::Box, vec::Vec};
 use core::alloc::Layout;
 use core::any::Any;
 
+use acacia_core::__private::panic::{catch_unwind, panicking, resume_unwind, AssertUnwindSafe};
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use super::{sealed, ComponentColumn};
@@ -340,7 +341,7 @@ impl ComponentColumn for ByteColumn {
 
 impl Drop for ByteColumn {
     fn drop(&mut self) {
-        let was_panicking = std::thread::panicking();
+        let was_panicking = panicking();
         let live_len = core::mem::replace(&mut self.len, 0);
         let mut first_panic = None;
 
@@ -348,7 +349,7 @@ impl Drop for ByteColumn {
             for index in 0..live_len {
                 let start = self.base + index * self.item_stride;
                 let row = &mut self.buf[start..start + self.item_layout.size()];
-                let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+                let result = catch_unwind(AssertUnwindSafe(|| {
                     drop_fn.call(row);
                 }));
                 if first_panic.is_none() {
@@ -359,7 +360,7 @@ impl Drop for ByteColumn {
 
         if !was_panicking {
             if let Some(payload) = first_panic {
-                std::panic::resume_unwind(payload);
+                resume_unwind(payload);
             }
         }
     }

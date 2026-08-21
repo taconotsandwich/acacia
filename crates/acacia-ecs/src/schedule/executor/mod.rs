@@ -1,6 +1,6 @@
 use acacia_core::__private::collections::HashMap;
 use acacia_core::__private::sync::{Mutex, MutexGuard};
-use alloc::{boxed::Box, string::String, string::ToString, vec, vec::Vec};
+use alloc::{boxed::Box, string::String, string::ToString, vec::Vec};
 
 use crate::query::access::Access;
 use crate::system::function_system::System;
@@ -9,8 +9,40 @@ use acacia_core::DependencyGraph;
 
 use super::graph::SystemGraph;
 
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+mod parallel;
 mod registry;
 mod run;
+
+#[cfg(feature = "std")]
+struct Stopwatch(std::time::Instant);
+
+#[cfg(feature = "std")]
+impl Stopwatch {
+    fn start() -> Self {
+        Self(std::time::Instant::now())
+    }
+
+    fn elapsed_us(&self) -> f64 {
+        self.0.elapsed().as_secs_f64() * 1_000_000.0
+    }
+}
+
+/// No-`std` timing stub. Every `PROFILED = true` entry point requires `std`,
+/// so its elapsed value is unreachable in supported configurations.
+#[cfg(not(feature = "std"))]
+struct Stopwatch;
+
+#[cfg(not(feature = "std"))]
+impl Stopwatch {
+    fn start() -> Self {
+        Self
+    }
+
+    fn elapsed_us(&self) -> f64 {
+        0.0
+    }
+}
 
 type ExclusiveSystem = Box<dyn FnMut(&mut World) + Send>;
 
@@ -70,6 +102,11 @@ struct ExecutionNode {
     key: Option<ScheduleNodeKey>,
     set_label: String,
     registration_order: usize,
+    // The native parallel executor reads placement.
+    #[cfg_attr(
+        not(all(feature = "std", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     placement: ExecutionPlacement,
     access_mode: AccessMode,
     access: Access,
@@ -84,6 +121,11 @@ pub struct PhaseExecutor {
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
     #[cfg(test)]
+    // The native std run reads parallel under test.
+    #[cfg_attr(
+        not(all(feature = "std", not(target_arch = "wasm32"))),
+        allow(dead_code)
+    )]
     parallel: bool,
 }
 

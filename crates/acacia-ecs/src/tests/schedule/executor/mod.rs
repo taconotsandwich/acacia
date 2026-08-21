@@ -4,8 +4,11 @@ use crate::system::function_system::IntoSystem;
 use crate::world_access::WorldAccess;
 use alloc::sync::Arc;
 use core::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(feature = "std")]
 use core::time::Duration;
-use std::sync::{mpsc::sync_channel, Mutex};
+#[cfg(feature = "std")]
+use std::sync::mpsc::sync_channel;
+use std::sync::Mutex;
 
 struct InitCountingSystem {
     initializes: Arc<AtomicUsize>,
@@ -141,5 +144,6 @@ fn keyed_upsert_replaces_in_place_and_remove_reconciles() {
     );
 }
 
+#[cfg(feature = "std")]
 mod execution;
 mod ordering;

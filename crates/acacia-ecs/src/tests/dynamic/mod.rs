@@ -1,4 +1,6 @@
 use super::*;
+use alloc::string::ToString;
+use alloc::vec::Vec;
 
 fn make_table(pairs: &[(&str, Value)]) -> Table {
     let mut map = Table::new();

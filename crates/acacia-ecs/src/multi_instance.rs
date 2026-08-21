@@ -1,4 +1,5 @@
 use acacia_core::__private::collections::HashMap;
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 use alloc::vec::Vec;
 
 use acacia_core::{ComponentTypeId, Entity};
@@ -155,7 +156,7 @@ impl MultiInstanceMap {
             if extra_index >= column.len() {
                 return false;
             }
-            let drop_result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
+            let drop_result = catch_unwind(AssertUnwindSafe(|| {
                 column.swap_remove(extra_index);
             }));
             (drop_result, column.is_empty())
@@ -170,7 +171,7 @@ impl MultiInstanceMap {
             }
         }
         if let Err(payload) = drop_result {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
         true
     }
@@ -209,13 +210,13 @@ impl MultiInstanceMap {
 
         let mut first_panic = None;
         for column in detached {
-            let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| drop(column)));
+            let result = catch_unwind(AssertUnwindSafe(|| drop(column)));
             if first_panic.is_none() {
                 first_panic = result.err();
             }
         }
         if let Some(payload) = first_panic {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
     }
 

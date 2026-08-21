@@ -22,7 +22,7 @@ std = [
     "dep:rayon",
 ]
 authoring = ["std", "acacia-binary/authoring"]
-profiler = []
+profiler = ["std"]
 dimension-2d = []
 dimension-3d = []
 

@@ -36,6 +36,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     }
 
     /// Iterate over one matching table in parallel.
+    #[cfg(feature = "std")]
     pub(super) fn par_iterate_table<'q>(
         fetch: Q::Fetch<'q>,
         filter: &F::Fetch<'_>,
@@ -92,6 +93,32 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
         });
     }
 
+    /// Iterate over one matching table in order on the calling context.
+    #[cfg(not(feature = "std"))]
+    pub(super) fn par_iterate_table<'q>(
+        mut fetch: Q::Fetch<'q>,
+        filter: &F::Fetch<'_>,
+        len: usize,
+        read: ChangeRead,
+        f: &(impl Fn(Q::Item<'_>) + Send + Sync),
+    ) {
+        let mut row = 0;
+        while row < len {
+            let chunk = row / CHANGE_CHUNK_ROWS;
+            let chunk_end = ((chunk + 1) * CHANGE_CHUNK_ROWS).min(len);
+
+            if F::matches_chunk(filter, chunk, read) {
+                for candidate_row in row..chunk_end {
+                    if F::matches_row(filter, candidate_row, read) {
+                        f(Q::fetch(&mut fetch, candidate_row));
+                    }
+                }
+            }
+
+            row = chunk_end;
+        }
+    }
+
     pub fn iter_mut(&mut self) -> QueryIterMut<'_, 'w, Q, F> {
         QueryIterMut::new(&mut self.tables, self.read)
     }
@@ -108,6 +135,7 @@ impl<'w, Q: WorldQuery, F: QueryFilter> Query<'w, Q, F> {
     /// Mutable queries require `&mut self` so callers cannot create multiple
     /// overlapping iterators from the same query parameter. Rows are split into
     /// disjoint batches before `Q::fetch` is called.
+    /// Without the `std` feature rows are visited in order on the calling context.
     pub fn par_each_mut(&mut self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         for table in &mut self.tables {
             let TableGuard { guard, filter, len } = table;
@@ -137,6 +165,7 @@ impl<'w, Q: ReadOnlyWorldQuery, F: QueryFilter> Query<'w, Q, F> {
     ///
     /// Rows are split into batches of at least `MIN_BATCH_SIZE` for efficient
     /// work distribution.
+    /// Without the `std` feature rows are visited in order on the calling context.
     pub fn par_each(&self, f: impl Fn(Q::Item<'_>) + Send + Sync) {
         for table in &self.tables {
             let fetch = Q::fetch_shared(&table.guard);

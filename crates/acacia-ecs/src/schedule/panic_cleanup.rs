@@ -1,8 +1,7 @@
 use alloc::vec::Vec;
-use core::panic::AssertUnwindSafe;
-use std::panic::catch_unwind;
 
 use crate::{Resource, World};
+use acacia_core::__private::panic::{catch_unwind, AssertUnwindSafe};
 
 use super::FixedTimestep;
 
@@ -40,4 +39,5 @@ pub(super) fn run(world: &mut World) {
 
 #[cfg(test)]
 #[path = "../tests/schedule/panic_cleanup/mod.rs"]
+#[cfg(feature = "std")]
 mod tests;

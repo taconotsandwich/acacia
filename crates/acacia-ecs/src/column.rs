@@ -3,6 +3,7 @@ use core::any::type_name;
 use core::any::{Any, TypeId};
 use core::mem;
 
+use acacia_core::__private::panic::{catch_unwind, panicking, resume_unwind, AssertUnwindSafe};
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
@@ -81,11 +82,11 @@ impl<T> Default for TypedColumn<T> {
 
 impl<T> Drop for TypedColumn<T> {
     fn drop(&mut self) {
-        let was_panicking = std::thread::panicking();
+        let was_panicking = panicking();
         let mut first_panic = None;
 
         while let Some(value) = self.values.pop() {
-            let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| drop(value)));
+            let result = catch_unwind(AssertUnwindSafe(|| drop(value)));
             if first_panic.is_none() {
                 first_panic = result.err();
             }
@@ -93,7 +94,7 @@ impl<T> Drop for TypedColumn<T> {
 
         if !was_panicking {
             if let Some(payload) = first_panic {
-                std::panic::resume_unwind(payload);
+                resume_unwind(payload);
             }
         }
     }

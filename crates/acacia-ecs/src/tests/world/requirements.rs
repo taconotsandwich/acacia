@@ -1,5 +1,6 @@
 use super::*;
 use acacia_core::RequiredDefaultFn;
+use alloc::boxed::Box;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct Transform3D {

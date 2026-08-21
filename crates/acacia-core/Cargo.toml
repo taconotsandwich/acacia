@@ -22,7 +22,7 @@ uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde
 serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
 thiserror = { version = "=2.0.19", default-features = false }
 sha2.workspace = true
-hashbrown.workspace = true
+hashbrown = { workspace = true, features = ["serde"] }
 lock_api = { version = "=0.4.14", default-features = false }
 spin = { version = "=0.9.8", default-features = false, features = ["mutex", "spin_mutex", "rwlock", "once", "lock_api"] }
 parking_lot = { workspace = true, features = ["send_guard"], optional = true }

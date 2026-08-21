@@ -1,4 +1,5 @@
 use acacia_core::__private::collections::HashMap;
+use alloc::vec::Vec;
 
 use acacia_core::{ArchetypeId, ComponentTypeId, Entity};
 

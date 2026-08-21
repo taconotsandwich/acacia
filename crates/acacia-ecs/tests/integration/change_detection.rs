@@ -29,6 +29,7 @@ impl Resource for Log {}
 
 #[test]
 fn later_phase_sees_earlier_phase_changes() {
+    let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp = 999;
@@ -65,6 +66,7 @@ fn later_phase_sees_earlier_phase_changes() {
 
 #[test]
 fn one_reader_does_not_advance_another() {
+    let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp = 42;
@@ -119,6 +121,7 @@ fn one_reader_does_not_advance_another() {
 
 #[test]
 fn changed_filter_cursor_advances_after_system_runs() {
+    let _test_context = crate::test_context();
     fn mutate_health(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp += 1;
@@ -157,6 +160,7 @@ fn changed_filter_cursor_advances_after_system_runs() {
 
 #[test]
 fn added_filter_reader_isolation() {
+    let _test_context = crate::test_context();
     use acacia_ecs::command::Commands;
 
     fn spawn_entity(mut cmds: Commands) {
@@ -214,6 +218,7 @@ fn added_filter_reader_isolation() {
 
 #[test]
 fn reader_sees_nothing_on_second_run_without_new_changes() {
+    let _test_context = crate::test_context();
     fn mutate_once(mut query: Query<&mut Health>, counter: ResMut<Counter>) {
         if counter.value == 0 {
             for h in query.iter_mut() {
@@ -257,6 +262,7 @@ fn reader_sees_nothing_on_second_run_without_new_changes() {
 
 #[test]
 fn changed_across_multiple_archetypes() {
+    let _test_context = crate::test_context();
     fn mutate_in_early(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp += 10;
@@ -321,6 +327,7 @@ fn changed_across_multiple_archetypes() {
 
 #[test]
 fn three_phase_change_propagation() {
+    let _test_context = crate::test_context();
     fn mutate_in_early(mut query: Query<&mut Health>) {
         for h in query.iter_mut() {
             h.hp = 1;
@@ -363,6 +370,7 @@ fn three_phase_change_propagation() {
 
 #[test]
 fn direct_typed_mutable_access_is_observable() {
+    let _test_context = crate::test_context();
     let mut world = World::new();
     let entity = world.spawn();
     world.insert(entity, Health { hp: 100 });
@@ -380,6 +388,7 @@ fn direct_typed_mutable_access_is_observable() {
 
 #[test]
 fn direct_dynamic_mutable_access_is_observable() {
+    let _test_context = crate::test_context();
     let mut world = World::new();
     let type_id = ComponentTypeId::next_dynamic();
     world.component_registry_mut().register_by_id(
@@ -430,6 +439,7 @@ fn direct_dynamic_mutable_access_is_observable() {
 
 #[test]
 fn structural_move_preserves_retained_change_and_marks_only_new_component_added() {
+    let _test_context = crate::test_context();
     let mut world = World::new();
     let entity = world.spawn();
     world.insert(
