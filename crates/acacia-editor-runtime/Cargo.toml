@@ -208,7 +208,7 @@ acacia-animation3d = { path = "../acacia-animation3d", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }

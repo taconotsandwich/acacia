@@ -3,15 +3,15 @@ use std::path::PathBuf;
 #[cfg(feature = "native-importer")]
 use acacia_asset::Sha256Digest;
 
-/// Render an error together with its full [`std::error::Error::source`] chain.
+/// Render an error together with its full [`core::error::Error::source`] chain.
 ///
 /// `libloading` 0.9 moved the underlying `dlerror` / OS-level detail out of an
 /// error's top-level `Display` — which now prints only e.g. `"dlopen failed"` —
 /// and into its `source()`. Formatting a bare `libloading::Error` therefore
 /// silently drops the detail that makes a load failure diagnosable. Walking the
 /// source chain and appending each link restores it.
-pub fn format_error_chain(err: &dyn std::error::Error) -> String {
-    use std::fmt::Write as _;
+pub fn format_error_chain(err: &dyn core::error::Error) -> String {
+    use core::fmt::Write as _;
     let mut rendered = err.to_string();
     let mut source = err.source();
     while let Some(cause) = source {

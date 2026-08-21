@@ -14,7 +14,7 @@ fn load_failed_display_surfaces_os_level_detail() {
     let dl_error = unsafe { DynamicLibrary::load(&missing) }
         .err()
         .expect("loading a nonexistent library must fail");
-    let os_detail = std::error::Error::source(&dl_error)
+    let os_detail = core::error::Error::source(&dl_error)
         .map(|s| s.to_string())
         .expect("a reported dlopen failure must carry the OS detail in its source");
     assert!(

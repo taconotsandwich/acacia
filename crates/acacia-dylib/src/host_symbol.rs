@@ -1,3 +1,6 @@
+use alloc::string::{String, ToString};
+use core::mem;
+
 /// Resolve an optional copyable symbol from the process's main image.
 ///
 /// This feature contains no filesystem loader or plugin registry. It exists
@@ -12,7 +15,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
     if symbol[..symbol.len() - 1].contains(&0) {
         return Err("host symbol name contains an interior NUL".to_string());
     }
-    if std::mem::size_of::<T>() != std::mem::size_of::<*mut core::ffi::c_void>() {
+    if mem::size_of::<T>() != mem::size_of::<*mut core::ffi::c_void>() {
         return Err("host symbol type must have pointer size".to_string());
     }
 
@@ -29,13 +32,13 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         let main_program = (-2_isize) as *mut core::ffi::c_void;
         #[cfg(not(any(target_os = "macos", target_os = "ios")))]
-        let main_program = std::ptr::null_mut();
+        let main_program = core::ptr::null_mut();
 
         let address = unsafe { dlsym(main_program, symbol.as_ptr().cast()) };
         if address.is_null() {
             return Ok(None);
         }
-        Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
+        Ok(Some(unsafe { mem::transmute_copy(&address) }))
     }
     #[cfg(windows)]
     {
@@ -48,7 +51,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
             ) -> *mut core::ffi::c_void;
         }
 
-        let module = unsafe { GetModuleHandleW(std::ptr::null()) };
+        let module = unsafe { GetModuleHandleW(core::ptr::null()) };
         if module.is_null() {
             return Err("failed to open the main program image".to_string());
         }
@@ -56,7 +59,7 @@ pub unsafe fn main_program_symbol_value<T: Copy>(symbol: &[u8]) -> Result<Option
         if address.is_null() {
             return Ok(None);
         }
-        Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
+        Ok(Some(unsafe { mem::transmute_copy(&address) }))
     }
     #[cfg(not(any(unix, windows)))]
     {

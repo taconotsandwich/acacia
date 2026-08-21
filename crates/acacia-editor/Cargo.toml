@@ -184,7 +184,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
-acacia-dylib = { path = "../acacia-dylib", default-features = false }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std"] }
 acacia-editor-play = { path = "../acacia-editor-play" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../acacia-editor-theme" }

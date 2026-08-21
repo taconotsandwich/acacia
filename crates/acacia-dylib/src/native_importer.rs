@@ -1,6 +1,7 @@
-use std::fmt;
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::Arc;
+use alloc::sync::Arc;
+use core::fmt;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
@@ -98,7 +99,7 @@ unsafe impl Sync for NativeImporterManifest {}
 pub struct NativeImporterResponse {
     pub status: u32,
     pub payload: NativeBytes,
-    pub context: *mut std::ffi::c_void,
+    pub context: *mut core::ffi::c_void,
 }
 
 impl NativeImporterResponse {
@@ -118,7 +119,7 @@ impl NativeImporterResponse {
                 data: payload.as_ptr(),
                 len: payload.len(),
             },
-            context: std::ptr::null_mut(),
+            context: core::ptr::null_mut(),
         };
         Self {
             context: Box::into_raw(payload).cast(),
@@ -406,7 +407,7 @@ fn validate_manifest(
         .ok_or_else(|| invalid_capability(&library, "response release callback is null"))?;
 
     let declarations =
-        unsafe { std::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
+        unsafe { core::slice::from_raw_parts(manifest.importers, manifest.importer_count) };
     declarations
         .iter()
         .enumerate()
@@ -510,7 +511,7 @@ fn copy_bytes(bytes: NativeBytes) -> Result<Vec<u8>, String> {
     if bytes.len > isize::MAX as usize {
         return Err("byte slice length exceeds isize::MAX".to_owned());
     }
-    Ok(unsafe { std::slice::from_raw_parts(bytes.data, bytes.len) }.to_vec())
+    Ok(unsafe { core::slice::from_raw_parts(bytes.data, bytes.len) }.to_vec())
 }
 
 #[cfg(test)]

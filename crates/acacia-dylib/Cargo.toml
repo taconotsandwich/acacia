@@ -5,8 +5,10 @@ edition = "2021"
 publish = false
 
 [features]
-default = []
+default = ["std"]
+std = []
 loader = [
+    "std",
     "dep:libloading",
     "dep:thiserror",
 ]
@@ -28,6 +30,7 @@ flume = { workspace = true, optional = true }
 libloading = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
+spin = { version = "=0.9.8", default-features = false, features = ["mutex", "spin_mutex"] }
 tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 

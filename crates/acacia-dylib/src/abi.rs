@@ -1,3 +1,5 @@
+use alloc::string::String;
+
 /// ABI version tag. Plugins must be compiled against the same version.
 pub const ABI_V1: u64 = 1;
 

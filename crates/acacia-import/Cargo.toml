@@ -224,7 +224,7 @@ acacia-animation2d = [
 [dependencies]
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"], optional = true }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -282,7 +282,7 @@ toml = { workspace = true, features = ["parse", "display"] }
 ureq.workspace = true
 
 [dev-dependencies]
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["native-importer"] }
+acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-graph-view = { path = "../acacia-graph-view" }
 acacia-mesh = { path = "../acacia-mesh" }

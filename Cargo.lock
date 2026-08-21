@@ -521,6 +521,7 @@ dependencies = [
  "libloading 0.9.0",
  "notify",
  "serde_json",
+ "spin",
  "tempfile",
  "thiserror 2.0.19",
 ]

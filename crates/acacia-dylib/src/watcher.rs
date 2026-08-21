@@ -1,8 +1,10 @@
 #[cfg(feature = "hot-reload")]
+use core::time::Duration;
+#[cfg(feature = "hot-reload")]
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 #[cfg(feature = "hot-reload")]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[cfg(feature = "hot-reload")]
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
