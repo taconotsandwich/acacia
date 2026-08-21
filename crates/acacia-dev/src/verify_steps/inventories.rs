@@ -5,25 +5,31 @@
 //! shrinking a still-green run. These lists are measurements, not assertions:
 //! the recorder writes them from an observed run and nothing else may.
 //!
-//! One file per batch. A section header is `# ` followed by tab-separated
-//! fields naming the step, package or project, and test target; every other
-//! line is one test name, so a diff lands on the alphabetical line that changed:
+//! One file per batch. Every line after the banner is one row of tab-separated
+//! fields naming the step, package or project, test target, host, and last the
+//! test name. A row carries its own key, so it means the same thing wherever it
+//! lands and git can merge two recordings by taking the union of their lines,
+//! which is what the tracked .gitattributes asks it to do:
 //!
 //! ```text
-//! acacia-passed-inventory-v1
-//! # breadth.e10.acacia-import <TAB> acacia-import <TAB> lib
-//! animator::tests::component_name_matches_2d_public_api
+//! acacia-passed-inventory-v2
+//! breadth.e10.acacia-import <TAB> acacia-import <TAB> lib <TAB> <TAB> animator::tests::component_name_matches_2d_public_api
 //! ```
 //!
-//! A section header carries a fourth field only for the few suites whose
-//! contents genuinely differ per host. That field is the target triple, the
-//! same spelling `HostExpectations::values` and `current_host_triple` use.
+//! The host field is empty except for the few suites whose contents genuinely
+//! differ per host, where it is the target triple, the same spelling
+//! `HostExpectations::values` and `current_host_triple` use. An empty name
+//! field declares a suite that runs no tests.
+//!
+//! The recorder writes the file sorted and the parser accepts any order, folding
+//! a row both sides recorded. Sorting bytes agrees with sorting keys because a
+//! tab ranks below every character a field can hold.
 //!
 //! Cargo target field is `CargoTestTarget::descriptor`; managed targets use
-//! `dotnet`, so section keys need no translation between spellings.
+//! `dotnet`, so row keys need no translation between spellings.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
     path::{Path, PathBuf},
     str::from_utf8,
@@ -32,8 +38,8 @@ use std::{
 
 use crate::verify::valid_step_id;
 
-const HEADER: &str = "acacia-passed-inventory-v1";
-const DIRECTORY: &str = "crates/acacia-dev/src/verify_steps/inventories";
+const HEADER: &str = "acacia-passed-inventory-v2";
+pub(crate) const DIRECTORY: &str = "crates/acacia-dev/src/verify_steps/inventories";
 const HOSTS: &[&str] = &[
     "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",
@@ -145,35 +151,68 @@ pub(crate) fn parse(batch: &str, source: &str) -> Result<Shard, String> {
 /// Renders a shard back to its text form, refusing to hand back anything the
 /// parser would reject so a recorder fault cannot write a file that only fails
 /// on the next run.
+///
+/// Every row carries its own key, so a row means the same thing wherever it
+/// lands in the file. That is what lets git merge these with `merge=union`:
+/// the union of two sets of rows is the union of two recordings, whatever
+/// order the merge leaves them in.
 pub(crate) fn render(batch: &str, shard: &Shard) -> Result<String, String> {
+    let normalized = normalize(shard);
     let mut rendered = String::from(HEADER);
     rendered.push('\n');
-    for (key, names) in shard {
+    for (key, names) in &normalized {
         let InventoryKey {
             step_id,
             package,
             target_key,
             host,
         } = key;
-        write!(&mut rendered, "# {step_id}\t{package}\t{target_key}")
+        let host = host.as_deref().unwrap_or_default();
+        // A suite that runs no tests still has to be recorded, or it cannot be
+        // told apart from one nobody has recorded yet. An empty name field
+        // declares the suite and nothing else; it sorts before every real name
+        // and disappears as soon as the suite records one.
+        if names.is_empty() {
+            writeln!(
+                &mut rendered,
+                "{step_id}\t{package}\t{target_key}\t{host}\t"
+            )
             .expect("writing to a String cannot fail");
-        if let Some(host) = host {
-            write!(&mut rendered, "\t{host}").expect("writing to a String cannot fail");
+            continue;
         }
-        rendered.push('\n');
         for name in names {
-            rendered.push_str(name);
-            rendered.push('\n');
+            writeln!(
+                &mut rendered,
+                "{step_id}\t{package}\t{target_key}\t{host}\t{name}"
+            )
+            .expect("writing to a String cannot fail");
         }
     }
     let reparsed = parse(batch, &rendered)?;
     validate_host_groups(&reparsed)?;
-    if reparsed != *shard {
+    if reparsed != normalized {
         return Err(format!(
             "{batch} inventory did not survive a round trip through its text form"
         ));
     }
     Ok(rendered)
+}
+
+/// Sorts and deduplicates every suite's names, which is the canonical form the
+/// file is written in. A union merge can leave rows out of order or repeat a
+/// row both sides recorded; neither changes what was recorded, so both are
+/// normalized rather than refused.
+fn normalize(shard: &Shard) -> Shard {
+    shard
+        .iter()
+        .map(|(key, names)| {
+            let mut names = names.clone();
+            names.sort();
+            names.dedup();
+            names.retain(|name| !name.is_empty());
+            (key.clone(), names)
+        })
+        .collect()
 }
 
 fn shards() -> [(&'static str, &'static [u8]); 5] {
@@ -214,87 +253,83 @@ fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
             "{batch} inventory must start with the exact `{HEADER}` banner"
         ));
     }
-    let mut sections: Vec<Section> = Vec::new();
+    let mut rows: BTreeMap<InventoryKey, BTreeSet<String>> = BTreeMap::new();
     for (offset, line) in lines.enumerate() {
         let line_number = offset + 2;
-        if line.is_empty() || line.trim() != line {
+        if line.is_empty() {
             return Err(format!(
-                "{batch} inventory line {line_number} must be nonempty with no surrounding whitespace"
+                "{batch} inventory line {line_number} must be nonempty"
             ));
         }
-        if let Some(header) = line.strip_prefix("# ") {
-            let key = parse_section_key(batch, line_number, header)?;
-            if sections.last().is_some_and(|last| last.key >= key) {
-                return Err(format!(
-                    "{batch} inventory sections must be strictly sorted at line {line_number}"
-                ));
-            }
-            sections.push(Section {
-                key,
-                names: Vec::new(),
-            });
-            continue;
-        }
-        let Some(section) = sections.last_mut() else {
+        let mut fields = line.splitn(5, '\t');
+        let (Some(step_id), Some(package), Some(target_key), Some(host), Some(name)) = (
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+            fields.next(),
+        ) else {
             return Err(format!(
-                "{batch} inventory line {line_number} names a test before any section header"
+                "{batch} inventory line {line_number} must name a step, package, target, host and test"
             ));
         };
-        if line.contains('\t') || line.bytes().any(|byte| byte.is_ascii_control()) {
+        let key = parse_row_key(batch, line_number, step_id, package, target_key, host)?;
+        // The row's own tabs are structure, so only the name field is checked
+        // for stray whitespace. An empty name is the declaration of a suite
+        // that runs no tests, not a name.
+        if name.trim() != name || name.bytes().any(|byte| byte.is_ascii_control()) {
             return Err(format!(
                 "{batch} inventory line {line_number} has an invalid test name"
             ));
         }
-        if section
-            .names
-            .last()
-            .is_some_and(|last| last.as_str() >= line)
-        {
-            return Err(format!(
-                "{batch} inventory names must be strictly sorted at line {line_number}"
-            ));
+        let names = rows.entry(key).or_default();
+        if !name.is_empty() {
+            names.insert(name.to_owned());
         }
-        section.names.push(line.to_owned());
     }
+    let sections = rows
+        .into_iter()
+        .map(|(key, names)| Section {
+            key,
+            names: names.into_iter().collect(),
+        })
+        .collect::<Vec<_>>();
     validate_shard_ownership(batch, &sections)?;
     Ok(sections)
 }
 
-fn parse_section_key(
+fn parse_row_key(
     batch: &str,
     line_number: usize,
-    header: &str,
+    step_id: &str,
+    package: &str,
+    target_key: &str,
+    host: &str,
 ) -> Result<InventoryKey, String> {
-    let fields = header.split('\t').collect::<Vec<_>>();
-    if !(3..=4).contains(&fields.len()) {
-        return Err(format!(
-            "{batch} inventory line {line_number} must name a step, package and target"
-        ));
-    }
-    let step_id = fields[0];
     if !valid_step_id(step_id) {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid step ID `{step_id}`"
         ));
     }
-    let package = fields[1];
     let package_is_valid = valid_crate_name(package)
-        || (fields[2] == DOTNET_TARGET_KEY && valid_dotnet_project_name(package));
+        || (target_key == DOTNET_TARGET_KEY && valid_dotnet_project_name(package));
     if !package_is_valid {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid package `{package}`"
         ));
     }
-    let target_key = fields[2];
     if !valid_target_key(target_key) {
         return Err(format!(
             "{batch} inventory line {line_number} has invalid target `{target_key}`"
         ));
     }
-    let host = match fields.get(3) {
-        None => None,
-        Some(host) if HOSTS.contains(host) => Some((*host).to_owned()),
-        Some(host) => {
+    // An empty host field is a host-independent suite. It sorts before every
+    // named host, which is the order `Option::None` already has, so the file
+    // stays a plain sorted text file that `sort` agrees with.
+    let host = match host {
+        "" => None,
+        host if HOSTS.contains(&host) => Some(host.to_owned()),
+        host => {
             return Err(format!(
                 "{batch} inventory line {line_number} has unknown host `{host}`"
             ))

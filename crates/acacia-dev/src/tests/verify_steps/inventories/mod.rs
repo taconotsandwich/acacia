@@ -19,12 +19,11 @@ fn checked_in_inventories_parse() {
 }
 
 #[test]
-fn reads_names_under_their_section() {
+fn reads_the_names_a_row_keys() {
     let sections = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "verify::tests::alpha\n",
-        "verify::tests::beta\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::beta\n",
     ))
     .expect("canonical shard parses");
     assert_eq!(sections.len(), 1);
@@ -41,22 +40,21 @@ fn reads_names_under_their_section() {
 #[test]
 fn keeps_an_empty_suite_declared() {
     let sections = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tdoc-tests:acacia-dev\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tdoc-tests:acacia-dev\t\t\n",
     ))
-    .expect("an empty section parses");
+    .expect("an empty suite parses");
     assert_eq!(sections.len(), 1);
     assert!(sections[0].names.is_empty());
 }
 
 #[test]
-fn accepts_a_dotnet_project_section() {
+fn accepts_a_dotnet_project_row() {
     let sections = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dotnet-engine-tests\tAcacia.Engine.Tests\tdotnet\n",
-        "Acacia.Engine.Tests.ContractTests.ProvesBehavior\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dotnet-engine-tests\tAcacia.Engine.Tests\tdotnet\t\tAcacia.Engine.Tests.ContractTests.ProvesBehavior\n",
     ))
-    .expect("dotnet project inventory sections parse");
+    .expect("dotnet project inventory rows parse");
     assert_eq!(sections.len(), 1);
     assert_eq!(sections[0].key.package, "Acacia.Engine.Tests");
     assert_eq!(sections[0].key.target_key, DOTNET_TARGET_KEY);
@@ -65,14 +63,12 @@ fn accepts_a_dotnet_project_section() {
 #[test]
 fn separates_hosts_that_run_different_tests() {
     let sections = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\taarch64-apple-darwin\n",
-        "verify::tests::alpha\n",
-        "verify::tests::metal\n",
-        "# fast.dev-tests\tacacia-dev\tlib\tx86_64-unknown-linux-gnu\n",
-        "verify::tests::alpha\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\taarch64-apple-darwin\tverify::tests::alpha\n",
+        "fast.dev-tests\tacacia-dev\tlib\taarch64-apple-darwin\tverify::tests::metal\n",
+        "fast.dev-tests\tacacia-dev\tlib\tx86_64-unknown-linux-gnu\tverify::tests::alpha\n",
     ))
-    .expect("host-suffixed sections parse");
+    .expect("host-keyed rows parse");
     assert_eq!(sections.len(), 2);
     assert_eq!(
         sections[0].key.host.as_deref(),
@@ -88,66 +84,89 @@ fn separates_hosts_that_run_different_tests() {
 
 #[test]
 fn rejects_a_missing_banner() {
-    let error = sections("# fast.dev-tests\tacacia-dev\tlib\n").expect_err("banner is required");
+    let error = sections("fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n")
+        .expect_err("banner is required");
     assert!(error.contains("banner"), "{error}");
 }
 
 #[test]
 fn rejects_a_missing_trailing_newline() {
-    let error = sections("acacia-passed-inventory-v1").expect_err("trailing newline is required");
+    let error = sections("acacia-passed-inventory-v2").expect_err("trailing newline is required");
     assert!(error.contains("one newline"), "{error}");
 }
 
+/// A union merge appends each side's rows where it finds them, so the file it
+/// leaves behind is not sorted. Every row carries its own key, so that costs
+/// nothing: the rows still say exactly what they said before.
 #[test]
-fn rejects_unsorted_names() {
-    let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "verify::tests::beta\n",
-        "verify::tests::alpha\n",
+fn normalizes_rows_a_merge_left_out_of_order() {
+    let sections = sections(concat!(
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::beta\n",
+        "fast.dev-tests\tacacia-build\tlib\t\tbuild::tests::gamma\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
     ))
-    .expect_err("names must be sorted");
-    assert!(error.contains("strictly sorted"), "{error}");
+    .expect("unsorted rows parse");
+    assert_eq!(sections.len(), 2);
+    assert_eq!(sections[0].key.package, "acacia-build");
+    assert_eq!(sections[1].key.package, "acacia-dev");
+    assert_eq!(
+        sections[1].names,
+        vec!["verify::tests::alpha", "verify::tests::beta"]
+    );
+}
+
+/// Both sides recording the same test is the ordinary case, not a fault.
+#[test]
+fn folds_a_row_both_sides_recorded() {
+    let sections = sections(concat!(
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
+    ))
+    .expect("a repeated row parses");
+    assert_eq!(sections[0].names, vec!["verify::tests::alpha"]);
+}
+
+/// The whole point of keying every row: git can take the union of two
+/// recordings without knowing anything about the format.
+#[test]
+fn a_union_merge_of_two_recordings_reads_as_their_union() {
+    let ours = "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n";
+    let theirs = "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::beta\n";
+    let shared = "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::shared\n";
+    let merged = format!("acacia-passed-inventory-v2\n{shared}{ours}{shared}{theirs}");
+    let shard = parse(STEP_BATCH, &merged).expect("a union merge parses");
+    assert_eq!(
+        shard[&key("fast.dev-tests", "lib", None)],
+        vec![
+            "verify::tests::alpha",
+            "verify::tests::beta",
+            "verify::tests::shared"
+        ]
+    );
+    assert_eq!(
+        render(STEP_BATCH, &shard).expect("the union renders"),
+        format!("acacia-passed-inventory-v2\n{ours}{theirs}{shared}"),
+        "recording after a merge writes the file back sorted"
+    );
 }
 
 #[test]
-fn rejects_a_repeated_name() {
+fn rejects_a_row_that_is_missing_fields() {
     let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "verify::tests::alpha\n",
-        "verify::tests::alpha\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\n",
     ))
-    .expect_err("names must be unique");
-    assert!(error.contains("strictly sorted"), "{error}");
-}
-
-#[test]
-fn rejects_unsorted_sections() {
-    let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "# fast.dev-tests\tacacia-build\tlib\n",
-    ))
-    .expect_err("sections must be sorted");
-    assert!(error.contains("strictly sorted"), "{error}");
-}
-
-#[test]
-fn rejects_a_name_outside_any_section() {
-    let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "verify::tests::alpha\n",
-    ))
-    .expect_err("a name needs a section");
-    assert!(error.contains("before any section header"), "{error}");
+    .expect_err("a row names a step, package, target, host and test");
+    assert!(error.contains("must name a step"), "{error}");
 }
 
 #[test]
 fn rejects_an_unknown_host() {
     let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tlib\tx86_64-apple-darwin\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tlib\tx86_64-apple-darwin\tverify::tests::alpha\n",
     ))
     .expect_err("hosts are a closed set");
     assert!(error.contains("unknown host"), "{error}");
@@ -156,28 +175,28 @@ fn rejects_an_unknown_host() {
 #[test]
 fn rejects_an_invalid_target() {
     let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\texample:demo\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\texample:demo\t\tverify::tests::alpha\n",
     ))
     .expect_err("target kinds are a closed set");
     assert!(error.contains("invalid target"), "{error}");
 }
 
 #[test]
-fn rejects_a_section_belonging_to_another_shard() {
+fn rejects_a_row_belonging_to_another_shard() {
     let error = parse_shard(
         "e10",
         concat!(
-            "acacia-passed-inventory-v1\n",
-            "# breadth.e11.acacia-import\tacacia-import\tlib\n",
+            "acacia-passed-inventory-v2\n",
+            "breadth.e11.acacia-import\tacacia-import\tlib\t\timport::tests::alpha\n",
         ),
     )
     .expect_err("a breadth shard owns only its own batch");
     assert!(error.contains("belongs to another shard"), "{error}");
 
     let error = sections(concat!(
-        "acacia-passed-inventory-v1\n",
-        "# breadth.e10.acacia-import\tacacia-import\tlib\n",
+        "acacia-passed-inventory-v2\n",
+        "breadth.e10.acacia-import\tacacia-import\tlib\t\timport::tests::alpha\n",
     ))
     .expect_err("breadth steps never live in the step shard");
     assert!(error.contains("belongs to another shard"), "{error}");
@@ -199,12 +218,10 @@ fn rejects_mixing_host_independent_and_per_host_records() {
 #[test]
 fn renders_the_text_a_shard_was_parsed_from() {
     let source = concat!(
-        "acacia-passed-inventory-v1\n",
-        "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\n",
-        "verify::tests::metal\n",
-        "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\n",
-        "# fast.dev-tests\tacacia-dev\tlib\n",
-        "verify::tests::alpha\n",
+        "acacia-passed-inventory-v2\n",
+        "fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\tverify::tests::metal\n",
+        "fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\t\n",
+        "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
     );
     let shard = parse(STEP_BATCH, source).expect("shard parses");
     assert_eq!(
@@ -221,12 +238,12 @@ fn refuses_to_render_a_shard_the_parser_would_reject() {
         render(STEP_BATCH, &foreign).expect_err("a shard cannot render another shard's step");
     assert!(error.contains("belongs to another shard"), "{error}");
 
-    let mixed = Shard::from([(
+    let control = Shard::from([(
         key("fast.dev-tests", "lib", None),
-        vec!["verify::tests::beta".to_owned(), String::new()],
+        vec!["verify::tests::\u{7}".to_owned()],
     )]);
-    let error = render(STEP_BATCH, &mixed).expect_err("an empty name is not a test name");
-    assert!(error.contains("must be nonempty"), "{error}");
+    let error = render(STEP_BATCH, &control).expect_err("a control character is not a test name");
+    assert!(error.contains("invalid test name"), "{error}");
 }
 
 #[test]

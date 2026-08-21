@@ -1,14 +1,12 @@
 use super::*;
 use crate::verify::evidence::{CargoTestTarget, EvidencePolicy, LibtestSelection, LibtestSuite};
 
-const EMPTY_SHARD: &str = "acacia-passed-inventory-v1\n";
+const EMPTY_SHARD: &str = "acacia-passed-inventory-v2\n";
 const SHARD: &str = concat!(
-    "acacia-passed-inventory-v1\n",
-    "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\n",
-    "verify::tests::metal\n",
-    "# fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\n",
-    "# fast.dev-tests\tacacia-dev\tlib\n",
-    "verify::tests::alpha\n",
+    "acacia-passed-inventory-v2\n",
+    "fast.dev-tests\tacacia-dev\tbin:acacia-dev\taarch64-apple-darwin\tverify::tests::metal\n",
+    "fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\t\n",
+    "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
 );
 
 fn key(target_key: &str, host: Option<&str>) -> InventoryKey {
@@ -184,9 +182,8 @@ fn records_the_names_a_passing_step_reported() {
     assert_eq!(
         recorded_shard(&temp),
         concat!(
-            "acacia-passed-inventory-v1\n",
-            "# record.fixture\tfixture\tlib\n",
-            "proves_behavior\n",
+            "acacia-passed-inventory-v2\n",
+            "record.fixture\tfixture\tlib\t\tproves_behavior\n",
         )
     );
     assert!(reported.contains("+1 -0 (first recording)"), "{reported}");
@@ -230,10 +227,9 @@ fn records_from_a_step_that_failed_on_drift() {
     assert_eq!(
         recorded_shard(&temp),
         concat!(
-            "acacia-passed-inventory-v1\n",
-            "# record.fixture\tfixture\tlib\n",
-            "proves_behavior\n",
-            "proves_more_behavior\n",
+            "acacia-passed-inventory-v2\n",
+            "record.fixture\tfixture\tlib\t\tproves_behavior\n",
+            "record.fixture\tfixture\tlib\t\tproves_more_behavior\n",
         )
     );
     assert!(reported.contains("+2 -0 (first recording)"), "{reported}");
@@ -304,10 +300,9 @@ fn refuses_when_an_undeclared_cargo_target_executed() {
 }
 
 const RECORDED_SHARD: &str = concat!(
-    "acacia-passed-inventory-v1\n",
-    "# record.fixture\tfixture\tlib\n",
-    "proves_behavior\n",
-    "proves_more_behavior\n",
+    "acacia-passed-inventory-v2\n",
+    "record.fixture\tfixture\tlib\t\tproves_behavior\n",
+    "record.fixture\tfixture\tlib\t\tproves_more_behavior\n",
 );
 
 /// A workspace whose inventory already names some tests, so a recording can
@@ -331,9 +326,8 @@ fn grows_a_recorded_section_without_being_authorised() {
     std::fs::write(
         inventories::shard_path(temp.path(), "steps"),
         concat!(
-            "acacia-passed-inventory-v1\n",
-            "# record.fixture\tfixture\tlib\n",
-            "proves_behavior\n",
+            "acacia-passed-inventory-v2\n",
+            "record.fixture\tfixture\tlib\t\tproves_behavior\n",
         ),
     )
     .unwrap();
@@ -371,9 +365,8 @@ fn drops_a_recorded_name_once_authorised() {
     assert_eq!(
         recorded_shard(&temp),
         concat!(
-            "acacia-passed-inventory-v1\n",
-            "# record.fixture\tfixture\tlib\n",
-            "proves_behavior\n",
+            "acacia-passed-inventory-v2\n",
+            "record.fixture\tfixture\tlib\t\tproves_behavior\n",
         )
     );
     assert!(reported.contains("- proves_more_behavior"), "{reported}");
