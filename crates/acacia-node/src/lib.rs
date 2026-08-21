@@ -3,6 +3,12 @@
 // crate that owns the trait as well.
 extern crate self as acacia_node;
 
+// Derive macros emit paths into this module.
+#[doc(hidden)]
+pub mod __private {
+    pub use ::std::string::String;
+}
+
 pub mod binary;
 #[cfg(any(feature = "authoring", test))]
 pub mod canonicalize;

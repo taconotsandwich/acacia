@@ -187,7 +187,7 @@ fn emit_encode(fields: &[FieldAttrs]) -> TokenStream {
         let ty = &field.ty;
         quote! {
             table.insert(
-                ::std::string::String::from(#wire_name),
+                ::acacia_node::__private::String::from(#wire_name),
                 <#ty as ::acacia_node::DescriptorField>::encode_field(&self.#ident),
             );
         }
@@ -221,7 +221,7 @@ fn emit_default_value(container: &ContainerAttrs, fields: &[FieldAttrs]) -> Toke
             {
                 let #binding: #ty = #value;
                 table.insert(
-                    ::std::string::String::from(#wire_name),
+                    ::acacia_node::__private::String::from(#wire_name),
                     <#ty as ::acacia_node::DescriptorField>::encode_field(&#binding),
                 );
             }

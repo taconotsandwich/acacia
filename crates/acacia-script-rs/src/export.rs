@@ -43,6 +43,10 @@ use core::marker::PhantomData;
 
 use linkme::distributed_slice;
 
+// Derive macros emit paths into this module.
+#[doc(hidden)]
+pub use ::std::{string::String, vec::Vec};
+
 use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
 };

@@ -433,10 +433,10 @@ fn field_defaults(
     }
     quote! {
         let __acacia_d = <#ident as ::core::default::Default>::default();
-        let mut __acacia_entries = ::std::vec::Vec::new();
+        let mut __acacia_entries = ::acacia_script_rs::__private::Vec::new();
         #(
             __acacia_entries.push((
-                ::std::string::String::from(#field_keys),
+                ::acacia_script_rs::__private::String::from(#field_keys),
                 <#field_types as ::acacia_script_rs::__private::FieldValue>::to_authored(
                     &__acacia_d.#field_idents,
                 ),
