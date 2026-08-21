@@ -1746,10 +1746,13 @@ breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		
 breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		nativeaot_load_and_init
 breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		nativeaot_version
 breadth.e11.acacia-script-rs	acacia-script-rs	doc-tests:acacia_script_rs		
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		__private::tests::an_empty_section_is_a_null_pointer_not_a_dangling_one
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		__private::tests::manifest_publishes_data_records_without_any_scripts
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::abi_revision_is_pinned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::access_list_and_name_size_pinned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::claim_axis_constants_are_pinned_and_dense
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::clone_thunk_is_a_pointer_sized_fn
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::data_record_size_and_align_pinned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::deserialize_status_ok_is_zero
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::empty_access_list_const_is_empty
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::empty_manifest_const_is_versioned_and_empty
@@ -1757,6 +1760,7 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::field_flags_are_a
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::field_kind_round_trips_through_u32
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::field_meta_size_and_align_pinned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::layout_claim_size_and_align_pinned
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::manifest_carries_its_data_records
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::manifest_size_and_align_pinned
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::null_callback_slot_is_a_null_pointer
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		abi::tests::record_size_and_align_pinned
@@ -1874,6 +1878,7 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::an_absent_refe
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::an_empty_node_ref_reads_as_explicitly_unset
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::an_empty_vec_field_is_authored_and_an_absent_one_is_not
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::asset_ref_reads_an_authored_uuid
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::asset_reference_field_values_carry_the_target_catalog_type
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::empty_binary_table_is_ok_and_keeps_all_defaults
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::field_kinds_match_their_types
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		fields::tests::field_value_impls_delegate_to_strict_readers
@@ -1928,9 +1933,22 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::access_lists
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::an_undecodable_defaults_blob_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::an_unknown_field_flag_is_rejected
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::an_unknown_field_kind_is_rejected
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::asset_types::asset_ref_field_without_asset_type_span_is_rejected
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::asset_types::asset_type_must_be_nonempty_valid_utf8
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::asset_types::asset_type_must_match_descriptor_key_lexical_rules
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::asset_types::non_asset_field_with_asset_type_span_is_rejected
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::asset_types::valid_asset_type_survives_registration
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::assign_component_type_id_fills_the_slot
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::bad_second_record_registers_nothing
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::clone_thunk_deep_copies_and_is_independent
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::cross_kind_collision_rejects_data_after_script_without_mutation
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::cross_kind_collision_rejects_script_after_data_without_mutation
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::data_abi_revision_mismatch_is_specific_and_preserves_registry
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::data_catalog_id_preserves_crate_and_lowercases_type_ident
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::data_manifest_round_trips_layout_thunks_fields_and_defaults
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::duplicate_data_type_is_specific_and_stages_nothing
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::null_data_records_pointer_is_specific_and_preserves_registry
+breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::data_registration::registered_data_construct_and_deserialize_thunks_work_on_real_storage
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::drop_thunk_runs_destructor
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::duplicate_across_manifests_names_the_prior_claimant
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		registry::tests::duplicate_field_names_are_rejected
@@ -1985,6 +2003,14 @@ breadth.e11.acacia-script-rs	acacia-script-rs	lib		tests::subset_script_receives
 breadth.e11.acacia-script-rs	acacia-script-rs	lib		tests::zero_callback_struct_is_a_legal_script
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		an_event_read_alone_makes_a_script_declared
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		construct_and_drop_thunks_round_trip
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_asset_ref_field_carries_target_type_through_manifest_and_registry
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_construct_and_deserialize_thunks_round_trip
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_defaults_blob_matches_default_values
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_expansion_is_hygienic_against_support_names
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_macro_manifest_round_trips_through_the_native_registry
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::data_manifest_carries_derived_name_layout_and_fields
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::every_registered_data_type_uses_its_catalog_id_as_asset_type_name
+breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		data::fieldless_data_has_empty_metadata_and_defaults
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		declared_access_lists_round_trip
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		each_callback_thunk_dispatches_to_its_own_method
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		execution_order_rides_the_manifest
@@ -2002,6 +2028,8 @@ breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		shadowing::a_script_n
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		update_thunk_has_the_expected_side_effect
 breadth.e11.acacia-script-rs	acacia-script-rs	test:plugin		zero_callback_script_is_legal
 breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	doc-tests:acacia_script_rs_derive		
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::data_arguments_are_rejected
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::generic_data_type_reports_a_data_specific_reason
 breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::reserved_script_metadata_field_is_rejected
 breadth.e11.acacia-scripting-build	acacia-scripting-build	bin:acacia-build		
 breadth.e11.acacia-scripting-build	acacia-scripting-build	doc-tests:acacia_scripting_build		
