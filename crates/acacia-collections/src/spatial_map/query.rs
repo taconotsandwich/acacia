@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 

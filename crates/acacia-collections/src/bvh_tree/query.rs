@@ -5,6 +5,9 @@
 //! behind each hit leaf via the slot table, and appends to a caller-owned
 //! buffer (or returns a `SmallVec` for the borrowing iterator helpers).
 
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 use glam::Vec3;
 use parry3d::bounding_volume::Aabb as ParryAabb;
 use parry3d::math::Vector;
@@ -143,7 +146,7 @@ pub(super) fn collect_raycast<'a, T: Clone>(
         TraversalAction::Continue
     });
 
-    hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
     hits.into_iter()
         .filter_map(|(d, idx)| {
             tree.leaf_slot(idx)
@@ -180,7 +183,7 @@ fn ray_aabb_entry(aabb: &Aabb3D, origin: Vec3, direction: Vec3, max_distance: f3
             let mut t1 = (mn - o) * inv;
             let mut t2 = (mx - o) * inv;
             if t1 > t2 {
-                std::mem::swap(&mut t1, &mut t2);
+                core::mem::swap(&mut t1, &mut t2);
             }
             if t1 > t_min {
                 t_min = t1;

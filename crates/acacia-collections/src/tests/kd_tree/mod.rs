@@ -51,7 +51,7 @@ fn k_nearest_replaces_in_bounded_heap() {
 
 #[test]
 fn build_from_empty_iter_equals_empty() {
-    let tree: KdTree<u32> = KdTree::build(std::iter::empty());
+    let tree: KdTree<u32> = KdTree::build(core::iter::empty());
     assert!(tree.is_empty());
     assert_eq!(tree.len(), 0);
     assert!(tree.nearest(Vec3::new(1.0, 2.0, 3.0)).is_none());

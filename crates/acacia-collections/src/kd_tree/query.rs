@@ -1,3 +1,6 @@
+#[cfg(test)]
+use alloc::vec;
+use alloc::vec::Vec;
 use glam::Vec3;
 use smallvec::SmallVec;
 
@@ -262,7 +265,7 @@ impl BoundedMaxHeap {
 
     fn into_sorted_ascending(mut self) -> Vec<(u32, f32)> {
         self.data
-            .sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+            .sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(core::cmp::Ordering::Equal));
         self.data
     }
 }
