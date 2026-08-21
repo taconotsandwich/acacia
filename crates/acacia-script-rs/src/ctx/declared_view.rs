@@ -7,7 +7,7 @@
 //! returning an error, because an undeclared reach is a programming mistake in
 //! the script, not a runtime condition it can handle.
 
-use std::any::TypeId;
+use core::any::TypeId;
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, Name, World, WorldAccess};
 

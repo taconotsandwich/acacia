@@ -45,7 +45,7 @@ use linkme::distributed_slice;
 
 // Derive macros emit paths into this module.
 #[doc(hidden)]
-pub use ::std::{string::String, vec::Vec};
+pub use ::alloc::{string::String, vec::Vec};
 
 use crate::callbacks::{
     Awake, FixedUpdate, LateUpdate, OnDestroy, OnDisable, OnEnable, Start, Update,
@@ -125,9 +125,9 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 /// they must outlive every host read of the manifest, which lasts the whole
 /// process.
 pub fn scripts_manifest() -> *const ScriptManifest {
-    use std::sync::OnceLock;
+    use acacia_core::__private::sync::Once;
 
-    static MANIFEST: OnceLock<ScriptManifest> = OnceLock::new();
+    static MANIFEST: Once<ScriptManifest> = Once::new();
     MANIFEST.get_or_init(|| {
         let records: Vec<ScriptRecord> =
             SCRIPT_RECORD_BUILDERS.iter().map(|build| build()).collect();

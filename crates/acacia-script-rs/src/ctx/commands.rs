@@ -31,6 +31,8 @@
 //! takes the lifecycle table's own write path rather than the command queue. See
 //! its docs for the per-arm timing.
 
+use alloc::vec;
+
 use acacia_ecs::{Entity, WorldAccess};
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::StatusCode;

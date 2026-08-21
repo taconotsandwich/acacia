@@ -22,7 +22,7 @@
 //! name the host registered its dynamic column under (`<crate>::<Ident>`). The
 //! two name spaces never collide, so one scan serves both.
 //!
-//! The cache key is `std::any::TypeId::of::<T>()` - a *plugin-local* per-type
+//! The cache key is `core::any::TypeId::of::<T>()` - a *plugin-local* per-type
 //! id used only as a map key, never as cross-boundary component identity, so it
 //! is immune to the landmine above.
 //!
@@ -46,11 +46,12 @@
 //! [`ScriptSeams`] carries all three resolvers, and is what a
 //! [`ScriptCtx`](super::ScriptCtx) points at for a whole dispatch pass.
 
-use std::any::TypeId;
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::mem::{align_of, size_of};
-use std::sync::Arc;
+use alloc::sync::Arc;
+use core::any::TypeId;
+use core::cell::{Cell, RefCell};
+use core::mem::{align_of, size_of};
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource};
 

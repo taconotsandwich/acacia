@@ -14,7 +14,10 @@
 //! thunk's `extern "C-unwind"` ABI (see [`crate::abi`]) is what lets the panic
 //! reach the [`catch_unwind`] here instead of aborting at the ABI boundary.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use alloc::string::String;
+use core::any::Any;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use acacia_ecs::{Access, ComponentTypeId, Entity, World, WorldAccess};
 use acacia_scripting_core::script_commands::DeferredCommandScope;
@@ -201,7 +204,7 @@ fn log_script_panic(
     script_name: &str,
     callback: Callback,
     entity: Entity,
-    payload: &(dyn std::any::Any + Send),
+    payload: &(dyn Any + Send),
 ) {
     eprintln!(
         "acacia-script-rs: script `{script_name}` panicked in {} on {entity:?}: {}; \
@@ -213,7 +216,7 @@ fn log_script_panic(
 
 /// Best-effort human-readable text from a caught panic payload (the common
 /// `&str` / `String` cases; anything else is described generically).
-fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
+fn panic_message(payload: &(dyn Any + Send)) -> &str {
     if let Some(s) = payload.downcast_ref::<&'static str>() {
         s
     } else if let Some(s) = payload.downcast_ref::<String>() {

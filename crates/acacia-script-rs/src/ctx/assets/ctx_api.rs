@@ -26,6 +26,8 @@
 //! a `&mut AssetServer` whose layout depends on the `assets` feature, across an
 //! image boundary the two sides do not agree on.
 
+use alloc::string::String;
+
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 

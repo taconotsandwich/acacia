@@ -1,3 +1,17 @@
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::std_instead_of_core,
+        clippy::std_instead_of_alloc,
+        clippy::alloc_instead_of_core
+    )
+)]
+
 //! Rust scripts as first-class equivalents of C# `AcaciaScript`s.
 //!
 //! A Rust script is a plain [`Default`]- and [`Clone`]-able struct (the blob
@@ -54,6 +68,8 @@
 //! // Once, in the plugin crate root:
 //! export_scripts!();
 //! ```
+
+extern crate alloc;
 
 pub mod abi;
 pub mod access;

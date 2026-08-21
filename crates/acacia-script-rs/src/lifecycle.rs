@@ -39,8 +39,10 @@
 //! buffered structural commands - so a same-barrier despawn's teardown reads the
 //! post-pass bits.
 
-use std::cell::RefCell;
-use std::collections::HashMap;
+use alloc::vec::Vec;
+use core::cell::RefCell;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{ComponentTypeId, Entity, Resource, World};
 

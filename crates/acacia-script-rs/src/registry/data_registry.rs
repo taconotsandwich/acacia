@@ -1,6 +1,11 @@
 //! Host-side registration for plugin-declared Rust data-asset types.
 
-use std::collections::HashMap;
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_scripting_core::ScriptTypeId;
 
@@ -173,7 +178,7 @@ impl NativeDataRegistry {
 
         // SAFETY: the caller guarantees the pointer covers the stated count.
         let records = unsafe {
-            std::slice::from_raw_parts(manifest.data_records, manifest.data_record_count)
+            core::slice::from_raw_parts(manifest.data_records, manifest.data_record_count)
         };
         let mut staged = HashMap::new();
         for record in records {

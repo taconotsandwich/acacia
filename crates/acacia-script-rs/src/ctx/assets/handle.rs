@@ -1,5 +1,7 @@
 //! A live asset reference that owns its share of the host's reference count.
 
+use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 use core::marker::PhantomData;
 

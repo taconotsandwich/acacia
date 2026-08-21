@@ -38,7 +38,7 @@ acacia-pkg = { path = "../acacia-pkg" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["scripting", "scripting-rs"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std"] }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-storage = { path = "../acacia-storage" }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["runtime"] }

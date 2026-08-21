@@ -10,6 +10,9 @@
 //! clause that would permit it - written once, side by side, so a new access axis
 //! cannot ship with a diagnostic that names the wrong clause.
 
+use alloc::format;
+use alloc::string::String;
+
 /// The exact out-of-view operation a declared-access violation is raised for, so
 /// the diagnostic can name it and print the precise `#[script(access(..))]`
 /// clause that would permit it. Each carries the offending component / resource /

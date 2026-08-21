@@ -472,7 +472,7 @@ acacia-net = { path = "../acacia-net", default-features = false, features = ["qu
 # native plugin vehicle, so it lives with the other native-target dependencies.
 # `default-features = false` drops the crate's `plugin` producer machinery. The
 # host consumes plugin manifests; the embedded plugin is the sole producer.
-acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false }
+acacia-script-rs = { path = "../acacia-script-rs", optional = true, default-features = false, features = ["std"] }
 ctrlc = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

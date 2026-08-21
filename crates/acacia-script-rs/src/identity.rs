@@ -20,6 +20,11 @@
 //! Because the two front-ends hash distinct byte strings, their ids never
 //! collide even for "the same" logical type.
 
+use alloc::borrow::ToOwned;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
 use acacia_scripting_core::ScriptTypeId;
 
 /// The path separator in a Rust script's derived name (`<crate>::<TypeIdent>`).
@@ -84,8 +89,8 @@ impl ScriptName {
     }
 }
 
-impl std::fmt::Display for ScriptName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for ScriptName {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -120,8 +125,8 @@ pub enum ScriptNameError {
     },
 }
 
-impl std::fmt::Display for ScriptNameError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for ScriptNameError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Empty => write!(f, "script name is empty"),
             Self::CsSeparator => write!(
@@ -142,7 +147,7 @@ impl std::fmt::Display for ScriptNameError {
     }
 }
 
-impl std::error::Error for ScriptNameError {}
+impl core::error::Error for ScriptNameError {}
 
 #[cfg(test)]
 #[path = "tests/identity/mod.rs"]

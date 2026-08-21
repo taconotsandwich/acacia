@@ -3,10 +3,13 @@
 //! parent module's docs for why resources resolve by name and why the registry
 //! carries accessors, not just ids.
 
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use core::any::TypeId;
 use core::ffi::c_void;
-use std::any::TypeId;
-use std::collections::HashMap;
-use std::ptr::NonNull;
+use core::ptr::NonNull;
+
+use acacia_core::__private::collections::HashMap;
 
 use acacia_ecs::{Resource, World, WorldAccess};
 

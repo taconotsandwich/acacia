@@ -87,8 +87,13 @@
 
 mod install;
 
-use std::collections::HashSet;
-use std::sync::{Arc, Mutex, MutexGuard};
+use alloc::string::String;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::mem;
+use std::sync::{Mutex, MutexGuard};
+
+use acacia_core::__private::collections::HashSet;
 
 use acacia_ecs::{Access, ComponentTypeId, DisabledByParent, Entity, System, World, WorldAccess};
 use acacia_scripting_core::script_commands::{apply_core_commands, CoreCommand};
@@ -239,12 +244,12 @@ impl System for DeclaredScriptNode {
         // pre-pass one. Applied unconditionally of `pending`, which may be empty
         // while state writes are not.
         if !self.pending_states.is_empty() {
-            apply_state_writes(world, std::mem::take(&mut self.pending_states));
+            apply_state_writes(world, mem::take(&mut self.pending_states));
         }
         if self.pending.is_empty() {
             return false;
         }
-        let commands = std::mem::take(&mut self.pending);
+        let commands = mem::take(&mut self.pending);
         apply_core_commands(world, commands);
         // One deterministic pass; any observer spillover pushed to the schedule
         // thread-local during apply drains at the exclusive tail runner's own
