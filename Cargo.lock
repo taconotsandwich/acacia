@@ -446,9 +446,13 @@ name = "acacia-core"
 version = "0.1.0"
 dependencies = [
  "acacia-reflect",
+ "hashbrown 0.17.1",
+ "lock_api",
+ "parking_lot",
  "proptest",
  "serde",
  "sha2",
+ "spin",
  "thiserror 2.0.19",
  "toml 0.8.23",
  "uuid",

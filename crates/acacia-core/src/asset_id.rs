@@ -1,10 +1,21 @@
-use std::any::TypeId;
-use std::collections::HashMap;
-use std::fmt;
-use std::marker::PhantomData;
-use std::str::FromStr;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
+use alloc::format;
+use alloc::string::ToString;
+use core::any::TypeId;
+use core::fmt;
+use core::marker::PhantomData;
+use core::str::FromStr;
+use core::sync::atomic::{AtomicUsize, Ordering};
+
+#[cfg(not(feature = "std"))]
+use crate::__private::{
+    collections::HashMap,
+    sync::{Mutex, Once},
+};
+#[cfg(feature = "std")]
+use std::{
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
+};
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -30,7 +41,7 @@ impl AssetId {
     pub const NIL: AssetId = AssetId(Uuid::nil());
 
     pub fn new() -> AssetId {
-        AssetId(Uuid::new_v4())
+        AssetId(crate::__private::fresh_uuid())
     }
 
     pub fn from_uuid(uuid: Uuid) -> AssetId {
@@ -188,7 +199,7 @@ impl<T: Resource> Copy for AssetRef<T> {}
 
 impl<T: Resource> fmt::Debug for AssetRef<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "AssetRef<{}>({})", std::any::type_name::<T>(), self.id)
+        write!(f, "AssetRef<{}>({})", core::any::type_name::<T>(), self.id)
     }
 }
 
@@ -200,8 +211,8 @@ impl<T: Resource> PartialEq for AssetRef<T> {
 
 impl<T: Resource> Eq for AssetRef<T> {}
 
-impl<T: Resource> std::hash::Hash for AssetRef<T> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+impl<T: Resource> core::hash::Hash for AssetRef<T> {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.id.hash(state);
     }
 }
@@ -211,8 +222,19 @@ impl<T: Resource> std::hash::Hash for AssetRef<T> {
 // ---------------------------------------------------------------------------
 
 static NEXT_ASSET_TYPE_ID: AtomicUsize = AtomicUsize::new(0);
+
+#[cfg(feature = "std")]
 static ASSET_TYPE_ID_MAP: OnceLock<Mutex<HashMap<TypeId, AssetTypeId>>> = OnceLock::new();
 
+#[cfg(feature = "std")]
+fn asset_type_id_map() -> &'static Mutex<HashMap<TypeId, AssetTypeId>> {
+    ASSET_TYPE_ID_MAP.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+#[cfg(not(feature = "std"))]
+static ASSET_TYPE_ID_MAP: Once<Mutex<HashMap<TypeId, AssetTypeId>>> = Once::new();
+
+#[cfg(not(feature = "std"))]
 fn asset_type_id_map() -> &'static Mutex<HashMap<TypeId, AssetTypeId>> {
     ASSET_TYPE_ID_MAP.get_or_init(|| Mutex::new(HashMap::new()))
 }
@@ -221,11 +243,20 @@ fn asset_type_id_map() -> &'static Mutex<HashMap<TypeId, AssetTypeId>> {
 pub struct AssetTypeId(pub usize);
 
 impl AssetTypeId {
+    #[cfg(feature = "std")]
     pub fn of<T: 'static>() -> AssetTypeId {
         let key = TypeId::of::<T>();
         let mut map = asset_type_id_map()
             .lock()
             .expect("asset type id map poisoned");
+        *map.entry(key)
+            .or_insert_with(|| AssetTypeId(NEXT_ASSET_TYPE_ID.fetch_add(1, Ordering::Relaxed)))
+    }
+
+    #[cfg(not(feature = "std"))]
+    pub fn of<T: 'static>() -> AssetTypeId {
+        let key = TypeId::of::<T>();
+        let mut map = asset_type_id_map().lock();
         *map.entry(key)
             .or_insert_with(|| AssetTypeId(NEXT_ASSET_TYPE_ID.fetch_add(1, Ordering::Relaxed)))
     }

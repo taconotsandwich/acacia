@@ -4,12 +4,28 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = ["std"]
+std = [
+    "acacia-reflect/std",
+    "uuid/std",
+    "uuid/v4",
+    "uuid/js",
+    "serde/std",
+    "thiserror/std",
+    "dep:parking_lot",
+]
+
 [dependencies]
-acacia-reflect = { path = "../acacia-reflect" }
-uuid.workspace = true
-serde.workspace = true
-thiserror.workspace = true
+acacia-reflect = { path = "../acacia-reflect", default-features = false }
+uuid = { version = "=1.24.0", default-features = false, features = ["v5", "serde"] }
+serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+thiserror = { version = "=2.0.19", default-features = false }
 sha2.workspace = true
+hashbrown.workspace = true
+lock_api = { version = "=0.4.14", default-features = false }
+spin = { version = "=0.9.8", default-features = false, features = ["mutex", "spin_mutex", "rwlock", "once", "lock_api"] }
+parking_lot = { workspace = true, features = ["send_guard"], optional = true }
 
 [dev-dependencies]
 toml = { workspace = true, features = ["parse", "display"] }
