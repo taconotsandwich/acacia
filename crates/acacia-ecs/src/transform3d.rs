@@ -1,6 +1,8 @@
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::HashSet;
 use acacia_derive::Component;
 use glam::{Affine3A, Quat, Vec3};
-use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 

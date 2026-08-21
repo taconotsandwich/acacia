@@ -1,4 +1,4 @@
-use std::alloc::Layout;
+use core::alloc::Layout;
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::component::{Health, Position, Velocity};

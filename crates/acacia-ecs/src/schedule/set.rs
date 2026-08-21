@@ -1,3 +1,5 @@
+use alloc::boxed::Box;
+
 use crate::system::function_system::{IntoSystem, System};
 
 /// A typed label for a group of systems within a phase.

@@ -1,5 +1,6 @@
 use super::*;
-use std::sync::{Arc, Mutex};
+use alloc::sync::Arc;
+use std::sync::Mutex;
 
 // -- FixedUpdate multi-iteration tests -----------------------------------
 

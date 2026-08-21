@@ -316,7 +316,7 @@ fn set_ordering_is_enforced_for_disjoint_parallel_systems() {
     }
 
     fn sys_a() {
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(core::time::Duration::from_millis(20));
         log().lock().expect("log lock poisoned").push("A");
     }
     fn sys_b() {

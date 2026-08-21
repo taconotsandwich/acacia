@@ -1,4 +1,5 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use crate::{Phase, Resource, Schedule, World};
 

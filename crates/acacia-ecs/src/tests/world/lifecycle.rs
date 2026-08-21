@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn despawn_fires_on_remove_hooks() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let pos_tid = ComponentTypeId::of::<Position>();
@@ -39,7 +39,7 @@ fn despawn_fires_on_remove_hooks() {
 
 #[test]
 fn despawn_fires_hooks_for_all_components() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let pos_tid = ComponentTypeId::of::<Position>();
@@ -103,7 +103,7 @@ fn despawn_fires_hooks_for_all_components() {
 
 #[test]
 fn despawn_hooks_fire_after_data_dropped() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let pos_tid = ComponentTypeId::of::<Position>();
@@ -153,7 +153,7 @@ fn despawn_hooks_fire_after_data_dropped() {
 
 #[test]
 fn despawn_no_hooks_for_empty_archetype() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let pos_tid = ComponentTypeId::of::<Position>();

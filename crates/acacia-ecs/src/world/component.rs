@@ -34,7 +34,7 @@ impl World {
                 .expect("component row is out of bounds");
             // Install the replacement before running the old destructor so an
             // unwind always leaves a live value in world storage.
-            let old = std::mem::replace(destination, value);
+            let old = core::mem::replace(destination, value);
             table.mark_changed(type_id, row, change);
             drop(old);
             return;

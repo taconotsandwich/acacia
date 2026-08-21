@@ -199,7 +199,7 @@ fn active_filter_reads_row_local_inherited_state() {
     assert!(!active.contains(&root));
     assert!(!active.contains(&child));
 
-    let conflicting_query = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let conflicting_query = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.query_each_mut::<&mut DisabledByParent, Active>(|_| {});
     }));
     assert!(conflicting_query.is_err());

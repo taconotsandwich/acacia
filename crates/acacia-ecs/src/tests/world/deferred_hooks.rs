@@ -89,7 +89,7 @@ fn deferred_component_hooks_preserve_live_storage_despawn_observers() {
 
 #[test]
 fn panicking_deferred_component_hook_scope_resets_deferral_state() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let calls = Arc::new(AtomicU32::new(0));
@@ -105,7 +105,7 @@ fn panicking_deferred_component_hook_scope_resets_deferral_state() {
     );
     let entity = world.spawn();
 
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.defer_component_hooks(|world| {
             world.add_component(
                 entity,

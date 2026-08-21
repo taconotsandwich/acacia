@@ -2,12 +2,10 @@ use super::*;
 use crate::command::Commands;
 use crate::system::function_system::IntoSystem;
 use crate::world_access::WorldAccess;
-use std::sync::{
-    atomic::{AtomicUsize, Ordering},
-    mpsc::sync_channel,
-    Arc, Mutex,
-};
-use std::time::Duration;
+use alloc::sync::Arc;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
+use std::sync::{mpsc::sync_channel, Mutex};
 
 struct InitCountingSystem {
     initializes: Arc<AtomicUsize>,

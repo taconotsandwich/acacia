@@ -10,9 +10,11 @@
 //! The Acacia engine uses `+Y up` (matches the 3D side). Rotation is in
 //! radians on the Rust side; C# wrappers convert to/from degrees.
 
+use alloc::vec::Vec;
+
+use acacia_core::__private::collections::HashSet;
 use acacia_derive::Component;
 use glam::{Affine2, Vec2};
-use std::collections::HashSet;
 
 use acacia_core::{ComponentTypeId, Entity};
 

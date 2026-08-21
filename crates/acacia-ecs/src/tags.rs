@@ -1,3 +1,5 @@
+use alloc::string::{String, ToString};
+
 use crate::{Resource, World};
 use acacia_derive::Component;
 
@@ -42,7 +44,7 @@ pub struct LayerNames {
 
 impl LayerNames {
     pub fn new() -> Self {
-        let mut names: [Option<String>; 32] = std::array::from_fn(|_| None);
+        let mut names: [Option<String>; 32] = core::array::from_fn(|_| None);
         names[0] = Some("Default".to_string());
         Self { names }
     }
@@ -137,8 +139,8 @@ impl Name {
     }
 }
 
-impl std::fmt::Display for Name {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for Name {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -169,8 +171,8 @@ impl GameTag {
     }
 }
 
-impl std::fmt::Display for GameTag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Display for GameTag {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
 }

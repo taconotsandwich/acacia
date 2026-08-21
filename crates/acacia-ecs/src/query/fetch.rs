@@ -191,7 +191,7 @@ impl<T: Component> WorldQuery for &mut T {
             row >= fetch.next_row,
             "query rows must increase monotonically"
         );
-        let values = std::mem::take(&mut fetch.values);
+        let values = core::mem::take(&mut fetch.values);
         let (_, remaining) = values
             .split_at_mut_checked(row - fetch.next_row)
             .expect("query row is outside its component slice");

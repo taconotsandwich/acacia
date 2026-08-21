@@ -17,7 +17,7 @@ ffi = ["dep:acacia-scripting-core", "acacia-scripting-core/managed"]
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-app = { path = "../acacia-app" }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", optional = true }

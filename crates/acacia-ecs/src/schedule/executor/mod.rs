@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::{boxed::Box, string::String, string::ToString, vec, vec::Vec};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 
 use crate::query::access::Access;

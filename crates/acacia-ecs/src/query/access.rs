@@ -1,5 +1,5 @@
-use std::any::TypeId;
-use std::collections::HashSet;
+use acacia_core::__private::collections::HashSet;
+use core::any::TypeId;
 
 use acacia_core::ComponentTypeId;
 

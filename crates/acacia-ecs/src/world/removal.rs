@@ -7,7 +7,7 @@ impl World {
         removed_types: &[ComponentTypeId],
         removed_values: SmallVec<[OwnedValue; 8]>,
     ) {
-        let base_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let base_drop = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             drop(removed_values);
         }));
         if let Err(payload) = base_drop {
@@ -17,7 +17,7 @@ impl World {
 
         for (index, &type_id) in removed_types.iter().enumerate() {
             if self.multi_instance_map.extra_count(entity, type_id) > 0 {
-                let hook_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let hook_result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
                     self.fire_on_remove_hooks(entity, &[type_id]);
                 }));
                 let extras_after_hook = self.multi_instance_map.take_extras(entity, type_id);
@@ -30,7 +30,7 @@ impl World {
                     }
                     std::panic::resume_unwind(payload);
                 }
-                let extras_drop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let extras_drop = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
                     drop(extras_after_hook);
                 }));
                 if let Err(payload) = extras_drop {
@@ -42,7 +42,7 @@ impl World {
                     std::panic::resume_unwind(payload);
                 }
             }
-            let hook_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let hook_result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
                 self.fire_on_remove_hooks(entity, &[type_id]);
             }));
             if let Err(payload) = hook_result {
@@ -77,6 +77,6 @@ impl World {
 
 fn drop_column_without_unwinding(column: Option<OwnedColumn>) {
     if let Some(column) = column {
-        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(column)));
+        let _ = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| drop(column)));
     }
 }

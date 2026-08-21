@@ -196,7 +196,7 @@ fn dynamic_component_pointer_lookup_is_entity_direct() {
     let health_type = ComponentTypeId::next_dynamic();
     world.component_registry_mut().register_by_id(
         health_type,
-        std::alloc::Layout::new::<u32>(),
+        core::alloc::Layout::new::<u32>(),
         None,
         None,
         "Health",

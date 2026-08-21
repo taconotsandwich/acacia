@@ -1,5 +1,5 @@
-use std::any::TypeId;
-use std::marker::PhantomData;
+use core::any::TypeId;
+use core::marker::PhantomData;
 
 use crate::borrow::{Borrow, BorrowMut};
 use crate::change_detection::ChangeCursor;
@@ -43,7 +43,7 @@ pub struct Res<'w, R: Resource> {
     value: Borrow<'w, R>,
 }
 
-impl<R: Resource> std::ops::Deref for Res<'_, R> {
+impl<R: Resource> core::ops::Deref for Res<'_, R> {
     type Target = R;
     fn deref(&self) -> &R {
         &self.value
@@ -71,7 +71,7 @@ impl<R: Resource> SystemParam for Res<'_, R> {
     fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()));
         Res { value }
     }
 }
@@ -84,14 +84,14 @@ pub struct ResMut<'w, R: Resource> {
     value: BorrowMut<'w, R>,
 }
 
-impl<R: Resource> std::ops::Deref for ResMut<'_, R> {
+impl<R: Resource> core::ops::Deref for ResMut<'_, R> {
     type Target = R;
     fn deref(&self) -> &R {
         &self.value
     }
 }
 
-impl<R: Resource> std::ops::DerefMut for ResMut<'_, R> {
+impl<R: Resource> core::ops::DerefMut for ResMut<'_, R> {
     fn deref_mut(&mut self) -> &mut R {
         &mut self.value
     }
@@ -118,7 +118,7 @@ impl<R: Resource> SystemParam for ResMut<'_, R> {
     fn get_param<'w>(_state: &'w mut Self::State, world: WorldAccess<'w>) -> Self::Item<'w> {
         let value = world
             .get_resource_mut::<R>()
-            .unwrap_or_else(|| panic!("resource {} not found", std::any::type_name::<R>()));
+            .unwrap_or_else(|| panic!("resource {} not found", core::any::type_name::<R>()));
         ResMut { value }
     }
 }
@@ -330,7 +330,7 @@ macro_rules! impl_system_param_tuple {
                         assert!(
                             !accumulated.conflicts_with(&param_access),
                             "system parameter conflict detected: {} conflicts with a preceding parameter",
-                            std::any::type_name::<$name>(),
+                            core::any::type_name::<$name>(),
                         );
                         accumulated.merge(&param_access);
                     }

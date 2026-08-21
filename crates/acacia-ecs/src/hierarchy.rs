@@ -1,6 +1,8 @@
-use std::collections::HashSet;
-use std::fmt;
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+use acacia_core::__private::collections::HashSet;
+use alloc::{vec, vec::Vec};
+use core::fmt;
+use core::panic::AssertUnwindSafe;
+use std::panic::{catch_unwind, resume_unwind};
 
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
@@ -54,7 +56,7 @@ impl fmt::Display for SetParentError {
     }
 }
 
-impl std::error::Error for SetParentError {}
+impl core::error::Error for SetParentError {}
 
 impl World {
     /// Validate a parent assignment without mutating the hierarchy.

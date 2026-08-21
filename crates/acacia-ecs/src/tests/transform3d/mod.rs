@@ -1,4 +1,4 @@
-use std::f32::consts::FRAC_PI_2;
+use core::f32::consts::FRAC_PI_2;
 
 use glam::{Quat, Vec3};
 use smallvec::SmallVec;

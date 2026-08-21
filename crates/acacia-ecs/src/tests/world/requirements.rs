@@ -288,7 +288,7 @@ fn removal_guard_warn() {
 
 #[test]
 fn add_component_by_id_resolves_requirements() {
-    use std::alloc::Layout;
+    use core::alloc::Layout;
 
     let mut world = World::new();
     world.register_component::<Transform3D>("Transform3D");
@@ -324,7 +324,7 @@ fn add_component_by_id_resolves_requirements() {
 
 #[test]
 fn hooks_fire_on_add() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let counter = Arc::new(AtomicU32::new(0));
@@ -356,7 +356,7 @@ fn hooks_fire_on_add() {
 
 #[test]
 fn hooks_fire_on_remove() {
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     let mut world = world_with_components();
     let counter = Arc::new(AtomicU32::new(0));

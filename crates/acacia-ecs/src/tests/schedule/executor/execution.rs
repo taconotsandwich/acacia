@@ -1,4 +1,4 @@
-use std::panic::AssertUnwindSafe;
+use core::panic::AssertUnwindSafe;
 
 use super::*;
 

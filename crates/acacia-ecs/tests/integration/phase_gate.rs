@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use acacia_ecs::command::{CommandQueue, Commands};
 use acacia_ecs::component::{Health, Position, Velocity};

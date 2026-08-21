@@ -474,7 +474,7 @@ impl World {
         let prior_depth = self.hook_depth;
         assert!(prior_depth < 8, "component hook recursion limit exceeded");
         self.hook_depth = prior_depth + 1;
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             for callback in callbacks {
                 callback(self, entity);
             }

@@ -5,8 +5,9 @@
 //! Rows are handed out as byte slices; only the registered clone and drop glue
 //! interpret their contents.
 
-use std::alloc::Layout;
-use std::any::Any;
+use alloc::{boxed::Box, vec::Vec};
+use core::alloc::Layout;
+use core::any::Any;
 
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
@@ -340,14 +341,14 @@ impl ComponentColumn for ByteColumn {
 impl Drop for ByteColumn {
     fn drop(&mut self) {
         let was_panicking = std::thread::panicking();
-        let live_len = std::mem::replace(&mut self.len, 0);
+        let live_len = core::mem::replace(&mut self.len, 0);
         let mut first_panic = None;
 
         if let Some(drop_fn) = self.drop_fn.take() {
             for index in 0..live_len {
                 let start = self.base + index * self.item_stride;
                 let row = &mut self.buf[start..start + self.item_layout.size()];
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
                     drop_fn.call(row);
                 }));
                 if first_panic.is_none() {

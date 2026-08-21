@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use crate::query::access::Access;
 use acacia_core::DependencyGraph;
 

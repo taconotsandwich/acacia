@@ -16,7 +16,7 @@ shader-authoring = ["acacia-shader/authoring"]
 [dependencies]
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["dimension-2d"] }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
 acacia-app = { path = "../acacia-app" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }

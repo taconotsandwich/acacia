@@ -12,7 +12,7 @@ pub(crate) struct BorrowCell<T> {
 
 impl<T> BorrowCell<T> {
     pub(crate) fn new(value: T) -> Self {
-        Self::new_named(value, std::any::type_name::<T>())
+        Self::new_named(value, core::any::type_name::<T>())
     }
 
     pub(crate) fn new_named(value: T, name: &'static str) -> Self {

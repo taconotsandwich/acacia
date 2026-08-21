@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::string::String;
 
 use acacia_binary::Table;
 #[cfg(test)]

@@ -7,11 +7,10 @@ use super::*;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::panic::{catch_unwind, AssertUnwindSafe};
-    use std::sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc,
-    };
+    use alloc::sync::Arc;
+    use core::panic::AssertUnwindSafe;
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    use std::panic::catch_unwind;
 
     fn column_for(
         layout: Layout,
@@ -71,7 +70,7 @@ mod tests {
     #[test]
     fn push_multiple_types_large_array() {
         let mut v = column_for(Layout::new::<[u8; 64]>(), None, None);
-        let a: [u8; 64] = std::array::from_fn(|index| index as u8);
+        let a: [u8; 64] = core::array::from_fn(|index| index as u8);
         let b = [0xAB; 64];
 
         v.push_bytes(&a);
@@ -188,7 +187,7 @@ mod tests {
 
         for row_index in 0..6 {
             let row: [u8; 97] =
-                std::array::from_fn(|byte_index| (row_index * 17 + byte_index) as u8);
+                core::array::from_fn(|byte_index| (row_index * 17 + byte_index) as u8);
             v.push_bytes(&row);
         }
 
@@ -356,14 +355,14 @@ mod tests {
         let mut v = column_for(layout, None, None);
 
         for index in 0..200usize {
-            let row: [u8; 24] = std::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
+            let row: [u8; 24] = core::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
             v.push_bytes(&row);
             v.assert_invariants();
         }
 
         for index in 0..200usize {
             let expected: [u8; 24] =
-                std::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
+                core::array::from_fn(|offset| ((index * 31 + offset) % 256) as u8);
             assert_eq!(v.row(index), expected);
             assert_eq!(v.row(index).as_ptr().addr() % 64, 0);
         }

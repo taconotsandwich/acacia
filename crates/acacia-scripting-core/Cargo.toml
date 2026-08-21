@@ -33,7 +33,7 @@ dimension-3d = ["acacia-ecs/dimension-3d"]
 acacia-app = { path = "../acacia-app", default-features = false, optional = true }
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
 dashmap = { workspace = true, optional = true }
 glam.workspace = true

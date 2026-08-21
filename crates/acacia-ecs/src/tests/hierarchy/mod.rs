@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use alloc::sync::Arc;
 
 use super::*;
 use crate::disable::{Disabled, DisabledByParent};
@@ -127,7 +127,7 @@ fn set_parent_rejects_ancestor_cycle_before_mutation() {
         world.validate_parent_assignment(root, leaf),
         Err(SetParentError::Cycle)
     );
-    let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let panic = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         world.set_parent(root, leaf);
     }));
     assert!(panic.is_err());
@@ -401,8 +401,8 @@ fn children_beyond_inline_capacity() {
 
 #[test]
 fn despawn_recursive_fires_on_remove_hooks_for_all() {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::sync::Arc;
+    use alloc::sync::Arc;
+    use core::sync::atomic::{AtomicU32, Ordering};
 
     use crate::world::ComponentHook;
     use acacia_core::ComponentTypeId;

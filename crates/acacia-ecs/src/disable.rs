@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use acacia_core::__private::collections::HashSet;
+use alloc::vec::Vec;
 
 use acacia_core::ComponentTypeId;
 use acacia_core::Entity;

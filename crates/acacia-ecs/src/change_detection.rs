@@ -1,4 +1,5 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, Ordering};
 
 use acacia_core::Entity;
 
@@ -232,7 +233,7 @@ pub(crate) struct ComponentChangeChunkIter<'a> {
 }
 
 impl Iterator for ComponentChangeChunkIter<'_> {
-    type Item = std::ops::Range<usize>;
+    type Item = core::ops::Range<usize>;
 
     fn next(&mut self) -> Option<Self::Item> {
         while self.next_chunk < self.trackers.chunk_added_max.len() {

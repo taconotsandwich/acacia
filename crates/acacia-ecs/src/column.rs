@@ -1,7 +1,7 @@
-use std::any::type_name;
-use std::any::{Any, TypeId};
-use std::mem;
-use std::sync::Arc;
+use alloc::{boxed::Box, sync::Arc, vec::Vec};
+use core::any::type_name;
+use core::any::{Any, TypeId};
+use core::mem;
 
 use acacia_core::{CloneFn, ComponentTypeId, DropFn};
 
@@ -85,7 +85,7 @@ impl<T> Drop for TypedColumn<T> {
         let mut first_panic = None;
 
         while let Some(value) = self.values.pop() {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| drop(value)));
+            let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| drop(value)));
             if first_panic.is_none() {
                 first_panic = result.err();
             }
@@ -336,7 +336,7 @@ impl ColumnRegistration {
 
     pub(crate) fn raw(
         type_id: ComponentTypeId,
-        layout: std::alloc::Layout,
+        layout: core::alloc::Layout,
         drop_fn: Option<DropFn>,
         clone_fn: Option<CloneFn>,
     ) -> Self {

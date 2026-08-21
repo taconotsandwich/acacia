@@ -38,7 +38,7 @@ impl Archetypes {
     }
 
     pub(crate) fn swap_remove_row(&mut self, archetype: ArchetypeId, row: usize) -> Option<Entity> {
-        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let result = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
             self.get_mut(archetype).swap_remove_row(row)
         }));
         if self.get(archetype).is_empty() {

@@ -10,10 +10,13 @@ pub use panic_cleanup::SchedulePanicCleanup;
 pub use phase::Phase;
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
-use std::any::TypeId;
+use acacia_core::__private::collections::{HashMap, HashSet};
+use alloc::boxed::Box;
 #[cfg(any(feature = "profiler", test))]
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use alloc::{string::String, vec::Vec};
+use core::any::TypeId;
+#[cfg(any(feature = "profiler", test))]
+use core::cell::RefCell;
 
 use crate::resource::Resource;
 use crate::system::function_system::IntoSystem;

@@ -1,4 +1,7 @@
-use std::sync::atomic::Ordering;
+use alloc::vec;
+use core::sync::atomic::Ordering;
+
+use acacia_core::__private::collections::HashSet;
 
 use acacia_core::{ComponentRegistry, ComponentTypeId, Entity};
 
@@ -14,12 +17,12 @@ use crate::world::World;
 // ---------------------------------------------------------------------------
 
 #[cfg(debug_assertions)]
-use std::any::TypeId;
+use core::any::TypeId;
 
 use crate::query::access::Access;
 
 #[cfg(debug_assertions)]
-use std::cell::RefCell;
+use core::cell::RefCell;
 
 #[cfg(debug_assertions)]
 thread_local! {
@@ -73,7 +76,7 @@ fn assert_resource_read<R: Resource>() {
             access.resource_reads().contains(&type_id)
                 || access.resource_writes().contains(&type_id),
             "system accessed resource {} for reading but did not declare it in Access",
-            std::any::type_name::<R>(),
+            core::any::type_name::<R>(),
         );
     });
 }
@@ -85,7 +88,7 @@ fn assert_resource_write<R: Resource>() {
         assert!(
             access.resource_writes().contains(&type_id),
             "system accessed resource {} for writing but did not declare it in Access",
-            std::any::type_name::<R>(),
+            core::any::type_name::<R>(),
         );
     });
 }
@@ -329,7 +332,7 @@ impl<'w> WorldAccess<'w> {
     pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
         let archetypes = self.world.archetypes();
         let registry = self.world.component_registry();
-        let mut visited = std::collections::HashSet::from([source]);
+        let mut visited = HashSet::from([source]);
         let mut stack = vec![source];
 
         while let Some(entity) = stack.pop() {

@@ -39,7 +39,7 @@ dimension-3d = [
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }
-acacia-ecs = { path = "../acacia-ecs", default-features = false }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }

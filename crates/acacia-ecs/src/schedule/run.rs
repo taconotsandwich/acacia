@@ -1,4 +1,7 @@
-use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+#[cfg(any(feature = "profiler", test))]
+use alloc::{string::String, vec::Vec};
+use core::panic::AssertUnwindSafe;
+use std::panic::{catch_unwind, resume_unwind};
 
 use crate::world::World;
 

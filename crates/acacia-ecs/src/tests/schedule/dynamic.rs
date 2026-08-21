@@ -1,4 +1,4 @@
-use std::any::TypeId;
+use core::any::TypeId;
 
 use crate::query::access::Access;
 use crate::system::function_system::System;

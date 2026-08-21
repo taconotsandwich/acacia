@@ -1,4 +1,6 @@
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use alloc::vec::Vec;
+use core::panic::AssertUnwindSafe;
+use std::panic::catch_unwind;
 
 use crate::{Resource, World};
 
@@ -14,7 +16,7 @@ impl SchedulePanicCleanup {
         if !self
             .callbacks
             .iter()
-            .any(|registered| std::ptr::fn_addr_eq(*registered, callback))
+            .any(|registered| core::ptr::fn_addr_eq(*registered, callback))
         {
             self.callbacks.push(callback);
         }

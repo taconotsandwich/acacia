@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use acacia_core::ArchetypeId;
 
 use super::SystemParam;
