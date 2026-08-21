@@ -3,6 +3,9 @@
 /// host-pinned member makes the other platform's tier structurally red. Such a
 /// step is extended by the tiers that can actually reach it, as `dogfood_steps`
 /// is below.
+/// A step naming a GPU adapter class cannot live here either, because the class
+/// a tier can satisfy is a property of the tier's host, not of the shared
+/// baseline.
 pub(crate) fn headless_validation_steps() -> Vec<Step> {
     let mut steps = fast_steps();
     steps.extend(editor_steps());
@@ -14,7 +17,6 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
     steps.extend(physics_steps());
     steps.extend(acceptance_steps());
     steps.extend(coreclr_steps());
-    steps.extend(gpu_steps());
     steps.extend(dogfood_runtime_steps());
     steps.extend(feature_isolation_steps());
     dedup_steps(steps)
@@ -22,6 +24,7 @@ pub(crate) fn headless_validation_steps() -> Vec<Step> {
 
 pub(crate) fn all_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(gpu_steps());
     steps.extend(dogfood_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
@@ -33,6 +36,7 @@ pub(crate) fn all_steps() -> Vec<Step> {
 
 pub(crate) fn mac_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(gpu_steps());
     steps.extend(quality_steps());
     steps.extend(ui_mac_steps());
     steps.extend(breadth_steps());
@@ -41,6 +45,7 @@ pub(crate) fn mac_steps() -> Vec<Step> {
 
 pub(crate) fn linux_steps() -> Vec<Step> {
     let mut steps = headless_validation_steps();
+    steps.extend(gpu_software_steps());
     steps.extend(dogfood_steps());
     steps.extend(quality_steps());
     steps.extend(ui_linux_steps());
@@ -250,8 +255,8 @@ pub(crate) fn fast_steps() -> Vec<Step> {
         .requiring_workspace_executable(IMPORT_FIXTURE_WORKER)
         .with_env("RUST_TEST_THREADS", "1")
         // Viewport tests build their graphics from the adapter env, so the
-        // step names the class this host can satisfy instead of inheriting
-        // the hardware-only default a software-only host cannot meet.
+        // step names the class the fleet provides; these tests measure real
+        // hardware on every host rather than llvmpipe on some of them.
         .with_env("ACACIA_GPU_TEST_ADAPTER", host_gpu_adapter_class())
         // Serial tests plus queueing on cargo's artifact-directory lock while
         // concurrent steps hold it; the largest budget in the tier because

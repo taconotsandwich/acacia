@@ -366,6 +366,76 @@ fn software_tier_reuses_the_gpu_catalog_with_a_strict_adapter_policy() {
 }
 
 #[test]
+fn linux_tier_runs_the_gpu_catalog_on_a_software_adapter() {
+    let linux = linux_steps();
+    for step in gpu_software_steps() {
+        assert!(
+            linux.contains(&step),
+            "linux steps must include the software GPU step {}",
+            step.id.as_str()
+        );
+    }
+    assert!(
+        linux
+            .iter()
+            .filter(|step| step.id.as_str().starts_with("gpu."))
+            .all(|step| {
+                !step
+                    .env
+                    .contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware"))
+            }),
+        "linux GPU steps must not require a hardware adapter"
+    );
+}
+
+#[test]
+fn mac_and_all_tiers_run_the_gpu_catalog_on_a_hardware_adapter() {
+    let hardware = gpu_steps();
+    for (tier, steps) in [("mac", mac_steps()), ("all", all_steps())] {
+        for step in &hardware {
+            assert!(
+                steps.contains(step),
+                "{tier} steps must include the hardware GPU step {}",
+                step.id.as_str()
+            );
+        }
+        assert!(
+            steps
+                .iter()
+                .filter(|step| step.id.as_str().starts_with("gpu."))
+                .all(|step| {
+                    !step
+                        .env
+                        .contains(&("ACACIA_GPU_TEST_ADAPTER", "software"))
+                }),
+            "{tier} GPU steps must not require a software adapter"
+        );
+    }
+}
+
+#[test]
+fn no_step_outside_the_gpu_catalog_requests_a_software_adapter() {
+    for (tier, steps) in [
+        ("mac", mac_steps()),
+        ("linux", linux_steps()),
+        ("all", all_steps()),
+    ] {
+        for step in steps
+            .iter()
+            .filter(|step| !step.id.as_str().starts_with("gpu."))
+        {
+            assert!(
+                !step
+                    .env
+                    .contains(&("ACACIA_GPU_TEST_ADAPTER", "software")),
+                "{tier} step {} requests a software adapter outside the GPU catalog",
+                step.id.as_str()
+            );
+        }
+    }
+}
+
+#[test]
 fn new_gpu_gates_pin_exact_targets_and_test_identities() {
     let steps = new_gpu_gate_steps();
     assert_eq!(steps.len(), NEW_GPU_GATE_EXPECTATIONS.len());

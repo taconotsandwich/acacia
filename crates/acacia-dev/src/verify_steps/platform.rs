@@ -1,14 +1,14 @@
-// The verify fleet has exactly two host shapes: macOS workstations with a
-// hardware GPU, and the linux build box whose only adapter is llvmpipe. Steps
-// outside the gpu tiers whose tests read the adapter env pin the class their
-// host can actually satisfy; a linux host with a hardware GPU would change
-// this resolver, not the steps.
+// Every verify host has a hardware adapter: macOS workstations through Metal
+// and the linux build box through its discrete GPU. The `gpu.*` catalog is
+// pinned to a hardware adapter and extended by `mac` and `all`; `linux` extends
+// the software rewrite of the same catalog through `gpu_software_steps`. Steps
+// outside these catalogs whose tests read the adapter env pin the hardware
+// class the fleet provides. These steps carry no `ACACIA_REQUIRE_GPU`, so on a
+// host without a hardware adapter their tests take the optional-probe path and
+// skip rather than fail; such a host measures nothing here instead of measuring
+// llvmpipe.
 pub(crate) fn host_gpu_adapter_class() -> &'static str {
-    if cfg!(target_os = "macos") {
-        "hardware"
-    } else {
-        "software"
-    }
+    "hardware"
 }
 
 pub(crate) fn gpu_steps() -> Vec<Step> {
