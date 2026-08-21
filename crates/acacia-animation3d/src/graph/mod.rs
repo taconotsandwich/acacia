@@ -6,12 +6,3 @@ pub mod parameter;
 
 #[cfg(feature = "graph-authoring")]
 pub mod authoring;
-
-#[cfg(feature = "editor")]
-pub mod ast;
-#[cfg(feature = "editor")]
-pub mod compiler;
-#[cfg(feature = "editor")]
-pub mod optimizer;
-#[cfg(feature = "editor")]
-pub mod validation;
