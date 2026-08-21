@@ -49,7 +49,7 @@ acacia-ecs    = { path = "../acacia-ecs", default-features = false, features = [
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-app    = { path = "../acacia-app" }
 acacia-node   = { path = "../acacia-node", default-features = false, optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace              = true
 thiserror.workspace         = true
 serde.workspace             = true

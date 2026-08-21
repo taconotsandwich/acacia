@@ -1,6 +1,13 @@
+use alloc::collections::VecDeque;
+use alloc::format;
+use alloc::vec::Vec;
 #[cfg(all(feature = "managed", feature = "dimension-2d"))]
 use glam::Vec2;
-use std::collections::VecDeque;
+
+#[cfg(feature = "managed")]
+use acacia_core::__private::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+#[cfg(feature = "managed")]
+use alloc::vec;
 
 use super::{CoreCommand, DeferredCommandScope};
 use crate::status::StatusCode;
@@ -78,13 +85,13 @@ fn apply_deferred_component_value(
         let base = (layout.align() - (buf.as_ptr() as usize % layout.align())) % layout.align();
         let staged = &mut buf[base..base + layout.size()];
         staged.copy_from_slice(value.data());
-        let drop_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let drop_result = catch_unwind(AssertUnwindSafe(|| {
             drop_fn.call(staged);
         }));
         // The registered drop function destroys the staged value but does not
         // deallocate its storage; `buf` owns and frees that storage.
         if let Err(payload) = drop_result {
-            std::panic::resume_unwind(payload);
+            resume_unwind(payload);
         }
     }
 }

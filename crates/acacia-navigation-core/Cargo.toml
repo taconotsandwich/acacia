@@ -20,7 +20,7 @@ acacia-app = { path = "../acacia-app", default-features = false, features = ["st
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 bitflags.workspace = true
 flume.workspace = true
 glam.workspace = true

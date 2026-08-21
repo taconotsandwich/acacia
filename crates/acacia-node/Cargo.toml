@@ -43,7 +43,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-app = { path = "../acacia-app" }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 serde.workspace = true
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }

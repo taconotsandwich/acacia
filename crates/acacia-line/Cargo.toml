@@ -27,7 +27,7 @@ acacia-gpu = { path = "../acacia-gpu", default-features = false }
 acacia-render = { path = "../acacia-render" }
 acacia-render3d = { path = "../acacia-render3d" }
 acacia-material = { path = "../acacia-material" }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }
 bytemuck = { workspace = true }

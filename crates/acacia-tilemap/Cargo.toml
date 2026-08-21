@@ -56,7 +56,7 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 acacia-physics2d = { path = "../acacia-physics2d", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
 bytemuck = { workspace = true, optional = true }
 glam.workspace = true

@@ -6,6 +6,8 @@
 
 use super::*;
 use crate::field_tlv::encode_value_table;
+use alloc::borrow::ToOwned;
+use alloc::vec;
 
 fn fields(toml_text: &str) -> AuthoredScriptFields {
     let table: acacia_binary::Table = toml::from_str(toml_text).expect("valid TOML");

@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+use acacia_core::__private::collections::HashSet;
+use alloc::vec;
+use alloc::vec::Vec;
 
 use acacia_core::Entity;
 use acacia_ecs::world::World;

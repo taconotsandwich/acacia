@@ -41,7 +41,10 @@
 //! reader ([`crate::authored_fields::AuthoredScriptFields::read_list`]) is what
 //! enforces homogeneity, by decoding every element as the declared `T`.
 
-use std::fmt;
+use alloc::borrow::ToOwned;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt;
 
 /// The wire-format version stamped as the first byte of every payload.
 pub const FIELD_TLV_FORMAT: u8 = 1;
@@ -105,7 +108,7 @@ impl fmt::Display for TlvError {
     }
 }
 
-impl std::error::Error for TlvError {}
+impl core::error::Error for TlvError {}
 
 // ---- Encoder ---------------------------------------------------------------
 
@@ -230,7 +233,7 @@ impl<'a> Cursor<'a> {
     fn take_str(&mut self) -> Result<String, TlvError> {
         let len = self.take_len()?;
         let bytes = self.take(len)?;
-        std::str::from_utf8(bytes)
+        core::str::from_utf8(bytes)
             .map(str::to_owned)
             .map_err(|_| TlvError::BadUtf8)
     }

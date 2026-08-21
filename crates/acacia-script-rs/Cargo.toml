@@ -43,7 +43,7 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
 uuid = { workspace = true }

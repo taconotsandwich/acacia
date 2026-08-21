@@ -11,5 +11,5 @@ acacia-scripting-build = { path = "../acacia-scripting-build" }
 serde_json.workspace = true
 
 [dev-dependencies]
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"] }
 tempfile = { workspace = true }

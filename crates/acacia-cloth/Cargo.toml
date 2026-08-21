@@ -62,7 +62,7 @@ acacia-loader = { path = "../acacia-loader", default-features = false, features 
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, optional = true }
 acacia-render3d = { path = "../acacia-render3d", optional = true }
-acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, optional = true }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std"], optional = true }
 glam.workspace = true
 hashbrown.workspace = true
 serde.workspace = true

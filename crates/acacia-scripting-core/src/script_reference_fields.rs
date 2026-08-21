@@ -1,4 +1,7 @@
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use acacia_ecs::Resource;
 

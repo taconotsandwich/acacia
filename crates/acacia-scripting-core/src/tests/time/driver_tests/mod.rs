@@ -1,4 +1,4 @@
-use std::time::Duration;
+use core::time::Duration;
 
 use acacia_app::app::App;
 use acacia_app::{MinimalPlugins, Time};

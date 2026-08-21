@@ -44,7 +44,11 @@
 //! spelled. An empty array reads as `Some(vec![])`, which stays distinct from an
 //! absent field's `None` (keep the member's `Default`).
 
-use std::collections::HashMap;
+use acacia_core::__private::collections::HashMap;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+use core::fmt;
 
 use glam::{Quat, Vec2, Vec3, Vec4};
 
@@ -75,8 +79,8 @@ pub enum AuthoredFieldError {
     },
 }
 
-impl std::fmt::Display for AuthoredFieldError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for AuthoredFieldError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPayload(reason) => {
                 write!(
@@ -96,7 +100,7 @@ impl std::fmt::Display for AuthoredFieldError {
     }
 }
 
-impl std::error::Error for AuthoredFieldError {}
+impl core::error::Error for AuthoredFieldError {}
 
 /// A parsed, read-only view of one script's authored field table.
 ///
