@@ -28,7 +28,7 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-import = { path = "../acacia-import", default-features = false, features = ["acacia-import-gltf", "acacia-terrain3d", "import-worker-fixtures"] }
 acacia-import-cli = { path = "../acacia-import-cli", features = ["import-worker-fixtures"] }
 acacia-input = { path = "../acacia-input", default-features = false, features = ["authoring"] }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "authoring"] }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-net = { path = "../acacia-net", default-features = false, features = ["replication"] }
 acacia-navigation-core = { path = "../acacia-navigation-core" }

@@ -64,10 +64,10 @@ labels = ["test_label"]
         if h1_loaded && h2_loaded {
             break;
         }
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for assets to load");
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     // Unload the label.
@@ -124,10 +124,10 @@ labels = ["test_label"]
         {
             break;
         }
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for asset to load");
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(server.eviction_pool_bytes(), 0);
@@ -200,10 +200,10 @@ labels = ["label_b"]
         if h1_loaded && h2_loaded {
             break;
         }
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for assets to load");
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     // Unload only label_a.

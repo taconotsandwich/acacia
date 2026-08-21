@@ -299,7 +299,7 @@ impl AssetServer {
             id,
             AssetLoadRecord {
                 rust_type_id: TypeId::of::<T>(),
-                rust_type_name: std::any::type_name::<T>(),
+                rust_type_name: core::any::type_name::<T>(),
                 asset_type_id: AssetTypeId::of::<T>(),
                 catalog_type_name: entry.and_then(|entry| {
                     let name = entry.type_name.trim();

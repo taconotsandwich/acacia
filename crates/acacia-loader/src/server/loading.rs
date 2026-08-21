@@ -29,7 +29,7 @@ impl AssetServer {
         let loader = match self.loader_registration_for_asset::<T>(Some(&entry)) {
             Some(registration) => Arc::clone(&registration.loader),
             None => {
-                let err = Arc::new(AssetError::NoLoader(std::any::type_name::<T>().to_string()));
+                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;
@@ -137,7 +137,7 @@ impl AssetServer {
         let loader = match self.loader_registration_for_asset::<T>(catalog_entry) {
             Some(registration) => &registration.loader,
             None => {
-                let err = Arc::new(AssetError::NoLoader(std::any::type_name::<T>().to_string()));
+                let err = Arc::new(AssetError::NoLoader(core::any::type_name::<T>().to_string()));
                 handle.set_failed(Arc::clone(&err));
                 self.push_event_sync(AssetEvent::Failed { id, error: err });
                 return;

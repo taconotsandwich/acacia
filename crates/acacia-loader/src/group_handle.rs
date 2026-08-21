@@ -1,3 +1,6 @@
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
 use crate::handle::{HandleState, UntypedHandle};
 use acacia_core::AssetId;
 

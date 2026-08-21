@@ -27,7 +27,7 @@ fn dlc_catalog_override_semantics() {
         e
     };
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc_toml = entries_to_toml(&[dlc_entry], groups);
 
@@ -83,7 +83,7 @@ fn dlc_new_assets_loadable() {
         vec![],
     );
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc_toml = entries_to_toml(&[dlc_entry], groups);
 
@@ -149,7 +149,7 @@ fn dlc_type_mismatch_detected() {
         vec![],
     );
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&[base_entry], groups);
     let dlc_mismatch_toml = entries_to_toml(&[dlc_entry_mismatch], groups);
     let dlc_ok_toml = entries_to_toml(&[dlc_entry_ok], groups);
@@ -210,7 +210,7 @@ fn dlc_label_merge() {
         vec![],
     )];
 
-    let groups = std::slice::from_ref(&group);
+    let groups = core::slice::from_ref(&group);
     let base_toml = entries_to_toml(&base_entries, groups);
     let dlc_toml = entries_to_toml(&dlc_entries, groups);
 

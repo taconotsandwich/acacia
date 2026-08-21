@@ -1,47 +1,75 @@
+#![cfg_attr(not(feature = "std"), no_std)]
+#![warn(
+    clippy::std_instead_of_core,
+    clippy::std_instead_of_alloc,
+    clippy::alloc_instead_of_core
+)]
+
+extern crate alloc;
+
+#[cfg(all(test, not(feature = "std")))]
+extern crate std;
+
+#[cfg(feature = "std")]
 pub mod binary_catalog;
+#[cfg(feature = "std")]
 pub mod binary_manifest;
+#[cfg(feature = "std")]
 pub mod catalog;
+#[cfg(feature = "std")]
 pub mod compress;
 #[cfg(feature = "development")]
 pub mod development;
 pub mod error;
+#[cfg(feature = "std")]
 pub mod eviction;
 pub mod group_handle;
 pub mod handle;
 #[cfg(feature = "hot-reload")]
 pub mod hot_reload;
 pub mod loader;
+#[cfg(feature = "std")]
 pub mod plugin;
+#[cfg(feature = "std")]
 pub mod provider;
+#[cfg(feature = "std")]
 pub mod server;
 
-#[cfg(any(feature = "authoring", test))]
+#[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use binary_catalog::generate_catalog;
+#[cfg(feature = "std")]
 pub use binary_catalog::BinaryCatalog;
+#[cfg(feature = "std")]
 pub use binary_manifest::{
     GraphicsManifest, GraphicsPreference, RuntimeManifest, SoftwareAdapterPolicy,
 };
-#[cfg(any(feature = "authoring", test))]
+#[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use catalog::TomlCatalog;
+#[cfg(feature = "std")]
 pub use catalog::{
     Catalog, CatalogEntry, ComposableCatalog, Compression, GroupDescriptor, GroupId,
 };
+#[cfg(feature = "std")]
 pub use compress::decompress;
-#[cfg(any(feature = "authoring", test))]
+#[cfg(all(feature = "std", any(feature = "authoring", test)))]
 pub use compress::{compress, compress_with_level, DEFAULT_ZSTD_LEVEL, MAX_ZSTD_LEVEL};
 #[cfg(feature = "development")]
 pub use development::{DevelopmentCatalog, DevelopmentProvider};
 pub use error::AssetError;
+#[cfg(feature = "std")]
 pub use eviction::{AssetMemoryConfig, LruPool, MemoryPressureEvent, PriorityTier};
 pub use group_handle::GroupHandle;
 pub use handle::{Handle, HandleState, UntypedHandle};
 #[cfg(feature = "hot-reload")]
 pub use hot_reload::{hot_reload_system, HotReloadRequest};
 pub use loader::{AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};
+#[cfg(feature = "std")]
 pub use plugin::AssetLoaderPlugin;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 pub use provider::AsyncAssetProvider;
-#[cfg(all(not(target_arch = "wasm32"), feature = "http"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32"), feature = "http"))]
 pub use provider::HttpProvider;
+#[cfg(feature = "std")]
 pub use provider::{AssetProvider, LocalProvider, MemoryProvider, PackedMemoryProvider};
+#[cfg(feature = "std")]
 pub use server::{AssetEvent, AssetServer};

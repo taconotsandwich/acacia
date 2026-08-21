@@ -147,7 +147,7 @@ acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-image = { path = "../acacia-image", optional = true }
 acacia-light3d = { path = "../acacia-light3d", optional = true }
 acacia-line = { path = "../acacia-line", optional = true }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "zstd"] }
 acacia-material = { path = "../acacia-material", features = ["profiler-gpu"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-navigation-core = { path = "../acacia-navigation-core", features = ["authoring"], optional = true }

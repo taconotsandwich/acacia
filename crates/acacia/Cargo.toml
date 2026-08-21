@@ -17,7 +17,7 @@ acacia-ecs = { path = "../acacia-ecs" }
 # No codec features here. acacia-runtime's `content-lz4`/`content-zstd` select
 # exactly the one decoder a build packs with, and `none` selects neither; naming
 # a codec on this edge unions it back in for every facade game and defeats that.
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node" }
 glam.workspace = true
 uuid.workspace = true

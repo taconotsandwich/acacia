@@ -82,11 +82,11 @@ fn sync_load_from_bytes_with_dependency_waits_for_dependency() {
 
     let start = std::time::Instant::now();
     while handle.state() == HandleState::Loading {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for sync dependency resolution");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(handle.state(), HandleState::Loaded);
@@ -134,11 +134,11 @@ fn reload_with_new_loader_dependency_completes_after_dependency_loads() {
 
     let start = std::time::Instant::now();
     while handle.get().unwrap().content != "new" {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for pending reload dependency resolution");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(handle.state(), HandleState::Loaded);
@@ -304,7 +304,7 @@ fn dep_auto_load_simple() {
     // Parent stays Loading until deps resolve. Poll process_dependencies.
     let start = std::time::Instant::now();
     while handle.state() != HandleState::Loaded {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!(
                 "timed out, parent={:?}, child={:?}",
                 handle.state(),
@@ -312,7 +312,7 @@ fn dep_auto_load_simple() {
             );
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(handle.get().unwrap().content, "parent");
@@ -370,11 +370,11 @@ keys = ["project://assets/child.txt#main.txt"]
 
     let start = std::time::Instant::now();
     while handle.state() != HandleState::Loaded {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for catalog dependency");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(handle.get().unwrap().content, "parent");
@@ -412,11 +412,11 @@ fn dep_diamond() {
 
     let start = std::time::Instant::now();
     while ha.state() != HandleState::Loaded {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for diamond dep resolution");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(ha.get().unwrap().content, "A");
@@ -449,11 +449,11 @@ fn dep_circular_detected_and_failed() {
     // Both A and B depend on each other. Cycle detection should fail them.
     let start = std::time::Instant::now();
     while ha.state() == HandleState::Loading {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("circular dep caused hang");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
     assert_eq!(ha.state(), HandleState::Failed);
 }
@@ -509,11 +509,11 @@ keys = ["project://assets/{child_id}.txt"]
 
     let start = std::time::Instant::now();
     while handle.state() == HandleState::Loading {
-        if start.elapsed() > std::time::Duration::from_secs(5) {
+        if start.elapsed() > core::time::Duration::from_secs(5) {
             panic!("timed out waiting for failure cascade");
         }
         server.process_dependencies();
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(handle.state(), HandleState::Failed);

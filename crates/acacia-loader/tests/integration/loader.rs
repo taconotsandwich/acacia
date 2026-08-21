@@ -44,10 +44,10 @@ fn wait_for_handle_loaded<T: acacia_core::Asset>(handle: &acacia_loader::Handle<
                 handle.error().map(|e| e.to_string())
             );
         }
-        if start.elapsed() > std::time::Duration::from_secs(10) {
+        if start.elapsed() > core::time::Duration::from_secs(10) {
             panic!("timed out waiting for handle to load (state: {:?})", state);
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 }
 

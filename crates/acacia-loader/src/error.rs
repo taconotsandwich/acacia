@@ -1,6 +1,9 @@
+use alloc::string::{String, ToString};
+
 /// Errors that can occur during asset loading.
 #[derive(Debug, thiserror::Error)]
 pub enum AssetError {
+    #[cfg(feature = "std")]
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
@@ -25,6 +28,7 @@ pub enum AssetError {
 }
 
 impl AssetError {
+    #[cfg(feature = "std")]
     pub(crate) fn clone_for_event(&self) -> Self {
         match self {
             AssetError::Io(err) => AssetError::Io(std::io::Error::new(err.kind(), err.to_string())),

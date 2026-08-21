@@ -1,4 +1,5 @@
-use std::sync::Arc;
+use alloc::sync::Arc;
+use alloc::vec;
 
 use super::*;
 use crate::error::AssetError;

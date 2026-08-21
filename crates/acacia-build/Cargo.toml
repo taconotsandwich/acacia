@@ -16,7 +16,7 @@ acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-import = { path = "../acacia-import" }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["lz4", "zstd", "authoring"] }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "zstd", "authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["authoring", "scripting"] }
 acacia-pkg = { path = "../acacia-pkg" }
 acacia-project = { path = "../acacia-project" }

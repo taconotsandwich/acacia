@@ -42,7 +42,7 @@ acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 # Only the asset seam's local arm reaches the loader, for the `HandleState` the
 # seam mirrors; it arrives with the `assets` feature and never otherwise.
-acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false }
 acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 linkme = { workspace = true, optional = true }
@@ -53,7 +53,7 @@ acacia-binary = { path = "../acacia-binary" }
 # The `AssetState` mirror is pinned against the real `acacia_loader::HandleState`
 # it stands for. As a dev-dependency the loader is nameable in every
 # configuration, so that pin runs whether or not `assets` is on.
-acacia-loader = { path = "../acacia-loader", default-features = false }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 # The parallel-runner tests query the size of the same global rayon pool the
 # schedule executor dispatches on, to guard the real-overlap rendezvous assert.

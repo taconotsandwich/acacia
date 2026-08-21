@@ -1,11 +1,15 @@
-use std::any::Any;
-use std::fmt;
-use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
-use std::task::Waker;
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::any::{self, Any, TypeId};
+use core::fmt;
+use core::sync::atomic::{AtomicU32, AtomicU8, Ordering};
+use core::task::Waker;
 
+#[cfg(feature = "std")]
 use arc_swap::ArcSwapOption;
 
+use acacia_core::__private::sync::Mutex;
 use acacia_core::{Asset, AssetId};
 
 use crate::error::AssetError;
@@ -41,10 +45,46 @@ impl HandleState {
 // HandleInner<T>
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "std")]
+struct PayloadSlot<T>(ArcSwapOption<T>);
+
+#[cfg(feature = "std")]
+impl<T> PayloadSlot<T> {
+    fn empty() -> Self {
+        Self(ArcSwapOption::empty())
+    }
+
+    fn load_full(&self) -> Option<Arc<T>> {
+        self.0.load_full()
+    }
+
+    fn store(&self, value: Option<Arc<T>>) {
+        self.0.store(value);
+    }
+}
+
+#[cfg(not(feature = "std"))]
+struct PayloadSlot<T>(acacia_core::__private::sync::RwLock<Option<Arc<T>>>);
+
+#[cfg(not(feature = "std"))]
+impl<T> PayloadSlot<T> {
+    fn empty() -> Self {
+        Self(acacia_core::__private::sync::RwLock::new(None))
+    }
+
+    fn load_full(&self) -> Option<Arc<T>> {
+        self.0.read().clone()
+    }
+
+    fn store(&self, value: Option<Arc<T>>) {
+        *self.0.write() = value;
+    }
+}
+
 struct HandleInner<T: Asset> {
     id: AssetId,
     state: AtomicU8,
-    data: ArcSwapOption<T>,
+    data: PayloadSlot<T>,
     error: Mutex<Option<Arc<AssetError>>>,
     ref_count: AtomicU32,
     wakers: Mutex<Vec<Waker>>,
@@ -71,7 +111,7 @@ impl<T: Asset> Handle<T> {
             inner: Arc::new(HandleInner {
                 id,
                 state: AtomicU8::new(HandleState::NotLoaded as u8),
-                data: ArcSwapOption::empty(),
+                data: PayloadSlot::empty(),
                 error: Mutex::new(None),
                 ref_count: AtomicU32::new(1),
                 wakers: Mutex::new(Vec::new()),
@@ -99,11 +139,7 @@ impl<T: Asset> Handle<T> {
 
     /// Returns the error if the load failed, or `None` otherwise.
     pub fn error(&self) -> Option<Arc<AssetError>> {
-        self.inner
-            .error
-            .lock()
-            .expect("error lock poisoned")
-            .clone()
+        self.inner.error.lock().clone()
     }
 
     /// The current logical reference count.
@@ -127,6 +163,7 @@ impl<T: Asset> Handle<T> {
 
     /// Return a failed or missing handle to `NotLoaded` so its catalog load can
     /// be retried without replacing the shared handle identity.
+    #[cfg(feature = "std")]
     pub(crate) fn prepare_retry(&self) -> bool {
         loop {
             let state = self.inner.state.load(Ordering::Acquire);
@@ -145,7 +182,7 @@ impl<T: Asset> Handle<T> {
                 .is_ok()
             {
                 self.inner.data.store(None);
-                *self.inner.error.lock().expect("error lock poisoned") = None;
+                *self.inner.error.lock() = None;
                 return true;
             }
         }
@@ -165,7 +202,7 @@ impl<T: Asset> Handle<T> {
             )
             .is_ok();
         if ok {
-            *self.inner.error.lock().expect("error lock poisoned") = None;
+            *self.inner.error.lock() = None;
             self.inner.data.store(Some(Arc::new(data)));
             self.wake_all();
         }
@@ -186,7 +223,7 @@ impl<T: Asset> Handle<T> {
             )
             .is_ok();
         if ok {
-            *self.inner.error.lock().expect("error lock poisoned") = Some(error);
+            *self.inner.error.lock() = Some(error);
             self.wake_all();
         }
         ok
@@ -203,7 +240,7 @@ impl<T: Asset> Handle<T> {
             .store(HandleState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.inner.data.store(None);
-        *self.inner.error.lock().expect("error lock poisoned") = None;
+        *self.inner.error.lock() = None;
         true
     }
 
@@ -231,7 +268,7 @@ impl<T: Asset> Handle<T> {
 
         // Step 2: Swap data atomically so concurrent readers are never blocked.
         self.inner.data.store(Some(Arc::new(data)));
-        *self.inner.error.lock().expect("error lock poisoned") = None;
+        *self.inner.error.lock() = None;
 
         // Step 3: Loading -> Loaded.
         self.inner
@@ -249,7 +286,7 @@ impl<T: Asset> Handle<T> {
             waker.wake();
             return;
         }
-        let mut wakers = self.inner.wakers.lock().expect("wakers lock poisoned");
+        let mut wakers = self.inner.wakers.lock();
         wakers.push(waker);
     }
 
@@ -269,7 +306,7 @@ impl<T: Asset> Handle<T> {
     }
 
     fn wake_all(&self) {
-        let mut wakers = self.inner.wakers.lock().expect("wakers lock poisoned");
+        let mut wakers = self.inner.wakers.lock();
         for waker in wakers.drain(..) {
             waker.wake();
         }
@@ -332,7 +369,7 @@ pub trait UntypedHandleInner: Send + Sync {
     fn state(&self) -> HandleState;
     fn error(&self) -> Option<Arc<AssetError>>;
     fn ref_count(&self) -> u32;
-    fn asset_type_id(&self) -> std::any::TypeId;
+    fn asset_type_id(&self) -> TypeId;
     fn asset_type_name(&self) -> &'static str;
     fn as_any(&self) -> &dyn Any;
     fn add_ref(&self);
@@ -362,19 +399,19 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
     }
 
     fn error(&self) -> Option<Arc<AssetError>> {
-        self.error.lock().expect("error lock poisoned").clone()
+        self.error.lock().clone()
     }
 
     fn ref_count(&self) -> u32 {
         self.ref_count.load(Ordering::Acquire)
     }
 
-    fn asset_type_id(&self) -> std::any::TypeId {
-        std::any::TypeId::of::<T>()
+    fn asset_type_id(&self) -> TypeId {
+        TypeId::of::<T>()
     }
 
     fn asset_type_name(&self) -> &'static str {
-        std::any::type_name::<T>()
+        any::type_name::<T>()
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -411,7 +448,7 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
             return false;
         }
         self.data.store(Some(Arc::new(*typed)));
-        *self.error.lock().expect("error lock poisoned") = None;
+        *self.error.lock() = None;
         self.state
             .store(HandleState::Loaded as u8, Ordering::Release);
         true
@@ -431,9 +468,9 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
             )
             .is_ok();
         if ok {
-            *self.error.lock().expect("error lock poisoned") = None;
+            *self.error.lock() = None;
             self.data.store(Some(Arc::new(*typed)));
-            let mut wakers = self.wakers.lock().expect("wakers lock poisoned");
+            let mut wakers = self.wakers.lock();
             for waker in wakers.drain(..) {
                 waker.wake();
             }
@@ -452,8 +489,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
             )
             .is_ok();
         if ok {
-            *self.error.lock().expect("error lock poisoned") = Some(error);
-            let mut wakers = self.wakers.lock().expect("wakers lock poisoned");
+            *self.error.lock() = Some(error);
+            let mut wakers = self.wakers.lock();
             for waker in wakers.drain(..) {
                 waker.wake();
             }
@@ -466,8 +503,8 @@ impl<T: Asset> UntypedHandleInner for HandleInner<T> {
             .store(HandleState::Missing as u8, Ordering::Release);
         // Clear data so readers see None.
         self.data.store(None);
-        *self.error.lock().expect("error lock poisoned") = None;
-        let mut wakers = self.wakers.lock().expect("wakers lock poisoned");
+        *self.error.lock() = None;
+        let mut wakers = self.wakers.lock();
         for waker in wakers.drain(..) {
             waker.wake();
         }
@@ -520,7 +557,7 @@ impl UntypedHandle {
     }
 
     /// Runtime `TypeId` of the typed asset stored by this handle.
-    pub fn asset_type_id(&self) -> std::any::TypeId {
+    pub fn asset_type_id(&self) -> TypeId {
         self.inner.asset_type_id()
     }
 

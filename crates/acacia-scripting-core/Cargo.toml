@@ -34,7 +34,7 @@ acacia-app = { path = "../acacia-app", default-features = false, features = ["st
 acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
-acacia-loader = { path = "../acacia-loader", default-features = false, optional = true }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 dashmap = { workspace = true, optional = true }
 glam.workspace = true
 serde = { workspace = true, optional = true }
