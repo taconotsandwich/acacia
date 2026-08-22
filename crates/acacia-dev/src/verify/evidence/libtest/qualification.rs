@@ -121,7 +121,10 @@ fn resolve_suite_identity(
 fn target_matches(raw: &RawSuiteIdentity, requirement: &LibtestSuite) -> bool {
     match requirement.target {
         CargoTestTarget::Lib => {
-            raw.target == "lib" && raw.runner == requirement.package.replace('-', "_")
+            let expected_runner = requirement
+                .lib_runner
+                .map_or_else(|| requirement.package.replace('-', "_"), str::to_owned);
+            raw.target == "lib" && raw.runner == expected_runner
         }
         CargoTestTarget::Bin(name) => {
             (raw.target == "bin:<main>"

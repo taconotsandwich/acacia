@@ -228,6 +228,7 @@ impl<T: Clone> HostExpectations<T> {
 pub(crate) struct LibtestSuite {
     pub(crate) package: &'static str,
     pub(crate) target: CargoTestTarget,
+    pub(crate) lib_runner: Option<&'static str>,
     pub(crate) expectations: HostExpectations<LibtestOutcome>,
 }
 
@@ -252,8 +253,14 @@ impl LibtestSuite {
         Self {
             package,
             target,
+            lib_runner: None,
             expectations,
         }
+    }
+
+    pub(crate) const fn with_lib_runner(mut self, lib_runner: Option<&'static str>) -> Self {
+        self.lib_runner = lib_runner;
+        self
     }
 
     pub(crate) fn with_expected_ignored(mut self, tests: Vec<&'static str>) -> Self {

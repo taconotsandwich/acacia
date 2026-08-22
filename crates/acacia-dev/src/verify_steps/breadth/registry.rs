@@ -66,6 +66,7 @@ struct Row {
     args: Vec<&'static str>,
     target_key: &'static str,
     target: CargoTestTarget,
+    lib_runner: Option<&'static str>,
     required: Vec<&'static str>,
     ignored: Vec<&'static str>,
     timeout: u64,
@@ -174,7 +175,7 @@ fn parse_row(
         }
     };
     let args = parse_args(batch, line_number, package, fields[4])?;
-    let (target_key, target) = parse_target(batch, line_number, fields[5])?;
+    let (target_key, target, lib_runner) = parse_target(batch, line_number, fields[5])?;
     let required = parse_names(batch, line_number, "required", fields[6])?;
     let ignored = parse_names(batch, line_number, "ignored", fields[7])?;
     if required.iter().any(|name| ignored.contains(name)) {
@@ -251,6 +252,7 @@ fn parse_row(
         args,
         target_key,
         target,
+        lib_runner,
         required,
         ignored,
         timeout,
@@ -287,9 +289,9 @@ fn parse_target(
     batch: &str,
     line_number: usize,
     value: &'static str,
-) -> Result<(&'static str, CargoTestTarget), String> {
+) -> Result<(&'static str, CargoTestTarget, Option<&'static str>), String> {
     if value == "lib" {
-        return Ok((value, CargoTestTarget::Lib));
+        return Ok((value, CargoTestTarget::Lib, None));
     }
     let Some((kind, name)) = value.split_once(':') else {
         return Err(format!(
@@ -301,6 +303,9 @@ fn parse_target(
             "breadth {batch} line {line_number} has invalid target name `{name}`"
         ));
     }
+    if kind == "lib" {
+        return Ok(("lib", CargoTestTarget::Lib, Some(name)));
+    }
     let target = match kind {
         "doc" => CargoTestTarget::DocTests(name),
         "bin" => CargoTestTarget::Bin(name),
@@ -311,7 +316,7 @@ fn parse_target(
             ))
         }
     };
-    Ok((value, target))
+    Ok((value, target, None))
 }
 
 /// Holds the row's sentinels against the recording they describe.
@@ -424,6 +429,7 @@ fn build_steps(rows: Vec<Row>) -> Result<Vec<Step>, String> {
             .iter()
             .map(|row| {
                 LibtestSuite::new(row.package, row.target, row.required.clone())
+                    .with_lib_runner(row.lib_runner)
                     .with_expected_ignored(row.ignored.clone())
             })
             .collect::<Vec<_>>();
