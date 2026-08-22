@@ -109,7 +109,7 @@ impl AcaciaApp {
             #[cfg(target_arch = "wasm32")]
             let reused_primary_surface = if id == PRIMARY_WINDOW_ID {
                 if let Some(mut surface) = self.pending_primary_surface.take() {
-                    surface.resize(gpu, size.width.max(1), size.height.max(1));
+                    surface.resize(&gpu, size.width.max(1), size.height.max(1));
                     self.surfaces.insert(id, surface);
                     true
                 } else {
@@ -315,7 +315,7 @@ impl AcaciaApp {
         });
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             if let Some(surface) = self.surfaces.get_mut(&PRIMARY_WINDOW_ID) {
-                surface.resize(gpu, width, height);
+                surface.resize(&gpu, width, height);
             }
         }
         self.push_window_event(
