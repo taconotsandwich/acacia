@@ -5,10 +5,11 @@ use acacia_pkg::checkout::Checkout;
 use acacia_pkg::dependency::PackageDependency;
 use acacia_pkg::error::PkgError;
 use acacia_pkg::git_cache::GitCache;
-use acacia_pkg::git_version_provider::GitVersionProvider;
+use acacia_pkg::git_version_provider::RegistryVersionProvider;
 use acacia_pkg::local_overrides::LocalOverrides;
 use acacia_pkg::lockfile::{Lockfile, LockfileEntry};
 use acacia_pkg::manifest::PackageManifest;
+use acacia_pkg::registry::{PackageRegistry, DEFAULT_REGISTRY_URL};
 use acacia_pkg::resolver::Resolver;
 use semver::Version;
 
@@ -33,8 +34,9 @@ pub fn cmd_pkg_install(project_dir: &Path) -> Result<(), CliError> {
         // No lockfile -- resolve from scratch
         let deps = convert_raw_deps(&manifest.packages)?;
         let engine_version = parse_engine_version(&manifest.engine.version)?;
+        let registry = PackageRegistry::new(DEFAULT_REGISTRY_URL).map_err(pkg_err)?;
         let cache = GitCache::new().map_err(pkg_err)?;
-        let provider = GitVersionProvider::new(&cache);
+        let provider = RegistryVersionProvider::new(&cache, &registry);
         let resolver = Resolver::new(&provider, engine_version, &overrides);
         let graph = resolver.resolve(&deps).map_err(pkg_err)?;
         let lockfile = graph_to_lockfile(&graph);
@@ -223,8 +225,9 @@ pub fn cmd_pkg_update(project_dir: &Path, name: Option<&str>) -> Result<(), CliE
     let deps = convert_raw_deps(&manifest.packages)?;
     let engine_version = parse_engine_version(&manifest.engine.version)?;
 
+    let registry = PackageRegistry::new(DEFAULT_REGISTRY_URL).map_err(pkg_err)?;
     let cache = GitCache::new().map_err(pkg_err)?;
-    let provider = GitVersionProvider::new(&cache);
+    let provider = RegistryVersionProvider::new(&cache, &registry);
     let resolver = Resolver::new(&provider, engine_version, &overrides);
 
     let lockfile_path = project_dir.join("packages.lock");

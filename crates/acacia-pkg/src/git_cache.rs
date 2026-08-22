@@ -25,12 +25,10 @@ pub struct GitCache {
 impl GitCache {
     pub fn new() -> Result<Self, PkgError> {
         let cache_dir = AcaciaPaths::discover()?.package_git_cache_dir();
-        std::fs::create_dir_all(&cache_dir)?;
         Ok(Self { cache_dir })
     }
 
     pub fn with_dir(cache_dir: PathBuf) -> Result<Self, PkgError> {
-        std::fs::create_dir_all(&cache_dir)?;
         Ok(Self { cache_dir })
     }
 
@@ -55,6 +53,7 @@ impl GitCache {
                 );
             }
         } else {
+            std::fs::create_dir_all(&self.cache_dir)?;
             let status = Command::new("git")
                 .args(["clone", "--bare", url, dir.to_str().unwrap_or("")])
                 .stdout(std::process::Stdio::null())

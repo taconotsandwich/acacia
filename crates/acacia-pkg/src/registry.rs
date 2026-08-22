@@ -4,14 +4,20 @@
 //! source URLs and version metadata. Index entries are stored as newline-delimited
 //! JSON files, sharded by the first two characters of the package name.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    path::{Path, PathBuf},
+};
 
 use acacia_paths::AcaciaPaths;
 use serde::{Deserialize, Serialize};
 
-use crate::error::PkgError;
+use crate::{dependency::PackageDependency, error::PkgError};
 
 pub const REGISTRY_API_V1: u32 = 1;
+
+/// Registry every project resolves against when its manifest names no other.
+pub const DEFAULT_REGISTRY_URL: &str = "acacia://registry-v1";
 
 /// A single entry in the registry index file for one version of a package.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +149,72 @@ impl PackageRegistry {
         }
 
         Ok(best.map(|(_, entry)| entry))
+    }
+
+    pub fn preflight_cycles(
+        &self,
+        direct_deps: &HashMap<String, PackageDependency>,
+    ) -> Result<(), PkgError> {
+        let mut roots: Vec<(&str, &str)> = direct_deps
+            .iter()
+            .filter_map(|(name, dependency)| match dependency {
+                PackageDependency::Registry { version } => Some((name.as_str(), version.as_str())),
+                _ => None,
+            })
+            .collect();
+        roots.sort_unstable();
+
+        let mut active = HashMap::new();
+        let mut complete = HashSet::new();
+        let mut walk = Vec::new();
+        for (name, version_req) in roots {
+            if let Some(path) =
+                self.find_registry_cycle(name, version_req, &mut active, &mut complete, &mut walk)?
+            {
+                return Err(PkgError::CircularDependency { path });
+            }
+        }
+        Ok(())
+    }
+
+    fn find_registry_cycle(
+        &self,
+        name: &str,
+        version_req: &str,
+        active: &mut HashMap<String, usize>,
+        complete: &mut HashSet<String>,
+        walk: &mut Vec<String>,
+    ) -> Result<Option<Vec<String>>, PkgError> {
+        if let Some(&cycle_start) = active.get(name) {
+            let mut path = walk[cycle_start..].to_vec();
+            path.push(name.to_owned());
+            return Ok(Some(path));
+        }
+        if complete.contains(name) {
+            return Ok(None);
+        }
+
+        let entry = self
+            .resolve(name, version_req)?
+            .ok_or_else(|| PkgError::PackageNotFound(name.to_owned()))?;
+        active.insert(name.to_owned(), walk.len());
+        walk.push(name.to_owned());
+
+        let mut dependencies = entry.deps;
+        dependencies.sort_unstable();
+        dependencies.dedup();
+        for dependency in dependencies {
+            if let Some(path) =
+                self.find_registry_cycle(&dependency, "*", active, complete, walk)?
+            {
+                return Ok(Some(path));
+            }
+        }
+
+        walk.pop();
+        active.remove(name);
+        complete.insert(name.to_owned());
+        Ok(None)
     }
 
     /// Read the registry config.

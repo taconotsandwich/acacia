@@ -10,6 +10,10 @@ use crate::resolved::{ResolvedEntry, ResolvedGraph};
 /// Abstraction over version discovery. Implementations fetch available versions
 /// for a given package dependency (e.g. from git tags or a registry).
 pub trait VersionProvider {
+    fn preflight(&self, _direct_deps: &HashMap<String, PackageDependency>) -> Result<(), PkgError> {
+        Ok(())
+    }
+
     /// Return available versions for the given package dependency, along with
     /// the commit SHA and source URL string for each version.
     fn available_versions(
@@ -144,6 +148,8 @@ impl<'a> Resolver<'a> {
         &self,
         direct_deps: &HashMap<String, PackageDependency>,
     ) -> Result<ResolvedGraph, PkgError> {
+        self.provider.preflight(direct_deps)?;
+
         // Step 1: Collect all requirements by walking the dependency graph.
         // For each package name, collect (requirer, version_req_string, dep).
         let mut requirements: HashMap<String, Vec<(String, String, PackageDependency)>> =
