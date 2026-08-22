@@ -16,6 +16,8 @@ use acacia_ecs::{IntoSystem, System, World};
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
 use crate::budget::CullingConfig;
 #[cfg(any(feature = "particles3d", feature = "particles2d"))]
+use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
+#[cfg(any(feature = "particles3d", feature = "particles2d"))]
 use crate::lod::LodConfig;
 
 /// Frame delta used by every system test below. Exactly representable, so
@@ -76,6 +78,8 @@ fn world_3d(effect_id: AssetId, effect: &ParticleEffect) -> World {
     world.register_component::<ParticleSystem3D>("ParticleSystem3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Camera3D>("Camera3D");
+    world.register_event::<ParticleDeathEvent>();
+    world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(crate::shape::MeshSampleDataCache::new());
     world.insert_resource(time_with_delta(DT));
@@ -320,6 +324,8 @@ fn world_2d(effect_id: AssetId, effect: &ParticleEffect, screen: Option<ScreenSi
     world.register_component::<ParticleSystem2D>("ParticleSystem2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
     world.register_component::<Camera2D>("Camera2D");
+    world.register_event::<ParticleDeathEvent>();
+    world.register_event::<ParticleCollisionEvent>();
     world.insert_resource(server_with_loaded_effect(effect_id, effect));
     world.insert_resource(time_with_delta(DT));
     world.insert_resource(PixelsPerUnit(1.0));
