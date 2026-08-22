@@ -21,9 +21,8 @@ pub(super) fn validate_rust_source(
     expected_cases: &[String],
     expected_samples: &[String],
 ) -> Result<(), String> {
-    let source = fs::read_to_string(path)
-        .map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
-    let discovered = discover_cases(&source)
+    let files = parse_target_files(path)?;
+    let discovered = discover_cases(&files)
         .map_err(|err| format!("validate benchmark source {}: {err}", path.display()))?;
     let expected_cases = expected_cases.iter().cloned().collect::<BTreeSet<_>>();
     if discovered != expected_cases {
@@ -32,7 +31,7 @@ pub(super) fn validate_rust_source(
             path.display()
         ));
     }
-    let contract = discover_sample_contract(&source)
+    let contract = discover_sample_contract(&files)
         .map_err(|err| format!("validate benchmark source {}: {err}", path.display()))?;
     if contract.required != expected_samples {
         return Err(format!(
@@ -85,20 +84,54 @@ pub(super) fn validate_rust_discovery(
     Ok(())
 }
 
-fn discover_cases(source: &str) -> Result<BTreeSet<String>, String> {
-    let file = syn::parse_file(source).map_err(|err| format!("parse Rust source: {err}"))?;
+/// A bench target is its root file plus the sibling module files the root
+/// declares, so a target split across `benches/*.rs` is read as one unit rather
+/// than as a root that appears to declare no cases at all.
+fn parse_target_files(path: &Path) -> Result<Vec<syn::File>, String> {
+    let root = parse_source_file(path)?;
+    let mut files = vec![root];
+    for module in declared_modules(&files[0]) {
+        let module_path = path.with_file_name(format!("{module}.rs"));
+        files.push(parse_source_file(&module_path)?);
+    }
+    Ok(files)
+}
+
+fn parse_source_file(path: &Path) -> Result<syn::File, String> {
+    let source = fs::read_to_string(path)
+        .map_err(|err| format!("read benchmark source {}: {err}", path.display()))?;
+    syn::parse_file(&source)
+        .map_err(|err| format!("parse benchmark source {}: {err}", path.display()))
+}
+
+/// The names of the file-backed modules a bench root declares. A module with an
+/// inline body is already part of the parsed root and needs no second read.
+fn declared_modules(file: &syn::File) -> Vec<String> {
+    file.items
+        .iter()
+        .filter_map(|item| match item {
+            syn::Item::Mod(module) if module.content.is_none() => Some(module.ident.to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn discover_cases(files: &[syn::File]) -> Result<BTreeSet<String>, String> {
     let mut visitor = CaseVisitor::default();
-    visitor.visit_file(&file);
+    for file in files {
+        visitor.visit_file(file);
+    }
     if !visitor.errors.is_empty() {
         return Err(visitor.errors.join("; "));
     }
     Ok(visitor.cases)
 }
 
-fn discover_sample_contract(source: &str) -> Result<SampleContract, String> {
-    let file = syn::parse_file(source).map_err(|err| format!("parse Rust source: {err}"))?;
+fn discover_sample_contract(files: &[syn::File]) -> Result<SampleContract, String> {
     let mut visitor = SampleContractVisitor::default();
-    visitor.visit_file(&file);
+    for file in files {
+        visitor.visit_file(file);
+    }
     if !visitor.errors.is_empty() {
         return Err(visitor.errors.join("; "));
     }
