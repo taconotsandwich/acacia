@@ -5,6 +5,7 @@ mod bounded_file;
 mod bounded_process;
 mod bounded_wasm;
 mod contract;
+mod dotnet_tooling;
 mod evidence;
 mod executable_artifact;
 mod feature_identity;

@@ -199,6 +199,12 @@ impl DotnetToolchain {
             .lines()
             .find_map(|line| parse_sdk_line(line, &sdk_version))
             .unwrap_or_else(|| panic!("dotnet SDK {sdk_version} is absent from --list-sdks"));
+        let dotnet_root = sdk_base.parent().unwrap_or_else(|| {
+            panic!(
+                "dotnet SDK listing path {} has no parent directory",
+                sdk_base.display()
+            )
+        });
         let sdk_path = sdk_base
             .join(&sdk_version)
             .canonicalize()
@@ -208,8 +214,13 @@ impl DotnetToolchain {
                     sdk_base.join(&sdk_version).display()
                 )
             });
-        let hostfxr = acacia_script_cs::hosting::hostfxr::discover_hostfxr(None)
-            .expect("discover hostfxr for managed fixture provenance")
+        let hostfxr = acacia_script_cs::hosting::hostfxr::discover_hostfxr_in(dotnet_root)
+            .unwrap_or_else(|error| {
+                panic!(
+                    "discover hostfxr in dotnet root {}: {error}",
+                    dotnet_root.display()
+                )
+            })
             .canonicalize()
             .expect("canonicalize hostfxr for managed fixture provenance");
         let hostfxr_version = hostfxr

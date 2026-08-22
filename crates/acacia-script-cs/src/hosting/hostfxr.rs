@@ -272,8 +272,8 @@ pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError>
     }
 
     if let Some(root) = std::env::var_os("DOTNET_ROOT") {
-        let fxr_dir = PathBuf::from(root).join("host").join("fxr");
-        if let Some(hostfxr) = find_latest_hostfxr(&fxr_dir) {
+        let dotnet_root = PathBuf::from(root);
+        if let Ok(hostfxr) = discover_hostfxr_in(&dotnet_root) {
             return Ok(hostfxr);
         }
     }
@@ -281,6 +281,17 @@ pub fn discover_hostfxr(app_dir: Option<&Path>) -> Result<PathBuf, HostfxrError>
     Err(HostfxrError::NotFound(
         "no hostfxr was found under the explicit DOTNET_ROOT tooling capability".to_owned(),
     ))
+}
+
+pub fn discover_hostfxr_in(dotnet_root: &Path) -> Result<PathBuf, HostfxrError> {
+    let fxr_dir = dotnet_root.join("host").join("fxr");
+    if let Some(hostfxr) = find_latest_hostfxr(&fxr_dir) {
+        return Ok(hostfxr);
+    }
+    Err(HostfxrError::NotFound(format!(
+        "no hostfxr was found under dotnet root {}",
+        fxr_dir.display()
+    )))
 }
 
 fn find_latest_hostfxr(fxr_dir: &Path) -> Option<PathBuf> {

@@ -11,13 +11,13 @@ use std::{
 };
 
 use acacia_gpu::{GpuDevice, GpuError};
-use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr, HostfxrError};
+use acacia_script_cs::hosting::hostfxr::{Hostfxr, HostfxrError};
 
 use super::{
     AndroidToolchainOwner, CapabilityProbeFacts, CapabilityProbeLease, CapabilityProbeRegistry,
     ExecutionTarget, RunnerCapability, TargetDeviceOwner, WebToolchainOwner,
 };
-use crate::contract::ScenarioCapability;
+use crate::{contract::ScenarioCapability, dotnet_tooling::discover_tooling_hostfxr};
 use android::android_toolchain_probe;
 use collection::collect_host_capability_probes_with;
 #[cfg(test)]
@@ -398,7 +398,7 @@ fn native_ffi_probe_from_lookup(
 
 fn dotnet_probe() -> ConcreteProbeResult<Hostfxr> {
     dotnet_probe_from_discovery(
-        discover_hostfxr(None),
+        discover_tooling_hostfxr(),
         |path| path.canonicalize().map_err(|error| error.to_string()),
         Hostfxr::load,
     )

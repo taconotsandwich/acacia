@@ -5,13 +5,13 @@ use std::{
     time::Duration,
 };
 
-use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr};
+use acacia_script_cs::hosting::hostfxr::Hostfxr;
 
 use super::*;
 use crate::{
-    contract::runner_capability, identify_fixture_source, CapabilityPreflightOutcome,
-    FixtureSourceKind, FixtureWorkspace, GherkinScenarioId, ProcessContainmentGuarantee,
-    ScenarioExecutionId, ScenarioProcessRegistry,
+    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, identify_fixture_source,
+    CapabilityPreflightOutcome, FixtureSourceKind, FixtureWorkspace, GherkinScenarioId,
+    ProcessContainmentGuarantee, ScenarioExecutionId, ScenarioProcessRegistry,
 };
 
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
@@ -78,7 +78,7 @@ fn capability_decision() -> CapabilityExecutionDecision {
         native_ffi_marker,
     )
     .unwrap();
-    let host_path = discover_hostfxr(None).unwrap().canonicalize().unwrap();
+    let host_path = discover_tooling_hostfxr().unwrap().canonicalize().unwrap();
     let runtime_version = host_path
         .parent()
         .and_then(Path::file_name)

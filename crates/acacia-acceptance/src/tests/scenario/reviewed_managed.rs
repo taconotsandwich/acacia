@@ -7,14 +7,15 @@ use std::{
     rc::Rc,
 };
 
-use acacia_script_cs::hosting::hostfxr::{discover_hostfxr, Hostfxr};
+use acacia_script_cs::hosting::hostfxr::Hostfxr;
 use acacia_validation::MutationOutcome;
 
 use super::*;
 use crate::{
-    contract::runner_capability, AcceptanceWorld, CapabilityPreflightOutcome, CapabilityProbeFacts,
-    CapabilityProbeLease, FeatureCorpusSnapshot, FixtureSourceKind, ProcessContainmentGuarantee,
-    ReviewedFeatureCorpus, ReviewedManagedAssertion, ScenarioExecutionId,
+    contract::runner_capability, dotnet_tooling::discover_tooling_hostfxr, AcceptanceWorld,
+    CapabilityPreflightOutcome, CapabilityProbeFacts, CapabilityProbeLease, FeatureCorpusSnapshot,
+    FixtureSourceKind, ProcessContainmentGuarantee, ReviewedFeatureCorpus,
+    ReviewedManagedAssertion, ScenarioExecutionId,
 };
 
 extern "C" fn native_ffi_marker() -> u32 {
@@ -289,7 +290,7 @@ fn capability_decision(execution_id: ScenarioExecutionId) -> CapabilityExecution
         native_ffi_marker,
     )
     .unwrap();
-    let host_path = discover_hostfxr(None).unwrap().canonicalize().unwrap();
+    let host_path = discover_tooling_hostfxr().unwrap().canonicalize().unwrap();
     let runtime_version = host_path
         .parent()
         .and_then(Path::file_name)
