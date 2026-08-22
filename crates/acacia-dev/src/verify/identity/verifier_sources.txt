@@ -47,6 +47,7 @@ crates/acacia-acceptance/src/contract/metadata/scenario_adapter.rs
 crates/acacia-acceptance/src/contract/schema.rs
 crates/acacia-acceptance/src/contract/schema/metadata_values.rs
 crates/acacia-acceptance/src/contract/steps.rs
+crates/acacia-acceptance/src/dotnet_tooling.rs
 crates/acacia-acceptance/src/evidence.rs
 crates/acacia-acceptance/src/evidence/accumulator.rs
 crates/acacia-acceptance/src/evidence/accumulator/finish.rs
@@ -214,6 +215,7 @@ crates/acacia-acceptance/src/scenario/reviewed_imports/fixture.rs
 crates/acacia-acceptance/src/scenario/reviewed_imports/publication.rs
 crates/acacia-acceptance/src/scenario/reviewed_imports/rejected.rs
 crates/acacia-acceptance/src/scenario/reviewed_imports/supported.rs
+crates/acacia-acceptance/src/scenario/reviewed_imports/supported/projections.rs
 crates/acacia-acceptance/src/scenario/reviewed_imports/terrain.rs
 crates/acacia-acceptance/src/scenario/reviewed_input.rs
 crates/acacia-acceptance/src/scenario/reviewed_input/oracle.rs
