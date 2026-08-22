@@ -1,8 +1,8 @@
 use std::ffi::{OsStr, OsString};
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const VERIFY_PROCESS_TOKEN_ENV: &str = "ACACIA_VERIFY_PROCESS_TOKEN";
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, target_os = "linux", target_os = "macos"))]
 const MAX_ANCESTOR_DEPTH: usize = 256;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -10,17 +10,17 @@ pub(in crate::scenario::adapters) struct RetainedOuterProcessOwner {
     boundary: &'static str,
     token: Option<OsString>,
     validate_runtime: bool,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     process_pid: libc::pid_t,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     process_group: libc::pid_t,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     marker_owner_pid: libc::pid_t,
 }
 
 impl RetainedOuterProcessOwner {
     pub(in crate::scenario::adapters) fn capture(boundary: &'static str) -> Result<Self, String> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             let token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
             let process_pid = unsafe { libc::getpid() };
@@ -31,13 +31,13 @@ impl RetainedOuterProcessOwner {
                     std::io::Error::last_os_error()
                 ));
             }
-            let marker_owner_pid = validate_linux_observation(
+            let marker_owner_pid = validate_unix_observation(
                 boundary,
                 token.as_deref(),
                 process_pid,
                 process_group,
-                linux_parent_pid,
-                linux_owner_is_acacia_dev,
+                parent_pid,
+                owner_is_acacia_dev,
             )?;
             Ok(Self {
                 boundary,
@@ -48,10 +48,10 @@ impl RetainedOuterProcessOwner {
                 marker_owner_pid,
             })
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             Err(format!(
-                "{boundary} requires Linux verifier ancestry proof; this host has no reviewed complete outer containment handshake"
+                "{boundary} requires a supported Unix verifier ancestry proof; this host has no reviewed complete outer containment handshake"
             ))
         }
     }
@@ -60,7 +60,7 @@ impl RetainedOuterProcessOwner {
         if !self.validate_runtime {
             return Ok(());
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             let token = std::env::var_os(VERIFY_PROCESS_TOKEN_ENV);
             if token != self.token {
@@ -78,13 +78,13 @@ impl RetainedOuterProcessOwner {
                     std::io::Error::last_os_error()
                 ));
             }
-            let marker_owner_pid = validate_linux_observation(
+            let marker_owner_pid = validate_unix_observation(
                 self.boundary,
                 token.as_deref(),
                 process_pid,
                 process_group,
-                linux_parent_pid,
-                linux_owner_is_acacia_dev,
+                parent_pid,
+                owner_is_acacia_dev,
             )?;
             if process_pid != self.process_pid
                 || process_group != self.process_group
@@ -112,18 +112,18 @@ impl RetainedOuterProcessOwner {
             boundary,
             token: None,
             validate_runtime: false,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             process_pid: 1,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             process_group: 1,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             marker_owner_pid: 1,
         }
     }
 }
 
-#[cfg(any(test, target_os = "linux"))]
-fn validate_linux_observation(
+#[cfg(any(test, target_os = "linux", target_os = "macos"))]
+fn validate_unix_observation(
     boundary: &str,
     token: Option<&OsStr>,
     process_pid: i32,
@@ -194,7 +194,7 @@ fn validate_linux_observation(
     Ok(marker_owner_pid)
 }
 
-#[cfg(any(test, target_os = "linux"))]
+#[cfg(any(test, target_os = "linux", target_os = "macos"))]
 fn parse_marker_owner(boundary: &str, token: Option<&OsStr>) -> Result<i32, String> {
     let token = token
         .and_then(OsStr::to_str)
@@ -218,7 +218,7 @@ fn parse_marker_owner(boundary: &str, token: Option<&OsStr>) -> Result<i32, Stri
 }
 
 #[cfg(target_os = "linux")]
-fn linux_parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
+fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
     let path = format!("/proc/{pid}/stat");
     let stat = std::fs::read_to_string(&path)
         .map_err(|error| format!("read verifier ancestry `{path}`: {error}"))?;
@@ -234,17 +234,74 @@ fn linux_parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn linux_owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
+fn owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
     let path = format!("/proc/{pid}/exe");
     let executable = std::fs::read_link(&path)
         .map_err(|error| format!("inspect verifier executable `{path}`: {error}"))?;
-    Ok(executable
-        .file_name()
-        .is_some_and(linux_verifier_executable_name))
+    Ok(executable.file_name().is_some_and(verifier_executable_name))
 }
 
-#[cfg(any(test, target_os = "linux"))]
-fn linux_verifier_executable_name(name: &OsStr) -> bool {
+#[cfg(target_os = "macos")]
+fn parent_pid(pid: libc::pid_t) -> Result<libc::pid_t, String> {
+    let mut process = std::mem::MaybeUninit::<libc::proc_bsdinfo>::uninit();
+    let process_size = libc::c_int::try_from(std::mem::size_of::<libc::proc_bsdinfo>())
+        .map_err(|_| "macOS process information does not fit in a c_int".to_owned())?;
+    let observed = unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            process.as_mut_ptr().cast(),
+            process_size,
+        )
+    };
+    if observed <= 0 {
+        return Err(format!(
+            "inspect verifier ancestry for process {pid}: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    if observed != process_size {
+        return Err(format!(
+            "inspect verifier ancestry for process {pid}: expected {process_size} bytes of process information, received {observed}"
+        ));
+    }
+    let parent = unsafe { process.assume_init() }.pbi_ppid;
+    libc::pid_t::try_from(parent).map_err(|_| {
+        format!("inspect verifier ancestry for process {pid}: parent {parent} is out of range")
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn owner_is_acacia_dev(pid: libc::pid_t) -> Result<bool, String> {
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let mut buffer = [0_u8; libc::PATH_MAX as usize];
+    let buffer_size = u32::try_from(buffer.len())
+        .map_err(|_| "macOS executable path buffer does not fit in u32".to_owned())?;
+    let path_size = unsafe { libc::proc_pidpath(pid, buffer.as_mut_ptr().cast(), buffer_size) };
+    if path_size <= 0 {
+        return Err(format!(
+            "inspect verifier executable for process {pid}: {}",
+            std::io::Error::last_os_error()
+        ));
+    }
+    if path_size as usize > buffer.len() {
+        return Err(format!(
+            "inspect verifier executable for process {pid}: received an oversized path"
+        ));
+    }
+    let executable = std::ffi::CStr::from_bytes_until_nul(&buffer)
+        .map_err(|_| format!("inspect verifier executable for process {pid}: unterminated path"))?;
+    Ok(
+        std::path::Path::new(OsStr::from_bytes(executable.to_bytes()))
+            .file_name()
+            .is_some_and(verifier_executable_name),
+    )
+}
+
+#[cfg(any(test, target_os = "linux", target_os = "macos"))]
+fn verifier_executable_name(name: &OsStr) -> bool {
     name == OsStr::new("acacia-dev") || name == OsStr::new("acacia-dev (deleted)")
 }
 
