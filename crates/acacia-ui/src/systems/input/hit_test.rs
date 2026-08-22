@@ -1,25 +1,64 @@
 use super::*;
 
-#[allow(clippy::too_many_arguments)]
+#[derive(Clone, Copy)]
+struct HitTestRect {
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+}
+
+impl HitTestRect {
+    fn contains(self, point: [f32; 2]) -> bool {
+        point[0] >= self.left
+            && point[0] <= self.right
+            && point[1] >= self.top
+            && point[1] <= self.bottom
+    }
+
+    fn intersect(self, other: Self) -> Self {
+        Self {
+            left: self.left.max(other.left),
+            top: self.top.max(other.top),
+            right: self.right.min(other.right),
+            bottom: self.bottom.min(other.bottom),
+        }
+    }
+}
+
+struct HitTestContext<'a> {
+    dom: &'a DomTree,
+    layout_tree: &'a LayoutTree,
+    point: [f32; 2],
+}
+
+#[derive(Clone, Copy)]
+struct HitTestWalkState {
+    origin: [f32; 2],
+    ancestor_clip: Option<HitTestRect>,
+}
+
 fn hit_test_node(
-    dom: &DomTree,
-    layout_tree: &LayoutTree,
+    context: &HitTestContext<'_>,
     idx: u32,
-    origin_x: f32,
-    origin_y: f32,
-    mx: f32,
-    my: f32,
+    walk_state: HitTestWalkState,
     hovered_node: &mut Option<u32>,
 ) {
-    let node = &dom.nodes[idx as usize];
+    let node = &context.dom.nodes[idx as usize];
     if node.computed_style.display == Display::None {
         return;
     }
 
-    let (node_x, node_y) = if let Some(taffy_id) = node.taffy_node {
-        let layout = layout_tree.layout(taffy_id);
-        let x = origin_x + layout.x;
-        let y = origin_y + layout.y;
+    let (node_origin, node_rect) = if let Some(taffy_id) = node.taffy_node {
+        let layout = context.layout_tree.layout(taffy_id);
+        let x = walk_state.origin[0] + layout.x;
+        let y = walk_state.origin[1] + layout.y;
+        let rect = HitTestRect {
+            left: x,
+            top: y,
+            right: x + layout.width,
+            bottom: y + layout.height,
+        };
         // `visibility: hidden` elements are not hit-testable, matching CSS.
         // Because visibility inherits, a hidden subtree is non-interactive by
         // default, yet a `visibility: visible` descendant (its own computed
@@ -27,27 +66,38 @@ fn hit_test_node(
         // recursion below keeps evaluating children.
         if node.computed_style.pointer_events != acacia_ui_style::PointerEvents::None
             && node.computed_style.visibility != Visibility::Hidden
-            && mx >= x
-            && mx <= x + layout.width
-            && my >= y
-            && my <= y + layout.height
+            && rect.contains(context.point)
+            && walk_state
+                .ancestor_clip
+                .is_none_or(|clip| clip.contains(context.point))
         {
             *hovered_node = Some(idx);
         }
-        (x, y)
+        ([x, y], Some(rect))
     } else {
-        (origin_x, origin_y)
+        (walk_state.origin, None)
     };
 
-    crate::systems::for_each_child_in_paint_order(dom, idx, |child_idx| {
+    let descendant_clip = if node.computed_style.overflow != Overflow::Visible {
+        node_rect.map_or(walk_state.ancestor_clip, |rect| {
+            Some(
+                walk_state
+                    .ancestor_clip
+                    .map_or(rect, |clip| clip.intersect(rect)),
+            )
+        })
+    } else {
+        walk_state.ancestor_clip
+    };
+
+    crate::systems::for_each_child_in_paint_order(context.dom, idx, |child_idx| {
         hit_test_node(
-            dom,
-            layout_tree,
+            context,
             child_idx,
-            node_x,
-            node_y,
-            mx,
-            my,
+            HitTestWalkState {
+                origin: node_origin,
+                ancestor_clip: descendant_clip,
+            },
             hovered_node,
         );
     });
@@ -55,14 +105,18 @@ fn hit_test_node(
 
 pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> Option<u32> {
     let mut hovered_node = None;
+    let context = HitTestContext {
+        dom: &state.dom,
+        layout_tree: &state.layout_tree,
+        point: canvas_position,
+    };
     hit_test_node(
-        &state.dom,
-        &state.layout_tree,
+        &context,
         state.dom.root,
-        0.0,
-        0.0,
-        canvas_position[0],
-        canvas_position[1],
+        HitTestWalkState {
+            origin: [0.0, 0.0],
+            ancestor_clip: None,
+        },
         &mut hovered_node,
     );
     hovered_node
