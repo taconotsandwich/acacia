@@ -220,6 +220,7 @@ breadth.e12.acacia-build	formal.breadth.e12.acacia-build
 breadth.e12.acacia-build.nativeaot	formal.breadth.e12.acacia-build.nativeaot
 breadth.e12.acacia-cli	formal.breadth.e12.acacia-cli
 breadth.e12.acacia-dev-bundle	formal.breadth.e12.acacia-dev-bundle
+breadth.e12.acacia-editor-cdylib	formal.breadth.e12.acacia-editor-cdylib
 breadth.e12.acacia-editor-cli	formal.breadth.e12.acacia-editor-cli
 breadth.e12.acacia-editor-host	formal.breadth.e12.acacia-editor-host
 breadth.e12.acacia-editor-manifest	formal.breadth.e12.acacia-editor-manifest
@@ -233,8 +234,11 @@ breadth.e12.acacia-engine-packages	formal.breadth.e12.acacia-engine-packages
 breadth.e12.acacia-graph-view	formal.breadth.e12.acacia-graph-view
 breadth.e12.acacia-graph-view-build	formal.breadth.e12.acacia-graph-view-build
 breadth.e12.acacia-graph-view-ui	formal.breadth.e12.acacia-graph-view-ui
+breadth.e12.acacia-http-cdylib	formal.breadth.e12.acacia-http-cdylib
 breadth.e12.acacia-launcher	formal.breadth.e12.acacia-launcher
+breadth.e12.acacia-net-cdylib	formal.breadth.e12.acacia-net-cdylib
 breadth.e12.acacia-process-supervisor	formal.breadth.e12.acacia-process-supervisor
+breadth.e12.acacia-runtime-cdylib	formal.breadth.e12.acacia-runtime-cdylib
 breadth.e12.acacia-window	formal.breadth.e12.acacia-window
 breadth.e12.acacia-winit	formal.breadth.e12.acacia-winit
 release.build-target-profile-contracts	formal.release.build-target-profile-contracts

@@ -37,8 +37,9 @@ pub(crate) const MANAGED_RUNTIME_LIBRARY: &str =
 pub(crate) const MANAGED_RUNTIME_LIBRARY: &str =
     "target/acacia-dev/managed-native-ffi/libacacia_runtime.so";
 
-const RUNTIME_FEATURES: &str = "acacia-ui,acacia-rendering2d,acacia-animation2d,acacia-rendering3d,\
-                                acacia-physics3d,acacia-terrain3d,acacia-collections,internal-navigation";
+const RUNTIME_FEATURES: &str = "acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,\
+    acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,\
+    acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/internal-navigation";
 
 struct ManagedNativeLibrary {
     package: &'static str,
@@ -50,19 +51,19 @@ struct ManagedNativeLibrary {
 
 const MANAGED_NATIVE_LIBRARIES: [ManagedNativeLibrary; 3] = [
     ManagedNativeLibrary {
-        package: "acacia-http",
+        package: "acacia-http-cdylib",
         target: "acacia_http",
-        features: "ffi",
+        features: "acacia-http/ffi",
         destination: MANAGED_HTTP_LIBRARY,
     },
     ManagedNativeLibrary {
-        package: "acacia-net",
+        package: "acacia-net-cdylib",
         target: "acacia_net",
-        features: "ffi",
+        features: "acacia-net/ffi",
         destination: MANAGED_NET_LIBRARY,
     },
     ManagedNativeLibrary {
-        package: "acacia-runtime",
+        package: "acacia-runtime-cdylib",
         target: "acacia_runtime",
         features: RUNTIME_FEATURES,
         destination: MANAGED_RUNTIME_LIBRARY,

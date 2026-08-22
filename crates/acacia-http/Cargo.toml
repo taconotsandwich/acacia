@@ -6,7 +6,6 @@ publish = false
 
 [lib]
 name = "acacia_http"
-crate-type = ["rlib", "cdylib"]
 
 [features]
 default = []

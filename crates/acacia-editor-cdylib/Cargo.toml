@@ -1,0 +1,12 @@
+[package]
+name = "acacia-editor-cdylib"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_editor"
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-editor = { path = "../acacia-editor", default-features = false }

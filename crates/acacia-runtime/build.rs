@@ -72,10 +72,9 @@ fn configure_shader_library() {
 // without this the runtime fails to link the moment any reachable code path
 // touches `std::string`/exceptions inside the static libc++.
 //
-// `rustc-link-arg` (unscoped) applies to every final link product -- both the
-// `libacacia_runtime.so` cdylib loaded by `NativeActivity` and the
-// `acacia-runtime` binary -- which `cargo build -p acacia-runtime` builds
-// together for the Android target.
+// `rustc-link-arg` (unscoped) applies to the parent package's final binary.
+// `acacia-runtime-cdylib` repeats this group because dependency build-script
+// link arguments do not propagate into the wrapper's final Android link.
 //
 // Keyed on `CARGO_CFG_TARGET_OS` (the build *target*) rather than
 // `cfg!(target_os = "android")`: build scripts are compiled for the host, so a

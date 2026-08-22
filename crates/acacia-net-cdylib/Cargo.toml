@@ -1,0 +1,15 @@
+[package]
+name = "acacia-net-cdylib"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_net"
+crate-type = ["cdylib"]
+
+[features]
+default = ["acacia-net/default"]
+
+[dependencies]
+acacia-net = { path = "../acacia-net", default-features = false }

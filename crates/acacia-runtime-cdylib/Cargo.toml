@@ -1,0 +1,15 @@
+[package]
+name = "acacia-runtime-cdylib"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_runtime"
+crate-type = ["cdylib", "staticlib"]
+
+[features]
+default = ["acacia-runtime/default"]
+
+[dependencies]
+acacia-runtime = { path = "../acacia-runtime", default-features = false }

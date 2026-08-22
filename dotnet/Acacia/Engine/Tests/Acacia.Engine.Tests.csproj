@@ -75,7 +75,7 @@
   </PropertyGroup>
   <Target Name="BuildAcaciaNetCdylib" BeforeTargets="StageAcaciaNetCdylib"
           Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Exec Command="cargo build -p acacia-net --features ffi"
+    <Exec Command="cargo build -p acacia-net-cdylib --features acacia-net/ffi"
           WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
   </Target>
   <Target Name="StageAcaciaNetCdylib" AfterTargets="CopyFilesToOutputDirectory">
@@ -87,7 +87,7 @@
   </Target>
   <Target Name="BuildAcaciaHttpCdylib" BeforeTargets="StageAcaciaHttpCdylib"
           Condition="'$(AcaciaSkipNativeBuild)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
-    <Exec Command="cargo build -p acacia-http --features ffi"
+    <Exec Command="cargo build -p acacia-http-cdylib --features acacia-http/ffi"
           WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
   </Target>
   <Target Name="StageAcaciaHttpCdylib" AfterTargets="CopyFilesToOutputDirectory">
@@ -120,7 +120,7 @@
           Condition="'$(SkipCargoBuildForTests)' != 'true' AND '$(AcaciaNativeStagingIsDictated)' != 'true'">
     <Message Importance="normal"
              Text="Building acacia-runtime cdylib for FFI test host (skip with -p:SkipCargoBuildForTests=true)" />
-    <Exec Command="cargo build -p acacia-runtime --lib --features acacia-ui,acacia-rendering2d,acacia-animation2d,acacia-rendering3d,acacia-physics3d,acacia-terrain3d,acacia-collections,internal-navigation"
+    <Exec Command="cargo build -p acacia-runtime-cdylib --lib --features acacia-runtime/acacia-ui,acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-animation2d,acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-physics3d,acacia-runtime/acacia-terrain3d,acacia-runtime/acacia-collections,acacia-runtime/internal-navigation"
           WorkingDirectory="$(CargoWorkspaceRoot)" />
   </Target>
 </Project>

@@ -6,7 +6,6 @@ publish = false
 
 [lib]
 name = "acacia_runtime"
-crate-type = ["rlib", "cdylib", "staticlib"]
 
 [[bin]]
 name = "acacia-runtime"

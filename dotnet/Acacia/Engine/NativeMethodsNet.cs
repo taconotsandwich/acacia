@@ -113,9 +113,9 @@ internal struct FfiReplicationBridgeDisconnectLease
 
 internal static partial class NativeMethods
 {
-    // Network-FFI cdylib name. Produced by `cargo build --package acacia-net
-    // --features ffi` as `libacacia_net.so` (Unix) / `acacia_net.dll`
-    // (Windows) / `libacacia_net.dylib` (macOS). Separate from
+    // Network-FFI cdylib name. Produced by `cargo build --package
+    // acacia-net-cdylib --features acacia-net/ffi` as `libacacia_net.so`
+    // (Unix) / `acacia_net.dll` (Windows) / `libacacia_net.dylib` (macOS). Separate from
     // `BindgenLibName = "acacia_ffi"` (the runtime aggregate) because the
     // network ABI ships in its own cdylib so dotnet-test hosts can load
     // it without dragging in the full runtime. Production runtime hosts can

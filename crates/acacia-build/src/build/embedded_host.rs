@@ -201,7 +201,12 @@ pub(super) fn compile_embedded_host_runtime(
     let snapshot_dir = ctx.build_dir.join("runtime");
     snapshot_host_runtime_artifact(ctx.target, &cargo_artifact_dir, &snapshot_dir)?;
     let cargo_features = (!features.is_empty()).then(|| features.join(","));
-    write_runtime_build_receipt(&ctx.build_dir, "build", cargo_features.as_deref())?;
+    write_runtime_build_receipt(
+        &ctx.build_dir,
+        "acacia-runtime",
+        "build",
+        cargo_features.as_deref(),
+    )?;
 
     eprintln!("  runtime compiled to {}", snapshot_dir.display());
     Ok(snapshot_dir)

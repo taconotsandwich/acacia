@@ -1,0 +1,12 @@
+[package]
+name = "acacia-http-cdylib"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "acacia_http"
+crate-type = ["cdylib"]
+
+[dependencies]
+acacia-http = { path = "../acacia-http", default-features = false }

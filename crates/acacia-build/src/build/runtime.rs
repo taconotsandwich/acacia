@@ -85,6 +85,7 @@ pub(super) fn step_compile_runtime(
     };
 
     remove_runtime_build_receipt(&ctx.build_dir)?;
+    let cargo_package = runtime_cargo_package(ctx.target);
     let cargo_subcommand = runtime_cargo_subcommand(ctx.target);
     let mut command = std::process::Command::new("cargo");
     command
@@ -93,7 +94,7 @@ pub(super) fn step_compile_runtime(
         .arg("--manifest-path")
         .arg(workspace_root().join("Cargo.toml"))
         .arg("-p")
-        .arg("acacia-runtime")
+        .arg(cargo_package)
         // Engine-package selection owns the runtime's capability surface at the
         // game-compile boundary: strip the crate's own defaults (the always-on
         // `scripting` host) and re-add only the features the resolved packages
@@ -132,7 +133,7 @@ pub(super) fn step_compile_runtime(
     {
         features.push(feature.to_string());
     }
-    let cargo_features = (!features.is_empty()).then(|| features.join(","));
+    let cargo_features = runtime_cargo_feature_arg(ctx.target, &features);
     if let Some(features) = cargo_features.as_deref() {
         command.arg("--features").arg(features);
     }
@@ -173,7 +174,12 @@ pub(super) fn step_compile_runtime(
     } else {
         cargo_artifact_dir
     };
-    write_runtime_build_receipt(&ctx.build_dir, cargo_subcommand, cargo_features.as_deref())?;
+    write_runtime_build_receipt(
+        &ctx.build_dir,
+        cargo_package,
+        cargo_subcommand,
+        cargo_features.as_deref(),
+    )?;
 
     eprintln!("  runtime compiled to {}", artifact_dir.display());
     Ok(artifact_dir)
@@ -190,12 +196,13 @@ pub(super) fn remove_runtime_build_receipt(build_dir: &Path) -> Result<(), CliEr
 
 pub(super) fn write_runtime_build_receipt(
     build_dir: &Path,
+    package: &str,
     subcommand: &str,
     cargo_features: Option<&str>,
 ) -> Result<(), CliError> {
     let receipt = RuntimeBuildReceipt {
         version: RUNTIME_BUILD_RECEIPT_VERSION,
-        package: "acacia-runtime".to_string(),
+        package: package.to_string(),
         subcommand: subcommand.to_string(),
         locked: true,
         // The runtime is always compiled with `--no-default-features`; its
@@ -446,6 +453,38 @@ pub(super) fn content_compression_cargo_feature(
     }
 }
 
+pub(super) const fn runtime_cargo_package(target: TargetPlatform) -> &'static str {
+    match target {
+        TargetPlatform::Android
+        | TargetPlatform::Ios
+        | TargetPlatform::IosSimulator
+        | TargetPlatform::Web => "acacia-runtime-cdylib",
+        TargetPlatform::Windows
+        | TargetPlatform::Linux
+        | TargetPlatform::SteamOS
+        | TargetPlatform::Fedora
+        | TargetPlatform::Ubuntu
+        | TargetPlatform::MacOS => "acacia-runtime",
+    }
+}
+
+pub(super) fn runtime_cargo_feature_arg(
+    target: TargetPlatform,
+    features: &[String],
+) -> Option<String> {
+    (!features.is_empty()).then(|| {
+        if runtime_cargo_package(target) == "acacia-runtime-cdylib" {
+            features
+                .iter()
+                .map(|feature| format!("acacia-runtime/{feature}"))
+                .collect::<Vec<_>>()
+                .join(",")
+        } else {
+            features.join(",")
+        }
+    })
+}
+
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that
 // `runtime_cargo_target_args` can pass `--crate-type staticlib`, restricting the
 // build to the single archive the generated Xcode project consumes. Every other
@@ -461,7 +500,7 @@ pub(super) fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static 
     match target {
         // iOS links the runtime statically into the app binary (the Xcode
         // project force-loads `libacacia_runtime.a`), so only the staticlib is
-        // needed. `acacia-runtime`'s manifest also declares a `cdylib`, but its
+        // needed. `acacia-runtime-cdylib` also declares a `cdylib`, but its
         // `-dynamiclib` link fails on iOS: `NativeAotRuntime::from_static` binds
         // the managed NativeAOT entry points as `extern "C"` symbols that are
         // resolved only at the final app link (against `GameAssembly.a`), never

@@ -591,6 +591,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-editor-cdylib"
+version = "0.1.0"
+dependencies = [
+ "acacia-editor",
+]
+
+[[package]]
 name = "acacia-editor-cli"
 version = "0.1.0"
 dependencies = [
@@ -1024,6 +1031,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-http-cdylib"
+version = "0.1.0"
+dependencies = [
+ "acacia-http",
+]
+
+[[package]]
 name = "acacia-image"
 version = "0.1.0"
 dependencies = [
@@ -1447,6 +1461,13 @@ dependencies = [
  "webpki-roots",
  "xxhash-rust",
  "zeroize",
+]
+
+[[package]]
+name = "acacia-net-cdylib"
+version = "0.1.0"
+dependencies = [
+ "acacia-net",
 ]
 
 [[package]]
@@ -1874,6 +1895,13 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "xxhash-rust",
+]
+
+[[package]]
+name = "acacia-runtime-cdylib"
+version = "0.1.0"
+dependencies = [
+ "acacia-runtime",
 ]
 
 [[package]]

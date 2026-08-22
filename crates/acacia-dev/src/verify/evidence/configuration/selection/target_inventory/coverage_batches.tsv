@@ -22,6 +22,7 @@ acacia-derive	E9
 acacia-dev-bundle	E12
 acacia-dylib	E11
 acacia-ecs	E9
+acacia-editor-cdylib	E12
 acacia-editor-cli	E12
 acacia-editor-host	E12
 acacia-editor-manifest	E12
@@ -41,6 +42,7 @@ acacia-graph-view	E12
 acacia-graph-view-build	E12
 acacia-graph-view-ui	E12
 acacia-http	E11
+acacia-http-cdylib	E12
 acacia-image	E10
 acacia-import	E10
 acacia-import-protocol	E10
@@ -60,6 +62,7 @@ acacia-navigation-core	E10
 acacia-navigation2d	E10
 acacia-navigation3d	E10
 acacia-net	E11
+acacia-net-cdylib	E12
 acacia-net-derive	E11
 acacia-node	E11
 acacia-obj	E10
@@ -79,6 +82,7 @@ acacia-rhi-metal	E10
 acacia-rhi-wgpu	E10
 acacia-run	E11
 acacia-runtime	E11
+acacia-runtime-cdylib	E12
 acacia-script-cs	E11
 acacia-script-rs	E11
 acacia-script-rs-derive	E11

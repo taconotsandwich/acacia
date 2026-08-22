@@ -7,7 +7,6 @@ publish = false
 [lib]
 name = "acacia_editor"
 path = "src/lib.rs"
-crate-type = ["rlib", "cdylib"]
 
 [[test]]
 name = "control_parity"

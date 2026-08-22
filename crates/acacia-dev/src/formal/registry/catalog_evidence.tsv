@@ -220,6 +220,7 @@ formal.breadth.e12.acacia-build	breadth	macos-aarch64
 formal.breadth.e12.acacia-build.nativeaot	breadth	macos-aarch64
 formal.breadth.e12.acacia-cli	breadth	macos-aarch64
 formal.breadth.e12.acacia-dev-bundle	breadth	macos-aarch64
+formal.breadth.e12.acacia-editor-cdylib	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-cli	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-host	breadth	macos-aarch64
 formal.breadth.e12.acacia-editor-manifest	breadth	macos-aarch64
@@ -233,8 +234,11 @@ formal.breadth.e12.acacia-engine-packages	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view-build	breadth	macos-aarch64
 formal.breadth.e12.acacia-graph-view-ui	breadth	macos-aarch64
+formal.breadth.e12.acacia-http-cdylib	breadth	macos-aarch64
 formal.breadth.e12.acacia-launcher	breadth	macos-aarch64
+formal.breadth.e12.acacia-net-cdylib	breadth	macos-aarch64
 formal.breadth.e12.acacia-process-supervisor	breadth	macos-aarch64
+formal.breadth.e12.acacia-runtime-cdylib	breadth	macos-aarch64
 formal.breadth.e12.acacia-window	breadth	macos-aarch64
 formal.breadth.e12.acacia-winit	breadth	macos-aarch64
 formal.release.build-target-profile-contracts	release	headless

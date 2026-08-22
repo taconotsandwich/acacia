@@ -4,15 +4,11 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
-# W7: dual rlib + cdylib so the C# bridge can load `libacacia_net.so`
-# (or `acacia_net.dll`, `libacacia_net.dylib`) by name via
-# `[DllImport("acacia_net")]`. The cdylib only carries FFI symbols when
-# the `ffi` feature is enabled; default rlib-only consumers (the rest of
-# the workspace) are unaffected. The `ffi` module's rustdoc defines the C ABI
-# contract the cdylib serves.
+# W7: this crate keeps the `rlib` surface for workspace consumers, while
+# `acacia-net-cdylib` owns the stable-load C ABI surface under the
+# `acacia_net` filename (`libacacia_net.so`/`libacacia_net.dylib`/`acacia_net.dll`).
 [lib]
 name = "acacia_net"
-crate-type = ["rlib", "cdylib"]
 
 [features]
 # Game-layer modules.

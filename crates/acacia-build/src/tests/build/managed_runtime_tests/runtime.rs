@@ -30,6 +30,27 @@ fn step4_compile_runtime_uses_expected_cargo_targets() {
 }
 
 #[test]
+fn library_runtime_targets_use_the_wrapper_package_and_parent_features() {
+    for target in [
+        TargetPlatform::Android,
+        TargetPlatform::Ios,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+    ] {
+        assert_eq!(runtime_cargo_package(target), "acacia-runtime-cdylib");
+        assert_eq!(
+            runtime_cargo_feature_arg(target, &["acacia-ui".to_string(), "web".to_string()]),
+            Some("acacia-runtime/acacia-ui,acacia-runtime/web".to_string())
+        );
+    }
+    assert_eq!(runtime_cargo_package(TargetPlatform::MacOS), "acacia-runtime");
+    assert_eq!(
+        runtime_cargo_feature_arg(TargetPlatform::MacOS, &["acacia-ui".to_string()]),
+        Some("acacia-ui".to_string())
+    );
+}
+
+#[test]
 fn step4_compile_runtime_uses_rustc_only_for_ios() {
     assert_eq!(runtime_cargo_subcommand(TargetPlatform::Ios), "rustc");
     assert_eq!(
@@ -46,6 +67,7 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
     let dir = tempfile::tempdir().unwrap();
     write_runtime_build_receipt(
         dir.path(),
+        "acacia-runtime",
         "build",
         Some("acacia-core,acacia-networking,server"),
     )
