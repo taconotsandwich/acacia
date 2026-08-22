@@ -31,10 +31,6 @@ const LEGACY_OVER_CAP: &[(&str, usize)] = &[
     ("crates/acacia-material/tests/authored_merge.rs", 659),
     ("crates/acacia-shader/src/graph_authoring.rs", 1068),
     ("crates/acacia-shader/src/graph_compiler/emit.rs", 867),
-    (
-        "dotnet/Acacia/Engine/Tests/ProjectSettingsTests.RendererFeatures.cs",
-        643,
-    ),
 ];
 
 #[derive(Debug, PartialEq, Eq)]
