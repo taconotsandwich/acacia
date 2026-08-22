@@ -28,24 +28,17 @@ pub(super) fn topological_sort_nodes(mut nodes: Vec<NodeData>) -> Vec<NodeData> 
 
 pub(super) fn count_roots(
     world: &World,
-    entities: &[Entity],
+    entities: &[(Entity, Uuid)],
     entity_set: &HashSet<Entity>,
 ) -> usize {
     entities
         .iter()
-        .filter(|&&entity| {
+        .filter(|&&(entity, _)| {
             world
                 .get_component::<Parent>(entity)
                 .is_none_or(|parent| !entity_set.contains(&parent.0))
         })
         .count()
-}
-
-pub(super) fn missing_entity_uuid_error(entity: Entity) -> NodeError {
-    NodeError::ComponentDeserialize {
-        component: "EntityId".to_string(),
-        message: format!("entity {entity:?} must have a UUID assigned before saving"),
-    }
 }
 
 /// The entity carries no authoritative `NodeDimension` marker, so its kind is
@@ -66,15 +59,6 @@ pub(super) fn marker_component_mismatch(uuid: Uuid, name: &str, detail: &str) ->
         node: uuid,
         name: name.to_string(),
         detail: detail.to_string(),
-    }
-}
-
-pub(super) fn missing_parent_uuid_error(entity: Entity, parent: Entity) -> NodeError {
-    NodeError::ComponentDeserialize {
-        component: "Parent".to_string(),
-        message: format!(
-            "entity {entity:?} has included parent {parent:?} without a UUID assigned"
-        ),
     }
 }
 

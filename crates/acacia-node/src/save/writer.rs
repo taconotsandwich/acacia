@@ -85,8 +85,19 @@ pub(crate) fn save_node_with_root_policy(
         settings: NodeSettings::default(),
     };
 
-    let entity_set: HashSet<Entity> = entities.iter().copied().collect();
-    let root_count = count_roots(world, entities, &entity_set);
+    let authored_entities = entities
+        .iter()
+        .filter_map(|&entity| {
+            world
+                .get_entity_id(entity)
+                .map(|entity_id| (entity, entity_id))
+        })
+        .collect::<Vec<_>>();
+    let entity_set: HashSet<Entity> = authored_entities
+        .iter()
+        .map(|(entity, _)| *entity)
+        .collect();
+    let root_count = count_roots(world, &authored_entities, &entity_set);
     let valid_root_count = match root_policy {
         RootCountPolicy::ExactlyOne => root_count == 1,
         RootCountPolicy::OneOrMore => root_count >= 1,
@@ -95,13 +106,9 @@ pub(crate) fn save_node_with_root_policy(
         return Err(NodeError::InvalidRootCount(root_count));
     }
 
-    let mut nodes = Vec::with_capacity(entities.len());
+    let mut nodes = Vec::with_capacity(authored_entities.len());
 
-    for &entity in entities {
-        let uuid = world
-            .get_entity_id(entity)
-            .ok_or_else(|| missing_entity_uuid_error(entity))?;
-
+    for (entity, uuid) in authored_entities {
         let name = world
             .get_component::<Name>(entity)
             .map(|n| n.0.clone())
@@ -214,11 +221,7 @@ pub(crate) fn save_node_with_root_policy(
             .get_component::<Parent>(entity)
             .filter(|p| entity_set.contains(&p.0))
         {
-            Some(parent) => Some(
-                world
-                    .get_entity_id(parent.0)
-                    .ok_or_else(|| missing_parent_uuid_error(entity, parent.0))?,
-            ),
+            Some(parent) => world.get_entity_id(parent.0),
             None => None,
         };
 

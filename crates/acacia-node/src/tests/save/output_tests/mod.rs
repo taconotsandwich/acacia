@@ -28,19 +28,29 @@ multi = """
 
 #[cfg(feature = "dimension-3d")]
 #[test]
-fn save_missing_entity_uuid_returns_error() {
+fn save_excludes_entities_without_authored_identity() {
     let mut world = setup_world();
     let registry = NodeComponentRegistry::new();
 
-    let entity = world.spawn();
-    world.add_component(entity, LocalTransform3D::default());
+    let authored = spawn_3d(&mut world, LocalTransform3D::default());
+    let authored_id = world.assign_id(authored);
+    let runtime = spawn_3d(&mut world, LocalTransform3D::default());
+    let despawned = spawn_3d(&mut world, LocalTransform3D::default());
+    world.assign_id(despawned);
+    world.despawn(despawned);
 
-    let result = save_node(&world, &registry, Uuid::new_v4(), "Missing UUID", &[entity]);
+    let tree = save_node(
+        &world,
+        &registry,
+        Uuid::new_v4(),
+        "Authored Only",
+        &[authored, runtime, despawned],
+    )
+    .unwrap();
 
-    assert!(matches!(
-        result,
-        Err(NodeError::ComponentDeserialize { component, .. }) if component == "EntityId"
-    ));
+    assert_eq!(tree.nodes.len(), 1);
+    assert_eq!(tree.nodes[0].id, authored_id);
+    assert_eq!(world.get_entity_id(runtime), None);
 }
 
 /// Verify that `write_node_file` leaves no `.acacia.tmp` remnant file
