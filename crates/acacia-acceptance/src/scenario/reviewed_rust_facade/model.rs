@@ -69,6 +69,7 @@ struct MetadataPackage {
     name: String,
     manifest_path: PathBuf,
     dependencies: Vec<MetadataDependency>,
+    features: BTreeMap<String, Vec<String>>,
     targets: Vec<MetadataTarget>,
 }
 
@@ -82,6 +83,7 @@ struct MetadataDependency {
     name: String,
     kind: Option<String>,
     optional: bool,
+    rename: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,21 +175,32 @@ impl CargoMetadata {
     ) -> Result<(), String> {
         let features = self.active_facade_features()?;
         let packages = self.normal_closure_package_names()?;
-        let missing = required
-            .iter()
-            .filter(|name| !features.contains(*name) || !packages.contains(*name))
-            .cloned()
-            .collect::<Vec<_>>();
+        let mut missing = Vec::new();
+        for name in required {
+            let feature_packages = self.facade_feature_package_names(name)?;
+            if !features.contains(name) || !feature_packages.is_subset(&packages) {
+                missing.push(name.clone());
+            }
+        }
         if !missing.is_empty() {
             return Err(format!(
                 "required dimension features or packages were absent: {missing:?}"
             ));
         }
-        let present = forbidden
-            .iter()
-            .filter(|name| features.contains(*name) || packages.contains(*name))
-            .cloned()
-            .collect::<Vec<_>>();
+        let mut active_feature_packages = BTreeSet::new();
+        for feature in &features {
+            active_feature_packages.extend(self.facade_feature_package_names(feature)?);
+        }
+        let mut present = Vec::new();
+        for name in forbidden {
+            let feature_packages = self.facade_feature_package_names(name)?;
+            let has_forbidden_package = feature_packages
+                .difference(&active_feature_packages)
+                .any(|package| packages.contains(package));
+            if features.contains(name) || has_forbidden_package {
+                present.push(name.clone());
+            }
+        }
         if present.is_empty() {
             Ok(())
         } else {
@@ -399,6 +412,42 @@ impl CargoMetadata {
             .filter(|feature| feature.starts_with("acacia-"))
             .cloned()
             .collect())
+    }
+
+    fn facade_feature_package_names(&self, feature: &str) -> Result<BTreeSet<String>, String> {
+        let facade = self.facade_package()?;
+        let dependencies = facade
+            .dependencies
+            .iter()
+            .map(|dependency| {
+                (
+                    dependency.rename.as_deref().unwrap_or(&dependency.name),
+                    dependency.name.as_str(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let mut packages = BTreeSet::new();
+        let mut visited = BTreeSet::new();
+        let mut pending = VecDeque::from([feature.to_owned()]);
+        while let Some(feature) = pending.pop_front() {
+            if !visited.insert(feature.clone()) {
+                continue;
+            }
+            let entries = facade.features.get(&feature).ok_or_else(|| {
+                format!("facade Cargo metadata omitted feature definition `{feature}`")
+            })?;
+            for entry in entries {
+                if let Some(dependency) = entry.strip_prefix("dep:") {
+                    let package = dependencies.get(dependency).ok_or_else(|| {
+                        format!("facade feature `{feature}` references unknown dependency `{dependency}`")
+                    })?;
+                    packages.insert((*package).to_owned());
+                } else if !entry.contains('/') && facade.features.contains_key(entry) {
+                    pending.push_back(entry.clone());
+                }
+            }
+        }
+        Ok(packages)
     }
 
     fn optional_facade_packages(&self) -> Result<BTreeSet<String>, String> {

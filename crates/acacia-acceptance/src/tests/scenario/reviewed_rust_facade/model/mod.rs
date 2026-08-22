@@ -5,6 +5,79 @@ use tempfile::TempDir;
 
 use super::CargoMetadata;
 
+#[test]
+fn dimension_closure_resolves_facade_features_to_differently_named_crates() {
+    let metadata = CargoMetadata::parse(
+        serde_json::to_vec(&json!({
+            "packages": [
+                package(
+                    "probe",
+                    "acacia-rust-facade-probe",
+                    Path::new("/probe/Cargo.toml"),
+                    ["acacia"],
+                    [Path::new("/probe/src/lib.rs")],
+                ),
+                package_with_features(
+                    "facade",
+                    "acacia",
+                    Path::new("/acacia/Cargo.toml"),
+                    ["acacia-render", "acacia-render2d", "acacia-render3d"],
+                    [Path::new("/acacia/src/lib.rs")],
+                    json!({
+                        "acacia-rendering": ["dep:acacia-render"],
+                        "acacia-rendering2d": ["acacia-rendering", "dep:acacia-render2d"],
+                        "acacia-rendering3d": ["acacia-rendering", "dep:acacia-render3d"],
+                    }),
+                ),
+                package(
+                    "render",
+                    "acacia-render",
+                    Path::new("/render/Cargo.toml"),
+                    [],
+                    [Path::new("/render/src/lib.rs")],
+                ),
+                package(
+                    "render2d",
+                    "acacia-render2d",
+                    Path::new("/render2d/Cargo.toml"),
+                    [],
+                    [Path::new("/render2d/src/lib.rs")],
+                ),
+                package(
+                    "render3d",
+                    "acacia-render3d",
+                    Path::new("/render3d/Cargo.toml"),
+                    [],
+                    [Path::new("/render3d/src/lib.rs")],
+                ),
+            ],
+            "resolve": {
+                "root": "probe",
+                "nodes": [
+                    node("probe", ["facade"], []),
+                    node("facade", ["render", "render2d"], [
+                        "acacia-rendering",
+                        "acacia-rendering2d",
+                    ]),
+                    node("render", [], []),
+                    node("render2d", [], []),
+                    node("render3d", [], []),
+                ]
+            }
+        }))
+        .unwrap()
+        .as_slice(),
+    )
+    .unwrap();
+
+    metadata
+        .require_dimension_closure(
+            &std::collections::BTreeSet::from(["acacia-rendering2d".to_owned()]),
+            &std::collections::BTreeSet::from(["acacia-rendering3d".to_owned()]),
+        )
+        .unwrap();
+}
+
 struct ProvenanceFixture {
     _root: TempDir,
     crates_root: std::path::PathBuf,
@@ -54,10 +127,10 @@ impl ProvenanceFixture {
                 "resolve": {
                     "root": "probe",
                     "nodes": [
-                        node("probe", [("facade", json!(null))]),
-                        node("facade", [("runtime", json!(null))]),
-                        node("runtime", [("build", json!("build"))]),
-                        node("build", []),
+                        node_with_kinds("probe", [("facade", json!(null))]),
+                        node_with_kinds("facade", [("runtime", json!(null))]),
+                        node_with_kinds("runtime", [("build", json!("build"))]),
+                        node_with_kinds("build", []),
                     ]
                 }
             }))
@@ -122,6 +195,17 @@ fn package<const D: usize, const T: usize>(
     dependencies: [&str; D],
     targets: [&Path; T],
 ) -> serde_json::Value {
+    package_with_features(id, name, manifest_path, dependencies, targets, json!({}))
+}
+
+fn package_with_features<const D: usize, const T: usize>(
+    id: &str,
+    name: &str,
+    manifest_path: &Path,
+    dependencies: [&str; D],
+    targets: [&Path; T],
+    features: serde_json::Value,
+) -> serde_json::Value {
     let dependencies = dependencies
         .into_iter()
         .map(|dependency| {
@@ -129,6 +213,7 @@ fn package<const D: usize, const T: usize>(
                 "name": dependency,
                 "kind": null,
                 "optional": false,
+                "rename": null,
             })
         })
         .collect::<Vec<_>>();
@@ -141,11 +226,23 @@ fn package<const D: usize, const T: usize>(
         "name": name,
         "manifest_path": manifest_path,
         "dependencies": dependencies,
+        "features": features,
         "targets": targets,
     })
 }
 
-fn node<const N: usize>(
+fn node<const D: usize, const F: usize>(
+    id: &str,
+    dependencies: [&str; D],
+    features: [&str; F],
+) -> serde_json::Value {
+    let dependencies = dependencies.map(|package| (package, json!(null)));
+    let mut node = node_with_kinds(id, dependencies);
+    node["features"] = json!(features.into_iter().collect::<Vec<_>>());
+    node
+}
+
+fn node_with_kinds<const N: usize>(
     id: &str,
     dependencies: [(&str, serde_json::Value); N],
 ) -> serde_json::Value {
