@@ -289,15 +289,14 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
         )
         .with_evidence(EvidencePolicy::CompileOnly)
         .with_timeout(Duration::from_secs(600)),
-        // Full builds (not `--lib`): besides producing the cdylib the tripwire
-        // greps, they link the wasm32 `[[bin]]` stub, which guards the
-        // `--export-dynamic` keying in acacia-runtime/build.rs's `main` -- a
-        // host-cfg regression there hands rust-lld's wasm flavor a GNU-ld flag
-        // and fails exactly this link. Two limits of that guard: it only
-        // triggers when verify itself runs on a Linux host (elsewhere the
-        // regressed host cfg is false either way). Each build is preceded by an artifact
-        // reset so its tripwire cannot pass against stale bytes from an
-        // earlier build under `--keep-going`.
+        // These full builds select the cdylib wrapper that produces the artifact
+        // the tripwire greps and the runtime package whose wasm32 `[[bin]]` stub
+        // guards the `--export-dynamic` keying in acacia-runtime/build.rs's
+        // `main`. A host-cfg regression there hands rust-lld's wasm flavor a
+        // GNU-ld flag and fails exactly this link, though only when verify runs
+        // on a Linux host. Each build is preceded by an artifact reset so its
+        // tripwire cannot pass against stale bytes from an earlier build under
+        // `--keep-going`.
         runtime_wasm32_artifact_reset_step(
             "isolation.runtime-wasm-web-reset",
             "runtime wasm32 web-entry artifact reset",
@@ -309,6 +308,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             vec![
                 "build",
                 "-p",
+                "acacia-runtime-cdylib",
+                "-p",
                 "acacia-runtime",
                 "--no-default-features",
                 "--target",
@@ -316,7 +317,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target-dir",
                 RUNTIME_WASM32_TARGET_DIR,
                 "--features",
-                "acacia-rendering2d,acacia-window",
+                "acacia-runtime/acacia-rendering2d,acacia-runtime/acacia-window",
             ],
         )
         .with_artifact_evidence()
@@ -337,6 +338,8 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
             vec![
                 "build",
                 "-p",
+                "acacia-runtime-cdylib",
+                "-p",
                 "acacia-runtime",
                 "--no-default-features",
                 "--target",
@@ -344,7 +347,7 @@ pub(crate) fn feature_isolation_steps() -> Vec<Step> {
                 "--target-dir",
                 RUNTIME_WASM32_TARGET_DIR,
                 "--features",
-                "acacia-rendering3d,acacia-window",
+                "acacia-runtime/acacia-rendering3d,acacia-runtime/acacia-window",
             ],
         )
         .with_artifact_evidence()
