@@ -21,6 +21,7 @@ use crate::{CapabilityExecutionDecision, ClockControl, RandomnessControl, Scenar
 mod action;
 pub(super) mod outer_owner;
 mod retained_cache;
+mod retained_pkg_config;
 mod retained_toolchain;
 mod scope;
 #[cfg(test)]
@@ -30,6 +31,7 @@ mod test_support;
 pub(in crate::scenario) use action::CargoProcessAction;
 use outer_owner::RetainedOuterProcessOwner;
 use retained_cache::RetainedCargoInputs;
+use retained_pkg_config::RetainedPkgConfig;
 use retained_toolchain::RetainedRustToolchain;
 
 const RESOURCE_NAME: &str = "cargo-process";
@@ -50,6 +52,7 @@ const RETAINED_RUSTC_SHA256: &str = env!("ACACIA_ACCEPTANCE_RETAINED_RUSTC_SHA25
 struct CargoProcessState {
     cargo_inputs: RetainedCargoInputs,
     outer_owner: RetainedOuterProcessOwner,
+    pkg_config: RetainedPkgConfig,
     toolchain: RetainedRustToolchain,
     closed: bool,
 }
@@ -58,6 +61,7 @@ impl CargoProcessState {
     fn validate(&self) -> Result<(), String> {
         self.cargo_inputs.validate_unchanged()?;
         self.outer_owner.validate_unchanged()?;
+        self.pkg_config.validate_unchanged()?;
         self.toolchain.validate_unchanged()
     }
 
@@ -79,10 +83,18 @@ pub struct CargoProcessAdapter {
 
 impl fmt::Debug for CargoProcessAdapter {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (open, cargo_home, cargo_target, cargo_build_jobs, cargo_profile, cargo, rustc) = self
-            .state
-            .try_borrow()
-            .map_or((false, None, None, None, None, None, None), |state| {
+        let (
+            open,
+            cargo_home,
+            cargo_target,
+            cargo_build_jobs,
+            cargo_profile,
+            cargo,
+            rustc,
+            pkg_config,
+        ) = self.state.try_borrow().map_or(
+            (false, None, None, None, None, None, None, None),
+            |state| {
                 (
                     !state.closed,
                     Some(state.cargo_inputs.home().to_path_buf()),
@@ -91,8 +103,10 @@ impl fmt::Debug for CargoProcessAdapter {
                     state.cargo_inputs.profile_dev_debug().map(str::to_owned),
                     Some(state.toolchain.cargo_path().to_path_buf()),
                     Some(state.toolchain.rustc_path().to_path_buf()),
+                    Some(state.pkg_config.command_path().to_path_buf()),
                 )
-            });
+            },
+        );
         formatter
             .debug_struct("CargoProcessAdapter")
             .field("filesystem_root", &self.filesystem_root)
@@ -104,6 +118,7 @@ impl fmt::Debug for CargoProcessAdapter {
             .field("cargo_profile_dev_debug", &cargo_profile)
             .field("cargo", &cargo)
             .field("rustc", &rustc)
+            .field("pkg_config", &pkg_config)
             .finish()
     }
 }
@@ -118,6 +133,7 @@ impl CargoProcessAdapter {
         resources: &mut ScenarioAdapterResources,
     ) -> Result<Self, String> {
         let outer_owner = RetainedOuterProcessOwner::capture(RESOURCE_NAME)?;
+        let pkg_config = RetainedPkgConfig::capture()?;
         let toolchain = RetainedRustToolchain::capture_expected(
             PathBuf::from(RETAINED_CARGO_PATH),
             PathBuf::from(RETAINED_RUSTC_PATH),
@@ -137,6 +153,7 @@ impl CargoProcessAdapter {
             RETAINED_CARGO_TARGET_ROOT.map(PathBuf::from),
             RETAINED_CARGO_BUILD_JOBS.to_owned(),
             RETAINED_CARGO_PROFILE_DEV_DEBUG.map(str::to_owned),
+            pkg_config,
             toolchain,
             outer_owner,
         )
@@ -157,7 +174,9 @@ impl CargoProcessAdapter {
         cargo_profile_dev_debug: Option<String>,
         cargo_path: PathBuf,
         rustc_path: PathBuf,
+        pkg_config_path: PathBuf,
     ) -> Result<Self, String> {
+        let pkg_config = RetainedPkgConfig::capture_for_test(pkg_config_path)?;
         let toolchain = RetainedRustToolchain::capture(cargo_path, rustc_path)?;
         Self::install_with_outer_owner(
             clock,
@@ -170,6 +189,7 @@ impl CargoProcessAdapter {
             cargo_target_root,
             cargo_build_jobs,
             cargo_profile_dev_debug,
+            pkg_config,
             toolchain,
             RetainedOuterProcessOwner::for_test(RESOURCE_NAME),
         )
@@ -187,6 +207,7 @@ impl CargoProcessAdapter {
         cargo_target_root: Option<PathBuf>,
         cargo_build_jobs: String,
         cargo_profile_dev_debug: Option<String>,
+        pkg_config: RetainedPkgConfig,
         toolchain: RetainedRustToolchain,
         outer_owner: RetainedOuterProcessOwner,
     ) -> Result<Self, String> {
@@ -205,10 +226,12 @@ impl CargoProcessAdapter {
             cargo_profile_dev_debug,
         )?;
         outer_owner.validate_unchanged()?;
+        pkg_config.validate_unchanged()?;
         toolchain.validate_unchanged()?;
         let state = Rc::new(RefCell::new(CargoProcessState {
             cargo_inputs,
             outer_owner,
+            pkg_config,
             toolchain,
             closed: false,
         }));
@@ -247,7 +270,8 @@ impl CargoProcessAdapter {
             cargo_profile_dev_debug,
             cargo,
             rustc,
-            command_directories,
+            mut command_directories,
+            pkg_config,
             outer_process_token,
         ) = {
             let state = self
@@ -266,9 +290,11 @@ impl CargoProcessAdapter {
                 state.toolchain.cargo_path().to_path_buf(),
                 state.toolchain.rustc_path().to_path_buf(),
                 state.toolchain.command_directories()?,
+                state.pkg_config.clone(),
                 state.outer_owner.token().map(OsStr::to_os_string),
             )
         };
+        command_directories.push(pkg_config.command_directory().to_path_buf());
         let cargo_target = match cargo_target {
             Some(target) => target,
             None => validated_scenario_directory(
@@ -284,6 +310,7 @@ impl CargoProcessAdapter {
             outer_process_token.as_deref(),
         )?;
         set_controlled_command_path(&mut command, &command_directories)?;
+        pkg_config.configure(&mut command);
         command
             .env("CARGO", cargo)
             .env("RUSTC", rustc)

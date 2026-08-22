@@ -81,6 +81,12 @@ fn command_uses_explicit_retained_caches_and_scenario_owned_environment() {
         Some(fixture.rustc.as_os_str())
     );
     assert_eq!(
+        command_env(&command, "PKG_CONFIG"),
+        Some(fixture.pkg_config.as_os_str())
+    );
+    let path = command_env(&command, "PATH").unwrap();
+    assert!(std::env::split_paths(path).any(|entry| entry == fixture.pkg_config.parent().unwrap()));
+    assert_eq!(
         command_env(&command, "CARGO_TARGET_DIR"),
         Some(expected_target.as_os_str())
     );
@@ -122,6 +128,7 @@ fn command_falls_back_to_a_scenario_target_without_runner_cache() {
         None,
         fixture.cargo.clone(),
         fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
     )
     .unwrap();
 
@@ -153,6 +160,13 @@ fn retained_inputs_and_fixture_configuration_are_revalidated() {
     assert!(!resources.all_closed());
 
     fs::write(&fixture.rustc, b"retained rustc").unwrap();
+    fs::write(&fixture.pkg_config, b"mutated retained pkg-config").unwrap();
+    let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();
+    assert!(error.contains("retained pkg-config command"), "{error}");
+    let failed_close = resources.close_all();
+    assert_eq!(failed_close.failures.len(), 1);
+    fs::write(&fixture.pkg_config, b"retained pkg-config").unwrap();
+
     fs::write(fixture.cargo_home.join("config.toml"), b"[net]").unwrap();
     let error = adapter.prepare(CargoProcessAction::Metadata).unwrap_err();
     assert!(error.contains("ambient Cargo configuration"), "{error}");
@@ -222,6 +236,7 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
     )
     .unwrap_err();
     assert!(invalid_jobs.contains("must be positive"), "{invalid_jobs}");
@@ -254,6 +269,7 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
     )
     .unwrap_err();
     assert!(
@@ -277,6 +293,7 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
     )
     .unwrap_err();
     assert!(wall_clock.contains("no clock consumer"), "{wall_clock}");
@@ -296,6 +313,7 @@ fn installation_rejects_uncontrolled_inputs_and_unowned_workspace() {
         Some("0".to_owned()),
         fixture.cargo.clone(),
         fixture.rustc.clone(),
+        fixture.pkg_config.clone(),
     )
     .unwrap_err();
     assert!(unowned.contains("does not own workspace root"), "{unowned}");
