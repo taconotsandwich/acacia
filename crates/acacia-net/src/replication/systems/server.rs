@@ -430,7 +430,10 @@ pub(crate) fn net_sync_server(world: &mut World) {
                     .map(|record| record.encode_delta.clone());
                 if let Some(encode_delta) = encode_delta {
                     match encode_delta(world, *entity, baseline_bytes.as_ref()) {
-                        Some(delta) if delta.len() < current_bytes.len() => (false, delta),
+                        // With an acknowledged baseline, an equal-sized delta
+                        // preserves field-level wire semantics at no byte cost.
+                        // A larger delta still falls back to the full snapshot.
+                        Some(delta) if delta.len() <= current_bytes.len() => (false, delta),
                         Some(_) => (true, current_bytes.to_vec()),
                         None => continue,
                     }
