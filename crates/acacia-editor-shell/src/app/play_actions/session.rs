@@ -10,9 +10,7 @@ use crate::MainWindow;
 use super::super::action_surface::ActionSurface;
 use super::super::background_work::ScriptBuildStart;
 use super::super::console::{push_console_error, push_console_info};
-use super::super::play_runtime::{
-    play_error_requires_native_plugin_build, play_error_requires_script_build,
-};
+use super::super::play_runtime::play_error_requires_native_plugin_build;
 use super::super::ActionContext;
 use super::script_prompt::{
     install_script_rebuild_decisions, prompt_play_rebuild_if_needed, PendingPlayBuilds,
@@ -98,8 +96,9 @@ fn start_pending_builds_then_play(
 }
 
 /// Enter play against the compiled output as it stands, recovering through the
-/// matching build job when the backend reports missing script metadata or an
-/// unbuilt native plugin.
+/// native plugin build when the backend reports an unbuilt plugin. A refusal
+/// over missing compiled scripts is reported instead of rebuilt: the script
+/// build is the C# package's own action and is never started behind the user.
 fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     let result = context.play_presentation().apply(
         window,
@@ -109,9 +108,7 @@ fn apply_play_enter(window: &MainWindow, context: &ActionContext) {
     match result {
         Ok(_) => {}
         Err(err) => {
-            if play_error_requires_script_build(&err) {
-                start_script_build_then_play(window, context, "Play requires compiled scripts");
-            } else if play_error_requires_native_plugin_build(&err) {
+            if play_error_requires_native_plugin_build(&err) {
                 start_native_plugin_build_then_play(
                     window,
                     context,

@@ -109,6 +109,23 @@ impl BuildWork {
             };
         }
 
+        // Script building belongs to the C# scripting package, so a project
+        // without it has nothing to build: say so instead of queuing a job that
+        // could only fail. A manifest that will not load falls through, and the
+        // blocking run reports that failure where it already did.
+        let project_path = session.borrow().project_path().to_owned();
+        if !project::project_builds_scripts(Path::new(&project_path)).unwrap_or(true) {
+            return ScriptBuildStart {
+                result: EditorCommandResult::succeeded(
+                    project::NO_SCRIPT_BUILD_MESSAGE,
+                    "scripting",
+                    Vec::new(),
+                ),
+                job_id: None,
+                worker_started: false,
+            };
+        }
+
         let (job_id, params) = {
             let mut session = session.borrow_mut();
             let job_id = session.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");

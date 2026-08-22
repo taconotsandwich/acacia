@@ -95,8 +95,14 @@ fn project_script_asset_creation_is_split_into_scripts_module() {
     let project_src = include_str!("../../project.rs");
     let scripts_src = include_str!("../../project/scripts.rs");
 
+    // The facade re-exports the scripts module through several statements, so the
+    // pin reads each one rather than a single expected spelling of one of them.
+    let reexports_script_creation = project_src
+        .match_indices("pub use scripts::")
+        .filter_map(|(start, keyword)| project_src[start + keyword.len()..].split(';').next())
+        .any(|statement| statement.contains("create_project_script_asset"));
     assert!(
-        project_src.contains("pub use scripts::create_project_script_asset;"),
+        reexports_script_creation,
         "project facade must re-export script creation through the scripts module"
     );
     assert!(

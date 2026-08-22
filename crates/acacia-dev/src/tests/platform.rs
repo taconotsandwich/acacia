@@ -158,11 +158,14 @@ fn mac_ui_native_editor_smoke() {
              response={build_response} snapshot={snapshot} jobs={jobs} console={console}"
         );
     }
+    // The sample enables no C# scripting package, so the editor must report that
+    // there is nothing to build rather than queue a job. Script building belongs
+    // to acacia-script-cs and never runs behind the user's back.
     let build = build_response["value"].clone();
-    let job_id = build["jobId"]
-        .as_u64()
-        .unwrap_or_else(|| panic!("BuildScripts did not return a job id: {build}"));
-    wait_for_editor_job(&socket, job_id, Duration::from_secs(180));
+    assert!(
+        build["jobId"].is_null(),
+        "BuildScripts queued a job for a project without C# scripting: {build}"
+    );
 
     let play = live_value(
         &socket,

@@ -33,8 +33,8 @@ impl PendingPlayBuilds {
 /// prompt was not raised).
 ///
 /// This is the proactive half of the stale-build story. The reactive half only
-/// runs after a failed play-enter (see `play_error_requires_script_build` and
-/// `play_error_requires_native_plugin_build`), which cannot catch the worse case:
+/// runs after a failed play-enter (see `play_error_requires_native_plugin_build`),
+/// which cannot catch the worse case:
 /// a build that exists but predates its sources enters play happily and silently
 /// runs the previously compiled code. Checking before the enter turns both cases
 /// into one prompt.

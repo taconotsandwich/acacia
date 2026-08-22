@@ -1,7 +1,9 @@
 use super::*;
 
-/// The two enter-play refusals the shell can recover from must be told apart
-/// by their real wording, and each must route to exactly one recovery.
+/// The one enter-play refusal the shell recovers from must be recognised by
+/// its real wording, and no other refusal may claim it. A refusal over missing
+/// compiled scripts is reported to the user instead: building scripts is the
+/// C# package's own action and is never started behind them.
 ///
 /// The native message is produced by
 /// `acacia-editor-runtime/src/full/native_play.rs`, which pins the same
@@ -21,13 +23,9 @@ fn enter_play_refusals_route_to_their_own_recovery() {
         );
 
     assert!(play_error_requires_native_plugin_build(&unbuilt_plugin));
-    assert!(!play_error_requires_script_build(&unbuilt_plugin));
-
-    assert!(play_error_requires_script_build(&unbuilt_scripts));
     assert!(!play_error_requires_native_plugin_build(&unbuilt_scripts));
 
     let unrelated = "load native plugin 'ghost' from /game/plugins/ghost: \
              invalid ABI version 3";
     assert!(!play_error_requires_native_plugin_build(unrelated));
-    assert!(!play_error_requires_script_build(unrelated));
 }

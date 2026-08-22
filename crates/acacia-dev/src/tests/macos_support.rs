@@ -246,31 +246,6 @@ fn live_request(socket: &Path, request: &serde_json::Value) -> Result<serde_json
     serde_json::from_str(response.trim()).map_err(|err| format!("parse response: {err}"))
 }
 
-fn wait_for_editor_job(socket: &Path, job_id: u64, timeout: Duration) {
-    let started = Instant::now();
-    while started.elapsed() < timeout {
-        let jobs = live_value(
-            socket,
-            serde_json::json!({ "api": "Acacia.Editor.Session.Jobs.List", "arguments": {} }),
-        );
-        let Some(job) = jobs
-            .as_array()
-            .and_then(|jobs| jobs.iter().find(|job| job["id"].as_u64() == Some(job_id)))
-        else {
-            std::thread::sleep(Duration::from_millis(250));
-            continue;
-        };
-        match job["status"].as_str() {
-            Some("Succeeded") => return,
-            Some("Failed") | Some("Cancelled") => {
-                panic!("editor job {job_id} did not succeed: {job}")
-            }
-            _ => std::thread::sleep(Duration::from_millis(250)),
-        }
-    }
-    panic!("timed out waiting for editor job {job_id}");
-}
-
 fn wait_for_macos_editor_window(process: &MacProcessInfo, timeout: Duration) -> MacWindowInfo {
     let started = Instant::now();
     while started.elapsed() < timeout {

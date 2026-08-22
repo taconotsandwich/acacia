@@ -255,6 +255,15 @@ impl EditorSession {
     }
 
     pub(super) fn build_scripts_route(&mut self) -> EditorCommandResult {
+        if !crate::project::project_builds_scripts(std::path::Path::new(self.project_path()))
+            .unwrap_or(true)
+        {
+            return EditorCommandResult::succeeded(
+                crate::project::NO_SCRIPT_BUILD_MESSAGE,
+                "scripting",
+                Vec::new(),
+            );
+        }
         self.set_script_reload_state(ScriptReloadState::Building);
         let cancel = crate::project::BuildCancelHandle::new();
         let result = crate::project::prepare_build_scripts_params(self.project_path())

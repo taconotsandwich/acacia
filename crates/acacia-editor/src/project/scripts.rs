@@ -134,6 +134,23 @@ pub fn create_project_script_asset(
     Ok(())
 }
 
+/// What the editor reports when a project has no C# scripting to build.
+pub const NO_SCRIPT_BUILD_MESSAGE: &str =
+    "C# scripting is not enabled for this project; there is nothing to build.";
+
+/// Whether the project at `project_path` builds C# scripts at all.
+///
+/// Script building belongs to the `acacia-script-cs` package, so a project that
+/// does not enable it has nothing to build and must never be asked to. `Err` is
+/// reserved for a manifest that cannot be read or resolved; the build path
+/// reports that failure on its own.
+pub fn project_builds_scripts(project_path: &Path) -> Result<bool, EditorProjectError> {
+    let manifest = ProjectManifest::load(project_path)?;
+    Ok(manifest
+        .resolve_engine_packages()?
+        .contains("acacia-script-cs"))
+}
+
 pub(super) fn require_csharp_scripting_package(
     manifest: &ProjectManifest,
 ) -> Result<(), EditorProjectError> {

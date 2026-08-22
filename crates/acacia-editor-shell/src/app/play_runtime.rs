@@ -116,13 +116,6 @@ pub(super) fn enter_play(
     }
 }
 
-pub(super) fn play_error_requires_script_build(message: &str) -> bool {
-    message.contains("compiled scripts are not available")
-        || message.contains("run Build Scripts before entering play")
-        || message.contains("managed play enter did not return an instance")
-        || message.contains("failed to attach")
-}
-
 /// Whether a failed enter is the play backend refusing a native plugin whose dev
 /// dylib is absent. The backend's refusal is the only signal the shell gets, so
 /// this keys on the phrase that message is built around; changing it there

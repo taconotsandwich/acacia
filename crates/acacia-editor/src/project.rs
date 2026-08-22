@@ -198,7 +198,6 @@ use paths::resolve_asset_source_file;
 pub(crate) use paths::write_project_file_atomically;
 use paths::{existing_project_relative_file, normalize_asset_stem, writable_project_relative_file};
 pub use script_freshness::{script_build_state, ScriptBuildState};
-pub use scripts::create_project_script_asset;
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;
@@ -208,6 +207,7 @@ use scripts::{
     load_reference_editor_metadata, load_script_behavior_manifest,
     report_descriptor_manifest_status, script_manifest_console_level, EDITOR_SCRIPT_OUTPUT_DIR,
 };
+pub use scripts::{create_project_script_asset, project_builds_scripts, NO_SCRIPT_BUILD_MESSAGE};
 #[cfg(test)]
 use scripts::{
     load_script_field_descriptors, parse_native_script_behaviors, parse_script_field_descriptors,
