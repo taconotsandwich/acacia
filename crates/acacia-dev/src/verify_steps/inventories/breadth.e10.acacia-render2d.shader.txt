@@ -1,0 +1,3 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-render2d.shader	acacia-render2d	test:shader_parse		every_registered_variant_composes_and_validates
+breadth.e10.acacia-render2d.shader	acacia-render2d	test:shader_parse		registry_covers_every_sprite_module

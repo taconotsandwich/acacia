@@ -1,0 +1,289 @@
+acacia-passed-inventory-v2
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_accepts_a_public_nonserialized_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_accepts_parameterless_constructors_callable_from_the_facade(accessibility: Assembly)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_accepts_parameterless_constructors_callable_from_the_facade(accessibility: FamORAssem)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_accepts_generated_data_metadata_with_a_public_facade
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_cache_identity_changes_when_a_resolver_input_changes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_preserves_fieldless_existing_facade_registration
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_rebuilds_a_cache_entry_with_the_wrong_module_identity
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_rejects_generated_data_metadata_without_a_public_facade
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_rejects_generatorless_pure_data_assemblies(nested: False, isAbstract: True)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_rejects_generatorless_pure_data_assemblies(nested: True, isAbstract: False)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_rejects_generatorless_pure_data_assemblies(nested: True, isAbstract: True)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_reweaves_a_stale_marker_in_the_v1_cache
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_batch_validates_an_unmarked_script_assembly_with_an_existing_facade
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_counts_only_exact_engine_callback_interfaces
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_does_not_trust_a_foreign_system_nonserialized_attribute
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_honors_exact_engine_serialize_attribute
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_ignores_a_foreign_same_name_script_base
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_ignores_foreign_same_name_engine_attributes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_a_generatorless_pure_data_assembly_without_batch_classification
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_generated_data_metadata_without_a_public_facade_directly
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_nested_script_types_inaccessible_to_the_facade(accessibility: NestedFamANDAssem)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_nested_script_types_inaccessible_to_the_facade(accessibility: NestedFamily)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_nested_script_types_inaccessible_to_the_facade(accessibility: NestedPrivate)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_parameterless_constructors_inaccessible_to_the_facade(accessibility: FamANDAssem)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_parameterless_constructors_inaccessible_to_the_facade(accessibility: Family)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_parameterless_constructors_inaccessible_to_the_facade(accessibility: Private)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_rejects_serialized_fields_instead_of_shipping_facade_only_support
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Import_writes_the_fieldless_layout_override_for_nested_scripts
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ImportSafetyTests.Weave_rejects_a_marker_from_a_different_weaver_version
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Array_element_opcodes_fail_closed
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Base_typed_virtual_receiver_fails_closed_for_sealed_script
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Declared_descriptors_include_custom_base_state_keys
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Import_weave_emits_per_callback_descriptors_from_final_il
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Opaque_managed_paths_fail_closed(scriptName: "AsyncScript")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Opaque_managed_paths_fail_closed(scriptName: "ForeignFieldScript")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Opaque_managed_paths_fail_closed(scriptName: "IteratorScript")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.LifecycleDescriptorPassTests.Unresolved_script_hierarchy_fails_closed
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_reads_the_actual_post_weave_engine_IL
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_reads_v1_dotted_aggregate_layout_paths
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_rejects_woven_field_table_disagreement
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_rejects_woven_fingerprint_disagreement
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_rejects_woven_type_identity_disagreement
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_requires_the_exact_current_weave_marker
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Extract_uses_Cecil_literals_without_running_target_initializers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Field_map_v1_carries_each_woven_layout_and_network_fingerprint
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Field_map_v1_preserves_aggregate_layouts_and_defaults
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Field_map_v1_rejects_offset_and_string_overflow
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_allows_repeated_fingerprints_only_for_identical_signatures
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_deduplicates_exact_copies_and_rejects_conflicting_identity
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_is_byte_stable_across_assembly_input_order
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_rejects_cross_assembly_behavior_identity_conflicts
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_rejects_cross_assembly_data_conflicts_and_malformed_descriptors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_rejects_malformed_descriptor_classification_refs_and_field_types
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_rejects_missing_or_unknown_behavior_properties
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_rejects_noncanonical_data_identity_and_field_keys
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_retains_every_imported_assembly_literal_manifest
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Merge_unions_cross_assembly_reference_contract_implementers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Metadata_CLI_rejects_unwoven_input_before_writing_any_artifact
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Metadata_CLI_requires_current_woven_inputs_and_emits_all_artifacts
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Metadata_rejects_malformed_dynamic_role_shapes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Metadata_rejects_noncanonical_fixed_field_tag_shapes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Metadata_requires_explicit_replication_policy_fields
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Network_schema_identity_is_selected_shape_and_policy_only
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Network_schema_matches_rust_for_dynamic_aggregate_reference_contract
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Script_fields_uses_final_sanitized_collision_keys_and_prefixes_reserved_names
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Write_commits_all_five_artifacts
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.ShippedMetadataTests.Write_preflight_failure_leaves_existing_artifacts_unchanged
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_manifest_pins_the_qualified_tool
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_optional_policy_returns_null_when_tool_is_unavailable(setting: "0")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_optional_policy_returns_null_when_tool_is_unavailable(setting: null)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_accepts_only_qualified_success(setting: "0")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_accepts_only_qualified_success(setting: "1")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_accepts_only_qualified_success(setting: null)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_rejects_invalid_values_before_probe(setting: " 1")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_rejects_invalid_values_before_probe(setting: "")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_rejects_invalid_values_before_probe(setting: "01")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_rejects_invalid_values_before_probe(setting: "1 ")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_policy_rejects_invalid_values_before_probe(setting: "true")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_required_policy_reports_missing_tool_and_manifest
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.IlVerify_result_parser_preserves_errors_and_rejects_tool_failure
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_batch_runs_full_tier1_for_source_generated_serialized_assembly
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_batch_skips_the_engine_and_non_game_references
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_batch_weaves_copy_and_writes_plan_leaving_original_untouched
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_data_and_serializer_facade_methods_are_documented_noops
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_namespace_matches_generator_formula(name: "")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_namespace_matches_generator_formula(name: "123-weird.name")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_namespace_matches_generator_formula(name: "GameAssembly")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_namespace_matches_generator_formula(name: "TestFixtures")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_namespace_matches_generator_formula(name: "Vendor.Physics")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_facade_pass_declines_when_facade_already_present
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_is_idempotent_no_duplicate_facade
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_metadata_preserves_dimensions_and_required_descriptors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_registers_scripts_with_expected_scriptruntime_calls
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_rejects_generatorless_data_assets_before_marking
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_rejects_nested_generatorless_data_assets_before_marking
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_synthesizes_public_facade_in_generator_namespace
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_weave_is_deterministic_across_runs
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Import_woven_assembly_introduces_no_new_ilverify_errors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Mismatched_marked_aggregate_assembly_requires_a_clean_rebuild
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_alias_return_calls_are_rejected_loudly
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_branch_and_ref_escape_are_rejected_loudly(fullName: "Acacia.Weaver.TestFixtures.AggregateBranchMutation"···, expected: "cannot be woven safely")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_branch_and_ref_escape_are_rejected_loudly(fullName: "Acacia.Weaver.TestFixtures.AggregateRefEscapeScrip"···, expected: "returned by reference")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_class_default_uses_private_constructor_and_keeps_nonserialized_state
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_class_local_alias_mutation_is_rejected_loudly
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_collection_layout_skew_is_rejected(flaw: "missing", expected: "elementLayout is empty")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_collection_layout_skew_is_rejected(flaw: "path", expected: "names missing instance field")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_collection_layout_skew_is_rejected(flaw: "tag", expected: "compiled type 'System.Int32' maps to tag 1")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_collection_rejects_nonserializable_intermediate_node
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_manifest_forgery_is_rejected(flaw: "name", expected: "requires name to equal its exact memberPath")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_manifest_forgery_is_rejected(flaw: "orphan", expected: "stale or unreachable memberPath")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_manifest_forgery_is_rejected(flaw: "value_kind", expected: "compiled type")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_reference_passed_by_value_is_rejected_loudly
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_rejects_foreign_same_name_asset_ref_type
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_rejects_foreign_same_name_serialize_field_attribute
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_rid_layout_path_must_resolve_before_runtime_gate
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_root_reads_same_assembly_serializable_base_fields_privately
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_aggregate_root_rejects_nonserializable_intermediate_node
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_closed_generic_reference_layouts_dispatch_per_construction
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_direct_reference_array_uses_atomic_reference_backend
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_direct_reference_collection_uses_atomic_reference_backend(fieldName: "PayloadList", kind: 2, shimMethodName: "<PayloadList>k__ListShim", shimFactoryName: "CreateSerializedReferenceListShim", setAllMethodName: "<PayloadList>k__ListSetAll", setAllHelperName: "WriteWholeSerializedReferenceList")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_direct_reference_collection_uses_atomic_reference_backend(fieldName: "PayloadMap", kind: 3, shimMethodName: "<PayloadMap>k__DictionaryShim", shimFactoryName: "CreateSerializedReferenceDictionaryValueShim", setAllMethodName: "<PayloadMap>k__DictionarySetAll", setAllHelperName: "WriteWholeSerializedReferenceDictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_direct_reference_collection_uses_atomic_reference_backend(fieldName: "PayloadSet", kind: 4, shimMethodName: "<PayloadSet>k__HashSetShim", shimFactoryName: "CreateSerializedReferenceHashSetShim", setAllMethodName: "<PayloadSet>k__HashSetSetAll", setAllHelperName: "WriteWholeSerializedReferenceHashSet")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_dynamic_rid_contract_must_match_compiled_role_type(aggregateElement: False)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_dynamic_rid_contract_must_match_compiled_role_type(aggregateElement: True)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_explicit_struct_constructor_is_used_for_every_decode_shape
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_hidden_aggregate_hierarchy_field_is_rejected_as_ambiguous
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_identical_inherited_aggregate_root_plans_are_woven_once
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_incompatible_inherited_aggregate_root_plans_are_rejected
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_inherited_reference_state_is_woven_once_and_dispatched_per_concrete_layout
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_nested_closed_generic_member_path_is_authoritative
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_nested_closed_generic_reference_with_constructed_argument_is_woven
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_nested_direct_reference_list_uses_generalized_aggregate_root_batch
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_nested_fixed_rid_uses_one_generalized_aggregate_root_batch
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_non_rid_reference_dynamics_preserve_detached_values_and_capture_wire_roles
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_non_rid_roles_require_null_reference_contract(role: "dynamic")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_non_rid_roles_require_null_reference_contract(role: "fixed")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_non_rid_roles_require_null_reference_contract(role: "layout")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_nonserialized_hidden_field_does_not_mask_serialized_base_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "aggregate_empty", expected: "elementLayout is empty")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "aggregate_scalar", expected: "scalar kind cannot use aggregate value tag 19")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "byte_overflow", expected: "integer from 0 through 255")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "dot_member", expected: "dot-qualified memberPath segment")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "duplicate_layout", expected: "duplicate or prefix-conflicting")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "nonaggregate_layout", expected: "non-empty elementLayout")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "prefix_layout", expected: "duplicate or prefix-conflicting")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "reference_key", expected: "direct reference dictionary key tag 17")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_malformed_role_and_path_metadata(flaw: "root_extra", expected: "unexpected property 'extra'")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_parser_rejects_reserved_canonical_script_field_path
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_real_compiler_aggregate_collection_roles_generate_canonical_codecs
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_real_compiler_aggregate_root_is_fresh_by_value_and_rewrites_deep_mutations
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_real_compiler_aggregate_root_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_real_compiler_struct_aggregate_root_is_rewritten_by_value
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_array_rejects_managed_element_addresses_before_weaving
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_collection_views_preserve_detached_behavior_and_graph_rids
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_contract_rejects_unassignable_shipped_implementation
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_contract_rejects_user_authored_attachment_interface
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_dictionary_supports_aggregate_keys_without_rid_leaves
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_object_nested_aggregate_preserves_detached_graph_and_clear_guards
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_object_nested_aggregate_uses_one_atomic_graph_batch
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_object_rid_aggregate_roles_emit_graph_aware_views_and_capture
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_shell_moves_fixed_scratch_into_exact_native_accessors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_shell_weaves_all_top_level_non_rid_dynamic_roles
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_shell_weaves_direct_rid_collection_views_and_capture
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_reference_type_must_be_factory_eligible
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_rewritten_control_flow_has_only_valid_long_targets
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_rid_dictionary_keys_remain_schema_rejections(nested: False, expected: "cannot use direct reference dictionary key tag 20")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_rid_dictionary_keys_remain_schema_rejections(nested: True, expected: "cannot contain reference RID leaves in a dictionar"···)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_rid_role_requires_reference_contract_object
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_script_nested_rid_aggregate_collections_share_one_root_batch
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_script_rid_aggregate_collection_roles_use_graph_backend(fieldName: "HolderList", kind: 2, getterName: "<HolderList>k__ListShim", createName: "CreateReferenceAggregateListShim", setterName: "<HolderList>k__ListSetAll", writeName: "WriteWholeReferenceAggregateList")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_script_rid_aggregate_collection_roles_use_graph_backend(fieldName: "HolderMap", kind: 3, getterName: "<HolderMap>k__DictionaryShim", createName: "CreateReferenceAggregateDictionaryValueShim", setterName: "<HolderMap>k__DictionarySetAll", writeName: "WriteWholeReferenceAggregateDictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_script_rid_aggregate_collection_roles_use_graph_backend(fieldName: "HolderSet", kind: 4, getterName: "<HolderSet>k__HashSetShim", createName: "CreateReferenceAggregateHashSetShim", setterName: "<HolderSet>k__HashSetSetAll", writeName: "WriteWholeReferenceAggregateHashSet")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_struct_private_ctor_and_inherited_aggregate_roots_are_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_valid_aggregate_leaf_rid_contract_emits_graph_aware_array_accessors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.SchemaV1_valid_fixed_rid_contract_weaves_script_accessor_and_reference_shell
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_manifest_rejects_fixed_type_and_layout_skew(tag: 0, size: 4, align: 8, expected: "size/align 4/8")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_manifest_rejects_fixed_type_and_layout_skew(tag: 0, size: 8, align: 4, expected: "size/align 8/4")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_manifest_rejects_fixed_type_and_layout_skew(tag: 1, size: 4, align: 4, expected: "compiled type 'System.Single' maps to tag 0")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_allows_constructor_call_on_known_other_instance
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_errors_loudly_on_constructor_body_write
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_errors_loudly_on_constructor_called_helper_write
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_errors_loudly_on_ldflda_of_woven_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_preserves_zero_field_manifest_entry_for_scanner
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rejects_constructor_this_alias_and_static_helper_write
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rejects_constructor_this_flow_through_all_helper_shapes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rejects_derived_constructor_access_to_inherited_woven_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rejects_immediate_delegate_but_preserves_deferred_delegate
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rejects_store_in_same_type_delegating_constructor
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rewrites_cross_instance_store_in_same_type_constructor
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rewrites_field_to_blob_property_and_strips_ctor_store
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_rewrites_foreign_constructor_store_instead_of_dropping_it
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_weave_supports_sbyte_ushort_and_char_value_tags
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier1_woven_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_manifest_rejects_foreign_same_name_engine_reference_types(foreignIdentity: AssetRef, fieldName: "AssetField", expected: "not an AssetRef<T>")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_manifest_rejects_foreign_same_name_engine_reference_types(foreignIdentity: Component, fieldName: "CameraField", expected: "neither a Node nor a Component")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_manifest_rejects_foreign_same_name_engine_reference_types(foreignIdentity: Node, fieldName: "NodeField", expected: "neither a Node nor a Component")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_weave_errors_loudly_on_ldflda_of_reference_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_weave_rewrites_reference_fields_to_blob_properties
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier2_woven_reference_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier3_weave_errors_loudly_on_ldflda_of_string_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier3_weave_rewrites_string_field_to_cached_native_property
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier3_woven_string_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: CollectionsMarshal, expected: "CollectionsMarshal")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: CompoundDictionaryLocalAddress, expected: "concrete Dictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: ConcreteDictionarySink, expected: "concrete Dictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: ConcreteProjectionSink, expected: "Keys")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: CustomComparer, expected: "custom comparer")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: DictionaryLdflda, expected: "managed address")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: GetType, expected: "System.Object::GetType")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: MixedCompoundDictionaryLocal, expected: "concrete Dictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: MixedDictionaryEnumeratorProducer, expected: "mixed or non-woven collection producers")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: MixedProjectionProducer, expected: "mixed or non-woven projection producers")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: MixedSetEnumeratorProducer, expected: "mixed or non-woven collection producers")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: ObjectSink, expected: "concrete Dictionary")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: ReferenceEqualsNull, expected: "System.Object::ReferenceEquals")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: SetLdflda, expected: "managed address")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: SetObjectSink, expected: "concrete HashSet")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_collection_misuse_is_rejected_loudly(flaw: UnsupportedMember, expected: "no live-view equivalent")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_dictionary_manifest_rejects_undefined_key_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_dictionary_manifest_rejects_value_tag_holes
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_dictionary_manifest_rejects_value_type_skew
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_dictionary_manifest_requires_explicit_key_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_set_manifest_rejects_element_type_skew
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_set_manifest_rejects_undefined_element_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_set_manifest_requires_explicit_element_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_weave_rewrites_dictionary_and_set_fields_to_live_views
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier45_woven_dictionary_and_set_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_array_address_fixtures_are_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_compound_indexer_rewrites_are_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_list_compound_indexer_unsafe_locals_are_rejected
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_array_replacement_during_index_evaluation
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_no_check_prefix_on_array_address
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_uninspectable_same_module_call_during_array_capture
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_unproven_external_call_during_array_capture
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: Branch, expected: "control flow")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: GenericOverload, expected: "mutable instance call")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: Interlocked, expected: "atomic operation")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: MultiAliasWrite, expected: "alias remains live")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: RefCall, expected: "ref/out/in parameter")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: RefLocal, expected: "byref local")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_rejects_value_field_address_escapes(flaw: RefReturn, expected: "returned by reference")
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_scalar_address_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_weave_rewrites_dictionary_compound_indexers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_weave_rewrites_list_compound_indexers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_weaves_array_element_compound_rmw_through_get_and_set
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_weaves_readonly_prefixed_array_address_without_orphaning_prefix
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier46_weaves_value_field_leaf_reads_and_rmw_with_leaf_merge
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_math_struct_collection_manifest_rejects_type_tag_skew(target: "array", wrongTag: 9, fieldName: "V2Array", compiledType: "System.Numerics.Vector2", actualTag: 8)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_math_struct_collection_manifest_rejects_type_tag_skew(target: "dictionary-key", wrongTag: 9, fieldName: "V4ToQuaternion", compiledType: "System.Numerics.Vector4", actualTag: 10)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_math_struct_collection_manifest_rejects_type_tag_skew(target: "dictionary-value", wrongTag: 10, fieldName: "V4ToQuaternion", compiledType: "System.Numerics.Quaternion", actualTag: 11)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_math_struct_collection_manifest_rejects_type_tag_skew(target: "list", wrongTag: 10, fieldName: "V3List", compiledType: "System.Numerics.Vector3", actualTag: 9)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_math_struct_collection_manifest_rejects_type_tag_skew(target: "set", wrongTag: 8, fieldName: "QuaternionSet", compiledType: "System.Numerics.Quaternion", actualTag: 11)
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_weaves_math_struct_collection_tags_through_value_forwarders_and_shims
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier47_woven_math_struct_collection_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_array_manifest_rejects_element_type_skew
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_array_manifest_rejects_undefined_element_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_list_manifest_rejects_element_type_skew
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_list_manifest_rejects_undefined_element_tag
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_list_weave_is_idempotent
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_ref_array_weave_is_idempotent
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_ref_list_weave_is_idempotent
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_concrete_list_sink
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_ldelema_of_array_element
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_ldflda_of_list_field
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_list_object_escape
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_mixed_list_enumerator_producers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_errors_loudly_on_unsupported_list_member
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_ref_array_fields_through_ref_helpers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_ref_list_fields_through_ref_factories
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_string_array_field_through_string_helpers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_string_list_field_through_string_helpers
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_value_array_field_to_native_forwarders
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_weave_rewrites_value_list_field_to_live_view
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_woven_array_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_woven_list_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_woven_ref_array_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Tier4_woven_ref_list_fixture_is_ilverify_clean
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_injects_marker_with_v1
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_is_deterministic_across_runs
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_is_idempotent_and_does_not_double_inject
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_preserves_sequence_points_and_documents
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_self_defined_marker_injects_once_and_is_idempotent
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_self_defined_marker_is_deterministic_across_runs
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weave_self_defined_marker_preserves_sequence_points
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weaver_managed_type_constants_resolve_in_the_engine_module
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Weaver_rejects_unsupported_manifest_version
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.Woven_assembly_introduces_no_new_ilverify_errors
+fast.dotnet-weaver-tests	WeaverTests	dotnet		Acacia.Weaver.Tests.WeaverTests.XxHash64_matches_reference_vectors

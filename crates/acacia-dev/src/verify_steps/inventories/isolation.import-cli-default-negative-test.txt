@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+isolation.import-cli-default-negative-test	acacia-import-cli	lib		import_model::tests::stage_external_model_rejects_unsupported_extension

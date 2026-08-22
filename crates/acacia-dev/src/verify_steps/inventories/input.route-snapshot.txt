@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+input.route-snapshot	acacia-editor	test:ux_snapshots		input::input_route_validation_snapshot

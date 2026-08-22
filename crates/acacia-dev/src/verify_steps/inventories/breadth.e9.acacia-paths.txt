@@ -1,0 +1,8 @@
+acacia-passed-inventory-v2
+breadth.e9.acacia-paths	acacia-paths	doc-tests:acacia_paths		
+breadth.e9.acacia-paths	acacia-paths	lib		tests::canonical_project_paths_share_one_state_key
+breadth.e9.acacia-paths	acacia-paths	lib		tests::different_projects_have_different_state_keys
+breadth.e9.acacia-paths	acacia-paths	lib		tests::distinct_non_utf_project_paths_have_different_state_keys
+breadth.e9.acacia-paths	acacia-paths	lib		tests::dock_layout_is_outside_the_project
+breadth.e9.acacia-paths	acacia-paths	lib		tests::explicit_root_partitions_settings_state_data_cache_and_logs
+breadth.e9.acacia-paths	acacia-paths	lib		tests::per_project_user_files_are_outside_the_project

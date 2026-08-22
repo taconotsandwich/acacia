@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+replay.route-registry-contract	acacia-editor-protocol	test:registry_contract		build_scripts_result_shape_is_identical_across_host_and_live_surfaces
+replay.route-registry-contract	acacia-editor-protocol	test:registry_contract		command_value_metadata_matches_live_success_values
+replay.route-registry-contract	acacia-editor-protocol	test:registry_contract		live_input_empty_string_releases_every_key
+replay.route-registry-contract	acacia-editor-protocol	test:registry_contract		live_render_dimensions_are_an_all_or_none_pair

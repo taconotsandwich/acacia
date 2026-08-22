@@ -1,0 +1,23 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	doc-tests:acacia_editor_manifest		
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::builtin_manifest_carries_component_dimensions
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::builtin_manifest_carries_uicanvas_enum_fields
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::builtin_manifest_contains_2d_components
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::builtin_manifest_contains_core_authoring_components
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::builtin_manifest_contains_new_subsystem_components
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::dimension_marker_contract::builtin_component_names_obey_the_dimension_marker_contract
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::directional_light_enabled_default_is_true
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::every_builtin_component_has_a_deliberate_package_attribution
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::every_resolvable_package_id_is_a_catalog_engine_package
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::integer_defaults_harvest_as_integers
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::manifest_types_2d_asset_ref_fields
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::mesh_renderer_bool_defaults_are_true
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::navigation_component_package_routes_use_terminal_dimensions
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::package_filtered_manifest_keeps_ui_general_without_dimension_rendering
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::package_filtered_manifest_requires_explicit_cloth_package
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::package_filtered_manifest_requires_explicit_terrain_package
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::package_filtered_manifest_separates_2d_and_3d_rendering
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::package_filtered_manifest_separates_navigation_dimensions
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::spot_check_component_package_attributions
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::sprite_and_camera_2d_defaults_are_sane
+breadth.e12.acacia-editor-manifest	acacia-editor-manifest	lib		tests::suffixed_builtin_components_keep_canonical_dimensions_and_ids

@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e11.acacia	acacia	doc-tests:acacia		
+breadth.e11.acacia	acacia	lib		
+breadth.e11.acacia	acacia	test:core_vertical		core_node_registry_contains_initial_authoring_components
+breadth.e11.acacia	acacia	test:core_vertical		core_node_round_trip_preserves_render_physics_audio_sources
+breadth.e11.acacia	acacia	test:core_vertical		core_plugins_bootstrap_headless_scene_and_run_frame
+breadth.e11.acacia	acacia	test:physics_2d_3d_parallel		physics_2d_and_3d_step_independently_in_one_app

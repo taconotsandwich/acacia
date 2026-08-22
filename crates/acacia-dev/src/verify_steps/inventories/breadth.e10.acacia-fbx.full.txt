@@ -1,0 +1,16 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-fbx.full	acacia-fbx	doc-tests:acacia_fbx		
+breadth.e10.acacia-fbx.full	acacia-fbx	lib		
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		cube_material_values
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		cube_node_hierarchy_and_transforms
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		fbx_analysis_declares_external_texture_source
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		fbx_analysis_rejects_external_texture_outside_asset_root
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		fbx_external_texture_is_tracked_by_analysis
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		fbx_texture_wrap_modes_are_emitted_as_material_sampler
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		mesh_feature::cube_primary_mesh_geometry
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		mesh_feature::multi_material_splits_into_two_mesh_assets
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		mesh_feature::skinned_skeleton_skin_and_clips
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		multi_material_materials_and_node_split
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		selected_catalog_scale_is_applied
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		skinned_two_clips_and_graph_wiring
+breadth.e10.acacia-fbx.full	acacia-fbx	test:import		unskinned_node_animation_emits_controller_clip_and_target

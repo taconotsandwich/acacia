@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e9.acacia-derive	acacia-derive	doc-tests:acacia_derive		
+breadth.e9.acacia-derive	acacia-derive	lib		node_component::naming::tests::dimensioned_component_names_are_their_own_display_names
+breadth.e9.acacia-derive	acacia-derive	lib		node_component::naming::tests::humanize_splits_camel_case_wire_names
+breadth.e9.acacia-derive	acacia-derive	lib		node_component::naming::tests::humanize_splits_trailing_single_letter_axes
+breadth.e9.acacia-derive	acacia-derive	lib		node_component::naming::tests::humanize_title_cases_snake_case_wire_names
+breadth.e9.acacia-derive	acacia-derive	test:derive_contracts		component_derive_preserves_the_type_name_and_generic_constraints

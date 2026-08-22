@@ -1,0 +1,4 @@
+acacia-passed-inventory-v2
+gpu.runtime-offscreen-render	acacia-editor-runtime	test:render_frame		render_camera_clear_to_image
+gpu.runtime-offscreen-render	acacia-editor-runtime	test:render_frame		render_cube_geometry_to_image
+gpu.runtime-offscreen-render	acacia-editor-runtime	test:render_frame		render_ui_canvas_overlay_to_image

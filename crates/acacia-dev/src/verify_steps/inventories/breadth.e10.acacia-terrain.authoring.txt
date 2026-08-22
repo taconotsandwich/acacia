@@ -1,0 +1,12 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		binary_loader_extension_is_acaciadata
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		binary_tile_round_trips_through_loader
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		hole_mask_end_to_end_set_get_clear_serde
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		hole_mask_serde_validates_through_public_api
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		max_resolution_is_stable_at_8192
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end		smallest_spec_legal_tile_round_trips
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:end_to_end_asset_io		terrain_tile_round_trips_through_disk
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:node_descriptor		deserialise_full_terrain_node_component
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:node_descriptor		deserialise_minimal_terrain_node_component_uses_defaults
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:streaming_asset_io		streaming_handles_missing_tile_blob_gracefully
+breadth.e10.acacia-terrain.authoring	acacia-terrain	test:streaming_asset_io		streaming_loads_tile_blob_via_asset_server_load_key

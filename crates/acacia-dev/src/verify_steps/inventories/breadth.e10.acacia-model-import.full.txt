@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		emitted_node_fragment_expands_through_instance_expansion
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		fragment_strings_and_ids_and_primary_rule
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		lod_ids_derive_from_source_id_and_canonical_registry_fragment
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		orthographic_camera_emits_size_and_aspect_without_fov
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		packed_node_decodes_with_hierarchy_and_component_refs
+breadth.e10.acacia-model-import.full	acacia-model-import	test:emit		skin_influences_truncate_to_top_four_and_renormalize

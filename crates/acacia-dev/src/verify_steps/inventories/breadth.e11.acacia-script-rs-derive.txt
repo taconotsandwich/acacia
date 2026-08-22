@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	doc-tests:acacia_script_rs_derive		
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::data_arguments_are_rejected
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::generic_data_type_reports_a_data_specific_reason
+breadth.e11.acacia-script-rs-derive	acacia-script-rs-derive	lib		parse::tests::reserved_script_metadata_field_is_rejected

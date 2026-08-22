@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-graph-view	acacia-graph-view	doc-tests:acacia_graph_view		
+breadth.e12.acacia-graph-view	acacia-graph-view	lib		
+breadth.e12.acacia-graph-view	acacia-graph-view	test:dependency_boundary		editor_without_graph_package_excludes_authoring_view_and_encoder
+breadth.e12.acacia-graph-view	acacia-graph-view	test:dependency_boundary		runtime_graph_feature_tree_contains_view_but_not_authoring_or_encoder
+breadth.e12.acacia-graph-view	acacia-graph-view	test:dependency_boundary		runtime_public_surface_has_no_source_topology_mutation_or_encoding_api
+breadth.e12.acacia-graph-view	acacia-graph-view	test:dependency_boundary		runtime_view_manifest_excludes_authoring_and_encoder_crates

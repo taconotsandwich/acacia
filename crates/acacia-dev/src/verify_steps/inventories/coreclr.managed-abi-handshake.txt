@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+coreclr.managed-abi-handshake	acacia-script-cs	test:script_lifecycle		built_editor_engine_reports_the_editor_managed_abi_handshake

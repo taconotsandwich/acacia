@@ -1,0 +1,6 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-editor-test-support	acacia-editor-test-support	doc-tests:acacia_editor_test_support		
+breadth.e12.acacia-editor-test-support	acacia-editor-test-support	lib		
+breadth.e12.acacia-editor-test-support	acacia-editor-test-support	test:world_authoring		run_world_authoring_derives_flags_from_observed_driver_data
+breadth.e12.acacia-editor-test-support	acacia-editor-test-support	test:world_authoring		run_world_authoring_propagates_each_driver_error_and_stops
+breadth.e12.acacia-editor-test-support	acacia-editor-test-support	test:world_authoring		run_world_authoring_records_semantic_call_order_and_arguments

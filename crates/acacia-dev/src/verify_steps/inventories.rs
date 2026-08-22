@@ -5,11 +5,12 @@
 //! shrinking a still-green run. These lists are measurements, not assertions:
 //! the recorder writes them from an observed run and nothing else may.
 //!
-//! One file per batch. Every line after the banner is one row of tab-separated
-//! fields naming the step, package or project, test target, host, and last the
-//! test name. A row carries its own key, so it means the same thing wherever it
-//! lands and git can merge two recordings by taking the union of their lines,
-//! which is what the tracked .gitattributes asks it to do:
+//! Each step owns one file named `<step-id>.txt`, created by its first
+//! recording. The file name determines ownership, and every line after the
+//! banner is one row of tab-separated fields naming the step, package or
+//! project, test target, host, and last the test name. A row carries its own
+//! key, so git can merge two recordings of the same step by taking the union of
+//! their lines, which is what the tracked .gitattributes asks it to do:
 //!
 //! ```text
 //! acacia-passed-inventory-v2
@@ -47,8 +48,6 @@ const HOSTS: &[&str] = &[
 ];
 pub(crate) const DOTNET_TARGET_KEY: &str = "dotnet";
 const TARGET_KINDS: &[&str] = &["bin", "doc-tests", DOTNET_TARGET_KEY, "test"];
-
-const STEP_BATCH: &str = "steps";
 
 include!(concat!(env!("OUT_DIR"), "/passed_inventories.rs"));
 
@@ -119,27 +118,13 @@ pub(crate) fn names_for(
     recorded.get(&key).map(Vec::as_slice)
 }
 
-/// The shard that owns a step's sections, mirroring `validate_shard_ownership`.
-pub(crate) fn shard_for(step_id: &str) -> Result<&'static str, String> {
-    let Some(rest) = step_id.strip_prefix("breadth.") else {
-        return Ok(STEP_BATCH);
-    };
-    let batch = rest.split('.').next().unwrap_or_default();
-    shards()
-        .iter()
-        .copied()
-        .map(|(known, _)| known)
-        .find(|known| *known != STEP_BATCH && *known == batch)
-        .ok_or_else(|| format!("step `{step_id}` belongs to no passed-inventory shard"))
+pub(crate) fn shard_path(root: &Path, step_id: &str) -> PathBuf {
+    root.join(DIRECTORY).join(format!("{step_id}.txt"))
 }
 
-pub(crate) fn shard_path(root: &Path, batch: &str) -> PathBuf {
-    root.join(DIRECTORY).join(format!("{batch}.txt"))
-}
-
-pub(crate) fn parse(batch: &str, source: &str) -> Result<Shard, String> {
+pub(crate) fn parse(step_id: &str, source: &str) -> Result<Shard, String> {
     let mut shard = Shard::new();
-    for section in parse_shard(batch, source)? {
+    for section in parse_shard(step_id, source)? {
         shard.insert(section.key, section.names);
     }
     Ok(shard)
@@ -153,7 +138,7 @@ pub(crate) fn parse(batch: &str, source: &str) -> Result<Shard, String> {
 /// lands in the file. That is what lets git merge these with `merge=union`:
 /// the union of two sets of rows is the union of two recordings, whatever
 /// order the merge leaves them in.
-pub(crate) fn render(batch: &str, shard: &Shard) -> Result<String, String> {
+pub(crate) fn render(step_id: &str, shard: &Shard) -> Result<String, String> {
     let normalized = normalize(shard);
     let mut rendered = String::from(HEADER);
     rendered.push('\n');
@@ -185,11 +170,11 @@ pub(crate) fn render(batch: &str, shard: &Shard) -> Result<String, String> {
             .expect("writing to a String cannot fail");
         }
     }
-    let reparsed = parse(batch, &rendered)?;
+    let reparsed = parse(step_id, &rendered)?;
     validate_host_groups(&reparsed)?;
     if reparsed != normalized {
         return Err(format!(
-            "{batch} inventory did not survive a round trip through its text form"
+            "{step_id} inventory did not survive a round trip through its text form"
         ));
     }
     Ok(rendered)
@@ -218,14 +203,14 @@ fn shards() -> &'static [(&'static str, &'static [u8])] {
 
 fn parse_all() -> Result<Shard, String> {
     let mut index = Shard::new();
-    for (batch, bytes) in shards().iter().copied() {
-        let source =
-            from_utf8(bytes).map_err(|error| format!("{batch} inventory is not UTF-8: {error}"))?;
-        for (key, names) in parse(batch, source)? {
+    for (step_id, bytes) in shards().iter().copied() {
+        let source = from_utf8(bytes)
+            .map_err(|error| format!("{step_id} inventory is not UTF-8: {error}"))?;
+        for (key, names) in parse(step_id, source)? {
             let described = describe(&key);
             if index.insert(key, names).is_some() {
                 return Err(format!(
-                    "{batch} inventory repeats a section recorded in another shard: {described}"
+                    "{step_id} inventory repeats a section recorded in another shard: {described}"
                 ));
             }
         }
@@ -234,14 +219,16 @@ fn parse_all() -> Result<Shard, String> {
     Ok(index)
 }
 
-fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
+fn parse_shard(owner_step_id: &str, source: &str) -> Result<Vec<Section>, String> {
     if !source.ends_with('\n') {
-        return Err(format!("{batch} inventory must end with one newline"));
+        return Err(format!(
+            "{owner_step_id} inventory must end with one newline"
+        ));
     }
     let mut lines = source.lines();
     if lines.next() != Some(HEADER) {
         return Err(format!(
-            "{batch} inventory must start with the exact `{HEADER}` banner"
+            "{owner_step_id} inventory must start with the exact `{HEADER}` banner"
         ));
     }
     let mut rows: BTreeMap<InventoryKey, BTreeSet<String>> = BTreeMap::new();
@@ -249,7 +236,7 @@ fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
         let line_number = offset + 2;
         if line.is_empty() {
             return Err(format!(
-                "{batch} inventory line {line_number} must be nonempty"
+                "{owner_step_id} inventory line {line_number} must be nonempty"
             ));
         }
         let mut fields = line.splitn(5, '\t');
@@ -261,16 +248,23 @@ fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
             fields.next(),
         ) else {
             return Err(format!(
-                "{batch} inventory line {line_number} must name a step, package, target, host and test"
+                "{owner_step_id} inventory line {line_number} must name a step, package, target, host and test"
             ));
         };
-        let key = parse_row_key(batch, line_number, step_id, package, target_key, host)?;
+        let key = parse_row_key(
+            owner_step_id,
+            line_number,
+            step_id,
+            package,
+            target_key,
+            host,
+        )?;
         // The row's own tabs are structure, so only the name field is checked
         // for stray whitespace. An empty name is the declaration of a suite
         // that runs no tests, not a name.
         if name.trim() != name || name.bytes().any(|byte| byte.is_ascii_control()) {
             return Err(format!(
-                "{batch} inventory line {line_number} has an invalid test name"
+                "{owner_step_id} inventory line {line_number} has an invalid test name"
             ));
         }
         let names = rows.entry(key).or_default();
@@ -285,12 +279,12 @@ fn parse_shard(batch: &str, source: &str) -> Result<Vec<Section>, String> {
             names: names.into_iter().collect(),
         })
         .collect::<Vec<_>>();
-    validate_shard_ownership(batch, &sections)?;
+    validate_shard_ownership(owner_step_id, &sections)?;
     Ok(sections)
 }
 
 fn parse_row_key(
-    batch: &str,
+    owner_step_id: &str,
     line_number: usize,
     step_id: &str,
     package: &str,
@@ -299,19 +293,19 @@ fn parse_row_key(
 ) -> Result<InventoryKey, String> {
     if !valid_step_id(step_id) {
         return Err(format!(
-            "{batch} inventory line {line_number} has invalid step ID `{step_id}`"
+            "{owner_step_id} inventory line {line_number} has invalid step ID `{step_id}`"
         ));
     }
     let package_is_valid = valid_crate_name(package)
         || (target_key == DOTNET_TARGET_KEY && valid_dotnet_project_name(package));
     if !package_is_valid {
         return Err(format!(
-            "{batch} inventory line {line_number} has invalid package `{package}`"
+            "{owner_step_id} inventory line {line_number} has invalid package `{package}`"
         ));
     }
     if !valid_target_key(target_key) {
         return Err(format!(
-            "{batch} inventory line {line_number} has invalid target `{target_key}`"
+            "{owner_step_id} inventory line {line_number} has invalid target `{target_key}`"
         ));
     }
     // An empty host field is a host-independent suite. It sorts before every
@@ -322,7 +316,7 @@ fn parse_row_key(
         host if HOSTS.contains(&host) => Some(host.to_owned()),
         host => {
             return Err(format!(
-                "{batch} inventory line {line_number} has unknown host `{host}`"
+                "{owner_step_id} inventory line {line_number} has unknown host `{host}`"
             ))
         }
     };
@@ -357,20 +351,14 @@ fn valid_target_key(value: &str) -> bool {
     })
 }
 
-/// Keeps every section in the shard that owns its step, so a row cannot drift
-/// into a file nobody looks at when its batch is edited.
-fn validate_shard_ownership(batch: &str, sections: &[Section]) -> Result<(), String> {
-    let breadth_prefix = format!("breadth.{batch}.");
+/// Keeps every section in the file named for its step, so a row cannot drift
+/// into a file another step owns.
+fn validate_shard_ownership(step_id: &str, sections: &[Section]) -> Result<(), String> {
     for section in sections {
-        let step_id = &section.key.step_id;
-        let owned = if batch == STEP_BATCH {
-            !step_id.starts_with("breadth.")
-        } else {
-            step_id.starts_with(&breadth_prefix)
-        };
-        if !owned {
+        let recorded_step_id = &section.key.step_id;
+        if recorded_step_id != step_id {
             return Err(format!(
-                "{batch} inventory records `{step_id}`, which belongs to another shard"
+                "{step_id} inventory shard records foreign step `{recorded_step_id}`"
             ));
         }
     }

@@ -1,0 +1,8 @@
+acacia-passed-inventory-v2
+breadth.e9.acacia-api-manifest	acacia-api-manifest	doc-tests:acacia_api_manifest		
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::manifest_round_trips_through_json
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::schema_one_manifest_requires_exact_root_properties
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::schema_one_reference_field_rejects_unknown_properties
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::unsupported_manifest_schema_is_rejected_without_compatibility
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::validate_rejects_same_key_with_different_body
+breadth.e9.acacia-api-manifest	acacia-api-manifest	lib		tests::validate_tolerates_identical_repeated_descriptor

@@ -1,0 +1,10 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-navigation2d	acacia-navigation2d	doc-tests:acacia_navigation2d		
+breadth.e10.acacia-navigation2d	acacia-navigation2d	lib		components::tests::remaining_distance_sums_remaining_2d_segments
+breadth.e10.acacia-navigation2d	acacia-navigation2d	lib		node_descriptors::tests::obstacle_2d_descriptor_uses_navigation2d_shape_namespace
+breadth.e10.acacia-navigation2d	acacia-navigation2d	lib		path::tests::projects_xz_waypoints_and_recomputes_length
+breadth.e10.acacia-navigation2d	acacia-navigation2d	test:ffi		obstacle_descriptor_keeps_the_navigation2d_shape_key
+breadth.e10.acacia-navigation2d	acacia-navigation2d	test:ffi		scripting_access_mutates_navigation_agent_2d
+breadth.e10.acacia-navigation2d	acacia-navigation2d	test:plugin_registration		adding_both_dimension_plugins_preserves_shared_resources
+breadth.e10.acacia-navigation2d	acacia-navigation2d	test:plugin_registration		plugin_installs_and_runs_the_shared_runtime
+breadth.e10.acacia-navigation2d	acacia-navigation2d	test:plugin_registration		plugin_registers_2d_components_and_descriptors

@@ -1,0 +1,17 @@
+acacia-passed-inventory-v2
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::empty_grid_returns_empty_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_bbox_for_pinhole_viewport_stays_small_and_includes_target_cell
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_empty_grid_returns_empty_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_viewport_covers_full_grid_yields_full_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_viewport_outside_grid_yields_empty_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_visible_range_brute_force_covers_intersecting_cells
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::iso_zero_tile_size_returns_empty_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::negative_origin_shifts_visible_window
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::non_square_tile_size_handled_per_axis
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::viewport_covers_entire_grid_yields_full_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::viewport_inside_single_tile_yields_one_cell
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::viewport_on_cell_boundary_uses_half_open_semantics
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::viewport_outside_grid_yields_empty_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::viewport_spans_partial_grid_returns_exact_clamped_range
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::visible_range_matches_brute_force_intersection_check
+tilemap.visible-range	acacia-tilemap	lib		visible_range::tests::zero_tile_size_returns_empty_range

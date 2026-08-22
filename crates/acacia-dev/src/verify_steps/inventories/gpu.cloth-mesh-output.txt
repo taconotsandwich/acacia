@@ -1,0 +1,3 @@
+acacia-passed-inventory-v2
+gpu.cloth-mesh-output	acacia-cloth	lib		mesh_output::tests::gpu_store_cleanup_destroys_stale_buffer
+gpu.cloth-mesh-output	acacia-cloth	lib		mesh_output::tests::gpu_upload_creates_vertex_buffer_and_clears_dirty

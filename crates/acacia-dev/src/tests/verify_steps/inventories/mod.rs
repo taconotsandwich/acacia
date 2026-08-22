@@ -1,7 +1,7 @@
 use super::*;
 
 fn sections(source: &str) -> Result<Vec<Section>, String> {
-    parse_shard(STEP_BATCH, source)
+    parse_shard("fast.dev-tests", source)
 }
 
 fn key(step_id: &str, target_key: &str, host: Option<&str>) -> InventoryKey {
@@ -50,10 +50,13 @@ fn keeps_an_empty_suite_declared() {
 
 #[test]
 fn accepts_a_dotnet_project_row() {
-    let sections = sections(concat!(
+    let sections = parse_shard(
+        "fast.dotnet-engine-tests",
+        concat!(
         "acacia-passed-inventory-v2\n",
         "fast.dotnet-engine-tests\tAcacia.Engine.Tests\tdotnet\t\tAcacia.Engine.Tests.ContractTests.ProvesBehavior\n",
-    ))
+        ),
+    )
     .expect("dotnet project inventory rows parse");
     assert_eq!(sections.len(), 1);
     assert_eq!(sections[0].key.package, "Acacia.Engine.Tests");
@@ -136,7 +139,7 @@ fn a_union_merge_of_two_recordings_reads_as_their_union() {
     let theirs = "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::beta\n";
     let shared = "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::shared\n";
     let merged = format!("acacia-passed-inventory-v2\n{shared}{ours}{shared}{theirs}");
-    let shard = parse(STEP_BATCH, &merged).expect("a union merge parses");
+    let shard = parse("fast.dev-tests", &merged).expect("a union merge parses");
     assert_eq!(
         shard[&key("fast.dev-tests", "lib", None)],
         vec![
@@ -146,7 +149,7 @@ fn a_union_merge_of_two_recordings_reads_as_their_union() {
         ]
     );
     assert_eq!(
-        render(STEP_BATCH, &shard).expect("the union renders"),
+        render("fast.dev-tests", &shard).expect("the union renders"),
         format!("acacia-passed-inventory-v2\n{ours}{theirs}{shared}"),
         "recording after a merge writes the file back sorted"
     );
@@ -185,21 +188,15 @@ fn rejects_an_invalid_target() {
 #[test]
 fn rejects_a_row_belonging_to_another_shard() {
     let error = parse_shard(
-        "e10",
+        "breadth.e10.acacia-import",
         concat!(
             "acacia-passed-inventory-v2\n",
             "breadth.e11.acacia-import\tacacia-import\tlib\t\timport::tests::alpha\n",
         ),
     )
-    .expect_err("a breadth shard owns only its own batch");
-    assert!(error.contains("belongs to another shard"), "{error}");
-
-    let error = sections(concat!(
-        "acacia-passed-inventory-v2\n",
-        "breadth.e10.acacia-import\tacacia-import\tlib\t\timport::tests::alpha\n",
-    ))
-    .expect_err("breadth steps never live in the step shard");
-    assert!(error.contains("belongs to another shard"), "{error}");
+    .expect_err("a step shard owns only its own step");
+    assert!(error.contains("breadth.e10.acacia-import"), "{error}");
+    assert!(error.contains("breadth.e11.acacia-import"), "{error}");
 }
 
 #[test]
@@ -223,9 +220,9 @@ fn renders_the_text_a_shard_was_parsed_from() {
         "fast.dev-tests\tacacia-dev\tbin:acacia-dev\tx86_64-unknown-linux-gnu\t\n",
         "fast.dev-tests\tacacia-dev\tlib\t\tverify::tests::alpha\n",
     );
-    let shard = parse(STEP_BATCH, source).expect("shard parses");
+    let shard = parse("fast.dev-tests", source).expect("shard parses");
     assert_eq!(
-        render(STEP_BATCH, &shard).expect("shard renders"),
+        render("fast.dev-tests", &shard).expect("shard renders"),
         source,
         "rendering must be the exact inverse of parsing"
     );
@@ -235,30 +232,24 @@ fn renders_the_text_a_shard_was_parsed_from() {
 fn refuses_to_render_a_shard_the_parser_would_reject() {
     let foreign = Shard::from([(key("breadth.e10.acacia-import", "lib", None), Vec::new())]);
     let error =
-        render(STEP_BATCH, &foreign).expect_err("a shard cannot render another shard's step");
-    assert!(error.contains("belongs to another shard"), "{error}");
+        render("fast.dev-tests", &foreign).expect_err("a shard cannot render another shard's step");
+    assert!(error.contains("foreign step"), "{error}");
 
     let control = Shard::from([(
         key("fast.dev-tests", "lib", None),
         vec!["verify::tests::\u{7}".to_owned()],
     )]);
-    let error = render(STEP_BATCH, &control).expect_err("a control character is not a test name");
+    let error =
+        render("fast.dev-tests", &control).expect_err("a control character is not a test name");
     assert!(error.contains("invalid test name"), "{error}");
 }
 
 #[test]
-fn routes_every_step_to_the_shard_that_owns_it() {
-    assert_eq!(shard_for("fast.dev-tests").unwrap(), STEP_BATCH);
-    assert_eq!(shard_for("breadth.e10.acacia-import").unwrap(), "e10");
-    assert_eq!(shard_for("breadth.e9.acacia-cli").unwrap(), "e9");
-    let error = shard_for("breadth.e13.acacia-cli").expect_err("unknown batches have no shard");
-    assert!(
-        error.contains("belongs to no passed-inventory shard"),
-        "{error}"
-    );
-    let error = shard_for("breadth.steps.acacia-cli").expect_err("`steps` is not a batch");
-    assert!(
-        error.contains("belongs to no passed-inventory shard"),
-        "{error}"
+fn shard_path_names_the_step_file() {
+    assert_eq!(
+        shard_path(Path::new("workspace"), "breadth.e10.acacia-import"),
+        Path::new("workspace")
+            .join(DIRECTORY)
+            .join("breadth.e10.acacia-import.txt")
     );
 }

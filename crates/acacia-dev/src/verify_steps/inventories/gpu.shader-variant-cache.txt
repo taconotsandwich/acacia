@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+gpu.shader-variant-cache	acacia-shader	lib		variant_cache::tests::baked_library_rejects_missing_and_duplicate_variants
+gpu.shader-variant-cache	acacia-shader	lib		variant_cache::tests::cache_reuses_baked_module_and_clear_releases_it
+gpu.shader-variant-cache	acacia-shader	lib		variant_cache::tests::different_baked_variants_create_different_modules
+gpu.shader-variant-cache	acacia-shader	lib		variant_cache::tests::variant_key_equality_hash_and_order_are_define_sensitive

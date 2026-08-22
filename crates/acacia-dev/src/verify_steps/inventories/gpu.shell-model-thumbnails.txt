@@ -1,0 +1,3 @@
+acacia-passed-inventory-v2
+gpu.shell-model-thumbnails	acacia-editor-shell	bin:acacia-editor-shell		app::background_work::model_thumbnails::tests::gpu_tests::framed_fragment_instance_thumbnail_renders_non_blank
+gpu.shell-model-thumbnails	acacia-editor-shell	bin:acacia-editor-shell		app::background_work::model_thumbnails::tests::gpu_tests::framed_model_thumbnail_renders_non_blank

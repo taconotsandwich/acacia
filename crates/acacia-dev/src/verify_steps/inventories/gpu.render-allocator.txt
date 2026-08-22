@@ -1,0 +1,13 @@
+acacia-passed-inventory-v2
+gpu.render-allocator	acacia-render	lib		allocator::tests::buffer_allocation
+gpu.render-allocator	acacia-render	lib		allocator::tests::buffer_allocation_reuses_buffer_pool
+gpu.render-allocator	acacia-render	lib		allocator::tests::camera_resources_allocate_msaa_attachments_and_single_sampled_resolves
+gpu.render-allocator	acacia-render	lib		allocator::tests::compute_writer_requires_storage_binding_usage
+gpu.render-allocator	acacia-render	lib		allocator::tests::fixed_size_allocation
+gpu.render-allocator	acacia-render	lib		allocator::tests::half_scale_allocation
+gpu.render-allocator	acacia-render	lib		allocator::tests::imported_passthrough
+gpu.render-allocator	acacia-render	lib		allocator::tests::mixed_render_and_compute_writers_union_usage_flags
+gpu.render-allocator	acacia-render	lib		allocator::tests::post_resources_stay_single_sampled_when_graph_uses_msaa
+gpu.render-allocator	acacia-render	lib		allocator::tests::release_returns_to_pool
+gpu.render-allocator	acacia-render	lib		allocator::tests::usage_flag_accumulation
+gpu.render-allocator	acacia-render	lib		allocator::tests::viewport_relative_allocation

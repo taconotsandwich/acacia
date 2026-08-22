@@ -11,7 +11,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io::Write,
+    io::{ErrorKind, Write},
     path::{Path, PathBuf},
 };
 
@@ -31,9 +31,8 @@ use super::super::{
     step::Step,
 };
 
-/// One target's measured passed tests, routed to the shard that owns its step.
+/// One target's measured passed tests, routed by its step ID.
 struct Observation {
-    batch: &'static str,
     key: InventoryKey,
     names: Vec<String>,
 }
@@ -72,11 +71,10 @@ pub(super) fn record_passed_inventories(
                 continue;
             }
         };
-        let batch = inventories::shard_for(step_id)?;
         let found = if let Some(target) = step.evidence_policy.libtest_target() {
-            observe_libtest_step(log_dir, *index, step_id, target, batch)
+            observe_libtest_step(log_dir, *index, step_id, target)
         } else if let Some(target) = step.evidence_policy.dotnet_test_target() {
-            observe_dotnet_step(log_dir, *index, step_id, target, batch)
+            observe_dotnet_step(log_dir, *index, step_id, target)
                 .map(|observation| vec![observation])
         } else {
             unreachable!("recordable evidence target disappeared")
@@ -119,7 +117,6 @@ fn observe_libtest_step(
     index: usize,
     step_id: &str,
     target: &LibtestTarget,
-    batch: &'static str,
 ) -> Result<Vec<Observation>, Refusal> {
     let path = step_inventory_path(log_dir, index, step_id);
     let payload = std::fs::read_to_string(&path).map_err(|error| {
@@ -137,7 +134,6 @@ fn observe_libtest_step(
             .remove(&descriptor)
             .ok_or_else(|| Refusal(format!("did not execute cargo test target `{descriptor}`")))?;
         observations.push(Observation {
-            batch,
             key: InventoryKey {
                 step_id: step_id.to_owned(),
                 package: suite.package.to_owned(),
@@ -160,7 +156,6 @@ fn observe_dotnet_step(
     index: usize,
     step_id: &str,
     target: &DotnetTestTarget,
-    batch: &'static str,
 ) -> Result<Observation, Refusal> {
     let path = step_inventory_path(log_dir, index, step_id);
     let payload = std::fs::read_to_string(&path).map_err(|error| {
@@ -178,7 +173,6 @@ fn observe_dotnet_step(
         ))
     })?;
     Ok(Observation {
-        batch,
         key: InventoryKey {
             step_id: step_id.to_owned(),
             package: package.to_owned(),
@@ -189,7 +183,7 @@ fn observe_dotnet_step(
     })
 }
 
-/// One shard's rewritten text, held until every shard has been decided.
+/// One step shard's rewritten text, held until every shard has been decided.
 struct PendingShard {
     path: PathBuf,
     rendered: String,
@@ -197,7 +191,7 @@ struct PendingShard {
 }
 
 /// Builds every shard in memory before writing any of them, so the removal
-/// refusal below is one decision over the whole run. Writing as each batch is
+/// refusal below is one decision over the whole run. Writing as each step is
 /// built would let a removal in the last shard land after earlier shards were
 /// already rewritten.
 fn write_shards(
@@ -206,28 +200,34 @@ fn write_shards(
     record_removals: bool,
     output: &mut dyn Write,
 ) -> Result<(), String> {
-    let mut batches: BTreeMap<&'static str, Vec<Observation>> = BTreeMap::new();
+    let mut steps: BTreeMap<String, Vec<Observation>> = BTreeMap::new();
     for observation in observations {
-        batches
-            .entry(observation.batch)
+        steps
+            .entry(observation.key.step_id.clone())
             .or_default()
             .push(observation);
     }
     let mut pending = Vec::new();
-    for (batch, observations) in batches {
-        let path = inventories::shard_path(root, batch);
-        let source = std::fs::read_to_string(&path)
-            .map_err(|error| format!("read {}: {error}", path.display()))?;
-        let mut shard = inventories::parse(batch, &source)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+    for (step_id, observations) in steps {
+        let path = inventories::shard_path(root, &step_id);
+        let source = match std::fs::read_to_string(&path) {
+            Ok(source) => Some(source),
+            Err(error) if error.kind() == ErrorKind::NotFound => None,
+            Err(error) => return Err(format!("read {}: {error}", path.display())),
+        };
+        let mut shard = match &source {
+            Some(source) => inventories::parse(&step_id, source)
+                .map_err(|error| format!("{}: {error}", path.display()))?,
+            None => Shard::new(),
+        };
         let mut changes = Vec::new();
         for observation in observations {
             let key = resolve_key(&shard, observation.key)?;
             changes.extend(apply(&mut shard, key, observation.names));
         }
-        let rendered = inventories::render(batch, &shard)
+        let rendered = inventories::render(&step_id, &shard)
             .map_err(|error| format!("{}: {error}", path.display()))?;
-        if rendered == source {
+        if source.as_deref() == Some(rendered.as_str()) {
             continue;
         }
         pending.push(PendingShard {

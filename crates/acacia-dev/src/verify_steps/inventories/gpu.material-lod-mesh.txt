@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+gpu.material-lod-mesh	acacia-material	lib		systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks

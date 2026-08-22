@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+gpu.shell-viewport-presentation	acacia-editor-shell	bin:acacia-editor-shell		viewport::presentation_tests::authoring_guides_are_emitted_as_a_transparent_overlay
+gpu.shell-viewport-presentation	acacia-editor-shell	bin:acacia-editor-shell		viewport::presentation_tests::device_loss_freezes_the_last_completed_frame_instead_of_black
+gpu.shell-viewport-presentation	acacia-editor-shell	bin:acacia-editor-shell		viewport::presentation_tests::live_presentation_is_one_cpu_readback_not_an_imported_gpu_texture
+gpu.shell-viewport-presentation	acacia-editor-shell	bin:acacia-editor-shell		viewport::presentation_tests::resize_releases_the_store_owner_but_keeps_external_rhi_clones_alive

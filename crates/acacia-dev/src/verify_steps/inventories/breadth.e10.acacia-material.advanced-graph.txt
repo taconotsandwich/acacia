@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-material.advanced-graph	acacia-material	test:advanced_graph		full_advanced_pipeline_compiles
+breadth.e10.acacia-material.advanced-graph	acacia-material	test:advanced_graph		pipeline_without_ssao_eliminates_ssao_passes
+breadth.e10.acacia-material.advanced-graph	acacia-material	test:advanced_graph		pipeline_without_volumetrics_eliminates_volumetric_passes
+breadth.e10.acacia-material.advanced-graph	acacia-material	test:advanced_graph		render_graph_pass_order_snapshot

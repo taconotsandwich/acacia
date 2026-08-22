@@ -1,0 +1,8 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	doc-tests:acacia_gpu_test_support		
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib		tests::every_failure_class_skips_only_when_gpu_is_optional
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib		tests::evidence_lines_include_outcome_and_identity
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib		tests::strict_adapter_parser_is_shared_from_the_owning_crate
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib		tests::strict_requirement_parser_is_shared_from_the_owning_crate
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	lib		tests::successful_probe_runs_in_optional_and_required_modes
+breadth.e10.acacia-gpu-test-support	acacia-gpu-test-support	test:downlevel_storage_buffers		

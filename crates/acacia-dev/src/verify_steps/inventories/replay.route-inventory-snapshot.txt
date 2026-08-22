@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+replay.route-inventory-snapshot	acacia-editor	test:ux_snapshots		routes::route_schema_and_session_replay_ux_contract_snapshot

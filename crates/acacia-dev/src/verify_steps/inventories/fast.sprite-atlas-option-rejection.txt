@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+fast.sprite-atlas-option-rejection	acacia-import	lib		sprite_atlas_importer::tests::unsupported_atlas_options_are_rejected_instead_of_ignored

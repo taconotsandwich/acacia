@@ -1,0 +1,12 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-animation3d	acacia-animation3d	doc-tests:acacia_animation3d		
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_find_segment_basic
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_find_segment_clamp
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_nan_time_does_not_panic_segment_lookup
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_negative_nan_time_uses_total_order_without_panic
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_new_sorts_keyframes_by_total_time_order
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_sample_f32_linear
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_sample_f32_step
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_sample_quat_shortest_path
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_sample_vec3_linear
+breadth.e10.acacia-animation3d	acacia-animation3d	lib		curve::tests::test_single_keyframe

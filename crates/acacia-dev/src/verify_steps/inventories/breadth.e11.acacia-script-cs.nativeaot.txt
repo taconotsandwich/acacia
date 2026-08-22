@@ -1,0 +1,4 @@
+acacia-passed-inventory-v2
+breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		nativeaot_build_produces_library
+breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		nativeaot_load_and_init
+breadth.e11.acacia-script-cs.nativeaot	acacia-script-cs	test:nativeaot_hosting		nativeaot_version

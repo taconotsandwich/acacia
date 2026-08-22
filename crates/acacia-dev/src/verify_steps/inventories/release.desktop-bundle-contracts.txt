@@ -1,0 +1,12 @@
+acacia-passed-inventory-v2
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_android
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_android_missing_runtime_preserves_previous_payload
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_ios
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_ios_simulator
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_ios_statically_links_managed_archive
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_linux
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_linux_missing_executable
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_macos
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_macos_missing_executable
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_windows
+release.desktop-bundle-contracts	acacia-build	lib		bundle::tests::test_bundle_windows_missing_executable

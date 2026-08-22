@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-terrain.shader	acacia-terrain	test:shader_parse		every_registered_variant_composes_and_validates
+breadth.e10.acacia-terrain.shader	acacia-terrain	test:shader_parse		gbuffer_fragment_resolves_splatmap_slot_per_fragment
+breadth.e10.acacia-terrain.shader	acacia-terrain	test:shader_parse		registry_covers_every_composed_module
+breadth.e10.acacia-terrain.shader	acacia-terrain	test:shader_parse		slot_map_helpers_live_in_gbuffer_only

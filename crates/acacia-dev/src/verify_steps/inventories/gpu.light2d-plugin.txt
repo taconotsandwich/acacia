@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+gpu.light2d-plugin	acacia-light2d	test:plugin		light2d_plugin_bootstraps_gpu_resources_when_device_present

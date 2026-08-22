@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	doc-tests:acacia_graph_view_build		
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	lib		
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	test:roundtrip		deterministic_binary_round_trips_all_presentation_elements
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	test:roundtrip		encoder_is_canonical_across_input_vector_order
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	test:roundtrip		encoder_rejects_invalid_topology_before_cache_publication
+breadth.e12.acacia-graph-view-build	acacia-graph-view-build	test:roundtrip		transient_state_can_only_target_baked_elements

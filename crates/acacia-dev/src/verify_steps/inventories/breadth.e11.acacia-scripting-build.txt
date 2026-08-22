@@ -1,0 +1,15 @@
+acacia-passed-inventory-v2
+breadth.e11.acacia-scripting-build	acacia-scripting-build	bin:acacia-build		
+breadth.e11.acacia-scripting-build	acacia-scripting-build	doc-tests:acacia_scripting_build		
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		manifest::tests::test_deleted_file_is_stale
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		manifest::tests::test_fresh_build_creates_manifest
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		manifest::tests::test_modified_file_is_stale
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		manifest::tests::test_new_file_is_stale
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		manifest::tests::test_no_change_not_stale
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::build_incremental_skips_when_not_stale
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::builder_configuration
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::builder_project_not_found
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::detect_rid_is_not_unknown
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::native_lib_extension_keys_on_target_not_host
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::native_lib_name_for_ios_is_static_archive
+breadth.e11.acacia-scripting-build	acacia-scripting-build	lib		nativeaot::tests::native_lib_name_from_csproj

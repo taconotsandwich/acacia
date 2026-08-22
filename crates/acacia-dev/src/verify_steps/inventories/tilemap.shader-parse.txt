@@ -1,0 +1,3 @@
+acacia-passed-inventory-v2
+tilemap.shader-parse	acacia-tilemap	test:shader_parse		every_registered_variant_composes_and_validates
+tilemap.shader-parse	acacia-tilemap	test:shader_parse		registry_covers_the_tilemap_shader

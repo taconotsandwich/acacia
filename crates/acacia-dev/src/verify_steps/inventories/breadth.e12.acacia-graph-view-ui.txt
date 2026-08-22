@@ -1,0 +1,7 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	doc-tests:acacia_graph_view_ui		
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	lib		tests::authored_scene_descriptor_restores_asset_and_surface_without_view_state
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	lib		tests::bundle_mounts_visible_dom_and_click_changes_only_transient_selection
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	lib		tests::projection_is_supported_html_with_escaped_content_and_stable_ids
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	test:dependency_boundary		runtime_graph_tree_contains_ui_but_not_graph_authoring_or_encoder
+breadth.e12.acacia-graph-view-ui	acacia-graph-view-ui	test:dependency_boundary		ui_projection_manifest_excludes_authoring_encoder_and_scripting_crates

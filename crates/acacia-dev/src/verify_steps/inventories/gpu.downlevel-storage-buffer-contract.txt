@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+gpu.downlevel-storage-buffer-contract	acacia-gpu-test-support	test:downlevel_storage_buffers		four_storage_buffer_limit_accepts_every_shaped_pipeline_and_rejects_five

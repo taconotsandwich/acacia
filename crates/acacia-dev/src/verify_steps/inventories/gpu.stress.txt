@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+gpu.stress	acacia-gpu	test:gpu_stress		buffer_pool_thrash_and_eviction_keep_live_handles_valid
+gpu.stress	acacia-gpu	test:gpu_stress		buffer_store_churn_never_revalidates_stale_handles
+gpu.stress	acacia-gpu	test:gpu_stress		ordered_packet_burst_keeps_explicit_submission_order
+gpu.stress	acacia-gpu	test:gpu_stress		texture_pool_thrash_reuses_one_allocation_set

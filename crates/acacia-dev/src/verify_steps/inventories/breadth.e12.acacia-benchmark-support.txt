@@ -1,0 +1,5 @@
+acacia-passed-inventory-v2
+breadth.e12.acacia-benchmark-support	acacia-benchmark-support	doc-tests:acacia_benchmark_support		
+breadth.e12.acacia-benchmark-support	acacia-benchmark-support	lib		tests::case_macros_register_every_literal_id
+breadth.e12.acacia-benchmark-support	acacia-benchmark-support	lib		tests::rejects_relative_or_unknown_sample_paths
+breadth.e12.acacia-benchmark-support	acacia-benchmark-support	lib		tests::requires_the_target_sample_set_exactly

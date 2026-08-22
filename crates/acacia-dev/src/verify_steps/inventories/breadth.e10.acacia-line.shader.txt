@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-line.shader	acacia-line	test:shader_registry		every_registered_variant_validates

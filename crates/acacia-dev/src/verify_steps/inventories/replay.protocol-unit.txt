@@ -1,0 +1,6 @@
+acacia-passed-inventory-v2
+replay.protocol-unit	acacia-editor	lib		protocol::tests::parse_refresh_hints_round_trips_every_variant
+replay.protocol-unit	acacia-editor	lib		protocol::tests::session_dispatch_rejects_old_and_bad_shapes
+replay.protocol-unit	acacia-editor	lib		protocol::tests::session_dispatch_uses_plain_json_values
+replay.protocol-unit	acacia-editor	test:headless_panel_consumer		
+replay.protocol-unit	acacia-editor	test:hud_corpus_round_trip		

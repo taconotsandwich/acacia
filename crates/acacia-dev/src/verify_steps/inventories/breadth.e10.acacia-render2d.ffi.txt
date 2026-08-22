@@ -1,0 +1,13 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		deferred_sprite_renderer_read_through_and_flush
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		domain_table_registers_every_no_mangle_export
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_flip_x_returns_component_not_found_for_entity_without_renderer
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_flip_x_toggles_renderer_flag
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_flip_y_returns_component_not_found_for_entity_without_renderer
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_flip_y_toggles_renderer_flag
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_sprite_returns_component_not_found_for_entity_without_renderer
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_sprite_updates_handle_on_existing_component
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		set_visible_toggles_renderer_flag
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		sorting_order_rejects_out_of_range_and_getter_reports_missing_component
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		sorting_order_round_trips_to_renderer_component
+breadth.e10.acacia-render2d.ffi	acacia-render2d	test:ffi		sprite_renderer_bool_setters_reject_invalid_bytes

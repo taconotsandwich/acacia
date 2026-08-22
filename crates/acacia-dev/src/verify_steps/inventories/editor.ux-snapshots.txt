@@ -1,0 +1,10 @@
+acacia-passed-inventory-v2
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		hierarchy::hierarchy_semantics_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		input::input_route_validation_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		routes::route_and_error_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		routes::route_schema_and_session_replay_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		ui_structure::ui_document_structure_authoring_routes_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		ui_style::ui_document_style_route_validation_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		validation::validation_failure_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		workspace::empty_workspace_ux_contract_snapshot
+editor.ux-snapshots	acacia-editor	test:ux_snapshots		workspace::populated_workspace_ux_contract_snapshot

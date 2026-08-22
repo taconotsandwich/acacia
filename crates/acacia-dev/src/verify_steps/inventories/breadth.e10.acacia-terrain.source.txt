@@ -1,0 +1,11 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_produces_deterministic_layer_ids
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_file_with_dir_suffix
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_invalid_header_field
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_invalid_layer_path_with_backslashes
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_missing_terrain_toml
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_non_existent_path
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_rejects_path_without_suffix
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_requires_every_v1_section
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_loader_succeeds_when_tiles_dir_is_missing
+breadth.e10.acacia-terrain.source	acacia-terrain	test:directory_loader		directory_round_trips_through_load_directory

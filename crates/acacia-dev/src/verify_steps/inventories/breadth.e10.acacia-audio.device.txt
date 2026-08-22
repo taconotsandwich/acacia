@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-audio.device	acacia-audio	lib		output::tests::audio_output_device_smoke_opens_default_stream

@@ -1,0 +1,6 @@
+acacia-passed-inventory-v2
+fast.managed-engine-sniff	acacia-engine-packages	lib		managed::tests::accepts_managed_pe_with_exact_editor_engine_identity
+fast.managed-engine-sniff	acacia-engine-packages	lib		managed::tests::path_validator_fails_closed_for_missing_and_truncated_files
+fast.managed-engine-sniff	acacia-engine-packages	lib		managed::tests::rejects_managed_engine_without_reload_bridge
+fast.managed-engine-sniff	acacia-engine-packages	lib		managed::tests::rejects_marker_text_disguised_as_a_dll
+fast.managed-engine-sniff	acacia-engine-packages	lib		managed::tests::rejects_reload_bridge_from_another_assembly

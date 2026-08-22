@@ -1,0 +1,6 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-import-test-support	acacia-import-test-support	doc-tests:acacia_import_test_support		
+breadth.e10.acacia-import-test-support	acacia-import-test-support	lib		tests::execute_request_hashes_primary_and_existing_secondary_sources
+breadth.e10.acacia-import-test-support	acacia-import-test-support	lib		tests::execute_request_keeps_missing_claimed_source_unhashed
+breadth.e10.acacia-import-test-support	acacia-import-test-support	lib		tests::execute_request_preserves_dependency_references_and_importer_identity
+breadth.e10.acacia-import-test-support	acacia-import-test-support	lib		tests::execute_request_rejects_secondary_source_outside_asset_root - should panic

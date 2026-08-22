@@ -1,0 +1,16 @@
+acacia-passed-inventory-v2
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		build_compile_dot_export
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		clear_and_rebuild_no_state_leaks
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		conditional_pass_registration_is_strict
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		cycle_detection_returns_error
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		dot_export_insta_snapshot
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		gpu_minimal_clear_pass
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		gpu_orphan_pass_callback_dropped_not_invoked
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		gpu_pixel_readback_proves_clear
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		gpu_two_pass_pipeline
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		invalid_shader_no_crash
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		missing_mesh_no_crash
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		missing_output_returns_no_output
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		orphan_pass_is_rejected_by_strict_compile
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		plugin_registers_render_graph_resource
+gpu.render-phase-gate	acacia-render	test:render_graph_phase_gate		zero_index_mesh_skip

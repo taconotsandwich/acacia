@@ -1,0 +1,26 @@
+acacia-passed-inventory-v2
+breadth.e9.acacia-storage	acacia-storage	doc-tests:acacia_storage		
+breadth.e9.acacia-storage	acacia-storage	lib		backend_console::tests::console_backend_delegates_storage_operations
+breadth.e9.acacia-storage	acacia-storage	lib		backend_console::tests::console_backend_rejects_invalid_keys
+breadth.e9.acacia-storage	acacia-storage	lib		backend_fs::tests::filesystem_backend_lists_nested_keys
+breadth.e9.acacia-storage	acacia-storage	lib		backend_fs::tests::filesystem_backend_rejects_parent_traversal
+breadth.e9.acacia-storage	acacia-storage	lib		backend_protected::tests::protected_backend_rejects_tampered_payload
+breadth.e9.acacia-storage	acacia-storage	lib		backend_protected::tests::protected_backend_round_trips_encrypted_payload
+breadth.e9.acacia-storage	acacia-storage	lib		backend_protected::tests::protection_config_accepts_only_current_tokens
+breadth.e9.acacia-storage	acacia-storage	lib		field_codec::tests::field_buffer_rejects_noncanonical_bool
+breadth.e9.acacia-storage	acacia-storage	lib		field_codec::tests::field_buffer_rejects_trailing_bytes
+breadth.e9.acacia-storage	acacia-storage	lib		field_codec::tests::field_buffer_round_trips_nested_values
+breadth.e9.acacia-storage	acacia-storage	lib		field_codec::tests::narrow_numbers_canonicalize_to_wide_wire_tags
+breadth.e9.acacia-storage	acacia-storage	lib		options::tests::old_options_key_is_not_loaded
+breadth.e9.acacia-storage	acacia-storage	lib		options::tests::options_reject_text_and_trailing_bytes
+breadth.e9.acacia-storage	acacia-storage	lib		options::tests::options_round_trip_preserves_type_data
+breadth.e9.acacia-storage	acacia-storage	lib		options::tests::options_types_are_isolated
+breadth.e9.acacia-storage	acacia-storage	lib		options::tests::reset_options_removes_only_requested_type
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::delete_save_removes_slot
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::list_save_slots_reports_metadata
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::old_save_key_is_not_loaded_or_listed
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::read_rejects_text_and_trailing_bytes
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::read_rejects_unsupported_save_schema
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::save_round_trip_preserves_data_and_metadata
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::save_slots_are_isolated
+breadth.e9.acacia-storage	acacia-storage	lib		saves::tests::slot_index_out_of_range_errors_without_writing

@@ -1,0 +1,13 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-shader	acacia-shader	doc-tests:acacia_shader		
+breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::baked_shader_asset_round_trips
+breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::base_decoder_rejects_compute_metadata
+breadth.e10.acacia-shader	acacia-shader	lib		asset::tests::raw_wgsl_is_not_a_baked_shader_asset
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::rejects_truncation_and_trailing_bytes
+breadth.e10.acacia-shader	acacia-shader	lib		library_codec::tests::round_trip_is_deterministic_and_shares_blobs
+breadth.e10.acacia-shader	acacia-shader	lib		tests::plugin_registers_baked_variant_cache
+breadth.e10.acacia-shader	acacia-shader	lib		variant_cache::tests::baked_library_rejects_missing_and_duplicate_variants
+breadth.e10.acacia-shader	acacia-shader	lib		variant_cache::tests::cache_reuses_baked_module_and_clear_releases_it
+breadth.e10.acacia-shader	acacia-shader	lib		variant_cache::tests::different_baked_variants_create_different_modules
+breadth.e10.acacia-shader	acacia-shader	lib		variant_cache::tests::variant_key_equality_hash_and_order_are_define_sensitive
+breadth.e10.acacia-shader	acacia-shader	test:graph_feature_boundary		graph_authoring_dependency_and_modules_remain_explicitly_gated

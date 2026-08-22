@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+breadth.e10.acacia-material.shader	acacia-material	test:lighting_ibl_variant		lighting_shader_all_four_variants_validate

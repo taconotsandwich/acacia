@@ -19,7 +19,7 @@ fn key(target_key: &str, host: Option<&str>) -> InventoryKey {
 }
 
 fn shard() -> Shard {
-    inventories::parse("steps", SHARD).expect("fixture shard parses")
+    inventories::parse("fast.dev-tests", SHARD).expect("fixture shard parses")
 }
 
 #[test]
@@ -83,7 +83,13 @@ fn records_a_new_suite_without_listing_every_name() {
     assert!(change.removed.is_empty());
 
     let mut rendered = Vec::new();
-    write_changes("recorded", Path::new("steps.txt"), &[change], &mut rendered).unwrap();
+    write_changes(
+        "recorded",
+        Path::new("fast.dev-tests.txt"),
+        &[change],
+        &mut rendered,
+    )
+    .unwrap();
     let rendered = String::from_utf8(rendered).unwrap();
     assert!(rendered.contains("+1 -0 (first recording)"), "{rendered}");
     assert!(!rendered.contains("src/lib.rs"), "{rendered}");
@@ -119,7 +125,7 @@ fn fixture_review(suite: &str, names: &[&str]) -> String {
     .to_string()
 }
 
-/// A workspace holding one shard and one step's review, laid out the way a
+/// A workspace holding one step shard and one step's review, laid out the way a
 /// real run leaves them.
 fn workspace(review: &str) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
@@ -127,7 +133,7 @@ fn workspace(review: &str) -> tempfile::TempDir {
         .path()
         .join("crates/acacia-dev/src/verify_steps/inventories");
     std::fs::create_dir_all(&shards).unwrap();
-    std::fs::write(shards.join("steps.txt"), EMPTY_SHARD).unwrap();
+    std::fs::write(shards.join("record.fixture.txt"), EMPTY_SHARD).unwrap();
     let logs = temp.path().join("logs");
     std::fs::create_dir_all(&logs).unwrap();
     std::fs::write(step_inventory_path(&logs, 0, "record.fixture"), review).unwrap();
@@ -166,11 +172,11 @@ fn record_attempt(
 }
 
 fn recorded_shard(temp: &tempfile::TempDir) -> String {
-    shard_text(temp, "steps")
+    shard_text(temp, "record.fixture")
 }
 
-fn shard_text(temp: &tempfile::TempDir, batch: &str) -> String {
-    std::fs::read_to_string(inventories::shard_path(temp.path(), batch)).unwrap()
+fn shard_text(temp: &tempfile::TempDir, step_id: &str) -> String {
+    std::fs::read_to_string(inventories::shard_path(temp.path(), step_id)).unwrap()
 }
 
 /// Also the first-recording case of the removal guard: a section nobody has
@@ -187,6 +193,24 @@ fn records_the_names_a_passing_step_reported() {
         )
     );
     assert!(reported.contains("+1 -0 (first recording)"), "{reported}");
+}
+
+#[test]
+fn creates_a_step_file_on_its_first_recording() {
+    let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
+    let path = inventories::shard_path(temp.path(), "record.fixture");
+    std::fs::remove_file(&path).unwrap();
+
+    let reported = record(&temp, StepOutcome::Passed).expect("a first recording creates its file");
+
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        concat!(
+            "acacia-passed-inventory-v2\n",
+            "record.fixture\tfixture\tlib\t\tproves_behavior\n",
+        )
+    );
+    assert!(reported.contains("record.fixture.txt"), "{reported}");
 }
 
 #[test]
@@ -310,7 +334,7 @@ const RECORDED_SHARD: &str = concat!(
 fn recorded_workspace(review: &str) -> tempfile::TempDir {
     let temp = workspace(review);
     std::fs::write(
-        inventories::shard_path(temp.path(), "steps"),
+        inventories::shard_path(temp.path(), "record.fixture"),
         RECORDED_SHARD,
     )
     .unwrap();
@@ -324,7 +348,7 @@ fn grows_a_recorded_section_without_being_authorised() {
         &["proves_behavior", "proves_more_behavior"],
     ));
     std::fs::write(
-        inventories::shard_path(temp.path(), "steps"),
+        inventories::shard_path(temp.path(), "record.fixture"),
         concat!(
             "acacia-passed-inventory-v2\n",
             "record.fixture\tfixture\tlib\t\tproves_behavior\n",
@@ -389,13 +413,49 @@ fn breadth_step() -> Step {
     ))
 }
 
-/// The property the two-pass write exists for. `e9` sorts before `steps`, so
-/// a recorder that wrote each shard as it built it would have landed this
+#[test]
+fn records_two_changed_steps_in_exactly_two_files() {
+    let temp = workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
+    std::fs::write(
+        step_inventory_path(&temp.path().join("logs"), 1, "breadth.e9.fixture"),
+        fixture_review("breadth-fixture:lib", &["proves_breadth"]),
+    )
+    .unwrap();
+
+    let mut reported = Vec::new();
+    record_passed_inventories(
+        temp.path(),
+        &temp.path().join("logs"),
+        &[fixture_step(), breadth_step()],
+        &[(0, StepOutcome::Passed), (1, StepOutcome::Passed)],
+        false,
+        &mut reported,
+    )
+    .expect("two passing steps record");
+    let reported = String::from_utf8(reported).unwrap();
+
+    let directory = temp
+        .path()
+        .join("crates/acacia-dev/src/verify_steps/inventories");
+    assert_eq!(std::fs::read_dir(directory).unwrap().count(), 2);
+    assert_eq!(reported.matches("\nrecorded ").count(), 2, "{reported}");
+    assert!(
+        shard_text(&temp, "breadth.e9.fixture").contains("proves_breadth"),
+        "{reported}"
+    );
+}
+
+/// The property the two-pass write exists for. The breadth step sorts before
+/// the fixture step, so a recorder that wrote each shard as it built it would have landed this
 /// addition before ever reaching the removal that refuses the run.
 #[test]
 fn a_refused_removal_holds_back_an_addition_in_another_shard() {
     let temp = recorded_workspace(&fixture_review("fixture:lib", &["proves_behavior"]));
-    std::fs::write(inventories::shard_path(temp.path(), "e9"), EMPTY_SHARD).unwrap();
+    std::fs::write(
+        inventories::shard_path(temp.path(), "breadth.e9.fixture"),
+        EMPTY_SHARD,
+    )
+    .unwrap();
     std::fs::write(
         step_inventory_path(&temp.path().join("logs"), 1, "breadth.e9.fixture"),
         fixture_review("breadth-fixture:lib", &["proves_breadth"]),
@@ -415,7 +475,7 @@ fn a_refused_removal_holds_back_an_addition_in_another_shard() {
     assert!(error.contains("--record-removals"), "{error}");
     assert_eq!(recorded_shard(&temp), RECORDED_SHARD);
     assert_eq!(
-        shard_text(&temp, "e9"),
+        shard_text(&temp, "breadth.e9.fixture"),
         EMPTY_SHARD,
         "one refusal is one decision, so an unrelated addition waits too"
     );

@@ -1,0 +1,2 @@
+acacia-passed-inventory-v2
+gpu.material-unlit-vertex-override	acacia-material	lib		gpu_driven_unlit::live::tests::vertex_overridden_entity_stays_on_legacy_unlit_path
