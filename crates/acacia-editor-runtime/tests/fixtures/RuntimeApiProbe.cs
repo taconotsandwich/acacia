@@ -1,4 +1,5 @@
 using Acacia.Engine;
+using Acacia.Engine.Rendering;
 
 public sealed partial class RuntimeApiProbe : AcaciaScript3D, IUpdate
 {
