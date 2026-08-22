@@ -1,9 +1,10 @@
 //! A* search over the navmesh polygon adjacency graph. The graph node set is
 //! the polygons; the edge set is the shared portals (each portal connects two
 //! polygons). Edge cost is the Euclidean distance between polygon centroids
-//! scaled by the destination polygon's area cost; the heuristic is the
-//! straight-line distance from the current polygon's centroid to the goal
-//! centroid (admissible by the triangle inequality).
+//! scaled by the destination polygon's area cost. The straight-line heuristic
+//! is scaled by the cheapest traversable area cost present in the mesh, capped
+//! at `1.0`, so every edge cost respects that lower bound and the triangle
+//! inequality makes the heuristic admissible.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -16,9 +17,11 @@ use crate::area::MAX_AREAS;
 use crate::navmesh::{NavMesh3D, NavMeshPolygon};
 
 /// Find a corridor of polygons from `start_poly` to `goal_poly` using A* with
-/// an admissible Euclidean heuristic and per-area cost multipliers. Returns
-/// an empty corridor when the goal is unreachable. Polygons whose area cost
-/// is `0.0` are treated as impassable and never expanded into.
+/// per-area cost multipliers. The Euclidean heuristic is made admissible by
+/// scaling it by the cheapest traversable area cost present in the mesh,
+/// capped at `1.0`. Returns an empty corridor when the goal is unreachable.
+/// Polygons whose area cost is `0.0` are treated as impassable and never
+/// expanded into.
 pub(crate) fn find_corridor(
     navmesh: &NavMesh3D,
     area_costs: &[f32; MAX_AREAS],
@@ -52,6 +55,12 @@ pub(crate) fn find_corridor(
         return Corridor::default();
     }
 
+    let heuristic_scale = polygons
+        .iter()
+        .filter_map(|polygon| area_costs.get(polygon.area as usize))
+        .copied()
+        .filter(|cost| *cost > 0.0)
+        .fold(1.0_f32, f32::min);
     let goal_centroid = polygon_centroid(navmesh, goal_poly);
 
     // Precompute centroids using a memoized lookup to avoid recomputing for the
@@ -77,7 +86,8 @@ pub(crate) fn find_corridor(
     g_score.insert(start_poly, 0.0);
     let h0 = centroids[start_idx]
         .expect("start centroid initialized")
-        .distance(goal_centroid);
+        .distance(goal_centroid)
+        * heuristic_scale;
     open.push(OpenNode {
         f: h0,
         g: 0.0,
@@ -133,7 +143,7 @@ pub(crate) fn find_corridor(
             if better {
                 g_score.insert(neighbor, tentative_g);
                 came_from.insert(neighbor, current.poly);
-                let h = neighbor_centroid.distance(goal_centroid);
+                let h = neighbor_centroid.distance(goal_centroid) * heuristic_scale;
                 open.push(OpenNode {
                     f: tentative_g + h,
                     g: tentative_g,
