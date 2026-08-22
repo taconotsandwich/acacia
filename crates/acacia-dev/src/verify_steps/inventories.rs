@@ -50,11 +50,7 @@ const TARGET_KINDS: &[&str] = &["bin", "doc-tests", DOTNET_TARGET_KEY, "test"];
 
 const STEP_BATCH: &str = "steps";
 
-const E9: &[u8] = include_bytes!("inventories/e9.txt");
-const E10: &[u8] = include_bytes!("inventories/e10.txt");
-const E11: &[u8] = include_bytes!("inventories/e11.txt");
-const E12: &[u8] = include_bytes!("inventories/e12.txt");
-const STEPS: &[u8] = include_bytes!("inventories/steps.txt");
+include!(concat!(env!("OUT_DIR"), "/passed_inventories.rs"));
 
 /// Identifies one recorded test target inside one verifier step.
 ///
@@ -86,8 +82,8 @@ pub(crate) fn validate() -> Result<(), String> {
 /// Every checked-in section, keyed across all shards.
 ///
 /// Parsed once. Building the step catalog asks for a suite's names once per
-/// suite, and the catalog is rebuilt often enough that reparsing three quarters
-/// of a megabyte each time would be the most expensive thing it does.
+/// suite, and the catalog is rebuilt often enough that reparsing the embedded
+/// inventory shards each time would be the most expensive thing it does.
 pub(crate) fn recorded() -> Result<&'static Shard, String> {
     RECORDED
         .get_or_init(parse_all)
@@ -130,7 +126,8 @@ pub(crate) fn shard_for(step_id: &str) -> Result<&'static str, String> {
     };
     let batch = rest.split('.').next().unwrap_or_default();
     shards()
-        .into_iter()
+        .iter()
+        .copied()
         .map(|(known, _)| known)
         .find(|known| *known != STEP_BATCH && *known == batch)
         .ok_or_else(|| format!("step `{step_id}` belongs to no passed-inventory shard"))
@@ -215,19 +212,13 @@ fn normalize(shard: &Shard) -> Shard {
         .collect()
 }
 
-fn shards() -> [(&'static str, &'static [u8]); 5] {
-    [
-        ("e9", E9),
-        ("e10", E10),
-        ("e11", E11),
-        ("e12", E12),
-        (STEP_BATCH, STEPS),
-    ]
+fn shards() -> &'static [(&'static str, &'static [u8])] {
+    SHARDS
 }
 
 fn parse_all() -> Result<Shard, String> {
     let mut index = Shard::new();
-    for (batch, bytes) in shards() {
+    for (batch, bytes) in shards().iter().copied() {
         let source =
             from_utf8(bytes).map_err(|error| format!("{batch} inventory is not UTF-8: {error}"))?;
         for (key, names) in parse(batch, source)? {
