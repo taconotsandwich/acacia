@@ -291,6 +291,4 @@ public partial class ProjectSettingsTests
         Assert.Contains(diagnostics, d => d.Code == "ACRP112" && d.Message.Contains("unsupported feature", StringComparison.Ordinal));
         Assert.Contains("unsupported", ex.Message, StringComparison.Ordinal);
     }
-
-    [Fact]
 }
