@@ -139,6 +139,7 @@ crates/acacia-acceptance/src/scenario/adapters/cargo_process.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/action.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/outer_owner.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_cache.rs
+crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_pkg_config.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/retained_toolchain.rs
 crates/acacia-acceptance/src/scenario/adapters/cargo_process/scope.rs
 crates/acacia-acceptance/src/scenario/adapters/cli_process.rs
