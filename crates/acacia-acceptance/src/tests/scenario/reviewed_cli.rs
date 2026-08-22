@@ -92,15 +92,15 @@ fn reviewed_package_driver_records_diamond_product_observations() {
     assert_eq!(observations.len(), 5);
     assert_eq!(
         observations.get("shared-release.count"),
-        Some(&ObservationValue::U64(0))
+        Some(&ObservationValue::U64(1))
     );
-    assert_ne!(
+    assert_eq!(
         observations.get("graph.projection"),
         Some(&ObservationValue::Text(
             "the exact reviewed highest-compatible c11-shared graph".to_owned()
         ))
     );
-    assert_ne!(
+    assert_eq!(
         observations.get("lockfile.projection"),
         Some(&ObservationValue::Text(
             "the canonical lockfile with exact reviewed source identities, versions, tags, \
@@ -128,7 +128,7 @@ fn reviewed_package_driver_records_cycle_product_observations() {
     assert!(world.scope.complete().unwrap().is_success());
     let observations = observations(&drafts);
     assert_eq!(observations.len(), 7);
-    assert_ne!(
+    assert_eq!(
         observations.get("package.error"),
         Some(&ObservationValue::Text(
             "typed circular-dependency c11-cycle-a, c11-cycle-b, c11-cycle-a".to_owned()
@@ -140,7 +140,7 @@ fn reviewed_package_driver_records_cycle_product_observations() {
     );
     assert_eq!(
         observations.get("published-cache.count"),
-        Some(&ObservationValue::U64(1))
+        Some(&ObservationValue::U64(0))
     );
     assert_eq!(
         observations.get("published-checkout.count"),
