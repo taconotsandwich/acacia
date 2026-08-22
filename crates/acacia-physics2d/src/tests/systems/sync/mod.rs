@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::World;
 use glam::Vec2;
 
 #[test]
