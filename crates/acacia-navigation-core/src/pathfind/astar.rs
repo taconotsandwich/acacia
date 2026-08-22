@@ -55,12 +55,7 @@ pub(crate) fn find_corridor(
         return Corridor::default();
     }
 
-    let heuristic_scale = polygons
-        .iter()
-        .filter_map(|polygon| area_costs.get(polygon.area as usize))
-        .copied()
-        .filter(|cost| *cost > 0.0)
-        .fold(1.0_f32, f32::min);
+    let heuristic_scale = heuristic_scale(navmesh, area_costs);
     let goal_centroid = polygon_centroid(navmesh, goal_poly);
 
     // Precompute centroids using a memoized lookup to avoid recomputing for the
@@ -155,6 +150,16 @@ pub(crate) fn find_corridor(
 
     // Open set exhausted without reaching the goal.
     Corridor::default()
+}
+
+pub(super) fn heuristic_scale(navmesh: &NavMesh3D, area_costs: &[f32; MAX_AREAS]) -> f32 {
+    navmesh
+        .polygons()
+        .iter()
+        .filter_map(|polygon| area_costs.get(polygon.area as usize))
+        .copied()
+        .filter(|cost| *cost > 0.0)
+        .fold(1.0_f32, f32::min)
 }
 
 /// Compute the centroid of the named polygon by averaging its valid vertices.

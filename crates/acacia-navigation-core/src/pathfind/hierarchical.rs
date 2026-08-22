@@ -12,14 +12,16 @@
 //!    flat A* restricted to that cluster, then concatenate the per-cluster
 //!    polygon corridors so the funnel sees one contiguous corridor.
 //!
-//! The abstract heuristic is straight-line distance to the goal anchor, which
-//! is admissible: a real (refined) path cannot be shorter than the Euclidean
-//! distance through cluster space because each portal anchor lies on the
-//! actual mesh.
+//! The abstract heuristic is straight-line distance to the goal anchor scaled
+//! by the cheapest positive area cost in the mesh, capped at `1.0`. Every
+//! traversable polygon edge is at least that scaled Euclidean distance, so the
+//! triangle inequality keeps the estimate admissible even for sub-unit costs.
 //!
 //! For deadlocks (no abstract path), [`find_corridor`] returns an empty
 //! corridor, matching flat A*'s behavior. The funnel then propagates the empty
 //! result up to a [`crate::path::NavPath3D::empty`].
+
+mod abstract_search;
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -31,16 +33,6 @@ use super::astar;
 use super::Corridor;
 use crate::area::MAX_AREAS;
 use crate::navmesh::{ClusterId, ClusterPortal, NavMesh3D, NavMeshPolygon};
-
-/// Identifier for an abstract A* node. Mapped at runtime to one of the
-/// virtual start, virtual goal, or a real portal index.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum AbstractNode {
-    Start,
-    Goal,
-    /// Index into `navmesh.cluster_portals()`.
-    Portal(u32),
-}
 
 /// Top-level hierarchical pathfinder. Returns a polygon corridor that the
 /// funnel can consume.
@@ -69,6 +61,11 @@ pub(crate) fn find_corridor(
             navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
         );
     }
+    if has_uniform_traversal_cost(polygons, area_costs) {
+        return astar::find_corridor(
+            navmesh, area_costs, start_poly, start_pos, goal_poly, goal_pos,
+        );
+    }
 
     let start_cluster = navmesh.polygon_cluster(start_poly);
     let goal_cluster = navmesh.polygon_cluster(goal_poly);
@@ -83,18 +80,15 @@ pub(crate) fn find_corridor(
     }
 
     // Abstract A* over cluster portals.
-    let portal_sequence = match abstract_search(
+    let portal_sequence = match abstract_search::find_portal_sequence(
         navmesh,
         area_costs,
-        start_cluster,
-        start_pos,
-        goal_cluster,
-        goal_pos,
+        abstract_search::Endpoint::new(start_cluster, start_poly, start_pos),
+        abstract_search::Endpoint::new(goal_cluster, goal_poly, goal_pos),
     ) {
         Some(seq) => seq,
         None => return Corridor::default(),
     };
-
     // Refine: for each consecutive portal in the abstract path, run flat A*
     // restricted to the cluster traversed between the two portals, and
     // concatenate the polygon corridors.
@@ -109,170 +103,16 @@ pub(crate) fn find_corridor(
     )
 }
 
-/// Stage 2 of HPA*: A* over the abstract graph (cluster portals).
-///
-/// Nodes are portals plus a virtual Start (anchored at `start_pos` and inside
-/// `start_cluster`) and a virtual Goal (anchored at `goal_pos` and inside
-/// `goal_cluster`). Edges connect two nodes when they belong to the same
-/// cluster: `Start` is connected to every portal whose `from_cluster ==
-/// start_cluster`; `Goal` is reached by every portal whose `to_cluster ==
-/// goal_cluster`; and within a cluster, portal `P` connects to portal `Q`
-/// when `P.to_cluster == Q.from_cluster`. Edge cost is the Euclidean distance
-/// between portal anchors -- admissible for the heuristic because the
-/// straight-line distance cannot exceed the actual refined-path distance.
-fn abstract_search(
-    navmesh: &NavMesh3D,
-    area_costs: &[f32; MAX_AREAS],
-    start_cluster: ClusterId,
-    start_pos: Vec3,
-    goal_cluster: ClusterId,
-    goal_pos: Vec3,
-) -> Option<Vec<u32>> {
-    if start_cluster == ClusterPortal::CLUSTER_NONE || goal_cluster == ClusterPortal::CLUSTER_NONE {
-        return None;
-    }
-    if navmesh.cluster_count() == 0 {
-        return None;
-    }
-
-    let portals = navmesh.cluster_portals();
-
-    // Precompute area cost gate: a portal is impassable when either side
-    // sits on an impassable polygon. Skip it during expansion.
-    let portal_passable = |p: &ClusterPortal| -> bool {
-        let a = navmesh
-            .polygons()
-            .get(p.from_polygon as usize)
-            .map(|x| x.area as usize)
-            .unwrap_or(0);
-        let b = navmesh
-            .polygons()
-            .get(p.to_polygon as usize)
-            .map(|x| x.area as usize)
-            .unwrap_or(0);
-        let ca = if a < MAX_AREAS { area_costs[a] } else { 0.0 };
-        let cb = if b < MAX_AREAS { area_costs[b] } else { 0.0 };
-        ca > 0.0 && cb > 0.0
+fn has_uniform_traversal_cost(polygons: &[NavMeshPolygon], area_costs: &[f32; MAX_AREAS]) -> bool {
+    let mut costs = polygons
+        .iter()
+        .filter_map(|polygon| area_costs.get(polygon.area as usize))
+        .copied()
+        .filter(|cost| *cost > 0.0);
+    let Some(first) = costs.next() else {
+        return false;
     };
-
-    let mut g_score: HashMap<AbstractNode, f32> = HashMap::new();
-    let mut came_from: HashMap<AbstractNode, AbstractNode> = HashMap::new();
-    let mut open: BinaryHeap<OpenAbstract> = BinaryHeap::new();
-
-    g_score.insert(AbstractNode::Start, 0.0);
-    open.push(OpenAbstract {
-        f: start_pos.distance(goal_pos),
-        g: 0.0,
-        node: AbstractNode::Start,
-    });
-
-    while let Some(current) = open.pop() {
-        // Stale entry: skip if a better g has been recorded since.
-        if let Some(&best_g) = g_score.get(&current.node) {
-            if current.g > best_g {
-                continue;
-            }
-        }
-        if current.node == AbstractNode::Goal {
-            return Some(reconstruct(&came_from, current.node));
-        }
-
-        // Determine the position and current cluster of `current.node`.
-        let (current_pos, current_cluster) = match current.node {
-            AbstractNode::Start => (start_pos, start_cluster),
-            AbstractNode::Goal => (goal_pos, goal_cluster),
-            AbstractNode::Portal(idx) => {
-                let p = &portals[idx as usize];
-                (p.midpoint, p.to_cluster)
-            }
-        };
-
-        // Expand: from `current_cluster`, every outgoing portal is reachable
-        // in one abstract step. Edge cost is the Euclidean distance between
-        // anchors.
-        for portal in navmesh.portals_from(current_cluster) {
-            if !portal_passable(portal) {
-                continue;
-            }
-            let portal_idx = portal_index(navmesh, portal);
-            let neighbor = AbstractNode::Portal(portal_idx);
-            let edge = current_pos.distance(portal.midpoint);
-            let tentative = current.g + edge;
-            let better = match g_score.get(&neighbor) {
-                Some(&existing) => tentative < existing,
-                None => true,
-            };
-            if better {
-                g_score.insert(neighbor, tentative);
-                came_from.insert(neighbor, current.node);
-                let h = portal.midpoint.distance(goal_pos);
-                open.push(OpenAbstract {
-                    f: tentative + h,
-                    g: tentative,
-                    node: neighbor,
-                });
-            }
-        }
-
-        // Also expand directly to Goal when we are currently in goal_cluster.
-        if current_cluster == goal_cluster {
-            let edge = current_pos.distance(goal_pos);
-            let tentative = current.g + edge;
-            let better = match g_score.get(&AbstractNode::Goal) {
-                Some(&existing) => tentative < existing,
-                None => true,
-            };
-            if better {
-                g_score.insert(AbstractNode::Goal, tentative);
-                came_from.insert(AbstractNode::Goal, current.node);
-                open.push(OpenAbstract {
-                    f: tentative,
-                    g: tentative,
-                    node: AbstractNode::Goal,
-                });
-            }
-        }
-    }
-
-    None
-}
-
-/// Compute the index of `portal` inside `navmesh.cluster_portals()`. Portals
-/// are stored in the navmesh as a flat slice; we recover the index by pointer
-/// arithmetic since the slice is contiguous.
-fn portal_index(navmesh: &NavMesh3D, portal: &ClusterPortal) -> u32 {
-    let base = navmesh.cluster_portals().as_ptr();
-    let here = portal as *const ClusterPortal;
-    // SAFETY: `portal` was obtained by indexing into `navmesh.cluster_portals()`
-    // so it lies within the slice. The offset_from result fits in i32 because
-    // the cluster portal count fits in u32.
-    let off = unsafe { here.offset_from(base) };
-    debug_assert!(off >= 0);
-    off as u32
-}
-
-fn reconstruct(came_from: &HashMap<AbstractNode, AbstractNode>, goal: AbstractNode) -> Vec<u32> {
-    // Walk the predecessor chain from Goal back to Start, then reverse. We
-    // only record portal indices in the returned sequence (Start/Goal are
-    // anchored at the world-space query positions and are reconstructed by
-    // the caller).
-    let mut chain: Vec<AbstractNode> = Vec::new();
-    let mut current = goal;
-    loop {
-        chain.push(current);
-        match came_from.get(&current) {
-            Some(&prev) => current = prev,
-            None => break,
-        }
-    }
-    chain.reverse();
-    chain
-        .into_iter()
-        .filter_map(|node| match node {
-            AbstractNode::Portal(idx) => Some(idx),
-            _ => None,
-        })
-        .collect()
+    costs.all(|cost| cost == first)
 }
 
 /// Stage 3: refine the abstract path into a polygon corridor.
@@ -320,6 +160,9 @@ fn refine_corridor(
         let portal = &portals[portal_idx as usize];
         let from_poly = portal.from_polygon;
         let cluster = navmesh.polygon_cluster(seg_start_poly);
+        let from_pos = polygon_anchor(
+            navmesh, from_poly, start_poly, start_pos, goal_poly, goal_pos,
+        );
 
         let segment = restricted_a_star(
             navmesh,
@@ -328,7 +171,7 @@ fn refine_corridor(
             seg_start_poly,
             seg_start_pos,
             from_poly,
-            portal.midpoint,
+            from_pos,
         );
         if segment.polygons.is_empty() {
             // No flat path within this cluster -- abort the hierarchical
@@ -341,15 +184,19 @@ fn refine_corridor(
         // Add it as the next polygon in the corridor.
         let _ = i;
         combined.push(portal.to_polygon);
-        // Treat the portal traversal cost as the Euclidean distance to the
-        // first vertex of `to_polygon`. Using the centroid keeps the
-        // accounting consistent with the flat A* edge cost (which uses
-        // centroid distance).
-        let to_centroid = astar::polygon_centroid(navmesh, portal.to_polygon);
-        total_cost += portal.midpoint.distance(to_centroid);
+        let to_pos = polygon_anchor(
+            navmesh,
+            portal.to_polygon,
+            start_poly,
+            start_pos,
+            goal_poly,
+            goal_pos,
+        );
+        let to_area = navmesh.polygons()[portal.to_polygon as usize].area as usize;
+        total_cost += from_pos.distance(to_pos) * area_costs[to_area];
 
         seg_start_poly = portal.to_polygon;
-        seg_start_pos = portal.midpoint;
+        seg_start_pos = to_pos;
     }
 
     // Final segment from the last portal exit to the goal polygon, restricted
@@ -372,6 +219,23 @@ fn refine_corridor(
     Corridor {
         polygons: combined,
         cost: total_cost,
+    }
+}
+
+pub(super) fn polygon_anchor(
+    navmesh: &NavMesh3D,
+    polygon: u32,
+    start_poly: u32,
+    start_pos: Vec3,
+    goal_poly: u32,
+    goal_pos: Vec3,
+) -> Vec3 {
+    if polygon == start_poly {
+        start_pos
+    } else if polygon == goal_poly {
+        goal_pos
+    } else {
+        astar::polygon_centroid(navmesh, polygon)
     }
 }
 
@@ -432,6 +296,7 @@ fn restricted_a_star(
     // Mostly mirrors `astar::find_corridor` but with the cluster filter on
     // neighbor expansion. We don't reuse the implementation directly because
     // we need the restriction and a per-segment anchor for the goal heuristic.
+    let heuristic_scale = astar::heuristic_scale(navmesh, area_costs);
     let goal_centroid = astar::polygon_centroid(navmesh, goal_poly);
     let mut centroids: Vec<Option<Vec3>> = vec![None; polygons.len()];
     centroids[start_poly as usize] = Some(start_pos);
@@ -451,7 +316,7 @@ fn restricted_a_star(
     let mut open: BinaryHeap<OpenPoly> = BinaryHeap::new();
 
     g_score.insert(start_poly, 0.0);
-    let h0 = start_pos.distance(goal_centroid);
+    let h0 = start_pos.distance(goal_centroid) * heuristic_scale;
     open.push(OpenPoly {
         f: h0,
         g: 0.0,
@@ -501,7 +366,7 @@ fn restricted_a_star(
             if better {
                 g_score.insert(neighbor, tentative);
                 came_from.insert(neighbor, current.poly);
-                let h = neighbor_centroid.distance(goal_centroid);
+                let h = neighbor_centroid.distance(goal_centroid) * heuristic_scale;
                 open.push(OpenPoly {
                     f: tentative + h,
                     g: tentative,
@@ -525,48 +390,6 @@ fn reconstruct_polys(came_from: &HashMap<u32, u32>, goal: u32, cost: f32) -> Cor
     Corridor {
         polygons: chain,
         cost,
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-struct OpenAbstract {
-    f: f32,
-    g: f32,
-    node: AbstractNode,
-}
-
-impl PartialEq for OpenAbstract {
-    fn eq(&self, other: &Self) -> bool {
-        self.f == other.f && self.node == other.node
-    }
-}
-
-impl Eq for OpenAbstract {}
-
-impl Ord for OpenAbstract {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // BinaryHeap is a max-heap; invert so smaller f wins.
-        let primary = other.f.partial_cmp(&self.f).unwrap_or(Ordering::Equal);
-        // Break ties deterministically.
-        primary.then_with(|| {
-            let a = abstract_node_key(self.node);
-            let b = abstract_node_key(other.node);
-            b.cmp(&a)
-        })
-    }
-}
-
-impl PartialOrd for OpenAbstract {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-fn abstract_node_key(n: AbstractNode) -> u32 {
-    match n {
-        AbstractNode::Start => 0,
-        AbstractNode::Goal => 1,
-        AbstractNode::Portal(idx) => 2 + idx,
     }
 }
 
