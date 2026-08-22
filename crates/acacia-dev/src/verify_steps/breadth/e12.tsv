@@ -16,7 +16,7 @@ breadth.e12.acacia-cli	E12 acacia-cli breadth tests	acacia-cli	wide	test|-p|acac
 breadth.e12.acacia-cli	E12 acacia-cli breadth tests	acacia-cli	wide	test|-p|acacia-cli	lib	merge_tool::tests::clean_merge_writes_to_ours	-	600	none	none
 breadth.e12.acacia-dev-bundle	E12 acacia-dev-bundle breadth tests	acacia-dev-bundle	wide	test|-p|acacia-dev-bundle	doc:acacia_dev_bundle	-	-	600	none	none
 breadth.e12.acacia-dev-bundle	E12 acacia-dev-bundle breadth tests	acacia-dev-bundle	wide	test|-p|acacia-dev-bundle	lib	dev_bundle::cargo::tests::import_worker_build_is_exact_and_feature_scoped	-	600	none	none
-breadth.e12.acacia-editor-cdylib	E12 acacia-editor-cdylib breadth tests	acacia-editor-cdylib	wide	test|-p|acacia-editor-cdylib	lib:acacia_editor	-	-	600	none	none
+breadth.e12.acacia-editor-cdylib	E12 acacia-editor-cdylib breadth tests	acacia-editor-cdylib	wide	test|-p|acacia-editor-cdylib	lib:acacia_editor	tests::facade_reexports_the_parent_surface	-	600	none	none
 breadth.e12.acacia-editor-cli	E12 acacia-editor-cli breadth tests	acacia-editor-cli	wide	test|-p|acacia-editor-cli|--features|import-worker-fixtures	doc:acacia_editor_cli	-	-	600	import-worker	none
 breadth.e12.acacia-editor-cli	E12 acacia-editor-cli breadth tests	acacia-editor-cli	wide	test|-p|acacia-editor-cli|--features|import-worker-fixtures	lib	editor::inspect::tests::inspect_runs_one_headless_frame_for_core_sample	-	600	import-worker	none
 breadth.e12.acacia-editor-host	E12 acacia-editor-host breadth tests	acacia-editor-host	wide	test|-p|acacia-editor-host|--features|import-worker-fixtures	doc:acacia_editor_host	-	-	1800	import-worker	gpu-adapter
@@ -49,15 +49,15 @@ breadth.e12.acacia-graph-view-build	E12 acacia-graph-view-build breadth tests	ac
 breadth.e12.acacia-graph-view-ui	E12 acacia-graph-view-ui breadth tests	acacia-graph-view-ui	wide	test|-p|acacia-graph-view-ui	doc:acacia_graph_view_ui	-	-	600	none	none
 breadth.e12.acacia-graph-view-ui	E12 acacia-graph-view-ui breadth tests	acacia-graph-view-ui	wide	test|-p|acacia-graph-view-ui	lib	tests::authored_scene_descriptor_restores_asset_and_surface_without_view_state	-	600	none	none
 breadth.e12.acacia-graph-view-ui	E12 acacia-graph-view-ui breadth tests	acacia-graph-view-ui	wide	test|-p|acacia-graph-view-ui	test:dependency_boundary	runtime_graph_tree_contains_ui_but_not_graph_authoring_or_encoder	-	600	none	none
-breadth.e12.acacia-http-cdylib	E12 acacia-http-cdylib breadth tests	acacia-http-cdylib	wide	test|-p|acacia-http-cdylib	lib:acacia_http	-	-	600	none	none
+breadth.e12.acacia-http-cdylib	E12 acacia-http-cdylib breadth tests	acacia-http-cdylib	wide	test|-p|acacia-http-cdylib	lib:acacia_http	tests::facade_reexports_the_parent_surface	-	600	none	none
 breadth.e12.acacia-launcher	E12 acacia-launcher breadth tests	acacia-launcher	wide	test|-p|acacia-launcher	bin:acacia-launcher	tests::build_create_package_rows_filters_case_insensitively_and_drops_empty_groups	-	600	none	none
 breadth.e12.acacia-launcher	E12 acacia-launcher breadth tests	acacia-launcher	wide	test|-p|acacia-launcher	doc:acacia_launcher	-	-	600	none	none
 breadth.e12.acacia-launcher	E12 acacia-launcher breadth tests	acacia-launcher	wide	test|-p|acacia-launcher	lib	tests::launch_and_lifecycle::active_session_pid_reports_a_running_session_and_prunes_stale_ones	tests::launch_and_lifecycle::system_trash_moves_directory_to_os_trash	600	none	none
-breadth.e12.acacia-net-cdylib	E12 acacia-net-cdylib breadth tests	acacia-net-cdylib	wide	test|-p|acacia-net-cdylib	lib:acacia_net	-	-	600	none	none
+breadth.e12.acacia-net-cdylib	E12 acacia-net-cdylib breadth tests	acacia-net-cdylib	wide	test|-p|acacia-net-cdylib	lib:acacia_net	tests::facade_reexports_the_parent_surface	-	600	none	none
 breadth.e12.acacia-process-supervisor	E12 acacia-process-supervisor breadth tests	acacia-process-supervisor	wide	test|-p|acacia-process-supervisor	doc:acacia_process_supervisor	-	-	600	none	none
 breadth.e12.acacia-process-supervisor	E12 acacia-process-supervisor breadth tests	acacia-process-supervisor	wide	test|-p|acacia-process-supervisor	lib	-	-	600	none	none
 breadth.e12.acacia-process-supervisor	E12 acacia-process-supervisor breadth tests	acacia-process-supervisor	wide	test|-p|acacia-process-supervisor	test:process_tree	child_exit_probe_does_not_reap_the_child	process_tree_helper	600	none	none
-breadth.e12.acacia-runtime-cdylib	E12 acacia-runtime-cdylib breadth tests	acacia-runtime-cdylib	wide	test|-p|acacia-runtime-cdylib	lib:acacia_runtime	-	-	600	none	none
+breadth.e12.acacia-runtime-cdylib	E12 acacia-runtime-cdylib breadth tests	acacia-runtime-cdylib	wide	test|-p|acacia-runtime-cdylib	lib:acacia_runtime	tests::facade_reexports_the_parent_surface	-	600	none	none
 breadth.e12.acacia-window	E12 acacia-window breadth tests	acacia-window	wide	test|-p|acacia-window	doc:acacia_window	-	-	600	none	none
 breadth.e12.acacia-window	E12 acacia-window breadth tests	acacia-window	wide	test|-p|acacia-window	lib	tests::targeted_window_commands_preserve_id	-	600	none	none
 breadth.e12.acacia-winit	E12 acacia-winit breadth tests	acacia-winit	wide	test|-p|acacia-winit	doc:acacia_winit	-	-	600	none	none
