@@ -10,7 +10,7 @@ use crate::{
 type Drafts = Rc<RefCell<Vec<ScenarioCompletionDraft>>>;
 
 #[test]
-fn reviewed_supported_import_driver_preserves_the_public_mesh_decode_failure() {
+fn reviewed_supported_import_driver_projects_the_exact_hand_authored_scene() {
     let (mut world, drafts) = reviewed_import_world("import-supported-gltf-001", None);
     world.prepare_reviewed_supported_import().unwrap();
     world.execute_reviewed_supported_import().unwrap();
@@ -37,16 +37,10 @@ fn reviewed_supported_import_driver_preserves_the_public_mesh_decode_failure() {
         "dependencies.staged-paths-digests",
         "exact hand-authored staged dependency path and digest projection",
     );
-    let Some(ObservationValue::Text(scene)) = observations.get("scene.projection") else {
-        panic!("supported import scene projection must be textual");
-    };
-    assert!(
-        scene.contains("decode reviewed mesh") && scene.contains("truncated index data"),
-        "{scene}"
-    );
-    assert_ne!(
-        scene,
-        "exact hand-authored hierarchy, mesh fields, material binding, and texture key"
+    assert_text(
+        &observations,
+        "scene.projection",
+        "exact hand-authored hierarchy, mesh fields, material binding, and texture key",
     );
     assert_text(
         &observations,

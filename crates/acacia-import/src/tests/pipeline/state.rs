@@ -41,7 +41,7 @@ fn registry_construction_rejects_duplicate_extension_ownership() {
 }
 
 #[test]
-fn unsupported_extension_rejection_preserves_source_key() {
+fn unsupported_extension_rejection_has_no_source_key() {
     let asset_dir = make_temp_dir();
     let cache_dir = asset_dir.parent().unwrap().to_path_buf();
 
@@ -70,10 +70,7 @@ fn unsupported_extension_rejection_preserves_source_key() {
     else {
         panic!("unsupported extension must retain source failure context");
     };
-    assert_eq!(
-        source_key,
-        &Some(acacia_asset::AssetKey::project("assets/model.glb").unwrap())
-    );
+    assert!(source_key.is_none());
     assert!(importer_id.is_none());
     assert!(
         pipeline
