@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[package.metadata.cargo-machete]
+ignored = ["acacia-winit"]
+
 # Core tier: the unconditional distribution surface every game links. Feature
 # names below are engine package ids; the lattice is generated from the catalog.
 [dependencies]
