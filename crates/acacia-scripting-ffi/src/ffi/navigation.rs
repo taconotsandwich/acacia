@@ -6,14 +6,22 @@
 //! a non-zero `u64` id. The registry is guarded by a `Mutex`; the contention
 //! is low because lookups are short-lived (poll, take, destroy).
 
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_core::Entity;
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_resource_optional, write_resource_optional};
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use acacia_scripting_core::ffi::access::{
-    read_resource_optional, read_world as with_world, write_component_or_report,
-    write_resource_optional, write_world as with_world_mut,
+    read_world as with_world, write_component_or_report, write_world as with_world_mut,
 };
-use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
-use glam::{Vec2, Vec3};
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
+use acacia_scripting_core::FfiEntity;
+#[cfg(feature = "acacia-navigation2d")]
+use acacia_scripting_core::FfiVec2;
+use acacia_scripting_core::{FfiVec3, StatusCode};
+#[cfg(feature = "acacia-navigation2d")]
+use glam::Vec2;
+use glam::Vec3;
 
 /// FFI-safe navmesh hit result. Mirrors `acacia_navigation_core::NavMeshHit3D` but
 /// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
@@ -69,6 +77,7 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
+#[cfg(feature = "acacia-navigation2d")]
 fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
     Vec2::new(v.x, v.y)
 }
@@ -140,6 +149,7 @@ unsafe fn write_path_into_buffer(
     }
 }
 
+#[cfg(any(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 fn entity_or_default(ffi: FfiEntity) -> Entity {
     Entity::from(ffi)
 }
