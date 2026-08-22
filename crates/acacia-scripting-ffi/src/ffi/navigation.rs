@@ -73,6 +73,7 @@ fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
     Vec2::new(v.x, v.y)
 }
 
+#[cfg(feature = "acacia-navigation3d")]
 fn write_vec3(out: *mut FfiVec3, v: Vec3) {
     unsafe {
         *out = FfiVec3 {
@@ -83,6 +84,7 @@ fn write_vec3(out: *mut FfiVec3, v: Vec3) {
     }
 }
 
+#[cfg(feature = "acacia-navigation2d")]
 fn write_vec2(out: *mut FfiVec2, v: Vec2) {
     unsafe {
         *out = FfiVec2 { x: v.x, y: v.y };
