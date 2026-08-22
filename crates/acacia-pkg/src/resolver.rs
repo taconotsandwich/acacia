@@ -358,6 +358,53 @@ impl<'a> Resolver<'a> {
             .ok_or_else(|| PkgError::PackageNotFound("no matching version".to_string()))
     }
 
+    fn find_cycle<'b>(
+        current: &'b str,
+        adjacency: &HashMap<&'b str, Vec<&'b str>>,
+        residual: &HashSet<&'b str>,
+        active: &mut HashMap<&'b str, usize>,
+        complete: &mut HashSet<&'b str>,
+        walk: &mut Vec<&'b str>,
+    ) -> Option<Vec<String>> {
+        if complete.contains(current) {
+            return None;
+        }
+
+        active.insert(current, walk.len());
+        walk.push(current);
+
+        let mut neighbors: Vec<&str> = adjacency
+            .get(current)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|neighbor| residual.contains(neighbor))
+            .collect();
+        neighbors.sort_unstable();
+
+        for neighbor in neighbors {
+            if let Some(&cycle_start) = active.get(neighbor) {
+                let mut cycle: Vec<String> = walk[cycle_start..]
+                    .iter()
+                    .map(|name| (*name).to_string())
+                    .collect();
+                cycle.push(neighbor.to_string());
+                return Some(cycle);
+            }
+
+            if let Some(cycle) =
+                Self::find_cycle(neighbor, adjacency, residual, active, complete, walk)
+            {
+                return Some(cycle);
+            }
+        }
+
+        walk.pop();
+        active.remove(current);
+        complete.insert(current);
+        None
+    }
+
     fn detect_cycles(&self, entries: &[ResolvedEntry]) -> Result<(), PkgError> {
         let name_set: HashSet<&str> = entries.iter().map(|e| e.name.as_str()).collect();
         let mut in_degree: HashMap<&str, usize> = HashMap::new();
@@ -399,15 +446,40 @@ impl<'a> Resolver<'a> {
         }
 
         if processed < in_degree.len() {
-            // Find cycle path for error message
-            let cycle_members: Vec<String> = in_degree
+            let mut residual: Vec<&str> = in_degree
                 .iter()
                 .filter(|(_, &d)| d > 0)
-                .map(|(&n, _)| n.to_string())
+                .map(|(&name, _)| name)
                 .collect();
-            return Err(PkgError::CircularDependency {
-                path: cycle_members,
-            });
+            residual.sort_unstable();
+
+            let residual_set: HashSet<&str> = residual.iter().copied().collect();
+            let mut active = HashMap::new();
+            let mut complete = HashSet::new();
+            let mut walk = Vec::new();
+
+            for start in residual {
+                if let Some(path) = Self::find_cycle(
+                    start,
+                    &adjacency,
+                    &residual_set,
+                    &mut active,
+                    &mut complete,
+                    &mut walk,
+                ) {
+                    return Err(PkgError::CircularDependency { path });
+                }
+            }
+
+            // Kahn's residual subgraph always contains a directed cycle, but a
+            // resolver must not panic on an unexpected graph: fall back to the
+            // residual member list rather than aborting the process.
+            let mut path: Vec<String> = residual_set
+                .iter()
+                .map(|name| (*name).to_string())
+                .collect();
+            path.sort();
+            return Err(PkgError::CircularDependency { path });
         }
 
         Ok(())

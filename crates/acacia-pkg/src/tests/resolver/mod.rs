@@ -152,11 +152,10 @@ fn circular_dependency_detected() {
 
     let result = resolver.resolve(&deps);
 
-    assert!(result.is_err());
-    assert!(
-        matches!(result.unwrap_err(), PkgError::CircularDependency { .. }),
-        "expected CircularDependency"
-    );
+    match result.unwrap_err() {
+        PkgError::CircularDependency { path } => assert_eq!(path, ["A", "B", "A"]),
+        error => panic!("expected CircularDependency, got: {error}"),
+    }
 }
 
 #[test]
