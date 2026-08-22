@@ -156,7 +156,7 @@ fn entity_or_default(ffi: FfiEntity) -> Entity {
 
 mod path;
 pub use path::*;
-#[cfg(test)]
+#[cfg(all(test, feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 use path::{HandleRegistry, HandleState};
 
 #[cfg(feature = "acacia-navigation3d")]
@@ -172,6 +172,10 @@ pub use agent2d::*;
 mod bake;
 pub use bake::*;
 
-#[cfg(test)]
+// The navigation FFI test suite exercises the 2D and 3D agent exports together
+// and shares a 3D navmesh fixture, so it compiles only when both navigation
+// packages are enabled. `agent2d`/`agent3d` above are each gated on their own
+// package, so a single-dimension build would leave the other's exports absent.
+#[cfg(all(test, feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 #[path = "../tests/ffi/navigation/mod.rs"]
 mod tests;
