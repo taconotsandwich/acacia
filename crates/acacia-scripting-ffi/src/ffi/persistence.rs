@@ -56,6 +56,7 @@ fn map_error_ref(error: &PersistenceError) -> StatusCode {
     let status = match &error {
         PersistenceError::InvalidKey(_)
         | PersistenceError::InvalidSlot { .. }
+        | PersistenceError::UnsupportedSchema { .. }
         | PersistenceError::InvalidData(_) => StatusCode::InvalidArgument,
         PersistenceError::Io(_) => StatusCode::InternalError,
     };

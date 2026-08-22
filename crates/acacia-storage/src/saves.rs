@@ -114,9 +114,10 @@ fn decode_document(input: &[u8]) -> Result<SaveDocument, PersistenceError> {
 
     let schema_version = reader.read_u32()?;
     if schema_version != SAVE_SCHEMA {
-        return Err(invalid(format!(
-            "save schema {schema_version} is unsupported; expected {SAVE_SCHEMA}"
-        )));
+        return Err(PersistenceError::UnsupportedSchema {
+            expected: SAVE_SCHEMA,
+            actual: schema_version,
+        });
     }
     let timestamp_unix_seconds = reader.read_i64()?;
     let metadata_count = reader.read_u32()?;

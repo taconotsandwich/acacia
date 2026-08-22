@@ -113,7 +113,10 @@ fn read_rejects_unsupported_save_schema() {
 
     assert!(matches!(
         manager.read_save(0),
-        Err(PersistenceError::InvalidData(message)) if message.contains("expected 1")
+        Err(PersistenceError::UnsupportedSchema {
+            expected: SAVE_SCHEMA,
+            actual: u32::MAX,
+        })
     ));
 }
 

@@ -114,6 +114,10 @@ pub(in crate::scenario) fn observe_rollback(
     let live_before = RecordedLiveProjection::capture(live);
     let load_outcome = match apply_slot(manager, live) {
         Ok(()) => RollbackLoadOutcome::Accepted,
+        Err(FixtureLoadError::Persistence(PersistenceError::UnsupportedSchema {
+            expected,
+            actual,
+        })) => RollbackLoadOutcome::UnsupportedSchema { expected, actual },
         Err(FixtureLoadError::Persistence(PersistenceError::InvalidData(_))) => {
             RollbackLoadOutcome::InvalidData
         }
