@@ -369,6 +369,15 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
 
     assert_eq!(projects.len(), 1);
     assert!(!projects[0].valid);
-    assert!(projects[0].status.contains("missing acacia-rendering"));
-    assert!(projects[0].status.contains("acacia-rendering3d"));
+    // The status joins the missing set in catalog order, so match on the
+    // shape and on each name rather than on one pre-joined substring.
+    let status = &projects[0].status;
+    assert!(
+        status.starts_with("Unsupported by editor build"),
+        "status was {status}"
+    );
+    assert!(status.contains(": missing "), "status was {status}");
+    for missing in ["acacia-post", "acacia-rendering", "acacia-rendering3d"] {
+        assert!(status.contains(missing), "status was {status}");
+    }
 }
