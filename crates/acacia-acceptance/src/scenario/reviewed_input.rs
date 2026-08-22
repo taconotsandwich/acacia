@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use acacia_input::{
     provider::{MockProvider, RawInputEvent},
     types::{custom_value_type_id, ActionValue},
-    ActionId, DeviceId, InputContextDescriptor,
+    ActionId, DeviceId, InputContextDescriptor, InputPollError,
 };
 
 use crate::{
@@ -90,7 +90,7 @@ enum PreparedInput {
 
 #[derive(Debug)]
 struct MalformedInputResult {
-    error: Option<String>,
+    error: InputPollError,
     before: oracle::InputProjection,
     after: oracle::InputProjection,
 }
@@ -249,10 +249,12 @@ impl AcceptanceWorld {
                 });
                 let mut input = self.scope.input_frame()?.resource_mut()?;
                 input.set_provider(Box::new(provider));
-                input.poll_tick();
+                let error = input.poll_tick().err().ok_or_else(|| {
+                    "poll_tick accepted the malformed HandJoint schema-hash mismatch".to_owned()
+                })?;
                 let after = oracle::InputProjection::capture(&input, action);
                 ReviewedInputResult::Malformed(Box::new(MalformedInputResult {
-                    error: None,
+                    error,
                     before: *before,
                     after,
                 }))
@@ -330,10 +332,7 @@ impl AcceptanceWorld {
                 Ok(vec![(
                     "input.error-class",
                     ObservationUnit::Unitless,
-                    ObservationValue::Text(result.error.clone().unwrap_or_else(|| {
-                        "poll_tick returned () after filtering the HandJoint schema-hash mismatch"
-                            .to_owned()
-                    })),
+                    ObservationValue::Text(result.error.to_string()),
                 )])
             }
             (

@@ -113,7 +113,9 @@ fn drain_events_with_payloads_copies_custom_payload() {
                 value: ActionValue::custom(type_id, schema_hash, [3, 1, 4, 1]),
             }],
         });
-        input.poll_tick();
+        input
+            .poll_tick()
+            .expect("valid injected custom input should poll");
     }
     set_world_ptr(&mut world as *mut World);
     let schema_hash = acacia_input_action_value_schema_hash(action_id as u64 + 1);

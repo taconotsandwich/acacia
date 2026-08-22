@@ -363,8 +363,18 @@ fn poll_tick_rejects_unregistered_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick();
-
+    let error = res
+        .poll_tick()
+        .expect_err("unregistered custom input must be rejected");
+    assert_eq!(
+        error,
+        InputPollError::UnregisteredCustomValue {
+            location: InputValueLocation::RawEvent {
+                control_path: "XRController/Left/Joint".to_string(),
+            },
+            type_id,
+        }
+    );
     assert!(res.interner.lookup("XRController/Left/Joint").is_none());
 }
 
@@ -382,7 +392,8 @@ fn poll_tick_accepts_registered_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick();
+    res.poll_tick()
+        .expect("registered custom input should poll");
 
     let id = res.interner.lookup("XRController/Left/Joint").unwrap();
     assert_eq!(
@@ -429,7 +440,8 @@ path = "XRController/Left/Marker"
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick();
+    res.poll_tick()
+        .expect("valid presence custom input should poll");
 
     let evt = res
         .pending_action_events
@@ -479,7 +491,7 @@ path = "Mouse/LeftButton"
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick();
+    res.poll_tick().expect("valid input should poll");
     let capacity = res.scratch.consume_all_action_ids.capacity();
     assert!(capacity >= 2);
     assert!(res.scratch.consume_all_action_ids.is_empty());
@@ -499,7 +511,7 @@ path = "Mouse/LeftButton"
         value: ActionValue::Bool(false),
     });
     res.set_provider(Box::new(provider));
-    res.poll_tick();
+    res.poll_tick().expect("valid input should poll");
     assert_eq!(res.scratch.consume_all_action_ids.capacity(), capacity);
     assert!(res.scratch.consume_all_action_ids.is_empty());
 }
@@ -509,6 +521,7 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     let mut res = InputResource::new();
     register_four_byte_schema(&mut res, "HandJoint");
     let type_id = crate::types::custom_value_type_id("HandJoint");
+    let expected_schema_hash = res.action_maps.custom_value_schema_hash(type_id);
     let mut provider = MockProvider::new();
     provider.enqueue(RawInputEvent {
         device_id: DeviceId(7),
@@ -517,8 +530,21 @@ fn poll_tick_rejects_wrong_schema_hash_custom_provider_payload() {
     });
     res.set_provider(Box::new(provider));
 
-    res.poll_tick();
-
+    let error = res
+        .poll_tick()
+        .expect_err("wrong custom schema hash must be rejected");
+    assert_eq!(
+        error,
+        InputPollError::CustomValueSchemaHashMismatch {
+            location: InputValueLocation::RawEvent {
+                control_path: "XRController/Left/Joint".to_string(),
+            },
+            value_type: "HandJoint".to_string(),
+            type_id,
+            expected: expected_schema_hash,
+            actual: 12345,
+        }
+    );
     assert!(res.interner.lookup("XRController/Left/Joint").is_none());
 }
 
@@ -556,12 +582,25 @@ value = "HandJoint"
         }],
     });
 
-    res.poll_tick();
-
+    let error = res
+        .poll_tick()
+        .expect_err("wrong custom payload size must be rejected");
+    assert_eq!(
+        error,
+        InputPollError::CustomValuePayloadSizeMismatch {
+            location: InputValueLocation::InjectedAction { action_id },
+            value_type: "HandJoint".to_string(),
+            type_id,
+            expected: 4,
+            actual: 3,
+        }
+    );
     assert_eq!(
         res.intent_log.current_value(action_id, None),
         ActionValue::None
     );
+    assert_eq!((res.frame, res.snapshot_history.len()), (0, 0));
+    assert!(res.injected_frame.is_some());
 }
 
 #[test]

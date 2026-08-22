@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::fmt;
 
 use crate::hash::{HashMap, HashSet};
 
@@ -16,7 +17,7 @@ use crate::provider::{InputProvider, InputProviderRegistry, PendingInputProvider
 use crate::raw::RawDeviceState;
 use crate::rebind::RebindState;
 use crate::snapshot::{capture, inject, FrameInput};
-use crate::types::{ActionPhase, ActionValue};
+use crate::types::{ActionPhase, ActionValue, ActionValueType};
 
 // ---------------------------------------------------------------------------
 // Events
@@ -56,6 +57,54 @@ impl Event for ActionEvent {}
 // ---------------------------------------------------------------------------
 // InputResource
 // ---------------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InputValueLocation {
+    RawEvent { control_path: String },
+    InjectedAction { action_id: ActionId },
+}
+
+impl fmt::Display for InputValueLocation {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::RawEvent { control_path } => write!(formatter, "raw control `{control_path}`"),
+            Self::InjectedAction { action_id } => {
+                write!(formatter, "injected action {}", action_id.0)
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InputPollError {
+    #[error("typed malformed-input error for unregistered custom value type {type_id}")]
+    UnregisteredCustomValue {
+        location: InputValueLocation,
+        type_id: u64,
+    },
+    #[error("typed malformed-input error for {value_type} schema-hash mismatch")]
+    CustomValueSchemaHashMismatch {
+        location: InputValueLocation,
+        value_type: String,
+        type_id: u64,
+        expected: u64,
+        actual: u64,
+    },
+    #[error("typed malformed-input error for {value_type} payload-size mismatch")]
+    CustomValuePayloadSizeMismatch {
+        location: InputValueLocation,
+        value_type: String,
+        type_id: u64,
+        expected: usize,
+        actual: usize,
+    },
+    #[error("typed malformed-input error for injected action {} value-type mismatch", action_id.0)]
+    InjectedActionValueTypeMismatch {
+        action_id: ActionId,
+        expected: ActionValueType,
+        actual: ActionValueType,
+    },
+}
 
 /// Capacity of the rolling frame snapshot history buffer.
 const SNAPSHOT_HISTORY_CAPACITY: usize = 60;
@@ -366,7 +415,9 @@ pub fn input_poll(
             input.add_provider(provider);
         }
     }
-    input.poll_tick();
+    if let Err(error) = input.poll_tick() {
+        tracing::warn!(?error, "Input poll rejected malformed input");
+    }
 }
 
 // ---------------------------------------------------------------------------

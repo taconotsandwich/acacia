@@ -21,7 +21,9 @@ pub use cursor::{CursorLockMode, CursorMode, CursorState};
 pub use intent_log::{ActionIntent, IntentLog};
 pub use interaction::{Interaction, InteractionDescriptor, PressMode};
 pub use mapping::ActionMapSet;
-pub use plugin::{ActionEvent, InputPlugin, InputResource, SchemeChangedEvent};
+pub use plugin::{
+    ActionEvent, InputPlugin, InputPollError, InputResource, InputValueLocation, SchemeChangedEvent,
+};
 pub use provider::{InputProvider, InputProviderRegistry, RawInputEvent};
 pub use snapshot::{FrameActionState, FrameInput};
 pub use types::*;

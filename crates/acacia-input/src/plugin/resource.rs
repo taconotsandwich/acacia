@@ -7,32 +7,37 @@ impl InputResource {
     /// This is the same logic as the `input_poll` system, extracted so that
     /// callers without an ECS scheduler (e.g. the editor) can drive the
     /// pipeline directly.
-    pub fn poll_tick(&mut self) {
-        // 1. Increment frame / time
-        self.frame += 1;
-        self.time += self.tick_rate;
-
-        // Clear pending events from previous frame
-        self.pending_scheme_changes.clear();
-        self.pending_action_events.clear();
-
-        // 2. Check for injected FrameInput -- bypass polling if present
+    pub fn poll_tick(&mut self) -> Result<(), InputPollError> {
+        // 1. Check for injected FrameInput -- bypass polling if present
+        if let Some(frame_input) = self.injected_frame.as_ref() {
+            validate_frame_input(&self.action_maps, frame_input)?;
+        }
         if let Some(mut frame_input) = self.injected_frame.take() {
-            filter_valid_frame_input(&self.action_maps, &mut frame_input);
+            self.frame += 1;
+            self.time += self.tick_rate;
+            self.pending_scheme_changes.clear();
+            self.pending_action_events.clear();
+            normalize_frame_input(&self.action_maps, &mut frame_input);
             inject(&frame_input, &mut self.intent_log);
             self.push_snapshot(frame_input);
-            return;
+            return Ok(());
         }
 
-        // 3. Begin frame on raw state (clears per-frame sets)
-        self.raw_state.begin_frame();
-
-        // 4. Poll provider for new events
+        // 2. Poll and validate provider events before advancing any frame state.
         self.scratch.events.clear();
         self.providers.poll(&mut self.scratch.events);
-        self.scratch
-            .events
-            .retain(|event| validate_raw_event_value(&self.action_maps, event));
+        for event in &self.scratch.events {
+            validate_raw_event_value(&self.action_maps, event)?;
+        }
+
+        // 3. Advance the frame only after every submitted value is valid.
+        self.frame += 1;
+        self.time += self.tick_rate;
+        self.pending_scheme_changes.clear();
+        self.pending_action_events.clear();
+        self.raw_state.begin_frame();
+
+        // 4. Normalize valid provider events.
         for event in &mut self.scratch.events {
             event.value = self
                 .action_maps
@@ -197,6 +202,7 @@ impl InputResource {
             self.time,
         );
         self.push_snapshot(snapshot);
+        Ok(())
     }
 
     /// Advance the input frame from the current raw device state without polling
@@ -274,7 +280,10 @@ impl InputResource {
     }
 }
 
-fn validate_raw_event_value(action_maps: &ActionMapSet, event: &RawInputEvent) -> bool {
+fn validate_raw_event_value(
+    action_maps: &ActionMapSet,
+    event: &RawInputEvent,
+) -> Result<(), InputPollError> {
     match &event.value {
         ActionValue::Custom {
             type_id,
@@ -282,48 +291,123 @@ fn validate_raw_event_value(action_maps: &ActionMapSet, event: &RawInputEvent) -
             actuated: _,
             actuation_amount: _,
             bytes,
-        } => {
-            let valid = action_maps.validate_custom_payload(*type_id, *schema_hash, bytes);
-            if !valid {
-                tracing::warn!(
-                    "Rejected custom input payload for {}: type_id={} schema_hash={} size={} is not registered with a matching runtime schema",
-                    event.control_path,
-                    type_id,
-                    schema_hash,
-                    bytes.len()
-                );
-            }
-            valid
+        } => validate_custom_value(
+            action_maps,
+            InputValueLocation::RawEvent {
+                control_path: event.control_path.clone(),
+            },
+            *type_id,
+            *schema_hash,
+            bytes,
+        ),
+        _ => Ok(()),
+    }
+}
+
+fn validate_frame_input(
+    action_maps: &ActionMapSet,
+    frame_input: &FrameInput,
+) -> Result<(), InputPollError> {
+    for state in &frame_input.actions {
+        validate_frame_action(action_maps, state)?;
+    }
+    Ok(())
+}
+
+fn validate_frame_action(
+    action_maps: &ActionMapSet,
+    state: &crate::snapshot::FrameActionState,
+) -> Result<(), InputPollError> {
+    let location = InputValueLocation::InjectedAction {
+        action_id: state.action_id,
+    };
+    if let ActionValue::Custom {
+        type_id,
+        schema_hash,
+        actuated: _,
+        actuation_amount: _,
+        bytes,
+    } = &state.value
+    {
+        validate_custom_value(action_maps, location, *type_id, *schema_hash, bytes)?;
+    }
+    if let Some(expected) = action_maps.action_value_type(state.action_id) {
+        if !action_maps.validate_action_value(expected, &state.value) {
+            return Err(InputPollError::InjectedActionValueTypeMismatch {
+                action_id: state.action_id,
+                expected: expected.clone(),
+                actual: action_value_type(action_maps, &state.value),
+            });
         }
-        _ => true,
+    }
+    Ok(())
+}
+
+fn validate_custom_value(
+    action_maps: &ActionMapSet,
+    location: InputValueLocation,
+    type_id: u64,
+    schema_hash: u64,
+    bytes: &[u8],
+) -> Result<(), InputPollError> {
+    let Some(schema) = action_maps.custom_value_schema(type_id) else {
+        return Err(InputPollError::UnregisteredCustomValue { location, type_id });
+    };
+    if schema.schema_hash != schema_hash {
+        return Err(InputPollError::CustomValueSchemaHashMismatch {
+            location,
+            value_type: schema.name.clone(),
+            type_id,
+            expected: schema.schema_hash,
+            actual: schema_hash,
+        });
+    }
+    let expected = schema.payload_size as usize;
+    if expected != bytes.len() {
+        return Err(InputPollError::CustomValuePayloadSizeMismatch {
+            location,
+            value_type: schema.name.clone(),
+            type_id,
+            expected,
+            actual: bytes.len(),
+        });
+    }
+    Ok(())
+}
+
+fn action_value_type(action_maps: &ActionMapSet, value: &ActionValue) -> ActionValueType {
+    match value {
+        ActionValue::None => ActionValueType::None,
+        ActionValue::Bool(_) => ActionValueType::Button,
+        ActionValue::Axis(_) => ActionValueType::Axis,
+        ActionValue::Vector2(_) => ActionValueType::Vector2,
+        ActionValue::Vector3(_) => ActionValueType::Vector3,
+        ActionValue::Quaternion(_) => ActionValueType::Quaternion,
+        ActionValue::Pose { .. } => ActionValueType::Pose,
+        ActionValue::Custom { type_id, .. } => action_maps
+            .custom_value_schema(*type_id)
+            .map(|schema| ActionValueType::Custom(schema.name.clone()))
+            .unwrap_or_else(|| ActionValueType::Custom(format!("type-id-{type_id}"))),
+    }
+}
+
+fn normalize_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
+    for state in &mut frame_input.actions {
+        state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
     }
 }
 
 fn filter_valid_frame_input(action_maps: &ActionMapSet, frame_input: &mut FrameInput) {
-    frame_input.actions.retain_mut(|state| {
-        state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
-        let valid = if let Some(value_type) = action_maps.action_value_type(state.action_id) {
-            action_maps.validate_action_value(value_type, &state.value)
-        } else {
-            match &state.value {
-                ActionValue::Custom {
-                    type_id,
-                    schema_hash,
-                    actuated: _,
-                    actuation_amount: _,
-                    bytes,
-                } => {
-                    action_maps.validate_custom_payload(*type_id, *schema_hash, bytes)
-                }
-                _ => true,
+    frame_input
+        .actions
+        .retain_mut(|state| match validate_frame_action(action_maps, state) {
+            Ok(()) => {
+                state.value = action_maps.normalize_action_value(std::mem::take(&mut state.value));
+                true
             }
-        };
-        if !valid {
-            tracing::warn!(
-                "Rejected injected input action value for action_id={}: custom payload does not match the runtime schema",
-                state.action_id.0
-            );
-        }
-        valid
-    });
+            Err(error) => {
+                tracing::warn!(?error, "Rejected malformed injected input action");
+                false
+            }
+        });
 }

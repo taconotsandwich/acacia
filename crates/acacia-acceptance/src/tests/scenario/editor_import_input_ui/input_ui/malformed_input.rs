@@ -2,7 +2,7 @@ use acacia_input::{
     config::InputConfig,
     provider::{MockProvider, RawInputEvent},
     types::{custom_value_type_id, ActionValue},
-    DeviceId, InputContextDescriptor, InputResource,
+    DeviceId, InputContextDescriptor, InputPollError, InputResource, InputValueLocation,
 };
 
 use super::contained::{require_contained_helper_passes, require_helper_marker};
@@ -24,10 +24,10 @@ fn malformed_custom_input_requires_typed_rejection_and_atomic_frame_state() {
 #[ignore = "subprocess helper"]
 fn malformed_custom_input_subprocess_helper() {
     require_helper_marker(HELPER_ENV);
-    expose_current_silent_filter_and_frame_advance();
+    assert_typed_rejection_preserves_frame_state();
 }
 
-fn expose_current_silent_filter_and_frame_advance() {
+fn assert_typed_rejection_preserves_frame_state() {
     let config = InputConfig::from_toml(CUSTOM_CONFIG).expect("reviewed custom map must parse");
     let mut input =
         InputResource::with_config(&config).expect("reviewed custom map must build publicly");
@@ -50,9 +50,24 @@ fn expose_current_silent_filter_and_frame_advance() {
     input.set_provider(Box::new(provider));
 
     let before = InputProjection::capture(&input, action);
-    input.poll_tick();
+    let error = input
+        .poll_tick()
+        .expect_err("malformed custom input must return a typed rejection");
     let after = InputProjection::capture(&input, action);
 
+    assert_eq!(
+        error,
+        InputPollError::CustomValueSchemaHashMismatch {
+            location: InputValueLocation::RawEvent {
+                control_path: "XRController/Left/Joint".to_owned(),
+            },
+            value_type: "HandJoint".to_owned(),
+            type_id,
+            expected: valid_schema_hash,
+            actual: valid_schema_hash.wrapping_add(1),
+        },
+        "the public boundary must return the typed schema-hash rejection"
+    );
     assert!(!after.action_actuated(), "malformed input must not actuate");
     assert_eq!(
         after.pending_action_event_count(),
@@ -66,7 +81,7 @@ fn expose_current_silent_filter_and_frame_advance() {
     );
     assert_eq!(
         after, before,
-        "the public boundary currently returns `()` after silently filtering the malformed \
-         payload and advances frame/snapshot state instead of returning a typed error"
+        "the public boundary must reject the malformed payload with a typed error and leave \
+         frame and snapshot state untouched"
     );
 }
