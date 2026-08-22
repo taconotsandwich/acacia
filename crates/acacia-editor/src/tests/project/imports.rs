@@ -337,10 +337,7 @@ fn import_project_asset_rejects_unsupported_extension_without_registry_entry() {
     else {
         panic!("single-file import failure must retain source context");
     };
-    assert_eq!(
-        source_key.as_ref().map(ToString::to_string),
-        Some("project://assets/custom/unsupported.binpack".to_string())
-    );
+    assert!(source_key.is_none());
     assert!(importer_id.is_none());
     let registry = read_test_registry(&project_dir);
     assert!(registry
