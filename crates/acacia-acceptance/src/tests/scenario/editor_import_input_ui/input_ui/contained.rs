@@ -1,13 +1,20 @@
 use std::{
+    fs::{self, File},
     process::{Command, Stdio},
     time::Duration,
 };
 
-use super::super::super::ScenarioProcessRegistry;
+use super::super::super::{unique_feature_directory, ScenarioProcessRegistry};
 
 const HELPER_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &str, contract: &str) {
+    let log_root = unique_feature_directory().join("contained-helper-child");
+    fs::create_dir_all(&log_root).expect("contained helper child log root must be created");
+    let stdout_path = log_root.join("stdout.log");
+    let stderr_path = log_root.join("stderr.log");
+    let stdout = File::create(&stdout_path).expect("contained helper stdout log must be created");
+    let stderr = File::create(&stderr_path).expect("contained helper stderr log must be created");
     let mut command = Command::new(std::env::current_exe().expect("test executable must resolve"));
     command
         .args([
@@ -18,8 +25,8 @@ pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &st
             "--test-threads=1",
         ])
         .env(marker_name, "1")
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit());
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr));
 
     let mut processes = ScenarioProcessRegistry::default();
     let process = processes
@@ -30,6 +37,9 @@ pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &st
         .expect("honest-red helper must exit within its timeout");
     let terminate = processes.terminate_all();
     let reap = processes.reap_all();
+    let stdout = fs::read_to_string(&stdout_path).unwrap_or_default();
+    let stderr = fs::read_to_string(&stderr_path).unwrap_or_default();
+    fs::remove_dir_all(&log_root).expect("contained helper child log root must be removable");
 
     assert!(
         terminate.failures.is_empty(),
@@ -47,7 +57,8 @@ pub(super) fn require_contained_helper_passes(exact_test: &str, marker_name: &st
     );
     assert!(
         status.success(),
-        "{contract} remains an honest product red in its contained helper ({status})"
+        "{contract} remains an honest product red in its contained helper ({status})\nstdout:\n\
+         {stdout}\nstderr:\n{stderr}"
     );
 }
 
