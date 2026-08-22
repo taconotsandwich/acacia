@@ -16,15 +16,15 @@ use crate::resources::PhysicsWorlds2D;
 mod exclusive;
 mod scheduled;
 
-pub use exclusive::sync_2d_exclusive;
 pub(crate) use exclusive::collect_world_ids;
-pub use scheduled::{apply_collision_matrix_2d, physics_sync_2d};
-pub(crate) use scheduled::apply_collision_matrix_2d_exclusive;
+pub use exclusive::sync_2d_exclusive;
 #[cfg(test)]
 pub(crate) use exclusive::{
     collect_child_collider_snapshots_into, collect_interpolation_toggles_into,
     collect_parent_map_into, collect_rigidbody_snapshots_into,
 };
+pub(crate) use scheduled::apply_collision_matrix_2d_exclusive;
+pub use scheduled::{apply_collision_matrix_2d, physics_sync_2d};
 
 /// Maximum depth we walk when resolving a child collider's owning body via
 /// the `Parent` chain. Bounded to keep sync deterministic and to refuse to

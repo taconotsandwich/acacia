@@ -7,12 +7,8 @@ use crate::layers::CollisionMatrix2D;
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    PhysicsSyncQueries,
-    PhysicsSyncScratch2D,
-    resolve_owning_body,
-    remove_entity_from_other_worlds,
-    WorldId2D,
-    Rigidbody2D,
+    remove_entity_from_other_worlds, resolve_owning_body, PhysicsSyncQueries, PhysicsSyncScratch2D,
+    Rigidbody2D, WorldId2D,
 };
 
 /// Apply the authored 2D collision matrix (published by project settings as
@@ -110,8 +106,10 @@ pub fn physics_sync_2d(
                 p.copied(),
                 l.copied(),
                 parent.map(|parent| parent.0),
-                lt.copied().unwrap_or_else(acacia_ecs::LocalTransform2D::identity),
-                gt.copied().unwrap_or_else(acacia_ecs::GlobalTransform2D::identity),
+                lt.copied()
+                    .unwrap_or_else(acacia_ecs::LocalTransform2D::identity),
+                gt.copied()
+                    .unwrap_or_else(acacia_ecs::GlobalTransform2D::identity),
             )
         }));
 

@@ -11,11 +11,8 @@ use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::resources::PhysicsWorlds2D;
 
 use super::{
-    resolve_owning_body,
-    remove_entity_from_other_worlds,
-    ChildColliderSnapshot2D,
-    PhysicsSyncScratch2D,
-    RigidbodySnapshot2D,
+    remove_entity_from_other_worlds, resolve_owning_body, ChildColliderSnapshot2D,
+    PhysicsSyncScratch2D, RigidbodySnapshot2D,
 };
 
 pub fn sync_2d_exclusive(world: &mut World) {
