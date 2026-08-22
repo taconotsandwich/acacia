@@ -107,6 +107,10 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn() -> StatusCode,
     );
     std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_registration_commit
+            as extern "C" fn() -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_register_type
             as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u8) -> StatusCode,
     );
@@ -117,6 +121,18 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_set_required_components
             as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_script_cs::ffi::script::acacia_script_set_lifecycle_descriptor
+            as unsafe extern "C" fn(
+                FfiScriptTypeId,
+                u8,
+                u8,
+                *const u64,
+                i32,
+                *const u64,
+                i32,
+            ) -> StatusCode,
     );
     std::hint::black_box(
         acacia_script_cs::ffi::script::acacia_script_set_enabled
