@@ -34,10 +34,7 @@ impl ImportPipeline {
             }
             if owners.is_empty() {
                 return Err(source_failure(
-                    FailingSource {
-                        key: Some(&source_key),
-                        ..FailingSource::at(path)
-                    },
+                    FailingSource::at(path),
                     &self.target,
                     ImportFailurePhase::Preparation,
                     ImportFailureKind::InvalidInput,
