@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-node/src/save/tests/output.rs
+source: crates/acacia-node/src/tests/save/output_tests/mod.rs
 assertion_line: 115
 expression: hex_header
 ---

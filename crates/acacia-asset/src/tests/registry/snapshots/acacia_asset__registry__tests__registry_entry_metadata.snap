@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-asset/src/registry/tests.rs
+source: crates/acacia-asset/src/tests/registry/mod.rs
 expression: entry
 ---
 {

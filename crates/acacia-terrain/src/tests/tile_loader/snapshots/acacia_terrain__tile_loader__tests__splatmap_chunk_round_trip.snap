@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-terrain/src/tile_loader/tests/core.rs
+source: crates/acacia-terrain/src/tests/tile_loader/core.rs
 expression: hex_bytes(&bytes)
 ---
 41 54 59 50 01 00 17 00 00 00 61 63 61 63 69 61

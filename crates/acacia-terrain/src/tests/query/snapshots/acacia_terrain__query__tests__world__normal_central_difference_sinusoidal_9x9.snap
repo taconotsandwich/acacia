@@ -1,5 +1,5 @@
 ---
-source: crates/acacia-terrain/src/query/tests/world.rs
+source: crates/acacia-terrain/src/tests/query/world.rs
 expression: normals
 ---
 [
