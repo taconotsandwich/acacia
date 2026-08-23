@@ -2,10 +2,10 @@
 //!
 //! Lowers a [`GraphIR`] (a DAG of typed nodes) to naga-validated WGSL. This
 //! module is deliberately *pure*: it depends only on `acacia-shader`'s own
-//! preprocessor and `naga`, and emits a WGSL `String` (plus, in later
-//! milestones, plain layout metadata). It does **not** depend on
-//! `acacia-material`, so the render-side integration can live there without a
-//! dependency cycle (`acacia-material -> acacia-shader`).
+//! preprocessor and `naga`, and emits a WGSL `String` plus plain layout
+//! metadata. It does **not** depend on `acacia-material`, so the render-side
+//! integration can live there without a dependency cycle
+//! (`acacia-material -> acacia-shader`).
 //!
 //! No parser, persisted asset format, editor, runtime loader, FFI, or generic
 //! graph dependency lives here. Those layers can adapt into this private IR

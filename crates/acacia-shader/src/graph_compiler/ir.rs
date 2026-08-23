@@ -278,8 +278,8 @@ pub struct EdgeIR {
 }
 
 /// An exposed material property (becomes a uniform field or texture binding).
-/// Carried through the IR now; consumed by uniform-layout emission in a later
-/// milestone.
+/// Layout computation consumes it to produce uniform-field or texture-binding
+/// metadata.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropertyIR {
     pub name: String,

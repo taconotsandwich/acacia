@@ -6,8 +6,7 @@
 //! the author sees every problem at once rather than one-at-a-time.
 //!
 //! Cycle detection lives in [`super::sort`] (it falls out of the topological
-//! sort); full edge type-checking arrives with the type lattice in a later
-//! milestone.
+//! sort); edge type-checking and coercion run during WGSL emission.
 
 use std::collections::HashSet;
 
