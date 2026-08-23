@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+use acacia_ecs::World;
+use acacia_script_cs::ffi::world_ptr::enter_world_ptr;
 use acacia_script_cs::hosting::abi::{ManagedHostKind, MANAGED_ABI_V1};
 use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
@@ -59,13 +61,14 @@ fn nativeaot_build_produces_library() {
 }
 
 #[test]
-#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); currently fails when \
-            opted in because managed `Init` returns LoadFailed(-1): BeginScriptRegistration \
-            reports InternalError `no world pointer set` for a runtime initialized without an \
-            ambient world"]
+#[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
+            acacia-script-cs NativeAOT breadth step"]
 fn nativeaot_load_and_init() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");
+    let mut world = World::new();
+    let _world_guard =
+        enter_world_ptr(&mut world as *mut World).expect("world pointer must be available");
     let (dispatcher, data_dispatcher) = runtime
         .initialize(ManagedHostKind::Player)
         .expect("managed init should succeed");
