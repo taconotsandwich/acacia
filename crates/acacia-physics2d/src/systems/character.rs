@@ -1,5 +1,5 @@
 //! `character_move_2d` — kinematic character motion resolution, the 2D mirror
-//! of `crates/acacia-physics/src/systems/character.rs`. Reads queued motions
+//! of `crates/acacia-physics3d/src/systems/character.rs`. Reads queued motions
 //! from `CharacterMotionBuffer2D` and uses iterative shapecasts against the
 //! per-world `PhysicsWorld2D` to translate the desired displacement into a
 //! collision-aware effective motion (slide along surfaces, step over small
@@ -90,7 +90,7 @@ const MAX_DEPENETRATION_PER_FRAME: f32 = 2.0;
 
 /// Resolve a single character's motion against the supplied physics world.
 ///
-/// 2D port of `crates/acacia-physics/src/systems/character.rs::resolve_motion`.
+/// 2D port of `crates/acacia-physics3d/src/systems/character.rs::resolve_motion`.
 /// The "up" axis is `Vec2::Y`; the up-dot threshold (0.7) and slope-limit
 /// branching are identical to the 3D version. Returns the new position,
 /// collision flags, and an optional ground hit (entity + normal).
@@ -130,7 +130,7 @@ pub fn resolve_motion(
     // loop has room to move. Capped per frame so a deep overlap resolves over a
     // few frames; an overlap within the skin width is left untouched (no jitter).
     // 2D mirror of the 3D depenetration in
-    // `crates/acacia-physics/src/systems/character.rs`.
+    // `crates/acacia-physics3d/src/systems/character.rs`.
     let push =
         physics_world.depenetration(query_shape, position, 0.0, controller.skin_width, query);
     if push != Vec2::ZERO {

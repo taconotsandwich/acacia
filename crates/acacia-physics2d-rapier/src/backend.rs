@@ -222,7 +222,7 @@ impl RapierBackend2D {
     }
 
     /// Read the NarrowPhase and populate `pending_*_events` with Enter / Stay
-    /// / Exit. Direct port of `crates/acacia-physics/src/resources/world.rs:
+    /// / Exit. Direct port of `crates/acacia-physics3d/src/resources/world.rs:
     /// 375-490` with 2D types.
     fn collect_events(&mut self) {
         self.event_collision_pairs_scratch.clear();

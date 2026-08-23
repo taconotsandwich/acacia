@@ -1,6 +1,6 @@
 //! `Layers2D` component and `CollisionMatrix2D` resource. Layer-based
 //! collision filtering. Direct port of
-//! [`crates/acacia-physics/src/layers.rs`](crates/acacia-physics/src/layers.rs)
+//! [`crates/acacia-physics3d/src/layers.rs`](crates/acacia-physics3d/src/layers.rs)
 //! — duplicated rather than shared per plan deviation §2 (slice A's
 //! `BodyType2D` precedent). Layer NAMES are shared with 3D via the TOML
 //! `[layers]` section (deferred wiring); the runtime types stay

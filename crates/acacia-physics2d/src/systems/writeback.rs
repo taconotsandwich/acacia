@@ -1,5 +1,5 @@
 //! Backend → ECS writeback. Mirrors the 3D pattern at
-//! crates/acacia-physics/src/systems/writeback.rs:10-51 — writes BOTH
+//! crates/acacia-physics3d/src/systems/writeback.rs:10-51 — writes BOTH
 //! `GlobalTransform2D` (so next sync sees the latest position) AND
 //! `LocalTransform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).

@@ -1,5 +1,5 @@
 //! Collision and trigger events emitted by 2D physics. Mirrors
-//! [`crates/acacia-physics/src/events.rs`](crates/acacia-physics/src/events.rs)
+//! [`crates/acacia-physics3d/src/events.rs`](crates/acacia-physics3d/src/events.rs)
 //! with 2D-appropriate types — `Vec2` positions/normals and a scalar
 //! `total_tangent_impulse` (rapier2d's `TangentImpulse<f32>` is
 //! `na::Vector1<f32>`, i.e. a 1-component vector around the contact normal).

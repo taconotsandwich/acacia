@@ -1,6 +1,6 @@
 //! Sync `Joint2D` components into the per-world backend joints and detect joint
 //! breaks after each physics step. Mirrors
-//! `crates/acacia-physics/src/systems/joints.rs` for the 2D world.
+//! `crates/acacia-physics3d/src/systems/joints.rs` for the 2D world.
 //!
 //! Routing: a joint lives in the same `WorldId2D` as its `body_a` /
 //! `body_b`. If the two bodies live in different worlds we drop the joint

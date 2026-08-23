@@ -3,7 +3,7 @@
 //! [`crate::resources::PhysicsWorld2D`] and on the
 //! [`crate::app_ext::AppQueriesExt2D`] extension trait.
 //!
-//! Mirrors [`crates/acacia-physics/src/queries.rs`](crates/acacia-physics/src/queries.rs)
+//! Mirrors [`crates/acacia-physics3d/src/queries.rs`](crates/acacia-physics3d/src/queries.rs)
 //! with 2D types. `hit_backfaces` is omitted (rapier 2D doesn't expose an
 //! equivalent; `solid: bool` is exposed per-call on the world-level method).
 

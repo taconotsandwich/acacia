@@ -1,5 +1,5 @@
 //! `CharacterController2D` — kinematic body controller mirroring the 3D
-//! `CharacterController` in `crates/acacia-physics/src/components/character.rs`,
+//! `CharacterController` in `crates/acacia-physics3d/src/components/character.rs`,
 //! modulo `Vec3 → Vec2`. The 2D capsule variant inherits the
 //! rapier2d-native Y-axis convention used elsewhere in this crate (see
 //! `Collider2D::Capsule` doc-comment).

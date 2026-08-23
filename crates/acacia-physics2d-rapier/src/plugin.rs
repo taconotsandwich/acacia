@@ -1,5 +1,5 @@
 //! `PhysicsPlugin2D` — registers components, resources, systems, and the
-//! settings provider. Mirrors `crates/acacia-physics/src/plugin.rs`.
+//! settings provider. Mirrors `crates/acacia-physics3d-rapier/src/plugin.rs`.
 
 use std::sync::Arc;
 
@@ -134,7 +134,7 @@ impl Plugin for PhysicsPlugin2D {
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync2D", physics_sync_2d);
         // JointSync2D shares the PhysicsSync2D set, matching the 3D ordering
         // where `joint_sync` is registered into `PhysicsSync` (see
-        // `crates/acacia-physics/src/plugin.rs`).
+        // `crates/acacia-physics3d-rapier/src/plugin.rs`).
         app.schedule
             .add_system_to_set(Phase::FixedUpdate, "PhysicsSync2D", joint_sync_2d);
         app.schedule
@@ -163,7 +163,7 @@ impl Plugin for PhysicsPlugin2D {
         );
 
         // CharacterMove2D runs in Phase::Update, matching the 3D analogue
-        // (see `crates/acacia-physics/src/plugin.rs` — `character_move` is
+        // (see `crates/acacia-physics3d-rapier/src/plugin.rs` — `character_move` is
         // registered into `Phase::Update`, not `FixedUpdate`). The corrected
         // LocalTransform2D position written here is picked up by the next
         // FixedUpdate's `physics_sync_2d`.

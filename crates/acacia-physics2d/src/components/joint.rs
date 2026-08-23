@@ -1,5 +1,5 @@
 //! `Joint2D` component family. Mirrors
-//! `crates/acacia-physics/src/components/joint.rs` for the 2D world.
+//! `crates/acacia-physics3d/src/components/joint.rs` for the 2D world.
 //!
 //! Differences from 3D:
 //! - No `JointAxesMask` / `JointType3D::Generic` / `JointType3D::Spherical` —
