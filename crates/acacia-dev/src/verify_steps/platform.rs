@@ -359,7 +359,10 @@ pub(crate) fn ui_mac_steps() -> Vec<Step> {
                 .with_package_wide(true),
             dev_filtered_bin_suites("tests::mac_ui_preflight"),
         )
-        .with_timeout(Duration::from_secs(60))
+        // The preflight itself only inspects the session, but it still has to
+        // reach the test binary, and the runner starts several Cargo steps at
+        // once: the budget has to cover waiting for the package cache lock.
+        .with_timeout(Duration::from_secs(300))
         .no_cache(),
         required_ui_libtest_step(
             "ui-mac.native-editor-smoke",

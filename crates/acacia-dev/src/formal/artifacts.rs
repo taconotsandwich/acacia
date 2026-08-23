@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::verify::{EvidencePolicy, HostPlatform, Step};
 
 pub(crate) const FORMAL_CATALOG_ARTIFACT: &str = "target/acacia-dev/formal/validation-catalog.json";
@@ -159,6 +161,10 @@ pub(crate) fn formal_gate_step() -> Step {
     .requiring_workspace_artifact(FORMAL_CATALOG_ARTIFACT)
     .requiring_workspace_artifact(FORMAL_INVENTORY_ARTIFACT)
     .requiring_host(HostPlatform::UnixDesktop)
+    // The gate builds the validation binary before it can read the catalog, and
+    // it shares the Cargo lock with every other step the runner has in flight,
+    // so the default budget is not enough for a cold build.
+    .with_timeout(Duration::from_secs(600))
     .no_cache()
 }
 

@@ -138,6 +138,7 @@ impl ProcessGroupReservation {
             process_group,
             marker: std::mem::take(&mut self.marker),
             known: BTreeSet::from([process_group]),
+            disowned: BTreeSet::new(),
             #[cfg(test)]
             snapshot_command_factory: None,
         }
@@ -173,6 +174,7 @@ pub(super) struct Containment {
     process_group: i32,
     marker: String,
     known: BTreeSet<i32>,
+    disowned: BTreeSet<i32>,
     #[cfg(test)]
     snapshot_command_factory: Option<fn() -> Command>,
 }
@@ -189,11 +191,11 @@ impl Containment {
                 ));
             }
             let records = self.process_snapshot(deadline)?;
-            let discovered = discover_descendants(self.root_pid, &self.known, &records);
+            let discovered = discover_descendants(self.discovery_root(), &self.owned(), &records);
             let previous_len = self.known.len();
             self.known.extend(discovered);
-            for process_id in &self.known {
-                signal_process(*process_id, libc::SIGSTOP)?;
+            for process_id in self.owned() {
+                self.signal_one(process_id, libc::SIGSTOP)?;
             }
             if self.known.len() == previous_len {
                 stable_passes += 1;
@@ -205,27 +207,30 @@ impl Containment {
             );
         }
 
-        for process_id in self.known.iter().rev() {
-            signal_process(*process_id, libc::SIGKILL)?;
+        for process_id in self.owned().into_iter().rev() {
+            self.signal_one(process_id, libc::SIGKILL)?;
         }
-        signal_group(self.process_group, libc::SIGKILL)
+        signal_group(self.process_group, libc::SIGKILL)?;
+        Ok(())
     }
 
     pub(super) fn prove_gone(&mut self, deadline: Instant) -> io::Result<()> {
         loop {
             let records = self.process_snapshot(deadline)?;
-            let discovered = discover_descendants(self.root_pid, &self.known, &records);
+            let discovered = discover_descendants(self.discovery_root(), &self.owned(), &records);
             self.known.extend(discovered);
+            let owned = self.owned();
             let remaining = records
                 .iter()
-                .filter(|record| record.marked || self.known.contains(&record.pid))
+                .filter(|record| record.marked || owned.contains(&record.pid))
                 .map(|record| record.pid)
+                .filter(|process_id| !self.disowned.contains(process_id))
                 .collect::<Vec<_>>();
             if remaining.is_empty() {
                 return Ok(());
             }
             for process_id in remaining {
-                signal_process(process_id, libc::SIGKILL)?;
+                self.signal_one(process_id, libc::SIGKILL)?;
             }
             if Instant::now() >= deadline {
                 return Err(io::Error::new(
@@ -237,6 +242,30 @@ impl Containment {
                 DISCOVERY_POLL_INTERVAL.min(deadline.saturating_duration_since(Instant::now())),
             );
         }
+    }
+
+    /// The identifiers still worth signalling: everything discovered under the
+    /// root that has not proven to belong to somebody else.
+    fn owned(&self) -> BTreeSet<i32> {
+        self.known.difference(&self.disowned).copied().collect()
+    }
+
+    /// The root identifier while it is still ours. The root is reaped before
+    /// the cleanup proof runs, so its number can be recycled; once that has
+    /// happened it must not seed discovery with another owner's children.
+    fn discovery_root(&self) -> i32 {
+        if self.disowned.contains(&self.root_pid) {
+            -1
+        } else {
+            self.root_pid
+        }
+    }
+
+    fn signal_one(&mut self, process_id: i32, signal: i32) -> io::Result<()> {
+        if signal_process(process_id, signal)? == SignalReach::Disowned {
+            self.disowned.insert(process_id);
+        }
+        Ok(())
     }
 
     pub(super) fn complete_registration(&self) -> io::Result<Option<i32>> {
@@ -336,23 +365,39 @@ fn discover_descendants(
     discovered
 }
 
-fn signal_group(process_group: i32, signal: i32) -> io::Result<()> {
+/// Whether a signal reached a process this verifier still owns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SignalReach {
+    /// The signal was delivered, so the target is still ours to account for.
+    Delivered,
+    /// The target is no longer a process this verifier can act on. It either
+    /// left the process table or its number now belongs to somebody else: the
+    /// kernel lets a sender signal any process sharing its real user id, and
+    /// every process the verifier spawns inherits that id, so a refusal proves
+    /// the number was recycled rather than that a descendant escaped.
+    Disowned,
+}
+
+fn signal_group(process_group: i32, signal: i32) -> io::Result<SignalReach> {
     signal_target(-process_group, signal)
 }
 
-fn signal_process(process_id: i32, signal: i32) -> io::Result<()> {
+fn signal_process(process_id: i32, signal: i32) -> io::Result<SignalReach> {
     signal_target(process_id, signal)
 }
 
-fn signal_target(target: i32, signal: i32) -> io::Result<()> {
+fn signal_target(target: i32, signal: i32) -> io::Result<SignalReach> {
     let result = unsafe { libc::kill(target, signal) };
     if result == 0 {
-        return Ok(());
+        return Ok(SignalReach::Delivered);
     }
     let error = io::Error::last_os_error();
-    if error.raw_os_error() == Some(libc::ESRCH) {
-        Ok(())
-    } else {
-        Err(error)
+    match error.raw_os_error() {
+        Some(libc::ESRCH) | Some(libc::EPERM) => Ok(SignalReach::Disowned),
+        _ => Err(error),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/verify/process/unix.rs"]
+mod tests;

@@ -237,7 +237,7 @@ impl Step {
         self
     }
 
-    pub(super) fn with_timeout(mut self, timeout: Duration) -> Self {
+    pub(crate) fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
