@@ -9,6 +9,7 @@ pub(crate) fn quality_steps() -> Vec<Step> {
         quality_editor_warnings_step(),
         quality_machete_step(),
         quality_deny_step(),
+        quality_coverage_floor_step(),
         quality_nativeaot_link_step(),
     ]);
     steps
@@ -116,6 +117,21 @@ fn quality_deny_step() -> Step {
     .no_cache()
     .requiring_host(HostPlatform::UnixDesktop)
     .with_timeout(Duration::from_secs(600))
+}
+
+// The coverage floor ratchets how much of the workspace the tests actually reach, and it is only
+// a gate when the verifier runs it. The step's budget is twice the 1440-second measured run of the
+// instrumented workspace.
+fn quality_coverage_floor_step() -> Step {
+    Step::command(
+        "quality.coverage-floor",
+        "ratcheted workspace line-coverage floor",
+        "cargo",
+        vec!["run", "-p", "acacia-dev", "--", "coverage", "--check"],
+    )
+    .no_cache()
+    .requiring_host(HostPlatform::UnixDesktop)
+    .with_timeout(Duration::from_secs(2_880))
 }
 
 fn quality_nativeaot_link_step() -> Step {
