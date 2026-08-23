@@ -340,7 +340,7 @@ route_group! {
         api: "Acacia.Editor.Assets.EditorAssets.SetField",
         kind: Command,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Assets(AssetsRoute::AssetsEditorAssetsSetField)),
-        description: "Edit one editable parameter of an asset (currently material sources).",
+        description: "Edit one importer setting, timeline field, typed data field, or material field of an asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
             ("field", "string", true, "Field key (the inspector 'Material' row's field_key, equal to the TOML key)."),

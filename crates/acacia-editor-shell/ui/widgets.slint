@@ -36,8 +36,8 @@ export component FlatField inherits Rectangle {
     // When false the field renders its value read-only and its TextInput is
     // withdrawn from hit-testing entirely (a static Text stands in), so the field
     // keeps its enabled look but never grabs a pointer -- used by the graph's
-    // native property rows, which paint above the canvas nav TouchArea and must
-    // stay pointer-transparent until their commit wiring lands. Defaults true, so
+    // native property rows, which paint above the canvas nav TouchArea and use
+    // this switch to control whether they receive pointer input. Defaults true, so
     // every existing inspector/filter/rename call site is unaffected.
     in property <bool> interactive: true;
     callback accepted(string);
@@ -656,8 +656,8 @@ export component FlatSlider inherits Rectangle {
     in property <int> precision: 3;
     // When false the scrub/edit TouchArea is disabled, so the slider keeps its
     // enabled look but never grabs a pointer from the canvas beneath it. Defaults
-    // true; the graph's native property rows set it false until their commit
-    // wiring lands.
+    // true; the graph's native property rows bind it to the panel's body-interaction
+    // state.
     in property <bool> interactive: true;
     // Fired once per gesture, on release / inline commit, with the clamped value.
     callback edited(float);

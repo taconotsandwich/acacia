@@ -635,7 +635,7 @@ export component GraphPanel inherits Rectangle {
             // Wires are stable-id Path overlays that scale and pan in the same
             // authored (viewbox) coordinate space as the node bodies.
             for wire in GraphContract.graph-wire-rows: Path {
-                // Inert until commit 7's hit-test drives graph-hovered-wire-id.
+                // The surface hit-test drives graph-hovered-wire-id for hover styling.
                 property <bool> hovered: GraphContract.graph-hovered-wire-id == wire.id;
                 x: root.pan-x;
                 y: root.pan-y;

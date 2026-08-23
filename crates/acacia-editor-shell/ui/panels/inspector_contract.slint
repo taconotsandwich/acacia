@@ -79,12 +79,12 @@ export global InspectorContract {
     callback edit-component-field(string, string, string);
     callback edit-script-field(string, string, string);
     callback edit-reference-type(string, string, string, bool);
-    // Commit an inline edit of an editable asset field (currently material
-    // `.acaciadata` sources) from the inspector: (field-key, value). The asset
-    // is the current inspector target, resolved in the Rust handler from
-    // `inspector-target-id`. `field-key` is the row's raw TOML key with no
-    // section prefix. Routed only when `inspector-target-type == "asset"`; node
-    // targets keep using the transform/component/script callbacks above.
+    // Commit an inline edit of an importer setting, timeline, typed data, or
+    // material field from the inspector: (field-key, value). The asset is the
+    // current inspector target, resolved in the Rust handler from
+    // `inspector-target-id`. `field-key` is the inspector row's source field key.
+    // Routed only when `inspector-target-type == "asset"`; node targets keep using
+    // the transform/component/script callbacks above.
     callback edit-asset-field(string, string);
     // Commit an inline edit of a project-settings field from the inspector:
     // (field-key, value). The inspector target is the project-settings target

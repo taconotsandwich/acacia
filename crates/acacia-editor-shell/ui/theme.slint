@@ -341,9 +341,9 @@ export struct GraphPortRow {
 
 // A single property row inside a node's body panel. Slint models cannot nest, so
 // -- exactly like GraphPortRow -- each row carries its own ABSOLUTE surface-space
-// geometry (x/y/width) rather than a child list under GraphNodeRow. A later commit
-// renders these natively and routes edits through the property-id commit callback;
-// this struct is the data model only.
+// geometry (x/y/width) rather than a child list under GraphNodeRow. The graph panel
+// renders these rows natively and routes edits through the property-id commit
+// callback.
 export struct GraphPropertyRow {
     node-id: string,
     property-id: string,

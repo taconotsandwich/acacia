@@ -126,7 +126,7 @@ pub struct GraphNoteProjection {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphPropertyProjection {
     pub node: NodeId,
-    /// Descriptor key of the property; the commit callback's target (later commit).
+    /// Descriptor key of the property and the commit callback's target.
     pub property: String,
     pub label: String,
     /// Absolute surface-space geometry of the row. The row height is the constant

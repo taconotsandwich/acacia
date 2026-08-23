@@ -361,11 +361,10 @@ impl EditorSession {
         }
     }
 
-    /// Edit one parameter of an editable asset (currently material `.acaciadata`
-    /// sources). `field_key` is the inspector row's `field_key` (the TOML key in
-    /// the material file); the "Material" section is implied because every
-    /// editable asset field is flat. The edit is journaled for undo/redo and
-    /// reimports the asset on apply/undo/redo so a running viewport updates.
+    /// Edit one importer setting, timeline field, typed data field, or material
+    /// field of an asset. `field_key` is the inspector row's source field key.
+    /// The edit is journaled for undo/redo and reimports the asset on
+    /// apply/undo/redo so a running viewport updates.
     pub fn set_asset_field(
         &mut self,
         asset_id: &str,
