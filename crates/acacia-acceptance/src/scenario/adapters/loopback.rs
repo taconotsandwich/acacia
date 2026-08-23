@@ -104,6 +104,7 @@ impl LoopbackAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::Loopback,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

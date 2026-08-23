@@ -226,15 +226,25 @@ pub(super) fn adapter_contract_failures(
     }
     match workspace_root {
         Some(root) => {
-            for report in reports
-                .iter()
-                .filter(|report| report.filesystem_root() != root)
-            {
-                failures.push(ScenarioFailure::adapter(
-                    report.adapter(),
-                    crate::ScenarioAdapterFailurePhase::Readback,
-                    "installed adapter reported a different scenario workspace root",
-                )?);
+            for report in reports {
+                let shared_workspace = report.workspace_ownership().is_shared_scenario_workspace();
+                let reported_scenario_root = report.filesystem_root() == root;
+                let diagnostic = match (shared_workspace, reported_scenario_root) {
+                    (true, false) => {
+                        Some("installed adapter reported a different scenario workspace root")
+                    }
+                    (false, true) => Some(
+                        "installed adapter claims an independent workspace but reported the scenario workspace root",
+                    ),
+                    (true, true) | (false, false) => None,
+                };
+                if let Some(diagnostic) = diagnostic {
+                    failures.push(ScenarioFailure::adapter(
+                        report.adapter(),
+                        crate::ScenarioAdapterFailurePhase::Readback,
+                        diagnostic,
+                    )?);
+                }
             }
         }
         None => {

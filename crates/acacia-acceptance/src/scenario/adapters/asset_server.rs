@@ -101,6 +101,7 @@ impl AssetServerAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::AssetServer,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

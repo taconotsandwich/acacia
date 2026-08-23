@@ -254,6 +254,7 @@ impl EditorNdjsonProcessAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::EditorNdjsonProcess,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::INDEPENDENT_FIXTURE_COPY,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

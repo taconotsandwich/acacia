@@ -122,6 +122,7 @@ impl PersistenceStoreAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::PersistenceStore,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             self.clock,
             InstalledRandomnessControl::None,
         )

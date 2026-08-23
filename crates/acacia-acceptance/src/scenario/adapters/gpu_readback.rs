@@ -165,6 +165,7 @@ impl GpuReadbackAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::GpuReadback,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

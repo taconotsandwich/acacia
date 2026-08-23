@@ -155,6 +155,7 @@ impl EditorSessionAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::EditorSession,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

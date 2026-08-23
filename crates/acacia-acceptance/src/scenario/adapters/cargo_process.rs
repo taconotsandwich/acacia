@@ -254,6 +254,7 @@ impl CargoProcessAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::CargoProcess,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

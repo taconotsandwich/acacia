@@ -8,7 +8,8 @@ use crate::{
     contract::{ScenarioEvidencePolicy, ScenarioNegativeControlBinding},
     AutomationMode, CapabilityExecutionDecision, CapabilityPreflightStatus, ClockControl,
     FixedTimestep, InstalledAdapterReport, InstalledClockControl, InstalledRandomnessControl,
-    RandomnessControl, ScenarioAdapter, ScenarioCapability, ScenarioReviewStatus,
+    RandomnessControl, ScenarioAdapter, ScenarioAdapterFailurePhase, ScenarioCapability,
+    ScenarioReviewStatus,
 };
 
 use super::{
@@ -230,6 +231,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
             InstalledAdapterReport::observed_for_test(
                 ScenarioAdapter::RuntimePlay,
                 PathBuf::from("/tmp/substituted-root"),
+                InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
                 exact_clock,
                 InstalledRandomnessControl::Seed(41),
             ),
@@ -239,6 +241,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
             InstalledAdapterReport::observed_for_test(
                 ScenarioAdapter::RuntimePlay,
                 PathBuf::from(WORKSPACE_ROOT),
+                InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
                 InstalledClockControl::Wall,
                 InstalledRandomnessControl::Seed(41),
             ),
@@ -248,6 +251,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
             InstalledAdapterReport::observed_for_test(
                 ScenarioAdapter::RuntimePlay,
                 PathBuf::from(WORKSPACE_ROOT),
+                InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
                 exact_clock,
                 InstalledRandomnessControl::Seed(99),
             ),
@@ -279,6 +283,7 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
         .push(InstalledAdapterReport::observed_for_test(
             ScenarioAdapter::RuntimePlay,
             PathBuf::from(WORKSPACE_ROOT),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         ));
@@ -294,6 +299,51 @@ fn adapter_root_clock_seed_and_declaration_are_observed_not_substitutable() {
         .failures()
         .iter()
         .any(|failure| failure.category() == ScenarioFailureCategory::Adapter));
+}
+
+#[test]
+fn independent_adapter_workspace_ownership_is_validated() {
+    let policy = policy();
+    let mut declared = metadata();
+    declared.adapters.insert(ScenarioAdapter::RuntimePlay);
+
+    let independent_report = |root| {
+        InstalledAdapterReport::observed_for_test(
+            ScenarioAdapter::RuntimePlay,
+            PathBuf::from(root),
+            InstalledAdapterReport::INDEPENDENT_FIXTURE_COPY,
+            InstalledClockControl::None,
+            InstalledRandomnessControl::None,
+        )
+    };
+    let mut isolated = completed(vec![typed_observation(&policy, true)]);
+    isolated
+        .installed_adapters
+        .push(independent_report("/tmp/acacia-independent-fixture"));
+    let isolated = derive(&declared, &policy, ScenarioReviewStatus::Approved, isolated).unwrap();
+    assert_eq!(isolated.outcome(), ScenarioOutcome::Passed);
+
+    let mut false_isolation = completed(vec![typed_observation(&policy, true)]);
+    false_isolation
+        .installed_adapters
+        .push(independent_report(WORKSPACE_ROOT));
+    let false_isolation = derive(
+        &declared,
+        &policy,
+        ScenarioReviewStatus::Approved,
+        false_isolation,
+    )
+    .unwrap();
+    assert_eq!(false_isolation.outcome(), ScenarioOutcome::Failed);
+    assert!(false_isolation.failures().iter().any(|failure| matches!(
+        failure.view(),
+        ScenarioFailureView::Adapter {
+            adapter: ScenarioAdapter::RuntimePlay,
+            phase: ScenarioAdapterFailurePhase::Readback,
+            diagnostic:
+                "installed adapter claims an independent workspace but reported the scenario workspace root",
+        }
+    )));
 }
 
 #[test]

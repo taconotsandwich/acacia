@@ -195,6 +195,7 @@ pub(super) fn completion(
         installed_adapters: vec![InstalledAdapterReport::observed_for_test(
             ScenarioAdapter::RuntimePlay,
             workspace_root,
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             installed_clock,
             installed_randomness,
         )],

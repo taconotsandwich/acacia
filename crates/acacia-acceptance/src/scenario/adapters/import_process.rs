@@ -138,6 +138,7 @@ impl ImportProcessAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::ImportProcess,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

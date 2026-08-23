@@ -103,6 +103,7 @@ impl InputFrameAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::InputFrame,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::FixedSeconds {
                 seconds_bits: self.fixed_seconds.to_bits(),
             },

@@ -192,6 +192,7 @@ impl ManagedCoreclrAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::ManagedCoreclr,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             clock,
             InstalledRandomnessControl::None,
         )

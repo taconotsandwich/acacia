@@ -79,6 +79,7 @@ fn report(target: ExecutionTarget, fixture_outcome: FixtureOutcome) -> Automated
     completed.installed_adapters = vec![InstalledAdapterReport::observed_for_test(
         ScenarioAdapter::RuntimePlay,
         PathBuf::from("/tmp/acacia-envelope-tests"),
+        InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
         InstalledClockControl::None,
         InstalledRandomnessControl::None,
     )];

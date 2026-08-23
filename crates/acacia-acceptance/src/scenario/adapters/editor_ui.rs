@@ -151,6 +151,7 @@ impl EditorUiAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::EditorUi,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

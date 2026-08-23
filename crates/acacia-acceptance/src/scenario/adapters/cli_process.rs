@@ -165,6 +165,7 @@ impl CliProcessAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::CliProcess,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

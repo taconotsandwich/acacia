@@ -105,6 +105,7 @@ impl NavigationQueryAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::NavigationQuery,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             InstalledClockControl::None,
             InstalledRandomnessControl::None,
         )

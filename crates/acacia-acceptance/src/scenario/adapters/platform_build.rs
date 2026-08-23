@@ -194,6 +194,7 @@ impl PlatformBuildAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::PlatformBuild,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             self.clock,
             InstalledRandomnessControl::None,
         )

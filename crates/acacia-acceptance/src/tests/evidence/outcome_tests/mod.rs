@@ -455,6 +455,7 @@ fn installed_adapter_readback_is_evidence_not_authored_metadata() {
     let report = InstalledAdapterReport::observed_for_test(
         ScenarioAdapter::RuntimePlay,
         PathBuf::from(WORKSPACE_ROOT),
+        InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
         exact_clock,
         InstalledRandomnessControl::None,
     );

@@ -101,6 +101,7 @@ impl RuntimePlayAdapter {
         InstalledAdapterReport::observed(
             ScenarioAdapter::RuntimePlay,
             self.filesystem_root.clone(),
+            InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
             clock,
             InstalledRandomnessControl::None,
         )

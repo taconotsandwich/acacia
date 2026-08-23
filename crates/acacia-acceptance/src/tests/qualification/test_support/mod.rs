@@ -248,6 +248,7 @@ pub(super) fn completed_outcome_with_result(
                 InstalledAdapterReport::observed_for_test(
                     adapter,
                     workspace.clone(),
+                    InstalledAdapterReport::SHARED_SCENARIO_WORKSPACE,
                     installed_clock,
                     installed_randomness,
                 )
