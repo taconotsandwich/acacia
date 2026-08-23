@@ -278,17 +278,7 @@ fn web_adapter_applies_retained_rustc_and_cargo_path_to_child_only() {
         assert_ne!(windows_root, root.join("hostile-windows"));
     }
     assert_eq!(adapter.probe_id().unwrap(), "web-rust-toolchain");
-    assert_eq!(
-        environment
-            .get(OsStr::new(PLATFORM_EXECUTABLE_IDENTITY_ENV))
-            .and_then(|value| value.as_deref()),
-        Some(OsStr::new(
-            adapter
-                .toolchain_executable_identity_token()
-                .unwrap()
-                .as_str()
-        ))
-    );
+    assert!(!environment.contains_key(OsStr::new(PLATFORM_EXECUTABLE_IDENTITY_ENV)));
 }
 
 #[test]

@@ -143,6 +143,10 @@ impl fmt::Debug for PlatformBuildAdapter {
 }
 
 impl PlatformBuildAdapter {
+    pub(crate) const fn executable_identity_environment_variable() -> &'static str {
+        PLATFORM_EXECUTABLE_IDENTITY_ENV
+    }
+
     pub(in crate::scenario) fn install(
         target: PlatformTarget,
         clock: ClockControl,
@@ -298,10 +302,6 @@ impl PlatformBuildAdapter {
         ) {
             command
                 .env(PLATFORM_TOOLCHAIN_PROBE_ENV, functional.probe_id())
-                .env(
-                    PLATFORM_EXECUTABLE_IDENTITY_ENV,
-                    toolchain_executable_identity_token(self.target, functional)?,
-                )
                 .env("CARGO_BUILD_JOBS", "4");
         }
         let requirement = runner_capability(required_capability(self.target));

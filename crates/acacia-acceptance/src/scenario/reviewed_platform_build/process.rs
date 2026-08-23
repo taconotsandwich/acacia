@@ -15,6 +15,7 @@ use crate::{
     bounded_process::{display_output, BoundedPipeCapture},
     executable_artifact::{ExecutableRole, RequiredExecutableArtifact},
     scenario::{
+        adapters::PlatformBuildAdapter,
         process_observation::{
             drain_worker_processes, path_entry_exists, read_bounded_regular_file,
             wait_for_worker_exit,
@@ -190,9 +191,15 @@ pub(in crate::scenario) fn execute(
         .stdin(Stdio::null());
     BoundedPipeCapture::configure(&mut command);
     scope.platform_build()?.configure_child(&mut command)?;
+    // The child recomputes this token and refuses to build unless it matches, so it must be the
+    // same token the parent asserts against in the result.
     command
         .env(WORKER_ROOT_ENV, &workspace_root)
         .env(WORKER_RESULT_ENV, &result_path)
+        .env(
+            PlatformBuildAdapter::executable_identity_environment_variable(),
+            &expected_toolchain_executable_identity,
+        )
         .env(
             ExecutableRole::ImportWorker.environment_variable(),
             &worker_paths.import_worker,
