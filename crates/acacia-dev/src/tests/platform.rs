@@ -177,23 +177,8 @@ fn mac_ui_native_editor_smoke() {
     assert_eq!(play["playing"].as_bool(), Some(true), "play state: {play}");
     assert_eq!(play["active"].as_bool(), Some(true), "play state: {play}");
 
-    // The play session is live in the bundled app: the input chain it feeds is
-    // covered headlessly, so this only confirms the backend came up under the
-    // real bundle rather than asserting any held input.
-    let play_state = live_value(
-        &socket,
-        serde_json::json!({ "api": "Acacia.Editor.GameView.InputState", "arguments": {} }),
-    );
-    assert_eq!(
-        play_state["playing"].as_bool(),
-        Some(true),
-        "input state: {play_state}"
-    );
-    assert_eq!(
-        play_state["active"].as_bool(),
-        Some(true),
-        "input state: {play_state}"
-    );
+    // The staged sample authors no scripts, so its play session installs no input resource.
+    // The injected-key path is covered headlessly by the `coreclr.input-injection` step.
 
     let _ = live_value(
         &socket,
