@@ -41,7 +41,8 @@ use acacia_gpu::GpuDevice;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use glam::Vec2;
+use acacia_render3d::Frustum;
+use glam::{Mat4, Vec2};
 
 use crate::clipmap::compute_clipmap_state;
 use crate::components::Terrain3D;
@@ -136,7 +137,15 @@ impl RenderFeature for TerrainGBufferFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(ctx, world, &resources, &gpu, TerrainPassKind::GBuffer, None);
+                draw_terrain_passes(
+                    ctx,
+                    world,
+                    &resources,
+                    &gpu,
+                    TerrainPassKind::GBuffer,
+                    None,
+                    None,
+                );
             });
         });
     }
@@ -157,6 +166,17 @@ enum TerrainPassKind {
     Debug,
 }
 
+fn frustum_for_pass(
+    world: &World,
+    kind: TerrainPassKind,
+    shadow_view_proj: Option<Mat4>,
+) -> Option<Frustum> {
+    match kind {
+        TerrainPassKind::Shadow => shadow_view_proj.map(Frustum::from_view_proj),
+        TerrainPassKind::GBuffer | TerrainPassKind::Debug => active_camera_frustum(world),
+    }
+}
+
 /// Walks every visible `Terrain3D` and issues `draw_indexed` per ring
 /// against the per-terrain GPU textures. Shared between the three
 /// render features so the per-tile loop lands in exactly one place.
@@ -171,8 +191,8 @@ enum TerrainPassKind {
 /// group-0 view binding for a per-cascade light-space view-projection
 /// bind group. When `None` the resource's own `view_bind_group`
 /// (which mirrors the active camera) is used — that path is what
-/// GBuffer / Debug always take, and what the shadow feature falls
-/// back to when no `ShadowState.cascades` are present.
+/// GBuffer / Debug always take. `shadow_view_proj` supplies the
+/// light-space culling frustum for a shadow cascade.
 fn draw_terrain_passes(
     context: &mut acacia_render::RenderPassContext<'_>,
     world: &World,
@@ -180,6 +200,7 @@ fn draw_terrain_passes(
     gpu: &GpuDevice,
     kind: TerrainPassKind,
     view_bind_group_override: Option<&acacia_gpu::api::BindGroup>,
+    shadow_view_proj: Option<Mat4>,
 ) {
     // Collect terrain entities up-front so we never iterate
     // archetypes while holding refs into them.
@@ -200,23 +221,10 @@ fn draw_terrain_passes(
         gpu.limits().min_uniform_buffer_offset_alignment,
     );
     let camera_xz = camera_xz(world);
-    // Frustum is None when no Base camera exists (headless / test);
-    // the draw loop treats `None` as "don't cull" so the existing
-    // no-camera tests still pass.
-    //
-    // Shadow passes intentionally skip per-cascade frustum culling
-    // here: the camera-frustum culls *visible* terrain, but a tile
-    // may be off-screen yet still cast a shadow into the cascade
-    // (e.g. tall terrain just outside the camera's FOV). The
-    // light-space frustum from the cascade would be the correct
-    // cull volume, but plumbing it through is follow-up work — for
-    // now the shadow pass draws every terrain ring, which is what
-    // the `acacia-material` mesh shadow feature also does.
-    let frustum = if matches!(kind, TerrainPassKind::Shadow) {
-        None
-    } else {
-        active_camera_frustum(world)
-    };
+    // Shadow passes cull against the cascade's light-space frustum;
+    // camera-space passes cull against the active Base camera. A
+    // missing frustum disables culling for headless and test paths.
+    let frustum = frustum_for_pass(world, kind, shadow_view_proj);
 
     let pipeline = match kind {
         TerrainPassKind::GBuffer => &resources.gbuffer_pipeline,

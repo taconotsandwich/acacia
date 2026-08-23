@@ -106,6 +106,7 @@ fn draw_terrain_shadow(
             gpu,
             TerrainPassKind::Shadow,
             Some(&cascade_bg),
+            Some(cascade.view_proj),
         );
     }
 }
@@ -191,7 +192,15 @@ impl RenderFeature for TerrainDebugLodFeature {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
                 };
-                draw_terrain_passes(ctx, world, &resources, &gpu, TerrainPassKind::Debug, None);
+                draw_terrain_passes(
+                    ctx,
+                    world,
+                    &resources,
+                    &gpu,
+                    TerrainPassKind::Debug,
+                    None,
+                    None,
+                );
             });
         });
     }

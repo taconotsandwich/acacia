@@ -99,6 +99,17 @@ fn feature_ids_are_stable_and_distinct() {
     assert!(TerrainGBufferFeature.is_active());
     assert!(TerrainShadowFeature.is_active());
     assert!(TerrainDebugLodFeature.is_active());
+
+    let world = World::new();
+    let shadow_view_proj = Mat4::IDENTITY;
+    let shadow_frustum = frustum_for_pass(&world, TerrainPassKind::Shadow, Some(shadow_view_proj))
+        .expect("shadow matrix should produce a cascade frustum");
+    assert_eq!(
+        shadow_frustum.planes,
+        Frustum::from_view_proj(shadow_view_proj).planes
+    );
+    assert!(frustum_for_pass(&world, TerrainPassKind::GBuffer, None).is_none());
+    assert!(frustum_for_pass(&world, TerrainPassKind::Debug, None).is_none());
 }
 
 #[test]
